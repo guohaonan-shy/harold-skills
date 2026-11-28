@@ -176,9 +176,8 @@ it worked, but carried one person's words from GitHub back into the session they
   is walked once on the base branch and once on this branch. What a user hits only on this branch was introduced
   by this change and is fixed in the current PR, even if its root was in the code long before. A legacy problem
   both sides hit is fixed in the current PR only when it blocks the spec's goal (the plan needs it, or without
-  it the goal is only partly met); otherwise it is opened as a separate issue. A heavier process on the other
-  side is never a reason to open it separately, and the night-time "follow the recommendation" decides by the
-  same test. The implementer and the orchestrator judge legacy problems the same way. How
+  it the goal is only partly met); otherwise it is opened as a separate issue. The night-time "follow the
+  recommendation" decides by the same test. The implementer and the orchestrator judge legacy problems the same way. How
   each flow disposes of findings (the reviewer's disposition table, the implementer's stop-or-defer table)
   lives with that flow. `idea-loop:evidence` takes the fixed "Evidence" section in home as the overall rule and
   writes only what is outside it: what counts as evidence (re-checking the baseline, like-for-like comparisons,
