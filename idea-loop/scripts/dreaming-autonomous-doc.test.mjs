@@ -31,6 +31,8 @@ const skillFull = read(...dir, 'SKILL.md');
 const skill = body(skillFull);
 const proposal = ref('proposal-table.md');
 const retro = ref('retro-candidates.md');
+const archiveReconcile = ref('archive-reconcile.md');
+const initialScan = ref('initial-scan.md');
 const missed = ref('missed-archive.md');
 const pending = ref('pending-designs.md');
 const docsReconcile = ref('docs-reconcile.md');
@@ -189,6 +191,39 @@ test('a retro candidate whose issue could not be opened is a row that did not ex
   const open = retro.split('\n').find((l) => l.startsWith('- **`开 issue：…`**')) ?? '';
   assert.match(open, /开不成[^\n]*是没执行成的行[^\n]*状态不动[^\n]*没执行成的小表/);
   assert.doesNotMatch(open, /没跑成/);
+});
+
+test('a row that fails to execute is a row that did not execute in every dreaming doc, not a part that did not run', () => {
+  // missed archive: reviewer cannot verify / unfinished / archive command refuses
+  const missedExec = missed.split('## 执行段')[1];
+  const step3 = missedExec.split('\n').find((l) => l.startsWith('3. 核不过')) ?? '';
+  const step4 = missedExec.split('\n').find((l) => l.startsWith('4. 通过')) ?? '';
+  assert.match(step3, /这一行没执行成[^\n]*proposal-table\.md[^\n]*「没执行成的行」/);
+  assert.match(step4, /也是没执行成的行[^\n]*同样处理/);
+  // archive reconcile: removed object whose references cannot be changed / archive command refuses
+  const archExec = archiveReconcile.split('## 执行段')[1].split('## 边界')[0];
+  assert.match(archExec, /看不出该改指向谁[^\n]*没执行成[^\n]*proposal-table\.md[^\n]*「没执行成的行」/);
+  assert.match(archExec, /命令拒绝（退出码 1）[^\n]*没执行成的行/);
+  assert.match(proposal, /没执行成的行\*\*：[^\n]*ui-reviewer 核不过、归档命令拒绝、删档案对象时引用改不了/);
+  assert.match(distill, /没执行成的候选（记为没执行成的行[^\n]*「没执行成的行」/);
+  // "这一行不执行" / "不执行这一行" / "这一部分没跑成" for a single row: gone from every dreaming doc
+  const docs = { ...dreamingDocs, 'archive-reconcile.md': archiveReconcile, 'initial-scan.md': initialScan };
+  for (const [name, doc] of Object.entries(docs)) {
+    for (const line of doc.split('\n')) {
+      assert.doesNotMatch(line, /这一行不执行|不执行这一行|这一行也不执行/, `${name}: ${line.slice(0, 60)}`);
+      assert.doesNotMatch(line, /这一部分没跑成/, `${name}: ${line.slice(0, 60)}`);
+    }
+  }
+  // 没跑成 is for a whole batch that did not run: realtime wave incomplete, environment cannot start
+  for (const [name, doc] of Object.entries(docs)) {
+    for (const line of doc.split('\n').filter((l) => l.includes('没跑成'))) {
+      assert.match(
+        line,
+        /实时波|环境起不来|没跑成的批|某一波|[哪某]一部分没跑成|没提交成、没跑成|池目录[^\n]*没跑|没跑成的部分/,
+        `${name}: 「没跑成」只留给整批没跑的部分：${line.slice(0, 80)}`,
+      );
+    }
+  }
 });
 
 test('shelved designs are moved to home\'s .backup/dreaming/, never removed', () => {

@@ -56,9 +56,9 @@ dreaming 拿到它交回的结果后：
 这几类行（`档案对象`、`档案状态`）都按自己的建议处置执行，不等人批。先收拾 delta、再校验、再归档：
 
 1. **先删掉不进表的产物**：提议段留在 `delta/` 里、但没有对应行的文件（reviewer 判为一致后留下的草稿，或这次不执行的行对应的状态文件、图、对象全文）从 dreaming 的 tmp 目录里删掉；`evidence/` 不动。
-2. **校验**：`dyna design archive check <项目目录> --delta dreaming-<日期> --no-used-by`。每条违规点名了文件与字段，按它改，直到通过。`删对象` 的行：把对象 id 一行一条写进 `delta/removed.md`（`- [[<id>]]`），还引用它的节点与边，在 delta 里改掉（改指向它被替换成的组件，或删边）；看不出该改指向谁、又不能删边的，不执行这一行，在提交消息正文里写明留着、为什么。
-3. **归档**：`dyna design archive write <项目目录> dreaming-<日期>`，先带 `--dry-run` 看，再去掉它跑。命令负责覆盖、删除、重算 `usedBy` 与索引、检查 LFS、清空这个 tmp 目录；dreaming 只通过它写 `prod/`。它的提示（`.gitattributes` 没管 `prod/` 的素材、`prod/index.md` 没定主视口 / 主题 / 语言）原样写进提交消息正文：`.gitattributes` 不是知识库文件，不在这次提交里改，交人处理。
-4. **提交**：只提交 `docs/`、`DESIGN.md`、`GLOSSARY.md`；归档命令写的素材（png / gif）在 `docs/design/prod/` 里，属于 `docs/`。一致的状态、不执行的档案行，不产生任何素材提交。
+2. **校验**：`dyna design archive check <项目目录> --delta dreaming-<日期> --no-used-by`。每条违规点名了文件与字段，按它改，直到通过。`删对象` 的行：把对象 id 一行一条写进 `delta/removed.md`（`- [[<id>]]`），还引用它的节点与边，在 delta 里改掉（改指向它被替换成的组件，或删边）；看不出该改指向谁、又不能删边的，这一行没执行成，照 [proposal-table.md](proposal-table.md) 执行段的「没执行成的行」处理：把它写进 `removed.md` 的那一行和为它改过的 delta 文件撤掉，原因记进小表的「卡在哪」。
+3. **归档**：`dyna design archive write <项目目录> dreaming-<日期>`，先带 `--dry-run` 看，再去掉它跑。命令负责覆盖、删除、重算 `usedBy` 与索引、检查 LFS、清空这个 tmp 目录；dreaming 只通过它写 `prod/`。命令拒绝（退出码 1）时，它列的违规点名的那几行是没执行成的行，同样处理：撤掉它们在 delta 里的文件，其余的行重跑一次命令。它的提示（`.gitattributes` 没管 `prod/` 的素材、`prod/index.md` 没定主视口 / 主题 / 语言）原样写进提交消息正文：`.gitattributes` 不是知识库文件，不在这次提交里改，交人处理。
+4. **提交**：只提交 `docs/`、`DESIGN.md`、`GLOSSARY.md`；归档命令写的素材（png / gif）在 `docs/design/prod/` 里，属于 `docs/`。一致的状态、没执行成的档案行，不产生任何素材提交。
 5. 归档之后 `docs/design/tmp/dreaming-<日期>/` 应已清空；这次没有任何要归档的档案行时 `evidence/` 还在，手动把整个目录删掉，不然它留在项目目录里，哪次提交带上它，下一次 dreaming 就会把它当成漏归档。
 
 ## 边界
