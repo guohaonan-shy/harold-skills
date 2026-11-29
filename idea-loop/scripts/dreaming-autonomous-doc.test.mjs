@@ -258,7 +258,9 @@ test('design-modeling\'s own reconcile and new methods: inside dreaming no findi
   for (const [name, text] of [['reconcile.md', modelingReconcile], ['new.md', modelingNew]]) {
     assert.doesNotMatch(text, /交人裁决/, `design-modeling ${name} still hands a finding to a human as a disposition`);
     assert.match(text, /idea-loop:dreaming[^\n]*(默认处置|不摆给人|人不在场)|(默认处置|不摆给人|人不在场)[^\n]*idea-loop:dreaming/, `design-modeling ${name} has no dreaming exception`);
-    assert.match(text, /design-md-reconcile\.md/, `design-modeling ${name} does not point at dreaming's default dispositions`);
+    // a cross-skill pointer names the skill and the section, not the other skill's reference file
+    assert.match(text, /idea-loop:dreaming[^\n]*『流程：提议段，之后执行』/, `design-modeling ${name} does not point at dreaming's section with the default dispositions`);
+    assert.doesNotMatch(text, /design-md-reconcile\.md/, `design-modeling ${name} names dreaming's reference file instead of its skill and section`);
     assert.match(text, /人在场[^\n]*(照旧|仍)[^\n]*由人定/, `design-modeling ${name} lost the human-present branch`);
   }
   // the two reconcile rows that used to say 交人裁决: broken @ pointer (改指针 / 删条目), official lint warning (改 token / 补 omitted)

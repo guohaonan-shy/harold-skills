@@ -1,6 +1,6 @@
 # 对账
 
-拿法去量代码。下面每一类发现都摆给人**逐条**确认，每一条都等人定。在 `idea-loop:dreaming` 里跑时人不在场，发现不摆给人：用 Skill 工具调 `idea-loop:dreaming`，照它 `design-md-reconcile.md` 提议段里各类发现的默认处置走。人在场直接用 design-modeling 时，照旧由人定：
+拿法去量代码。下面每一类发现都摆给人**逐条**确认，每一条都等人定。在 `idea-loop:dreaming` 里跑时人不在场，发现不摆给人：用 Skill 工具调 `idea-loop:dreaming`，照它『流程：提议段，之后执行』里 `DESIGN.md` 对账给各类发现定的默认处置走。人在场直接用 design-modeling 时，照旧由人定：
 
 | 发现 | 处置 |
 |---|---|
