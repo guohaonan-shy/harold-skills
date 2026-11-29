@@ -234,8 +234,10 @@ func TestCommitFindsADeadLinkInAFileThatIsNotTheListedOne(t *testing.T) { // del
 
 func TestCommitRefusesTwoFilesWithTheSameSlug(t *testing.T) {
 	w := moved(t, opts{})
-	write(t, w.home, docsRel+"/raw/same-name.md", "x\n")
 	write(t, w.home, docsRel+"/adr/same-name.md", "y\n")
+	gitIn(t, w.home, "add", "-A")
+	gitIn(t, w.home, "commit", "-q", "-m", "the first one")
+	write(t, w.home, docsRel+"/raw/same-name.md", "x\n")
 	before := commitCount(t, w.home)
 	r := w.run(w.home, "home", "commit", "dup", docsRel+"/raw/same-name.md")
 	if r.code != 1 {
@@ -293,7 +295,7 @@ func TestAttachmentLinksResolveToAFileOfThatName(t *testing.T) {
 	w := moved(t, opts{})
 	write(t, w.home, docsRel+"/design/shot.png", "png")
 	write(t, w.home, docsRel+"/raw/x.md", "![[shot.png]] 和 [[design/shot.png]]\n")
-	w.run(w.home, "home", "commit", "img", docsRel+"/raw/x.md").ok(t)
+	w.run(w.home, "home", "commit", "img", docsRel+"/raw/x.md", docsRel+"/design/shot.png").ok(t) // the attachment is in scope once listed
 	write(t, w.home, docsRel+"/raw/y.md", "![[lost.png]]\n")
 	if r := w.run(w.home, "home", "commit", "img", docsRel+"/raw/y.md"); r.code != 1 || !strings.Contains(r.err, "[[lost.png]]") {
 		t.Fatalf("%+v", r)
@@ -325,4 +327,99 @@ func TestCommitOfAProjectFileOutsideDocsDoesNotCheckDocs(t *testing.T) {
 	write(t, w.home, docsRel+"/spec/a/a.md", "见 [[deleted-slug]]。\n")
 	write(t, w.home, "projects/example-app/memory/MEMORY.md", "x\n")
 	w.run(w.home, "home", "commit", "memory", "projects/example-app/memory/MEMORY.md").ok(t)
+}
+
+// ---- the scope of the guards: the files docs/ will hold once this commit is made ----
+
+// writeCanvasProcessFiles leaves the same-named process files that uiux-imagine / uiux-refine write: untracked.
+func writeCanvasProcessFiles(t *testing.T, w world) {
+	t.Helper()
+	tmp := docsRel + "/design/tmp"
+	write(t, w.home, tmp+"/a/canvas/work/round-1/notes.md", "round 1\n")
+	write(t, w.home, tmp+"/a/canvas/work/round-2/notes.md", "round 2\n")
+	write(t, w.home, tmp+"/b/imagine/direction-note.md", "b\n")
+	write(t, w.home, tmp+"/c/imagine/direction-note.md", "c\n")
+}
+
+func TestCommitIgnoresUntrackedSameNamedCanvasProcessFiles(t *testing.T) {
+	w := moved(t, opts{})
+	writeCanvasProcessFiles(t, w)
+	write(t, w.home, docsRel+"/spec/new/new.md", "---\nsummary: 新\n---\n\n见 [[index]]。\n")
+	w.run(w.home, "home", "commit", "docs(spec): new", docsRel+"/spec/new/new.md").ok(t)
+	if got := filesOf(t, w.home, "HEAD"); len(got) != 1 || got[0] != docsRel+"/spec/new/new.md" {
+		t.Fatal(got)
+	}
+}
+
+func TestCommitIgnoresCanvasProcessFilesOfADirectoryTheHomeIgnores(t *testing.T) {
+	w := moved(t, opts{})
+	write(t, w.home, ".gitignore", docsRel+"/design/tmp/\n")
+	writeCanvasProcessFiles(t, w)
+	write(t, w.home, docsRel+"/spec/new/new.md", "---\nsummary: 新\n---\n\n见 [[index]]。\n")
+	w.run(w.home, "home", "commit", "docs(spec): new", docsRel+"/spec/new/new.md").ok(t)
+	// listing the project directory takes the ignored files in no more than git add does
+	write(t, w.home, docsRel+"/spec/new2/new2.md", "x\n")
+	w.run(w.home, "home", "commit", "docs(spec): new2", filepath.Join(w.home, "projects/example-app/docs")).ok(t)
+	for _, f := range filesOf(t, w.home, "HEAD") {
+		if strings.Contains(f, "/design/tmp/") {
+			t.Fatal("an ignored file was committed:", f)
+		}
+	}
+}
+
+func TestCommitRefusesAListedFileThatSharesASlugWithATrackedOne(t *testing.T) {
+	w := moved(t, opts{})
+	write(t, w.home, docsRel+"/adr/same-name.md", "y\n")
+	gitIn(t, w.home, "add", "-A")
+	gitIn(t, w.home, "commit", "-q", "-m", "the first one")
+	write(t, w.home, docsRel+"/raw/same-name.md", "x\n")
+	r := w.run(w.home, "home", "commit", "dup", docsRel+"/raw/same-name.md")
+	if r.code != 1 {
+		t.Fatalf("%+v", r)
+	}
+	for _, want := range []string{"slug 重名", docsRel + "/raw/same-name.md", docsRel + "/adr/same-name.md"} {
+		if !strings.Contains(r.err, want) {
+			t.Errorf("stderr lacks %q:\n%s", want, r.err)
+		}
+	}
+}
+
+func TestCommitOfADirectoryRefusesTwoUntrackedFilesOfTheSameSlugInIt(t *testing.T) {
+	w := moved(t, opts{})
+	write(t, w.home, docsRel+"/raw/topic/one/same.md", "1\n")
+	write(t, w.home, docsRel+"/raw/topic/two/same.md", "2\n")
+	before := commitCount(t, w.home)
+	r := w.run(w.home, "home", "commit", "topic", filepath.Join(w.home, docsRel, "raw/topic"))
+	if r.code != 1 || !strings.Contains(r.err, docsRel+"/raw/topic/one/same.md") || !strings.Contains(r.err, docsRel+"/raw/topic/two/same.md") {
+		t.Fatalf("%+v", r)
+	}
+	if commitCount(t, w.home) != before || gitIn(t, w.home, "diff", "--cached", "--name-only") != "" {
+		t.Fatal("a commit or a staged file came out of a refusal")
+	}
+}
+
+func TestCommitTreatsAFileOnlyInTheWorkTreeAndNotListedAsNoLinkTarget(t *testing.T) {
+	w := moved(t, opts{})
+	write(t, w.home, docsRel+"/spec/a/a.md", "见 [[index]]。\n")
+	gitIn(t, w.home, "add", "-A")
+	gitIn(t, w.home, "commit", "-q", "-m", "a")
+	write(t, w.home, docsRel+"/spec/a/a.md", "见 [[index]] 和 [[draft]]。\n")
+	write(t, w.home, docsRel+"/raw/draft.md", "草稿\n")
+	r := w.run(w.home, "home", "commit", "a", docsRel+"/spec/a/a.md")
+	if r.code != 1 || !strings.Contains(r.err, docsRel+"/spec/a/a.md:1  [[draft]]") {
+		t.Fatalf("%+v", r)
+	}
+	// the linked file listed with it: it goes through
+	w.run(w.home, "home", "commit", "a and draft", docsRel+"/spec/a/a.md", docsRel+"/raw/draft.md").ok(t)
+}
+
+func TestCommitResolvesAnAttachmentLinkOnlyToATrackedOrListedFile(t *testing.T) {
+	w := moved(t, opts{})
+	write(t, w.home, docsRel+"/design/shot.png", "png")
+	write(t, w.home, docsRel+"/raw/x.md", "![[shot.png]]\n")
+	r := w.run(w.home, "home", "commit", "img", docsRel+"/raw/x.md")
+	if r.code != 1 || !strings.Contains(r.err, "[[shot.png]]") {
+		t.Fatalf("%+v", r)
+	}
+	w.run(w.home, "home", "commit", "img", docsRel+"/raw/x.md", docsRel+"/design/shot.png").ok(t)
 }

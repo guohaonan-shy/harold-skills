@@ -167,34 +167,88 @@ func Commit(message string, files []string, cwd string, env Env) (CommitResult, 
 	return CommitResult{Committed: sha != "", SHA: sha, Lines: lines}, nil
 }
 
-// guardDocs refuses when the docs/ of a project that one of the paths (relative to home) takes in has a
-// duplicate slug or a dead link. A path takes a project's docs/ in when it is docs/ itself, a file under it, or a
-// directory above it (projects/<name>, projects). It judges the directory as it is on disk now, so a deleted file
-// counts as gone.
+// guardDocs refuses when the docs/ of a project that one of the paths (relative to home) takes in would have a
+// duplicate slug or a dead link once this commit is made. A path takes a project's docs/ in when it is docs/
+// itself, a file under it, or a directory above it (projects/<name>, projects). Only the files docs/ would hold
+// then count (docsScope): the tracked ones still on disk, and the ones this commit would add. A deleted file
+// counts as gone; a draft nobody listed, or a file git ignores, is not there.
 func guardDocs(realHome string, rels []string) error {
-	seen := map[string]bool{}
-	var report []string
+	// the pathspecs each project's docs/ is taken in by, in the order the projects first come up
+	var names []string
+	specs := map[string][]string{}
 	for _, rel := range rels {
 		for _, name := range projectsWhoseDocsAreTakenIn(realHome, rel) {
-			docs := filepath.Join(realHome, "projects", name, "docs")
-			if seen[docs] || !isDir(docs) {
-				continue
+			if _, ok := specs[name]; !ok {
+				names = append(names, name)
 			}
-			seen[docs] = true
-			rep, err := CheckDocs(docs)
-			if err != nil {
-				return err
-			}
-			if !rep.OK() {
-				report = append(report, rep.Describe("projects/"+name+"/docs/"))
-			}
+			specs[name] = append(specs[name], listedPathspec(name, rel))
+		}
+	}
+	var report []string
+	for _, name := range names {
+		docs := filepath.Join(realHome, "projects", name, "docs")
+		if !isDir(docs) {
+			continue
+		}
+		scope, err := docsScope(realHome, name, specs[name])
+		if err != nil {
+			return err
+		}
+		rep, err := CheckDocs(docs, scope)
+		if err != nil {
+			return err
+		}
+		if !rep.OK() {
+			report = append(report, rep.Describe("projects/"+name+"/docs/"))
 		}
 	}
 	if len(report) == 0 {
 		return nil
 	}
-	return nexterr.New("改掉上面列出的重名文件或链接（或把被链的文件放回去），再跑 dyna home commit <消息> <文件>...",
+	return nexterr.New("改掉上面列出的重名文件或链接（或把被链的文件一起列出、放回去），再跑 dyna home commit <消息> <文件>...",
 		"home commit 拒绝：知识库没过检查，什么都没提交\n%s", strings.Join(report, "\n"))
+}
+
+// listedPathspec is where a listed path reaches into a project's docs/: itself when it is docs/ or below, the
+// whole docs/ when it is above.
+func listedPathspec(project, rel string) string {
+	clean := filepath.ToSlash(filepath.Clean(rel))
+	docs := "projects/" + project + "/docs"
+	if clean == docs || strings.HasPrefix(clean, docs+"/") {
+		return clean
+	}
+	return docs
+}
+
+// docsScope is the files (relative to the project's docs/) that docs/ holds once a commit of the pathspecs is
+// made: what git tracks and the disk still has, plus what `git add` of the pathspecs would add (untracked and not
+// ignored).
+func docsScope(realHome, project string, pathspecs []string) (map[string]bool, error) {
+	docsRel := "projects/" + project + "/docs"
+	scope := map[string]bool{}
+	take := func(args ...string) error {
+		r := git(realHome, 0, append([]string{"--literal-pathspecs", "ls-files", "-z"}, args...)...)
+		if r.code != 0 {
+			return fmt.Errorf("git ls-files 失败：%s", r.text())
+		}
+		for _, f := range strings.Split(r.out, "\x00") {
+			if !strings.HasPrefix(f, docsRel+"/") {
+				continue
+			}
+			if _, err := os.Lstat(filepath.Join(realHome, filepath.FromSlash(f))); err != nil {
+				continue // tracked but gone from the disk: this commit may delete it, and it is not there to link to
+			}
+			scope[strings.TrimPrefix(f, docsRel+"/")] = true
+		}
+		return nil
+	}
+	if err := take("--", docsRel); err != nil {
+		return nil, err
+	}
+	if err := take(append([]string{"--others", "--exclude-standard", "--"}, pathspecs...)...); err != nil {
+		return nil, err
+	}
+	return scope, nil
 }
 
 // projectsWhoseDocsAreTakenIn names the projects whose docs/ a path relative to home covers.
