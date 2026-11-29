@@ -244,7 +244,7 @@ func productBrokenReplace(cells []string) string {
 	if verdictOf(cells[1]) != "产品坏了" || leadingDisposition(cells[3]) != "替换档案" {
 		return ""
 	}
-	return "是「产品坏了」却建议「替换档案」——不许：产品坏了不改档案，起草一条 issue 交人，别把坏掉的样子写进档案"
+	return "是「产品坏了」却建议「替换档案」——不许：产品坏了不改档案，这一行放进「缺陷」一节、处置写「开 issue」，由执行段自动开，别把坏掉的样子写进档案"
 }
 
 // verdictProblem holds the verdict-to-section rules. "" when the row's 发现 opens correctly for where it sits.
@@ -286,7 +286,7 @@ func evidenceProblems(typ string, cells []string) []string {
 	return nil
 }
 
-// writesDesignMD are the candidate dispositions that end in DESIGN.md text, the ones whose wording a human approves.
+// writesDesignMD are the candidate dispositions that end in DESIGN.md text, the ones whose old and new wording the row shows side by side.
 var writesDesignMD = []string{"改写已有规则", "追加新规则"}
 
 // designMdProblems: DESIGN.md rows are judged by reading the change itself, so the change has to be in the cell.
@@ -479,7 +479,7 @@ func Check(markdown string) Result {
 	}
 
 	valid := len(errs) == 0
-	// Empty means "nothing for a human to approve": a well-formed table with zero rows. Notes such as 「未扫：…」
+	// Empty means "nothing to carry out": a well-formed table with zero rows. Notes such as 「未扫：…」
 	// are prose, not rows, so they do not make a table non-empty.
 	empty := valid
 	if valid {

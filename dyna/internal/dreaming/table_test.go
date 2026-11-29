@@ -292,6 +292,20 @@ func TestABrokenProductRowNeverCarriesTheReplaceTheArchiveDispositionInTheArchiv
 	mustMatch(t, `(?s)产品坏了.*替换档案|替换档案.*产品坏了`, r.out())
 }
 
+// The refusal points at the way out the run can carry out by itself: the 缺陷 section with 开 issue. It must not
+// hand the row to a person, since no row is put to a human first.
+func TestTheBrokenProductRefusalSendsTheRowToTheDefectSectionToBeOpenedAsAnIssueNotToAPerson(t *testing.T) {
+	for _, section := range []string{"缺陷", "档案状态"} {
+		r := run(t, sample(over(section, withFinding(section, broken, "替换档案"))))
+		code(t, 2, r)
+		mustMatch(t, `缺陷`, r.out())
+		mustMatch(t, `开 issue`, r.out())
+		if strings.Contains(r.out(), "交人") {
+			t.Fatalf("the refusal still hands the row to a person:\n%s", r.out())
+		}
+	}
+}
+
 func TestABrokenProductRowInTheArchiveStateSectionIsMisfiled(t *testing.T) {
 	r := run(t, sample(over("档案状态", withFinding("档案状态", broken, "改进入方式"))))
 	code(t, 2, r)
