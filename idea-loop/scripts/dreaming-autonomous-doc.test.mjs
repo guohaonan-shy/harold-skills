@@ -185,6 +185,12 @@ test('no row waits for approval: retro candidates and missed archive run on thei
   assert.doesNotMatch(missed, /人通过后/);
 });
 
+test('a retro candidate whose issue could not be opened is a row that did not execute, not a part that did not run', () => {
+  const open = retro.split('\n').find((l) => l.startsWith('- **`开 issue：…`**')) ?? '';
+  assert.match(open, /开不成[^\n]*是没执行成的行[^\n]*状态不动[^\n]*没执行成的小表/);
+  assert.doesNotMatch(open, /没跑成/);
+});
+
 test('shelved designs are moved to home\'s .backup/dreaming/, never removed', () => {
   const exec = pending.split('## 执行段')[1];
   assert.match(exec, /\.backup\/dreaming\/<日期>\/<名字>\/pending\/<名>\//);
