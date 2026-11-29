@@ -1,13 +1,16 @@
 package home
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -170,8 +173,9 @@ func Commit(message string, files []string, cwd string, env Env) (CommitResult, 
 // guardDocs refuses when the docs/ of a project that one of the paths (relative to home) takes in would have a
 // duplicate slug or a dead link once this commit is made. A path takes a project's docs/ in when it is docs/
 // itself, a file under it, or a directory above it (projects/<name>, projects). Only the files docs/ would hold
-// then count (docsScope): the tracked ones still on disk, and the ones this commit would add. A deleted file
-// counts as gone; a draft nobody listed, or a file git ignores, is not there.
+// then count (docsScope): the ones this commit would add or change, read from the work tree, and the tracked ones
+// it leaves alone, read as HEAD holds them. A listed file the disk no longer has counts as gone; a draft nobody
+// listed, or a file git ignores, is not there.
 func guardDocs(realHome string, rels []string) error {
 	// the pathspecs each project's docs/ is taken in by, in the order the projects first come up
 	var names []string
@@ -221,34 +225,121 @@ func listedPathspec(project, rel string) string {
 }
 
 // docsScope is the files (relative to the project's docs/) that docs/ holds once a commit of the pathspecs is
-// made: what git tracks and the disk still has, plus what `git add` of the pathspecs would add (untracked and not
-// ignored).
-func docsScope(realHome, project string, pathspecs []string) (map[string]bool, error) {
+// made, each with where its text is read from:
+//   - under a pathspec: what `git add` of it would put in the commit (tracked, or untracked and not ignored) and
+//     the disk still has, read from the work tree. A listed file the disk no longer has is gone: the commit
+//     deletes it.
+//   - not under any pathspec: what HEAD holds. `git commit -- <paths>` leaves such a file as HEAD has it, whatever
+//     another session did to it in the work tree since (edited, deleted, staged), so that is the text that counts.
+func docsScope(realHome, project string, pathspecs []string) (map[string]DocText, error) {
 	docsRel := "projects/" + project + "/docs"
-	scope := map[string]bool{}
-	take := func(args ...string) error {
-		r := git(realHome, 0, append([]string{"--literal-pathspecs", "ls-files", "-z"}, args...)...)
+	scope := map[string]DocText{}
+	listed := func(f string) bool {
+		for _, s := range pathspecs {
+			if f == s || strings.HasPrefix(f, s+"/") {
+				return true
+			}
+		}
+		return false
+	}
+	namesOf := func(r gitRun, what string) ([]string, error) {
 		if r.code != 0 {
-			return fmt.Errorf("git ls-files 失败：%s", r.text())
+			return nil, fmt.Errorf("%s失败：%s", what, r.text())
 		}
+		var out []string
 		for _, f := range strings.Split(r.out, "\x00") {
-			if !strings.HasPrefix(f, docsRel+"/") {
-				continue
+			if strings.HasPrefix(f, docsRel+"/") {
+				out = append(out, f)
 			}
-			if _, err := os.Lstat(filepath.Join(realHome, filepath.FromSlash(f))); err != nil {
-				continue // tracked but gone from the disk: this commit may delete it, and it is not there to link to
-			}
-			scope[strings.TrimPrefix(f, docsRel+"/")] = true
 		}
-		return nil
+		return out, nil
 	}
-	if err := take("--", docsRel); err != nil {
+
+	inCommit, err := namesOf(git(realHome, 0, append([]string{"--literal-pathspecs", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--"}, pathspecs...)...), "git ls-files ")
+	if err != nil {
 		return nil, err
 	}
-	if err := take(append([]string{"--others", "--exclude-standard", "--"}, pathspecs...)...); err != nil {
+	for _, f := range inCommit {
+		if _, err := os.Lstat(filepath.Join(realHome, filepath.FromSlash(f))); err != nil {
+			continue // in the index but gone from the disk: this commit deletes it
+		}
+		scope[strings.TrimPrefix(f, docsRel+"/")] = nil // nil: read from the work tree
+	}
+
+	if git(realHome, 0, "rev-parse", "--verify", "-q", "HEAD").code != 0 {
+		return scope, nil // no commit yet: nothing is tracked
+	}
+	inHead, err := namesOf(git(realHome, 0, "--literal-pathspecs", "ls-tree", "-r", "-z", "--name-only", "HEAD", "--", docsRel), "git ls-tree ")
+	if err != nil {
 		return nil, err
+	}
+	var heads []string
+	for _, f := range inHead {
+		if !listed(f) {
+			heads = append(heads, f)
+		}
+	}
+	texts, err := headTexts(realHome, heads)
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range heads {
+		rel := strings.TrimPrefix(f, docsRel+"/")
+		if text, ok := texts[f]; ok {
+			scope[rel] = func() (string, error) { return text, nil }
+		} else {
+			scope[rel] = nil // not markdown: only its name counts
+		}
 	}
 	return scope, nil
+}
+
+// headTexts reads the markdown files among paths (relative to home) as HEAD holds them, in one git process.
+func headTexts(realHome string, paths []string) (map[string]string, error) {
+	var want []string
+	for _, p := range paths {
+		if strings.HasSuffix(p, ".md") {
+			want = append(want, p)
+		}
+	}
+	out := map[string]string{}
+	if len(want) == 0 {
+		return out, nil
+	}
+	var in strings.Builder
+	for _, p := range want {
+		in.WriteString("HEAD:" + p + "\n")
+	}
+	cmd := exec.Command("git", "cat-file", "--batch")
+	cmd.Dir = realHome
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	cmd.Stdin = strings.NewReader(in.String())
+	var so, se bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &so, &se
+	if err := cmd.Run(); err != nil {
+		return nil, fmt.Errorf("git cat-file 失败：%s %v", strings.TrimSpace(se.String()), err)
+	}
+	r := bufio.NewReader(&so)
+	for _, p := range want {
+		header, err := r.ReadString('\n')
+		if err != nil {
+			return nil, fmt.Errorf("git cat-file 的输出读不下去：%v", err)
+		}
+		fields := strings.Fields(header)
+		if len(fields) != 3 { // "<name> missing"
+			return nil, fmt.Errorf("git cat-file 读不到 HEAD:%s：%s", p, strings.TrimSpace(header))
+		}
+		size, err := strconv.Atoi(fields[2])
+		if err != nil {
+			return nil, fmt.Errorf("git cat-file 的输出读不懂：%s", strings.TrimSpace(header))
+		}
+		body := make([]byte, size+1) // the content and the newline that ends it
+		if _, err := io.ReadFull(r, body); err != nil {
+			return nil, fmt.Errorf("git cat-file 的输出读不下去：%v", err)
+		}
+		out[p] = string(body[:size])
+	}
+	return out, nil
 }
 
 // projectsWhoseDocsAreTakenIn names the projects whose docs/ a path relative to home covers.

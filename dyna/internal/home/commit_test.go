@@ -423,3 +423,48 @@ func TestCommitResolvesAnAttachmentLinkOnlyToATrackedOrListedFile(t *testing.T) 
 	}
 	w.run(w.home, "home", "commit", "img", docsRel+"/raw/x.md", docsRel+"/design/shot.png").ok(t)
 }
+
+// ---- a tracked file this commit does not list is judged as HEAD holds it ----
+
+// Another session edited a tracked index so that it links to a spec it has not committed yet (found 2026-11-29 in
+// the real home: that session's work held up every other commit of the project).
+func TestCommitReadsATrackedFileThatIsNotListedAsHeadHoldsIt(t *testing.T) {
+	w := moved(t, opts{})
+	write(t, w.home, docsRel+"/spec/index.md", "# spec\n")
+	gitIn(t, w.home, "add", "-A")
+	gitIn(t, w.home, "commit", "-q", "-m", "spec index")
+	write(t, w.home, docsRel+"/spec/index.md", "# spec\n\n[[new-spec]]\n") // the other session's edit, not committed
+	write(t, w.home, docsRel+"/spec/new-spec/new-spec.md", "新\n")          // and its new spec, not committed
+	write(t, w.home, docsRel+"/raw/mine.md", "见 [[index]]。\n")
+	w.run(w.home, "home", "commit", "mine", docsRel+"/raw/mine.md").ok(t)
+	if got := filesOf(t, w.home, "HEAD"); len(got) != 1 || got[0] != docsRel+"/raw/mine.md" {
+		t.Fatal(got)
+	}
+}
+
+func TestCommitReadsAListedTrackedFileFromTheWorkTree(t *testing.T) {
+	w := moved(t, opts{})
+	write(t, w.home, docsRel+"/spec/index.md", "# spec\n")
+	gitIn(t, w.home, "add", "-A")
+	gitIn(t, w.home, "commit", "-q", "-m", "spec index")
+	write(t, w.home, docsRel+"/spec/index.md", "# spec\n\n[[new-spec]]\n")
+	write(t, w.home, docsRel+"/spec/new-spec/new-spec.md", "新\n")
+	r := w.run(w.home, "home", "commit", "index", docsRel+"/spec/index.md")
+	if r.code != 1 || !strings.Contains(r.err, docsRel+"/spec/index.md:3  [[new-spec]]") {
+		t.Fatalf("%+v", r)
+	}
+	w.run(w.home, "home", "commit", "index", docsRel+"/spec/index.md", docsRel+"/spec/new-spec/new-spec.md").ok(t)
+}
+
+func TestCommitCountsAnUnlistedTrackedFileDeletedInTheWorkTreeAsStillThere(t *testing.T) {
+	w := moved(t, opts{})
+	write(t, w.home, docsRel+"/adr/0001-x.md", "见 [[0002-y]]。\n")
+	write(t, w.home, docsRel+"/adr/0002-y.md", "y\n")
+	gitIn(t, w.home, "add", "-A")
+	gitIn(t, w.home, "commit", "-q", "-m", "two adrs")
+	if err := os.Remove(filepath.Join(w.home, docsRel, "adr", "0002-y.md")); err != nil { // another session's deletion
+		t.Fatal(err)
+	}
+	write(t, w.home, docsRel+"/raw/mine.md", "x\n")
+	w.run(w.home, "home", "commit", "mine", docsRel+"/raw/mine.md").ok(t)
+}

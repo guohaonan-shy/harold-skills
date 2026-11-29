@@ -26,6 +26,9 @@ type DeadLink struct {
 	Slug string
 }
 
+// DocText reads the text of one markdown file: from the work tree, or from where git keeps it.
+type DocText func() (string, error)
+
 // DocsReport is what CheckDocs found.
 type DocsReport struct {
 	Duplicates []Duplicate
@@ -51,23 +54,34 @@ func isTicket(rel string) bool {
 // or a code block is not a link. Hidden directories are not part of docs/.
 //
 // scope is the set of files (paths relative to docs, slash-separated) that count: they are the only ones that can
-// share a slug and the only ones a link can land on. A nil scope counts every file the directory holds.
-func CheckDocs(docs string, scope map[string]bool) (DocsReport, error) {
+// share a slug and the only ones a link can land on, and each says how to read its text (nil for a file that is
+// not markdown). A nil scope counts every file the directory holds, read from the disk.
+func CheckDocs(docs string, scope map[string]DocText) (DocsReport, error) {
 	var rep DocsReport
-	type file struct{ rel, abs string }
+	type file struct {
+		rel  string
+		text DocText
+	}
 	var mds []file
 	names := map[string]bool{} // every file's base name, lower-cased, for links that carry an extension
-	add := func(rel string) {
+	add := func(rel string, text DocText) {
 		base := filepath.Base(rel)
 		names[strings.ToLower(base)] = true
 		if strings.HasSuffix(base, ".md") {
-			mds = append(mds, file{rel, filepath.Join(docs, rel)})
+			if text == nil {
+				abs := filepath.Join(docs, rel)
+				text = func() (string, error) {
+					b, err := os.ReadFile(abs)
+					return string(b), err
+				}
+			}
+			mds = append(mds, file{rel, text})
 		}
 	}
 	if scope != nil {
-		for rel := range scope {
+		for rel, text := range scope {
 			if !inHiddenDir(rel) {
-				add(filepath.FromSlash(rel))
+				add(filepath.FromSlash(rel), text)
 			}
 		}
 	} else {
@@ -82,7 +96,7 @@ func CheckDocs(docs string, scope map[string]bool) (DocsReport, error) {
 				return nil
 			}
 			rel, _ := filepath.Rel(docs, p)
-			add(rel)
+			add(rel, nil)
 			return nil
 		})
 		if err != nil {
@@ -116,11 +130,11 @@ func CheckDocs(docs string, scope map[string]bool) (DocsReport, error) {
 	}
 
 	for _, f := range mds {
-		b, err := os.ReadFile(f.abs)
+		text, err := f.text()
 		if err != nil {
 			return rep, err
 		}
-		for _, l := range linksOf(string(b)) {
+		for _, l := range linksOf(text) {
 			if !resolves(l.target, slugs, names) {
 				rep.DeadLinks = append(rep.DeadLinks, DeadLink{File: filepath.ToSlash(f.rel), Line: l.line, Slug: l.target})
 			}
