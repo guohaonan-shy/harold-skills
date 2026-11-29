@@ -42,6 +42,8 @@ const incremental = ref('incremental-scope.md');
 const perProject = ref('per-project.md');
 const partial = ref('partial-runs.md');
 const write = read('skills', 'design', 'design-modeling', 'references', 'write.md');
+const modelingReconcile = read('skills', 'design', 'design-modeling', 'references', 'reconcile.md');
+const modelingNew = read('skills', 'design', 'design-modeling', 'references', 'new.md');
 const homeRules = read('skills', 'engineering', 'setup', 'references', 'home-rules.md');
 const homeMaps = read('skills', 'productivity', 'wiki-conventions', 'references', 'home-maps.md');
 const weekly = read('skills', 'engineering', 'setup', 'references', 'weekly-dreaming.md');
@@ -250,4 +252,23 @@ test('weekly setup text, the plugin README and the root AGENTS.md no longer say 
   assert.match(dreamingRow, /every row is executed|Every row is executed/);
   const sentence = agents.match(/`dreaming` 也可被模型调用[^\n]*?[。]|`dreaming` 也可被模型调：[^\n]*/)?.[0] ?? '';
   assert.match(sentence, /每一行[^\n]*自己执行/);
+});
+
+test('design-modeling\'s own reconcile and new methods: inside dreaming no finding is left to a human; with the human present the human still decides', () => {
+  for (const [name, text] of [['reconcile.md', modelingReconcile], ['new.md', modelingNew]]) {
+    assert.doesNotMatch(text, /交人裁决/, `design-modeling ${name} still hands a finding to a human as a disposition`);
+    assert.match(text, /idea-loop:dreaming[^\n]*(默认处置|不摆给人|人不在场)|(默认处置|不摆给人|人不在场)[^\n]*idea-loop:dreaming/, `design-modeling ${name} has no dreaming exception`);
+    assert.match(text, /design-md-reconcile\.md/, `design-modeling ${name} does not point at dreaming's default dispositions`);
+    assert.match(text, /人在场[^\n]*(照旧|仍)[^\n]*由人定/, `design-modeling ${name} lost the human-present branch`);
+  }
+  // the two reconcile rows that used to say 交人裁决: broken @ pointer (改指针 / 删条目), official lint warning (改 token / 补 omitted)
+  const shared = modelingReconcile.split('\n').find((l) => l.startsWith('| **共用实现**')) ?? '';
+  assert.match(shared, /改指针[^\n|]*删条目/);
+  assert.match(shared, /找得到改名后的文件[^\n|]*改指针[^\n|]*找不到[^\n|]*删条目/);
+  const lint = modelingReconcile.split('\n').find((l) => l.includes('官方 `lint` 的 warning**')) ?? '';
+  assert.match(lint, /改 token[^\n]*补 `omitted` 说明[^\n]*挑一个/);
+  // new.md: values that do not agree are not written into the law inside dreaming, they stay an open question in the proposal's evidence
+  const inconsistent = modelingNew.split('\n').find((l) => l.startsWith('- **不一致的**')) ?? '';
+  assert.match(inconsistent, /开放问题/);
+  assert.match(inconsistent, /不入法[^\n]*证据/);
 });
