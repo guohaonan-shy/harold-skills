@@ -16,7 +16,7 @@ import (
 )
 
 // These are the assertions of the old proposal-table-check.test.mjs, one for one. The seam is the command line:
-// feed `dreaming table submit` (or `split`) a proposal table, read back the exit code and what it prints.
+// feed `dreaming table submit` a proposal table, read back the exit code and what it prints.
 // All objects below are invented (a fictional "checkout" product).
 
 type outcome struct {
@@ -45,12 +45,6 @@ func write(t *testing.T, md string) string {
 func run(t *testing.T, md string, flags ...string) outcome {
 	t.Helper()
 	return dyna(append([]string{"dreaming", "table", "submit", write(t, md)}, flags...)...)
-}
-
-// split runs `table split`; out is the --out file ("" prints).
-func split(t *testing.T, md string, flags ...string) outcome {
-	t.Helper()
-	return dyna(append([]string{"dreaming", "table", "split", write(t, md)}, flags...)...)
 }
 
 const (
@@ -269,7 +263,7 @@ func TestADesignMdRowNamesTheStandardItRestsOn(t *testing.T) {
 	code(t, 0, run(t, sample(over("DESIGN.md 条目", lint)))) // a lint rule name is a named standard
 }
 
-func TestADesignMdRowShowsTheTextBeforeAndAfterARulingRowKeepsItsNewTextsInTheOptions(t *testing.T) {
+func TestADesignMdRowShowsTheTextBeforeAndAfter(t *testing.T) {
 	noOld := run(t, sample(over("DESIGN.md 条目", withEvidence("DESIGN.md 条目", "依据：「明确不进 DESIGN.md 的内容」里的带日期的先例"))))
 	code(t, 2, noOld)
 	mustMatch(t, `改前`, noOld.out())
@@ -277,8 +271,9 @@ func TestADesignMdRowShowsTheTextBeforeAndAfterARulingRowKeepsItsNewTextsInTheOp
 	r := run(t, sample(over("DESIGN.md 条目", noNew)))
 	code(t, 2, r)
 	mustMatch(t, `改后`, r.out())
+	// a ruling is no row: the human is not asked, so the disposition is outside the closed set (see below)
 	ruling := []rowT{{"Shapes 章", "规则写 8px，代码是 10px", "旧：「圆角 8px」；依据：「对账」法和代码对不上", "交人裁决", "A 改法 → 新：「圆角 10px」/ B 代码错：开 issue"}}
-	code(t, 0, run(t, sample(over("DESIGN.md 条目", ruling))))
+	code(t, 2, run(t, sample(over("DESIGN.md 条目", ruling))))
 }
 
 const broken = "产品坏了：结算按钮点了没反应（也可能是档案没跟上）；控制台 TypeError"
@@ -295,6 +290,20 @@ func TestABrokenProductRowNeverCarriesTheReplaceTheArchiveDispositionInTheArchiv
 	r := run(t, sample(over("档案状态", withFinding("档案状态", broken, "替换档案"))))
 	code(t, 2, r)
 	mustMatch(t, `(?s)产品坏了.*替换档案|替换档案.*产品坏了`, r.out())
+}
+
+// The refusal points at the way out the run can carry out by itself: the 缺陷 section with 开 issue. It must not
+// hand the row to a person, since no row is put to a human first.
+func TestTheBrokenProductRefusalSendsTheRowToTheDefectSectionToBeOpenedAsAnIssueNotToAPerson(t *testing.T) {
+	for _, section := range []string{"缺陷", "档案状态"} {
+		r := run(t, sample(over(section, withFinding(section, broken, "替换档案"))))
+		code(t, 2, r)
+		mustMatch(t, `缺陷`, r.out())
+		mustMatch(t, `开 issue`, r.out())
+		if strings.Contains(r.out(), "交人") {
+			t.Fatalf("the refusal still hands the row to a person:\n%s", r.out())
+		}
+	}
 }
 
 func TestABrokenProductRowInTheArchiveStateSectionIsMisfiled(t *testing.T) {
@@ -517,152 +526,9 @@ func TestABatchThatDidNotRunNotedAtTheEndIsANoteAndNotARow(t *testing.T) {
 	}
 }
 
-// ---------- 拆表：把要问人的行抽成一张小表 ----------
-
-func docRow(object, disposition string, more ...string) string {
-	finding, evidence := "对不上", "docs/guide/checkout.md 第 3 行"
-	if len(more) > 0 {
-		finding = more[0]
-	}
-	if len(more) > 1 {
-		evidence = more[1]
-	}
-	return fmt.Sprintf("| %s | %s | %s | %s | %s |", object, finding, evidence, disposition, opts)
-}
-
-// withDocRows appends rows right under the one 文档 row the reference sample carries.
-func withDocRows(md string, extra ...string) string {
-	re := regexp.MustCompile(`(?m)^(\| docs/spec/cart-promo/cart-promo\.md .*)$`)
-	return re.ReplaceAllString(md, "${1}\n"+strings.Join(extra, "\n"))
-}
-
-func sectionTitles(md string) []string {
-	var out []string
-	for _, m := range regexp.MustCompile(`(?m)^## (.+)$`).FindAllStringSubmatch(md, -1) {
-		out = append(out, m[1])
-	}
-	return out
-}
-
-func sameTitles(t *testing.T, got string, want ...string) {
-	t.Helper()
-	if fmt.Sprint(sectionTitles(got)) != fmt.Sprint(want) {
-		t.Fatalf("sections %v, want %v\n%s", sectionTitles(got), want, got)
-	}
-}
-
-func TestSplittingTheReferenceSamplePlusAGlossaryAndAnAlarmRowLeavesTheRightSections(t *testing.T) {
-	md := withDocRows(refSample(t), docRow("GLOSSARY.md", "订正", "「结算」条目写的是旧流程"), docRow("docs/guide/checkout.md", "报警", "链接指向的页面不存在"))
-	r := split(t, md)
-	code(t, 0, r)
-	sameTitles(t, r.stdout, "文档", "候选", "DESIGN.md 条目")
-	mustMatch(t, `\| GLOSSARY\.md \|`, r.stdout)
-	mustMatch(t, `\| docs/guide/checkout\.md \|`, r.stdout)
-	mustNotMatch(t, `写 ADR 删 spec`, r.stdout)
-	mustNotMatch(t, `pages/cart--empty|pages/cart--checkout|retro|漏归档`, r.stdout)
-	mustMatch(t, `卡片内边距统一 16px`, r.stdout)  // the 候选 row, whole section
-	mustMatch(t, `Motion 章第 3 条`, r.stdout) // the DESIGN.md row, whole section
-}
-
-func TestTheSmallTableKeepsTheTitleTheOpeningLinesAndTheFiveColumnsAndIsItselfValid(t *testing.T) {
-	md := withDocRows(refSample(t), docRow("GLOSSARY.md", "订正"))
-	out := filepath.Join(t.TempDir(), "ask.md")
-	r := split(t, md, "--out", out)
-	code(t, 0, r)
-	b, err := os.ReadFile(out)
-	if err != nil {
-		t.Fatal(err)
-	}
-	small := string(b)
-	mustMatch(t, `^# 提议表 2026-10-19\n`, small)
-	mustMatch(t, `对账范围：增量——`, small)
-	mustMatch(t, `上一次（2026-10-12）的提议表还没处理`, small)
-	mustMatch(t, `\| 对象 \| 发现 \| 证据 \| 建议处置 \| 选项 \|`, small)
-	code(t, 0, run(t, small))     // the small table passes the same check as the full one
-	mustMatch(t, `3 行`, r.stdout) // the terminal says how many rows went to the file
-}
-
-func TestATableWithOnlyAutomaticRowsSplitsToNothingAndTheOutputSaysThereIsNoRowToAsk(t *testing.T) {
-	md := "# 提议表 2026-10-19\n\n" + strings.Join([]string{
-		section("文档", rowT{"docs/guide/checkout.md", "路径改名", "src/cart/promo.ts", "订正", opts}),
-		section("档案状态", rows["档案状态"]),
-		section("缺陷", rows["缺陷"]),
-		section("retro 候选", rows["retro 候选"]),
-	}, "\n")
-	r := split(t, md)
-	code(t, 0, r)
-	mustMatch(t, `无问人的行`, r.out())
-	mustNotMatch(t, `(?m)^## `, r.out())
-}
-
-func TestWithAFileGivenAndNothingToAskNoFileIsWritten(t *testing.T) {
-	out := filepath.Join(t.TempDir(), "ask.md")
-	r := split(t, "# 提议表 2026-10-19\n\n"+emptySections("无"), "--out", out)
-	code(t, 0, r)
-	mustMatch(t, `无问人的行`, r.out())
-	if _, err := os.Stat(out); !os.IsNotExist(err) {
-		t.Fatal("a file was written", err)
-	}
-}
-
-func TestAnAlarmOrAskDispositionWithAParentheticalNoteStillGoesToTheHumanOtherDocRowsDoNot(t *testing.T) {
-	md := func(d string) string {
-		return "# 提议表 2026-10-19\n\n" + section("文档", rowT{"docs/guide/checkout.md", "链接失效", "x", d, opts})
-	}
-	for _, d := range []string{"报警（链接失效）", "报警 (link dead)", "问人（两份文档说法相反）", "问人"} {
-		r := split(t, md(d))
-		code(t, 0, r)
-		sameTitles(t, r.stdout, "文档")
-	}
-	for _, d := range []string{"订正", "写 ADR 删 spec", "写 ADR 未采纳删 spec", "标注被取代", "删漏网工单", "迁移布局", "删除", "订正（路径改名）"} {
-		mustMatch(t, `无问人的行`, split(t, md(d)).out())
-	}
-}
-
-func TestGlossaryAsTheObjectGoesToTheHumanWhateverTheDispositionAPathThatMerelyContainsItDoesNot(t *testing.T) {
-	md := func(object, d string) string {
-		return "# 提议表 2026-10-19\n\n" + section("文档", rowT{object, "对不上", "x", d, opts})
-	}
-	for _, d := range []string{"订正", "删除", "标注被取代"} {
-		sameTitles(t, split(t, md("GLOSSARY.md", d)).stdout, "文档")
-	}
-	sameTitles(t, split(t, md("GLOSSARY.md 第 12 行「结算」条目", "订正")).stdout, "文档")
-	sameTitles(t, split(t, md("`GLOSSARY.md`", "订正")).stdout, "文档")
-	mustMatch(t, `无问人的行`, split(t, md("docs/old/GLOSSARY.md.bak", "删除")).out())
-}
-
-func TestEveryRowInCandidatesAndDesignMdGoesToTheHumanWhateverItsDisposition(t *testing.T) {
-	rejected := rowT{"候选：通用原则：只有会丢东西时才确认", "换个产品也成立", "无图：说的是确认的时机", "驳回", opts}
-	r := split(t, "# 提议表 2026-10-19\n\n"+section("候选", rejected)+"\n"+section("DESIGN.md 条目", rows["DESIGN.md 条目"]))
-	code(t, 0, r)
-	sameTitles(t, r.stdout, "候选", "DESIGN.md 条目")
-}
-
-func TestACellWithAnEscapedPipeSurvivesTheSplit(t *testing.T) {
-	row := rowT{"GLOSSARY.md", `写成了 a \| b`, "x", "订正", opts}
-	r := split(t, "# 提议表 2026-10-19\n\n"+section("文档", row))
-	mustMatch(t, `a \\\| b`, r.stdout)
-	code(t, 0, run(t, r.stdout))
-}
-
-func TestATableThatIsNotValidIsReportedAsBeforeWithTheSameExitCodeAndIsNotSplit(t *testing.T) {
-	bad := sample(over("文档", withDisposition("文档", "顺手重构一下")))
-	file := write(t, bad)
-	plain := dyna("dreaming", "table", "submit", file)
-	withSplit := dyna("dreaming", "table", "split", file)
-	if plain.code != 2 || withSplit.code != 2 {
-		t.Fatal(plain, withSplit)
-	}
-	mustMatch(t, `顺手重构一下`, withSplit.out())
-	mustNotMatch(t, `(?m)^# 提议表`, withSplit.out())
-	if plain.stdout != withSplit.stdout {
-		t.Fatalf("not the same report:\n%s\n%s", plain.stdout, withSplit.stdout)
-	}
-}
-
 // ---------- 记忆：设备上那一份记忆的整理行 ----------
 
-var memoryDispositions = []string{"挪进项目", "合并", "订正", "毕业", "删除", "缩短索引行", "问人"}
+var memoryDispositions = []string{"挪进项目", "合并", "订正", "毕业", "删除", "缩短索引行"}
 
 func memoryRow(object, disposition string) rowT {
 	return rowT{object, "两条规矩对同一情形给出相反的做法", "feedback-a.md 第 3 行；feedback-b.md 第 5 行", disposition, opts}
@@ -681,7 +547,7 @@ func TestAMemoryRowProposingArchiveIsOutsideTheClosedSet(t *testing.T) {
 	code(t, 2, r)
 	mustMatch(t, `记忆`, r.out())
 	mustMatch(t, `「归档」`, r.out())
-	mustMatch(t, `挪进项目 / 合并 / 订正 / 毕业 / 删除 / 缩短索引行 / 问人`, r.out())
+	mustMatch(t, `挪进项目 / 合并 / 订正 / 毕业 / 删除 / 缩短索引行`, r.out())
 }
 
 func TestADispositionOfAnotherRowTypeDoesNotCarryOverToMemory(t *testing.T) {
@@ -690,38 +556,47 @@ func TestADispositionOfAnotherRowTypeDoesNotCarryOverToMemory(t *testing.T) {
 	}
 }
 
-func TestSplitPullsOnlyTheAskRowOutOfAMemorySection(t *testing.T) {
-	md := memoryTable(memoryRow("memory/feedback-a.md", "问人"), memoryRow("memory/acme-shop-launch-batch.md", "挪进项目"))
-	r := split(t, md)
-	code(t, 0, r)
-	sameTitles(t, r.stdout, "记忆")
-	mustMatch(t, `memory/feedback-a\.md`, r.stdout)
-	mustNotMatch(t, `acme-shop-launch-batch`, r.stdout)
-	mustMatch(t, `memory/feedback-a\.md`, split(t, strings.Replace(md, "| 问人 |", "| 问人（相反） |", 1)).out())
-}
+// ---------- the command's own seams ----------
 
-func TestAMemorySectionWithNoAskRowSplitsToNothing(t *testing.T) {
-	r := split(t, memoryTable(memoryRow("memory/a.md", "合并"), memoryRow("memory/b.md", "毕业")))
-	mustMatch(t, `无问人的行`, r.out())
-	mustNotMatch(t, `(?m)^## `, r.out())
-}
-
-// ---------- the new command's own seams ----------
-
-func TestSplitWithAnEmptyOutNameOrNoFileIsAUsageError(t *testing.T) {
-	file := write(t, sample(nil))
-	code(t, 1, dyna("dreaming", "table", "split", file, "--out="))
-	code(t, 1, dyna("dreaming", "table", "split"))
+func TestSubmitWithNoFileOrAFileThatIsNotThereIsAUsageError(t *testing.T) {
 	code(t, 1, dyna("dreaming", "table", "submit"))
 	code(t, 1, dyna("dreaming", "table", "submit", filepath.Join(t.TempDir(), "nope.md")))
 }
 
-func TestSplitPrintsTheSmallTableWhenNoOutIsGiven(t *testing.T) {
-	r := split(t, withDocRows(refSample(t), docRow("GLOSSARY.md", "订正")))
-	code(t, 0, r)
-	if !strings.HasPrefix(r.stdout, "# 提议表 2026-10-19\n") {
-		t.Fatal(r.stdout)
+// ---------- no row is put to a human: the closed set has no ask disposition and there is no split ----------
+
+func TestTheThreeAskDispositionsAreOutsideTheClosedSetAndTheRowIsNamed(t *testing.T) {
+	for _, c := range []struct {
+		typ, disposition, legal string
+		table                   func(d string) string
+	}{
+		{"文档", "问人", "写 ADR 未采纳删 spec", func(d string) string {
+			return "# 提议表 2026-10-19\n\n" + section("文档", rowT{"docs/guide/checkout.md", "两份文档说法相反", "x", d, opts})
+		}},
+		{"DESIGN.md 条目", "交人裁决", "改法", func(d string) string {
+			return "# 提议表 2026-10-19\n\n" + section("DESIGN.md 条目", rowT{"Shapes 章", "规则写 8px，代码是 10px", "旧：「圆角 8px」→ 新：「圆角 10px」；依据：「对账」法和代码对不上", d, opts})
+		}},
+		{"记忆", "问人", "合并", func(d string) string {
+			return memoryTable(memoryRow("memory/feedback-a.md", d))
+		}},
+	} {
+		r := run(t, c.table(c.disposition))
+		code(t, 2, r)
+		mustMatch(t, c.typ, r.out())
+		mustMatch(t, `第 \d+ 行`, r.out()) // the row is named by its line
+		mustMatch(t, "「"+c.disposition+"」", r.out())
+		code(t, 0, run(t, c.table(c.legal)))
 	}
+}
+
+func TestSplitIsNotInTheCommandTree(t *testing.T) {
+	file := write(t, sample(nil))
+	r := dyna("dreaming", "table", "split", file)
+	if r.code == 0 {
+		t.Fatal("split still runs:\n" + r.out())
+	}
+	mustNotMatch(t, `(?m)^# 提议表`, r.out())
+	mustNotMatch(t, `无问人的行|行问人`, r.out())
 }
 
 // ---------- the old script answers the same ----------
@@ -748,7 +623,7 @@ func TestTheOldScriptAnswersTheSame(t *testing.T) {
 		"dup":       sample(nil) + "\n" + section("文档", rows["文档"]),
 		"unknown":   sample(nil) + "\n" + section("随便写点什么", rowT{"x", "y", "z", "驳回", opts}),
 		"opening":   withOpening(sample(nil), scopeLine, previousLine),
-		"memory":    memoryTable(memoryRow("memory/feedback-a.md", "问人"), memoryRow("memory/b.md", "合并")),
+		"memory":    memoryTable(memoryRow("memory/feedback-a.md", "合并"), memoryRow("memory/b.md", "毕业")),
 		"glossary":  "# 提议表 2026-10-19\n\n" + section("文档", rowT{"`GLOSSARY.md`", "对不上", "x", "订正", opts}, rowT{"docs/old/GLOSSARY.md.bak", "对不上", "x", "删除", opts}),
 		"pipe":      "# 提议表 2026-10-19\n\n" + section("文档", rowT{"GLOSSARY.md", `写成了 a \| b`, "x", "订正", opts}),
 		"fullwidth": "# 提议表 2026-10-19\n\n" + section("文档", rowT{"GLOSSARY.md", "全角　空格", "x", "订正　（路径改名）", opts}),
@@ -778,23 +653,12 @@ func TestTheOldScriptAnswersTheSame(t *testing.T) {
 		}{
 			{nil, []string{"submit"}},
 			{[]string{"--json"}, []string{"submit", "--json"}},
-			{[]string{"--split-ask"}, []string{"split"}},
 		} {
 			wantOut, wantCode := runOld(append([]string{file}, c.old...)...)
 			got := dyna(append(append([]string{"dreaming", "table"}, c.new[0], file), c.new[1:]...)...)
 			if got.stdout != wantOut || got.code != wantCode {
 				t.Errorf("%s %v: old (%d)\n%s\nnew (%d)\n%s", name, c.old, wantCode, wantOut, got.code, got.stdout)
 			}
-		}
-		// --split-ask=<file> writes the same small table and says the same thing
-		oldOut := filepath.Join(t.TempDir(), "old.md")
-		newOut := filepath.Join(t.TempDir(), "new.md")
-		oldSay, oldCode := runOld(file, "--split-ask="+oldOut)
-		got := dyna("dreaming", "table", "split", file, "--out", newOut)
-		oldFile, _ := os.ReadFile(oldOut)
-		newFile, _ := os.ReadFile(newOut)
-		if string(oldFile) != string(newFile) || oldCode != got.code || strings.ReplaceAll(oldSay, oldOut, "OUT") != strings.ReplaceAll(got.stdout, newOut, "OUT") {
-			t.Errorf("%s --out: old (%d) %q %q; new (%d) %q %q", name, oldCode, oldSay, oldFile, got.code, got.stdout, newFile)
 		}
 	}
 }
@@ -809,16 +673,4 @@ func TestAShelvedDesignRowTakesDeleteOrKeepAndNothingElse(t *testing.T) {
 	code(t, 2, r)
 	mustMatch(t, `暂缓设计`, r.out())
 	mustMatch(t, `删除 / 留着`, r.out())
-}
-
-func TestSplittingAShelvedDesignDeleteRowGoesToTheHumanAndAKeepRowStaysAutomatic(t *testing.T) {
-	keep := rowT{"docs/design/pending/menu-redesign/", "spec 还在：issue #44 开着", "spec 目录在主分支；#44 open", "留着", opts}
-	del := rowT{"docs/design/pending/cart-promo/", "spec 已了结", "issue #31 closed", "删除（已了结）", opts}
-	r := split(t, "# 提议表 2026-10-19\n\n"+section("暂缓设计", keep, del))
-	code(t, 0, r)
-	sameTitles(t, r.stdout, "暂缓设计")
-	mustMatch(t, `cart-promo`, r.stdout)
-	mustNotMatch(t, `menu-redesign`, r.stdout)
-	onlyKeep := split(t, "# 提议表 2026-10-19\n\n"+section("暂缓设计", keep))
-	mustMatch(t, `无问人的行`, onlyKeep.stdout)
 }

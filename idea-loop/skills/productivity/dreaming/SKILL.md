@@ -3,9 +3,9 @@ name: dreaming
 description: 知识库、设计档案、DESIGN.md 和术语表跟代码的对账：提议该订正、归档、删除的内容。人要对账、说文档过期了、或说 dreaming 时用。
 ---
 
-文档写下时是对的，代码往前走了，没人回头改。这个 skill 拿每份文档的自我陈述去撞真实的代码和 PR 状态，判处置。**行按风险分两类**：会判错或删了找不回的（`DESIGN.md`、文档里的冲突、`GLOSSARY.md`、要删的暂缓设计、`记忆` 的 `问人` 行，另加所有 `候选` 行）问人，其余按各自的建议处置自己执行，不进汇报。
+文档写下时是对的，代码往前走了，没人回头改。这个 skill 拿每份文档的自我陈述去撞真实的代码和 PR 状态，判处置。**每一行都按它自己的建议处置执行**，提交进 home，没有一行等人回：定时跑完终端就关，人的回话没人接。只有执行失败的行才摆给人。
 
-**dreaming 只编排**：起环境、派工、汇提议表、拆出问人的小表、执行自动那份并提交 home、问人那份做审核页与推送。每段对账由一个专职 agent 做，提议段里只读，只写自己的中间物。
+**dreaming 只编排**：起环境、派工、汇提议表、执行并提交 home、没执行成的行做小表与推送。每段对账由一个专职 agent 做，提议段里只读，只写自己的中间物。
 
 先用 Skill 工具调 `idea-loop:wiki-conventions`（项目目录、frontmatter、死链检查、术语表都按它）和 `idea-loop:issues`（issue 的状态；spec 了结与否）。
 
@@ -24,13 +24,13 @@ description: 知识库、设计档案、DESIGN.md 和术语表跟代码的对账
 照项目清单（home `AGENTS.md` 的 `## 项目`）的顺序，每个项目做 1–3 步，全部做完做第 4 步；做法见 [references/per-project.md](references/per-project.md)。
 
 1. **取项目**：`where --project <名字>` 拿项目目录；把登记的本地 clone 同步到 origin 最新，从 `origin/<基准分支>` 在 home 的 `.worktrees/` 下切一个 worktree（不动人在 clone 里的工作），对完删掉。基准分支取 `<项目目录>/DEVELOPMENT.md` 的「分支」节。完成条件：项目目录和代码 worktree 都在。
-2. **对账**：下面的「流程」。`<docs>` 指 `<项目目录>/docs/`，对的是这个 worktree 里的代码。完成条件：自动那份已提交，问人的行已摆给人。
+2. **对账**：下面的「流程」。`<docs>` 指 `<项目目录>/docs/`，对的是这个 worktree 里的代码。完成条件：每一行都执行了或记为没执行成，提交已进 home；汇报写每个项目提交了几行和提交号。
 3. **重写项目地图** `projects/<名字>/AGENTS.md`，不超过 2000 字，`commit` 到 home（内容没变就没有提交）。
 4. **重写设备地图**：只改 `~/home/AGENTS.md` 的「## 设备地图」一节，不超过 2000 字；「## 项目」一节由 setup 维护，不改。
 
 跑不了的项目（本地 clone 不在、fetch 失败、`where` 报「还没搬」）跳过，汇报里写一行原因，不挡后面的项目。有项目没对完，这次就不算成功，汇报里写明哪个。人手敲时（会话开在某个项目的代码 worktree 里）只对这一个项目做 1–3 步。开在 home 时项目自己的 hook、`.mcp.json`、`.claude/skills` 都不加载，对账只用 idea-loop 自己的工具。
 
-## 流程：提议段，之后自动与问人分开走
+## 流程：提议段，之后执行
 
 **提议段**，只读不写：
 
@@ -51,11 +51,9 @@ description: 知识库、设计档案、DESIGN.md 和术语表跟代码的对账
 
    没有设计档案目录时不起 ui-reviewer，不写档案那几节。
 4. **汇提议表**：把三个 agent 交回的行、漏归档与初扫的行并成一张表；ui-reviewer 交回的 `补扫页面` 行先照 [references/archive-reconcile.md](references/archive-reconcile.md) 的「源码波」处理。标题下先写对账范围那一行（上一张提议表还没处理时再加一行），形状、各类行的处置闭集、怎么摆给人，照 [references/proposal-table.md](references/proposal-table.md)。先过 `dyna dreaming table submit <表>`，退出码 0 才往下走。完整表是执行段的输入和提交消息正文的来源，不摆给人。完成条件：校验通过。
-5. **拆表**：`dyna dreaming table split <表> --out <小表路径>` 抽出问人的行。问人的是哪几类行，只由命令判，这里不另写一份；它报「无问人的行」就没有问人那份。
+**执行段**（汇提议表后立刻做）：照 [references/proposal-table.md](references/proposal-table.md) 的「执行段」，按完整表里每一行自己的建议处置执行，改动照 `idea-loop:wiki-conventions` 的「知识库落地」`commit` 到 home。执行段不拆给 agent。提交前照该 reference 的「提交前检查」过一遍；没过就不提交，改动留在工作区。
 
-**自动那份**（拆表后立刻做）：照 [references/proposal-table.md](references/proposal-table.md) 的「执行段」，按完整表里每一行自己的建议处置执行（问人的行除外），改动照 `idea-loop:wiki-conventions` 的「知识库落地」`commit` 到 home（`DESIGN.md`、`GLOSSARY.md` 的行都问人，这份不碰）。执行段不拆给 agent。提交前照该 reference 的「提交前检查」过一遍；没过就不提交，改动留在工作区。
-
-**问人那份**（有行才有）：小表在会话里按节摆给人，`候选` 与 `DESIGN.md 条目` 有行时另做一页审核页，照 [references/review-page.md](references/review-page.md)；用『推送』通知人。人不回，不挡什么。人回了，只执行批了的那几行，同样检查后 `commit` 到 home。
+**没执行成的行**（有才有）：那一行的改动从工作区撤掉，不进提交；在会话里按节摆成一张同提议表形状的小表，`候选` 与 `DESIGN.md 条目` 有行时另做一页审核页，照 [references/review-page.md](references/review-page.md)；用『推送』通知人。人不回，不挡什么，下次对账这些行会再出现。
 
 **收尾**（何时推送、回滚、中间物清理、重跑）：照 [references/proposal-table.md](references/proposal-table.md) 的「收尾」。
 

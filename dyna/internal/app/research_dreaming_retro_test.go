@@ -21,7 +21,7 @@ func TestRegistryHasEveryResearchDreamingAndRetroCommandMarkedForSessions(t *tes
 	}
 	want := []string{
 		"research submit",
-		"dreaming table submit", "dreaming table split",
+		"dreaming table submit",
 		"retro install", "retro pool count", "retro pool reopened", "retro digest", "retro locate",
 	}
 	have := map[string]registry.Command{}
@@ -61,7 +61,6 @@ func TestRegistryHasEveryResearchDreamingAndRetroCommandMarkedForSessions(t *tes
 	for name, want := range map[string]string{
 		"research submit":       "json,ledger,light,opinions",
 		"dreaming table submit": "json",
-		"dreaming table split":  "json,out",
 		"retro install":         "dest",
 		"retro digest":          "ai-max",
 		"retro locate":          "dir,marker,session",
