@@ -1,21 +1,14 @@
-# 提议表：形状，问人和自动怎么分，执行与提交
+# 提议表：形状，执行与提交
 
-提议表是提议段唯一的输出，也是执行段唯一的输入。执行段碰两类行：自动的行（按各自的建议处置，不问人）、问人的行里人批了的；问人的行里人没批的不碰。写完表先过 `dyna dreaming table submit`，退出码 0 才往下走，2 就按它逐条点名的问题改。
+提议表是提议段唯一的输出，也是执行段唯一的输入。执行段碰表里的每一行，按各自的建议处置，不等人确认。写完表先过 `dyna dreaming table submit`，退出码 0 才往下走，2 就按它逐条点名的问题改。
 
 ## 放哪、谁看
 
 - 表写在这个项目的中间物目录 `<home>/.tmp/dreaming/<YYYY-MM-DD>/<名字>/proposal.md`（home 的 `.gitignore` 忽略 `.tmp/`，不进版本库）；下文与各 reference 写的 `.tmp/dreaming/<日期>/` 都指这个项目的目录。代码在从 `origin/<基准分支>` 新切的 worktree 里，不是任何一个进行中需求的工作区；知识库在项目目录，改动直接 `commit` 到 home（[per-project.md](per-project.md)）。
 - **完整表不摆给人**：它是执行段的输入和提交消息正文的来源。
-- **只摆问人的小表**：`dyna dreaming table split <表> --out .tmp/dreaming/<日期>/ask.md` 抽出来（形状同提议表，空节不写；命令报「无问人的行」就没有这一份）。一屏摆得下就在会话里按节摆给人；摆不下就用『发布审阅页』发出，会话里按节摆。`候选` 和 `DESIGN.md 条目` 有行时另做审核页（[review-page.md](review-page.md)）。有行就用『推送』发一句：几类、共几行。
-- 人在会话里对小表逐行回「批 / 不批 / 改成…」。不批的行不执行；「改成…」按人的话改那一行再执行。人不回，不挡任何东西：自动那份照常已经执行并提交。
+- **只摆没执行成的行**：执行失败的行（见执行段）整理成一张同提议表形状的小表（空节不写），写到 `.tmp/dreaming/<日期>/not-done.md`。一屏摆得下就在会话里按节摆给人；摆不下就用『发布审阅页』发出，会话里按节摆。其中有 `候选` 和 `DESIGN.md 条目` 的行，另做审核页（[review-page.md](review-page.md)）。有行就用『推送』发一句：几类、共几行、各卡在哪。没有没执行成的行就没有这一份。
+- 人不回，不挡任何东西：其余的行已经执行并提交；没执行成的行下次对账会再出现。
 - 『发布审阅页』『推送』等运行环境的能力，做法照 `dyna runtime show <能力>`。
-
-## 问人的行和自动的行
-
-哪些行问人，只由 `dyna dreaming table split` 判，判据只写在命令里，列举只写在 `idea-loop:dreaming` 开头那一处，这里都不另抄一份。其余行归自动。
-
-- **自动的行**：「批了」就是照它自己的建议处置执行，下文与各 reference 里的「执行段」「只执行批了的行」据此成立。人看不到这些行，除非翻提交消息正文。
-- **问人的行**：人回「批」或「改成…」才执行；「不批」的原样留着，下一次对账会再出现。
 
 ## 表怎么汇成
 
@@ -48,7 +41,7 @@
 
 - 一行一个对象（一份文档、一个档案状态、一条候选、一个漏归档的需求、一条攒够次数的 retro 候选、`DESIGN.md` 的一处）。五列都要填。
 - 「建议处置」从该行类型自己的闭集里取，后面可以跟一个括号写补充（`订正（路径改名）`）。闭集里找不到合适的，说明这份文件缺一条：先补闭集和校验命令的单测，再写表。
-- 「选项」写人的几种回法（至少「批 / 不批 / 改成…」；两种解释分不清时把两种都写上）。自动的行也写这一格，没人读它。
+- 「选项」写这一行另外能走的做法（闭集里别的处置，各一句；两种解释分不清时把两种都写上）。执行只读「建议处置」，不读这一格。
 - 跑过的部分，一节没有行就写一行 `无`：节在，才说明这一部分跑过了。没跑的部分整节不写。
 - 节内可以有表格以外的说明行，最常见的是全站初扫末尾的 `未扫：…`；说明行不算「行」，不让表变成非空。
 - 没跑成的批（实时波交回 `incomplete`、环境起不来）写在表末尾一行说明里：哪些状态没判、为什么，再附一句「下次可说全量补上」。它也是说明行，不让空表变成非空。
@@ -56,16 +49,16 @@
 
 | 节（行类型） | 一行是什么 | 建议处置的闭集 |
 |---|---|---|
-| `文档` | 文档对账（`adr-reconciler`）里一份有话要说的文档 | 写 ADR 删 spec · 写 ADR 未采纳删 spec · 报警 · 订正 · 标注被取代 · 删漏网工单 · 问人 · 迁移布局 · 删除 |
+| `文档` | 文档对账（`adr-reconciler`）里一份有话要说的文档 | 写 ADR 删 spec · 写 ADR 未采纳删 spec · 报警 · 订正 · 标注被取代 · 删漏网工单 · 迁移布局 · 删除 |
 | `档案对象` | 设计档案里源码一侧查出问题的一个对象 | 改代码路径 · 删对象 · 补扫页面 · 标进入方式过期 |
 | `档案状态` | 实时重新驱动后，一个有话要说的状态 | 替换档案 · 改进入方式 · 补进不去说明 |
 | `初扫页面` | 全站初扫建出来的一整页（整页一行） | 新增页面 |
 | `候选` | 一条待蒸馏的设计法候选 | 改写已有规则 · 追加新规则 · 已覆盖不加 · 留在原处 · 起草通用原则 issue · 起草缺陷 issue · 驳回 |
 | `漏归档` | 基准分支上 `docs/design/tmp/<spec-slug>/` 里还留着设计产物、而 spec 已完成或已没有 spec 目录的一个需求（绕过合并步骤合进去的），见 [missed-archive.md](missed-archive.md) | 补归档 · 丢弃 |
 | `retro 候选` | 候选池（`docs/records/retro-candidates/`）里出现 ≥ 3 次、还在池里的一条候选，见 [retro-candidates.md](retro-candidates.md) | 开 issue：机械检查 · 开 issue：改 skill · 留在池里 · 驳回 |
-| `记忆` | 设备记忆（`<home>/memory/`）里一条有话要说的记忆文件或索引行，见 [memory-tidy.md](memory-tidy.md) | 挪进项目 · 合并 · 订正 · 毕业 · 删除 · 缩短索引行 · 问人 |
-| `DESIGN.md 条目` | `DESIGN.md` 里对账出问题的一处 | 改法 · 移出 · 删除 · 改写为全局规则 · 合并为一条 · 新建 DESIGN.md · 处理 lint 警告 · 交人裁决 |
-| `暂缓设计` | 项目目录的 `docs/design/pending/` 里暂缓的一份设计，和它的 spec 是否已了结，见 [pending-designs.md](pending-designs.md) | 删除 · 留着 |
+| `记忆` | 设备记忆（`<home>/memory/`）里一条有话要说的记忆文件或索引行，见 [memory-tidy.md](memory-tidy.md) | 挪进项目 · 合并 · 订正 · 毕业 · 删除 · 缩短索引行 |
+| `DESIGN.md 条目` | `DESIGN.md` 里对账出问题的一处 | 改法 · 移出 · 删除 · 改写为全局规则 · 合并为一条 · 新建 DESIGN.md · 处理 lint 警告 |
+| `暂缓设计` | 项目目录的 `docs/design/pending/` 里暂缓的一份设计，和它的 spec 是否已了结，见 [pending-designs.md](pending-designs.md) | 删除（挪进备份）· 留着 |
 | `缺陷` | 一条要开到目标仓库的 issue 草稿 | 开 issue · 已有 #N（N 是已开着的那条的编号） |
 
 ### 「发现」的开头是判定
@@ -79,10 +72,10 @@
 - **产品坏了不改档案**：「产品坏了」的行只进 `缺陷` 一节，处置只有「开 issue」或「已有 #N」。把坏掉的样子写进档案，就是把一次回归冻成真值。
 - **初扫行指向 `tmp/`**：`初扫页面` 的证据指向 `tmp/` 下这次建出来的页面草稿。
 - **删对象写引用**：`档案对象` 的 `删对象`，证据里写「引用：」，列出还引用它的节点与边；没有就写「引用：无」。
-- **`候选`**：证据里有图（这条规则说的那块界面，取自设计档案或实现）；实在没有界面写「无图：原因」。处置是 `改写已有规则` 或 `追加新规则` 的，还要写「并进：」（进哪一章哪一条）和旧文新文并排（`旧：「…」→ 新：「…」`，追加写 `旧：无`）。人可能不在场，并排的文字写在表里。
+- **`候选`**：证据里有图（这条规则说的那块界面，取自设计档案或实现）；实在没有界面写「无图：原因」。处置是 `改写已有规则` 或 `追加新规则` 的，还要写「并进：」（进哪一章哪一条）和旧文新文并排（`旧：「…」→ 新：「…」`，追加写 `旧：无`）。执行时人不在场，并排的文字写在表里，执行段照它落笔。
 - **`暂缓设计`**：证据格写三样：项目目录的路径、目录里有什么（`imagine/`、`canvas/` 到哪一版）、spec 是否了结的查法与结果（spec 目录还在不在、`issues:` 里的 issue 各什么状态）。
 - **`retro 候选`**：证据格放各次出现的逐字原话和决定记录链接，不能空；它是开出去的 issue 的正文素材，也是这条候选攒够次数的凭据。
-- **`DESIGN.md 条目`**：证据里写「依据：」并点名那条标准（design-modeling 的哪一节，具体到哪条规则或哪一行；官方 design.md 规范；或 lint 规则名），还要有旧文（`旧：「…」`）和改后的样子（`→ 新：「…」`，删掉写 `→ 删`）。`新建 DESIGN.md` 没有旧文；`交人裁决` 的新文写在「选项」里，每个选项一份。
+- **`DESIGN.md 条目`**：证据里写「依据：」并点名那条标准（design-modeling 的哪一节，具体到哪条规则或哪一行；官方 design.md 规范；或 lint 规则名），还要有旧文（`旧：「…」`）和改后的样子（`→ 新：「…」`，删掉写 `→ 删`）。`新建 DESIGN.md` 没有旧文。
 
 档案那几类行怎么产生，见 [archive-reconcile.md](archive-reconcile.md) 与 [initial-scan.md](initial-scan.md)。
 
@@ -101,7 +94,7 @@
 
 | 对象 | 发现 | 证据 | 建议处置 | 选项 |
 |---|---|---|---|---|
-| docs/spec/cart-promo/cart-promo.md | 它 `issues:` 里的 #31 还开着；促销徽章组件与接口都已在树上，PR 标题对得上 | src/cart/promo.ts、PR 已合并 | 写 ADR 删 spec | 批 / 不批 / 改成… |
+| docs/spec/cart-promo/cart-promo.md | 它 `issues:` 里的 #31 还开着；促销徽章组件与接口都已在树上，PR 标题对得上 | src/cart/promo.ts、PR 已合并 | 写 ADR 删 spec | 留着 spec 并重开 issue |
 
 ## 档案对象
 
@@ -111,7 +104,7 @@
 
 | 对象 | 发现 | 证据 | 建议处置 | 选项 |
 |---|---|---|---|---|
-| pages/cart--empty | 档案过期：空购物车的文案改了，引用的代码自上次改动有 3 次提交 | ![档案里的](docs/design/prod/pages/cart/assets/cart--empty.png) ![现在的](docs/design/tmp/dreaming-2026-10-19/delta/pages/cart/assets/cart--empty.png) | 替换档案 | 批 / 不批 / 改成… |
+| pages/cart--empty | 档案过期：空购物车的文案改了，引用的代码自上次改动有 3 次提交 | ![档案里的](docs/design/prod/pages/cart/assets/cart--empty.png) ![现在的](docs/design/tmp/dreaming-2026-10-19/delta/pages/cart/assets/cart--empty.png) | 替换档案 | 改进入方式 |
 
 ## 初扫页面
 
@@ -121,53 +114,50 @@
 
 | 对象 | 发现 | 证据 | 建议处置 | 选项 |
 |---|---|---|---|---|
-| 候选：卡片内边距统一 16px（来源：对象正文的候选；组件 PromoCard、OrderCard 重复，共 2 次） | 与已有规则「卡片内边距 12px」矛盾 | ![促销卡](docs/design/prod/components/PromoCard/assets/promo-card.png) ![订单卡](docs/design/prod/components/OrderCard/assets/order-card.png) 并进：Components · 卡片（改写）；旧：「卡片内边距 12px」→ 新：「卡片内边距 16px」 | 改写已有规则 | 采纳 / 改措辞 / 留在原处 / 驳回 |
+| 候选：卡片内边距统一 16px（来源：对象正文的候选；组件 PromoCard、OrderCard 重复，共 2 次） | 与已有规则「卡片内边距 12px」矛盾 | ![促销卡](docs/design/prod/components/PromoCard/assets/promo-card.png) ![订单卡](docs/design/prod/components/OrderCard/assets/order-card.png) 并进：Components · 卡片（改写）；旧：「卡片内边距 12px」→ 新：「卡片内边距 16px」 | 改写已有规则 | 留在原处 / 驳回 |
 
 ## 漏归档
 
 | 对象 | 发现 | 证据 | 建议处置 | 选项 |
 |---|---|---|---|---|
-| docs/design/tmp/cart-promo/ | spec 已是「完成」；tmp 里还留着 canvas/ 与 delta/，没经过归档 | home 的 HEAD 里 projects/cart/docs/design/tmp/cart-promo/ 列出 12 个文件；spec 状态：完成 | 补归档 | 批 / 不批 / 改成… |
+| docs/design/tmp/cart-promo/ | spec 已是「完成」；tmp 里还留着 canvas/ 与 delta/，没经过归档 | home 的 HEAD 里 projects/cart/docs/design/tmp/cart-promo/ 列出 12 个文件；spec 状态：完成 | 补归档 | 丢弃 |
 
 ## 暂缓设计
 
 | 对象 | 发现 | 证据 | 建议处置 | 选项 |
 |---|---|---|---|---|
-| docs/design/pending/menu-redesign/ | spec 还在：它 `issues:` 里的 #44 开着，设计先暂缓着 | 项目目录 ~/home/projects/shop；imagine/、canvas/ 到 v7；项目目录里 docs/spec/menu-redesign/ 在，#44 open | 留着 | 删 / 留着 / 改成… |
+| docs/design/pending/menu-redesign/ | spec 还在：它 `issues:` 里的 #44 开着，设计先暂缓着 | 项目目录 ~/home/projects/shop；imagine/、canvas/ 到 v7；项目目录里 docs/spec/menu-redesign/ 在，#44 open | 留着 | 删除 |
 
 ## retro 候选
 
 | 对象 | 发现 | 证据 | 建议处置 | 选项 |
 |---|---|---|---|---|
-| 候选：下单前先核对自动填好的字段（落点 `idea-loop:seo-outreach`；docs/records/retro-candidates/2026-10-26-seo-outreach-verify-autofilled-fields.md） | 出现 3 次（acme-shop#12、#19、#23）；已推翻 0 条；无反例 | acme-shop#12：「提交前先看一眼自动填的邮箱对不对。」，决定记录：[[12]]；acme-shop#19：「又是自动填错了邮箱。」，决定记录：[[19]]；acme-shop#23：「还是先核对再提交。」，决定记录：[[23]] | 开 issue：改 skill | 批 / 留在池里 / 驳回 / 改成… |
+| 候选：下单前先核对自动填好的字段（落点 `idea-loop:seo-outreach`；docs/records/retro-candidates/2026-10-26-seo-outreach-verify-autofilled-fields.md） | 出现 3 次（acme-shop#12、#19、#23）；已推翻 0 条；无反例 | acme-shop#12：「提交前先看一眼自动填的邮箱对不对。」，决定记录：[[12]]；acme-shop#19：「又是自动填错了邮箱。」，决定记录：[[19]]；acme-shop#23：「还是先核对再提交。」，决定记录：[[23]] | 开 issue：改 skill | 留在池里 / 驳回 |
 
 ## DESIGN.md 条目
 
 | 对象 | 发现 | 证据 | 建议处置 | 选项 |
 |---|---|---|---|---|
-| Motion 章第 3 条 | 带日期的先例：不属于设计系统本身 | DESIGN.md 第 88 行；旧：「结算弹层淡入 0.2s（2026-07-16 定）」→ 删；依据：design-modeling「五条写法规则」第 5 条「只写当前状态」、「明确不进 DESIGN.md 的内容」里的带日期的先例 | 删除 | 按新文改 / 改措辞 / 不改 |
+| Motion 章第 3 条 | 带日期的先例：不属于设计系统本身 | DESIGN.md 第 88 行；旧：「结算弹层淡入 0.2s（2026-07-16 定）」→ 删；依据：design-modeling「五条写法规则」第 5 条「只写当前状态」、「明确不进 DESIGN.md 的内容」里的带日期的先例 | 删除 | 改法 |
 
 ## 记忆
 
 | 对象 | 发现 | 证据 | 建议处置 | 选项 |
 |---|---|---|---|---|
-| memory/cart-promo-rollout.md | 只讲结账产品自己的促销上线批次，别的项目用不到 | 正文第一句「在结账产品里…」；frontmatter 的 originSessionId 对到的工作目录是结账产品 | 挪进项目 | 批 / 不批 / 改成… |
+| memory/cart-promo-rollout.md | 只讲结账产品自己的促销上线批次，别的项目用不到 | 正文第一句「在结账产品里…」；frontmatter 的 originSessionId 对到的工作目录是结账产品 | 挪进项目 | 合并 |
 
 ## 缺陷
 
 | 对象 | 发现 | 证据 | 建议处置 | 选项 |
 |---|---|---|---|---|
-| pages/cart--checkout | 产品坏了：结算按钮点了没反应；也可能是档案没跟上。控制台 TypeError | ![档案里的](docs/design/prod/pages/cart/assets/cart--checkout.png) ![现在的](docs/design/tmp/dreaming-2026-10-19/delta/pages/cart/assets/cart--checkout.png) | 开 issue | 批 / 不批 / 改成… |
+| pages/cart--checkout | 产品坏了：结算按钮点了没反应；也可能是档案没跟上。控制台 TypeError | ![档案里的](docs/design/prod/pages/cart/assets/cart--checkout.png) ![现在的](docs/design/tmp/dreaming-2026-10-19/delta/pages/cart/assets/cart--checkout.png) | 开 issue | 已有 #N |
 
 没跑成的批：pantry 页的 2 个状态（开发服务没起来），没判。下次可说全量补上。
 ```
 
 ## 执行段
 
-代码在提议段那个 worktree 里读，知识库在项目目录；知识库的改动直接 `commit` 到 home（`idea-loop:wiki-conventions` 的「知识库落地」），不开 PR。**做两次**，用同一套按行类型的做法：
-
-- **自动那份**：拆表后立刻做，执行完整表里除问人的行以外的每一行，按它自己的建议处置。
-- **问人那份**：人回了才做，只执行批了的那几行，同样 `commit` 到 home。人一直不回就一直不做。
+代码在提议段那个 worktree 里读，知识库在项目目录；知识库的改动直接 `commit` 到 home（`idea-loop:wiki-conventions` 的「知识库落地」），不开 PR。**只做一次**：表里的每一行，按它自己的建议处置执行，没有一行等人确认。
 
 顺序：
 
@@ -176,27 +166,30 @@
 
 | 行类型 | 怎么执行 |
 |---|---|
-| `文档` | 照 [docs-reconcile.md](docs-reconcile.md) 的「几种情况怎么处置」：先写 ADR（提议段把草稿放在 `adr-drafts/`），再删掉整个 spec 目录；写 ADR、删 spec 时，顺带把设计档案里「决定」的来源链接 `[[<spec-slug>]]` 改指新 ADR（编号不复用、原地改写）。迁移布局照 `idea-loop:wiki-conventions` 的「从平铺布局迁移」。拆进问人小表的 `文档` 行，人回了才照那一行的建议做 |
-| `候选` / `DESIGN.md 条目` | 人批了的行，照 [candidate-distillation.md](candidate-distillation.md) 与 [design-md-reconcile.md](design-md-reconcile.md) 的「执行段」 |
+| `文档` | 照 [docs-reconcile.md](docs-reconcile.md) 的「几种情况怎么处置」：先写 ADR（提议段把草稿放在 `adr-drafts/`），再删掉整个 spec 目录；写 ADR、删 spec 时，顺带把设计档案里「决定」的来源链接 `[[<spec-slug>]]` 改指新 ADR（编号不复用、原地改写）。迁移布局照 `idea-loop:wiki-conventions` 的「从平铺布局迁移」 |
+| `文档` 的「报警」 | 照下面 `缺陷` 一行的做法开成 backlog issue，开到目标仓库，正文写 spec 说的是什么、代码现在是什么，两边各一段；spec 不动，文档也不动 |
+| `候选` / `DESIGN.md 条目` | 照 [candidate-distillation.md](candidate-distillation.md) 与 [design-md-reconcile.md](design-md-reconcile.md) 的「执行段」落笔；lint 过了才算执行成 |
 | `缺陷` | 照 `idea-loop:issues` 的「开一个 issue」开成 backlog issue，开到**目标仓库**，标题和正文用表里起草的，查重时连状态 id 一起搜；「已有 #N」的不开。产品坏了的行只开 issue，档案不动，它的 `evidence/` 图随 tmp 目录一起丢 |
 | `retro 候选` | 照 [retro-candidates.md](retro-candidates.md) 的「执行段」：建议开 issue 的，开到落点所在的仓库，并把候选文件的状态改成 `已开 issue（<链接>）`；建议驳回的改成 `驳回（<理由>）`；留在池里的不动。dreaming 不改 skill |
 | `记忆` | 照 [memory-tidy.md](memory-tidy.md) 的「执行」：在 home 里做、直接提交，不走下面第 3、4 步 |
 | `漏归档` | 照 [missed-archive.md](missed-archive.md) 的「执行段」：补归档是对它跑一次 ui-reviewer 归档模式、草稿过档案校验、归档命令并进 `prod/`；丢弃是删掉 `docs/design/tmp/<spec-slug>/`。都跟其余改动同一次 `commit` |
-| `暂缓设计` | 照 [pending-designs.md](pending-designs.md) 的「执行段」：`留着` 不动；`删除` 只在人批了之后，从项目目录里删掉那一个目录。它不进 git，不在提交里，只在汇报里说删了哪几份 |
-| `候选` 的「起草通用原则 issue」 | 人批了才开，开到 harold-skills 仓库，命令照 `idea-loop:design-modeling` 的「蒸馏」 |
+| `暂缓设计` | 照 [pending-designs.md](pending-designs.md) 的「执行段」：`留着` 不动；`删除` 把那一个目录挪进 home 的 `.backup/dreaming/<日期>/`，不删。它不进 git，不在提交里，只在汇报里说挪到哪、怎么挪回 |
+| `候选` 的「起草通用原则 issue」 | 照建议开，开到 harold-skills 仓库，命令照 `idea-loop:design-modeling` 的「蒸馏」 |
 | `档案对象` / `档案状态` / `初扫页面` | 产物都在 `docs/design/tmp/dreaming-<日期>/delta/`：校验过，再跑档案的归档命令整目录并进 `prod/`。步骤见 [archive-reconcile.md](archive-reconcile.md) 的「执行段」与 [initial-scan.md](initial-scan.md) 的「执行段」 |
 
 档案对象文件的任何改动都走 `delta/` 加归档命令，包括「处理完的候选从档案对象里删掉」：把改过的对象全文放进 `delta/`，随同一次归档并进 `prod/`。
 
-3. **只提交知识库文件**：项目目录里的 `docs/`、`DESIGN.md`、`GLOSSARY.md`（`docs/design/prod/` 里归档命令写的页面、状态、组件与素材在 `docs/` 之内）。归档后 `docs/design/tmp/dreaming-<日期>/` 若还在（这次没有要归档的档案行），整个删掉，不然下一次 dreaming 会把它当成漏归档。`commit` 到 home，只列这次改到的文件，消息「dreaming：<日期> 知识库对账」，正文按节列执行了哪些行、开出去的 issue 编号；问人那份另说哪些行人没批、留着。
+**没执行成的行**：某一行执行时失败（旧文对不上、lint 红、开 issue 失败、挪目录失败），不重试：把那一行改过的路径上的改动撤掉，不进提交，记下哪一行、卡在哪，其余的行照常做完。撤掉后工作区里不留那一行的半成品。
+
+3. **只提交知识库文件**：项目目录里的 `docs/`、`DESIGN.md`、`GLOSSARY.md`（`docs/design/prod/` 里归档命令写的页面、状态、组件与素材在 `docs/` 之内）。归档后 `docs/design/tmp/dreaming-<日期>/` 若还在（这次没有要归档的档案行），整个删掉，不然下一次 dreaming 会把它当成漏归档。`commit` 到 home，只列这次改到的文件，消息「dreaming：<日期> 知识库对账」，正文按节列执行了哪些行、开出去的 issue 编号、挪走的暂缓设计；没执行成的行另列一节。
 4. **提交前检查**：不等人看。依次：
    - 在代码 worktree 里跑 `<项目目录>/REVIEW.md` 的验证命令（那张表里的每一条）、`dyna spec check <docs>`（它报的结构问题只管这次写的 spec，dreaming 不写 spec，所以照旧列出、不处理、不挡提交；别的报告算没过）、删除后查死链；有设计档案时跑 `dyna design archive check`。
    - 全过就第 3 步的 `commit`。有一条没过：不提交，改动留在工作区，用『推送』说哪一条没过。`commit` 报「home 没推上去」不算没过，在汇报里带上这一句，流程照走。
-5. 最后报告给人的只有问人的小表和没提交成、没跑成的部分；已自动提交的行不出现在汇报里。
+5. 最后报告：每个项目提交了几行、提交号；没执行成的小表；没提交成、没跑成的部分。
 
 ## 收尾
 
-- **推送只有三种情况**：有问人的行、自动那份没提交成、哪一部分没跑成。都没有就不推送，空表（这次无事）也不发。
+- **推送只有三种情况**：有行没执行成、执行的改动没提交成、哪一部分没跑成。都没有就不推送，空表（这次无事）也不发。
 - **回滚**：人说「回滚某次 dreaming」，把那次提交还原（新提交抵消它，不改写历史），home 有 `origin` 的接着推送。
-- **中间物何时删**：问人的行处理完（批了的执行了，或每行都回了「不批」；没有问人的行就不用等），且自动那份已经提交（空表没有要提交的），才删这个项目的中间物目录。没删的，下次凭它知道上一张没处理完。
+- **中间物何时删**：提交已进 home（空表没有要提交的）就删这个项目的中间物目录；有行没执行成的留着，没提交成的也留着，下次对账凭它在表头写「上一次（<日期>）的提议表还没处理」。
 - **幂等**：同一批文档重跑，提议表应为空。

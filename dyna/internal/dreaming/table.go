@@ -1,18 +1,17 @@
 // Package dreaming is the `dreaming` module: the gate at the end of dreaming's proposal pass.
 //
-// A dreaming run writes every finding into one full proposal table, then splits its rows by risk: the rows that
-// need a human's call are pulled out into a small table and put to the human, whose answer is executed as a
-// follow-up; every other row is carried out as its own 建议处置 without asking. So the full table is the input to
-// both, and a malformed one is dangerous in a specific way: a row whose disposition is not in the closed set is a
-// row the execution pass cannot mechanically carry out, and an archive row without both pictures is a row the
-// reader cannot judge at a glance.
+// A dreaming run writes every finding into one proposal table and carries out every row as its own 建议处置; no
+// row is put to a human first. So a malformed table is dangerous in a specific way: a row whose disposition is not
+// in the closed set is a row the execution pass cannot mechanically carry out (the closed set holds no
+// "ask the human" disposition, so such a row is named at submit time and rewritten into one action), and an archive
+// row without both pictures is a row the reader cannot judge at a glance.
 //
 // This package judges shape, never content: no model, no taste, no network. It checks that the row types (the
 // `##` sections) are a closed set; that each row type has a closed set of dispositions; that archive rows carry two
 // pictures, the second under tmp/; that a "product broken" row never carries a replace-the-archive disposition;
 // that every candidate row carries a picture of the UI it is about; that a candidate headed for DESIGN.md and
 // every DESIGN.md row carry the old and new text side by side; that every DESIGN.md row names the standard it rests
-// on; and whether the table is empty. It also decides, from each row's own fields only, which rows go to the human.
+// on; and whether the table is empty.
 package dreaming
 
 import (
@@ -42,20 +41,20 @@ type RowType struct {
 // retro 候选 is a rule candidate in the retro pool that has come up at least 3 times; dreaming reads the pool
 // itself, and the row's 证据 carries the verbatim words of each occurrence, so it is checked only for being
 // non-empty. 记忆 is one memory file or index line of the device's memory that dreaming's memory pass has something
-// to do with; only a 问人 row (two rules that give opposite answers to the same case) goes to the human. 漏归档 is
+// to do with (two rules that give opposite answers to the same case are 合并, the later-written one wins). 漏归档 is
 // a merged need whose docs/design/tmp/<spec-slug>/ still holds design output on the base branch. 暂缓设计 is one
 // shelved design in the project directory's docs/design/pending/ (local only, never in git), saying whether its spec is
-// settled: 删除 for a settled one, 留着 for one still alive.
+// settled: 删除 (moved to a backup, not removed) for a settled one, 留着 for one still alive.
 var RowTypes = []RowType{
-	{"文档", []string{"写 ADR 删 spec", "写 ADR 未采纳删 spec", "报警", "订正", "标注被取代", "删漏网工单", "问人", "迁移布局", "删除"}},
+	{"文档", []string{"写 ADR 删 spec", "写 ADR 未采纳删 spec", "报警", "订正", "标注被取代", "删漏网工单", "迁移布局", "删除"}},
 	{"档案对象", []string{"改代码路径", "删对象", "补扫页面", "标进入方式过期"}},
 	{"档案状态", []string{"替换档案", "改进入方式", "补进不去说明"}},
 	{"初扫页面", []string{"新增页面"}},
 	{"候选", []string{"改写已有规则", "追加新规则", "已覆盖不加", "留在原处", "起草通用原则 issue", "起草缺陷 issue", "驳回"}},
 	{"漏归档", []string{"补归档", "丢弃"}},
 	{"retro 候选", []string{"开 issue：机械检查", "开 issue：改 skill", "留在池里", "驳回"}},
-	{"DESIGN.md 条目", []string{"改法", "移出", "删除", "改写为全局规则", "合并为一条", "新建 DESIGN.md", "处理 lint 警告", "交人裁决"}},
-	{"记忆", []string{"挪进项目", "合并", "订正", "毕业", "删除", "缩短索引行", "问人"}},
+	{"DESIGN.md 条目", []string{"改法", "移出", "删除", "改写为全局规则", "合并为一条", "新建 DESIGN.md", "处理 lint 警告"}},
+	{"记忆", []string{"挪进项目", "合并", "订正", "毕业", "删除", "缩短索引行"}},
 	{"暂缓设计", []string{"删除", "留着"}},
 	{"缺陷", []string{"开 issue", "已有 #N"}},
 }
@@ -91,9 +90,6 @@ var (
 	tmpDirRe    = regexp.MustCompile("(^|[\\s/(`])tmp/")
 	prodDirRe   = regexp.MustCompile(`(^|/)prod/`)
 	tmpPicRe    = regexp.MustCompile(`(^|/)tmp/`)
-	glossaryRe  = regexp.MustCompile("^`?GLOSSARY\\.md")
-	titleRe     = regexp.MustCompile(`^#` + jsstr.WS + `+\S`)
-	h2plusRe    = regexp.MustCompile(`^#{2,6}` + jsstr.WS)
 )
 
 func labelRe(label string) *regexp.Regexp {
@@ -298,8 +294,7 @@ var writesDesignMD = []string{"改写已有规则", "追加新规则"}
 //   - a candidate headed for DESIGN.md says where it lands (`并进：<章>`) and shows 旧：… 新：…;
 //   - every DESIGN.md row names what it rests on (`依据：` plus a section of design-modeling by name, the official
 //     spec, or a lint rule);
-//   - every DESIGN.md row except a new file shows 旧：…, and 新：… or `→ 删` (a 交人裁决 row's new texts live in
-//     its 选项, one per choice).
+//   - every DESIGN.md row except a new file shows 旧：…, and 新：… or `→ 删`.
 func designMdProblems(typ string, cells []string) []string {
 	evidence := cells[2]
 	lead := leadingDisposition(cells[3])
@@ -337,7 +332,7 @@ func designMdProblems(typ string, cells []string) []string {
 		if lead != "新建 DESIGN.md" {
 			if !oldRe.MatchString(evidence) {
 				problems = append(problems, "的证据里要有改前的原文（「旧：「…」」）")
-			} else if lead != "交人裁决" && !newOrRe.MatchString(evidence) {
+			} else if !newOrRe.MatchString(evidence) {
 				problems = append(problems, "的证据里要有改后的样子（「→ 新：「…」」，删掉写「→ 删」）")
 			}
 		}
@@ -497,110 +492,6 @@ func Check(markdown string) Result {
 	return Result{Valid: valid, Empty: empty, Errors: errs, Counts: counts}
 }
 
-// isAskRow says whether a row of the type is put to the human rather than carried out on its own. The rule lives
-// here and nowhere else; it reads only the row's type, disposition and object cell:
-//   - every row of 候选 and of DESIGN.md 条目;
-//   - a 文档 row whose disposition is 报警 or 问人 (a note in parentheses after it is ignored);
-//   - a 记忆 row whose disposition is 问人 (two memory rules that contradict each other);
-//   - a 暂缓设计 row proposing 删除: the design lives only on this machine, so deleting it cannot be undone from
-//     git history; a 留着 row changes nothing and stays automatic;
-//   - a 文档 row whose object starts with GLOSSARY.md: terms are decided by the human only, whatever the
-//     disposition (a backtick around the file name is read through, so a quoted name is not mistaken for an
-//     automatic row).
-//
-// Every other row type, and every other 文档 row, is carried out without asking.
-func isAskRow(typ string, cells []string) bool {
-	if typ == "候选" || typ == "DESIGN.md 条目" {
-		return true
-	}
-	if typ == "记忆" {
-		return leadingDisposition(cells[3]) == "问人"
-	}
-	if typ == "暂缓设计" {
-		return leadingDisposition(cells[3]) == "删除"
-	}
-	if typ != "文档" {
-		return false
-	}
-	lead := leadingDisposition(cells[3])
-	return lead == "报警" || lead == "问人" || glossaryRe.MatchString(cells[0])
-}
-
-// openingOf is the `#` title line and the opening lines under it (scope of the pass, an unhandled earlier table).
-func openingOf(markdown string) []string {
-	all := lines(markdown)
-	at := -1
-	for i, l := range all {
-		if titleRe.MatchString(l) {
-			at = i
-			break
-		}
-	}
-	if at == -1 {
-		return nil
-	}
-	opening := []string{jsstr.TrimEnd(all[at])}
-	var fence byte
-	for _, raw := range all[at+1:] {
-		line := jsstr.TrimEnd(raw)
-		mark := fenceRe.FindStringSubmatch(line)
-		if mark != nil {
-			switch {
-			case fence == 0:
-				fence = mark[1][0]
-			case mark[1][0] == fence:
-				fence = 0
-			}
-		}
-		if fence == 0 && h2plusRe.MatchString(line) {
-			break
-		}
-		if fence == 0 && mark == nil && jsstr.Trim(line) != "" {
-			opening = append(opening, line)
-		}
-	}
-	return opening
-}
-
-// renderRow is one table row back to markdown; a literal pipe in a cell is escaped again.
-func renderRow(cells []string) string {
-	escaped := make([]string, len(cells))
-	for i, c := range cells {
-		escaped[i] = strings.ReplaceAll(c, "|", `\|`)
-	}
-	return "| " + strings.Join(escaped, " | ") + " |"
-}
-
-// SplitAskRows pulls the rows that need a human out of a proposal table into a small table of the same shape: the
-// same `#` title and opening lines, the same five columns, one `##` section per row type that has at least one such
-// row. Notes at the end of a section are not copied. The input has to have passed Check. It returns "" and 0 when no
-// row needs a human.
-func SplitAskRows(markdown string) (string, int) {
-	var blocks []string
-	count := 0
-	for _, s := range sections(markdown) {
-		if _, ok := RowTypeNamed(s.title); !ok {
-			continue
-		}
-		var rows []string
-		for _, r := range s.rows {
-			if len(r.cells) == len(Columns) && isAskRow(s.title, r.cells) {
-				rows = append(rows, renderRow(r.cells))
-			}
-		}
-		if len(rows) == 0 {
-			continue
-		}
-		count += len(rows)
-		block := []string{"## " + s.title, "", "| " + strings.Join(Columns, " | ") + " |", "|---|---|---|---|---|"}
-		blocks = append(blocks, strings.Join(append(block, rows...), "\n"))
-	}
-	if count == 0 {
-		return "", 0
-	}
-	return strings.Join(openingOf(markdown), "\n\n") + "\n\n" + strings.Join(blocks, "\n\n") + "\n", count
-}
-
 // Report is the human-readable form of a result.
 func Report(r Result, file string) string {
 	at := ""
@@ -608,7 +499,7 @@ func Report(r Result, file string) string {
 		at = " (" + file + ")"
 	}
 	if !r.Valid {
-		out := []string{"proposal-table: 校验失败" + at + " —— 先补齐再交给人："}
+		out := []string{"proposal-table: 校验失败" + at + " —— 先补齐再交回："}
 		for _, e := range r.Errors {
 			out = append(out, "  - "+e)
 		}

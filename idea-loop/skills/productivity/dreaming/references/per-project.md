@@ -4,7 +4,7 @@
 
 - **项目目录**：`<home>/projects/<名字>/`，`docs/` 和引导文件在里面，知识库的改动 `commit` 到 home。
 - **代码 worktree**：这次对账读的代码，放在 `<home>/.worktrees/<名字>-<YYYY-MM-DD>/`。
-- **中间物目录**：`<home>/.tmp/dreaming/<YYYY-MM-DD>/<名字>/`。提议表、拆出的小表、各 agent 的结果文件放这里；home 的 `.gitignore` 忽略 `.tmp/` 和 `.worktrees/`。别的 reference 里写的 `.tmp/dreaming/<日期>/`，指的就是这个目录；起子代理时给它的绝对路径。
+- **中间物目录**：`<home>/.tmp/dreaming/<YYYY-MM-DD>/<名字>/`。提议表、没执行成的小表、各 agent 的结果文件放这里；home 的 `.gitignore` 忽略 `.tmp/` 和 `.worktrees/`。别的 reference 里写的 `.tmp/dreaming/<日期>/`，指的就是这个目录；起子代理时给它的绝对路径。
 
 ## 1. 取项目
 
@@ -47,7 +47,7 @@ dyna home where --project <名字>
 ## 跑不了的项目、整次成功
 
 - **跑不了**：本地 clone 不存在、fetch 失败、`DEVELOPMENT.md` 没有「分支」节、`where` 报「还没搬」或「没接上」。跳过它，汇报里一行：项目名和原因；后面的项目照常做。设备地图照样重写。
-- **没对完**：被跳过的项目，或它的自动那份没提交成（检查没过、`commit` 失败）。问人的行人没回，不算没对完；某一波没跑成的批，照 [incremental-scope.md](incremental-scope.md) 的「没跑成的批」处理，也不算。
+- **没对完**：被跳过的项目，或它执行的改动没提交成（检查没过、`commit` 失败）。有行没执行成，不算没对完（它们已摆给人）；某一波没跑成的批，照 [incremental-scope.md](incremental-scope.md) 的「没跑成的批」处理，也不算。
 - **整次成功**：每个项目都对完。有任何一个项目没对完，这次就不算成功：汇报第一句写「这次不算成功」，接着写哪个项目没对完、为什么。下一次那个项目的基准点就是更早的一次成功执行，所以它从更早的提交算起（基准点取法见 [incremental-scope.md](incremental-scope.md)）。
 
 ## 人手敲

@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 // The dispositions a 记忆 row may carry, as `dyna dreaming table submit` accepts them (`RowTypes` in dyna/internal/dreaming/table.go).
-const MEMORY_DISPOSITIONS = ['挪进项目', '合并', '订正', '毕业', '删除', '缩短索引行', '问人'];
+const MEMORY_DISPOSITIONS = ['挪进项目', '合并', '订正', '毕业', '删除', '缩短索引行'];
 const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 const body = (md) => md.split(/^---\s*$/m).slice(2).join('---');
 const section = (md, title) => {
@@ -45,8 +45,8 @@ test('dreaming SKILL.md points at the memory reference in one line, and names �
   assert.doesNotMatch(dreaming, /memory-check/);
 });
 
-test('the memory reference writes the steps in order: measure, judge, execute, ask', () => {
-  const at = ['## 1. 量', '## 2. 判每一条', '## 3. 执行', '## 4. 问人'].map((h) => memory.indexOf(h));
+test('the memory reference writes the steps in order: measure, judge, execute', () => {
+  const at = ['## 1. 量', '## 2. 判每一条', '## 3. 执行'].map((h) => memory.indexOf(h));
   assert.ok(at.every((i) => i >= 0), `a step heading is missing: ${at}`);
   assert.deepEqual([...at].sort((a, b) => a - b), at);
   assert.match(memory, /dyna home memory check/);
@@ -146,5 +146,5 @@ test('the README names the device-level task, the memory pass and `dyna home mem
   assert.doesNotMatch(readme, /`dreaming-<repo name>`/);
   assert.match(readme, /`dyna home memory check`/);
   assert.match(readme, /memory-tidy/);
-  assert.match(readme, /only memory|memory only/i);
+  assert.match(readme, /run only the memory pass/);
 });
