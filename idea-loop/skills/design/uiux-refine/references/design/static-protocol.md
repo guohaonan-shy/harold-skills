@@ -162,8 +162,8 @@ question a judgment at this altitude cannot settle.
 **The executor does not research**: no Mobbin, no research agent. It writes a **suggested research
 question** — one sentence, one decision, plus its **recommended answer** — into the hand-back
 (`designer`'s 「建议调研的问题」) and carries on without stopping, working from the recommendation.
-Whether to research is the human's call: they may run `idea-loop:uiux-research` and forward
-conclusions back as **text**. How research runs is that skill's business.
+Whether to look for references is the human's call: when they ask, the imaginer finds them in the
+intent grill and the human forwards what they pick as **text**. How the lookup runs is the imaginer's business.
 
 - Anything the human attached is read now, as input, not as research.
 - Every source used (attached, or a forwarded conclusion) is recorded in the freeze record with four

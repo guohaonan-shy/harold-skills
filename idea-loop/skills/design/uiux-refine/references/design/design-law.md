@@ -7,7 +7,8 @@ the session from the start, not something looked up mid-loop.
 and visual source of truth and wins on any brand/token conflict; this file never restates its values,
 only names the kinds of floors it holds. When the project has no `DESIGN.md`, this file's generic law
 is the default: continue with it, say in the hand-back that no project design law was found, and
-suggest `idea-loop:uiux-imagine` (no live UI) or `idea-loop:dreaming` (live UI) to create one. A
+suggest `idea-loop:dreaming` (live UI) or making the language the first intent of the intent grill (no
+live UI) to create one. A
 missing doc is a degradation, never an abort.
 
 **Examples are fictional.** "Register dials" and "Brand floors" are filled in for a fictional product,
@@ -448,5 +449,5 @@ Distilled from taste-skill (upstream `Leonxlnx/taste-skill`), the open-design pr
 `imagegen-frontend-web` taste skill, a design-lib research repository's `design-landing` /
 `design-landing-plan` skills, and the target project's `DESIGN.md`; sections marked *(verbatim)* are
 lifted, not paraphrased. Every gate runs on this plugin's own scripts and references, with no runtime
-read of an external skill; the one live dependency is `idea-loop:uiux-research`'s Mobbin research,
-run only when the human asks, never a gate.
+read of an external skill; the one live dependency is the imaginer's design-library lookup in the
+intent grill, never a gate.

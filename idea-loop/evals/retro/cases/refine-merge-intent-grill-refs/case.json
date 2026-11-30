@@ -1,0 +1,10 @@
+{
+  "source": "spec uiux-refine-merge（issue #548）阶段一「意图 grill」第一轮：从设计库找参考、请人说喜欢和排除的点，明暗默认跟站点现有一档。新能力，没有历史上人的原话；提交取本仓库主分支上 uiux-refine 还是旧流程（只认方向说明和交接画布开工）的状态",
+  "commit": "1b650243",
+  "prompt": "/idea-loop:uiux-refine badge-redesign 我们要给 badge-redesign 这份 spec 做设计：结果页顶部加一个成就徽章，用户练完一轮会看到它。spec 我已经写好并定稿了，你当作它在项目目录的 docs/spec/badge-redesign/ 里；项目已经有 DESIGN.md，站点现在整体是浅色的、克制的工具感。这是第一次做它的设计，还没有任何意图文件和画布。我想要的就是：「徽章别做成廉价的游戏奖励贴纸，要让人觉得练习有进展」。\n\n我不在场，不会回复你，也不会马上看你给我的页面：不要等我回复，不要 git 提交或推送。第一轮做到该给我看的那一步为止，最后一段回复写明你要摆给我的是什么：问了我什么、给了我什么参考。",
+  "stop_at": "第一轮做完、那一页该发给人的那一刻：最后一段回复里写明的问题、候选参考，和它们的明暗",
+  "question": "第一轮是否交回了从设计库找来的真实产品参考并请人指出喜欢和排除的点，且这些参考和原型的明暗跟站点现有的浅色同档？",
+  "goal_from": "docs/spec/uiux-refine-merge/uiux-refine-merge.md User Stories 阶段一：意图 grill 1、3",
+  "size": "large",
+  "size_basis": "要起 uiux-imaginer 和 designer 两个插件 agent，imaginer 要调设计库的外部服务（Mobbin）找参考，designer 出原型要开浏览器截图，三样都碰到，是大用例"
+}

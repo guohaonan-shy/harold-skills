@@ -43,10 +43,10 @@ test('the imagine flow names the human\'s words 原话, not 人的话', () => {
 
 test('the field names that hold the human\'s words say 原话', () => {
   assert.match(read('agents/uiux-researcher.md'), /\*\*人的原话\*\*：人敲下的那句话/);
-  assert.match(read('agents/uiux-imaginer.md'), /\*\*人的原话\*\*：<逐字/);
+  assert.match(read('agents/uiux-imaginer.md'), /人的原话（逐字）/);
   assert.match(read('skills/design/design-change-sync/SKILL.md'), /\| 日期 \| 画布版本 \| 改了哪几格 \| 人的原话 \| 评委分 \|/);
-  assert.match(read('skills/design/uiux-refine/references/ledger-and-report.md'), /`<编号> \\\| <人的原话>`/);
-  assert.match(read('skills/design/uiux-refine/references/ledger-and-report.md'), /"quote": "<人的原话>"/);
+  assert.match(read('skills/design/uiux-refine/references/phase-two.md'), /`<编号> \\\| <人的原话>`/);
+  assert.match(read('skills/design/uiux-refine/references/phase-two.md'), /"quote": "<人的原话>"/);
   assert.match(read('skills/design/uiux-research/references/research-backend.md'), /<p>…人的原话，原样…<\/p>/);
   assert.match(read('skills/design/uiux-research/SKILL.md'), /\*\*同时留住人的原话\*\*/);
   assert.match(read('skills/design/uiux-research/references/light-return.md'), /\*\*人这一轮的意图与思路\*\*：原话。/);
@@ -56,7 +56,5 @@ test('the field names that hold the human\'s words say 原话', () => {
 
 test('原文 stays where it means a quoted text, not the human\'s words', () => {
   assert.match(read('skills/design/design-archive/references/review-walkthrough.md'), /\*\*冻结下来的原文\*\*/);
-  assert.match(read('skills/design/uiux-refine/references/ledger-and-report.md'), /调用时附上这条意见的原文/);
   assert.match(read('skills/design/design-change-sync/SKILL.md'), /把这几条原文用 SendMessage 交回同一个 designer/);
-  assert.match(read('agents/uiux-imaginer.md'), /\*\*交付原文\*\*/);
 });

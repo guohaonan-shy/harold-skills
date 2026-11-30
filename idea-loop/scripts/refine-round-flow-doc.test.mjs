@@ -1,27 +1,40 @@
 /**
- * Tripwire — spec refine-judge-advisor, ticket 06: a refine round ends at a report the human answers by
- * number, not at a score; the human's signature freezes.
+ * Tripwire — spec uiux-refine-merge, ticket 04: `uiux-refine` is the one design entry. It runs in two phases, the intent
+ * grill (the human is there, each round waits) and the polishing loop (nobody waits, the score and the judge's direction
+ * opinion stop it), and the human only ever sees one page.
  *
- * The behaviour is skill and agent text, so this reads the text. It catches the old machinery coming back
- * (the 9-point pass, the bottleneck, the stop table, the 「人保留」 pins, the conflict table, the
- * subtraction round, the AI-tells round) and the new pieces going missing (the six steps, the ledger, the
- * undeclared-change check, the direction-opinion recommendation, the designer's change set / stuck /
- * self-check, the judge as advisor in design-change-sync). It cannot see whether an executor follows them.
+ * The behaviour is skill and agent text, so this reads the text. It catches the old machinery coming back (the ledger,
+ * the human answering every round by number, the change set, going back to `uiux-imagine`) and the new pieces going
+ * missing (the two sections, the four stop conditions and the three ways back, the one page and no local address for
+ * the human, the intent file as the designer's and imaginer's single source). It cannot see whether an executor follows
+ * them: the three goal cases `refine-merge-*` do.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runDyna } from './dyna-test-bin.mjs';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const refineDir = join(pluginRoot, 'skills', 'design', 'uiux-refine');
 const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
+const ref = (name) => read('skills', 'design', 'uiux-refine', 'references', name);
+const frontOf = (text) => text.split(/^---$/m)[1];
 const bodyOf = (text) => text.split(/^---$/m).slice(2).join('---');
+const sectionOf = (text, title) => {
+  const at = text.indexOf(`\n## ${title}`);
+  assert.ok(at >= 0, `no "## ${title}" section`);
+  const rest = text.slice(at + 1);
+  const next = rest.indexOf('\n## ', 3);
+  return next < 0 ? rest : rest.slice(0, next);
+};
 
 const skill = read('skills', 'design', 'uiux-refine', 'SKILL.md');
 const body = bodyOf(skill);
 const designer = read('agents', 'designer.md');
+const imaginer = read('agents', 'uiux-imaginer.md');
 const sync = read('skills', 'design', 'design-change-sync', 'SKILL.md');
 
 function markdownUnder(dir) {
@@ -30,111 +43,183 @@ function markdownUnder(dir) {
     return statSync(p).isDirectory() ? markdownUnder(p) : name.endsWith('.md') ? [p] : [];
   });
 }
+const refineFiles = markdownUnder(refineDir);
+const refineText = refineFiles.map((f) => readFileSync(f, 'utf8')).join('\n');
 
-test('the round is the six steps, ending at a report the human answers by number', () => {
-  const steps = [...body.matchAll(/^(\d)\. \*\*([^*]+)\*\*/gm)].map((m) => m[2]);
-  for (const name of ['人回决策', '交给 designer', '请评委', '比对两版', '配参考', '拼报告、发出去']) {
-    assert.ok(steps.includes(name), `no step 「${name}」`);
-  }
-  assert.match(body, /每一条都要人回应过才往下/);
-  assert.match(body, /人没提到的你接着问，不替人照推荐或设计意图定/);
-  assert.doesNotMatch(body, /算收下/);
-  assert.match(body, /跟旧决策矛盾的，先摆给人/);
-  assert.match(body, /人确认后，你把决策写进 ledger/);
+test('uiux-refine can be called by the model, and its description only routes', () => {
+  const front = frontOf(skill);
+  assert.doesNotMatch(front, /disable-model-invocation/);
+  const description = front.match(/^description: (.*)$/m)[1];
+  assert.match(description, /碰 UI 的 spec/);
+  assert.match(description, /从意图/);
+  assert.ok(description.length < 60, `the description is a routing line, not a flow: ${description}`);
+});
+
+test('the body has an 阶段一 and an 阶段二 section, and the sign-off after them', () => {
+  const titles = [...body.matchAll(/^## (.*)$/gm)].map((m) => m[1]);
+  const one = titles.findIndex((t) => t.startsWith('阶段一'));
+  const two = titles.findIndex((t) => t.startsWith('阶段二'));
+  assert.ok(one >= 0 && two > one, `sections: ${titles.join(' / ')}`);
+  assert.ok(titles.indexOf('签字') > two);
+});
+
+test('阶段一: every round waits for the human, who ends the grill; the light/dark default follows the site', () => {
+  const text = sectionOf(body, '阶段一：意图 grill');
+  for (const step of ['imaginer', 'designer', '发页', '人回']) assert.match(text, new RegExp(`\\*\\*${step}\\*\\*`), `no step 「${step}」`);
+  assert.match(text, /同一版里上下并排 2–3 个变种，不加切换条/);
+  assert.match(text, /明暗默认锁站点那一档/);
+  assert.match(text, /要出相反的，先放进「这一轮要人定的」问人/);
+  assert.match(text, /语言[^。]*第一批意图/);
+  assert.match(text, /人说 grill 结束/);
+  assert.match(text, /不替人宣布意图定了/);
+  assert.match(text, /排除的意图记进「已排除」/);
+});
+
+test('阶段二: the four stop conditions are checkable, the check is written in the skill and is not a command', () => {
+  const text = sectionOf(body, '阶段二：自动打磨');
+  assert.match(text, /判停写在这里，不做成命令/);
+  assert.match(text, /\| 方向 \|[^\n]*`direction` 不空[^\n]*立刻停[^\n]*designer 不自己改方向/);
+  assert.match(text, /\| 分数 \|[^\n]*≥ 8[^\n]*提议签字/);
+  assert.match(text, /\| 不涨 \|[^\n]*连续两轮[^\n]*没有超过[^\n]*最高分[^\n]*标出最高分那一版/);
+  assert.match(text, /\| 轮数 \|[^\n]*第 8 轮评完[^\n]*标出最高分那一版/);
+  assert.match(text, /6 → 7 → 7 → 6，第 4 轮停/);
+  assert.match(text, /dyna design critic round/);
+  assert.match(text, /不来找人/);
+  const phaseTwo = ref('phase-two.md');
+  assert.match(phaseTwo, /6 → 7 → 7 → 6/);
+  assert.match(phaseTwo, /整数 1–10/);
+});
+
+test('阶段二: after it stops the human can sign, restart from a version, or raise a new intent question', () => {
+  const text = sectionOf(body, '阶段二：自动打磨');
+  assert.match(text, /\*\*签字\*\*/);
+  assert.match(text, /\*\*「从 v<k> 重来，改 X」\*\*：以 v<k> 为底出下一版/);
+  assert.match(text, /\*\*提出新的意图问题\*\*：只对那一块回阶段一/);
+  assert.match(ref('phase-two.md'), /「从 v<k> 重来，改 X」[^\n]*`v<k>\.html` 复制出下一个版号/);
+  assert.match(designer, /\*\*重来\*\*：任务写明底是 `v<k>`/);
+  assert.match(ref('phase-one.md'), /## 回到阶段一/);
 });
 
 test('the signature freezes, and the unresolved direction opinions are listed before it', () => {
   assert.match(body, /没有「通过」「瓶颈」/);
   assert.match(body, /人仍签才冻结/);
-  assert.match(body, /评委判过 `direction`、ledger 里没有对应决策/);
+  assert.match(body, /评委判过 `direction`、意图文件里没有对应条目或「人的决定」/);
 });
 
-test('no 9-point pass, bottleneck, stop table, pins, conflict table, subtraction round or AI-tells round in the refine skill', () => {
-  for (const file of markdownUnder(refineDir).filter((f) => !f.includes('/references/design/'))) {
+test('the human sees one page and is never handed a local server address', () => {
+  assert.match(body, /人全程只看一页审阅页：链接不变、每轮更新/);
+  assert.match(body, /本地服务器只给 designer、评委截图和两版比对用，地址不给人/);
+  assert.ok(existsSync(join(refineDir, 'references', 'artifact-page.md')));
+  const page = ref('artifact-page.md');
+  assert.match(page, /同一个链接更新，不新建/);
+  assert.match(page, /不起本地服务器、不给本地地址/);
+  assert.match(page, /发布审阅页/);
+  for (const file of refineFiles) {
+    readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+      if (/地址/.test(line) && /(给|告诉|发给)人/.test(line)) {
+        assert.match(line, /不给人|不给本地地址|不给|不起/, `${relative(pluginRoot, file)}:${i + 1} hands an address to the human: ${line.trim()}`);
+      }
+    });
+  }
+});
+
+test('no ledger, no every-round answer by number, no change set, nothing that sends the human to another design skill', () => {
+  assert.ok(!existsSync(join(refineDir, 'references', 'ledger-and-report.md')));
+  for (const file of [...refineFiles, join(pluginRoot, 'agents', 'designer.md'), join(pluginRoot, 'agents', 'uiux-imaginer.md')]) {
     const text = readFileSync(file, 'utf8').replace(/没有「通过」「瓶颈」/g, '');
     const where = relative(pluginRoot, file);
-    assert.doesNotMatch(text, /9 分|瓶颈|停止判定/, `${where}: the score decides a stop`);
-    // the migration note in the ledger reference is the one place that still names the old pins
-    if (!where.endsWith('ledger-and-report.md')) assert.doesNotMatch(text, /人保留/, `${where}: the pin mechanism is back`);
-    assert.doesNotMatch(text, /碰到人选定项|冲突项/, `${where}: the conflict table is back`);
-    assert.doesNotMatch(text, /\*\*减法\*\*|任务「清 AI tells」/, `${where}: the subtraction or AI-tells round is back`);
+    assert.doesNotMatch(text, /ledger/i, `${where}: the ledger is back`);
+    assert.doesNotMatch(text, /changeset\.json|改动集/, `${where}: the change set is back`);
+    assert.doesNotMatch(text, /uiux-imagine(?!r)|uiux-research|方向说明|交接画布|board\.html|direction-note|调研员/, `${where}: still names the old design skills or their files`);
+    assert.doesNotMatch(text, /9 分|瓶颈|停止判定/, `${where}: the old stop table is back`);
+    assert.doesNotMatch(text, /人保留|碰到人选定项|冲突项/, `${where}: the pin or conflict-table machinery is back`);
+    assert.doesNotMatch(text, /按编号回|每一条都要人回应过/, `${where}: the human answering every opinion by number is back`);
   }
 });
 
-test('the pins reference is gone and nothing in the plugin points at it', () => {
-  assert.ok(!existsSync(join(refineDir, 'references', 'pinned-findings.md')));
-  const hits = [];
-  for (const top of ['skills', 'agents']) {
-    for (const f of markdownUnder(join(pluginRoot, top))) {
-      const text = readFileSync(f, 'utf8');
-      const migrationNote = f.endsWith('uiux-refine/references/ledger-and-report.md');
-      if (/pinned-findings/.test(text) || (!migrationNote && /人保留/.test(text))) hits.push(relative(pluginRoot, f));
-    }
+test('the references: the one page, the intent file, each phase, and the restart from the intent file and the versions', () => {
+  for (const name of ['artifact-page.md', 'intent-file.md', 'phase-one.md', 'phase-two.md', 'resume.md', 'freeze.md', 'after-freeze.md', 'reference-lookup.md']) {
+    assert.ok(existsSync(join(refineDir, 'references', name)), `no references/${name}`);
   }
-  assert.deepEqual(hits, []);
+  const resume = ref('resume.md');
+  assert.match(resume, /^# 中断与恢复/);
+  assert.match(resume, /恢复点是意图文件和画布的各个版本/);
+  assert.match(ref('after-freeze.md'), /意图文件和画布各版本就是恢复点/);
+  assert.match(ref('freeze.md'), /`intent.md` 和 `canvas\/` 其余全部保留/);
+  assert.doesNotMatch(refineText, /canvas\/work\/ledger/);
 });
 
-test('the reference writes down the ledger format, how the report goes out, how the human answers, and the move of old pins', () => {
-  const ref = read('skills', 'design', 'uiux-refine', 'references', 'ledger-and-report.md');
-  assert.match(ref, /## ledger/);
-  assert.match(ref, /讨论后坚持/);
-  assert.match(ref, /<轮次>\.<序号>/);
-  assert.match(ref, /## 报告怎么发/);
-  assert.match(ref, /发布审阅页/);
-  assert.match(ref, /## 人怎么回/);
-  assert.match(ref, /每一条都要人回应过，才把这一轮的决策交给 designer/);
-  assert.match(ref, /人没提到的编号，你接着问，不替人照推荐或设计意图定/);
-  assert.doesNotMatch(ref, /没提到的编号算收下/);
-  assert.match(ref, /第 0 轮/);
-  assert.match(ref, /dyna design report --judge/);
-});
-
-test('what goes in the chat when the report goes out: link, score, the items to watch (with a reason), a "how to reply" line; the rest stays on the page', () => {
-  const step6 = body.slice(body.indexOf('6. **拼报告、发出去**'), body.indexOf('designer 和评委的上下文里不放参考图'));
-  const ref = read('skills', 'design', 'uiux-refine', 'references', 'ledger-and-report.md');
-  const section = ref.slice(ref.indexOf('## 报告怎么发'), ref.indexOf('## 迁移'));
-  for (const [where, text] of [['skill step 6', step6], ['reference 「报告怎么发」', section]]) {
-    assert.doesNotMatch(text, /只放/, `${where} still says the chat holds only the three things`);
-    assert.match(text, /推荐理由/, `${where} does not allow a reason with each item`);
-    assert.match(text, /怎么回/, `${where} does not allow the closing 「怎么回」 line`);
-    assert.match(text, /其余留在(报告)?页/, `${where} does not keep the rest on the page`);
+test('the intent file reference: its example passes `dyna design intent check`, and says who writes which section', () => {
+  const text = ref('intent-file.md');
+  const example = text.match(/```markdown\n([\s\S]*?)```/)[1];
+  const dir = mkdtempSync(join(tmpdir(), 'intent-doc-'));
+  try {
+    const file = join(dir, 'intent.md');
+    writeFileSync(file, example);
+    const r = runDyna(['design', 'intent', 'check', file]);
+    assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
+  assert.match(text, /\| 人的决定 \| 你（编排者） \|/);
+  assert.match(text, /\| 意图条目、已排除、还没定的分叉 \| imaginer \|/);
 });
 
-test('a direction opinion about a block the human already disliked is reported as "reopen in imagine" (#230)', () => {
-  // the branch lives in the ledger reference; the skill body keeps a pointer to it
-  assert.match(body.slice(body.indexOf('## 方向性意见与人的不满'), body.indexOf('## 人说的其它话')), /references\/ledger-and-report\.md/);
-  const ref = read('skills', 'design', 'uiux-refine', 'references', 'ledger-and-report.md');
-  const section = ref.slice(ref.indexOf('## 方向性意见与人的不满'), ref.indexOf('## 迁移'));
-  assert.match(section, /不满意（会话记录或 ledger 里有人的原话）/);
-  assert.match(section, /推荐「回 imagine 重开这一块」，不再推荐保留/);
-  assert.match(section, /附上这条意见的原文/);
+test('the imaginer is the intent grill role: references from the design library, then ask what the human likes and rules out', () => {
+  assert.match(frontOf(imaginer), /^description: .*把设计意图问清楚/m);
+  const text = bodyOf(imaginer);
+  assert.match(text, /每条意图都追溯到人说过的话/);
+  assert.match(text, /明暗和整体色调默认跟站点现有一档/);
+  assert.match(text, /\*\*查参考、提问\*\*/);
+  assert.match(text, /\*\*更新意图\*\*/);
+  assert.match(text, /人排除的删掉并把排除的意图记进「已排除」，连续一轮没再被人提起的参考点删掉/);
+  assert.match(text, /「人的决定」那一节不归你写/);
+  assert.match(text, /reference-lookup\.md/);
+  assert.doesNotMatch(text, /随机串|种子|变种板|rounds\.md/, 'the divergent-variants machinery is back');
+  assert.doesNotMatch(text, /search_screens|search_flows|search_sections/, 'the lookup lives in the reference, not in the agent');
 });
 
-test('the designer: change set tied to decision numbers, "stuck", and the self-check; no subtraction or AI-tells task', () => {
-  assert.match(designer, /改动集逐条对上决策编号/);
-  assert.match(designer, /交「卡住」/);
-  assert.match(designer, /不自行取舍/);
-  assert.match(designer, /## 交付前自检/);
-  assert.match(designer, /哪里可以没有/);
-  assert.match(designer, /AI tells/);
-  assert.match(designer, /只照决策和 ledger 做/);
-  assert.doesNotMatch(designer, /\*\*清 AI tells\*\*|\*\*减法\*\*/);
-  assert.doesNotMatch(designer.split('---')[1], /清 AI tells|减法/, 'the task list in the first paragraph still names them');
-  assert.doesNotMatch(designer, /不看图/);
+test('the design-library lookup lives in one reference, shaped so another library can be added', () => {
+  const text = ref('reference-lookup.md');
+  assert.match(text, /## 先认产物，再选库/);
+  assert.match(text, /\*\*来源如实\*\*/);
+  assert.match(text, /真实产品的同类产物/);
+  assert.match(text, /## 库：Mobbin/);
+  for (const tool of ['search_screens', 'search_flows', 'search_sections']) assert.ok(text.includes(tool), tool);
+  assert.match(text, /curl -fsSL/);
+  assert.match(text, /Mobbin 没连上/);
+  assert.match(text, /## 接新库/);
+  const elsewhere = [...markdownUnder(join(pluginRoot, 'agents')), ...markdownUnder(join(pluginRoot, 'skills'))]
+    .filter((f) => !f.includes('uiux-research') && !f.endsWith('reference-lookup.md'))
+    .filter((f) => /search_screens/.test(readFileSync(f, 'utf8')))
+    .map((f) => relative(pluginRoot, f));
+  assert.deepEqual(elsewhere.filter((f) => f.includes('uiux-refine') || f.includes('uiux-imaginer')), []);
 });
 
-test('self-check changes stay out of the change set: the designer writes them in a self-check note, the session saves it and hands it to the report script (review round 1, S3)', () => {
-  assert.match(designer, /自检改的地方不进改动集/);
+test('the designer: the intent file is the only truth, every change answers an intent entry or a judge opinion, stuck instead of picking', () => {
+  const text = bodyOf(designer);
+  assert.match(text, /意图文件的路径（格式见 `intent-file\.md`）：唯一的真值/);
+  assert.match(text, /参考点你只读文字，不开截图/);
+  assert.match(text, /\*\*对应逐条核对\*\*/);
+  assert.match(text, /每处改动都对得上一条意图条目或评委意见/);
+  assert.match(text, /交「卡住」/);
+  assert.match(text, /不自行取舍/);
+  assert.match(text, /`direction` 意见不归你/);
+  assert.match(text, /## 交付前自检/);
+  assert.match(text, /哪里可以没有/);
+  assert.match(text, /AI tells/);
+  assert.match(text, /明暗和整体色调默认跟站点现有一档/);
+  assert.match(text, /同一版里上下并排出 2–3 个变种[^\n]*不加切换条/);
+  assert.doesNotMatch(text, /\*\*清 AI tells\*\*|\*\*减法\*\*/);
+  assert.doesNotMatch(frontOf(designer), /清 AI tells|减法/);
+});
+
+test('self-check changes are written in a self-check note, which the session hands to the page command', () => {
   assert.match(designer, /自检说明：/);
   assert.match(designer, /为什么改/);
-  assert.doesNotMatch(designer, /单列一条写明「自检」|挂在最接近的决策编号下/);
-  assert.match(body, /自检说明/);
-  assert.match(body, /round-<N>\/self-check\.json/);
-  const ref = read('skills', 'design', 'uiux-refine', 'references', 'ledger-and-report.md');
-  assert.match(ref, /`self-check\.json`/);
-  assert.match(ref, /--self-check <self-check\.json>/);
-  assert.match(ref, /没有自检改动就传 `\[\]`/);
+  assert.match(ref('phase-two.md'), /`self-check\.json`/);
+  assert.match(ref('artifact-page.md'), /--self-check/);
+  assert.match(ref('phase-two.md'), /没有自检改动就写 `\[\]`/);
 });
 
 test('design-change-sync: the judge gives opinions, the human decides; no stop table', () => {

@@ -1,71 +1,87 @@
 ---
 name: uiux-refine
-description: 设计收敛：把定下的方向打磨到人签字冻结。
-disable-model-invocation: true
+description: 设计一份碰 UI 的 spec，从意图一路做到人签字冻结。
 ---
 
-你是这次 refine 的编排者，交付物是人签了字的冻结画布：起一个 `idea-loop:designer` 出画布；每一轮请评委 `idea-loop:ui-master` 提意见、请调研员配参考，拼成设计评审报告交给人，人在对话里按编号回决策；人签字，designer 冻结，你再把冻结结果 `commit` 到 home。评委是顾问，分数只是参考，停不停由人定；画布只由 designer 改，决策和签字只由人定。
+你是设计会话的编排者，交付物是人签了字的冻结画布和它背后的意图文件。分两个阶段：阶段一人在场、每轮等人，把意图问清；阶段二不等人，designer 与评委自动循环，停下才来找人。三个角色都用 Agent 工具起：`idea-loop:uiux-imaginer`（意图 grill：查参考、提问、写意图文件）、`idea-loop:designer`（实现：照意图出画布的下一版）、`idea-loop:ui-master`（评委，只看截图，每次新起、跑完即弃）。意图只由人定，画布只由 designer 改，签字只由人。
 
-先用 Skill 工具调 `idea-loop:wiki-conventions`（看「目录」）；再读 [`references/refine-canvas.md`](references/refine-canvas.md)（画布放在哪、版本怎么递增）。项目目录照那里的「项目目录」拿。下文的 `imagine/`、`canvas/`、`research/` 都在 `<项目目录>/docs/design/tmp/<spec-slug>/`：打磨时只在本地，冻结结果 `commit` 到 home；交给 designer 的目录也用这个前缀写成绝对路径。
+人全程只看一页审阅页：链接不变、每轮更新，做法在 [`references/artifact-page.md`](references/artifact-page.md)。本地服务器只给 designer、评委截图和两版比对用，地址不给人。
 
-几个词：**ledger** 是 `canvas/work/ledger.md`，只记人讨论后定下的决策，由你在人确认后写，designer 和评委只读；**改动集**是 designer 每版交的一份清单，逐条对上决策编号；**块的 job** 是方向说明「结构」节给每块写的内容责任；**register** 是这块界面属于营销页还是产品内（in-app）；**AI tells** 是一眼看得出是 AI 生成的套路（紫色渐变、emoji 当图标）。ledger 的格式、每轮的目录、报告怎么发、人怎么按编号回，都在 [`references/ledger-and-report.md`](references/ledger-and-report.md)，开第一轮前读完。
+先用 Skill 工具调 `idea-loop:wiki-conventions`（看「目录」）；项目目录照它的「项目目录」拿。再读 [`references/refine-canvas.md`](references/refine-canvas.md)（画布放在哪、版本怎么递增）和 [`references/intent-file.md`](references/intent-file.md)（意图文件的格式、谁写哪一节）。下文的 `intent.md`、`canvas/` 都在 `<项目目录>/docs/design/tmp/<spec-slug>/`：打磨时只在本地，冻结结果 `commit` 到 home；给 agent 的路径用这个前缀写成绝对路径。
+
+几个词：**意图文件**是 `intent.md`，设计意图的唯一真值；**块的 job** 是意图条目里给每块写的内容责任；**register** 是这块界面属于营销页还是产品内（in-app）；**AI tells** 是一眼看得出是 AI 生成的套路（紫色渐变、emoji 当图标）。
 
 ## 开工前
 
 - spec 里没有等人定的（开头的「需要 grill」、「实现决策」里的「待定」），「实现决策」里还没有冻结摘要。
-- `imagine/direction-note.md` 在，并过得了 `dyna design note submit "<项目目录>/docs/design/tmp/<spec-slug>/imagine/direction-note.md"`。不在或不过，停下，告诉人跑 `/idea-loop:uiux-imagine` 把方向说明写完。
-- **暂缓的设计**：`<项目目录>/docs/design/pending/` 里有同一块界面的设计：照 `idea-loop:wiki-conventions` 的「目录」里 `design/pending/` 那一行。人要接着做的，从 [`references/after-freeze.md`](references/after-freeze.md) 的「会话中断或重开」接上。
-- 交接画布 `imagine/handoff/index.html` 不在：照常开工，先告诉人没有交接画布、会从方向说明重建。
+- **暂缓的设计**：`<项目目录>/docs/design/pending/` 里有同一块界面的设计：照 `idea-loop:wiki-conventions` 的「目录」里 `design/pending/` 那一行。人要接着做的，按中断与恢复接上。
+- **接着上次做**：`intent.md` 或 `canvas/v<N>.html` 已经在：读 [`references/resume.md`](references/resume.md)（中断与恢复），它判断回到哪一步。
 
-完成条件：上面四条都核过，才进「起步」。
+完成条件：上面核过，才进「起步」。
 
 ## 起步
 
 1. 用 `dyna serve start` 在 `canvas/`（没有就建）起静态服务器，活到这次 refine 结束。
-2. 用 Agent 工具起 `idea-loop:designer`，给它：spec 路径与 `<spec-slug>`、方向说明路径、交接画布路径（不在就写「没有」）、项目目录（`DESIGN.md` / `PRODUCT.md` 在它下面）、画布目录与预览地址、ledger 路径，任务是「起手」，出 `v1`。方向只在方向说明里，你不转述。
+2. 起 `idea-loop:uiux-imaginer` 和 `idea-loop:designer`，各一个，活过整个 refine：之后的任务都用 SendMessage 交给它们，不重起（会话断过才重起）。每次给它们：spec 路径与 `<spec-slug>`、项目目录（`DESIGN.md` / `PRODUCT.md` 在它下面）、意图文件与画布目录的路径、预览地址，和人的原话（逐字）。
 
-完成条件：designer 交回 `v1`。这一个 designer 活过整个 refine：之后的任务都用 SendMessage 交给它，不重起。
+完成条件：两个都起了，进阶段一。
 
-## 每一轮
+## 阶段一：意图 grill
 
-第一轮没有决策，从第 2 步起（designer 出 v1，第 4 步拿交接画布当上一版）。每一轮的文件放 `canvas/work/round-<N>/`。
+人在场，每轮等人。每一轮（做法在 [`references/phase-one.md`](references/phase-one.md)）：
 
-1. **人回决策**：人按报告编号回，带上这一轮的意图与思路。报告上的每一条都要人回应过才往下，人没提到的你接着问，不替人照推荐或设计意图定。你先拿新决策对一遍 ledger：跟旧决策矛盾的，先摆给人，人定了再往下。人确认后，你把决策写进 ledger。
-2. **交给 designer**：决策、意图与思路、ledger 交给它，任务「按决策改」。它交回画布下一版、改动集和「自检说明」（自检改了哪几处、为什么改），你把自检说明抄成 `round-<N>/self-check.json`。交回「卡住」的（决策打架、决策跟设计法冲突），把卡在哪摆给人，人定了再接着做，你不替它取舍。
-3. **请评委**：新起一个 `idea-loop:ui-master`，跑完即弃。给它这一版各状态的截图（标状态名）、方向说明「意图」节的那句话、人的意图与思路（每条编号）、从 ledger 抽出的「不算差距」清单（讨论后坚持的思路也在里面）。把它的 JSON 存成 `round-<N>/critic.json`，再写 `round-<N>/context.json`（`{ "states": [...], "thoughts": [...] }`），用 `dyna design critic round`（`--context` 带上 `context.json`）校验。退出码 `2` 是格式不合：作废，新起一个重评。合格只说明格式对，它不判停。
-4. **比对两版**：用 Skill 工具调 `idea-loop:ui-measure`，照它的「两版画布对比」比这一版和上一版，带上改动集，输出存成 `round-<N>/canvas-diff.json`。
-5. **配参考**：用 Skill 工具调 `idea-loop:uiux-research`，走它的轻用法，每轮自动起，不问人。
-6. **拼报告、发出去**：照 `references/ledger-and-report.md` 用报告命令拼，经「发布审阅页」发出。对话里放报告链接、分数、要特别注意的项（调研员提议推翻 ledger 的、方向性意见、没声明的改动）；每个要特别注意的项可带一两句推荐理由，末尾可附一句「怎么回」，其余留在报告页。
+1. **imaginer**：照当前意图从设计库找参考、提问，更新意图文件；交回问题和候选参考。
+2. **designer**：照意图文件出一版原型 `canvas/v<N>.html`。imaginer 标了「还没定的分叉」时，同一版里上下并排 2–3 个变种，不加切换条。
+3. **发页**：用 `dyna design report --questions` 生成那一页并重发。对话里放链接和这一轮要人定的事。
+4. **人回**：说喜欢哪些点、排除哪些、回答问题。人的原话逐字交给 imaginer 更新意图文件：人明确排除的、连续一轮没再提的参考删掉，排除的意图记进「已排除」。
 
-designer 和评委的上下文里不放参考图，也不放调研：参考只给人看。
+**明暗默认锁站点那一档**：找参考、出原型时，明暗和整体色调默认跟站点现有一档；要出相反的，先放进「这一轮要人定的」问人。项目没有 `DESIGN.md` 时，语言（配色、字体、形状、调性）列为第一批意图，imaginer 交 `DESIGN.md` 草稿，人确认后你照 `idea-loop:design-modeling` 的「新建」写。
 
-## 方向性意见与人的不满
+完成条件：人说 grill 结束，且 `dyna design intent check "<项目目录>/docs/design/tmp/<spec-slug>/intent.md"` 合格。人没说结束就再来一轮，不替人宣布意图定了。
 
-评委判 `direction` 的意见，照 [`references/ledger-and-report.md`](references/ledger-and-report.md) 的「方向性意见与人的不满」处理：人对这一块表示过不满意，报告就推荐回 imagine 重开。
+## 阶段二：自动打磨
+
+不等人。每一轮（做法在 [`references/phase-two.md`](references/phase-two.md)）：designer 出这一版（第一轮按意图，之后按评委意见改）→ 新起 `idea-loop:ui-master` 打分 → `dyna design critic round "<项目目录>/docs/design/tmp/<spec-slug>/canvas/work/round-<N>/critic.json" --context …` 校验（退出码 `2` 作废重评）→ 把分数记进 `canvas/work/scores.json` → 判停。
+
+**判停写在这里，不做成命令。** 评委 JSON 校验合格后，按下面的顺序查，命中一条就停，都没命中就把评委意见交给 designer 开下一轮，不来找人：
+
+| 查的 | 怎么算 | 停下 |
+|---|---|---|
+| 方向 | `critic round --json` 的 `direction` 不空 | 立刻停；designer 不自己改方向 |
+| 分数 | 这一轮分数 ≥ 8 | 停，提议签字 |
+| 不涨 | 连续两轮分数都没有超过它们此前的最高分（例：6 → 7 → 7 → 6，第 4 轮停） | 停，标出最高分那一版 |
+| 轮数 | 这一次进阶段二的第 8 轮评完 | 停，标出最高分那一版 |
+
+每次进阶段二都重新数轮、重算此前最高（从 v<k> 重来的，从 v<k> 的分数起算）。designer 交「卡住」也停。
+
+停下后发页（`--judge`）：对话里放链接、分数、哪条停的、最高分是哪一版，附一句推荐。人可以：
+
+- **签字**：见「签字」。
+- **「从 v<k> 重来，改 X」**：以 v<k> 为底出下一版（`canvas/v<k>.html` 复制成最新版号，不动旧版），X 是执行层决定的写进意图文件的「人的决定」，再进阶段二。
+- **提出新的意图问题**：只对那一块回阶段一，再交 designer 出原型，人说结束后再进阶段二。
+- 话没说清：接着问，不替人选。
+
+完成条件：停下时，人拿到链接、停的原因和一条推荐，且知道三种回法。
 
 ## 人说的其它话
 
 | 人说的是 | 怎么办 |
 |---|---|
-| 按编号的决策 | 每一轮的第 1 步 |
-| 要点到某处动效 | 当作一条决策，designer 照 [`references/design/motion.md`](references/design/motion.md) 做那一处，交评委时配定格帧 |
-| 跟方向说明矛盾，人想看几个变种再定 | 告诉人跑 `/idea-loop:uiux-imagine`，在对应那一档高度重开；没签过字的部分照部分冻结处理 |
-| 要查别人怎么做（整页调研） | 用 Skill 工具调 `idea-loop:uiux-research`，落图目录用这份 spec 的 `research/`，把调研页以文件发给人 |
-| 看完调研，说要转哪些 | 取出对应的文字，加人的原话交给 designer，标「调研结论（文字，来自 `research/<问题短名>`）」；图和页面路径都不给 |
-
-**回推只有一个理由：跟方向说明矛盾。** 判据是能不能在方向说明里指出被推翻的那一句；指不出来，就是执行性的，在 refine 里改。
+| 要点到某处动效 | 交给 designer，照 [`references/design/motion.md`](references/design/motion.md) 做那一处，交评委时配定格帧 |
+| 要查别人怎么做 | 交给 imaginer 找参考，放进下一页的候选 |
+| 做设计时发现推翻了 spec 里的某一句 | 停下，把那一句和人的原话摆给人；spec 由人改，issue 的状态照 `idea-loop:issue-session` |
 
 ## 签字
 
-没有「通过」「瓶颈」：分数高低、评委判不判「方向」，都不自动停。人说静态定了，往下走两步：
+没有「通过」「瓶颈」：分数高低不自动签字。人说静态定了，往下走两步：
 
 1. **素材单**：判据见 [`references/asset-stage.md`](references/asset-stage.md) 的「闸门」。成立就给 designer 任务「素材单」，摆给人，由人交给生成管线；缺素材不挡后面的步骤。
-2. **签字前检查**：给 designer 任务「签字前检查」，交付后停下。把还没解决的方向性意见列给人看一遍（评委判过 `direction`、ledger 里没有对应决策的，原话逐条列出），人仍签才冻结。
+2. **签字前检查**：给 designer 任务「签字前检查」，交付后停下。把还没解决的方向性意见列给人看一遍（评委判过 `direction`、意图文件里没有对应条目或「人的决定」的，原话逐条列出），人仍签才冻结。
 
 完成条件：素材单有结论、签字前检查交付。
 
-签字（全部）交给 designer，任务「冻结」，写明签的是哪一版；签字（一部分）、其余回去重新发散，任务「部分冻结」，写明哪几块签了、哪几块回推。
+签字（全部）交给 designer，任务「冻结」，写明签的是哪一版；签字（一部分）、其余回阶段一，任务「部分冻结」，写明哪几块签了、哪几块回推。
 
 ## 冻结之后
 
-designer 交付「冻结」后读 [`references/after-freeze.md`](references/after-freeze.md)：先核对冻结结果，再 `commit` 到 home、告诉人下一步；冻结之后设计变了、部分冻结、先不做、会话中断或重开各自怎么办也在那里。完成条件：冻结结果已提交，人知道下一步。
+designer 交付「冻结」后读 [`references/after-freeze.md`](references/after-freeze.md)：先核对冻结结果，再 `commit` 到 home、告诉人下一步；冻结之后设计变了、部分冻结、先不做各自怎么办也在那里。完成条件：冻结结果已提交，人知道下一步。
