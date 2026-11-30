@@ -10,11 +10,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/spec"
 )
 
 // CommitResult is what Commit did: whether a commit was made, its SHA, and the lines to tell the caller.
@@ -113,14 +116,14 @@ func Commit(message string, files []string, cwd string, env Env) (CommitResult, 
 	if git(realHome, 0, "rev-parse", "--git-dir").code != 0 {
 		return CommitResult{}, fmt.Errorf("%s 不是 git 仓库", h)
 	}
-	if err := guardDocs(realHome, paths); err != nil {
+	lines, err := guardDocs(realHome, paths)
+	if err != nil {
 		return CommitResult{}, err
 	}
 
 	if _, err := must(gitRetry(realHome, append([]string{"add", "--"}, paths...)...), "git add "); err != nil {
 		return CommitResult{}, err
 	}
-	var lines []string
 	sha := ""
 	status, err := must(git(realHome, 0, append([]string{"status", "--porcelain", "--"}, paths...)...), "git status ")
 	if err != nil {
@@ -176,7 +179,11 @@ func Commit(message string, files []string, cwd string, env Env) (CommitResult, 
 // then count (docsScope): the ones this commit would add or change, read from the work tree, and the tracked ones
 // it leaves alone, read as HEAD holds them. A listed file the disk no longer has counts as gone; a draft nobody
 // listed, or a file git ignores, is not there.
-func guardDocs(realHome string, rels []string) error {
+//
+// A docs/spec/index.md the paths take in has its table rewritten first to list the specs docs/ will hold
+// (specIndexOf): `dyna spec index` lists every spec on the disk, other sessions' uncommitted drafts too. The
+// rewrite is written to the disk only once every check has passed; the lines returned say what it changed.
+func guardDocs(realHome string, rels []string) ([]string, error) {
 	// the pathspecs each project's docs/ is taken in by, in the order the projects first come up
 	var names []string
 	specs := map[string][]string{}
@@ -188,7 +195,9 @@ func guardDocs(realHome string, rels []string) error {
 			specs[name] = append(specs[name], listedPathspec(name, rel))
 		}
 	}
-	var report []string
+	type rewrite struct{ file, text string }
+	var report, lines []string
+	var rewrites []rewrite
 	for _, name := range names {
 		docs := filepath.Join(realHome, "projects", name, "docs")
 		if !isDir(docs) {
@@ -196,21 +205,118 @@ func guardDocs(realHome string, rels []string) error {
 		}
 		scope, err := docsScope(realHome, name, specs[name])
 		if err != nil {
-			return err
+			return nil, err
+		}
+		if text, line, ok, err := specIndexOf(docs, "projects/"+name+"/docs/", specs[name], scope); err != nil {
+			return nil, err
+		} else if ok {
+			scope[specIndexRel] = func() (string, error) { return text, nil }
+			rewrites = append(rewrites, rewrite{filepath.Join(docs, filepath.FromSlash(specIndexRel)), text})
+			lines = append(lines, line)
 		}
 		rep, err := CheckDocs(docs, scope)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if !rep.OK() {
 			report = append(report, rep.Describe("projects/"+name+"/docs/"))
 		}
 	}
-	if len(report) == 0 {
-		return nil
+	if len(report) > 0 {
+		return nil, nexterr.New("改掉上面列出的重名文件或链接（或把被链的文件一起列出、放回去），再跑 dyna home commit <消息> <文件>...",
+			"home commit 拒绝：知识库没过检查，什么都没提交\n%s", strings.Join(report, "\n"))
 	}
-	return nexterr.New("改掉上面列出的重名文件或链接（或把被链的文件一起列出、放回去），再跑 dyna home commit <消息> <文件>...",
-		"home commit 拒绝：知识库没过检查，什么都没提交\n%s", strings.Join(report, "\n"))
+	for _, r := range rewrites {
+		if err := os.WriteFile(r.file, []byte(r.text), 0o644); err != nil {
+			return nil, err
+		}
+	}
+	return lines, nil
+}
+
+const specIndexRel = "spec/index.md"
+
+var specRow = regexp.MustCompile(`^\|\s*\[\[([^\[\]|]+)\]\]`)
+
+// specIndexOf is the text docs/spec/index.md is committed with when the pathspecs take it in, the disk has it and it
+// has its table: the table lists the specs scope holds (docs/spec/<slug>/<slug>.md), each read the way scope says,
+// and everything around the table stays as the disk has it. ok is false when there is nothing to rewrite; line says
+// which rows the rewrite took out and put in.
+func specIndexOf(docs, prefix string, pathspecs []string, scope map[string]DocText) (text, line string, ok bool, err error) {
+	if _, in := scope[specIndexRel]; !in || !underAny(prefix+specIndexRel, pathspecs) {
+		return "", "", false, nil
+	}
+	b, err := os.ReadFile(filepath.Join(docs, filepath.FromSlash(specIndexRel)))
+	if err != nil {
+		return "", "", false, err
+	}
+	disk := string(b)
+	if !spec.HasIndexTable(disk) {
+		return "", "", false, nil
+	}
+	specs := map[string]string{}
+	for rel, read := range scope {
+		parts := strings.Split(rel, "/")
+		if len(parts) != 3 || parts[0] != "spec" || parts[2] != parts[1]+".md" {
+			continue
+		}
+		if read == nil {
+			read = func() (string, error) {
+				b, err := os.ReadFile(filepath.Join(docs, filepath.FromSlash(rel)))
+				return string(b), err
+			}
+		}
+		md, err := read()
+		if err != nil {
+			return "", "", false, err
+		}
+		specs[parts[1]] = md
+	}
+	text = spec.IndexOf(disk, specs)
+	if text == disk {
+		return "", "", false, nil
+	}
+	rowsOf := func(t string) map[string]bool {
+		out := map[string]bool{}
+		for _, l := range strings.Split(t, "\n") {
+			if m := specRow.FindStringSubmatch(l); m != nil {
+				out[strings.TrimSpace(m[1])] = true
+			}
+		}
+		return out
+	}
+	before, after := rowsOf(disk), rowsOf(text)
+	var out, in []string
+	for s := range before {
+		if !after[s] {
+			out = append(out, "[["+s+"]]")
+		}
+	}
+	for s := range after {
+		if !before[s] {
+			in = append(in, "[["+s+"]]")
+		}
+	}
+	sort.Strings(out)
+	sort.Strings(in)
+	line = prefix + specIndexRel + " 的表按这次提交里会有的 spec 重写"
+	if len(out) > 0 {
+		line += "；去掉 " + strings.Join(out, "、") + "（这次提交里没有这份 spec，它提交时再列进来）"
+	}
+	if len(in) > 0 {
+		line += "；加上 " + strings.Join(in, "、")
+	}
+	return text, line, true, nil
+}
+
+// underAny tells a path (relative to home) that one of the pathspecs is or is a directory above.
+func underAny(f string, pathspecs []string) bool {
+	for _, s := range pathspecs {
+		if f == s || strings.HasPrefix(f, s+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 // listedPathspec is where a listed path reaches into a project's docs/: itself when it is docs/ or below, the
@@ -234,14 +340,7 @@ func listedPathspec(project, rel string) string {
 func docsScope(realHome, project string, pathspecs []string) (map[string]DocText, error) {
 	docsRel := "projects/" + project + "/docs"
 	scope := map[string]DocText{}
-	listed := func(f string) bool {
-		for _, s := range pathspecs {
-			if f == s || strings.HasPrefix(f, s+"/") {
-				return true
-			}
-		}
-		return false
-	}
+	listed := func(f string) bool { return underAny(f, pathspecs) }
 	namesOf := func(r gitRun, what string) ([]string, error) {
 		if r.code != 0 {
 			return nil, fmt.Errorf("%s失败：%s", what, r.text())
