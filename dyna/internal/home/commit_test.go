@@ -331,14 +331,14 @@ func TestCommitOfAProjectFileOutsideDocsDoesNotCheckDocs(t *testing.T) {
 
 // ---- the scope of the guards: the files docs/ will hold once this commit is made ----
 
-// writeCanvasProcessFiles leaves the same-named process files that uiux-imagine / uiux-refine write: untracked.
+// writeCanvasProcessFiles leaves the same-named process files that uiux-refine writes: untracked.
 func writeCanvasProcessFiles(t *testing.T, w world) {
 	t.Helper()
 	tmp := docsRel + "/design/tmp"
 	write(t, w.home, tmp+"/a/canvas/work/round-1/notes.md", "round 1\n")
 	write(t, w.home, tmp+"/a/canvas/work/round-2/notes.md", "round 2\n")
-	write(t, w.home, tmp+"/b/imagine/direction-note.md", "b\n")
-	write(t, w.home, tmp+"/c/imagine/direction-note.md", "c\n")
+	write(t, w.home, tmp+"/b/intent.md", "b\n")
+	write(t, w.home, tmp+"/c/intent.md", "c\n")
 }
 
 func TestCommitIgnoresUntrackedSameNamedCanvasProcessFiles(t *testing.T) {

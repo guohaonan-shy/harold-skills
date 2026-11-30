@@ -116,7 +116,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "图存成这个文件，如 imagine/assets/hero.png（必填）"
+          "description": "图存成这个文件，如 canvas/assets/hero.png（必填）"
         },
         {
           "name": "prompt",
@@ -737,7 +737,7 @@
       "command": "design critic round",
       "module": "design",
       "use": "round <critic.json> --context <context.json>",
-      "summary": "评委这一轮：校验评委交回的形状（findings、对人思路的评估、分数），点出方向性意见；不判停，停不停由人定。--context 是 { states, thoughts }",
+      "summary": "评委这一轮：校验评委交回的形状（findings、对人思路的评估、分数），点出方向性意见；不判停：阶段二由编排者照分数停，停下由人定。--context 是 { states, thoughts }",
       "caller": "session",
       "next": "dyna design critic round <critic.json> --context <context.json>",
       "args": [
@@ -885,28 +885,6 @@
           "required": false,
           "value": "bool",
           "description": "从标准输入读 PostToolUse 事件"
-        }
-      ]
-    },
-    {
-      "command": "design note submit",
-      "module": "design",
-      "use": "submit <direction-note.md>",
-      "summary": "交回方向说明：校验七节齐全、同一层级、按顺序、有正文，选中变种的构成清单六项全、每项标来源；不合格退出 2 并逐条说哪一条",
-      "caller": "session",
-      "next": "dyna design note submit <direction-note.md>",
-      "args": [
-        {
-          "name": "direction-note.md",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "json",
-          "kind": "flag",
-          "required": false,
-          "value": "bool",
-          "description": "输出 JSON"
         }
       ]
     },
@@ -2507,59 +2485,6 @@
           "required": false,
           "value": "bool",
           "description": "输出 JSON（每版发布时存进 dyna/registry/<版本>.json）"
-        }
-      ]
-    },
-    {
-      "command": "research submit",
-      "module": "research",
-      "use": "submit <index.html> | submit --light <research-light.json> --opinions=1,2,3 [--ledger=1.1,1.2]",
-      "summary": "校验调研页的骨架：章节齐、顺序对、每步截图有说明且能点开、图都是落图目录内的相对路径；--light 校验轻用法交回的文件（每条评委意见有用户路径、配图、新的设计意图）；不对就说出哪一条（退出 2），校验过了才算交回",
-      "caller": "session",
-      "next": "",
-      "args": [
-        {
-          "name": "index.html",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "research-light.json",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "--ledger=1.1,1.2",
-          "kind": "positional",
-          "required": false
-        },
-        {
-          "name": "json",
-          "kind": "flag",
-          "required": false,
-          "value": "bool",
-          "description": "输出 JSON（valid、errors、sources；--light 时是 valid、errors、items）"
-        },
-        {
-          "name": "ledger",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "--light：这一轮交给调研员的 ledger 编号，逗号分隔，如 1.1,1.2；给了，推翻就只能指其中一条"
-        },
-        {
-          "name": "light",
-          "kind": "flag",
-          "required": false,
-          "value": "bool",
-          "description": "校验轻用法交回的文件：位置参数是 research-light.json，要带 --opinions"
-        },
-        {
-          "name": "opinions",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "--light：这一轮交给调研员的评委意见编号，逗号分隔，如 1,2,3"
         }
       ]
     },

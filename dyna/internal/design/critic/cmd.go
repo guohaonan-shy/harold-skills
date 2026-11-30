@@ -22,7 +22,7 @@ const usage = "用法：dyna design critic round <critic.json> --context <contex
 func Command() *cobra.Command {
 	c := &cobra.Command{
 		Use:           "round <critic.json> --context <context.json>",
-		Short:         "评委这一轮：校验评委交回的形状（findings、对人思路的评估、分数），点出方向性意见；不判停，停不停由人定。--context 是 { states, thoughts }",
+		Short:         "评委这一轮：校验评委交回的形状（findings、对人思路的评估、分数），点出方向性意见；不判停：阶段二由编排者照分数停，停下由人定。--context 是 { states, thoughts }",
 		Args:          cobra.ArbitraryArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,

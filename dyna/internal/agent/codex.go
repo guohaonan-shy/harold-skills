@@ -189,7 +189,7 @@ func codexImageCommand(d Deps) *cobra.Command {
 		func(cmd *cobra.Command, args []string) error { return codexImage(d, cmd) })
 	c.Flags().String("prompt-file", "", "生图要求所在的文件（与 --prompt 二选一）")
 	c.Flags().String("prompt", "", "生图要求文字（与 --prompt-file 二选一）")
-	c.Flags().String("out", "", "图存成这个文件，如 imagine/assets/hero.png（必填）")
+	c.Flags().String("out", "", "图存成这个文件，如 canvas/assets/hero.png（必填）")
 	c.Flags().String("model", "", "模型（默认用 Codex 配置里的）")
 	c.Flags().String("bin", "", "codex 命令（默认 PATH 上的 codex；测试放假的）")
 	c.Flags().String("timeout", DefaultImageTimeout.String(), "超过这个时长就结束它（如 10m、90s）")

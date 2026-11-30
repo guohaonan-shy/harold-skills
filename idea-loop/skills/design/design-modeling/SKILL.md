@@ -122,7 +122,7 @@ front matter 之后，正文用 `##` 二级标题，只用下面这些章，按�
 
 写 `DESIGN.md` 的只有两处，都按这份写、都把措辞交人确认：
 
-- `/idea-loop:uiux-imagine`：**只新建**。开工时项目没有 `DESIGN.md`，选定语言后在同一会话里写第一份（照「新建」）。项目已有 `DESIGN.md` 时，重探语言只产出候选。
+- `/idea-loop:uiux-refine`：**只新建**。开工时项目没有 `DESIGN.md`，阶段一把语言选定后在同一会话里写第一份（照「新建」）。项目已有 `DESIGN.md` 时，重探语言只产出候选。
 - `/idea-loop:dreaming`：新建（发现项目没有时）、蒸馏（含单条蒸馏）、对账。
 
-其余想改 `DESIGN.md` 的都写成候选，等 dreaming 处理：动效段签字后的新模式、静态设计签字时提炼出的规律、imagine 的修订提案、实现时冒出来的新 token。设计侧 skill、agent 和实现标准都把 `DESIGN.md` 当项目的设计法来读。
+其余想改 `DESIGN.md` 的都写成候选，等 dreaming 处理：动效段签字后的新模式、静态设计签字时提炼出的规律、意图 grill 的修订提案、实现时冒出来的新 token。设计侧 skill、agent 和实现标准都把 `DESIGN.md` 当项目的设计法来读。

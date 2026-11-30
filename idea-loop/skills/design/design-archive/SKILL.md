@@ -57,7 +57,7 @@ description: 设计档案（docs/design/prod/）的结构、校验、查询与�
 
 ```
 <项目目录>/docs/design/
-├── tmp/<spec-slug>/{imagine,canvas,delta}/   过程文件，冻结与归档时才提交
+├── tmp/<spec-slug>/{intent.md,canvas,delta}/ 过程文件，冻结与归档时才提交
 └── prod/
     ├── index.md                              生成；frontmatter 定拍图设置
     ├── pages/<page>/<page>.md                页面

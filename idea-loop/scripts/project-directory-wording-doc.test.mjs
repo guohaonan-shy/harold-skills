@@ -105,7 +105,7 @@ test('the issue categories live in ISSUE_TRACKER.md「分类 label」, not in AG
 });
 
 // ui-master looks at a screenshot and reads no project file (its prompt carries the DESIGN.md baseline it needs), so it has no
-// project directory to take from the caller; the other fifteen subagents each read files that live in the project directory.
+// project directory to take from the caller; the other fourteen subagents each read files that live in the project directory.
 test('every subagent definition takes the project directory from the prompt of its caller, and says what is under it', () => {
   const missing = [];
   for (const f of agentMds) {
@@ -116,7 +116,7 @@ test('every subagent definition takes the project directory from the prompt of i
     if (!/没有项目目录|缺项目目录/.test(text)) missing.push(`${relative(root, f)}: does not say what to do when the prompt has none`);
   }
   assert.deepEqual(missing, []);
-  assert.equal(agentMds.length, 16, 'sixteen agent definitions; a new one must be added to this check or to the ui-master exception');
+  assert.equal(agentMds.length, 15, 'fifteen agent definitions; a new one must be added to this check or to the ui-master exception');
 });
 
 test('the SEO direction agents and seo-scan agree on what the prompt carries: SEO.md and the project directory are two of its lines', () => {
@@ -139,7 +139,6 @@ test('an SEO PR is judged against 内容路径 only: docs/ and SEO.md live in th
 
 test('the design process files are in the project directory, and the design scripts get the project directory as their root', () => {
   const kept = {
-    'uiux-imagine': /`imagine\/`、`canvas\/`、`research\/` 都在 `<项目目录>\/docs\/design\/tmp\/<spec-slug>\/`/,
     'uiux-refine': /`intent\.md`、`canvas\/` 都在 `<项目目录>\/docs\/design\/tmp\/<spec-slug>\/`/,
   };
   for (const [skill, files] of Object.entries(kept)) {

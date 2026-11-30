@@ -1,6 +1,6 @@
 # 暂缓设计：项目目录的 `pending/`
 
-人说「这块界面先不做」时，设计整份挪进项目目录的 `docs/design/pending/<spec-slug>/`（它是什么见 `idea-loop:wiki-conventions` 的「目录」里 `design/pending/` 那一行；怎么挪、怎么找回在 `uiux-refine`、`uiux-imagine` 里）。它只在本地、从不提交，所以没有提交会替它记账：dreaming 每次对账一遍，免得它们被遗忘在角落。这一项由 dreaming 自己查，不起 agent。
+人说「这块界面先不做」时，设计整份挪进项目目录的 `docs/design/pending/<spec-slug>/`（它是什么见 `idea-loop:wiki-conventions` 的「目录」里 `design/pending/` 那一行；怎么挪、怎么找回在 `uiux-refine` 里）。它只在本地、从不提交，所以没有提交会替它记账：dreaming 每次对账一遍，免得它们被遗忘在角落。这一项由 dreaming 自己查，不起 agent。
 
 ## 怎么查
 
@@ -20,7 +20,7 @@
 |---|---|
 | 对象 | `docs/design/pending/<名>/` |
 | 发现 | 已了结：哪个 issue 全关了或 spec 目录已不在；未了结：哪个 issue 还开着 |
-| 证据 | 项目目录路径、目录里有什么（`imagine/`、`canvas/` 到哪一版）、spec 查法与结果 |
+| 证据 | 项目目录路径、目录里有什么（`intent.md`、`canvas/` 到哪一版）、spec 查法与结果 |
 | 建议处置 | 已了结 `删除`，未了结 `留着`（闭集） |
 | 选项 | 另一种处置（`删除` 的行写 `留着`，`留着` 的行写 `删除`） |
 

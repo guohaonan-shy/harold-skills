@@ -73,7 +73,7 @@ dyna ui measure matrix.json --json  # 机读
 
 ## 两版画布对比：找出「没声明却变了的地方」
 
-拿这一版画布跟上一版比，只回答「变了哪些锚点」，再按改动集分成声明过的和没声明的。矩阵里 `"mode": "canvas-diff"`，两边写 `before`（上一版）和 `after`（这一版），其余（`cells`、`dpr`、`tolerance`、`byAnchor`）照上面；`state` 同样拼成 `?state=`。第一轮没有上一版，`before` 填 imagine 的交接画布，`changeSet` 写 `[]`。矩阵照样交给 `dyna ui measure`。
+拿这一版画布跟上一版比，只回答「变了哪些锚点」，再按改动集分成声明过的和没声明的。矩阵里 `"mode": "canvas-diff"`，两边写 `before`（上一版）和 `after`（这一版），其余（`cells`、`dpr`、`tolerance`、`byAnchor`）照上面；`state` 同样拼成 `?state=`。没有上一版（第一版 `v1`）不跑这个模式。矩阵照样交给 `dyna ui measure`。
 
 矩阵示例、改动集的写法、`--json` 输出的字段和退出码见 [references/canvas-diff.md](references/canvas-diff.md)。
 

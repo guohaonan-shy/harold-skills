@@ -81,7 +81,7 @@ func requirement(withLFS bool) fixture.Files {
 	files[tmp+"/canvas/assets/flows/src/flow-1.json"] = "{}"
 	files[tmp+"/canvas/matrix/light-390.png"] = png("matrix")
 	files[tmp+"/canvas/"+slug+".html"] = "<html></html>"
-	files[tmp+"/imagine/note.md"] = "# 方向说明\n"
+	files[tmp+"/intent.md"] = "# 意图\n"
 	files[spec] = baseFiles[spec] + `
 ## 5.3 交互图
 

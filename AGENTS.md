@@ -32,9 +32,9 @@ idea-loop 是从一个真实项目（Toeflair）里通用化出来的，也是�
 - **本仓库的知识库在 `~/home/projects/harold-skills/docs/`，也按 idea-loop 管**：issue 的状态（`status:*` label）只走 `dyna issues`，不手改 label；spec 没有自己的状态，frontmatter 只留 `issues:`。
 - **插件里不出现任何项目的信息**：写进插件的规则读目标仓库自己的 `CLAUDE.md` / AGENTS.md 与配置；举例用任何项目都读得懂的通用例子，不用真实项目的名字和场景（`idea-loop/scripts/no-project-leak.test.mjs` 守着）。
 - 下面五处跟本仓库其它 plugin 的约定不同，都是决定，不是遗漏：
-  1. **调用方式按出口定**：`uiux-imagine` / `setup` / `agent-builder` 设 `disable-model-invocation: true`——它们每个出口都停在人身上，不该在无关对话里被触发。`seo-scan` 可被模型调用：它由 `setup` 的 SEO 模块建的每天定时任务起，有的运行环境（如 magi）的定时任务只能写「用 Skill 工具调」，起不了只能由人调用的 skill；它有两个出口：一是扫描后当场分流的 issue（每个新开的 issue 起一个 `issue-triager`，当场翻成 done / canceled / triage / todo，不再进 backlog 等每周分拣；只有要 UI 设计的进 triage，人补的是 triage 的评估）；二是每 3 天一份的效果报告 PR（只改 `docs/`，检查过了合并，推送链接）。**SEO 自动合并是用户规则（home 固定文案「思考与决策」）里「只由我做」合并改了代码的 PR 的一条例外**：`type:seo/*` 的 PR 在检查与 `dyna seo check` 全过、两轴没有阻塞项、改动只落在 `SEO.md`「内容路径」内三条都满足时由 Claude 合并（上线自查失败开的 revert PR 同样），缺一条回到只由人合并；它只放开合并，「只由我做」里别的几样不动。其余可被模型调用，是为了让上游能调起下游（`grill` 收工调 `to-spec`、调度自己排的定时 job 调 `issue-dispatch`、调度出的会话卡片调 `issue-session`、一张工单一路做到已 review 的 PR）；解锁的是「谁能调」，不是各自的前置。`uiux-refine` 也可被模型调：调度开出的设计会话由 `issue-session` 调它，从意图 grill 做到冻结，人在普通对话里调它走同一个流程。`uiux-research` 同理可被模型调——普通对话里人说「查一下别人怎么做」就该起它——但**查不查由人定**：imagine / refine 的执行者（uiux-imaginer、designer）不调研，只写「建议调研的问题」；它们的编排者也只在人说要查时才调（整页调研）；设计收敛每一轮给评委意见配参考的**轻用法**除外，会话自己起、不用人批，交回的只是一个文件，参考图只给人看。`grill` 和 `writing-for-agents` 也可被模型调：普通对话里人说要拷问一个想法、要写一份给 agent 的文档，就该起它们；`retro` 同理：`issue-session` 的「收尾」要调它，人在普通对话里说「retro 一下」也该起它，但候选批不批、开不开 issue 都由人定，它自己不改任何规则；`agent-builder` 也靠它调到 `writing-for-agents`。`dreaming` 也可被模型调：普通对话里人说要对账、文档过期了就该起它，每周的定时任务照旧以斜杠命令触发；它从不问人：每一行都按建议处置自己执行并合并，只有执行失败的行才摆给人。
+  1. **调用方式按出口定**：`setup` / `agent-builder` 设 `disable-model-invocation: true`——它们每个出口都停在人身上，不该在无关对话里被触发。`seo-scan` 可被模型调用：它由 `setup` 的 SEO 模块建的每天定时任务起，有的运行环境（如 magi）的定时任务只能写「用 Skill 工具调」，起不了只能由人调用的 skill；它有两个出口：一是扫描后当场分流的 issue（每个新开的 issue 起一个 `issue-triager`，当场翻成 done / canceled / triage / todo，不再进 backlog 等每周分拣；只有要 UI 设计的进 triage，人补的是 triage 的评估）；二是每 3 天一份的效果报告 PR（只改 `docs/`，检查过了合并，推送链接）。**SEO 自动合并是用户规则（home 固定文案「思考与决策」）里「只由我做」合并改了代码的 PR 的一条例外**：`type:seo/*` 的 PR 在检查与 `dyna seo check` 全过、两轴没有阻塞项、改动只落在 `SEO.md`「内容路径」内三条都满足时由 Claude 合并（上线自查失败开的 revert PR 同样），缺一条回到只由人合并；它只放开合并，「只由我做」里别的几样不动。其余可被模型调用，是为了让上游能调起下游（`grill` 收工调 `to-spec`、调度自己排的定时 job 调 `issue-dispatch`、调度出的会话卡片调 `issue-session`、一张工单一路做到已 review 的 PR）；解锁的是「谁能调」，不是各自的前置。`uiux-refine` 也可被模型调：调度开出的设计会话由 `issue-session` 调它，从意图 grill 做到冻结，人在普通对话里调它走同一个流程。`grill` 和 `writing-for-agents` 也可被模型调：普通对话里人说要拷问一个想法、要写一份给 agent 的文档，就该起它们；`retro` 同理：`issue-session` 的「收尾」要调它，人在普通对话里说「retro 一下」也该起它，但候选批不批、开不开 issue 都由人定，它自己不改任何规则；`agent-builder` 也靠它调到 `writing-for-agents`。`dreaming` 也可被模型调：普通对话里人说要对账、文档过期了就该起它，每周的定时任务照旧以斜杠命令触发；它从不问人：每一行都按建议处置自己执行并合并，只有执行失败的行才摆给人。
   2. **唯一在目标仓库 PR 上发言**：只在合并时贴归档评论；配了 GitHub App 由 bot 账号发，没配就用 gh 当前账号发，不加署名（人 2026-11-18 在 #296 定）。
-  3. **唯一带 `hooks/`、`.mcp.json` 与 `agents/`**：agent 的模型与思考强度钉在定义里。`.mcp.json` 里的 OpenSEO 和 Mobbin 是远程 MCP，装了 idea-loop 的项目都会多这两个连接；OpenSEO 没连上时只有 seo 分类受影响，Mobbin 没连上时只有设计调研（`uiux-research`）受影响。
+  3. **唯一带 `hooks/`、`.mcp.json` 与 `agents/`**：agent 的模型与思考强度钉在定义里。`.mcp.json` 里的 OpenSEO 和 Mobbin 是远程 MCP，装了 idea-loop 的项目都会多这两个连接；OpenSEO 没连上时只有 seo 分类受影响，Mobbin 没连上时只有意图 grill 找参考受影响。
   4. **唯一带 `evals/`**：理由见下面 §5。
   5. **skill 按分类目录放、没有 plugin 级 `references/`**：`skills/{engineering,design,productivity,seo}/<slug>/`，每份参考资料归一个 skill；规则在 `idea-loop/AGENTS.md`。
 
@@ -113,12 +113,6 @@ description 常驻在每一轮的上下文里，只写触发它需要的东西�
 改规则时，用改前、改后的插件在那个输入上各跑一遍，由判定会话回答是/否题并引出处：改前「否」、改后「是」才算这条规则真的让 skill 变了；改前就「是」的，不算过，由人判断换用例，还是这段规则本来不用加。人可以推翻判定，推翻记在用例旁的 `annotations.md`。
 它不打分，不是质量基线，只判一条规则对应的那一个点。能机械判定的规则不走这里，做成检查并先在历史错误上看到它失败。
 主观输出（研究方案、文本、图表风格）的定量 baseline 对比不做；目标项目的 AI 流水线评测归 `ai-eval` plugin，不在这一节。
-
-**有意例外：`idea-loop` 的 `uiux-research`**（baseline 在 `idea-loop/evals/uiux-research/`）。
-理由不是它更重要，是它的**产物形状还在跟人一起收敛**：它交出一页给人看的 HTML，这一页该包含什么、怎么写才对，现在没人能先写成断言。
-所以那里不判好坏、不打分：钉一组取自真实设计会话的 default prompt 加一份最小的产品上下文，一条命令跑，每个 case 把页面留在固定位置、旁边放一个文件让人标注问题，
-标注留档，逐步收敛出产物该包含什么。改了调研 agent、契约或 skill，就对着同一组问题再跑一遍给人看。
-写这条例外是为了让下一个读到它的人知道这是决定，不是遗漏；等产物形状稳了，标注收敛出的东西该变成 `research-check` 的机械检查，这个例外就可以收掉。
 
 **有意例外：`idea-loop` 的「标注样本」**（一个 skill 一组，放 `idea-loop/evals/<skill>/cases/`；第一组是 evidence，在 `idea-loop/evals/evidence/cases/`）。
 理由：交付物（给人看的 spec、PR 描述、汇报、要人定的题）写得好不好，没法先写成断言，只能拿人当时追问的真实现场，改前、改后各跑一遍，让人在旁边标注。

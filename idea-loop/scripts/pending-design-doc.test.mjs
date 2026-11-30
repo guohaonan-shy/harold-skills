@@ -4,7 +4,7 @@
  *
  * Spec refine-judge-advisor, ticket 08. The behaviour is skill text, so this reads the text: it
  * catches the wiki-conventions directory map, the "先不做" move, the find-back at the start of
- * imagine / refine, or the dreaming reconcile row being dropped. It cannot see whether an executor
+ * uiux-refine, or the dreaming reconcile row being dropped. It cannot see whether an executor
  * follows them.
  */
 import { test } from 'node:test';
@@ -28,7 +28,6 @@ test('wiki-conventions: the 目录 table has a design/pending/ row that says whe
   assert.match(pendingRow, /只在本地|不提交/);
   assert.match(pendingRow, /先不做/);
   assert.match(pendingRow, /编排者/);
-  assert.match(pendingRow, /uiux-imagine/);
   assert.match(pendingRow, /uiux-refine/);
   assert.match(pendingRow, /dreaming/);
 });
@@ -51,14 +50,14 @@ test('wiki-conventions: the move writes a pointer and the reason into the spec',
 });
 
 test('nothing points at a 「design/pending」 section of wiki-conventions; the convention is a row of 目录', () => {
-  for (const f of [['skills', 'design', 'uiux-imagine', 'SKILL.md'], ['skills', 'design', 'uiux-refine', 'references', 'after-freeze.md'], ['skills', 'productivity', 'dreaming', 'references', 'pending-designs.md']]) {
+  for (const f of [['skills', 'design', 'uiux-refine', 'references', 'after-freeze.md'], ['skills', 'productivity', 'dreaming', 'references', 'pending-designs.md']]) {
     const text = read(...f);
     assert.doesNotMatch(text, /「design\/pending」/, f.join('/'));
     assert.match(text, /`idea-loop:wiki-conventions` 的「目录」里 `design\/pending\/` 那一行/, f.join('/'));
   }
 });
 
-for (const skill of ['uiux-imagine', 'uiux-refine']) {
+for (const skill of ['uiux-refine']) {
   test(`${skill}: checks the project directory's pending/ before starting, asks the human, copies back and resumes from 中断与恢复`, () => {
     const text = read('skills', 'design', skill, 'SKILL.md');
     const opening = text.slice(0, text.indexOf('## 起步') > 0 ? text.indexOf('## 起步') : 4000);

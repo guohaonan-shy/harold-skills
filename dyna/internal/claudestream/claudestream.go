@@ -1,6 +1,6 @@
 // Package claudestream reads a `claude -p --output-format stream-json --verbose` event stream.
 //
-// `dyna agent claude run` and the two eval runners (uiux-research, retro replay) start headless Claude Code
+// `dyna agent claude run` and the eval runner (retro replay) start headless Claude Code
 // sessions and need to know what a session did: which tools it called, whether a sub-agent or a browser got
 // involved, what it cost. That reading lives here once. Every event carries `parent_tool_use_id`: empty is the
 // calling session, anything else is a sub-agent.
