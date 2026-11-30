@@ -73,7 +73,8 @@ test('wiki-conventions「知识库落地」: commit straight to home, only the l
 });
 
 test('an issue session cuts no branch for triage: the spec goes to home, the branch comes with the first code', () => {
-  const session = read('skills/engineering/issue-session/SKILL.md');
+  // 「接分支，开 draft PR」的做法在 issue-session 的参考里，SKILL.md 只留一行指针
+  const session = read('skills/engineering/issue-session/SKILL.md') + read('skills/engineering/issue-session/references/branch-and-pr.md');
   assert.match(session, /triage 会话不切分支/);
   assert.match(session, /branch: null/);
   assert.match(session, /spec 已提交到 home <提交号>/);

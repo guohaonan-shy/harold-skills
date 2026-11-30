@@ -66,7 +66,7 @@ test('the SEO branch commits without pushing or stopping', () => {
 
 test('a SEO spec with a 「前端交互」 section goes back to triage like any 「冒出了要人定的」', () => {
   const s = section(DRAFT_SPEC, '跟人定要 grill 的');
-  assert.match(s, /有「前端交互」小节[^\n]*issues set <docs> triage/);
+  assert.match(s, /有「前端交互」小节[^\n]*hand-back\.md[^\n]*triage/);
 });
 
 test('seo-md.md: 「内容原则」 is a section of the format, with its line format and who reads it', () => {

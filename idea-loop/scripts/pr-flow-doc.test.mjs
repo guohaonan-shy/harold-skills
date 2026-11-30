@@ -109,7 +109,8 @@ test('issue-session 「实现」 runs cut the branch → draft PR → cut ticket
   assert.match(impl, /^1\. \*\*接分支，开 draft PR\*\*/m);
   assert.match(impl, /^2\. \*\*切工单\*\*/m);
   assert.match(impl, /^3\. \*\*做\*\*/m);
-  assert.match(impl, /idea-loop:pr`，照它的「开 draft PR」/);
+  assert.match(impl, /references\/branch-and-pr\.md/);
+  assert.match(read('skills/engineering/issue-session/references/branch-and-pr.md'), /idea-loop:pr`，照它的「开 draft PR」/);
 });
 
 test('implement: before dispatching it checks the PRs are there (opening any that are missing), in-progress; ready flips to in-review', () => {

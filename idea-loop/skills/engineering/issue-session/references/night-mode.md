@@ -1,6 +1,6 @@
 # 夜间模式
 
-任务里写了「夜间模式」：人不在，没有人会回话。会话从认领做到 `idea-loop:pr-review` 跑完，停在等人说合并，中途不停下问人。下面每一节对应一个原本会停下问人的地方，凡 SKILL.md 和别的 skill 写了「停下等人」「翻回 triage」，夜里以这里为准。
+任务里写了「夜间模式」：人不在，没有人会回话。会话从认领做到 `idea-loop:pr-review` 跑完，停在等人说合并，中途不停下问人。下面每一节对应一个原本会停下问人的地方，凡 SKILL.md 和别的 skill 写了「停下等人」「翻回 triage」「翻 in-design」，夜里以这里为准。
 
 ## 要人定的，按推荐定
 
@@ -8,7 +8,7 @@
 
 - 起草 spec 冒出的「待定」「需要 grill」：照 [draft-spec.md](draft-spec.md) 里「AI 照推荐定」的写法自己定完，不翻回 triage。
 - 实现和 review 里：把「夜间模式，人不在，按推荐：<推荐原文>」当作这一条的批示记进 review loop 文件，之后照原来人批示后的处理走（`idea-loop:implement` 的「人回复后」、`idea-loop:pr-review` 的「处理条目」），不等人。
-- 只有人能做的设计（画布没冻结、要先 `/idea-loop:uiux-imagine`）推荐替代不了：照 draft-spec.md 的做法 `dyna issues set <docs> triage` 翻回去并留评论，去「收尾」（夜里的收尾不起 retro，见下）。这是交回，不算停下等人。
+- 设计只在白天派（设计会话），夜里不做：spec 已定稿、碰 UI 而设计没冻结，`dyna issues set <docs> in-design <号> --comment=<停在哪、spec 在 home 的提交号>` 翻过去，去「收尾」（夜里的收尾不起 retro，见下）；spec 还有要人定的，照 [hand-back.md](hand-back.md) 翻回 triage。这是交回，不算停下等人。
 - `idea-loop:seo-writing` 的写作评委报出 `premise`（论点、章节或事实断言要变）：角度是人定的，推荐替代不了。已写的提交并 push，`dyna issues set <docs> triage <号> --comment=<写作评委原话和分支名>`，不按推荐改论点，去「收尾」。这是交回，不算停下等人。
 
 **按推荐定的，记进 review loop 文件的批示，也列进下一份交给人的汇报**（实现停下时的汇报、review 汇报、停下时的最后一段回复）的「已按规则处理」：每一条就是上面那条批示，用人话写清选了什么、为什么、另一种是什么，汇报里照 home 固定文案「替我定掉、交给我的」写成一道过去时的题，「为什么」写「夜间模式，人不在，按推荐」加推荐的理由。PR 描述只有五节，没有放它的地方。PR 还没开出来时定的，开出来后立刻记。早上汇总（`idea-loop:issue-dispatch`）从这份文件数条数。

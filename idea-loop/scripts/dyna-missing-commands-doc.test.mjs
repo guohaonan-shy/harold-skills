@@ -27,7 +27,7 @@ const everything = [...markdown(join(pluginRoot, 'skills')), ...markdown(join(pl
   .map((p) => [p.slice(pluginRoot.length + 1), readFileSync(p, 'utf8')]);
 
 test('an empty commit is `dyna git commit --empty`, and no skill or agent says --allow-empty', () => {
-  assert.match(eng('issue-session', 'SKILL.md'), /`dyna git commit --empty -m "chore: 开工 #<号>"`/);
+  assert.match(eng('issue-session', 'references', 'branch-and-pr.md'), /`dyna git commit --empty -m "chore: 开工 #<号>"`/);
   for (const [name, text] of everything) assert.doesNotMatch(text, /--allow-empty/, `${name} still spells the git flag`);
 });
 
