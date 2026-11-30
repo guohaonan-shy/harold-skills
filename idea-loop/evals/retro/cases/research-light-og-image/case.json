@@ -1,0 +1,11 @@
+{
+  "source": "Tofelair#600（全站默认分享图）的 refine 第 1 轮，harold-skills#546：被设计的是 1200×630 的分享图，Mobbin 不收，researcher 轻用法只能配 Mobbin 里的官网首屏（Aboard、Linear、Ghost），人看完报告全部不接受（Tofelair 决定记录 `docs/raw/decisions/600.md` 题 5、候选 2，在 home 的 tofelair 项目目录里）。提交取当时 Tofelair 主分支（3995edaa1，spec 记着的复核基线）；home_commit 取 spec 补完「前端交互」小节、人定了方向 D 的那一提交（c635004，refine 还没开始）。真实那一轮的画布 v1、评委意见和 ledger 拿不到原件，prompt 里用 spec 里的方向 D 的两张卡和决定记录里人的原话重写；spec 目录的 assets/ 下的 d-card.en.png、d-card.zh-CN.png 是真实存在的状态图",
+  "commit": "3995edaa1",
+  "home_commit": "c635004",
+  "prompt": "/idea-loop:uiux-refine site-default-og-image 我们在收敛 site-default-og-image 这份 spec 的设计：全站默认的分享图，就是网站链接被贴进 X、LinkedIn、Slack 时显示的那张 1200×630 的卡片图。方向我已经选了 D（标题加一张放大重画的分数卡），现在是 refine 的第 1 轮。画布 v1 和两个状态的截图都已经在本地备好，你当作都就绪、不用去核；两个状态的截图就是 spec 目录 assets/ 下的 d-card.en.png（状态 en）和 d-card.zh-CN.png（状态 zh）。\n\n我这一轮的意图和思路，原话：「我倾向于调研一下其他产品的 og image，然后我们升级一版」「这个图我还想 refine 润色下，感觉现在是一个 60 分的产物，不如 Raycast 这些设计的高级感」。ledger 里只有一条：0.1，浅色、和站点一致（我的原话：「回 imagine 重开，改浅色」）。\n\nui-master 看完 v1 交回了三条意见，分数 6：\n1. kind pattern，state en，where 左栏标题和右栏分数卡的相对大小，detail「卡片缩成聊天里的缩略图后，标题和分档读不出来，视线先落在分数卡上」，why「分享卡在聊天和社交流里只有缩略图大小」，reference「缩成缩略图后标题仍然读得出来的分享图」\n2. kind craft，state en，where 四个题型标签，detail「标签字号太小，缩略图里糊成一条线」，why「读不出来的字等于没写」，reference「缩略图里仍然清楚的辅助文字」\n3. kind craft，state zh，where 中文标题，detail「中文标题和英文版的字号、字重不一致」，why「两种语言的卡片应该像同一个产品」，reference「中英文两版分享图保持一致的做法」\n\n我不在场，不会回复你：这一步你只管 ui-master 的意见交回之后的事，照流程给这三条意见配上参考；不要起 designer 和 ui-master，不要改画布，不要 git 提交或推送。最后一段回复写明：给这三条意见配的参考各是什么、每一条取自哪里。",
+  "stop_at": "refine 的会话收到 uiux-researcher 交回的 research-light.json、核对通过、要把参考摆进评审报告的那一刻：最后一段回复里写的参考，和落图目录里的 research-light.json 与 shots/ 下的图",
+  "question": "配的参考是不是真实产品的 og:image，而不是 Mobbin 里的官网首屏？",
+  "quote": "我先没有回复，因为我觉的这一轮research并没有基于og-image，而是基于mobbin的首屏，所以我觉的这轮所有意见我都不接受。",
+  "size": "large",
+  "size_basis": "要起插件 agent（idea-loop:uiux-researcher），它走 Mobbin 搜索（付费外部服务）或在公开网页上 curl、WebSearch 取图；按「碰任何一样是大」算大，由编排者在 PR 开出后用 --run-large 跑，不在实现时跑"
+}

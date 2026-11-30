@@ -7,6 +7,7 @@ package research
 import (
 	"fmt"
 	"math"
+	"net/url"
 	"regexp"
 	"strings"
 
@@ -18,14 +19,15 @@ import (
 const NoReferenceLine = "这一轮没有参考图：Mobbin 没连上"
 
 var (
-	lightFields     = map[string][]string{"connected": {"mode", "mobbin", "items", "uncovered"}, "unavailable": {"mode", "mobbin", "message", "reason", "items"}}
 	itemFields      = []string{"covers", "path", "intent", "overturns"}
-	stepFields      = []string{"source", "saw", "did", "then", "images", "reading"}
+	stepFields      = []string{"source", "url", "saw", "did", "then", "images", "reading"}
 	overturnFields  = []string{"ledger", "why"}
 	uncoveredFields = []string{"opinion", "why"}
 	// ledgerID is `<round>.<serial>`; round 0 holds what was carried over from before the ledger.
-	ledgerID  = regexp.MustCompile(`^\d+\.\d+$`)
-	stepWords = map[string]string{"saw": "看到什么", "did": "做了什么", "then": "接着看到什么"}
+	ledgerID = regexp.MustCompile(`^\d+\.\d+$`)
+	// sourceName is the short name of a source: lowercase letters and digits, joined by single hyphens.
+	sourceName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+	stepWords  = map[string]string{"saw": "看到什么", "did": "做了什么", "then": "接着看到什么"}
 )
 
 // LightResult is the light return checked.
@@ -41,6 +43,48 @@ type LightContext struct {
 	FileExists func(rel string) bool
 	Opinions   []string
 	Ledger     []string
+}
+
+// The two sources the checks know by name; any other source is the short name of a real product's artifact.
+const (
+	SourceMobbin      = "mobbin"
+	SourceUnavailable = "unavailable"
+)
+
+// LightSource is where the pictures of a light return come from: SourceMobbin, SourceUnavailable (the Mobbin path was
+// taken and Mobbin was not connected) or the short name of another source. A file written before `source` existed
+// has only `mobbin`: "connected" reads as SourceMobbin and "unavailable" as SourceUnavailable. field is the name the
+// file wrote it under ("source" or "mobbin"); the error says what is wrong with it.
+func LightSource(top *frontmatter.Map) (source, field string, err error) {
+	hasSource, hasMobbin := top.Has("source"), top.Has("mobbin")
+	switch {
+	case hasSource && hasMobbin:
+		return "", "", fmt.Errorf("source 和 mobbin 不能同时写：新文件只写 source，旧字段 mobbin 只在没有 source 的旧文件里认")
+	case hasSource:
+		s, _ := top.Get("source").(string)
+		if !sourceName.MatchString(s) {
+			return "", "source", fmt.Errorf(`source 要写 "mobbin"、"unavailable" 或实际来源的短名（小写字母、数字、连字符，如 og-image）`)
+		}
+		return s, "source", nil
+	case hasMobbin:
+		switch top.Get("mobbin") {
+		case "connected":
+			return SourceMobbin, "mobbin", nil
+		case "unavailable":
+			return SourceUnavailable, "mobbin", nil
+		}
+		return "", "mobbin", fmt.Errorf(`mobbin 要写 "connected" 或 "unavailable"`)
+	}
+	return "", "", fmt.Errorf(`缺 source：写 "mobbin"、"unavailable" 或实际来源的短名（小写字母、数字、连字符，如 og-image）`)
+}
+
+// IsWebURL is whether s is the address of a web page: http or https, with a host, no spaces.
+func IsWebURL(s string) bool {
+	if s != strings.TrimSpace(s) || strings.ContainsAny(s, " \t\r\n") {
+		return false
+	}
+	u, err := url.Parse(s)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }
 
 func asObj(v any) (*frontmatter.Map, bool) {
@@ -91,14 +135,18 @@ func CheckLight(data any, ctx LightContext) LightResult {
 	if top.Get("mode") != "light" {
 		errs = append(errs, `mode 要写 "light"`)
 	}
-	mobbin, _ := top.Get("mobbin").(string)
-	if mobbin != "connected" && mobbin != "unavailable" {
-		errs = append(errs, `mobbin 要写 "connected" 或 "unavailable"`)
+	source, sourceField, err := LightSource(top)
+	if err != nil {
+		errs = append(errs, err.Error())
 		return LightResult{Errors: errs}
 	}
-	unknownFields(top, lightFields[mobbin], "文件顶层", &errs)
+	if source == SourceUnavailable {
+		unknownFields(top, []string{"mode", sourceField, "message", "reason", "items"}, "文件顶层", &errs)
+	} else {
+		unknownFields(top, []string{"mode", sourceField, "items", "uncovered"}, "文件顶层", &errs)
+	}
 
-	if mobbin == "unavailable" {
+	if source == SourceUnavailable {
 		if top.Get("message") != NoReferenceLine {
 			errs = append(errs, fmt.Sprintf("message 要写「%s」，报告照这句出", NoReferenceLine))
 		}
@@ -167,6 +215,15 @@ func CheckLight(data any, ctx LightContext) LightResult {
 					continue
 				}
 				unknownFields(st, stepFields, sname, &errs)
+				pageURL, isStr := st.Get("url").(string)
+				switch {
+				case st.Has("url") && (!isStr || strings.TrimSpace(pageURL) != ""):
+					if !isStr || !IsWebURL(pageURL) {
+						errs = append(errs, fmt.Sprintf("%s的 url %s 不是 http 或 https 的网页地址", sname, frontmatter.Text(st.Get("url"))))
+					}
+				case source != SourceMobbin:
+					errs = append(errs, sname+"缺 url：写这一步的产物取自的网页地址（http 或 https 的页面，不是图片本身的地址）")
+				}
 				for _, f := range []string{"saw", "did", "then"} {
 					if !lightText(st.Get(f)) {
 						errs = append(errs, fmt.Sprintf("%s缺 %s（%s）", sname, f, stepWords[f]))

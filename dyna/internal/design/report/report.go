@@ -12,7 +12,8 @@
 //   - judge: the critic's JSON (`dyna design critic round` shape): { findings, reasoning, score, note }. A finding's
 //     number is its 1-based place in `findings` — the same number the researcher's `covers` / `uncovered` use.
 //   - research: the researcher's light-use file (`research-light.json`, see uiux-research's
-//     `references/light-return.md`), with its image paths resolved by the caller.
+//     `references/light-return.md`), with its image paths resolved by the caller. Its `source` (or the older `mobbin`
+//     field) is read by research.LightSource; a step's `url` is shown under its pictures as "取自 <link>".
 //   - diff: `dyna ui measure` in `canvas-diff` mode, run with `--json` and a change set (`classified: true`):
 //     `undeclared` lists the anchors that changed without being declared, each with the two area screenshots.
 //   - canvas: { current, previous? }: the address of this version's canvas page (and the previous one). A canvas
@@ -53,6 +54,7 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/jsx"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/frontmatter"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/jsnum"
+	lightreturn "github.com/guohaonan-shy/harold-skills/dyna/internal/research"
 )
 
 // NoReferenceMessage is the sentence the page shows where reference pictures would be, when the researcher could not
@@ -335,10 +337,10 @@ func validate(in Inputs) []string {
 		}
 	}
 
-	if _, ok := asMap(in.Research); !ok || get(in.Research, "mode") != "light" {
+	if rm, ok := asMap(in.Research); !ok || get(in.Research, "mode") != "light" {
 		add("research must be the researcher's light-use file (mode \"light\")")
-	} else if m := get(in.Research, "mobbin"); m != "connected" && m != "unavailable" {
-		add("research.mobbin must be \"connected\" or \"unavailable\"")
+	} else if _, _, err := lightreturn.LightSource(rm); err != nil {
+		add("research: %v", err)
 	} else if _, ok := asList(get(in.Research, "items")); !ok {
 		add("research.items must be an array")
 	}
@@ -456,6 +458,20 @@ func validate(in Inputs) []string {
 
 var opinionDigits = regexp.MustCompile(`^[1-9]\d*$`)
 
+// takenFrom is the line under a step's pictures that says which web page the artifact was taken from; "" when the step
+// names none. Only an http or https address becomes a link: the return check refuses the rest, and a link to anything
+// else would run in the human's browser.
+func takenFrom(v any) string {
+	s, ok := v.(string)
+	if !ok || strings.TrimSpace(s) == "" {
+		return ""
+	}
+	if !lightreturn.IsWebURL(s) {
+		return `<p class="muted">取自 ` + esc(s) + `</p>`
+	}
+	return `<p class="muted">取自 <a href="` + esc(s) + `" target="_blank" rel="noopener">` + esc(s) + `</a></p>`
+}
+
 // opinionNumber is an opinion number as the researcher wrote it, 1 or "1", as the number it means. The return check
 // accepts both and compares them as text, so the report must too. Anything else (0, "01", "a") is no opinion number.
 func opinionNumber(v any) (int, bool) {
@@ -502,7 +518,7 @@ func indexResearch(research *frontmatter.Map, count int) (map[int]itemHit, map[i
 			uncovered[n] = get(u, "why")
 		}
 	}
-	if research.Get("mobbin") == "connected" {
+	if source, _, _ := lightreturn.LightSource(research); source != lightreturn.SourceUnavailable {
 		for n := 1; n <= count; n++ {
 			_, covered := itemOf[n]
 			_, left := uncovered[n]
@@ -758,7 +774,7 @@ func Build(in Inputs) (Report, error) {
 	// 2. the critic's opinions, one by one
 	firstOfItem := map[int]int{} // research item index → report number of the first opinion it speaks for
 	var opinionCards []string
-	mobbin := research.Get("mobbin")
+	source, _, _ := lightreturn.LightSource(research)
 	for i, f := range findings {
 		fm, _ := asMap(f)
 		opinion := i + 1
@@ -782,7 +798,7 @@ func Build(in Inputs) (Report, error) {
 
 		var reference string
 		switch {
-		case mobbin == "unavailable":
+		case source == lightreturn.SourceUnavailable:
 			reference = `<div class="ref none"><p>` + esc(NoReferenceMessage) + `</p></div>`
 		case hasKeyAny(uncovered, opinion):
 			reference = `<div class="ref none"><p>没有找到能呈现这一点的参考：` + esc(jsUndef(uncovered[opinion])) + `</p></div>`
@@ -801,7 +817,7 @@ func Build(in Inputs) (Report, error) {
 				}
 				steps = append(steps, `<li>
 <p><strong>`+esc(field(sm, "source"))+`</strong>　看到：`+esc(field(sm, "saw"))+`　做了：`+esc(field(sm, "did"))+`　接着看到：`+esc(field(sm, "then"))+`</p>
-<div class="pair">`+strings.Join(figs, "")+`</div>
+<div class="pair">`+strings.Join(figs, "")+`</div>`+takenFrom(get(s, "url"))+`
 <p class="muted">`+esc(field(sm, "reading"))+`</p></li>`)
 			}
 			var overturns []string

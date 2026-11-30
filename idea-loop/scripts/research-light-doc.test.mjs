@@ -42,9 +42,10 @@ test('the light-return reference keeps its format apart from the full-page contr
   assert.ok(!read('skills/design/uiux-research/references/research-backend.md').includes('"overturns"'), 'the format lives in light-return.md only');
 });
 
-test('both JSON examples in the reference are files the light checker accepts', () => {
+test('the three JSON examples in the reference (Mobbin, og-image, Mobbin not connected) are files the light checker accepts', () => {
   const blocks = [...LIGHT.matchAll(/```json\n([\s\S]*?)\n```/g)].map((m) => JSON.parse(m[1]));
-  assert.equal(blocks.length, 2);
+  assert.deepEqual(blocks.map((b) => b.source), ['mobbin', 'og-image', 'unavailable']);
+  assert.ok(blocks[1].items.every((item) => item.path.every((step) => /^https?:\/\//.test(step.url))), 'the og-image example names the page of every step');
   for (const [i, block] of blocks.entries()) {
     const dir = mkdtempSync(join(tmpdir(), `research-light-${i}-`));
     mkdirSync(join(dir, 'shots'));
