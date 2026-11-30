@@ -802,6 +802,21 @@
       ]
     },
     {
+      "command": "design intent check",
+      "module": "design",
+      "use": "check <intent.md>",
+      "summary": "校验意图文件（design/tmp/<spec-slug>/intent.md）：必有「意图条目」「人的决定」「已排除」三节，每条意图有意图和人的原话；不合格退出 2 并逐条说缺哪一条",
+      "caller": "session",
+      "next": "dyna design intent check <intent.md>",
+      "args": [
+        {
+          "name": "intent.md",
+          "kind": "positional",
+          "required": true
+        }
+      ]
+    },
+    {
       "command": "design lint",
       "module": "design",
       "use": "lint [file.html]...",
@@ -898,38 +913,28 @@
     {
       "command": "design report",
       "module": "design",
-      "use": "report --judge <critic.json> --research <research-light.json> --diff <canvas-diff.json> --thoughts <thoughts.md> --canvas <address> --out <report.html>",
-      "summary": "把设计收敛的一轮拼成一页设计评审报告（没声明却变了的地方、评委意见配用户路径和参考图、对人思路的评估、分数），图都内嵌；打印给对话用的摘要。输入不对退出 2 并逐条说哪一份、哪一项",
+      "use": "report --intent <intent.md> --canvas <canvas-dir> (--questions <questions.json> | --judge <critic.json>) --out <dir>",
+      "summary": "把设计会话的一轮拼成人看的那一页（最新一版画布、本轮要人定的、当前意图），连同最新一版及其素材写进一个可直接发布成 Artifact 多文件的目录；--questions 是阶段一（问题与候选参考），--judge 是阶段二（评委意见、思路评估、块级变化）；打印给对话用的摘要。输入不对退出 2 并逐条说哪一份、哪一项",
       "caller": "session",
-      "next": "dyna design report --judge <critic.json> --research <research-light.json> --diff <canvas-diff.json> --thoughts <thoughts.md> --canvas <address> --self-check <self-check.json> --out <report.html>",
+      "next": "dyna design report --intent <intent.md> --canvas <canvas-dir> --judge <critic.json> --out <dir>",
       "args": [
         {
-          "name": "critic.json",
+          "name": "intent.md",
           "kind": "positional",
           "required": true
         },
         {
-          "name": "research-light.json",
+          "name": "canvas-dir",
           "kind": "positional",
           "required": true
         },
         {
-          "name": "canvas-diff.json",
+          "name": "questions.json",
           "kind": "positional",
           "required": true
         },
         {
-          "name": "thoughts.md",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "address",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "report.html",
+          "name": "dir",
           "kind": "positional",
           "required": true
         },
@@ -938,63 +943,85 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "这一版画布页的地址"
+          "description": "画布目录：全部 v<N>.html 和最新一版用到的素材"
         },
         {
           "name": "diff",
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "dyna ui measure 在 canvas-diff 模式、带改动集跑出的 --json 输出"
+          "description": "阶段二：dyna ui measure 在 canvas-diff 模式跑出的 --json 输出（人上次看的那版对最新一版）；不给，页面写没有可比的上一版"
         },
         {
           "name": "dissatisfied",
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "人的不满标记 [{ opinion, quote }]，只对 direction 意见"
+          "description": "阶段二：人的不满标记 [{ opinion, quote }]，只对 direction 意见"
+        },
+        {
+          "name": "intent",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "意图文件 intent.md（dyna design intent check 校验过的）；其中的相对图片路径按它所在的目录解析"
         },
         {
           "name": "judge",
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "评委的 JSON（dyna design critic round 校验过的）"
+          "description": "阶段二：评委的 JSON（dyna design critic round 校验过的）"
         },
         {
           "name": "out",
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "报告写到这个文件"
+          "description": "页面目录写到这里：不存在就建；已有的页面目录整个换掉；有别的东西的目录不动，退出 1"
         },
         {
-          "name": "previous",
+          "name": "questions",
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "上一版画布页的地址"
+          "description": "阶段一：{ questions: [文字], candidates: [{ source, what, image?, block? }] }；image 相对这个文件所在的目录"
         },
         {
-          "name": "research",
+          "name": "scores",
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "调研员轻用法交回的 research-light.json；其中的图按它所在的目录解析"
+          "description": "此前各版的分数 {\"v1\": 6.5, \"v2\": 7}；本轮的分数取评委的，记在最新一版上"
         },
         {
           "name": "self-check",
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "designer 的自检说明 [{ state, anchor, what, why }]；不传，报告不提理由"
+          "description": "阶段二：designer 的自检说明 [{ state, anchor, what, why }]；不传，页面不提理由"
         },
         {
           "name": "thoughts",
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "这一轮的 thoughts.md：一条一行，<编号> | <人的原话>"
+          "description": "阶段二：这一轮的 thoughts.md：一条一行，<编号> | <人的原话>；评委评估过的思路都要在这里有原话"
+        },
+        {
+          "name": "title",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "页面标题（一般是 spec 的名字）"
+        },
+        {
+          "name": "viewport",
+          "kind": "flag",
+          "required": false,
+          "value": "stringArray",
+          "repeatable": true,
+          "description": "验收矩阵的一个视口，<名字>=<宽>x<高>，可重复；每个视口一个画框；不给就一个占满宽度的画框"
         }
       ]
     },
