@@ -527,3 +527,62 @@ func TestCommitOfTheSpecIndexListsTheSpecsCommittedWithIt(t *testing.T) {
 		t.Fatal("the committed index lacks the spec committed with it:\n" + got)
 	}
 }
+
+// ---- what HEAD already has wrong is told, not refused (#551) ----
+
+// main already has dead links in a file this commit does not change (the index home c6a141c pushed): an unrelated
+// commit goes through and is told about them.
+func TestCommitGoesThroughDeadLinksHeadAlreadyHasAndSaysSo(t *testing.T) {
+	w := moved(t, opts{})
+	write(t, w.home, docsRel+"/spec/index.md", "# spec\n\n| 文件 | summary |\n|---|---|\n| [[conan-cli]] | 别的会话的草稿 |\n")
+	gitIn(t, w.home, "add", "-A")
+	gitIn(t, w.home, "commit", "-q", "-m", "an index with a dead link")
+	write(t, w.home, docsRel+"/raw/mine.md", "见 [[index]]。\n")
+	r := w.run(w.home, "home", "commit", "mine", docsRel+"/raw/mine.md").ok(t)
+	if subjects(t, w.home)[0] != "mine" {
+		t.Fatal("not committed:", r.out)
+	}
+	for _, want := range []string{docsRel + "/spec/index.md:5  [[conan-cli]]", "HEAD"} {
+		if !strings.Contains(r.out, want) {
+			t.Errorf("stdout lacks %q:\n%s", want, r.out)
+		}
+	}
+}
+
+// Listing a directory takes in files with HEAD's dead links unchanged: still no refusal. A listed file that adds a
+// dead link is refused, and only the new link is named as the reason.
+func TestCommitRefusesOnlyTheDeadLinksItBringsIn(t *testing.T) {
+	w := moved(t, opts{})
+	write(t, w.home, docsRel+"/raw/old.md", "见 [[gone]]。\n")
+	gitIn(t, w.home, "add", "-A")
+	gitIn(t, w.home, "commit", "-q", "-m", "old dead link")
+	write(t, w.home, docsRel+"/raw/new.md", "x\n")
+	w.run(w.home, "home", "commit", "raw", filepath.Join(w.home, docsRel, "raw")).ok(t)
+
+	write(t, w.home, docsRel+"/raw/new.md", "见 [[also-gone]]。\n")
+	r := w.run(w.home, "home", "commit", "new link", docsRel+"/raw/new.md")
+	if r.code != 1 || !strings.Contains(r.err, docsRel+"/raw/new.md:1  [[also-gone]]") {
+		t.Fatalf("%+v", r)
+	}
+	if strings.Contains(r.err, "[[gone]]") {
+		t.Fatal("HEAD's dead link is named as a reason:\n" + r.err)
+	}
+}
+
+func TestCommitGoesThroughASlugHeadAlreadyHasTwice(t *testing.T) {
+	w := moved(t, opts{})
+	write(t, w.home, docsRel+"/adr/same.md", "1\n")
+	write(t, w.home, docsRel+"/raw/same.md", "2\n")
+	gitIn(t, w.home, "add", "-A")
+	gitIn(t, w.home, "commit", "-q", "-m", "a duplicate")
+	write(t, w.home, docsRel+"/raw/mine.md", "x\n")
+	r := w.run(w.home, "home", "commit", "mine", docsRel+"/raw/mine.md").ok(t)
+	if !strings.Contains(r.out, "same") {
+		t.Fatal("not told about HEAD's duplicate:", r.out)
+	}
+	// a third file of that slug is this commit's doing
+	write(t, w.home, docsRel+"/design/same.md", "3\n")
+	if r := w.run(w.home, "home", "commit", "third", docsRel+"/design/same.md"); r.code != 1 || !strings.Contains(r.err, "slug 重名") {
+		t.Fatalf("%+v", r)
+	}
+}

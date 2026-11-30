@@ -180,6 +180,9 @@ func Commit(message string, files []string, cwd string, env Env) (CommitResult, 
 // it leaves alone, read as HEAD holds them. A listed file the disk no longer has counts as gone; a draft nobody
 // listed, or a file git ignores, is not there.
 //
+// What docs/ already has wrong in HEAD (a dead link of the same file to the same slug, a slug the same files share)
+// is not this commit's doing: it does not refuse the commit, it is only told in the lines returned.
+//
 // A docs/spec/index.md the paths take in has its table rewritten first to list the specs docs/ will hold
 // (specIndexOf): `dyna spec index` lists every spec on the disk, other sessions' uncommitted drafts too. The
 // rewrite is written to the disk only once every check has passed; the lines returned say what it changed.
@@ -203,7 +206,7 @@ func guardDocs(realHome string, rels []string) ([]string, error) {
 		if !isDir(docs) {
 			continue
 		}
-		scope, err := docsScope(realHome, name, specs[name])
+		scope, head, err := docsScope(realHome, name, specs[name])
 		if err != nil {
 			return nil, err
 		}
@@ -218,8 +221,19 @@ func guardDocs(realHome string, rels []string) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
+		var had DocsReport
+		if !rep.OK() && head != nil {
+			headRep, err := CheckDocs(docs, head)
+			if err != nil {
+				return nil, err
+			}
+			rep, had = rep.Without(headRep)
+		}
 		if !rep.OK() {
 			report = append(report, rep.Describe("projects/"+name+"/docs/"))
+		}
+		if !had.OK() {
+			lines = append(lines, "HEAD 里已有的问题，不是这次提交带进来的，不挡这次提交（改它们要列出那些文件再提交）：\n"+had.Describe("projects/"+name+"/docs/"))
 		}
 	}
 	if len(report) > 0 {
@@ -337,9 +351,11 @@ func listedPathspec(project, rel string) string {
 //     deletes it.
 //   - not under any pathspec: what HEAD holds. `git commit -- <paths>` leaves such a file as HEAD has it, whatever
 //     another session did to it in the work tree since (edited, deleted, staged), so that is the text that counts.
-func docsScope(realHome, project string, pathspecs []string) (map[string]DocText, error) {
+//
+// head is the files docs/ holds in HEAD, each read as HEAD holds it; nil when there is no commit yet.
+func docsScope(realHome, project string, pathspecs []string) (scope, head map[string]DocText, err error) {
 	docsRel := "projects/" + project + "/docs"
-	scope := map[string]DocText{}
+	scope = map[string]DocText{}
 	listed := func(f string) bool { return underAny(f, pathspecs) }
 	namesOf := func(r gitRun, what string) ([]string, error) {
 		if r.code != 0 {
@@ -356,7 +372,7 @@ func docsScope(realHome, project string, pathspecs []string) (map[string]DocText
 
 	inCommit, err := namesOf(git(realHome, 0, append([]string{"--literal-pathspecs", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--"}, pathspecs...)...), "git ls-files ")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for _, f := range inCommit {
 		if _, err := os.Lstat(filepath.Join(realHome, filepath.FromSlash(f))); err != nil {
@@ -366,31 +382,29 @@ func docsScope(realHome, project string, pathspecs []string) (map[string]DocText
 	}
 
 	if git(realHome, 0, "rev-parse", "--verify", "-q", "HEAD").code != 0 {
-		return scope, nil // no commit yet: nothing is tracked
+		return scope, nil, nil // no commit yet: nothing is tracked
 	}
 	inHead, err := namesOf(git(realHome, 0, "--literal-pathspecs", "ls-tree", "-r", "-z", "--name-only", "HEAD", "--", docsRel), "git ls-tree ")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var heads []string
-	for _, f := range inHead {
-		if !listed(f) {
-			heads = append(heads, f)
-		}
-	}
-	texts, err := headTexts(realHome, heads)
+	texts, err := headTexts(realHome, inHead)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	for _, f := range heads {
+	head = map[string]DocText{}
+	for _, f := range inHead {
 		rel := strings.TrimPrefix(f, docsRel+"/")
+		var read DocText // nil: not markdown, only its name counts
 		if text, ok := texts[f]; ok {
-			scope[rel] = func() (string, error) { return text, nil }
-		} else {
-			scope[rel] = nil // not markdown: only its name counts
+			read = func() (string, error) { return text, nil }
+		}
+		head[rel] = read
+		if !listed(f) {
+			scope[rel] = read
 		}
 	}
-	return scope, nil
+	return scope, head, nil
 }
 
 // headTexts reads the markdown files among paths (relative to home) as HEAD holds them, in one git process.
