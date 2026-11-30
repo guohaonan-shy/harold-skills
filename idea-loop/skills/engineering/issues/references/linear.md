@@ -19,8 +19,8 @@
 ## 谁翻状态
 
 - **in-progress、in-review、done 由 GitHub 集成按 PR 推**：PR 一开到 in-progress，转 ready 到 in-review，全部 PR 合并到 done。会话不手翻 in-review、done（没有 PR 的证据关闭除外，见下一条）；in-progress 只在认领时先翻一次（集成要等 PR 才推）。
-- 其余（backlog、triage、todo、canceled）会话用 `save_issue` 翻。没有 PR、凭证据关的 done 也由会话用 `save_issue` 翻（集成只按 PR 推，没有 PR 推不了）。
-- **翻之前先核前提**：`dyna issues check <docs> <要翻成的状态> <号> --from=<现在的状态>`。Linear 项目上 `check` 不读 issue 状态，现在的状态由你用 `get_issue` 读出来，换算回七个状态名之一（对着状态表）传给 `--from`；它核 spec 有没有定完、PR 是不是全合并，不过就按它说的原因处理，不翻。没带 `--from` 它会拒绝。
+- 其余（backlog、triage、in-design、todo、canceled）会话用 `save_issue` 翻：in-design 集成不推，触发它的是 triage 会话收尾，做完设计的会话翻回 todo，翻的时候都要先 `check`。没有 PR、凭证据关的 done 也由会话用 `save_issue` 翻（集成只按 PR 推，没有 PR 推不了）。
+- **翻之前先核前提**：`dyna issues check <docs> <要翻成的状态> <号> --from=<现在的状态>`。Linear 项目上 `check` 不读 issue 状态，现在的状态由你用 `get_issue` 读出来，换算回八个状态名之一（对着状态表）传给 `--from`；它核 spec 有没有定完、PR 是不是全合并，不过就按它说的原因处理，不翻。没带 `--from` 它会拒绝。
 - `dyna issues show <docs> <号>` 照常给 spec、PR、分支；`state` 是 null。
 
 ## 每个操作

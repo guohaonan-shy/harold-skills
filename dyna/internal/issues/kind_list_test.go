@@ -91,7 +91,7 @@ func TestListRefusesBacklogAndPointsAtIssuesBacklog(t *testing.T) {
 	r := run(p, f, "list", p.docs, "--state", "backlog")
 	refused(t, r, `backlog`)
 	mustMatch(t, `dyna issues backlog`, r.err)
-	refused(t, run(p, f, "list", p.docs, "--state", "done"), `triage / todo / in-progress / in-review`)
+	refused(t, run(p, f, "list", p.docs, "--state", "done"), `triage / in-design / todo / in-progress / in-review`)
 	refused(t, run(p, f, "list", p.docs), `--state`)
 }
 

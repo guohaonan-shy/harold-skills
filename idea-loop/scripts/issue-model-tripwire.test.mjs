@@ -3,8 +3,8 @@
  *
  * Before: a spec carried its own `status` (草稿 … 完成) written by `spec-status.mjs`, an issue carried one of
  * eight Chinese `status:*` labels, and a cloud scheduled task ("整合") hung issues that touched the same place
- * under a root issue. Now an issue's status is the only state (backlog / triage / todo / in-progress /
- * in-review / done / canceled), a spec is a document read by `dyna spec`, and nothing groups issues.
+ * under a root issue. Now an issue's status is the only state (backlog / triage / in-design / todo /
+ * in-progress / in-review / done / canceled), a spec is a document read by `dyna spec`, and nothing groups issues.
  *
  * 1. Every text file of the plugin is scanned: no `spec-status`, none of the eight old state names, no
  *    "整合" / consolidation, and the consolidation prompt file is gone. Exempt: `*.test.mjs` (they assert
@@ -22,6 +22,8 @@ import { fileURLToPath } from 'node:url';
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 
+// The eight states of an issue now (`States` in dyna/internal/issues/state.go); 设计中 became in-design.
+const STATES = ['backlog', 'triage', 'in-design', 'todo', 'in-progress', 'in-review', 'done', 'canceled'];
 const OLD_STATES = ['待验证', '验证中', '审核中', '待设计', '设计中', '待实现', '实现中', '搁置'];
 // Ordinary words that merely contain a state name.
 const NOT_A_STATE = ['实现中途', '无，待验证', '风险与待验证'];
@@ -71,6 +73,16 @@ test('no file of the plugin names one of the eight old states', () => {
     for (const old of OLD_STATES) if (t.includes(old)) found.push(`${x.rel}: ${old}`);
   }
   assert.deepEqual(found, []);
+});
+
+test('the issues skill and both platform references carry all eight states and the one the old 设计中 became', () => {
+  const dir = ['skills', 'engineering', 'issues'];
+  const md = read(...dir, 'SKILL.md');
+  for (const s of STATES) assert.match(md, new RegExp(`\\| ${s} \\|`), `the issues skill has no row for ${s}`);
+  assert.match(read(...dir, 'references', 'github.md'), /`status:in-design`/);
+  assert.match(read(...dir, 'references', 'linear.md'), /in-design/);
+  assert.match(read('skills', 'engineering', 'setup', 'references', 'issue-tracker.md'), /\| in-design \| `status:in-design` \|/);
+  assert.match(read('skills', 'engineering', 'setup', 'references', 'issue-tracker-linear.md'), /\| in-design \|/);
 });
 
 test('no file of the plugin groups issues any more (整合 / consolidation) and the prompt file is gone', () => {

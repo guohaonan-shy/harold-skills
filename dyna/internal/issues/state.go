@@ -2,9 +2,9 @@
 // piece of work has got: a spec is a document without a status of its own, and is done once every issue its
 // frontmatter lists (`issues: [12]`) is closed.
 //
-// Seven states. The four open ones each have a `status:<name>` label: triage (verified, a human is assessing
-// it), todo (ready for dispatch), in-progress (a session is on it), in-review (the PRs are ready, waiting for the
-// human). backlog is open with no `status:*` label. done and canceled are the closed states and carry no label:
+// Eight states. The five open ones each have a `status:<name>` label: triage (verified, a human is assessing
+// it), in-design (the spec is final and touches UI, the design is being made and frozen), todo (ready for
+// dispatch), in-progress (a session is on it), in-review (the PRs are ready, waiting for the human). backlog is open with no `status:*` label. done and canceled are the closed states and carry no label:
 // GitHub's close reason says which. `set` checks every flip against Next and, where the flip depends on
 // something outside the issue, against that.
 //
@@ -20,7 +20,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/spec"
 )
 
@@ -31,25 +30,27 @@ const Prefix = "status:"
 func Label(state string) string { return Prefix + state }
 
 // States is every state, in the order work goes through them.
-var States = []string{"backlog", "triage", "todo", "in-progress", "in-review", "done", "canceled"}
+var States = []string{"backlog", "triage", "in-design", "todo", "in-progress", "in-review", "done", "canceled"}
 
-// Labeled are the four open states that carry a label.
-var Labeled = []string{"triage", "todo", "in-progress", "in-review"}
+// Labeled are the five open states that carry a label.
+var Labeled = []string{"triage", "in-design", "todo", "in-progress", "in-review"}
 
 // Closed maps the closed states to GitHub's close reason.
 var Closed = map[string]string{"done": "completed", "canceled": "not planned"}
 
-// Working are the states a session works in, the three the dispatch counts open sessions in.
-var Working = home.States
+// Working are the states a session works in, the four the dispatch counts open sessions in. It is its own list,
+// not home.States: the caps `dyna home dispatch` reads follow home.States.
+var Working = []string{"triage", "in-design", "in-progress", "in-review"}
 
 var about = map[string]string{
-	"triage":      "验证过，要人评估（grill、设计）",
+	"triage":      "验证过，要人评估（grill、起草 spec）",
+	"in-design":   "spec 定稿、碰 UI，设计会话在做设计，冻结后翻 todo",
 	"todo":        "可以被调度派成会话",
 	"in-progress": "会话在做，spec 提交后开 draft PR",
 	"in-review":   "PR 都转 ready，等人看",
 }
 
-var colors = map[string]string{"triage": "1d76db", "todo": "0e8a16", "in-progress": "fbca04", "in-review": "d93f0b"}
+var colors = map[string]string{"triage": "1d76db", "in-design": "5319e7", "todo": "0e8a16", "in-progress": "fbca04", "in-review": "d93f0b"}
 
 // Kinds and their labels.
 var Kinds = []string{"bug", "feature", "improvement"}
@@ -103,9 +104,10 @@ func priorityRank(labels []string) int {
 // Next are the flips `set` allows. done and canceled are final: reopening is the human's call.
 var Next = map[string][]string{
 	"backlog":     {"triage", "todo", "canceled"},
-	"triage":      {"todo", "backlog", "canceled"},
+	"triage":      {"in-design", "todo", "backlog", "canceled"},
+	"in-design":   {"todo", "triage", "backlog", "canceled"},
 	"todo":        {"in-progress", "backlog", "canceled"},
-	"in-progress": {"in-review", "triage", "backlog", "canceled"},
+	"in-progress": {"in-review", "in-design", "triage", "backlog", "canceled"},
 	"in-review":   {"in-progress", "done", "backlog", "canceled"},
 	"done":        {},
 	"canceled":    {},
@@ -198,7 +200,7 @@ func TransitionError(from, to string, t Transition) string {
 	}
 	var choices []string
 	for _, s := range Next[from] {
-		if !(t.SkipTriage && s == "triage") {
+		if !(t.SkipTriage && (s == "triage" || s == "in-design")) {
 			choices = append(choices, s)
 		}
 	}
@@ -208,6 +210,9 @@ func TransitionError(from, to string, t Transition) string {
 	}
 	if to == "triage" && t.SkipTriage {
 		return fmt.Sprintf("项目文档（ISSUE_TRACKER.md）写了跳过 triage：不翻 triage，backlog 直接翻 todo（能翻成：%s）", list)
+	}
+	if to == "in-design" && t.SkipTriage {
+		return fmt.Sprintf("项目文档（ISSUE_TRACKER.md）写了跳过 triage：不用 in-design，设计在 todo 会话里做（能翻成：%s）", list)
 	}
 	// A sub-issue a parent's spec covers is closed by the parent's PR (its `Refs` line), from whatever open state
 	// it waited in; a parent whose PR merged with sub-issues left goes back to triage to take up the rest.
@@ -247,6 +252,22 @@ func TransitionError(from, to string, t Transition) string {
 	if NeedsComment[to] && strings.TrimSpace(t.Comment) == "" {
 		return "翻「backlog」要带 --comment：写清停在哪个阶段、分支叫什么，下一个会话靠它接上"
 	}
+	if from == "in-design" && to == "triage" && strings.TrimSpace(t.Comment) == "" {
+		return "翻回 triage 要带 --comment：写清设计里推翻了 spec 的哪一句、为什么，grill 靠它接上"
+	}
+	if to == "in-design" {
+		if why := inDesignError(t); why != "" {
+			return why
+		}
+	}
+	if from == "in-design" && to == "todo" {
+		if t.Spec == nil {
+			return "没有 spec 的 issues: 列着这个 issue——设计冻结在 spec 里，写好才翻 todo"
+		}
+		if !spec.HasFreezeSummary(*t.Spec) && !t.SkipDesign {
+			return "spec 的「实现决策」里还没有「冻结摘要」——设计冻结、摘要写进 spec 才翻 todo；没装 design 插件时带 --skip-design，并在汇报里写明跳过了设计"
+		}
+	}
 	if from == "triage" && to == "todo" {
 		if t.Spec == nil {
 			return "没有 spec 的 issues: 列着这个 issue——triage 的产出是 spec，写好才翻 todo"
@@ -265,6 +286,24 @@ func TransitionError(from, to string, t Transition) string {
 		if len(unmerged) > 0 {
 			return unmergedError(unmerged)
 		}
+	}
+	return ""
+}
+
+// inDesignError is why an issue may not go into in-design: its spec has to be there, final, touch UI and have no
+// freeze summary yet. "" when it may.
+func inDesignError(t Transition) string {
+	if t.Spec == nil {
+		return "没有 spec 的 issues: 列着这个 issue——进 in-design 的是定稿的 spec，写好才翻"
+	}
+	if human := spec.ForHuman(*t.Spec); len(human) > 0 {
+		return "spec 里还有等人定的，先 grill 再进 in-design：" + strings.Join(human, "；")
+	}
+	if !spec.TouchesUI(*t.Spec) {
+		return "spec 不碰 UI（没有「前端交互」），不用设计，直接翻 todo"
+	}
+	if spec.HasFreezeSummary(*t.Spec) {
+		return "spec 已有冻结摘要，设计做完了，直接翻 todo"
 	}
 	return ""
 }

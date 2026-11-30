@@ -59,8 +59,8 @@ func mustMatch(t *testing.T, re, s string) {
 	}
 }
 
-func TestSevenStatesAndStateOf(t *testing.T) {
-	if !reflect.DeepEqual(States, []string{"backlog", "triage", "todo", "in-progress", "in-review", "done", "canceled"}) {
+func TestEightStatesAndStateOf(t *testing.T) {
+	if !reflect.DeepEqual(States, []string{"backlog", "triage", "in-design", "todo", "in-progress", "in-review", "done", "canceled"}) {
 		t.Fatal(States)
 	}
 	cases := []struct {
@@ -71,6 +71,7 @@ func TestSevenStatesAndStateOf(t *testing.T) {
 	}{
 		{[]string{"bug"}, true, "", "backlog"},
 		{[]string{"bug", "status:in-review"}, true, "", "in-review"},
+		{[]string{"status:in-design"}, true, "", "in-design"},
 		{[]string{"status:triage", "status:todo"}, true, "", "triage + todo"},
 		{[]string{"status:实现中"}, true, "", "实现中"},
 		{nil, false, "completed", "done"},
@@ -89,9 +90,10 @@ func TestSevenStatesAndStateOf(t *testing.T) {
 func TestFlipTableIsTheSpecs(t *testing.T) {
 	want := map[string][]string{
 		"backlog":     {"triage", "todo", "canceled"},
-		"triage":      {"todo", "backlog", "canceled"},
+		"triage":      {"in-design", "todo", "backlog", "canceled"},
+		"in-design":   {"todo", "triage", "backlog", "canceled"},
 		"todo":        {"in-progress", "backlog", "canceled"},
-		"in-progress": {"in-review", "triage", "backlog", "canceled"},
+		"in-progress": {"in-review", "in-design", "triage", "backlog", "canceled"},
 		"in-review":   {"in-progress", "done", "backlog", "canceled"},
 		"done":        {},
 		"canceled":    {},
@@ -110,7 +112,7 @@ func TestFlipsInTheTablePassOthersAreRefusedWithTheChoices(t *testing.T) {
 		}
 	}
 	mustMatch(t, `能翻成：triage / todo / canceled`, TransitionError("backlog", "in-progress", Transition{}))
-	mustMatch(t, `能翻成：in-review / triage / backlog / canceled`, TransitionError("in-progress", "done", Transition{PRs: merged}))
+	mustMatch(t, `能翻成：in-review / in-design / triage / backlog / canceled`, TransitionError("in-progress", "done", Transition{PRs: merged}))
 	mustMatch(t, `能翻成：in-progress / backlog / canceled`, TransitionError("todo", "triage", Transition{}))
 	mustMatch(t, `能翻成：无`, TransitionError("done", "todo", Transition{}))
 	mustMatch(t, `能翻成：无`, TransitionError("canceled", "backlog", Transition{Comment: "x"}))
@@ -147,6 +149,68 @@ func TestTriageToTodoNeedsASpecNothingForAHumanAndDesignFrozen(t *testing.T) {
 	}
 }
 
+func TestTriageToInDesignNeedsAFinishedSpecThatTouchesUIAndIsNotFrozen(t *testing.T) {
+	for _, from := range []string{"triage", "in-progress"} {
+		if why := TransitionError(from, "in-design", Transition{Spec: mdp(specOpts{UI: uiLine})}); why != "" {
+			t.Errorf("%s → in-design: %s", from, why)
+		}
+		mustMatch(t, `没有 spec`, TransitionError(from, "in-design", Transition{}))
+		mustMatch(t, `需要 grill`, TransitionError(from, "in-design", Transition{Spec: mdp(specOpts{UI: uiLine, Grill: true})}))
+		mustMatch(t, `待定`, TransitionError(from, "in-design", Transition{Spec: mdp(specOpts{UI: uiLine, Fork: true})}))
+		mustMatch(t, `不碰 UI.*todo`, TransitionError(from, "in-design", Transition{Spec: mdp(specOpts{})}))
+		mustMatch(t, `已有冻结摘要.*todo`, TransitionError(from, "in-design", Transition{Spec: mdp(specOpts{UI: uiLine, Freeze: true})}))
+	}
+	// from the states the table does not list it stays refused, with the choices
+	mustMatch(t, `能翻成：triage / todo / canceled`, TransitionError("backlog", "in-design", Transition{Spec: mdp(specOpts{UI: uiLine})}))
+	mustMatch(t, `能翻成：in-progress / backlog / canceled`, TransitionError("todo", "in-design", Transition{Spec: mdp(specOpts{UI: uiLine})}))
+}
+
+func TestInDesignToTodoNeedsTheFreezeSummary(t *testing.T) {
+	if why := TransitionError("in-design", "todo", Transition{Spec: mdp(specOpts{UI: uiLine, Freeze: true})}); why != "" {
+		t.Error(why)
+	}
+	mustMatch(t, `冻结摘要.*--skip-design`, TransitionError("in-design", "todo", Transition{Spec: mdp(specOpts{UI: uiLine})}))
+	mustMatch(t, `没有 spec`, TransitionError("in-design", "todo", Transition{}))
+	if why := TransitionError("in-design", "todo", Transition{Spec: mdp(specOpts{UI: uiLine}), SkipDesign: true}); why != "" {
+		t.Error(why)
+	}
+	// triage → todo keeps asking for the freeze summary of a spec that touches UI
+	mustMatch(t, `冻结摘要.*--skip-design`, TransitionError("triage", "todo", Transition{Spec: mdp(specOpts{UI: uiLine})}))
+}
+
+func TestInDesignBackToTriageNeedsAComment(t *testing.T) {
+	mustMatch(t, `--comment.*推翻`, TransitionError("in-design", "triage", Transition{}))
+	mustMatch(t, `--comment.*推翻`, TransitionError("in-design", "triage", Transition{Comment: "  "}))
+	if why := TransitionError("in-design", "triage", Transition{Comment: "设计里发现「点重试只重跑这一题」做不到"}); why != "" {
+		t.Error(why)
+	}
+	// the other way into triage keeps asking for nothing
+	if why := TransitionError("in-progress", "triage", Transition{}); why != "" {
+		t.Error(why)
+	}
+}
+
+func TestEveryOpenStateReachesBacklogDoneAndCanceledFromInDesign(t *testing.T) {
+	if why := TransitionError("in-design", "backlog", Transition{Comment: "停在设计"}); why != "" {
+		t.Error(why)
+	}
+	mustMatch(t, `--comment`, TransitionError("in-design", "backlog", Transition{}))
+	if why := TransitionError("in-design", "canceled", Transition{}); why != "" {
+		t.Error(why)
+	}
+	if why := TransitionError("in-design", "done", Transition{Comment: "已在别处做完：线上数据"}); why != "" {
+		t.Error(why)
+	}
+	mustMatch(t, `--comment.*证据`, TransitionError("in-design", "done", Transition{}))
+}
+
+func TestAProjectThatSkipsTriageDoesNotUseInDesign(t *testing.T) {
+	ui := Transition{Spec: mdp(specOpts{UI: uiLine}), SkipTriage: true}
+	mustMatch(t, `跳过 triage.*不用 in-design`, TransitionError("triage", "in-design", ui))
+	mustMatch(t, `跳过 triage.*不用 in-design`, TransitionError("in-progress", "in-design", ui))
+	mustMatch(t, `能翻成：in-review / backlog / canceled`, TransitionError("in-progress", "done", Transition{SkipTriage: true, PRs: []PR{{Repo: "o/r", Number: 1, State: "merged"}}}))
+}
+
 func TestDoneNeedsEveryPRMerged(t *testing.T) {
 	merged := PR{Repo: "o/r", Number: 1, State: "merged"}
 	if why := TransitionError("in-review", "done", Transition{PRs: []PR{merged, {Repo: "o/api", Number: 4, State: "closed"}}}); why != "" {
@@ -160,13 +224,13 @@ func TestDoneNeedsEveryPRMerged(t *testing.T) {
 func TestDoneOnEvidenceNeedsACommentAndNoLivePR(t *testing.T) {
 	evidence := "生产库 30 天 6028 条问题卡，0 处"
 	// no comment: refused, and the reason points at the way out
-	for _, from := range []string{"backlog", "triage", "todo", "in-progress", "in-review"} {
+	for _, from := range []string{"backlog", "triage", "in-design", "todo", "in-progress", "in-review"} {
 		mustMatch(t, "--comment.*证据", TransitionError(from, "done", Transition{}))
 		mustMatch(t, "--comment.*证据", TransitionError(from, "done", Transition{Comment: "  "}))
 	}
 	// a comment and no PR, or only PRs closed unmerged: any open state may flip to done
 	closedOnly := []PR{{Repo: "o/r", Number: 3, State: "closed"}}
-	for _, from := range []string{"backlog", "triage", "todo", "in-progress", "in-review"} {
+	for _, from := range []string{"backlog", "triage", "in-design", "todo", "in-progress", "in-review"} {
 		for _, prs := range [][]PR{nil, closedOnly} {
 			if why := TransitionError(from, "done", Transition{PRs: prs, Comment: evidence}); why != "" {
 				t.Errorf("%s → done with %d PRs: %s", from, len(prs), why)
@@ -174,7 +238,7 @@ func TestDoneOnEvidenceNeedsACommentAndNoLivePR(t *testing.T) {
 		}
 	}
 	// a PR not merged yet is somebody working: refused with the comment too, and the PR is listed
-	for _, from := range []string{"backlog", "triage", "todo", "in-progress", "in-review"} {
+	for _, from := range []string{"backlog", "triage", "in-design", "todo", "in-progress", "in-review"} {
 		mustMatch(t, `o/r#9（draft）`, TransitionError(from, "done", Transition{PRs: []PR{{Repo: "o/r", Number: 9, State: "draft"}}, Comment: evidence}))
 		mustMatch(t, `o/r#9（ready）.*o/r#3（draft）`, TransitionError(from, "done", Transition{PRs: []PR{{Repo: "o/r", Number: 9, State: "ready"}, {Repo: "o/r", Number: 3, State: "draft"}, {Repo: "o/r", Number: 4, State: "merged"}}, Comment: evidence}))
 	}
@@ -184,7 +248,7 @@ func TestDoneOnEvidenceNeedsACommentAndNoLivePR(t *testing.T) {
 		mustMatch(t, `不能翻成「done」`, TransitionError(from, "done", Transition{PRs: merged}))
 		mustMatch(t, `不能翻成「done」`, TransitionError(from, "done", Transition{PRs: merged, Comment: evidence}))
 	}
-	mustMatch(t, `能翻成：in-review / triage / backlog / canceled`, TransitionError("in-progress", "done", Transition{PRs: merged, Comment: evidence}))
+	mustMatch(t, `能翻成：in-review / in-design / triage / backlog / canceled`, TransitionError("in-progress", "done", Transition{PRs: merged, Comment: evidence}))
 	if why := TransitionError("in-review", "done", Transition{PRs: merged}); why != "" {
 		t.Error(why)
 	}
@@ -309,7 +373,7 @@ func TestMigratePlan(t *testing.T) {
 	for _, r := range relabels {
 		got = append(got, [2]any{r.N, r.To})
 	}
-	want := [][2]any{{1, "triage"}, {2, "triage"}, {3, "triage"}, {4, "triage"}, {5, "todo"}, {6, "in-review"}, {7, "in-progress"}, {8, "backlog"}}
+	want := [][2]any{{1, "triage"}, {2, "triage"}, {3, "triage"}, {4, "in-design"}, {5, "todo"}, {6, "in-review"}, {7, "in-progress"}, {8, "backlog"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("%v", got)
 	}
@@ -396,7 +460,7 @@ func TestAnOldQueueNoteStaysOutOfTheLabelText(t *testing.T) {
 	if types.Parents[1].About != "搜索可见性" {
 		t.Fatal(types.Parents[1].About)
 	}
-	if !reflect.DeepEqual(Working, []string{"triage", "in-progress", "in-review"}) {
+	if !reflect.DeepEqual(Working, []string{"triage", "in-design", "in-progress", "in-review"}) {
 		t.Fatal(Working)
 	}
 }

@@ -14,7 +14,7 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 | 字段 | 意思 |
 |---|---|
 | 号、标题、正文 | 格式见「正文」 |
-| 状态 | 下面七个之一 |
+| 状态 | 下面八个之一 |
 | 类型 | Bug / Feature / Improvement 三选一 |
 | 模块 | issue 落在项目的哪一块，项目自己定（`ISSUE_TRACKER.md` 的「分类 label」） |
 | 优先级 | P0 / P1 / P2，最多一个，没有就是没有；GitHub 上是 `priority:P0` / `priority:P1` / `priority:P2` label。P0 = 线上坏了、安全问题（权限、付款、数据越权），拿不准不判 |
@@ -32,7 +32,8 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 | 状态 | 意思 |
 |---|---|
 | backlog | 新进来、没验证（每周由 `idea-loop:issue-triage` 分拣）；或人说先放着 |
-| triage | 验证过，要人评估（grill、设计）；做完翻 todo |
+| triage | 验证过，要人评估（grill、起草 spec）；做完翻 todo，碰 UI 的翻 in-design |
+| in-design | 碰 UI 的 spec 已定稿，设计会话在做设计；冻结后翻 todo |
 | todo | 可以被调度派成会话 |
 | in-progress | 会话在做，spec 提交后开 draft PR |
 | in-review | PR 转 ready，等人看 |
@@ -43,10 +44,14 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 |---|---|---|
 | （新开） | backlog | agent 或人开的；没有 `status:*` 的开着的 GitHub issue 也算 |
 | backlog | triage / todo / done / canceled | `idea-loop:issue-triage` 按子代理建议直接翻；不要人评估的直接 todo |
+| triage | in-design | triage 会话把碰 UI 的 spec 定稿后收尾，spec 还没有冻结摘要 |
 | triage | todo | 人评估完：spec 里没有「需要 grill」「待定」，碰 UI 的设计已冻结 |
+| in-design | todo | 设计冻结，冻结摘要写进了 spec |
+| in-design | triage | 做设计时发现推翻了 spec 的一句：评论写清是哪一句，回 triage 接着 grill |
 | todo | in-progress | 调度派出的会话认领；spec 提交后开 draft PR |
 | in-progress | in-review | PR 转 ready，第一轮 Review 汇报交给人 |
 | in-progress | triage | todo 会话起草 spec 时冒出要人定的：评论停在哪，人在 triage 里定 |
+| in-progress | in-design | todo 会话发现 spec 已定稿、碰 UI、设计没冻结：评论停在哪 |
 | in-review | in-progress | 人批了要改、会话回去改 |
 | in-review | done | PR 合并；父 issue 还有子 issue 开着的不能翻 |
 | in-review | triage | 父 issue 的 PR 合并了、还有 spec 没覆盖的子 issue 开着：评论关了哪些、剩哪些，接着评估剩下的 |
@@ -55,8 +60,8 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 | 任意开着的 | done | 查出已被做掉或验证为不存在，带证据评论，没有活着的 PR |
 | 任意开着的 | canceled | 人决定不做 |
 
-- 项目没开 triage 的（`ISSUE_TRACKER.md` 的状态表写了「triage：跳过」），不翻 triage：backlog 直接翻 todo，grill 与设计在 todo 会话里做。
-- 前提由 `dyna issues set` 核：triage → todo，spec 不能还有「> 需要 grill」或「### 待定」，碰 UI 的要有冻结摘要（没装设计插件时带 `--skip-design`，并在汇报里写明跳过了设计）；→ done，挂着的 PR 合并，或没有活着的 PR 且带非空 `--comment`（证据关闭，评论写出处和核对的提交）。
+- 项目没开 triage 的（`ISSUE_TRACKER.md` 的状态表写了「triage：跳过」），不翻 triage，也不用 in-design：backlog 直接翻 todo，grill 与设计在 todo 会话里做。
+- 前提由 `dyna issues set` 核：triage、in-progress → in-design，spec 不能还有「> 需要 grill」或「### 待定」，要碰 UI、还没有冻结摘要；in-design → todo 要有冻结摘要，triage → todo 碰 UI 的也一样（没装设计插件时带 `--skip-design`，并在汇报里写明跳过了设计）；in-design → triage 要带 `--comment`；→ done，挂着的 PR 合并，或没有活着的 PR 且带非空 `--comment`（证据关闭，评论写出处和核对的提交）。
 - done、canceled 之后不再翻；重开是人的事。
 - Linear 上 in-progress、in-review、done 由集成按 PR 推，agent 不手翻（凭证据关的 done 除外，见 linear 参考「谁翻状态」），其余照这张表。
 
@@ -92,14 +97,7 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 
 ## 开一个 issue
 
-流程里顺手发现、这次不做的事（不影响本次改动的存量问题、review 里人批了「开 issue」的、对账发现的产品缺陷），开 issue 只走 `dyna issues new`，它先校验正文五个必填节、再查重（同标题开着的 issue 已有就拒绝并报号）：
-
-1. 照「正文」的格式把正文写进一个文件，写给一个没有上下文的人看，包括几周后的自己和人。
-2. `dyna issues new <docs> <标题> <正文文件>`，默认开成 backlog，输出新 issue 的号。人在当前会话里明说了「做」的，加 `--state=todo --priority=<P0|P1|P2>`（问人优先级）；分类用 `--kind=…`、`--type=…`。已有同一个问题的，用那一条，写「已有 #N」。
-3. 判断是 P0 的，开成 backlog 后调 `/idea-loop:issue-triage P0 <号>`，当场复现。
-4. 正文被拒（缺节、节为空）就补上再开；开不成的，记下原因交给人。完成条件：拿到新 issue 的号，或「已有 #N」，或写明开不成的原因。
-
-Linear 项目没有 `dyna issues new`：`dyna issues body` 校验正文，再照 [references/linear.md](references/linear.md) 的「开 issue」用 MCP 开。
+流程里顺手发现、这次不做的事，开 issue 只走 `dyna issues new`，它先校验正文五个必填节、再查重。要开时读 [references/open-issue.md](references/open-issue.md)：写正文、开、P0 当场复现、被拒怎么办，Linear 项目的开法也在那里。
 
 ## 命令
 

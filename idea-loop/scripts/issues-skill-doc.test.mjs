@@ -1,8 +1,8 @@
 /**
- * Tripwire — the `issues` skill is the one place the issue entity is written down: seven states, who flips
+ * Tripwire — the `issues` skill is the one place the issue entity is written down: eight states, who flips
  * them, the body format, backlog / blocked by, the script commands, and one reference per platform. The
  * `spec-status` skill is gone. The tracker template setup writes and the repo's own ISSUE_TRACKER.md both
- * carry the seven states, the triage choice and the 「仓库」 section.
+ * carry the eight states, the triage choice and the 「仓库」 section.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,8 +10,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// The seven states of an issue (`States` in dyna/internal/issues/state.go).
-const STATES = ['backlog', 'triage', 'todo', 'in-progress', 'in-review', 'done', 'canceled'];
+// The eight states of an issue (`States` in dyna/internal/issues/state.go).
+const STATES = ['backlog', 'triage', 'in-design', 'todo', 'in-progress', 'in-review', 'done', 'canceled'];
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const skillDir = join(pluginRoot, 'skills', 'engineering', 'issues');
 const read = (...p) => readFileSync(join(...p), 'utf8');
@@ -52,12 +52,25 @@ test('正文 marks 背景 required and explains it; 开一个 issue says five re
   const open = body.split(/^## 开一个 issue\s*$/m)[1].split(/^## /m)[0];
   assert.match(open, /校验正文五个必填节/);
   assert.doesNotMatch(open, /四个必填节/);
-  assert.match(open, /写给一个没有上下文的人看，包括几周后的自己和人/);
+  assert.match(open, /references\/open-issue\.md/);
+  const steps = read(skillDir, 'references', 'open-issue.md');
+  assert.match(steps, /校验正文五个必填节/);
+  assert.doesNotMatch(steps, /四个必填节/);
+  assert.match(steps, /写给一个没有上下文的人看，包括几周后的自己和人/);
 });
 
 test('the rollback issue the merge step opens carries a 背景 (原 issue 改的是什么、上线自查查的是什么)', () => {
   const merge = read(pluginRoot, 'skills', 'engineering', 'pr-review', 'references', 'merge.md');
   assert.match(merge, /背景：原 issue 改的是什么、上线自查查的是什么；问题：/);
+});
+
+test('in-design: the state table says what it is and the flip table says who flips it and when', () => {
+  assert.match(body, /\| in-design \| [^|\n]*碰 UI[^|\n]*冻结[^|\n]*\|/, 'the state row says it is for a UI spec until the design is frozen');
+  assert.match(body, /\| triage \| in-design \|[^|\n]*\|/, 'triage → in-design');
+  assert.match(body, /\| in-design \| todo \|[^|\n]*冻结摘要[^|\n]*\|/, 'in-design → todo needs the freeze summary');
+  assert.match(body, /\| in-design \| triage \|[^|\n]*评论[^|\n]*\|/, 'in-design → triage needs a comment');
+  assert.match(body, /\| in-progress \| in-design \|[^|\n]*\|/, 'in-progress → in-design');
+  assert.match(body, /不用 in-design|不翻 in-design/, 'a project that skips triage does not use in-design');
 });
 
 test('each platform reference states status, type, module and how a PR attaches to the issue', () => {
@@ -66,6 +79,8 @@ test('each platform reference states status, type, module and how a PR attaches 
   for (const text of [github, linear]) {
     for (const word of ['状态', '类型', '模块', '挂着的 PR']) assert.ok(text.includes(word), word);
   }
+  assert.match(github, /`status:in-design`/, 'github.md lists the in-design label');
+  assert.match(linear, /in-design/, 'linear.md says who flips in-design');
   assert.match(github, /Refs <owner>\/<repo>#<号>/);
   assert.match(linear, /\[<号>\]/);
   assert.match(linear, /Linear: <号>/);
@@ -82,7 +97,7 @@ for (const [name, file, section] of [
   ['setup template', join(pluginRoot, 'skills', 'engineering', 'setup', 'references', 'issue-tracker.md'), /^## 分类 label$/m],
   ...(hasRepoTracker ? [['repo ISSUE_TRACKER.md', repoTracker, /^## 仓库$/m]] : []),
 ]) {
-  test(`${name} lists the seven states, the triage choice and its sections`, () => {
+  test(`${name} lists the eight states, the triage choice and its sections`, () => {
     const md = read(file);
     for (const s of STATES) assert.match(md, new RegExp(`\\| ${s} \\|`), `state ${s}`);
     assert.match(md, /^triage：/m);

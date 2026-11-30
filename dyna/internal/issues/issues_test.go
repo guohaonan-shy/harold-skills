@@ -193,6 +193,53 @@ func TestSetTodoFromTriageRefusesWhileTheSpecStillNeedsGrillAndCheckSaysTheSameW
 	eq(t, f.issues[1].Labels[0], "status:triage")
 }
 
+func TestSetInDesignFlipsTheLabelAndTodoNeedsTheFreezeSummaryFirst(t *testing.T) {
+	spec := filepath.Join("spec", "retry", "retry.md")
+	p := docsWith(t, map[string]string{"retry": specText(sp{Issues: "[1]", UI: "- 点重试 → 只重跑这一题"})}, nil, "")
+	f := newFake(open(1, "status:triage"))
+	f.labels = []string{"status:triage", "status:in-design", "status:todo"}
+	f.strict = true
+	eq(t, run(p, f, "set", p.docs, "in-design", "1").lines(), []string{"#1: triage → in-design"})
+	eq(t, f.issues[1].Labels, []string{"status:in-design"})
+	// no freeze summary yet: todo is refused and says what is missing
+	refused(t, run(p, f, "set", p.docs, "todo", "1"), `#1：spec 的「实现决策」里还没有「冻结摘要」`)
+	eq(t, f.issues[1].Labels, []string{"status:in-design"})
+	// the design is frozen into the spec: todo goes through
+	must(t, os.WriteFile(filepath.Join(p.docs, spec), []byte(specText(sp{Issues: "[1]", UI: "- 点重试 → 只重跑这一题", Freeze: true})), 0o644))
+	eq(t, run(p, f, "set", p.docs, "todo", "1").lines(), []string{"#1: in-design → todo"})
+	eq(t, f.issues[1].Labels, []string{"status:todo"})
+}
+
+func TestSetInDesignRefusesASpecWithNothingToDesignAndOneAlreadyFrozen(t *testing.T) {
+	p := docsWith(t, map[string]string{"retry": specText(sp{Issues: "[1]"})}, nil, "")
+	f := newFake(open(1, "status:triage"))
+	refused(t, run(p, f, "set", p.docs, "in-design", "1"), `不碰 UI`)
+	must(t, os.WriteFile(filepath.Join(p.docs, "spec", "retry", "retry.md"), []byte(specText(sp{Issues: "[1]", UI: "- 点重试", Freeze: true})), 0o644))
+	refused(t, run(p, f, "set", p.docs, "in-design", "1"), `已有冻结摘要`)
+	eq(t, len(writes(f.calls)), 0)
+	eq(t, f.issues[1].Labels, []string{"status:triage"})
+}
+
+func TestInDesignBackToTriageNeedsACommentAndTheCommentIsPosted(t *testing.T) {
+	p := docsWith(t, nil, nil, "")
+	f := newFake(open(1, "status:in-design"))
+	f.labels = []string{"status:triage", "status:in-design"}
+	f.strict = true
+	refused(t, run(p, f, "set", p.docs, "triage", "1"), `--comment.*推翻`)
+	eq(t, len(writes(f.calls)), 0)
+	eq(t, f.issues[1].Labels, []string{"status:in-design"})
+	eq(t, run(p, f, "set", p.docs, "triage", "1", "--comment=设计里发现「只重跑这一题」做不到").lines(), []string{"#1: in-design → triage"})
+	eq(t, f.issues[1].Labels, []string{"status:triage"})
+}
+
+func TestAProjectThatSkipsTriageSetInDesignIsRefused(t *testing.T) {
+	p := docsWith(t, map[string]string{"retry": specText(sp{Issues: "[1]", UI: "- 点重试 → 只重跑这一题"})}, str("# Issue tracker\n\ntriage：跳过\n"), "")
+	f := newFake(open(1, "status:in-progress"))
+	refused(t, run(p, f, "set", p.docs, "in-design", "1"), `不用 in-design`)
+	eq(t, len(writes(f.calls)), 0)
+	eq(t, f.issues[1].Labels, []string{"status:in-progress"})
+}
+
 func TestAProjectThatSkipsTriageSetTriageIsRefusedBacklogGoesStraightToTodo(t *testing.T) {
 	p := docsWith(t, nil, str("# Issue tracker\n\ntriage：跳过\n"), "")
 	f := newFake(open(1))
@@ -297,14 +344,14 @@ func TestMigrateApplyCreatesTheNewStatusLabelsFirst(t *testing.T) {
 	f.strict = true
 	r := run(p, f, "migrate", p.docs, "--apply")
 	eq(t, r.code, 0, r.err)
-	eq(t, f.issues[1].Labels, []string{"status:triage"})
+	eq(t, f.issues[1].Labels, []string{"status:in-design"})
 	eq(t, f.issues[2].Labels, []string{"status:in-progress"})
 }
 
 func TestALabelSwapAddsBeforeItRemoves(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
 	f := newFake(open(1, "status:设计中"), open(2, "status:todo"))
-	f.labels = []string{"status:设计中", "status:todo", "status:triage", "status:in-progress"}
+	f.labels = []string{"status:设计中", "status:todo", "status:in-design", "status:in-progress"}
 	f.strict = true
 	// the connection drops on the call that adds a label, after any removal sent with it went through
 	f.fails = func(args []string) bool {
@@ -676,7 +723,7 @@ func TestLabelsCreatesTheMissingOnesAndListsTheRestWithTheirUse(t *testing.T) {
 		}
 		return out
 	}
-	eq(t, pick("status:"), []string{"status:triage", "status:in-progress", "status:in-review"})
+	eq(t, pick("status:"), []string{"status:triage", "status:in-design", "status:in-progress", "status:in-review"})
 	eq(t, pick("kind:"), []string{"kind:bug", "kind:feature", "kind:improvement"})
 	eq(t, pick("type:"), []string{"type:billing", "type:seo/backlink", "type:seo/blog", "type:uiux"})
 	eq(t, pick("priority:"), []string{"priority:P0", "priority:P1", "priority:P2"})
@@ -1098,7 +1145,7 @@ func TestInALinearProjectTheCommandsThatWriteGitHubAreRefusedAndGHIsNeverCalled(
 	// what does not touch GitHub issues still works
 	eq(t, cli(p, nil, nil, "issues", "body", p.docs, body).lines(), []string{"正文齐了"})
 	r := cli(p, nil, nil, "issues", "queues", p.docs)
-	mustMatch(t, `"states": \[\s*"triage",\s*"in-progress",\s*"in-review"\s*\]`, r.out)
+	mustMatch(t, `"states": \[\s*"triage",\s*"in-design",\s*"in-progress",\s*"in-review"\s*\]`, r.out)
 }
 
 func TestCheckFromDoesNotReadTheIssueTakesALinearKeyAndReadsTheSpec(t *testing.T) {
@@ -1408,14 +1455,21 @@ func TestCandidatesStateFlagOnTheCommandLine(t *testing.T) {
 	refused(t, run(p, f, "candidates", p.docs, "--state=done"), `state`)
 }
 
-func TestQueuesGivesOnlyTheThreeStateNamesAndTheTimeIsNoLongerItsBusiness(t *testing.T) {
+func TestCandidatesTakesInDesignAsAState(t *testing.T) {
+	p := docsWith(t, nil, nil, "")
+	f := newFake(open(1, "status:in-design"), open(2, "status:triage"), open(3, "status:in-design"), open(4, "status:todo"))
+	eq(t, candidateNumbers(t, run(p, f, "candidates", p.docs, "--state=in-design")), []int{1, 3})
+	eq(t, candidateNumbers(t, run(p, f, "candidates", p.docs, "--state=triage")), []int{2})
+}
+
+func TestQueuesGivesOnlyTheFourStateNamesAndTheTimeIsNoLongerItsBusiness(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
 	r := run(p, newFake(), "queues", p.docs)
 	eq(t, r.code, 0, r.err)
 	var q map[string]any
 	must(t, json.Unmarshal([]byte(r.out), &q))
 	eq(t, len(q), 1, r.out)
-	eq(t, q["states"], []any{"triage", "in-progress", "in-review"})
+	eq(t, q["states"], []any{"triage", "in-design", "in-progress", "in-review"})
 	// the period, the limit and --at moved to `home dispatch`
 	refused(t, run(p, newFake(), "queues", p.docs, "--at=10:00"), `--at`)
 	// a 调度 table left in ISSUE_TRACKER.md is no longer read, so a broken one is no longer refused
