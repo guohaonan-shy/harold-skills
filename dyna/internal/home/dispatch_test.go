@@ -30,14 +30,14 @@ func picks(t *testing.T, md, at string) (string, int) {
 	}
 	d := "<none>"
 	if q.Dispatch != nil {
-		d = *q.Dispatch
+		d = strings.Join(q.Dispatch, ",")
 	}
 	return d, q.PerRound
 }
 
 func TestDispatchDefaultsWhenThereIsNoFileOrNoTable(t *testing.T) {
 	for _, md := range []string{"", "# 调度表\n\n什么表都没写。\n"} {
-		for at, want := range map[string]string{"23:30": "todo 1", "10:00": "triage 3", "20:00": "<none> 0", "08:30": "<none> 0"} {
+		for at, want := range map[string]string{"23:30": "todo 1", "10:00": "triage,in-design 3", "20:00": "<none> 0", "08:30": "<none> 0"} {
 			d, n := picks(t, md, at)
 			if got := fmt.Sprint(d, " ", n); got != want {
 				t.Errorf("%s: %s want %s", at, got, want)
@@ -48,8 +48,8 @@ func TestDispatchDefaultsWhenThereIsNoFileOrNoTable(t *testing.T) {
 
 func TestDispatchPeriodsAreLeftClosedRightOpenAndCrossMidnight(t *testing.T) {
 	for at, want := range map[string]string{
-		"22:00": "todo 1", "21:59": "<none> 0", "08:00": "<none> 0", "07:59": "todo 1", "09:00": "triage 3",
-		"19:00": "<none> 0", "18:59": "triage 3", "00:00": "todo 1", "8:05": "<none> 0",
+		"22:00": "todo 1", "21:59": "<none> 0", "08:00": "<none> 0", "07:59": "todo 1", "09:00": "triage,in-design 3",
+		"19:00": "<none> 0", "18:59": "triage,in-design 3", "00:00": "todo 1", "8:05": "<none> 0",
 	} {
 		d, n := picks(t, "", at)
 		if got := fmt.Sprint(d, " ", n); got != want {
@@ -63,13 +63,13 @@ func TestDispatchOutputHasTheWholeTableTheCapsAndTheStates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if q.At != "23:30" || q.Period == nil || *q.Period != (Span{"22:00", "08:00"}) || *q.Dispatch != "todo" || q.PerRound != 1 {
+	if q.At != "23:30" || q.Period == nil || *q.Period != (Span{"22:00", "08:00"}) || !reflect.DeepEqual(q.Dispatch, []string{"todo"}) || q.PerRound != 1 {
 		t.Fatalf("%+v", q)
 	}
-	if !reflect.DeepEqual(q.Periods, defaultPeriods()) || !reflect.DeepEqual(q.States, []string{"triage", "in-progress", "in-review"}) {
+	if !reflect.DeepEqual(q.Periods, defaultPeriods()) || !reflect.DeepEqual(q.States, []string{"triage", "in-design", "in-progress", "in-review"}) {
 		t.Fatalf("%+v", q)
 	}
-	if q.Caps.Triage == nil || *q.Caps.Triage != 6 || q.Caps.InProgress != nil || q.Caps.InReview != nil || q.Skip == nil || len(q.Skip) != 0 {
+	if q.Caps.Triage == nil || *q.Caps.Triage != 6 || q.Caps.InDesign == nil || *q.Caps.InDesign != 4 || q.Caps.InProgress != nil || q.Caps.InReview != nil || q.Skip == nil || len(q.Skip) != 0 {
 		t.Fatalf("%+v", q)
 	}
 	idle, _ := ReadDispatch("", ptr("20:00"), time0)
@@ -77,7 +77,7 @@ func TestDispatchOutputHasTheWholeTableTheCapsAndTheStates(t *testing.T) {
 		t.Fatalf("%+v", idle)
 	}
 	raw, _ := json.Marshal(idle)
-	for _, want := range []string{`"period":null`, `"dispatch":null`, `"perRound":0`, `"caps":{"triage":6,"in-progress":null,"in-review":null}`, `"skip":[]`} {
+	for _, want := range []string{`"period":null`, `"dispatch":null`, `"perRound":0`, `"caps":{"triage":6,"in-design":4,"in-progress":null,"in-review":null}`, `"skip":[]`} {
 		if !strings.Contains(string(raw), want) {
 			t.Errorf("%s not in %s", want, raw)
 		}
@@ -98,7 +98,7 @@ func TestDispatchFollowsAWrittenTableOnly(t *testing.T) {
 		}
 	}
 	q, _ := ReadDispatch(md, ptr("11:00"), time0)
-	if !reflect.DeepEqual(q.Periods, []Period{{"10:00", "12:00", "triage", 2}}) || *q.Period != (Span{"10:00", "12:00"}) {
+	if !reflect.DeepEqual(q.Periods, []Period{{"10:00", "12:00", []string{"triage"}, 2}}) || *q.Period != (Span{"10:00", "12:00"}) {
 		t.Fatalf("%+v", q)
 	}
 	// the cap table was not written: the default caps
@@ -119,17 +119,21 @@ func TestDispatchReadsHyphensBackticksExtraColumnsFirstRowWins(t *testing.T) {
 
 func TestDispatchRefusesABrokenPeriodRowNamingTheLineTheCellAndHowToWriteIt(t *testing.T) {
 	bad := map[string][2]string{ // row -> the cell it names, a word of the advice
-		"| 25:00–08:00 | todo | 3 |":     {"第 1 格（时段）", "25:00"},
-		"| 09:00–19:61 | triage | 3 |":   {"第 1 格（时段）", "19:61"},
-		"| 09:00–19:00 | review | 3 |":   {"第 2 格（派什么）", "triage 或 todo"},
-		"| 09:00–19:00 | done | 3 |":     {"第 2 格（派什么）", "done"},
-		"| 09:00–19:00 | triage | 0 |":   {"第 3 格（每轮最多新开）", "正整数"},
-		"| 09:00–19:00 | triage | abc |": {"第 3 格（每轮最多新开）", "abc"},
-		"| 09:00–19:00 | triage | -2 |":  {"第 3 格（每轮最多新开）", "-2"},
-		"| 09:00–19:00 | triage | 2.5 |": {"第 3 格（每轮最多新开）", "2.5"},
-		"| 09:00 | triage | 3 |":         {"第 1 格（时段）", "开始–结束"},
-		"| 09:00–09:00 | triage | 3 |":   {"第 1 格（时段）", "同一时刻"},
-		"| 09:00–19:00 | triage |":       {"三列", "每轮最多新开"},
+		"| 25:00–08:00 | todo | 3 |":           {"第 1 格（时段）", "25:00"},
+		"| 09:00–19:61 | triage | 3 |":         {"第 1 格（时段）", "19:61"},
+		"| 09:00–19:00 | review | 3 |":         {"第 2 格（派什么）", "triage、in-design、todo"},
+		"| 09:00–19:00 | done | 3 |":           {"第 2 格（派什么）", "done"},
+		"| 09:00–19:00 | triage, review | 3 |": {"第 2 格（派什么）", "review"},
+		"| 09:00–19:00 | triage, triage | 3 |": {"第 2 格（派什么）", "写了两次"},
+		"| 09:00–19:00 | triage, | 3 |":        {"第 2 格（派什么）", "空"},
+		"| 09:00–19:00 |  | 3 |":               {"第 2 格（派什么）", "空"},
+		"| 09:00–19:00 | triage | 0 |":         {"第 3 格（每轮最多新开）", "正整数"},
+		"| 09:00–19:00 | triage | abc |":       {"第 3 格（每轮最多新开）", "abc"},
+		"| 09:00–19:00 | triage | -2 |":        {"第 3 格（每轮最多新开）", "-2"},
+		"| 09:00–19:00 | triage | 2.5 |":       {"第 3 格（每轮最多新开）", "2.5"},
+		"| 09:00 | triage | 3 |":               {"第 1 格（时段）", "开始–结束"},
+		"| 09:00–09:00 | triage | 3 |":         {"第 1 格（时段）", "同一时刻"},
+		"| 09:00–19:00 | triage |":             {"三列", "每轮最多新开"},
 	}
 	for row, want := range bad {
 		md := periodsMD("| 01:00–02:00 | todo | 1 |", row)
@@ -182,7 +186,7 @@ func TestDispatchAtMustBeHHMM(t *testing.T) {
 
 func TestDispatchWithoutAtReadsTheClock(t *testing.T) {
 	q, _ := ReadDispatch("", nil, time.Date(2026, 11, 18, 23, 30, 0, 0, time.Local))
-	if *q.Dispatch != "todo" {
+	if !reflect.DeepEqual(q.Dispatch, []string{"todo"}) {
 		t.Fatal(q)
 	}
 	q, _ = ReadDispatch("", nil, time.Date(2026, 11, 18, 7, 5, 0, 0, time.Local))
@@ -215,7 +219,7 @@ func TestDispatchReadsTheCapTableAndTheSkipLine(t *testing.T) {
 		t.Fatal(q.Periods)
 	}
 	raw, _ := json.Marshal(q)
-	if !strings.Contains(string(raw), `"caps":{"triage":6,"in-progress":4,"in-review":null}`) || !strings.Contains(string(raw), `"skip":["Foo","bar"]`) {
+	if !strings.Contains(string(raw), `"caps":{"triage":6,"in-design":4,"in-progress":4,"in-review":null}`) || !strings.Contains(string(raw), `"skip":["Foo","bar"]`) {
 		t.Fatal(string(raw))
 	}
 }
@@ -255,7 +259,7 @@ func TestDispatchSkipLineSpellings(t *testing.T) {
 
 func TestDispatchRefusesABrokenCapRowNamingTheLineTheCellAndHowToWriteIt(t *testing.T) {
 	bad := map[string][2]string{
-		"| nap | 3 |":          {"第 1 格（状态）", "triage、in-progress、in-review"},
+		"| nap | 3 |":          {"第 1 格（状态）", "triage、in-design、in-progress、in-review"},
 		"| in-progress | 0 |":  {"第 2 格（同时开着最多）", "正整数或「不设」"},
 		"| in-progress | -1 |": {"第 2 格（同时开着最多）", "-1"},
 		"| in-progress | 几个 |": {"第 2 格（同时开着最多）", "几个"},
@@ -286,5 +290,50 @@ func TestDispatchStatesAreTheOnesTheCapsAreWrittenFor(t *testing.T) {
 	}
 	if c.slot("todo") != nil {
 		t.Fatal("todo has no cap")
+	}
+}
+
+func TestDispatchOneRowCanHandOutSeveralStatesAndInDesignHasItsOwnCap(t *testing.T) {
+	md := "| 时段 | 派什么 | 每轮最多新开 |\n|---|---|---|\n| 08:00–16:30 | triage, in-design | 2 |\n\n| 状态 | 同时开着最多 |\n|---|---|\n| in-design | 4 |\n"
+	q, err := ReadDispatch(md, ptr("10:00"), time0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(q.Dispatch, []string{"triage", "in-design"}) || q.PerRound != 2 || q.Caps.InDesign == nil || *q.Caps.InDesign != 4 {
+		t.Fatalf("%+v", q)
+	}
+	if q.Caps.Triage == nil || *q.Caps.Triage != 6 {
+		t.Fatalf("a state the table leaves out keeps its default cap: %+v", q.Caps)
+	}
+	raw, _ := json.Marshal(q)
+	for _, want := range []string{`"dispatch":["triage","in-design"]`, `"in-design":4`} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("%s not in %s", want, raw)
+		}
+	}
+	// the other separators a person types between names, and a cap that is switched off
+	for _, cell := range []string{"triage，in-design", "triage、in-design", "`triage` , `in-design`"} {
+		q, err := ReadDispatch(periodsMD("| 08:00–16:30 | "+cell+" | 2 |"), ptr("10:00"), time0)
+		if err != nil || !reflect.DeepEqual(q.Dispatch, []string{"triage", "in-design"}) {
+			t.Errorf("%q: %v %v", cell, q.Dispatch, err)
+		}
+	}
+	q, err = ReadDispatch("| 状态 | 同时开着最多 |\n|---|---|\n| in-design | 不设 |\n", ptr("10:00"), time0)
+	if err != nil || q.Caps.InDesign != nil {
+		t.Fatalf("%+v %v", q.Caps, err)
+	}
+}
+
+func TestDispatchDefaultDayHandsOutTriageAndInDesignWithFourDesignSessions(t *testing.T) {
+	q, err := ReadDispatch("", ptr("10:00"), time0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(q.Dispatch, []string{"triage", "in-design"}) || q.Caps.InDesign == nil || *q.Caps.InDesign != 4 || *q.Caps.Triage != 6 {
+		t.Fatalf("%+v", q)
+	}
+	night, _ := ReadDispatch("", ptr("23:30"), time0)
+	if !reflect.DeepEqual(night.Dispatch, []string{"todo"}) {
+		t.Fatalf("design sessions are for the day only: %+v", night.Dispatch)
 	}
 }

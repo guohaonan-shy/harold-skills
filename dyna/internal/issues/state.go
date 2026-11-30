@@ -20,6 +20,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/spec"
 )
 
@@ -38,9 +39,9 @@ var Labeled = []string{"triage", "in-design", "todo", "in-progress", "in-review"
 // Closed maps the closed states to GitHub's close reason.
 var Closed = map[string]string{"done": "completed", "canceled": "not planned"}
 
-// Working are the states a session works in, the four the dispatch counts open sessions in. It is its own list,
-// not home.States: the caps `dyna home dispatch` reads follow home.States.
-var Working = []string{"triage", "in-design", "in-progress", "in-review"}
+// Working are the states a session works in, the four the dispatch counts open sessions in: the same list the caps
+// `dyna home dispatch` reads follow.
+var Working = home.States
 
 var about = map[string]string{
 	"triage":      "验证过，要人评估（grill、起草 spec）",

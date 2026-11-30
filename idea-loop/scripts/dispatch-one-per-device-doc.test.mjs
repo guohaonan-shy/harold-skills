@@ -128,7 +128,7 @@ test('starting the dispatch: the task in home with title and cron, DISPATCH.md d
   for (const word of ['`dispatch-home`', '`issue 调度`', '`7,37 * * * *`', '`~/home`', '`DISPATCH.md`', '`dyna home commit', '停用', '只停用，不删', '汇报里列出停了哪几个', '第一轮']) {
     assert.ok(start.includes(word), `start-dispatch.md must mention ${word}`);
   }
-  for (const word of ['09:00–19:00 | triage | 3', '22:00–08:00 | todo | 1', 'triage | 6', 'in-progress | 不设', 'in-review | 不设', '不调度的项目：']) {
+  for (const word of ['09:00–19:00 | triage, in-design | 3', '22:00–08:00 | todo | 1', 'triage | 6', 'in-design | 4', 'in-progress | 不设', 'in-review | 不设', '不调度的项目：']) {
     assert.ok(start.includes(word), `the default DISPATCH.md must have ${word}`);
   }
   assert.match(dispatch, /references\/start-dispatch\.md/);
@@ -147,12 +147,14 @@ test('the dispatch session\'s model and effort: the skill front matter pins neit
   assert.match(readme.split('\n').find((l) => l.startsWith('| `/idea-loop:issue-dispatch`')), /does not pin a model or effort/);
 });
 
-test('the default DISPATCH.md and every place that quotes it: todo at night opens 1 a round, triage by day 3', () => {
-  assert.ok(start.includes('09:00–19:00 | triage | 3'));
+test('the default DISPATCH.md and every place that quotes it: todo at night opens 1 a round, triage and in-design by day 3 between them, in-design capped at 4', () => {
+  assert.ok(start.includes('09:00–19:00 | triage, in-design | 3'));
+  assert.ok(start.includes('| in-design | 4 |'), 'the default state table has an in-design row with cap 4');
   assert.ok(start.includes('22:00–08:00 | todo | 1'));
   assert.ok(!start.includes('22:00–08:00 | todo | 3'), 'the old night default 3 is gone');
   const row = readme.split('\n').find((l) => l.startsWith('| `/idea-loop:issue-dispatch`'));
   assert.match(row, /`todo` 1 a round/);
+  assert.match(row, /`in-design`/, 'README names the design sessions the dispatch hands out');
   assert.ok(!/3 a round, triage capped/.test(row), 'README no longer quotes the single 3-a-round default');
 });
 
@@ -205,4 +207,21 @@ test('C2: setup\'s dispatch step points at issue-dispatch\'s 起调度 and does 
   assert.ok(!/DISPATCH\.md|7,37 \* \* \* \*|dispatch-<仓库名>/.test(step), 'the three steps are not restated');
   assert.match(setupDispatch, /用 Skill 工具调 `idea-loop:issue-dispatch`，照它的「起调度」做/);
   assert.match(setupDispatch, /setup 这一步不做第一轮/);
+});
+
+test('in-design: the dispatch reads several states from one row, counts four states, and hands in-design out first', () => {
+  assert.match(dispatch, /`dispatch`（.{0,40}`in-design`.{0,40}）/, 'step 1 reads dispatch as a list that can hold in-design');
+  const count = dispatch.split('\n').find((l) => /^2\.\s+\*\*数开着的会话\*\*/.test(l));
+  assert.match(count, /triage、in-design、in-progress 各开着几个/);
+  const hand = dispatch.split('\n').find((l) => /^4\.\s+\*\*按整台设备交出\*\*/.test(l));
+  assert.match(hand, /每个状态各按自己的上限算/, 'each state has its own cap');
+  assert.match(hand, /先派 `in-design`/, 'in-design goes first');
+  assert.ok(!/一轮只派一种/.test(dispatch), 'the old one-kind-a-round line is gone');
+});
+
+test('in-design: the session handed out gets the same prompt as an issue session; the runtime capabilities count it', () => {
+  assert.match(dispatch, /todo、in-design 和 triage 一样/);
+  const caps = read('runtime', 'capabilities.md');
+  assert.match(caps, /triage、in-design、in-progress 各开着几个/);
+  assert.match(caps, /时段（`triage`、`in-design` 或 `todo`）/);
 });

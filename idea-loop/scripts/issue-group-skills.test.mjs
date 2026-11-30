@@ -37,7 +37,7 @@ test('issue-dispatch：派 todo 和 triage，一个 issue 一个会话，对账�
   const md = skill('issue-dispatch');
   assert.match(front(md), /todo/);
   assert.match(front(md), /一个 issue 一个会话/);
-  assert.match(md, /`triage` 或 `todo` 的 issue/);
+  assert.match(md, /`triage`、`in-design` 或 `todo` 的 issue/);
   assert.match(md, /issues candidates/);
   assert.match(md, /issues reconcile/);
   assert.match(md, /dyna home dispatch/);

@@ -14,10 +14,11 @@ type dispatchJSON struct {
 		Start string `json:"start"`
 		End   string `json:"end"`
 	} `json:"period"`
-	Dispatch *string `json:"dispatch"`
-	PerRound int     `json:"perRound"`
+	Dispatch []string `json:"dispatch"`
+	PerRound int      `json:"perRound"`
 	Caps     struct {
 		Triage     *int `json:"triage"`
+		InDesign   *int `json:"in-design"`
 		InProgress *int `json:"in-progress"`
 		InReview   *int `json:"in-review"`
 	} `json:"caps"`
@@ -38,26 +39,23 @@ func (w world) dispatchAt(t *testing.T, at string) dispatchJSON {
 func TestHomeDispatchWithNoFileGivesTheDefaultsForTheMomentAsked(t *testing.T) {
 	w := newWorld(t, opts{})
 	day := w.dispatchAt(t, "10:00")
-	if day.At != "10:00" || *day.Dispatch != "triage" || day.PerRound != 3 || *day.Caps.Triage != 6 || day.Caps.InProgress != nil || day.Caps.InReview != nil {
+	if day.At != "10:00" || !reflect.DeepEqual(day.Dispatch, []string{"triage", "in-design"}) || day.PerRound != 3 || *day.Caps.Triage != 6 || *day.Caps.InDesign != 4 || day.Caps.InProgress != nil || day.Caps.InReview != nil {
 		t.Fatalf("%+v", day)
 	}
 	night := w.dispatchAt(t, "23:30")
-	if *night.Dispatch != "todo" || night.PerRound != 1 || night.Caps.InProgress != nil || night.Period.Start != "22:00" || night.Period.End != "08:00" {
+	if !reflect.DeepEqual(night.Dispatch, []string{"todo"}) || night.PerRound != 1 || night.Caps.InProgress != nil || night.Period.Start != "22:00" || night.Period.End != "08:00" {
 		t.Fatalf("%+v", night)
 	}
 	gap := w.dispatchAt(t, "20:00")
 	if gap.Dispatch != nil || gap.Period != nil || gap.PerRound != 0 {
 		t.Fatalf("%+v", gap)
 	}
-	if len(day.Periods) != 2 || !reflect.DeepEqual(day.States, []string{"triage", "in-progress", "in-review"}) || day.Skip == nil || len(day.Skip) != 0 {
+	if len(day.Periods) != 2 || !reflect.DeepEqual(day.States, []string{"triage", "in-design", "in-progress", "in-review"}) || day.Skip == nil || len(day.Skip) != 0 {
 		t.Fatalf("%+v", day)
 	}
 	// the edges, one by one
-	for at, want := range map[string]string{"08:00": "", "22:00": "todo", "19:00": "", "09:00": "triage"} {
-		got := ""
-		if d := w.dispatchAt(t, at).Dispatch; d != nil {
-			got = *d
-		}
+	for at, want := range map[string]string{"08:00": "", "22:00": "todo", "19:00": "", "09:00": "triage,in-design"} {
+		got := strings.Join(w.dispatchAt(t, at).Dispatch, ",")
 		if got != want {
 			t.Errorf("%s: %q want %q", at, got, want)
 		}
@@ -76,11 +74,27 @@ func TestHomeDispatchReadsTheCapsAndTheSkipLineFromDISPATCHmd(t *testing.T) {
 	}
 }
 
+func TestHomeDispatchHandsOutTriageAndInDesignFromOneRowAndReadsInDesignsCap(t *testing.T) {
+	w := newWorld(t, opts{})
+	write(t, w.home, "DISPATCH.md", "| 时段 | 派什么 | 每轮最多新开 |\n|---|---|---|\n| 08:00–16:30 | triage, in-design | 2 |\n\n| 状态 | 同时开着最多 |\n|---|---|\n| in-design | 4 |\n")
+	d := w.dispatchAt(t, "10:00")
+	if !reflect.DeepEqual(d.Dispatch, []string{"triage", "in-design"}) || d.PerRound != 2 || d.Caps.InDesign == nil || *d.Caps.InDesign != 4 {
+		t.Fatalf("%+v", d)
+	}
+	if !reflect.DeepEqual(d.States, []string{"triage", "in-design", "in-progress", "in-review"}) {
+		t.Fatalf("%+v", d.States)
+	}
+	if got := w.dispatchAt(t, "17:00"); got.Dispatch != nil {
+		t.Fatalf("outside the row: %+v", got)
+	}
+}
+
 func TestHomeDispatchRefusesAFileItCannotReadAndSaysWhere(t *testing.T) {
 	w := newWorld(t, opts{})
 	for row, cell := range map[string]string{
-		"| 09:00–19:00 | done | 3 |":   "第 2 格（派什么）",
-		"| 09:00–19:00 | triage | 0 |": "第 3 格（每轮最多新开）",
+		"| 09:00–19:00 | done | 3 |":           "第 2 格（派什么）",
+		"| 09:00–19:00 | triage | 0 |":         "第 3 格（每轮最多新开）",
+		"| 09:00–19:00 | triage, design | 3 |": "第 2 格（派什么）",
 	} {
 		write(t, w.home, "DISPATCH.md", "| 时段 | 派什么 | 每轮最多新开 |\n|---|---|---|\n"+row+"\n")
 		r := w.run(w.root, "home", "dispatch", "--at=10:00")
@@ -103,7 +117,7 @@ func TestHomeDispatchWithoutAtUsesTheClock(t *testing.T) {
 	if err := json.Unmarshal([]byte(w.run(w.root, "home", "dispatch").ok(t).out), &d); err != nil {
 		t.Fatal(err)
 	}
-	if d.At != "10:20" || *d.Dispatch != "triage" {
+	if d.At != "10:20" || !reflect.DeepEqual(d.Dispatch, []string{"triage", "in-design"}) {
 		t.Fatalf("%+v", d)
 	}
 }
