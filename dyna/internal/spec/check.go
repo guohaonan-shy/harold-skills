@@ -171,19 +171,39 @@ func isIndexHeader(l string) bool {
 }
 
 // IndexText is docs/spec/index.md as it should read: the table rewritten from the specs on disk, the text around it as
-// it is in existing, and how many specs the table has. A spec's cell is its summary without quotes, or its title when
-// it has no summary.
+// it is in existing, and how many specs the table has.
 func IndexText(docs, existing string) (string, int) {
-	specs := Check(docs).Specs
-	for i := range specs {
-		fm := Frontmatter(readOrEmpty(specs[i].File))
+	specs := map[string]string{}
+	for _, l := range Check(docs).Specs {
+		specs[l.Slug] = readOrEmpty(l.File)
+	}
+	return IndexOf(existing, specs), len(specs)
+}
+
+// IndexOf is docs/spec/index.md with its table listing exactly specs (each slug with the text of its spec file),
+// the text around the table as it is in existing. A spec's cell is its summary without quotes, or its title when it
+// has no summary.
+func IndexOf(existing string, specs map[string]string) string {
+	listed := make([]Listed, 0, len(specs))
+	for slug, md := range specs {
+		fm := Frontmatter(md)
 		cell := unquote(fm["summary"])
 		if cell == "" {
 			cell = unquote(fm["title"])
 		}
-		specs[i].Summary = &cell
+		listed = append(listed, Listed{Slug: slug, Summary: &cell})
 	}
-	return RenderIndex(existing, specs), len(specs)
+	return RenderIndex(existing, listed)
+}
+
+// HasIndexTable tells an index that already has its table (a `| 文件 | …` line).
+func HasIndexTable(text string) bool {
+	for _, l := range strings.Split(text, "\n") {
+		if isIndexHeader(l) {
+			return true
+		}
+	}
+	return false
 }
 
 func unquote(s string) string {

@@ -259,6 +259,34 @@ func targetOf(inner string) string {
 	return strings.TrimSpace(t)
 }
 
+// Without splits r into what other does not have and what it has too: a dead link of the same file to the same slug,
+// a slug the same files share. Lines are not compared: an edit above a link moves it.
+func (r DocsReport) Without(other DocsReport) (fresh, had DocsReport) {
+	links := map[[2]string]bool{}
+	for _, d := range other.DeadLinks {
+		links[[2]string{d.File, d.Slug}] = true
+	}
+	dups := map[string]bool{}
+	for _, d := range other.Duplicates {
+		dups[strings.ToLower(d.Slug)+"\x00"+strings.Join(d.Files, "\x00")] = true
+	}
+	for _, d := range r.Duplicates {
+		if dups[strings.ToLower(d.Slug)+"\x00"+strings.Join(d.Files, "\x00")] {
+			had.Duplicates = append(had.Duplicates, d)
+		} else {
+			fresh.Duplicates = append(fresh.Duplicates, d)
+		}
+	}
+	for _, d := range r.DeadLinks {
+		if links[[2]string{d.File, d.Slug}] {
+			had.DeadLinks = append(had.DeadLinks, d)
+		} else {
+			fresh.DeadLinks = append(fresh.DeadLinks, d)
+		}
+	}
+	return fresh, had
+}
+
 // Describe is the refusal's text: which rule failed, where.
 func (r DocsReport) Describe(prefix string) string {
 	var sb strings.Builder

@@ -468,3 +468,121 @@ func TestCommitCountsAnUnlistedTrackedFileDeletedInTheWorkTreeAsStillThere(t *te
 	write(t, w.home, docsRel+"/raw/mine.md", "x\n")
 	w.run(w.home, "home", "commit", "mine", docsRel+"/raw/mine.md").ok(t)
 }
+
+// ---- the spec index this commit takes in lists only the specs the commit holds (#551) ----
+
+// specFile writes docs/spec/<slug>/<slug>.md with a summary.
+func specFile(t *testing.T, w world, slug, summary string) {
+	t.Helper()
+	write(t, w.home, docsRel+"/spec/"+slug+"/"+slug+".md", "---\nsummary: "+summary+"\n---\n\n正文。\n")
+}
+
+func headText(t *testing.T, w world, rel string) string {
+	t.Helper()
+	return gitIn(t, w.home, "show", "HEAD:"+rel)
+}
+
+// Another session's spec is only on the disk; `dyna spec index` put it in the index all the same (home c6a141c put
+// four such rows into a project's index). Committing my spec with the index leaves that row out of the commit.
+func TestCommitOfTheSpecIndexLeavesOutSpecsTheCommitDoesNotHold(t *testing.T) {
+	w := moved(t, opts{})
+	specFile(t, w, "old", "已提交的")
+	write(t, w.home, docsRel+"/spec/index.md", "# spec\n> 契约：写在表上面的字。\n\n| 文件 | summary |\n|---|---|\n| [[old]] | 已提交的 |\n\n表下面的字。\n")
+	gitIn(t, w.home, "add", "-A")
+	gitIn(t, w.home, "commit", "-q", "-m", "old spec")
+	specFile(t, w, "theirs", "别的会话的草稿")
+	specFile(t, w, "mine", "我的")
+	w.run(w.home, "spec", "index", filepath.Join(w.home, docsRel)).ok(t)
+	if idx := readFile(t, filepath.Join(w.home, docsRel, "spec/index.md")); !strings.Contains(idx, "[[theirs]]") {
+		t.Fatal("spec index lists what the disk has:", idx)
+	}
+	r := w.run(w.home, "home", "commit", "docs(spec): 起草 mine", docsRel+"/spec/mine/mine.md", docsRel+"/spec/index.md").ok(t)
+	got := headText(t, w, docsRel+"/spec/index.md")
+	for _, want := range []string{"| [[mine]] | 我的 |", "| [[old]] | 已提交的 |", "> 契约：写在表上面的字。", "表下面的字。"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the committed index lacks %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "theirs") {
+		t.Fatal("the committed index lists a spec the commit does not hold:\n" + got)
+	}
+	if !strings.Contains(r.out, "theirs") {
+		t.Fatal("not told which rows were left out:", r.out)
+	}
+	if s := gitIn(t, w.home, "ls-files", "--others", "--exclude-standard"); !strings.Contains(s, "spec/theirs/theirs.md") {
+		t.Fatal("the other session's spec stays untracked:", s)
+	}
+}
+
+// Whatever the index on the disk says when it is committed (another session's commit rewrote it after I ran
+// `dyna spec index`), the committed table is the specs the commit holds: my spec is listed with it.
+func TestCommitOfTheSpecIndexListsTheSpecsCommittedWithIt(t *testing.T) {
+	w := moved(t, opts{})
+	write(t, w.home, docsRel+"/spec/index.md", "# spec\n\n| 文件 | summary |\n|---|---|\n")
+	gitIn(t, w.home, "add", "-A")
+	gitIn(t, w.home, "commit", "-q", "-m", "empty index")
+	specFile(t, w, "mine", "我的")
+	w.run(w.home, "home", "commit", "docs(spec): 起草 mine", docsRel+"/spec/mine/mine.md", docsRel+"/spec/index.md").ok(t)
+	if got := headText(t, w, docsRel+"/spec/index.md"); !strings.Contains(got, "| [[mine]] | 我的 |") {
+		t.Fatal("the committed index lacks the spec committed with it:\n" + got)
+	}
+}
+
+// ---- what HEAD already has wrong is told, not refused (#551) ----
+
+// main already has dead links in a file this commit does not change (the index home c6a141c pushed): an unrelated
+// commit goes through and is told about them.
+func TestCommitGoesThroughDeadLinksHeadAlreadyHasAndSaysSo(t *testing.T) {
+	w := moved(t, opts{})
+	write(t, w.home, docsRel+"/spec/index.md", "# spec\n\n| 文件 | summary |\n|---|---|\n| [[conan-cli]] | 别的会话的草稿 |\n")
+	gitIn(t, w.home, "add", "-A")
+	gitIn(t, w.home, "commit", "-q", "-m", "an index with a dead link")
+	write(t, w.home, docsRel+"/raw/mine.md", "见 [[index]]。\n")
+	r := w.run(w.home, "home", "commit", "mine", docsRel+"/raw/mine.md").ok(t)
+	if subjects(t, w.home)[0] != "mine" {
+		t.Fatal("not committed:", r.out)
+	}
+	for _, want := range []string{docsRel + "/spec/index.md:5  [[conan-cli]]", "HEAD"} {
+		if !strings.Contains(r.out, want) {
+			t.Errorf("stdout lacks %q:\n%s", want, r.out)
+		}
+	}
+}
+
+// Listing a directory takes in files with HEAD's dead links unchanged: still no refusal. A listed file that adds a
+// dead link is refused, and only the new link is named as the reason.
+func TestCommitRefusesOnlyTheDeadLinksItBringsIn(t *testing.T) {
+	w := moved(t, opts{})
+	write(t, w.home, docsRel+"/raw/old.md", "见 [[gone]]。\n")
+	gitIn(t, w.home, "add", "-A")
+	gitIn(t, w.home, "commit", "-q", "-m", "old dead link")
+	write(t, w.home, docsRel+"/raw/new.md", "x\n")
+	w.run(w.home, "home", "commit", "raw", filepath.Join(w.home, docsRel, "raw")).ok(t)
+
+	write(t, w.home, docsRel+"/raw/new.md", "见 [[also-gone]]。\n")
+	r := w.run(w.home, "home", "commit", "new link", docsRel+"/raw/new.md")
+	if r.code != 1 || !strings.Contains(r.err, docsRel+"/raw/new.md:1  [[also-gone]]") {
+		t.Fatalf("%+v", r)
+	}
+	if strings.Contains(r.err, "[[gone]]") {
+		t.Fatal("HEAD's dead link is named as a reason:\n" + r.err)
+	}
+}
+
+func TestCommitGoesThroughASlugHeadAlreadyHasTwice(t *testing.T) {
+	w := moved(t, opts{})
+	write(t, w.home, docsRel+"/adr/same.md", "1\n")
+	write(t, w.home, docsRel+"/raw/same.md", "2\n")
+	gitIn(t, w.home, "add", "-A")
+	gitIn(t, w.home, "commit", "-q", "-m", "a duplicate")
+	write(t, w.home, docsRel+"/raw/mine.md", "x\n")
+	r := w.run(w.home, "home", "commit", "mine", docsRel+"/raw/mine.md").ok(t)
+	if !strings.Contains(r.out, "same") {
+		t.Fatal("not told about HEAD's duplicate:", r.out)
+	}
+	// a third file of that slug is this commit's doing
+	write(t, w.home, docsRel+"/design/same.md", "3\n")
+	if r := w.run(w.home, "home", "commit", "third", docsRel+"/design/same.md"); r.code != 1 || !strings.Contains(r.err, "slug 重名") {
+		t.Fatalf("%+v", r)
+	}
+}
