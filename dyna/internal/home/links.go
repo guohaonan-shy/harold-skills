@@ -26,6 +26,9 @@ type DeadLink struct {
 	Slug string
 }
 
+// DocText reads the text of one markdown file: from the work tree, or from where git keeps it.
+type DocText func() (string, error)
+
 // DocsReport is what CheckDocs found.
 type DocsReport struct {
 	Duplicates []Duplicate
@@ -46,33 +49,59 @@ func isTicket(rel string) bool {
 	return len(parts) >= 4 && parts[0] == "spec" && parts[2] == "tickets"
 }
 
-// CheckDocs reads the whole docs directory. A slug is a file name without `.md`; tickets and index.md files are
+// CheckDocs checks a docs directory. A slug is a file name without `.md`; tickets and index.md files are
 // exempt from being unique (they are named by path, and every layer has an index.md). A `[[…]]` inside inline code
 // or a code block is not a link. Hidden directories are not part of docs/.
-func CheckDocs(docs string) (DocsReport, error) {
+//
+// scope is the set of files (paths relative to docs, slash-separated) that count: they are the only ones that can
+// share a slug and the only ones a link can land on, and each says how to read its text (nil for a file that is
+// not markdown). A nil scope counts every file the directory holds, read from the disk.
+func CheckDocs(docs string, scope map[string]DocText) (DocsReport, error) {
 	var rep DocsReport
-	type file struct{ rel, abs string }
+	type file struct {
+		rel  string
+		text DocText
+	}
 	var mds []file
 	names := map[string]bool{} // every file's base name, lower-cased, for links that carry an extension
-	err := filepath.WalkDir(docs, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			if p != docs && strings.HasPrefix(d.Name(), ".") {
-				return filepath.SkipDir
+	add := func(rel string, text DocText) {
+		base := filepath.Base(rel)
+		names[strings.ToLower(base)] = true
+		if strings.HasSuffix(base, ".md") {
+			if text == nil {
+				abs := filepath.Join(docs, rel)
+				text = func() (string, error) {
+					b, err := os.ReadFile(abs)
+					return string(b), err
+				}
 			}
+			mds = append(mds, file{rel, text})
+		}
+	}
+	if scope != nil {
+		for rel, text := range scope {
+			if !inHiddenDir(rel) {
+				add(filepath.FromSlash(rel), text)
+			}
+		}
+	} else {
+		err := filepath.WalkDir(docs, func(p string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() {
+				if p != docs && strings.HasPrefix(d.Name(), ".") {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			rel, _ := filepath.Rel(docs, p)
+			add(rel, nil)
 			return nil
+		})
+		if err != nil {
+			return rep, err
 		}
-		rel, _ := filepath.Rel(docs, p)
-		names[strings.ToLower(d.Name())] = true
-		if strings.HasSuffix(d.Name(), ".md") {
-			mds = append(mds, file{rel, p})
-		}
-		return nil
-	})
-	if err != nil {
-		return rep, err
 	}
 	sort.Slice(mds, func(i, j int) bool { return mds[i].rel < mds[j].rel })
 
@@ -101,17 +130,28 @@ func CheckDocs(docs string) (DocsReport, error) {
 	}
 
 	for _, f := range mds {
-		b, err := os.ReadFile(f.abs)
+		text, err := f.text()
 		if err != nil {
 			return rep, err
 		}
-		for _, l := range linksOf(string(b)) {
+		for _, l := range linksOf(text) {
 			if !resolves(l.target, slugs, names) {
 				rep.DeadLinks = append(rep.DeadLinks, DeadLink{File: filepath.ToSlash(f.rel), Line: l.line, Slug: l.target})
 			}
 		}
 	}
 	return rep, nil
+}
+
+// inHiddenDir tells a path with a hidden directory above its file name.
+func inHiddenDir(rel string) bool {
+	parts := strings.Split(filepath.ToSlash(rel), "/")
+	for _, p := range parts[:len(parts)-1] {
+		if strings.HasPrefix(p, ".") {
+			return true
+		}
+	}
+	return false
 }
 
 // resolves: a slug names a markdown file; a target that carries another extension names a file of that name.
