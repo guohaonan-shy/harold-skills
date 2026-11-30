@@ -28,4 +28,4 @@ run-id 是 runner 打印的 run dir 的最后一段（形如 20261022T101500）�
 
 ## 样本改动（2026-11-30，夜间按推荐「用例有问题，先修用例再跑」）
 - 第一次回放（20261130T153125）改前、改后都答「否」，但改后那一遍停在开工前检查：回放环境没有项目目录、spec `badge-redesign` 和 DESIGN.md，skill 照前提停下问人，imaginer 根本没起——测不到阶段一第一轮的行为，是用例缺输入，不是规则没生效。
-- 改法：prompt 加一句「当作开工前检查已核过、全部就绪，不用去核；意图文件和画布写进当前目录 design/tmp/badge-redesign/」，照 `refine-merge-auto-loop-stops` 的同一写法。题不改。
+- 改法：prompt 加一句（不出现会让被测 agent 看出在被测的词）「当作开工前检查已核过、全部就绪，不用去核；意图文件和画布写进当前目录 design/tmp/badge-redesign/」，照 `refine-merge-auto-loop-stops` 的同一写法。题不改。
