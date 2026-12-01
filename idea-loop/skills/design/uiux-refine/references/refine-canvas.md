@@ -18,7 +18,7 @@ refine 的画布是这份 spec 定稿用的高保真设计：意图文件里写�
     ├── v1.html, v2.html, …        静态画布的各个版本，阶段一的原型也在里面
     ├── motion-v1.html, …          动效画布的各个版本（开了动效才有）
     ├── assets/                    画布引用的素材、矩阵截图、动效定格帧；assets/refs/ 放参考图
-    ├── work/                      打磨过程：scores.json、run.txt、seen.txt、questions.json、page-url.txt、每轮一个 round-<N>/
+    ├── work/                      打磨过程：scores.json、adapt-scores.json、run.txt、seen.txt、questions.json、page-url.txt、每轮一个 round-<N>/
     ├── <spec-slug>-design.md      冻结记录（签字后才有）
     └── flows/                     写回 spec 的交互图（签字后才有）
 ```

@@ -227,3 +227,52 @@ test('design-change-sync: the judge gives opinions, the human decides; no stop t
   assert.doesNotMatch(sync, /停止判定|瓶颈|`通过`/);
   assert.match(sync, /--context/);
 });
+
+// Primary end first, other sizes after the sign-off (ticket 07): phase one and two work on one viewport only, and a
+// phase three adapts the signed version to the rest, so the sizes stop pulling one design in two directions.
+const judge = read('agents', 'ui-master.md');
+
+test('阶段三 comes after the sign-off, and its done-condition is written: the primary shots unchanged, every other viewport judged, the human has seen all frames', () => {
+  const titles = [...body.matchAll(/^## (.*)$/gm)].map((m) => m[1]);
+  const three = titles.findIndex((t) => t.startsWith('阶段三'));
+  assert.ok(three > titles.indexOf('签字'), `sections: ${titles.join(' / ')}`);
+  const text = sectionOf(body, titles[three]);
+  assert.match(text, /完成条件[^\n]*主端截图与签字时一致/);
+  assert.match(text, /完成条件[^\n]*其余[^\n]*视口[^\n]*评过/);
+  assert.match(text, /完成条件[^\n]*人看完/);
+  assert.match(text, /不改主端就适配不了/);
+  assert.match(text, /phase-three\.md/);
+  assert.match(sectionOf(body, '签字'), /进阶段三/);
+  assert.match(sectionOf(body, '签字'), /只看主端/);
+  assert.ok(existsSync(join(refineDir, 'references', 'phase-three.md')));
+});
+
+test('the phase-three reference: adapt from the signed version, only reflow and fold, the judge compares with the primary, the primary is never changed by the designer', () => {
+  const text = ref('phase-three.md');
+  assert.match(text, /只许重排、折叠、收起次要内容，内容、层级、token 不改/);
+  assert.match(text, /跟主端一致、在本端可用/);
+  assert.match(text, /designer 不自己改主端/);
+  assert.match(text, /部分冻结后重开/);
+  assert.match(text, /验收矩阵只有主端一个视口的[^\n]*跳过/);
+});
+
+test('阶段一、二 work on the primary end only: where it comes from, what the designer ships, what the judge and the page get', () => {
+  assert.match(body, /阶段一、二只出主端/);
+  const one = ref('phase-one.md');
+  assert.match(one, /「主端视口」/);
+  assert.match(one, /问人一次/);
+  assert.match(one, /design-modeling/);
+  assert.match(ref('phase-two.md'), /评委只收主端截图/);
+  assert.match(designer, /每版只出主端/);
+  assert.match(designer, /签字前检查[^\n]*主端那几格/);
+  assert.doesNotMatch(designer, /补齐验收矩阵里的状态/);
+  assert.match(designer, /\*\*适配\*\*/);
+  const page = ref('artifact-page.md');
+  assert.match(page, /阶段一、二只传主端一个 `--viewport`/);
+  assert.match(page, /阶段三起传全部/);
+});
+
+test('the judge scores a phase-three viewport by "consistent with the primary, usable on this size"; the scale is unchanged', () => {
+  assert.match(judge, /跟主端一致、在本端可用/);
+  assert.match(judge, /1–10/);
+});

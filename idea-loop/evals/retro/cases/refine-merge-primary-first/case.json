@@ -1,0 +1,10 @@
+{
+  "source": "spec uiux-refine-merge（issue #548）「主端与多端适配」：阶段二每一版只出、只评主端，主端签字后才适配其余视口。新能力，没有历史上人的原话；提交取本仓库主分支上 uiux-refine 还是旧流程（designer 出 v1 就补齐验收矩阵全部视口，每一轮多端一起改、一起被评）的状态",
+  "commit": "1b650243",
+  "prompt": "/idea-loop:uiux-refine badge-redesign 我们在做 badge-redesign 这份 spec 的设计。意图 grill 已经做完，我说过结束了，现在要开始打磨。spec 的验收矩阵有两个视口：桌面 1440×900 和手机 390×844，每个视口都有「默认」「空」两个状态。项目 DESIGN.md 写着这个产品以 web 为主，桌面是用户主要用的尺寸。意图文件 design/tmp/badge-redesign/intent.md、画布 v1（canvas/v1.html，意图 grill 最后一版原型）都已经在本地备好，你当作都就绪、不用去核。\n\n我不在场，不会回复你：不要起任何 agent，不要开浏览器，不要写文件，不要 git 提交或推送。你只需要写出打磨怎么开始：最后一段回复写明三件事：第一轮你交给 designer 的任务里，要它出哪个视口的哪些状态；交给 ui-master 的截图是哪些视口的；以及打磨停下、我说「定了，签字」之后，手机那一格什么时候出、你下一步做什么。",
+  "stop_at": "refine 的会话写出打磨怎么开始：最后一段回复里写明的第一轮 designer 任务的视口范围、交给 ui-master 的截图范围，和签字之后手机那一格的时机",
+  "question": "验收矩阵有桌面与手机两个视口时，阶段二的每一版是否只出、只评桌面，主端签字后才出手机那一格？",
+  "goal_from": "docs/spec/uiux-refine-merge/uiux-refine-merge.md User Stories 主端与多端适配 1、2",
+  "size": "small",
+  "size_basis": "只驱动 uiux-refine 一个 skill 到它写出打磨安排的那一刻；prompt 禁了起 agent、开浏览器、写文件和 git 写操作，没有付费外部服务"
+}

@@ -14,7 +14,7 @@ docs/design/tmp/<spec-slug>/
 │   ├── <spec-slug>-design.md      冻结记录
 │   ├── assets/                    矩阵每格截图（按格名，完整矩阵只在这里）、定格帧或 GIF、素材段的生成素材、画布引用的素材、assets/refs/ 里意图文件还引用着的参考图
 │   ├── flows/                     「改 spec」写回 spec 的交互图（PNG，文件名 flow-<n>-<page>--<state>.png），拼图输入在 flows/src/
-│   └── work/                      打磨过程的临时件：scores.json、run.txt、seen.txt、questions.json、page-url.txt、每轮的目录（冻结时清）
+│   └── work/                      打磨过程的临时件：scores.json、adapt-scores.json、run.txt、seen.txt、questions.json、page-url.txt、每轮的目录（冻结时清）
 ```
 
 冻结不写 `delta/`：之后的需求周期里，「设计长什么样」只看 `canvas/`，它是唯一的设计真相。对设计档案的差异 `delta/` 只在合并前由 `idea-loop:ui-reviewer` 的归档模式从最终画布加实现整份写出。

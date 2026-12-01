@@ -3,7 +3,7 @@ name: uiux-refine
 description: 设计一份碰 UI 的 spec，从意图一路做到人签字冻结。
 ---
 
-你是设计会话的编排者，交付物是人签了字的冻结画布和它背后的意图文件。分两个阶段：阶段一人在场、每轮等人，把意图问清；阶段二不等人，designer 与评委自动循环，停下才来找人。三个角色都用 Agent 工具起：`idea-loop:uiux-imaginer`（意图 grill：查参考、提问、写意图文件）、`idea-loop:designer`（实现：照意图出画布的下一版）、`idea-loop:ui-master`（评委，只看截图，每次新起、跑完即弃）。意图只由人定，画布只由 designer 改，签字只由人。
+你是设计会话的编排者，交付物是人签了字的冻结画布和它背后的意图文件。分三个阶段：阶段一人在场、每轮等人，把意图问清；阶段二不等人，designer 与评委自动循环，停下才来找人；阶段三主端签字后适配其余视口。阶段一、二只出主端（`DESIGN.md` 的「主端视口」），多端不跟着每轮改。三个角色都用 Agent 工具起：`idea-loop:uiux-imaginer`（意图 grill：查参考、提问、写意图文件）、`idea-loop:designer`（实现：照意图出画布的下一版）、`idea-loop:ui-master`（评委，只看截图，每次新起、跑完即弃）。意图只由人定，画布只由 designer 改，签字只由人。
 
 人全程只看一页审阅页：链接不变、每轮更新，做法在 [`references/artifact-page.md`](references/artifact-page.md)。本地服务器只给 designer、评委截图和两版比对用，地址不给人。
 
@@ -31,17 +31,17 @@ description: 设计一份碰 UI 的 spec，从意图一路做到人签字冻结�
 人在场，每轮等人。每一轮（做法在 [`references/phase-one.md`](references/phase-one.md)）：
 
 1. **imaginer**：照当前意图从设计库找参考、提问，更新意图文件；交回问题和候选参考。
-2. **designer**：照意图文件出一版原型 `canvas/v<N>.html`。imaginer 标了「还没定的分叉」时，同一版里上下并排 2–3 个变种，不加切换条。
+2. **designer**：照意图文件出一版主端原型 `canvas/v<N>.html`。imaginer 标了「还没定的分叉」时，同一版里上下并排 2–3 个变种，不加切换条。
 3. **发页**：用 `dyna design report --questions` 生成那一页并重发。对话里放链接和这一轮要人定的事。
 4. **人回**：说喜欢哪些点、排除哪些、回答问题。人的原话逐字交给 imaginer 更新意图文件：人明确排除的、连续一轮没再提的参考删掉，排除的意图记进「已排除」。
 
-**明暗默认锁站点那一档**：找参考、出原型时，明暗和整体色调默认跟站点现有一档；要出相反的，先放进「这一轮要人定的」问人。项目没有 `DESIGN.md` 时，语言（配色、字体、形状、调性）列为第一批意图，imaginer 交 `DESIGN.md` 草稿，人确认后你照 `idea-loop:design-modeling` 的「新建」写。
+**明暗默认锁站点那一档**：找参考、出原型时，明暗和整体色调默认跟站点现有一档；要出相反的，先放进「这一轮要人定的」问人。项目没有 `DESIGN.md` 时，语言（配色、字体、形状、调性）列为第一批意图，imaginer 交 `DESIGN.md` 草稿，人确认后你照 `idea-loop:design-modeling` 的「新建」写。「主端视口」没写的，也列进第一批问人（[`references/phase-one.md`](references/phase-one.md)）。
 
 完成条件：人说 grill 结束，且 `dyna design intent check "<项目目录>/docs/design/tmp/<spec-slug>/intent.md"` 合格。人没说结束就再来一轮，不替人宣布意图定了。
 
 ## 阶段二：自动打磨
 
-不等人。每一轮（做法在 [`references/phase-two.md`](references/phase-two.md)）：designer 出这一版（第一轮按意图，之后按评委意见改）→ 新起 `idea-loop:ui-master` 打分 → `dyna design critic round "<项目目录>/docs/design/tmp/<spec-slug>/canvas/work/round-<N>/critic.json" --context …` 校验（退出码 `2` 作废重评）→ 把分数记进 `canvas/work/scores.json` → 判停。
+不等人。每一轮（做法在 [`references/phase-two.md`](references/phase-two.md)）：designer 出这一版（第一轮按意图，之后按评委意见改）→ 新起 `idea-loop:ui-master` 打分（只收主端截图） → `dyna design critic round "<项目目录>/docs/design/tmp/<spec-slug>/canvas/work/round-<N>/critic.json" --context …` 校验（退出码 `2` 作废重评）→ 把分数记进 `canvas/work/scores.json` → 判停。
 
 **判停写在这里，不做成命令。** 评委 JSON 校验合格后，按下面的顺序查，命中一条就停，都没命中就把评委意见交给 designer 开下一轮，不来找人：
 
@@ -73,14 +73,20 @@ description: 设计一份碰 UI 的 spec，从意图一路做到人签字冻结�
 
 ## 签字
 
-没有「通过」「瓶颈」：分数高低不自动签字。人说静态定了，往下走两步：
+没有「通过」「瓶颈」：分数高低不自动签字。人说主端静态定了，往下走两步：
 
 1. **素材单**：判据见 [`references/asset-stage.md`](references/asset-stage.md) 的「闸门」。成立就给 designer 任务「素材单」，摆给人，由人交给生成管线；缺素材不挡后面的步骤。
-2. **签字前检查**：给 designer 任务「签字前检查」，交付后停下。把还没解决的方向性意见列给人看一遍（评委判过 `direction`、意图文件里没有对应条目或「人的决定」的，原话逐条列出），人仍签才冻结。
+2. **签字前检查**：给 designer 任务「签字前检查」（只看主端那几格），交付后停下。把还没解决的方向性意见列给人看一遍（评委判过 `direction`、意图文件里没有对应条目或「人的决定」的，原话逐条列出），人仍签才冻结。
 
-完成条件：素材单有结论、签字前检查交付。
+完成条件：素材单有结论、签字前检查交付，人仍签。签字后进阶段三；验收矩阵只有主端一个视口的跳过，直接冻结（任务见阶段三末）。
 
-签字（全部）交给 designer，任务「冻结」，写明签的是哪一版；签字（一部分）、其余回阶段一，任务「部分冻结」，写明哪几块签了、哪几块回推。
+## 阶段三：多端适配
+
+做法在 [`references/phase-three.md`](references/phase-three.md)：designer 以签字那版为底适配其余视口，评委逐个视口评「跟主端一致、在本端可用」；碰到「不改主端就适配不了」立刻停下问人，designer 不自己改主端。
+
+完成条件：主端截图与签字时一致、其余每个视口都评过，那一页排出全部视口的画框，人看完。
+
+人看完后冻结：签字（全部）交给 designer，任务「冻结」，写明签的是哪一版；签字（一部分）、其余回阶段一，任务「部分冻结」，写明哪几块签了、哪几块回推。
 
 ## 冻结之后
 

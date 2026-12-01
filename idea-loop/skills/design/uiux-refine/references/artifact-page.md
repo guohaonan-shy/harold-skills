@@ -1,6 +1,6 @@
 # 那一页审阅页：生成、发出、更新
 
-编排者每次要给人看东西（阶段一每轮、阶段二停下）都走这一页。每份 spec 一页，链接不变，每轮由命令从文件生成后重发；人只拿到这一个链接，本地服务器的地址不给人。页面从上到下是：当前设计（最新一版画布，验收矩阵有几个视口就有几个画框；下面一行版本与分数）→ 这一轮要人定的 → 当前意图（已排除的不显示）。
+编排者每次要给人看东西（阶段一每轮、阶段二与阶段三停下）都走这一页。每份 spec 一页，链接不变，每轮由命令从文件生成后重发；人只拿到这一个链接，本地服务器的地址不给人。页面从上到下是：当前设计（最新一版画布，阶段一、二一个画框，阶段三起验收矩阵有几个视口就有几个画框；下面一行版本与分数）→ 这一轮要人定的 → 当前意图（已排除的不显示）。
 
 ## 生成
 
@@ -10,20 +10,20 @@
 
 ```
 dyna design report --intent "<…>/intent.md" --canvas "<…>/canvas" --scores "<…>/canvas/work/scores.json" \
-  --viewport desktop=1280x800 --viewport mobile=390x844 --title <spec-slug> --out "<…>/page" \
+  --viewport desktop=1280x800 --title <spec-slug> --out "<…>/page" \
   --questions "<…>/canvas/work/questions.json"
 ```
 
-阶段二停下（`--judge`：评委意见、思路评估、变了什么；与 `--questions` 二选一）：
+阶段二、阶段三停下（`--judge`：评委意见、思路评估、变了什么；与 `--questions` 二选一）：
 
 ```
 dyna design report --intent "<…>/intent.md" --canvas "<…>/canvas" --scores "<…>/canvas/work/scores.json" \
-  --viewport desktop=1280x800 --viewport mobile=390x844 --title <spec-slug> --out "<…>/page" \
+  --viewport desktop=1280x800 --title <spec-slug> --out "<…>/page" \
   --judge "<…>/canvas/work/round-<N>/critic.json" --thoughts "<…>/canvas/work/round-<N>/thoughts.md" \
   --diff "<…>/canvas/work/round-<N>/canvas-diff.json" --self-check "<…>/canvas/work/round-<N>/self-check.json"
 ```
 
-- `--viewport` 取 spec 验收矩阵里的视口，一个视口一个参数；没有矩阵就不写，页面放一个占满宽度的画框。
+- `--viewport` 取 spec 验收矩阵里的视口，一个视口一个参数：阶段一、二只传主端一个 `--viewport`（上面两条命令就是这个写法，例中 `desktop=1280x800` 是主端），阶段三起传全部（例：再加 `--viewport mobile=390x844`）。没有矩阵就不写，页面放一个占满宽度的画框。
 - `--scores` 在阶段一可以没有；`--diff`、`--self-check`、`--dissatisfied` 在阶段二才有，缺了页面照出（写没有可比的上一版、不提自检理由、不推荐重开）。
 - 退出码 `2` 是输入不对，输出逐条说哪一份、哪一项，补齐了重跑；`1` 是页面目录里有别的东西，换个目录，不删。输出摘要里有分数和要人注意的项，对话里引用它。
 - 页面只放保留下来的意图；意图文件里的相对图片路径从 `intent.md` 所在的目录起算。

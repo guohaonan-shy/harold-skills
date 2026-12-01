@@ -18,6 +18,7 @@
 | `scores.json` 里最新一版有分数 | 阶段二中断或已停下 | 对分数序列重做一遍判停：命中了就是停下后的发页，没命中就开下一轮 |
 | 最新一版有 `round-<N>/critic.json` 但没有分数 | 评委交回了、没记分 | 校验 `critic.json`，合格就记分再判停 |
 | 最新一版有 `v<N>.html`，没有 `round-<N>/critic.json` | designer 做完了，评委没打 | 新起评委 |
+| `run.txt` 有 `adapt:` 一行 | 阶段三中（主端已签字） | 照 [phase-three.md](phase-three.md)：`adapt-scores.json` 重做判停，没分数的那一轮从评委接 |
 
 对不上上面任何一行，把看到的东西告诉人，由人说从哪接。
 
