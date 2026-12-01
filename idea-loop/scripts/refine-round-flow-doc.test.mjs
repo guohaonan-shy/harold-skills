@@ -1,5 +1,5 @@
 /**
- * Tripwire — spec uiux-refine-merge, ticket 04: `uiux-refine` is the one design entry. It runs in two phases, the intent
+ * Tripwire — spec uiux-refine-merge, tickets 04 and 08: `uiux-design` is the one design entry. It runs in two phases, the intent
  * grill (the human is there, each round waits) and the polishing loop (nobody waits, the score and the judge's direction
  * opinion stop it), and the human only ever sees one page.
  *
@@ -7,7 +7,12 @@
  * the human answering every round by number, the change set, going back to `uiux-imagine`) and the new pieces going
  * missing (the two sections, the four stop conditions and the three ways back, the one page and no local address for
  * the human, the intent file as the designer's and imaginer's single source). It cannot see whether an executor follows
- * them: the three goal cases `refine-merge-*` do.
+ * them: the goal cases `refine-merge-*` do.
+ *
+ * Ticket 08 split the entry into a skeleton (`SKILL.md`: roles, start, which phase, each phase's done-condition, the
+ * sign-off, after the freeze) and one reference per phase. The sentences that used to sit in the skill body sit in the
+ * reference of their phase now (`phase-one.md`, `phase-two.md` with the stop table, `phase-three.md`); these checks read them
+ * there, and the skeleton is checked to hold none of them.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,9 +23,9 @@ import { fileURLToPath } from 'node:url';
 import { runDyna } from './dyna-test-bin.mjs';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
-const refineDir = join(pluginRoot, 'skills', 'design', 'uiux-refine');
+const refineDir = join(pluginRoot, 'skills', 'design', 'uiux-design');
 const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
-const ref = (name) => read('skills', 'design', 'uiux-refine', 'references', name);
+const ref = (name) => read('skills', 'design', 'uiux-design', 'references', name);
 const frontOf = (text) => text.split(/^---$/m)[1];
 const bodyOf = (text) => text.split(/^---$/m).slice(2).join('---');
 const sectionOf = (text, title) => {
@@ -31,7 +36,7 @@ const sectionOf = (text, title) => {
   return next < 0 ? rest : rest.slice(0, next);
 };
 
-const skill = read('skills', 'design', 'uiux-refine', 'SKILL.md');
+const skill = read('skills', 'design', 'uiux-design', 'SKILL.md');
 const body = bodyOf(skill);
 const designer = read('agents', 'designer.md');
 const imaginer = read('agents', 'uiux-imaginer.md');
@@ -46,7 +51,7 @@ function markdownUnder(dir) {
 const refineFiles = markdownUnder(refineDir);
 const refineText = refineFiles.map((f) => readFileSync(f, 'utf8')).join('\n');
 
-test('uiux-refine can be called by the model, and its description only routes', () => {
+test('uiux-design can be called by the model, and its description only routes', () => {
   const front = frontOf(skill);
   assert.doesNotMatch(front, /disable-model-invocation/);
   const description = front.match(/^description: (.*)$/m)[1];
@@ -65,19 +70,26 @@ test('the body has an 阶段一 and an 阶段二 section, and the sign-off after
 
 test('阶段一: every round waits for the human, who ends the grill; the light/dark default follows the site', () => {
   const text = sectionOf(body, '阶段一：意图 grill');
-  for (const step of ['imaginer', 'designer', '发页', '人回']) assert.match(text, new RegExp(`\\*\\*${step}\\*\\*`), `no step 「${step}」`);
-  assert.match(text, /同一版里上下并排 2–3 个变种，不加切换条/);
-  assert.match(text, /明暗默认锁站点那一档/);
-  assert.match(text, /intent-file\.md[^\n]*「明暗和整体色调」/, 'the light/dark rule is a pointer to its one home');
-  assert.doesNotMatch(text, /默认跟站点现有一档/, 'the rule is written in intent-file.md only');
-  assert.match(text, /语言[^。]*第一批意图/);
+  assert.match(text, /phase-one\.md/, 'the skeleton points at the reference of the phase');
   assert.match(text, /人说 grill 结束/);
   assert.match(text, /不替人宣布意图定了/);
-  assert.match(text, /排除的意图记进「已排除」/);
+  const one = ref('phase-one.md');
+  assert.match(one, /人在场，每轮等人/);
+  for (const step of ['imaginer 的任务「查参考、提问」', 'designer 的任务「出原型」', '发页', '人回']) assert.match(one, new RegExp(`\\*\\*${step}\\*\\*`), `no step 「${step}」`);
+  assert.match(one, /同一版里上下并排 2–3 个变种[^。]*不加切换条/);
+  assert.match(one, /明暗默认锁站点那一档/);
+  assert.match(one, /intent-file\.md[^\n]*「明暗和整体色调」/, 'the light/dark rule is a pointer to its one home');
+  assert.doesNotMatch(one, /默认跟站点现有一档/, 'the rule is written in intent-file.md only');
+  assert.doesNotMatch(text, /默认跟站点现有一档|锁站点/, "the skeleton does not carry the rule");
+  assert.match(one, /语言[^。]*第一批意图/);
+  assert.match(ref('intent-file.md'), /排除的意图写进「已排除」/);
 });
 
-test('阶段二: the four stop conditions are checkable, the check is written in the skill and is not a command', () => {
-  const text = sectionOf(body, '阶段二：自动打磨');
+test('阶段二: the four stop conditions are checkable, the check is written in the phase reference and is not a command', () => {
+  const skeleton = sectionOf(body, '阶段二：自动打磨');
+  assert.match(skeleton, /phase-two\.md/, 'the skeleton points at the reference of the phase');
+  assert.match(skeleton, /不来找人/);
+  const text = ref('phase-two.md');
   assert.match(text, /判停写在这里，不做成命令/);
   assert.match(text, /\| 方向 \|[^\n]*`direction` 不空[^\n]*立刻停[^\n]*designer 不自己改方向/);
   assert.match(text, /\| 分数 \|[^\n]*≥ 8[^\n]*提议签字/);
@@ -86,17 +98,18 @@ test('阶段二: the four stop conditions are checkable, the check is written in
   assert.match(text, /6 → 7 → 7 → 6，第 4 轮停/);
   assert.match(text, /dyna design critic round/);
   assert.match(text, /不来找人/);
-  const phaseTwo = ref('phase-two.md');
-  assert.match(phaseTwo, /6 → 7 → 7 → 6/);
-  assert.match(phaseTwo, /整数 1–10/);
+  assert.match(text, /整数 1–10/);
+  assert.doesNotMatch(body, /\| 不涨 \|/, 'the stop table is in phase-two.md only');
 });
 
 test('阶段二: after it stops the human can sign, restart from a version, or raise a new intent question', () => {
   const text = sectionOf(body, '阶段二：自动打磨');
   assert.match(text, /\*\*签字\*\*/);
-  assert.match(text, /\*\*「从 v<k> 重来，改 X」\*\*：以 v<k> 为底出下一版/);
-  assert.match(text, /\*\*提出新的意图问题\*\*：只对那一块回阶段一/);
-  assert.match(ref('phase-two.md'), /「从 v<k> 重来，改 X」[^\n]*`v<k>\.html` 复制出下一个版号/);
+  assert.match(text, /\*\*「从 v<k> 重来，改 X」\*\*/);
+  assert.match(text, /\*\*新的意图问题\*\*[^\n]*回阶段一，只对那一块/);
+  const two = ref('phase-two.md');
+  assert.match(two, /\*\*「从 v<k> 重来，改 X」\*\*：[^\n]*底是 `v<k>`[^\n]*`v<k>\.html` 复制出下一个版号/);
+  assert.match(two, /\*\*新的意图问题\*\*：回阶段一，只对那一块/);
   assert.match(designer, /\*\*重来\*\*：任务写明底是 `v<k>`/);
   assert.match(ref('phase-one.md'), /## 回到阶段一/);
 });
@@ -194,7 +207,7 @@ test('the design-library lookup lives in one reference, shaped so another librar
     .filter((f) => !f.includes('uiux-research') && !f.endsWith('reference-lookup.md'))
     .filter((f) => /search_screens/.test(readFileSync(f, 'utf8')))
     .map((f) => relative(pluginRoot, f));
-  assert.deepEqual(elsewhere.filter((f) => f.includes('uiux-refine') || f.includes('uiux-imaginer')), []);
+  assert.deepEqual(elsewhere.filter((f) => f.includes('uiux-design') || f.includes('uiux-imaginer')), []);
 });
 
 test('light/dark: the rule is written once, in the intent file, with where each role puts the question', () => {
@@ -291,7 +304,8 @@ test('阶段一、二 work on the primary end only: where it comes from, what th
   assert.match(designer, /每版只出主端/);
   assert.match(designer, /签字前检查[^\n]*主端那几格/);
   assert.doesNotMatch(designer, /补齐验收矩阵里的状态/);
-  assert.match(designer, /\*\*适配\*\*/);
+  assert.match(designer, /phase-three\.md[^\n]*designer 做什么/, 'the designer definition points at the adapt details');
+  assert.match(ref('phase-three.md'), /\*\*适配\*\*/);
   const page = ref('artifact-page.md');
   assert.match(page, /阶段一、二只传主端一个 `--viewport`/);
   assert.match(page, /阶段三起传全部/);
@@ -307,8 +321,9 @@ test('阶段三 runs the pre-sign-off checks on the other viewports before the p
   assert.match(after, /lint P0[^\n]*critique[^\n]*对比度[^\n]*DESIGN\.md drift[^\n]*矩阵格/);
   assert.match(text, /完成条件[^\n]*其余[^\n]*签字前检查/);
   assert.match(sectionOf(body, [...body.matchAll(/^## (.*)$/gm)].map((m) => m[1]).find((t) => t.startsWith('阶段三'))), /完成条件[^\n]*签字前检查/);
-  assert.match(designer, /签字前检查[^\n]*适配后[^\n]*其余视口/);
-  assert.match(designer, /适配后[^\n]*主端那几格已过[^\n]*不重跑/);
+  const doer = text.slice(text.indexOf('## designer 做什么'), text.indexOf('## 每一轮'));
+  assert.match(doer, /签字前检查[^\n]*适配后[^\n]*其余视口/);
+  assert.match(doer, /适配后[^\n]*主端那几格已过[^\n]*不重跑/);
 });
 
 test('阶段三 sends the page a merged score file, so every version in the history has a score; the highest-score version still counts the primary only', () => {

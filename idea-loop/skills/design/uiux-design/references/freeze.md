@@ -9,7 +9,7 @@ docs/design/tmp/<spec-slug>/
 ├── intent.md                   意图文件（随画布提交；参考点的截图在 canvas/assets/refs/）
 ├── page/                       给人看的那一页的目录（冻结时清）
 ├── canvas/
-│   ├── v<N>.html                  静态画布的各个版本（见 [refine-canvas.md](refine-canvas.md)）
+│   ├── v<N>.html                  静态画布的各个版本（见 [canvas.md](canvas.md)）
 │   ├── motion-v<N>.html           动效画布的各个版本（开了动效才有）
 │   ├── <spec-slug>-design.md      冻结记录
 │   ├── assets/                    矩阵每格截图（按格名，完整矩阵只在这里）、定格帧或 GIF、素材段的生成素材、画布引用的素材、assets/refs/ 里意图文件还引用着的参考图

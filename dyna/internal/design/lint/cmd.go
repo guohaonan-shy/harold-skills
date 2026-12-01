@@ -18,8 +18,8 @@ import (
 
 const usage = "用法：dyna design lint <file.html>... [--json]（hook 里用 dyna design lint --hook，事件从标准输入读）"
 
-// Canvases live in docs/design/tmp/<spec-slug>/canvas/ (uiux-refine's home; they stay there until the requirement
-// is archived). The two scratch dirs stay recognized for protocols run outside refine and for older projects. Only
+// Canvases live in docs/design/tmp/<spec-slug>/canvas/ (uiux-design's home; they stay there until the requirement
+// is archived). The two scratch dirs stay recognized for protocols run outside the design session and for older projects. Only
 // HTML directly inside canvas/ counts: canvas/assets/ holds captures, not canvases. The path is judged by its tail alone: it need not be inside the repository the session is in, so a
 // canvas in a project's directory in home (`<home>/projects/<name>/docs/design/tmp/<spec-slug>/canvas/…`) counts the
 // same.

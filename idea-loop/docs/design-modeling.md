@@ -3,7 +3,7 @@
 > **已被取代，保留作历史。** 见 ADR-0013（`docs/adr/0013-design-md-write-entry.md`）；`design-modeling` 现为独立 skill（`skills/design/design-modeling/`）。下文是早期设计稿，不再生效。
 
 > 状态：草稿，待 Harold 审。来源：issue #22 第 2 项「DESIGN.md 的迭代方式不固定」；PR #19 分支上 Distill-back 分两个去处的提案（未合）；与工作流优化会话的分工交接。
-> 本稿只管 `design-modeling` 这一个 skill 与它直接拥有的文件。`uiux-refine` 怎么调用它、什么时候调用，归工作流优化那边。
+> 本稿只管 `design-modeling` 这一个 skill 与它直接拥有的文件。`uiux-design` 怎么调用它、什么时候调用，归工作流优化那边。
 
 ## 1 用途
 
@@ -26,7 +26,7 @@
 
 ## 2 调用方式
 
-- **模型可调用**（不加 `disable-model-invocation`）。原因：`uiux-refine` 阶段一把语言选定之后，要在同一个会话里交棒给它新建 `DESIGN.md`——选定的 tile、实测的对比度都在上下文里，换会话就丢了。这跟 `grill` 收工时用 Skill 工具调 `to-spec` 是同一种接法。
+- **模型可调用**（不加 `disable-model-invocation`）。原因：`uiux-design` 阶段一把语言选定之后，要在同一个会话里交棒给它新建 `DESIGN.md`——选定的 tile、实测的对比度都在上下文里，换会话就丢了。这跟 `grill` 收工时用 Skill 工具调 `to-spec` 是同一种接法。
 - **代价**：每一次写入都在 skill 内部停下等人确认措辞。模型可以起草，不能自己落笔。
 - **人直接调用**：蒸馏、对账两种模式通常由人发起（「把这几页的候选蒸馏一下」「对一下 DESIGN.md」）。
 
@@ -45,9 +45,9 @@
 两种来源，先判是哪一种并说出来：
 
 - **有线上 UI（推断）**：从代码和真 DOM 的 computed style 量，不凭印象。量出来的值分三桶：**一致的**（候选底线）、**不一致的**（待人裁决的开放问题）、**偶然的**（没人选过的默认值，不入法）。三桶分开报告——把一个不一致的值写成底线，等于把一次意外冻结成法。
-- **没有 UI（建立）**：只接 `uiux-refine` 阶段一已经选定的语言意图（色彩角色、字体与字阶、形状、register、实测对比度）。本 skill 不做发散、不出变种。
+- **没有 UI（建立）**：只接 `uiux-design` 阶段一已经选定的语言意图（色彩角色、字体与字阶、形状、register、实测对比度）。本 skill 不做发散、不出变种。
 
-**单独被调用、项目既没有 UI 也没有走过意图 grill** → 拒绝，指回 `uiux-refine` 阶段一的语言意图（待定，见 §11）。
+**单独被调用、项目既没有 UI 也没有走过意图 grill** → 拒绝，指回 `uiux-design` 阶段一的语言意图（待定，见 §11）。
 
 产出：按 §5 写成的 `DESIGN.md`，`## Case Law` 从空开始。写完由 hook 跑官方 lint（§7）。
 
@@ -121,7 +121,7 @@
 
 ### 5.3 已知不一致，迁移时一起处理
 
-- **eval fixture 不过官方 lint**：`idea-loop/evals/case/project/DESIGN.md` 的 frontmatter 把 `colors` 写成了字符串，`lint` 报 error（每个字符被当成一个颜色）。要改成合法的 token map。fixture 会被 `uiux-refine` 的 eval 读，改它要通知工作流会话重跑。
+- **eval fixture 不过官方 lint**：`idea-loop/evals/case/project/DESIGN.md` 的 frontmatter 把 `colors` 写成了字符串，`lint` 报 error（每个字符被当成一个颜色）。要改成合法的 token map。fixture 会被 `uiux-design` 的 eval 读，改它要通知工作流会话重跑。
 - **已有项目的 DESIGN.md 格式上是过的**：没有 error，只有 warning（有没被引用的 token，有一处按钮白字压在彩底上对比度不够）。它的问题在内容，不在格式——正好是对账模式的第一个案子。
 
 ## 6 「设计法候选」：与冻结记录的接口
@@ -199,7 +199,7 @@ allowed-tools 收窄到：`Read`、`Edit`、`Write`、`Bash(npx -y @google/desig
 | `hooks/hooks.json`、`scripts/design-md-hook.mjs` + 测试 | §7.1（已写） |
 | `README.md`、`.claude-plugin/plugin.json`、仓库 `CLAUDE.md` | 加 design-modeling，skill 数 9 → 10 |
 
-**交给工作流优化会话**：`uiux-refine` 签字时写候选（§6）、动效先例库改写候选。
+**交给工作流优化会话**：`uiux-design` 签字时写候选（§6）、动效先例库改写候选。
 
 **plugin references 去项目化（2026-10-06 定为同一批做）**：`references/` 与 `skills/` 里的项目示例全部换成虚构产品（Fieldnote、徒步 app 的路线卡片），`scripts/no-project-leak.test.mjs` grep 已知项目名当绊线；2026-10-31 起 `agents/`、`docs/`、README、插件 `AGENTS.md` 也扫；`evals/`（回放用例取自真实会话）与 `scripts/` 下测试的夹具不扫。
 
@@ -219,5 +219,5 @@ allowed-tools 收窄到：`Read`、`Edit`、`Write`、`Bash(npx -y @google/desig
 ## 11 已定（2026-10-06，Harold）
 
 1. **§6 候选格式与 §3.3「两页以上被用过就并进正文」**：照本稿。格式已同步给工作流优化会话。
-2. **单独调用、项目既没有 UI 也没走过意图 grill**：拒绝，指回 `uiux-refine` 阶段一的语言意图。
+2. **单独调用、项目既没有 UI 也没走过意图 grill**：拒绝，指回 `uiux-design` 阶段一的语言意图。
 3. **锚点**：可选。DESIGN.md 的 Overview 有锚点就指过去（意图 grill 选定的 brand board，或已有项目的几张线上标杆截图），本 skill 不负责产出它。

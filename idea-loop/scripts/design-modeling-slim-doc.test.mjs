@@ -4,7 +4,7 @@
  *
  * The body was 5485 characters when 「一次写入怎么走」 moved out (the length line is `dyna spec skill-lint`'s).
  * Runs that only write a design-law candidate or judge admission do not walk 「一次写入怎么走」, so it moved whole into
- * references/write.md; the title stayed because design-steward, dreaming and uiux-refine cite it by name. This test
+ * references/write.md; the title stayed because design-steward, dreaming and uiux-design cite it by name. This test
  * catches the title or the pointer disappearing, the steps being written twice, and the
  * reference losing a step. It cannot tell whether an agent reads the reference when it should.
  */

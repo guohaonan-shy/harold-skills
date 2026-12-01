@@ -331,7 +331,7 @@ func TestCommitOfAProjectFileOutsideDocsDoesNotCheckDocs(t *testing.T) {
 
 // ---- the scope of the guards: the files docs/ will hold once this commit is made ----
 
-// writeCanvasProcessFiles leaves the same-named process files that uiux-refine writes: untracked.
+// writeCanvasProcessFiles leaves the same-named process files that uiux-design writes: untracked.
 func writeCanvasProcessFiles(t *testing.T, w world) {
 	t.Helper()
 	tmp := docsRel + "/design/tmp"

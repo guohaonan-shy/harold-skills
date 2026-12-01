@@ -15,7 +15,7 @@ import (
 
 const usage = "用法：dyna design critic round <critic.json> --context <context.json> [--json]   # context: { states, thoughts }"
 
-// Command is `design critic round <critic.json> --context <context.json>`: the refine session calls it each round with
+// Command is `design critic round <critic.json> --context <context.json>`: the design session calls it each round with
 // the critic's JSON file and the context file { states, thoughts }. Exit 0 = a well-formed round (the score and the
 // direction findings are printed), 2 = a malformed round (throw it away and run the critic again), 1 = no file, no
 // context, a file that cannot be read, or a context that is not { states, thoughts }.

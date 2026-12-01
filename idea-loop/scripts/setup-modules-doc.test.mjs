@@ -2,7 +2,7 @@
  * Tripwire — setup's 「模块」 asks design → SEO → evaluation (spec setup-modules, #420).
  *
  * - The 「模块」 section lists three parts in this order: design, SEO, evaluation, each named with the skill that decides
- *   whether it is asked (`idea-loop:uiux-refine`, `idea-loop:seo-scan`, `ai-eval:eval-setup`) and a steps link that opens.
+ *   whether it is asked (`idea-loop:uiux-design`, `idea-loop:seo-scan`, `ai-eval:eval-setup`) and a steps link that opens.
  * - Design's two pieces left the core: no Mobbin row in the preflight table, no "做不做 UI 设计" in the questions, no LFS
  *   line in 「写」; they live in `references/design.md`.
  * - The evaluation steps say `EVAL.md` is at the code repository root and setup does not commit it.
@@ -29,7 +29,7 @@ test('「模块」 lists design, SEO, evaluation in that order, each with its sk
   const m = section(SETUP, '模块');
   assert.ok(m, 'setup has a 「模块」 section');
   const parts = [
-    ['**设计**', 'idea-loop:uiux-refine', 'references/design.md'],
+    ['**设计**', 'idea-loop:uiux-design', 'references/design.md'],
     ['**SEO**', 'idea-loop:seo-scan', 'references/seo/steps.md'],
     ['**评测**', 'ai-eval:eval-setup', 'references/eval.md'],
   ];

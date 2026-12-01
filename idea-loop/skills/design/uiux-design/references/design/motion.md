@@ -206,7 +206,7 @@ the sibling shipped components whose interactions you must match or extend.
    `gsap`, sibling components) + the recipe library; adapt everything into the project's tokens.
 3. **Build on the static HTML**: copy the signed-off static version to
    `docs/design/tmp/<spec-slug>/canvas/motion-v1.html` and version up from there
-   ([refine-canvas.md](../refine-canvas.md); the lint hook watches it too). React-heavy preview →
+   ([canvas.md](../canvas.md); the lint hook watches it too). React-heavy preview →
    inline `react@18.3.1` + `react-dom@18.3.1` + `@babel/standalone` + framer (`window.Motion`); else
    plain HTML + CSS + small JS on the tokens. Motion is a layer on top: a layout problem found here is
    written down and sent back to the static loop, never quietly re-skinned.

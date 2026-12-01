@@ -85,17 +85,17 @@ test('issue-session：triage 会话碰 UI 的 spec 定稿后 set in-design 收�
   assert.ok(step, 'triage 会话有第 2 步「设计」');
   assert.match(step, /issues set <docs> in-design \$ARGUMENTS --comment=/);
   assert.match(step, /收尾/);
-  assert.doesNotMatch(step, /uiux-imagine|uiux-refine|design-handoff/, 'triage 会话不再带人做设计');
+  assert.doesNotMatch(step, /uiux-imagine|uiux-design|design-handoff/, 'triage 会话不再带人做设计');
   assert.ok(!existsSync(join(root, 'skills/engineering/issue-session/references/design-handoff.md')), 'design-handoff.md 已删');
 });
 
-test('issue-session：设计会话一节——调 uiux-refine，冻结提交到 home 后 set todo、收尾；推翻 spec 的一句 set triage 带评论', () => {
+test('issue-session：设计会话一节——调 uiux-design，冻结提交到 home 后 set todo、收尾；推翻 spec 的一句 set triage 带评论', () => {
   const md = skill('issue-session');
   const at = md.indexOf('## 设计会话');
   assert.ok(at >= 0, '有「## 设计会话」一节');
   const rest = md.slice(at + 1);
   const section = md.slice(at, at + 1 + (rest.indexOf('\n## ') < 0 ? rest.length : rest.indexOf('\n## ')));
-  assert.match(section, /用 Skill 工具调 `idea-loop:uiux-refine`/);
+  assert.match(section, /用 Skill 工具调 `idea-loop:uiux-design`/);
   assert.match(section, /提交到 home/);
   assert.match(section, /issues set <docs> todo \$ARGUMENTS --comment=/);
   assert.match(section, /issues set <docs> triage \$ARGUMENTS --comment=/);

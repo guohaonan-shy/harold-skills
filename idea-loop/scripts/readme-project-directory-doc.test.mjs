@@ -11,9 +11,9 @@ import { fileURLToPath } from 'node:url';
 const readme = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'README.md'), 'utf8');
 const row = (cmd) => readme.split('\n').find((l) => l.startsWith(`| \`${cmd}\``)) ?? '';
 
-test('README: uiux-refine keeps its files under the project directory, not the worktree root', () => {
-  const refine = row('idea-loop:uiux-refine');
-  assert.ok(refine, 'a uiux-refine row');
+test('README: uiux-design keeps its files under the project directory, not the worktree root', () => {
+  const refine = row('idea-loop:uiux-design');
+  assert.ok(refine, 'a uiux-design row');
   assert.match(refine, /under the project directory in home/);
   assert.match(refine, /<project directory>\/docs\/design\/tmp\/<spec-slug>\//);
   assert.doesNotMatch(refine, /worktree root|git rev-parse --show-toplevel/);

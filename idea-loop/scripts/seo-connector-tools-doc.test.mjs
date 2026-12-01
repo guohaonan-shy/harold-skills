@@ -127,8 +127,8 @@ test('the SEO module step 1 has no 被顶替 check, its reference is gone, and n
   assert.match(s1, /记「未做：OpenSEO 没连上」/);
 });
 
-test('uiux-refine: Mobbin tools by short name', () => {
-  const backend = read('skills', 'design', 'uiux-refine', 'references', 'reference-lookup.md');
+test('uiux-design: Mobbin tools by short name', () => {
+  const backend = read('skills', 'design', 'uiux-design', 'references', 'reference-lookup.md');
   assert.doesNotMatch(backend, /mcp__plugin_/);
   for (const t of ['search_screens', 'search_flows', 'search_sections']) assert.ok(backend.includes(`\`${t}\``), t);
 });

@@ -139,7 +139,7 @@ test('an SEO PR is judged against 内容路径 only: docs/ and SEO.md live in th
 
 test('the design process files are in the project directory, and the design scripts get the project directory as their root', () => {
   const kept = {
-    'uiux-refine': /`intent\.md`、`canvas\/` 都在 `<项目目录>\/docs\/design\/tmp\/<spec-slug>\/`/,
+    'uiux-design': /`intent\.md`、`canvas\/` 都在 `<项目目录>\/docs\/design\/tmp\/<spec-slug>\/`/,
   };
   for (const [skill, files] of Object.entries(kept)) {
     const text = read(`skills/design/${skill}/SKILL.md`);

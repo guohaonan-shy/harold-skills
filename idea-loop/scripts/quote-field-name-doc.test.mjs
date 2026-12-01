@@ -31,8 +31,8 @@ test('no agent or skill file calls the human\'s words 原文', () => {
 test('the intent-grill flow names the human\'s words 原话, not 人的话', () => {
   for (const p of [
     'agents/uiux-imaginer.md',
-    'skills/design/uiux-refine/references/intent-file.md',
-    'skills/design/uiux-refine/references/phase-one.md',
+    'skills/design/uiux-design/references/intent-file.md',
+    'skills/design/uiux-design/references/phase-one.md',
   ]) {
     const text = read(p);
     assert.doesNotMatch(text, /人的话|附的话（逐字）/, p);
@@ -43,9 +43,9 @@ test('the intent-grill flow names the human\'s words 原话, not 人的话', () 
 test('the field names that hold the human\'s words say 原话', () => {
   assert.match(read('agents/uiux-imaginer.md'), /人的原话（逐字）/);
   assert.match(read('skills/design/design-change-sync/SKILL.md'), /\| 日期 \| 画布版本 \| 改了哪几格 \| 人的原话 \| 评委分 \|/);
-  assert.match(read('skills/design/uiux-refine/references/phase-two.md'), /`<编号> \\\| <人的原话>`/);
-  assert.match(read('skills/design/uiux-refine/references/phase-two.md'), /"quote": "<人的原话>"/);
-  assert.match(read('skills/design/uiux-refine/references/intent-file.md'), /人的原话：/);
+  assert.match(read('skills/design/uiux-design/references/phase-two.md'), /`<编号> \\\| <人的原话>`/);
+  assert.match(read('skills/design/uiux-design/references/phase-two.md'), /"quote": "<人的原话>"/);
+  assert.match(read('skills/design/uiux-design/references/intent-file.md'), /人的原话：/);
   assert.match(read('skills/design/design-archive/references/review-archive.md'), /「你的批示」，原话/);
   assert.match(read('skills/design/design-archive/references/review-walkthrough.md'), /「冻结后的变更」里人的原话/);
 });

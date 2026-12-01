@@ -1,6 +1,6 @@
 # Static protocol — design a surface's static UI in the browser
 
-Not an entry: `idea-loop:uiux-refine` reads this when it reaches the static visual stage. Motion and
+Not an entry: `idea-loop:uiux-design` reads this when it reaches the static visual stage. Motion and
 native interaction come after sign-off in [motion.md](motion.md); turning a signed-off canvas into
 code is `idea-loop:implement`'s job.
 
@@ -12,6 +12,12 @@ tool call, run `dyna runtime show 浏览器`.
 **The gates do not trust the generator.** Every route closes through deterministic lint, isolated
 critique with persisted evidence, real-DOM checks, a context-appropriate matrix, and human sign-off.
 A direction/slop finding returns to concept or composition; a craft finding is fixed in the preview.
+
+## Which `design/` file when
+
+The designer reads `design-law.md` first (Setup, below), then this file. The rest on demand: `critique.md` for
+the review checklist, `motion.md` for motion, `accessibility-baseline.md` and `laws-of-ux.md` only when the
+matching problem comes up.
 
 ## Setup
 
@@ -102,7 +108,7 @@ evolution.
 1. **Read the code first** — components, `ui/` primitives, exact tokens/classes, data shape. Build
    from the code's real styles; never guess hex from a screenshot.
 2. **Build the replica** in the canvas (the latest `docs/design/tmp/<spec-slug>/canvas/v<N>.html`,
-   see [refine-canvas.md](../refine-canvas.md)) with the captured PNG as the visual target.
+   see [canvas.md](../canvas.md)) with the captured PNG as the visual target.
 3. **Capture the replica** at the same viewport + region.
 4. **Diff** side by side — spacing, color, type, weight, radius, layout. Lead with the visual read;
    for a falsifiable signal run a pixel diff and track mismatch %:

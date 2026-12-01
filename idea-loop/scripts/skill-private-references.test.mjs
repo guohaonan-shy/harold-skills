@@ -95,9 +95,9 @@ function skillTexts() {
 }
 
 test('foreignReferenceReads: names a skill reading another skill\'s references', () => {
-  const text = '做法见 `idea-loop:uiux-refine` 的 `references/freeze.md` 的「冻结之后的设计变更」。';
-  assert.deepEqual(foreignReferenceReads(text, 'implement').map(([slug]) => slug), ['uiux-refine']);
-  assert.deepEqual(foreignReferenceReads(text, 'uiux-refine'), []);
+  const text = '做法见 `idea-loop:uiux-design` 的 `references/freeze.md` 的「冻结之后的设计变更」。';
+  assert.deepEqual(foreignReferenceReads(text, 'implement').map(([slug]) => slug), ['uiux-design']);
+  assert.deepEqual(foreignReferenceReads(text, 'uiux-design'), []);
 });
 
 test('foreignReferenceReads: a skill name in one sentence and references/ in the next is not a read', () => {
@@ -106,8 +106,8 @@ test('foreignReferenceReads: a skill name in one sentence and references/ in the
 });
 
 test('foreignReferenceReads: a path into another skill\'s references', () => {
-  const text = '${CLAUDE_PLUGIN_ROOT}/skills/design/uiux-refine/references/freeze.md';
-  assert.deepEqual(foreignReferenceReads(text, 'implement').map(([slug]) => slug), ['uiux-refine']);
+  const text = '${CLAUDE_PLUGIN_ROOT}/skills/design/uiux-design/references/freeze.md';
+  assert.deepEqual(foreignReferenceReads(text, 'implement').map(([slug]) => slug), ['uiux-design']);
 });
 
 /**

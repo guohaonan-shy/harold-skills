@@ -78,6 +78,6 @@ func doc(o opts) string {
 	return b.String()
 }
 
-const uiBlock = "> 待补图：`uiux-refine` 冻结时按冻结画布补交互图，替换本节文字\n\n- 点重试 → 只重跑这一题"
+const uiBlock = "> 待补图：`uiux-design` 冻结时按冻结画布补交互图，替换本节文字\n\n- 点重试 → 只重跑这一题"
 
 func replaceOnce(s, old, repl string) string { return strings.Replace(s, old, repl, 1) }
