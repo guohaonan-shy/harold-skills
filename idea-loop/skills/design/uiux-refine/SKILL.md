@@ -35,7 +35,7 @@ description: 设计一份碰 UI 的 spec，从意图一路做到人签字冻结�
 3. **发页**：用 `dyna design report --questions` 生成那一页并重发。对话里放链接和这一轮要人定的事。
 4. **人回**：说喜欢哪些点、排除哪些、回答问题。人的原话逐字交给 imaginer 更新意图文件：人明确排除的、连续一轮没再提的参考删掉，排除的意图记进「已排除」。
 
-**明暗默认锁站点那一档**：找参考、出原型时，明暗和整体色调默认跟站点现有一档；要出相反的，先放进「这一轮要人定的」问人。项目没有 `DESIGN.md` 时，语言（配色、字体、形状、调性）列为第一批意图，imaginer 交 `DESIGN.md` 草稿，人确认后你照 `idea-loop:design-modeling` 的「新建」写。「主端视口」没写的，也列进第一批问人（[`references/phase-one.md`](references/phase-one.md)）。
+**明暗默认锁站点那一档**：规则见 [`references/intent-file.md`](references/intent-file.md) 的「明暗和整体色调」；人要相反的，你把它摆进「这一轮要人定的」。项目没有 `DESIGN.md` 时，语言（配色、字体、形状、调性）列为第一批意图，imaginer 交 `DESIGN.md` 草稿，人确认后你照 `idea-loop:design-modeling` 的「新建」写。「主端视口」没写的，也列进第一批问人（[`references/phase-one.md`](references/phase-one.md)）。
 
 完成条件：人说 grill 结束，且 `dyna design intent check "<项目目录>/docs/design/tmp/<spec-slug>/intent.md"` 合格。人没说结束就再来一轮，不替人宣布意图定了。
 

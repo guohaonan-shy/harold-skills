@@ -68,7 +68,8 @@ test('阶段一: every round waits for the human, who ends the grill; the light/
   for (const step of ['imaginer', 'designer', '发页', '人回']) assert.match(text, new RegExp(`\\*\\*${step}\\*\\*`), `no step 「${step}」`);
   assert.match(text, /同一版里上下并排 2–3 个变种，不加切换条/);
   assert.match(text, /明暗默认锁站点那一档/);
-  assert.match(text, /要出相反的，先放进「这一轮要人定的」问人/);
+  assert.match(text, /intent-file\.md[^\n]*「明暗和整体色调」/, 'the light/dark rule is a pointer to its one home');
+  assert.doesNotMatch(text, /默认跟站点现有一档/, 'the rule is written in intent-file.md only');
   assert.match(text, /语言[^。]*第一批意图/);
   assert.match(text, /人说 grill 结束/);
   assert.match(text, /不替人宣布意图定了/);
@@ -169,7 +170,8 @@ test('the imaginer is the intent grill role: references from the design library,
   assert.match(frontOf(imaginer), /^description: .*把设计意图问清楚/m);
   const text = bodyOf(imaginer);
   assert.match(text, /每条意图都追溯到人说过的话/);
-  assert.match(text, /明暗和整体色调默认跟站点现有一档/);
+  assert.match(text, /intent-file\.md[^\n]*「明暗和整体色调」/, 'points at the one home of the light/dark rule');
+  assert.doesNotMatch(text, /默认跟站点现有一档/, 'the rule is written in intent-file.md only');
   assert.match(text, /\*\*查参考、提问\*\*/);
   assert.match(text, /\*\*更新意图\*\*/);
   assert.match(text, /人排除的删掉并把排除的意图记进「已排除」，连续一轮没再被人提起的参考点删掉/);
@@ -186,7 +188,6 @@ test('the design-library lookup lives in one reference, shaped so another librar
   assert.match(text, /真实产品的同类产物/);
   assert.match(text, /## 库：Mobbin/);
   for (const tool of ['search_screens', 'search_flows', 'search_sections']) assert.ok(text.includes(tool), tool);
-  assert.match(text, /curl -fsSL/);
   assert.match(text, /Mobbin 没连上/);
   assert.match(text, /## 接新库/);
   const elsewhere = [...markdownUnder(join(pluginRoot, 'agents')), ...markdownUnder(join(pluginRoot, 'skills'))]
@@ -194,6 +195,29 @@ test('the design-library lookup lives in one reference, shaped so another librar
     .filter((f) => /search_screens/.test(readFileSync(f, 'utf8')))
     .map((f) => relative(pluginRoot, f));
   assert.deepEqual(elsewhere.filter((f) => f.includes('uiux-refine') || f.includes('uiux-imaginer')), []);
+});
+
+test('light/dark: the rule is written once, in the intent file, with where each role puts the question', () => {
+  const text = sectionOf(ref('intent-file.md'), '明暗和整体色调');
+  assert.match(text, /默认跟站点现有一档/);
+  assert.match(text, /想出相反的，先作为一道问题交给人/);
+  for (const place of ['questions.json', '要人判的取舍', '这一轮要人定的']) assert.ok(text.includes(place), place);
+  const copies = [...markdownUnder(join(pluginRoot, 'agents')), ...markdownUnder(join(pluginRoot, 'skills'))]
+    .filter((f) => !f.endsWith('intent-file.md') && /默认跟站点现有一档/.test(readFileSync(f, 'utf8')))
+    .map((f) => relative(pluginRoot, f));
+  assert.deepEqual(copies, [], 'the light/dark rule is copied somewhere other than intent-file.md');
+});
+
+test('references for products the library does not hold: what to get and when it is done, no fetch command; the imaginer is not tied to one either', () => {
+  const lookup = ref('reference-lookup.md');
+  const at = lookup.indexOf('库不收的产物');
+  assert.ok(at >= 0);
+  const bullet = lookup.slice(at, lookup.indexOf('\n\n', at));
+  assert.doesNotMatch(bullet, /curl|-fsSL|WebSearch/, `a command is written into the rule: ${bullet}`);
+  assert.match(bullet, /真实产品的同类产物/);
+  assert.match(bullet, /canvas\/assets\/refs\//);
+  assert.match(bullet, /看过[^。]*确认|确认[^。]*看过/);
+  assert.doesNotMatch(imaginer, /`curl`/, 'the imaginer boundary names a command');
 });
 
 test('the designer: the intent file is the only truth, every change answers an intent entry or a judge opinion, stuck instead of picking', () => {
@@ -208,7 +232,8 @@ test('the designer: the intent file is the only truth, every change answers an i
   assert.match(text, /## 交付前自检/);
   assert.match(text, /哪里可以没有/);
   assert.match(text, /AI tells/);
-  assert.match(text, /明暗和整体色调默认跟站点现有一档/);
+  assert.match(text, /intent-file\.md[^\n]*「明暗和整体色调」/, 'points at the one home of the light/dark rule');
+  assert.doesNotMatch(text, /默认跟站点现有一档/, 'the rule is written in intent-file.md only');
   assert.match(text, /同一版里上下并排出 2–3 个变种[^\n]*不加切换条/);
   assert.doesNotMatch(text, /\*\*清 AI tells\*\*|\*\*减法\*\*/);
   assert.doesNotMatch(frontOf(designer), /清 AI tells|减法/);

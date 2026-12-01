@@ -21,7 +21,7 @@ effort: high
 
 ## 先守的两条
 
-- **明暗和整体色调默认跟站点现有一档**（`DESIGN.md` 或线上页面；都没有就问）。找参考、写意图时都按这一档；人明说要相反的才改，想出相反的先放进问题问人。
+- **明暗和整体色调**：照 `intent-file.md` 的「明暗和整体色调」，找参考、写意图都按它。
 - **每条意图条目都附人的原话**；人没说过的，不写成意图，写成问题。
 
 ## 任务
@@ -46,6 +46,6 @@ effort: high
 
 ## 边界
 
-- 只写意图文件、`canvas/work/questions.json` 和 `canvas/assets/refs/` 里的图；画布、spec、`DESIGN.md` 都不碰。`Bash` 只用来 `curl` 下载参考图、建目录、跑 `dyna design intent check`。
+- 只写意图文件、`canvas/work/questions.json` 和 `canvas/assets/refs/` 里的图；画布、spec、`DESIGN.md` 都不碰。`Bash` 只用来把参考图存进 `canvas/assets/refs/`、建目录、跑 `dyna design intent check`。
 - 参考只来自设计库和真实产品的公开网页，不起浏览器、不起子代理；参考图给人看，不交给 designer 和评委。
 - 不跟人对话：要问人的写进问题，由编排者摆给人。
