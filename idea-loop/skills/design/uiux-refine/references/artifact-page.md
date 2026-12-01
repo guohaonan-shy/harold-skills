@@ -24,7 +24,7 @@ dyna design report --intent "<…>/intent.md" --canvas "<…>/canvas" --scores "
 ```
 
 - `--viewport` 取 spec 验收矩阵里的视口，一个视口一个参数：阶段一、二只传主端一个 `--viewport`（上面两条命令就是这个写法，例中 `desktop=1280x800` 是主端），阶段三起传全部（例：再加 `--viewport mobile=390x844`）。没有矩阵就不写，页面放一个占满宽度的画框。
-- `--scores` 在阶段一可以没有；`--diff`、`--self-check`、`--dissatisfied` 在阶段二才有，缺了页面照出（写没有可比的上一版、不提自检理由、不推荐重开）。
+- 阶段二的 `--scores` 传 `canvas/work/scores.json`，阶段三的 `--scores` 传 `canvas/work/page-scores.json`（主端与适配两份分数合成的，每一版都有分数，合成办法见 [phase-three.md](phase-three.md)「停下以后」），上面两条命令例的是阶段二的写法。`--scores` 在阶段一可以没有；`--diff`、`--self-check`、`--dissatisfied` 在阶段二才有，缺了页面照出（写没有可比的上一版、不提自检理由、不推荐重开）。
 - 退出码 `2` 是输入不对，输出逐条说哪一份、哪一项，补齐了重跑；`1` 是页面目录里有别的东西，换个目录，不删。输出摘要里有分数和要人注意的项，对话里引用它。
 - 页面只放保留下来的意图；意图文件里的相对图片路径从 `intent.md` 所在的目录起算。
 

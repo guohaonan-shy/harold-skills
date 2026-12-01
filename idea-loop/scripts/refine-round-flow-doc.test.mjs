@@ -286,6 +286,18 @@ test('阶段三 runs the pre-sign-off checks on the other viewports before the p
   assert.match(designer, /适配后[^\n]*主端那几格已过[^\n]*不重跑/);
 });
 
+test('阶段三 sends the page a merged score file, so every version in the history has a score; the highest-score version still counts the primary only', () => {
+  const three = ref('phase-three.md');
+  const page = ref('artifact-page.md');
+  // the page command reads one --scores file; the adapt versions are not in scores.json, so phase three builds a merged one
+  assert.match(three, /page-scores\.json/);
+  assert.match(three, /page-scores\.json[^\n]*scores\.json[^\n]*adapt-scores\.json|scores\.json[^\n]*adapt-scores\.json[^\n]*page-scores\.json/);
+  assert.match(three, /每一版都有分数/);
+  assert.match(three, /最高分那一版[^\n]*只按 `scores\.json`/);
+  assert.match(page, /阶段三[^\n]*--scores[^\n]*page-scores\.json/);
+  assert.match(page, /阶段二[^\n]*--scores[^\n]*scores\.json/);
+});
+
 test('the judge scores a phase-three viewport by "consistent with the primary, usable on this size"; the scale is unchanged', () => {
   assert.match(judge, /跟主端一致、在本端可用/);
   assert.match(judge, /1–10/);
