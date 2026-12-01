@@ -28,7 +28,7 @@
 
 **发页前先补签字前检查**：给 designer 任务「签字前检查」，写明「适配后」（做法见上面「designer 做什么」），只看其余视口的各状态，检查项同签字前（lint P0、critique、对比度与 a11y、DESIGN.md drift、矩阵格）；主端那几格已在阶段二过，不重跑。要动主端才改得过的，designer 交「卡住」，你立刻停下摆给人。改动写进「改了什么」，不重评。
 
-检查全过后先合成页面用的分数文件：`jq -s add canvas/work/scores.json canvas/work/adapt-scores.json > canvas/work/page-scores.json`（主端各版取主端分数，适配各版取适配分数，版号不重叠；页面「版本与分数」那一行每一版都有分数，人照它说「从 v<k> 重来」）。`page-scores.json` 每次发页前重合成，只给页面读；「最高分那一版」仍只按 `scores.json` 算。
+检查全过后先合成页面用的分数文件：把 `canvas/work/scores.json` 与 `canvas/work/adapt-scores.json` 合成一份 `canvas/work/page-scores.json`（主端各版取主端分数，适配各版取适配分数，版号不重叠；页面「版本与分数」那一行每一版都有分数，人照它说「从 v<k> 重来」）。`page-scores.json` 每次发页前重合成，只给页面读；「最高分那一版」仍只按 `scores.json` 算。
 
 再发页：`dyna design report --judge`，`--scores` 传 `page-scores.json`，`--viewport` 传全部视口（见 [artifact-page.md](artifact-page.md)），`--judge` 取这一轮分数最低的那个视口的 `critic.json`。对话里放链接、各视口分数、哪条停的。页面排出全部视口的画框，人看完。人可以：
 

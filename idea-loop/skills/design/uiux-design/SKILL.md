@@ -13,7 +13,7 @@ description: 设计一份碰 UI 的 spec，从意图一路做到人签字冻结�
 
 - spec 里没有等人定的（开头的「需要 grill」、「实现决策」里的「待定」），「实现决策」里还没有冻结摘要。
 - **暂缓的设计**：`<项目目录>/docs/design/pending/` 里有同一块界面的设计：照 `idea-loop:wiki-conventions` 的「目录」里 `design/pending/` 那一行。人要接着做的，按中断与恢复接上。
-- **现在在哪一段**：看 `canvas/` 和 `canvas/work/`。没有 `intent.md`，或有版本但 `scores.json` 没有分数：阶段一；`scores.json` 里最新一版有分数：阶段二；`run.txt` 有 `adapt:` 一行：阶段三。`intent.md` 或 `canvas/v<N>.html` 已经在，读 [`references/resume.md`](references/resume.md)（中断与恢复），它把这一段里回到哪一步判出来。
+- **现在在哪一段**：看 `canvas/` 和 `canvas/work/`，按这个顺序查，命中即停：`run.txt` 有 `adapt:` 一行：阶段三；`scores.json` 里最新一版有分数：阶段二；没有 `intent.md`，或有版本但没有分数：阶段一。`intent.md` 或 `canvas/v<N>.html` 已经在，读 [`references/resume.md`](references/resume.md)（中断与恢复），它把这一段里回到哪一步判出来。
 
 完成条件：上面核过，说得出现在在哪一段，才进「起步」。
 

@@ -14,7 +14,7 @@
 | `critic.json`、`context.json` | 你 | 评委的 JSON；`{ "states": [画布状态清单], "thoughts": [思路编号] }` |
 | `thoughts.md` | 你 | 一条意图条目一行 `<编号> \| <人的原话>`，编号按意图文件里的顺序 `1`、`2`……；原话分了几行，后面的行直接接着写 |
 
-`canvas/work/scores.json` 每轮追加：`{ "v3": 6, "v4": 7 }`，分数取校验过的评委 JSON 的 `score`（整数 1–10）；阶段一的版本没有分数。`canvas/work/run.txt` 记这一次进阶段二从哪起，每次进阶段二（第一次、从 v<k> 重来、回过阶段一之后）写一次：`first: v<第一个新版的版号>`，重来的再加一行 `base: v<k>`。
+`canvas/work/scores.json` 每轮追加：`{ "v3": 6, "v4": 7 }`，分数取校验过的评委 JSON 的 `score`（整数 1–10）；阶段一的版本没有分数。`canvas/work/run.txt` 记这一次进阶段二从哪起，每次进阶段二（第一次、从 v<k> 重来、回过阶段一之后、从阶段三回来）重写一次，不留 `adapt:` 行（它是阶段三的标记）：`first: v<第一个新版的版号>`，重来的再加一行 `base: v<k>`。
 
 ## 一轮四步
 
@@ -49,7 +49,7 @@
 
 ## 停下以后
 
-1. 取人上次看的那版：`canvas/work/seen.txt` 里的版本号（发页时写，见 [artifact-page.md](artifact-page.md)）。写两版比对的矩阵：`mode` 为 `canvas-diff`，`before` 是那一版、`after` 是最新一版的预览地址，状态取这一版的状态清单，不写 `changeSet`；矩阵格式见 `idea-loop:ui-measure` 的「两版画布对比」。跑 `dyna ui measure <矩阵> --json`，输出存成 `canvas-diff.json`（有变化时退出码是 `2`，是正常的，读 `--json`）。
+1. 取人上次看的那版：`canvas/work/seen.txt` 里的版本号（发页时写，见 [artifact-page.md](artifact-page.md)）。写两版比对的矩阵：`mode` 为 `canvas-diff`，`before` 是那一版、`after` 是最新一版的预览地址，状态取这一版的状态清单，不写 `changeSet`；矩阵怎么写，用 Skill 工具调 `idea-loop:ui-measure`，看它的「两版画布对比」。跑 `dyna ui measure <矩阵> --json`，输出存成 `canvas-diff.json`（有变化时退出码是 `2`，是正常的，读 `--json`）。
 2. 发页：`dyna design report --judge`，参数和发出的做法在 [artifact-page.md](artifact-page.md)。评委判了 `direction` 的意见，点名的那一块人在这次设计里说过不满意的（阶段一的话、意图文件里「已排除」的原话），写 `dissatisfied.json`：`[{ "opinion": <评委意见编号>, "quote": "<人的原话>" }]`，页面就推荐回意图 grill 重开这一块；没说过的，页面推荐保留。
 3. 对话里放链接、分数、哪条停的、最高分是哪一版，每个要人注意的项带一句推荐理由。
 

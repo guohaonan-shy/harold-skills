@@ -342,3 +342,43 @@ test('the judge scores a phase-three viewport by "consistent with the primary, u
   assert.match(judge, /跟主端一致、在本端可用/);
   assert.match(judge, /1–10/);
 });
+
+// Review round 4 of spec uiux-refine-merge (S1, C1, C3, C4): the restart table picks one phase, and the places that use
+// another skill say so in the plugin's wording.
+test('restart: the phase-three marker is looked at first and the first hit stops, so an interrupted phase three (latest adapt version has only an adapt score) goes back to phase three', () => {
+  const resume = ref('resume.md');
+  const from = resume.indexOf('## 判断回到哪一步');
+  const part = resume.slice(from, resume.indexOf('\n## ', from + 3));
+  assert.match(part, /命中即停/, 'resume.md: the table must say the first hit stops');
+  assert.match(part, /适配分数/, 'resume.md: must say why the phase-three marker goes first (adapt scores are not in scores.json)');
+  const rows = part.split('\n').filter((l) => l.startsWith('|')).slice(2);
+  assert.match(rows[0], /^\| `run\.txt` 有 `adapt:` 一行 \|/, 'the first row of the table is the phase-three marker');
+  assert.match(rows[0], /阶段三/);
+  const where = body.match(/\*\*现在在哪一段\*\*[^\n]*/)[0];
+  assert.match(where, /命中即停/, 'SKILL.md: 「现在在哪一段」 must say the first hit stops');
+  assert.ok(where.includes('`adapt:`') && where.indexOf('`adapt:`') < where.indexOf('`scores.json`'), 'SKILL.md: the phase-three marker comes before scores.json');
+  // going back to phase two from phase three must not leave the marker behind, or the next restart lands in phase three again
+  assert.match(ref('phase-two.md'), /run\.txt[^\n]*不留 `adapt:`/, 'phase-two.md: entering phase two rewrites run.txt without the adapt: line');
+});
+
+test('阶段三 says what the page score file merges, not the command that merges it', () => {
+  const three = ref('phase-three.md');
+  assert.doesNotMatch(three, /jq /, 'phase-three.md: the merge command is back');
+  assert.match(three, /page-scores\.json[^\n]*版号不重叠/, 'phase-three.md: the merge rule (versions do not overlap) stays');
+});
+
+test('where the session uses another skill on the spot, it says 用 Skill 工具调 and names the section', () => {
+  const needs = [
+    ['phase-two.md', 'idea-loop:ui-measure', '「两版画布对比」'],
+    ['phase-one.md', 'idea-loop:design-modeling', '「新建」'],
+  ];
+  for (const [file, skillName, section] of needs) {
+    const text = ref(file);
+    const hits = [...text.matchAll(new RegExp(skillName.replace(/[:.-]/g, '\\$&'), 'g'))];
+    assert.ok(hits.length > 0, `${file}: no ${skillName}`);
+    for (const m of hits) {
+      assert.match(text.slice(Math.max(0, m.index - 16), m.index), /用 Skill 工具调 `$/, `${file}: ${skillName} is not introduced by 「用 Skill 工具调」`);
+      assert.ok(text.slice(m.index, m.index + 60).includes(section), `${file}: ${skillName} does not name ${section} right after it`);
+    }
+  }
+});
