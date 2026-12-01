@@ -272,6 +272,20 @@ test('阶段一、二 work on the primary end only: where it comes from, what th
   assert.match(page, /阶段三起传全部/);
 });
 
+test('阶段三 runs the pre-sign-off checks on the other viewports before the page goes out; the primary cells are not rerun', () => {
+  const text = ref('phase-three.md');
+  const after = text.slice(text.indexOf('## 停下以后'));
+  assert.ok(after.includes('签字前检查'), 'the check belongs to the stop section, before the page goes to the human');
+  assert.ok(after.indexOf('签字前检查') < after.indexOf('dyna design report'), 'the check comes before the page is sent');
+  assert.match(after, /签字前检查[^\n]*其余视口/);
+  assert.match(after, /主端那几格已在阶段二过[^\n]*不重跑/);
+  assert.match(after, /lint P0[^\n]*critique[^\n]*对比度[^\n]*DESIGN\.md drift[^\n]*矩阵格/);
+  assert.match(text, /完成条件[^\n]*其余[^\n]*签字前检查/);
+  assert.match(sectionOf(body, [...body.matchAll(/^## (.*)$/gm)].map((m) => m[1]).find((t) => t.startsWith('阶段三'))), /完成条件[^\n]*签字前检查/);
+  assert.match(designer, /签字前检查[^\n]*适配后[^\n]*其余视口/);
+  assert.match(designer, /适配后[^\n]*主端那几格已过[^\n]*不重跑/);
+});
+
 test('the judge scores a phase-three viewport by "consistent with the primary, usable on this size"; the scale is unchanged', () => {
   assert.match(judge, /跟主端一致、在本端可用/);
   assert.match(judge, /1–10/);
