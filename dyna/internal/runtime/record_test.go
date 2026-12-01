@@ -136,6 +136,18 @@ func TestMissingOrWrongArgumentsExitOneAndSayWhich(t *testing.T) {
 	}
 }
 
+func TestThePeriodInDesignIsAccepted(t *testing.T) {
+	dir := t.TempDir()
+	r := record(t, nil, "--issue", "548", "--repo", "harold-skills", "--period", "in-design", "--session", "local_d", "--dir", dir)
+	if r.code != 0 || !strings.Contains(r.stdout, `"period":"in-design"`) {
+		t.Fatal(r.all())
+	}
+	r = record(t, nil, "--issue", "548", "--repo", "harold-skills", "--period", "in-progress", "--session", "local_d", "--dir", dir)
+	if r.code != 1 || !strings.Contains(r.stderr, "todo、triage 或 in-design") {
+		t.Fatal(r.all())
+	}
+}
+
 func TestTheRecordsDirectoryDefaultsUnderHOMEAndIDEA_LOOP_DISPATCH_DIROverridesIt(t *testing.T) {
 	home, elsewhere := t.TempDir(), filepath.Join(t.TempDir(), "elsewhere")
 	args := []string{"--issue", "5", "--repo", "demo", "--period", "triage", "--session", "s"}

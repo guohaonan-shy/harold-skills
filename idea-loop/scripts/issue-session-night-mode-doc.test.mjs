@@ -84,3 +84,13 @@ test('night mode sends a writing judge\'s `premise` back to triage with its word
   assert.match(premise, /翻回 triage/, 'the loop reference sends it to triage');
   assert.match(premise, /写作评委原话/, 'with the judge\'s own words');
 });
+
+test('night mode sends a UI spec whose design is not frozen to in-design (design sessions run by day), and a spec still waiting for the human back to triage', () => {
+  const line = reference.split('\n').find((l) => /画布没冻结|设计没冻结/.test(l)) ?? '';
+  assert.ok(line, 'night-mode.md has a line about a design that is not frozen');
+  assert.match(line, /issues set <docs> in-design/);
+  assert.match(line, /设计只在白天派/);
+  assert.match(line, /交回，不算停下/);
+  assert.match(line, /triage/, 'a spec that is not final still goes back to triage');
+  assert.doesNotMatch(reference, /uiux-imagine/, 'no more /idea-loop:uiux-imagine');
+});

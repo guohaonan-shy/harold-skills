@@ -81,14 +81,14 @@ test('issue-dispatch takes no interval', () => {
 });
 
 test('issue-dispatch: a round reads dyna home dispatch for the period, and the period hands out its own kind; a gap only reconciles', () => {
-  assert.match(dispatch, /`dyna home dispatch` 给出此刻的 `dispatch`（`triage`、`todo` 或 `null`）/);
+  assert.match(dispatch, /`dyna home dispatch` 给出此刻的 `dispatch`（要派的状态列表，元素是 `triage`、`in-design`、`todo`；空档是 `null`）/);
   assert.match(dispatch, /`perRound`/);
   assert.match(dispatch, /`caps`/);
   const step = dispatch.split('\n').find((l) => /^4\.\s+\*\*按整台设备交出\*\*/.test(l));
   assert.ok(step, 'there is a step 「按整台设备交出」');
   assert.match(step, /`dispatch` 是 `null`（空档，或表里没覆盖的时间）就不派，这一轮只做第 3 步的跳过和对账/);
   const candidates = dispatch.split('\n').find((l) => /\*\*取候选\*\*/.test(l));
-  assert.match(candidates, /dyna issues candidates <docs> --state=<dispatch>/);
+  assert.match(candidates, /dyna issues candidates <docs> --state=<状态>/);
   assert.match(candidates, /去掉本项目的同号会话/, 'skip sessions that already exist before taking candidates');
 });
 

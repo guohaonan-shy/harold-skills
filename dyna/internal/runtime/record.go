@@ -84,8 +84,8 @@ func Record(o RecordOptions, env func(string) string, now func() time.Time) (str
 	if strings.TrimSpace(o.Repo) == "" {
 		return "", errors.New("--repo 要给仓库名")
 	}
-	if o.Period != "todo" && o.Period != "triage" {
-		return "", errors.New("--period 要是 todo 或 triage")
+	if o.Period != "todo" && o.Period != "triage" && o.Period != "in-design" {
+		return "", errors.New("--period 要是 todo、triage 或 in-design")
 	}
 	if strings.TrimSpace(o.Session) == "" {
 		return "", errors.New("--session 要给会话 id")

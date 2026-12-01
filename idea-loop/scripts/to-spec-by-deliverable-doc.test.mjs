@@ -93,7 +93,7 @@ test('方案 carries the four points, the other entrances of the same behaviour,
   assert.match(before, /逐个标纳入还是排除/);
   assert.match(plan, /### 前端交互/);
   assert.match(plan, /命令靠有没有这一小节判断 spec 碰不碰 UI/);
-  assert.match(plan, /待补图/, 'uiux-refine 冻结时靠「待补图」标记换成交互图');
+  assert.match(plan, /待补图/, 'uiux-design 冻结时靠「待补图」标记换成交互图');
   assert.match(plan, /不涉及的不写/);
   assert.deepEqual([...plan.matchAll(/`### ([^`]+)`/g)].map((m) => m[1]), ['前端交互'], '方案只剩「前端交互」一个子小节');
 });

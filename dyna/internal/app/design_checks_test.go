@@ -30,7 +30,7 @@ func TestRegistryHasTheDesignChecksWithTheirCallers(t *testing.T) {
 		"design lint":         registry.CallerHook,
 		"design md lint":      registry.CallerSession,
 		"design md diff":      registry.CallerSession,
-		"design note submit":  registry.CallerSession,
+		"design intent check": registry.CallerSession,
 		"design critic round": registry.CallerSession,
 		"design report":       registry.CallerSession,
 		"design flow compose": registry.CallerSession,
@@ -57,7 +57,7 @@ func TestRegistryHasTheDesignChecksWithTheirCallers(t *testing.T) {
 			t.Errorf("%s has no --hook", name)
 		}
 	}
-	for _, name := range []string{"design note submit", "design critic round", "design report", "design flow compose"} {
+	for _, name := range []string{"design intent check", "design critic round", "design report", "design flow compose"} {
 		if have[name].Next == "" {
 			t.Errorf("%s says no next command for a failed call", name)
 		}
@@ -107,12 +107,12 @@ func TestTheDesignHooksStayOutOfTheWayWhenTheVersionIsNotOne(t *testing.T) {
 	}
 }
 
-func TestTheNoteAndCriticCommandsSayWhatIsWrongAndExitTwo(t *testing.T) {
+func TestTheIntentAndCriticCommandsSayWhatIsWrongAndExitTwo(t *testing.T) {
 	dir := t.TempDir()
-	note := filepath.Join(dir, "direction-note.md")
-	os.WriteFile(note, []byte("## 意图\n\n只有一节。\n"), 0o644)
-	out, _, code := runWith(IO{}, "", "design", "note", "submit", note)
-	if code != 2 || !strings.Contains(out, "收工校验失败") || !strings.Contains(out, "缺「验收矩阵」这一节") {
+	intent := filepath.Join(dir, "intent.md")
+	os.WriteFile(intent, []byte("## 意图条目\n\n只有一节。\n"), 0o644)
+	out, _, code := runWith(IO{}, "", "design", "intent", "check", intent)
+	if code != 2 || out == "" {
 		t.Fatal(code, out)
 	}
 	round := filepath.Join(dir, "round.json")

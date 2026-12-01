@@ -15,14 +15,14 @@ import (
 
 const usage = "用法：dyna design critic round <critic.json> --context <context.json> [--json]   # context: { states, thoughts }"
 
-// Command is `design critic round <critic.json> --context <context.json>`: the refine session calls it each round with
+// Command is `design critic round <critic.json> --context <context.json>`: the design session calls it each round with
 // the critic's JSON file and the context file { states, thoughts }. Exit 0 = a well-formed round (the score and the
 // direction findings are printed), 2 = a malformed round (throw it away and run the critic again), 1 = no file, no
 // context, a file that cannot be read, or a context that is not { states, thoughts }.
 func Command() *cobra.Command {
 	c := &cobra.Command{
 		Use:           "round <critic.json> --context <context.json>",
-		Short:         "评委这一轮：校验评委交回的形状（findings、对人思路的评估、分数），点出方向性意见；不判停，停不停由人定。--context 是 { states, thoughts }",
+		Short:         "评委这一轮：校验评委交回的形状（findings、对人思路的评估、分数），点出方向性意见；不判停：阶段二由编排者照分数停，停下由人定。--context 是 { states, thoughts }",
 		Args:          cobra.ArbitraryArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,

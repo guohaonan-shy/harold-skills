@@ -1,5 +1,5 @@
 // Package jsstr holds the few string rules the old Node scripts relied on and Go spells differently: which
-// characters count as white space, what trim removes, and how long a string is. The research, dreaming and
+// characters count as white space, what trim removes, and how long a string is. The dreaming and
 // retro modules read documents the old scripts read, and their checks must give the same answers on the same
 // text, so they trim, collapse and count the way JavaScript does.
 package jsstr

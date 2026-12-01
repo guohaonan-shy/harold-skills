@@ -253,7 +253,7 @@ func ReconcilePlan(issues []Row, prs map[int][]PR) (actions []Action, problems [
 }
 
 // OldStates are the old Chinese status labels and what each becomes. 实现中 is in-review when it has a ready PR.
-var OldStates = map[string]string{"验证中": "triage", "审核中": "triage", "待设计": "triage", "设计中": "triage", "待实现": "todo", "实现中": "in-progress", "搁置": "backlog"}
+var OldStates = map[string]string{"验证中": "triage", "审核中": "triage", "待设计": "triage", "设计中": "in-design", "待实现": "todo", "实现中": "in-progress", "搁置": "backlog"}
 
 // Relabel is one old label becoming a new one.
 type Relabel struct {
@@ -564,7 +564,7 @@ func inStateSince(gh GH, n int, state string) (string, error) {
 }
 
 // DispatchStates are the states a dispatch round hands out.
-var DispatchStates = []string{"todo", "triage"}
+var DispatchStates = []string{"todo", "triage", "in-design"}
 
 // Candidate is an issue a dispatch round may hand out.
 type Candidate struct {
@@ -574,7 +574,7 @@ type Candidate struct {
 	Assignee *string `json:"assignee"`
 }
 
-// Candidates are the issues of one state (`todo` by default, or `triage`) a dispatch round may hand out, in the
+// Candidates are the issues of one state (`todo` by default, or `triage`, `in-design`) a dispatch round may hand out, in the
 // order to take them: none an open issue still blocks, and none that is another issue's sub-issue (a sub-issue
 // goes with its parent, not in a session of its own). Whose it is decides first. Those assigned to me (the login
 // gh runs as) come alone, P0 → P1 → P2 → none, the lower number first within a priority; someone else's are never
@@ -904,7 +904,7 @@ func SetKind(gh GH, n int, k string) ([]string, error) {
 }
 
 // ListStates are the states `list` takes: every one but backlog, which has no label to list by (`backlog` lists it).
-var ListStates = []string{"triage", "todo", "in-progress", "in-review"}
+var ListStates = []string{"triage", "in-design", "todo", "in-progress", "in-review"}
 
 // ListedIssue is one row of `list`.
 type ListedIssue struct {

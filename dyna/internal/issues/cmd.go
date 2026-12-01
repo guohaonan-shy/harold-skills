@@ -281,7 +281,7 @@ func Command(d Deps) *cobra.Command {
 	check.Flags().String("comment", "", "翻状态时的评论")
 	check.Flags().Bool("skip-design", false, "没装 design 插件时跳过「设计已冻结」的核对")
 
-	set := leaf("set <docs> <state> <n>...", "翻 issue 的状态：先逐个核对，再写；done / canceled 先关 issue 再去 label", sess,
+	set := leaf("set <docs> <state> <n>...", "翻 issue 的状态：先逐个核对，再写；done / canceled 先关 issue 再去 label；碰 UI 的 spec 定稿后翻 in-design，设计冻结后翻 todo", sess,
 		"dyna issues check <docs> <状态> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open("set", arg(args, 0), "")
 			if err != nil {
@@ -306,7 +306,7 @@ func Command(d Deps) *cobra.Command {
 			s.println(lines...)
 			return err
 		})
-	set.Flags().String("comment", "", "翻状态时的评论（翻 backlog 必须写清停在哪）")
+	set.Flags().String("comment", "", "翻状态时的评论（翻 backlog 必须写清停在哪；从 in-design 翻回 triage 必须写清推翻了 spec 的哪一句）")
 	set.Flags().Bool("skip-design", false, "没装 design 插件时跳过「设计已冻结」的核对")
 
 	newCmd := leaf("new <docs> <title> <body-file>", "开 issue：先核正文的五节和同标题的 open issue；打印新号。带 --sub 开父 issue：正文核父 issue 的四节，挂上这些子 issue，优先级取它们里最高的", sess,
@@ -438,7 +438,7 @@ func Command(d Deps) *cobra.Command {
 			return nil
 		})
 
-	list := leaf("list <docs> --state <triage|todo|in-progress|in-review> [--unblocked] [--top-level] [--parent <n>]", "JSON：这个状态下开着的 issue（号、标题、指派人、父 issue、挡着它的、开着的子 issue），号从小到大；可只留没被挡的、不是子 issue 的、某个 issue 的子 issue；不按指派人过滤（派活用 candidates）", sess,
+	list := leaf("list <docs> --state <triage|in-design|todo|in-progress|in-review> [--unblocked] [--top-level] [--parent <n>]", "JSON：这个状态下开着的 issue（号、标题、指派人、父 issue、挡着它的、开着的子 issue），号从小到大；可只留没被挡的、不是子 issue 的、某个 issue 的子 issue；不按指派人过滤（派活用 candidates）", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open("list", arg(args, 0), "")
 			if err != nil {
@@ -511,7 +511,7 @@ func Command(d Deps) *cobra.Command {
 			return nil
 		})
 
-	candidates := leaf("candidates <docs> [limit]", "JSON：没被挡路、也不是别的 issue 的子 issue 的 todo（或 triage）issue，按「我的优先、再按优先级、再按等得久」排好", sess,
+	candidates := leaf("candidates <docs> [limit]", "JSON：没被挡路、也不是别的 issue 的子 issue 的 todo（或 triage、in-design）issue，按「我的优先、再按优先级、再按等得久」排好", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open("candidates", arg(args, 0), "")
 			if err != nil {
@@ -531,7 +531,7 @@ func Command(d Deps) *cobra.Command {
 			s.json(rows)
 			return nil
 		})
-	candidates.Flags().String("state", "todo", "todo 或 triage")
+	candidates.Flags().String("state", "todo", "todo、triage 或 in-design")
 
 	reconcile := leaf("reconcile <docs>", "PR 全合并 → done；PR 全 ready → in-review；旧 label、两个 status label 报问题", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
@@ -550,7 +550,7 @@ func Command(d Deps) *cobra.Command {
 			return nil
 		})
 
-	queues := leaf("queues <docs>", "JSON：调度按状态数会话的三个状态（时段、每轮新开数、各状态的上限归 `dyna home dispatch`）", sess, "",
+	queues := leaf("queues <docs>", "JSON：调度按状态数会话的四个状态（时段、每轮新开数、各状态的上限归 `dyna home dispatch`）", sess, "",
 		func(cmd *cobra.Command, args []string) error {
 			s, err := d.open("queues", arg(args, 0), "")
 			if err != nil {

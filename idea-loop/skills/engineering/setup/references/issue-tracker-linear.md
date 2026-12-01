@@ -16,6 +16,7 @@ issue 是需求的入口，也是工作的队列：idea-loop 的调度给每个 
 |---|---|---|
 | backlog | `<团队的 backlog 类状态名>` | 开出来就是；分拣、先放着时会话用 MCP 翻 |
 | triage | `<Triage 状态名，没开写「—」>` | 分拣后会话用 MCP 翻 |
+| in-design | `<In Design 状态名，团队里没有就建一个>` | 会话用 MCP 翻：triage 会话收尾翻进来，设计冻结后翻 todo |
 | todo | `<Todo 状态名>` | 同上 |
 | in-progress | `<In Progress 状态名>` | PR 一开集成推；会话认领时先用 MCP 翻 |
 | in-review | `<In Review 状态名>` | 集成按 PR 转 ready 推 |
@@ -24,7 +25,7 @@ issue 是需求的入口，也是工作的队列：idea-loop 的调度给每个 
 
 triage：用 / 跳过
 
-（选一个写在这一行：「triage：用」，或「triage：跳过」——团队没开 Triage 的写跳过，backlog 直接到 todo，grill 与设计在 todo 的会话里做。）
+（选一个写在这一行：「triage：用」，或「triage：跳过」——团队没开 Triage 的写跳过，backlog 直接到 todo，不用 in-design，grill 与设计在 todo 的会话里做。）
 
 ## 优先级
 

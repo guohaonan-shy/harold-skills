@@ -1,6 +1,6 @@
 # 调度的起法
 
-`idea-loop:issue-dispatch` 整台设备一个，任务 id `dispatch-home`，每 30 分钟一轮，按时段把各项目 triage 或 todo 的 issue 交出去；每一轮是一个新会话，由『定时任务』开出，做法照『会话管理』里「调度」的「怎么一轮一轮跑」（`dyna runtime show 会话管理`）。
+`idea-loop:issue-dispatch` 整台设备一个，任务 id `dispatch-home`，每 30 分钟一轮，按时段把各项目 triage、in-design 或 todo 的 issue 交出去；每一轮是一个新会话，由『定时任务』开出，做法照『会话管理』里「调度」的「怎么一轮一轮跑」（`dyna runtime show 会话管理`）。
 
 1. 『定时任务』列出的已有任务里有 `dispatch-home`：报给人（时间、是否开着），完成。第二个项目的 setup 走到这里只是报。
 2. 没有：用『向人提问』问人（选项「建（推荐）」「不建，我自己手敲」），人要建就用 Skill 工具调 `idea-loop:issue-dispatch`，照它的「起调度」做；setup 这一步不做第一轮，下一个 :07 或 :37 就是。选「不建」记「人拒绝」。

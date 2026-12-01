@@ -4,7 +4,7 @@
 
 | 字段 | GitHub 上 | 读 | 写 |
 |---|---|---|---|
-| 状态 | 开着的四个状态各一个 label：`status:triage`、`status:todo`、`status:in-progress`、`status:in-review`；backlog 是开着、没有 `status:*`；done 是 closed，reason completed；canceled 是 closed，reason not planned，不留 label | 列表接口的 `labels`、`state`、`state_reason` | `gh issue edit --add-label / --remove-label`，`gh issue close --reason completed` 或 `"not planned"` |
+| 状态 | 开着的五个状态各一个 label：`status:triage`、`status:in-design`、`status:todo`、`status:in-progress`、`status:in-review`；backlog 是开着、没有 `status:*`；done 是 closed，reason completed；canceled 是 closed，reason not planned，不留 label | 列表接口的 `labels`、`state`、`state_reason` | `gh issue edit --add-label / --remove-label`，`gh issue close --reason completed` 或 `"not planned"` |
 | 类型 | label `kind:bug` / `kind:feature` / `kind:improvement`，最多一个 | 同上 | `dyna issues kind` |
 | 模块 | label `type:<父类>`、`type:<父类>/<子类>`（名字是历史沿用，表达的是模块） | 同上 | `dyna issues type` |
 | 优先级 | label `priority:P0` / `priority:P1` / `priority:P2`，最多一个 | 同上 | `dyna issues priority` |
@@ -14,6 +14,6 @@
 | 评论 | issue 评论，第一行是 `<!-- idea-loop -->` 标记（旧评论以「🤖 idea-loop：」开头，照认） | `gh issue view --comments` | `gh issue comment`，或 `gh issue close --comment` |
 
 - **PR 挂 issue 写 `Refs`，不写 `Closes`**：issue 的 done 由合并步骤翻，不靠 PR 一合并就关。不带仓库的 `Refs #<号>` 只在 issue 自己的仓库里认。
-- **指派人**：`dyna issues candidates` 按指派人排候选。本人是 `gh api user` 的登录；指派给别人的不派；未指派的先按优先级排，同一优先级里按在该状态（todo，`--state=triage` 时是 triage）里停留的时间排，时间取 issue events 里最后一次加上 `status:<该状态>` 的时刻，没有这条事件就用创建时间，只对与别的未指派 issue 同一优先级的读 events。
+- **指派人**：`dyna issues candidates` 按指派人排候选。本人是 `gh api user` 的登录；指派给别人的不派；未指派的先按优先级排，同一优先级里按在该状态（todo，`--state=triage` 或 `--state=in-design` 时是那个状态）里停留的时间排，时间取 issue events 里最后一次加上 `status:<该状态>` 的时刻，没有这条事件就用创建时间，只对与别的未指派 issue 同一优先级的读 events。
 - 列表接口会混进 PR（带 `pull_request` 字段），命令跳过它们。
 - 人在 GitHub 上直接开的 issue 没有 `status:*`，就是 backlog。旧的中文 `status:*` label 调度认不出，`dyna issues migrate` 换成上表的。

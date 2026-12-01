@@ -47,9 +47,7 @@ const touchedDocs = [
   ...mdFiles(skillDir('engineering', 'implement')),
   ...mdFiles(skillDir('engineering', 'pr')),
   ...mdFiles(skillDir('engineering', 'pr-review')),
-  ...mdFiles(skillDir('design', 'uiux-imagine')),
-  ...mdFiles(skillDir('design', 'uiux-refine')),
-  ...mdFiles(skillDir('design', 'uiux-research')),
+  ...mdFiles(skillDir('design', 'uiux-design')),
 ];
 // The command line's code those two scripts became (dyna/internal/pr, dyna/internal/dreaming), outside the plugin.
 const touchedScripts = [join(root, '..', 'dyna', 'internal', 'dreaming', 'table.go'), join(root, '..', 'dyna', 'internal', 'pr', 'loop.go')];
@@ -109,7 +107,8 @@ test('issue-session 「实现」 runs cut the branch → draft PR → cut ticket
   assert.match(impl, /^1\. \*\*接分支，开 draft PR\*\*/m);
   assert.match(impl, /^2\. \*\*切工单\*\*/m);
   assert.match(impl, /^3\. \*\*做\*\*/m);
-  assert.match(impl, /idea-loop:pr`，照它的「开 draft PR」/);
+  assert.match(impl, /references\/branch-and-pr\.md/);
+  assert.match(read('skills/engineering/issue-session/references/branch-and-pr.md'), /idea-loop:pr`，照它的「开 draft PR」/);
 });
 
 test('implement: before dispatching it checks the PRs are there (opening any that are missing), in-progress; ready flips to in-review', () => {
@@ -163,12 +162,9 @@ test('pr-review: a round looks at the issue\'s PR; deliver does not flip a spec;
   assert.match(merge, /合并统一在[^。\n]*issue 会话/);
 });
 
-test('the design skills ask whether the spec still waits for a human, not for a spec status; imagine puts a backlog issue into triage', () => {
-  for (const f of ['uiux-imagine', 'uiux-refine']) {
-    const md = read('skills/design', f, 'SKILL.md');
-    assert.match(md, /需要 grill/, `${f} checks what still waits for a human`);
-  }
-  assert.match(read('skills/design/uiux-imagine/SKILL.md'), /dyna issues set [^\n]*triage <号>/);
+test('the design skills ask whether the spec still waits for a human, not for a spec status', () => {
+  const md = read('skills/design/uiux-design/SKILL.md');
+  assert.match(md, /需要 grill/, 'uiux-design checks what still waits for a human');
 });
 
 test('the closed set of 文档 dispositions drops the three that moved a spec between old statuses', () => {

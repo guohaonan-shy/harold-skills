@@ -2,7 +2,7 @@
 // 判会话怎么走得对不靠这里（没有 eval），这里只守：停点句没被动、字数、引用的脚本命令真存在、关键结构写了、旧模型的说法没回来。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dynaCommands } from './dyna-test-bin.mjs';
@@ -37,7 +37,7 @@ test('issue-dispatch：派 todo 和 triage，一个 issue 一个会话，对账�
   const md = skill('issue-dispatch');
   assert.match(front(md), /todo/);
   assert.match(front(md), /一个 issue 一个会话/);
-  assert.match(md, /`triage` 或 `todo` 的 issue/);
+  assert.match(md, /`triage`、`in-design` 或 `todo` 的 issue/);
   assert.match(md, /issues candidates/);
   assert.match(md, /issues reconcile/);
   assert.match(md, /dyna home dispatch/);
@@ -56,9 +56,10 @@ test('issue-dispatch：汇报里的子会话只剩设计阶段的会话，不提
   assert.match(md, /子会话/);
 });
 
-test('issue-session：triage 会话与 todo 会话两条路，认领成 triage / in-progress', () => {
+test('issue-session：triage 会话、设计会话、todo 会话三条路，认领成 triage / in-design / in-progress', () => {
   const md = skill('issue-session');
   assert.match(md, /\| triage 会话 \|/);
+  assert.match(md, /\| 设计会话 \|/);
   assert.match(md, /\| todo 会话 \|/);
   assert.match(md, /issues set <docs> triage \$ARGUMENTS/);
   assert.match(md, /issues set <docs> in-progress \$ARGUMENTS/);
@@ -66,6 +67,7 @@ test('issue-session：triage 会话与 todo 会话两条路，认领成 triage /
   assert.match(md, /issues show <docs> \$ARGUMENTS/);
   assert.match(md, /<仓库名>#<号> <标题>/);
   assert.match(md, /issue\/<号>-<slug>/);
+  assert.match(md, /- in-design：[^\n]*设计会话/, '开场认领：in-design 走设计会话');
 });
 
 test('issue-session：triage 会话读证据评论、调 to-spec 起草并照 draft-spec；todo 会话没有分支就自己起草 spec，冒出要人定的翻回 triage', () => {
@@ -76,13 +78,35 @@ test('issue-session：triage 会话读证据评论、调 to-spec 起草并照 dr
   assert.match(md, /issues set <docs> triage \$ARGUMENTS --comment=/);
 });
 
-test('issue-session：碰 UI 的设计交接在参考里，triage 会话第 2 步只留一行指针', () => {
+test('issue-session：triage 会话碰 UI 的 spec 定稿后 set in-design 收尾，设计交给设计会话；design-handoff 已删', () => {
   const md = skill('issue-session');
-  const step = md.split('\n').find((l) => /^2\.\s+\*\*设计\*\*/.test(l));
+  const triage = md.slice(md.indexOf('## triage 会话'), md.indexOf('## 设计会话'));
+  const step = triage.split('\n').find((l) => /^2\.\s+\*\*设计\*\*/.test(l));
   assert.ok(step, 'triage 会话有第 2 步「设计」');
-  assert.match(step, /references\/design-handoff\.md/);
-  const ref = readFileSync(join(root, 'skills/engineering/issue-session/references/design-handoff.md'), 'utf8');
-  for (const k of ['/idea-loop:uiux-imagine', '/idea-loop:uiux-refine', '前端交互', '只能人调']) assert.ok(ref.includes(k), `design-handoff.md 缺 ${k}`);
+  assert.match(step, /issues set <docs> in-design \$ARGUMENTS --comment=/);
+  assert.match(step, /收尾/);
+  assert.doesNotMatch(step, /uiux-imagine|uiux-design|design-handoff/, 'triage 会话不再带人做设计');
+  assert.ok(!existsSync(join(root, 'skills/engineering/issue-session/references/design-handoff.md')), 'design-handoff.md 已删');
+});
+
+test('issue-session：设计会话一节——调 uiux-design，冻结提交到 home 后 set todo、收尾；推翻 spec 的一句 set triage 带评论', () => {
+  const md = skill('issue-session');
+  const at = md.indexOf('## 设计会话');
+  assert.ok(at >= 0, '有「## 设计会话」一节');
+  const rest = md.slice(at + 1);
+  const section = md.slice(at, at + 1 + (rest.indexOf('\n## ') < 0 ? rest.length : rest.indexOf('\n## ')));
+  assert.match(section, /用 Skill 工具调 `idea-loop:uiux-design`/);
+  assert.match(section, /提交到 home/);
+  assert.match(section, /issues set <docs> todo \$ARGUMENTS --comment=/);
+  assert.match(section, /issues set <docs> triage \$ARGUMENTS --comment=/);
+  assert.match(section, /推翻/);
+  assert.match(section, /收尾/);
+  assert.match(section, /完成条件/);
+  const todo = md.slice(md.indexOf('## todo 会话'), md.indexOf('## 实现'));
+  assert.match(todo, /references\/hand-back\.md/, 'todo 会话把交回的做法放在参考里');
+  const handBack = readFileSync(join(root, 'skills/engineering/issue-session/references/hand-back.md'), 'utf8');
+  assert.match(handBack, /碰 UI[^\n]*没有冻结摘要[^\n]*\n?[^\n]*issues set <docs> in-design \$ARGUMENTS --comment=/, 'todo 会话碰 UI 没冻结、spec 已定稿：翻 in-design');
+  assert.match(handBack, /issues set <docs> triage \$ARGUMENTS --comment=/, '要人定的仍翻回 triage');
 });
 
 test('draft-spec：自己校验、跟人定要 grill 的、起草时发现已被做掉或验证为不存在的就 done 带证据评论并删草稿；没有「验证为不存在」的落地 PR', () => {

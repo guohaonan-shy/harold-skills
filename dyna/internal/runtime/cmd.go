@@ -155,7 +155,7 @@ func Command(d Deps) *cobra.Command {
 	})
 	recordCmd.Flags().String("issue", "", "issue 号")
 	recordCmd.Flags().String("repo", "", "仓库名，记录文件是 <记录目录>/<仓库名>.json")
-	recordCmd.Flags().String("period", "", "时段，todo 或 triage，早上汇总靠它找夜里开出的会话")
+	recordCmd.Flags().String("period", "", "时段，todo、triage 或 in-design，早上汇总靠它找夜里开出的会话")
 	recordCmd.Flags().String("session", "", "开出的会话的 id，原样写进 sessionId")
 	recordCmd.Flags().String("dir", "", "记录目录（环境变量 IDEA_LOOP_DISPATCH_DIR；默认 ~/.idea-loop/dispatch）")
 

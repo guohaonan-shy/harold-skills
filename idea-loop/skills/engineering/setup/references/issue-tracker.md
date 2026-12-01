@@ -19,7 +19,8 @@ issue 是需求的入口，也是工作的队列：idea-loop 的调度给每个 
 | 状态 | GitHub 上 | 意思 |
 |---|---|---|
 | backlog | open，没有 `status:*` | 新进来、没验证；或先放着 |
-| triage | `status:triage` | 验证过，要人评估（grill、设计） |
+| triage | `status:triage` | 验证过，要人评估（grill、起草 spec） |
+| in-design | `status:in-design` | 碰 UI 的 spec 已定稿，设计会话在做设计；冻结后翻 todo |
 | todo | `status:todo` | 可以被调度派成会话 |
 | in-progress | `status:in-progress` | 会话在做，spec 提交后开 draft PR |
 | in-review | `status:in-review` | PR 全部转 ready，等人看 |
@@ -28,7 +29,7 @@ issue 是需求的入口，也是工作的队列：idea-loop 的调度给每个 
 
 triage：用 / 跳过
 
-（选一个写在这一行：「triage：用」，或「triage：跳过」——跳过的项目 backlog 直接到 todo，grill 与设计在 todo 的会话里做。）
+（选一个写在这一行：「triage：用」，或「triage：跳过」——跳过的项目不用 triage 与 in-design，backlog 直接到 todo，grill 与设计在 todo 的会话里做。）
 
 ## 优先级
 

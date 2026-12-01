@@ -167,7 +167,6 @@ func TestTheCanvasOfARequirementIsWatched(t *testing.T) {
 func TestOnlyHTMLDirectlyInsideCanvasCounts(t *testing.T) {
 	for _, p := range []string{
 		"/repo/docs/design/tmp/x/canvas/assets/capture.html", // assets/ holds captures
-		"/repo/docs/design/tmp/x/imagine/board.html",         // imagine/ is throwaway
 		"/repo/docs/design/tmp/x/delta/pages/p/p.html",
 		"/repo/docs/design/tmp/x/canvas/x.md",
 	} {
@@ -217,7 +216,6 @@ func TestACleanCanvasStaysSilent(t *testing.T) {
 func TestTheSameDirtyHTMLOutsideCanvasIsIgnored(t *testing.T) {
 	root := t.TempDir()
 	for _, rel := range []string{
-		"docs/design/tmp/demo/imagine/board.html",
 		"docs/design/tmp/demo/canvas/assets/capture.html",
 		"docs/design/demo/demo.html",
 	} {
@@ -251,7 +249,7 @@ const homeProject = "home/projects/example-app"
 
 func TestACanvasUnderAProjectDirectoryInHomeIsACanvasAndItsAssetsAreNot(t *testing.T) {
 	dir := "/x/" + homeProject + "/docs/design/tmp/x"
-	if !IsCanvas(dir+"/canvas/a.html") || IsCanvas(dir+"/canvas/assets/a.html") || IsCanvas(dir+"/imagine/a.html") || IsCanvas(dir+"/delta/pages/p/a.html") {
+	if !IsCanvas(dir+"/canvas/a.html") || IsCanvas(dir+"/canvas/assets/a.html") || IsCanvas(dir+"/delta/pages/p/a.html") {
 		t.Fatal("canvas judged by its tail alone")
 	}
 }

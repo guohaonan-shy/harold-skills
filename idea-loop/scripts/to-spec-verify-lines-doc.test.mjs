@@ -49,7 +49,7 @@ test('agent-docs.md: the spec says it changes agent documents in its frontmatter
   assert.match(branch, /「杠杆诊断」/);
 });
 
-test('AGENTS.md section 5: no longer opens with 「跳过 quantitative eval」; replay and goal case are the acceptance means; the uiux-research exception stays', () => {
+test('AGENTS.md section 5: no longer opens with 「跳过 quantitative eval」; replay and goal case are the acceptance means; the uiux-research exception is gone (its baseline was retired)', () => {
   const doc = readFileSync(join(root, '..', '..', '..', '..', 'AGENTS.md'), 'utf8');
   const sec = doc.split(/^### /m).find((s) => s.startsWith('5. Eval 策略'));
   assert.ok(sec, 'no section 5');
@@ -58,5 +58,6 @@ test('AGENTS.md section 5: no longer opens with 「跳过 quantitative eval」; 
   assert.match(body, /改 skill 的每处改动都要写明怎么验/);
   assert.match(body, /回放和目标用例是 skill 改动的验收手段/);
   assert.doesNotMatch(body, /第二个有意例外/);
-  assert.match(body, /有意例外：`idea-loop` 的 `uiux-research`/);
+  assert.doesNotMatch(body, /有意例外：`idea-loop` 的 `uiux-research`/);
+  assert.match(body, /有意例外：`idea-loop` 的「标注样本」/);
 });

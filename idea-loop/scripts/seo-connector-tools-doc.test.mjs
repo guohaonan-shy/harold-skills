@@ -38,7 +38,7 @@ function section(doc, title) {
   return m ? m[1] : '';
 }
 
-const CONNECTOR_AGENTS = ['technical-auditor', 'page-optimizer', 'keyword-miner', 'backlink-analyst', 'geo-analyst', 'results-analyst', 'uiux-researcher'];
+const CONNECTOR_AGENTS = ['technical-auditor', 'page-optimizer', 'keyword-miner', 'backlink-analyst', 'geo-analyst', 'results-analyst'];
 const UNTOUCHED = { 'adr-reconciler': 'Read, Grep, Glob, Bash, Write, Skill, Agent', explorer: 'Read, Grep, Glob, Bash, Write, WebFetch', 'ui-master': 'Read' };
 
 const SCAN_DOC = read('skills', 'seo', 'seo-scan', 'SKILL.md');
@@ -53,6 +53,11 @@ test('the connector agents have no tools: line and disallow Edit, NotebookEdit a
     assert.equal(field(doc, 'tools'), undefined, `${name}: no tools: whitelist`);
     assert.equal(field(doc, 'disallowedTools'), 'Edit, NotebookEdit, Agent', `${name}: disallowedTools`);
   }
+});
+
+test('the intent-grill agent uses Mobbin without a tools: whitelist', () => {
+  // it writes the intent file, so it keeps Edit; the connector it uses is still found by short name
+  assert.equal(field(read('agents', 'uiux-imaginer.md'), 'tools'), undefined, 'no tools: whitelist');
 });
 
 test('no agent whitelists a plugin-named connector tool, and no agent body spells a plugin-named tool', () => {
@@ -122,8 +127,8 @@ test('the SEO module step 1 has no 被顶替 check, its reference is gone, and n
   assert.match(s1, /记「未做：OpenSEO 没连上」/);
 });
 
-test('uiux-research: Mobbin tools by short name', () => {
-  const backend = read('skills', 'design', 'uiux-research', 'references', 'research-backend.md');
+test('uiux-design: Mobbin tools by short name', () => {
+  const backend = read('skills', 'design', 'uiux-design', 'references', 'reference-lookup.md');
   assert.doesNotMatch(backend, /mcp__plugin_/);
   for (const t of ['search_screens', 'search_flows', 'search_sections']) assert.ok(backend.includes(`\`${t}\``), t);
 });

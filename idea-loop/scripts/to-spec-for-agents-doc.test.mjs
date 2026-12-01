@@ -6,7 +6,7 @@
  * the spec as a thing the human reads.
  *
  * Spec spec-for-agents (issue #451), ticket 02. Before: to-spec's template put a verdict line per issue under the
- * title, draft-spec's 「结论行」 section and self-check asked for it, design-handoff told the human the three things in a
+ * title, draft-spec's 「结论行」 section and self-check asked for it, design-handoff (now deleted: the triage session hands UI specs to the design session) told the human the three things in a
  * few sentences of its own, and home-rules / evidence listed 「spec」 among what the human reads.
  */
 import { test } from 'node:test';
@@ -61,18 +61,14 @@ test('draft-spec has no 结论行 section and keeps 「起草时发现已被做�
   assert.doesNotMatch(md, /牵出的图/, '没有图了，改 spec 时不用再同步图');
 });
 
-test('triage session: step 2 sends the human to design-handoff, whose first step points at to-spec step 5 (the paragraph already written, not retold)', () => {
+test('triage session: step 2 hands a finalized UI spec to the design session with `set in-design`; design-handoff is gone and the paragraph of to-spec step 5 is not retold', () => {
   const skill = read(...SESSION, 'SKILL.md');
   const step2 = skill.split('\n').find((l) => /^2\.\s+\*\*设计\*\*/.test(l));
   assert.ok(step2, 'triage 会话有第 2 步「设计」');
-  assert.match(step2, /references\/design-handoff\.md/);
-  const handoff = read(...SESSION, 'references', 'design-handoff.md');
-  const first = handoff.split('\n').find((l) => /^1\. /.test(l));
-  assert.ok(first, 'design-handoff 有第 1 步');
-  assert.match(first, /`idea-loop:to-spec` 第 5 步/);
-  assert.match(first, /交 spec 的那段话/);
-  assert.doesNotMatch(first, /几句话告诉人三件事/);
-  assert.doesNotMatch(first, /要解决的问题、「前端交互」里要设计的场景、「实现决策」里定下的结构决策/, '不复述那段话里的内容');
+  assert.match(step2, /issues set <docs> in-design \$ARGUMENTS/);
+  assert.ok(/^## 设计会话$/m.test(skill), 'issue-session 有「设计会话」一节');
+  assert.ok(!existsSync(join(pluginRoot, ...SESSION, 'references', 'design-handoff.md')), 'design-handoff.md 已删');
+  assert.doesNotMatch(skill, /几句话告诉人三件事/);
 });
 
 test('night mode: a todo session that drafts the spec itself writes the to-spec step 5 paragraph into its last reply, where it stops', () => {

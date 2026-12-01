@@ -2,13 +2,13 @@
 // (`idea-loop:ui-master`) handed back.
 //
 // The critic is an advisor. It lists the gaps it sees, assesses each of the human's lines of reasoning for this round,
-// and puts a 1–10 score on the version. The score is its opinion; whether the loop goes on or stops is the human's
-// call, so this package decides nothing about that. It does two things:
+// and puts a 1–10 score on the version. The score is its opinion; in the auto-polish phase the orchestrator stops the loop by the score and
+// the human decides once it has stopped, so this package decides nothing about stopping. It does two things:
 //
 //   - holds the output to a closed shape: every field present, no unknown field, enums in range, every `state` a name
 //     from this version's state list (the report opens that state by name), and exactly the human's reasoning ids
 //     assessed, each once;
-//   - points out the `direction` findings, which the human is told about before signing.
+//   - points out the `direction` findings, which stop the loop at once and are put to the human.
 //
 // What the critic hands back:
 //

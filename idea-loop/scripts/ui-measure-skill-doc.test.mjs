@@ -4,7 +4,7 @@
  * Spec ui-measure-matrix-gaps: colors are brought to 8-bit sRGB before the exact comparison, margin and gap are
  * no longer compared, a cell may carry `reducedMotion`, and the pixel layer looks one pixel around a pixel
  * that is not close. The behaviour itself is covered by ui-compare.test.mjs; this file keeps the words that
- * tell an implementer (and `uiux-refine`'s freeze record) about it from drifting away.
+ * tell an implementer (and `uiux-design`'s freeze record) about it from drifting away.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const skill = readFileSync(join(pluginRoot, 'skills', 'engineering', 'ui-measure', 'SKILL.md'), 'utf8');
-const freeze = readFileSync(join(pluginRoot, 'skills', 'design', 'uiux-refine', 'references', 'freeze.md'), 'utf8');
+const freeze = readFileSync(join(pluginRoot, 'skills', 'design', 'uiux-design', 'references', 'freeze.md'), 'utf8');
 
 const row = (label) => skill.split('\n').find((l) => l.startsWith('|') && l.includes(label));
 

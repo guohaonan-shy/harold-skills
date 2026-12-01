@@ -11,15 +11,15 @@ import { fileURLToPath } from 'node:url';
 const readme = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'README.md'), 'utf8');
 const row = (cmd) => readme.split('\n').find((l) => l.startsWith(`| \`${cmd}\``)) ?? '';
 
-test('README: uiux-imagine hands its files over under the project directory, not the worktree root', () => {
-  const imagine = row('/idea-loop:uiux-imagine');
-  assert.ok(imagine, 'a uiux-imagine row');
-  assert.match(imagine, /under the project directory in home/);
-  assert.doesNotMatch(imagine, /worktree root|git rev-parse --show-toplevel/);
+test('README: uiux-design keeps its files under the project directory, not the worktree root', () => {
+  const refine = row('idea-loop:uiux-design');
+  assert.ok(refine, 'a uiux-design row');
+  assert.match(refine, /under the project directory in home/);
+  assert.match(refine, /<project directory>\/docs\/design\/tmp\/<spec-slug>\//);
+  assert.doesNotMatch(refine, /worktree root|git rev-parse --show-toplevel/);
 });
 
-test('README: uiux-research and the pr-review design check name the project directory', () => {
-  assert.match(row('/idea-loop:uiux-research'), /<project directory>\/docs\/design\/tmp\/<spec-slug>\/research\//);
+test('README: the pr-review design check names the project directory', () => {
   const review = row('/idea-loop:pr-review');
   assert.ok(review, 'a pr-review row');
   assert.match(review, /project directory's `docs\/design\/tmp\/<spec-slug>\/` holds design output/);

@@ -14,7 +14,7 @@ import (
 //
 // ~/home/DISPATCH.md is two tables and a line:
 //
-//	| 时段 | 派什么 | 每轮最多新开 |         when to hand out what, and how many sessions a round may open
+//	| 时段 | 派什么 | 每轮最多新开 |         when to hand out what (one or several states, comma apart), and how many sessions a round may open
 //	| 状态 | 同时开着最多 |                  how many sessions each state may have open at once
 //	不调度的项目：Foo, bar                  projects the dispatch leaves alone
 //
@@ -23,23 +23,25 @@ import (
 // DispatchFile is the file's name in home.
 const DispatchFile = "DISPATCH.md"
 
-// Dispatches are what the dispatch loop hands out in a period: a triage session or a todo one.
-var Dispatches = []string{"triage", "todo"}
+// Dispatches are what the dispatch loop hands out in a period: a triage session, a design session (in-design) or a
+// todo one. A period may name several; the sessions a round may open are counted across them.
+var Dispatches = []string{"triage", "in-design", "todo"}
 
-// States are the three issue states the dispatch counts open sessions in: one per state with a cap.
-var States = []string{"triage", "in-progress", "in-review"}
+// States are the four issue states the dispatch counts open sessions in: one per state with a cap.
+var States = []string{"triage", "in-design", "in-progress", "in-review"}
 
 // Period is one row of the period table.
 type Period struct {
-	Start    string `json:"start"`
-	End      string `json:"end"`
-	Dispatch string `json:"dispatch"`
-	PerRound int    `json:"perRound"`
+	Start    string   `json:"start"`
+	End      string   `json:"end"`
+	Dispatch []string `json:"dispatch"`
+	PerRound int      `json:"perRound"`
 }
 
 // Caps is how many sessions each state may have open at once; nil is「不设」.
 type Caps struct {
 	Triage     *int `json:"triage"`
+	InDesign   *int `json:"in-design"`
 	InProgress *int `json:"in-progress"`
 	InReview   *int `json:"in-review"`
 }
@@ -48,6 +50,8 @@ func (c *Caps) slot(state string) **int {
 	switch state {
 	case "triage":
 		return &c.Triage
+	case "in-design":
+		return &c.InDesign
 	case "in-progress":
 		return &c.InProgress
 	case "in-review":
@@ -65,21 +69,21 @@ type Schedule struct {
 
 func intPtr(n int) *int { return &n }
 
-// DefaultSchedule is what a device with no DISPATCH.md runs on: triage by day (3 a round), todo by night (1 a round,
-// the human's decision of 2026-11-22), nothing in between;
-// at most 6 triage sessions open, no cap on the other two; every project dispatched.
+// DefaultSchedule is what a device with no DISPATCH.md runs on: triage and in-design by day (3 a round between them),
+// todo by night (1 a round, the human's decision of 2026-11-22), nothing in between;
+// at most 6 triage and 4 in-design sessions open, no cap on the other two; every project dispatched.
 func DefaultSchedule() Schedule {
 	return Schedule{Periods: defaultPeriods(), Caps: defaultCaps(), Skip: []string{}}
 }
 
 func defaultPeriods() []Period {
 	return []Period{
-		{"09:00", "19:00", "triage", 3},
-		{"22:00", "08:00", "todo", 1},
+		{"09:00", "19:00", []string{"triage", "in-design"}, 3},
+		{"22:00", "08:00", []string{"todo"}, 1},
 	}
 }
 
-func defaultCaps() Caps { return Caps{Triage: intPtr(6)} }
+func defaultCaps() Caps { return Caps{Triage: intPtr(6), InDesign: intPtr(4)} }
 
 var clockRe = regexp.MustCompile(`^(\d{1,2}):(\d{2})$`)
 
@@ -130,7 +134,7 @@ type tableRow struct {
 }
 
 // ParseDispatch reads DISPATCH.md. The period table's header starts with 时段, the cap table's with 状态; each row
-// of the first is `开始–结束 | triage 或 todo | 每轮最多新开`, each row of the second `状态 | 正整数或「不设」`
+// of the first is `开始–结束 | 状态，逗号分隔（triage、in-design、todo）| 每轮最多新开`, each row of the second `状态 | 正整数或「不设」`
 // (further columns are notes), and `不调度的项目：<名字，逗号分隔>` is the third. Text around them is ignored. A
 // table that is missing reads as its default; a state the cap table leaves out keeps its default cap. A row that
 // does not read is an error naming its line in the file, the cell, and how to write it.
@@ -242,14 +246,34 @@ func parsePeriods(data []tableRow) ([]Period, error) {
 		if from == to {
 			return nil, rowErr(r, 1, "时段", fmt.Sprintf("「%s」开始和结束是同一时刻", c[0]))
 		}
-		if !contains(Dispatches, c[1]) {
-			return nil, rowErr(r, 2, "派什么", fmt.Sprintf("要写 %s，不是「%s」", strings.Join(Dispatches, " 或 "), c[1]))
+		what, err := parseDispatchCell(c[1])
+		if err != nil {
+			return nil, rowErr(r, 2, "派什么", err.Error())
 		}
 		n, _ := strconv.Atoi(c[2])
 		if !posInt.MatchString(c[2]) || n < 1 {
 			return nil, rowErr(r, 3, "每轮最多新开", fmt.Sprintf("要写正整数，不是「%s」", c[2]))
 		}
-		out = append(out, Period{clock(from), clock(to), c[1], n})
+		out = append(out, Period{clock(from), clock(to), what, n})
+	}
+	return out, nil
+}
+
+// parseDispatchCell reads the 派什么 cell: one or several of Dispatches, comma apart, each once.
+func parseDispatchCell(cell string) ([]string, error) {
+	how := fmt.Sprintf("写 %s 里的一个或几个，几个用逗号分开", strings.Join(Dispatches, "、"))
+	var out []string
+	for _, n := range namesRe.Split(cell, -1) {
+		n = strings.TrimSpace(n)
+		switch {
+		case n == "":
+			return nil, fmt.Errorf("「%s」里有空的一项，要%s", cell, how)
+		case !contains(Dispatches, n):
+			return nil, fmt.Errorf("「%s」不是状态，要%s", n, how)
+		case contains(out, n):
+			return nil, fmt.Errorf("「%s」写了两次，要%s", n, how)
+		}
+		out = append(out, n)
 	}
 	return out, nil
 }
@@ -318,7 +342,7 @@ type Span struct {
 type Dispatched struct {
 	At       string   `json:"at"`
 	Period   *Span    `json:"period"`
-	Dispatch *string  `json:"dispatch"`
+	Dispatch []string `json:"dispatch"`
 	PerRound int      `json:"perRound"`
 	Caps     Caps     `json:"caps"`
 	Skip     []string `json:"skip"`
@@ -328,7 +352,7 @@ type Dispatched struct {
 
 // ReadDispatch is what the dispatch loop reads from one place, for the moment at (`HH:MM`; the clock now when
 // nil): the period that moment is in (null in a gap), what to hand out in it and how many sessions a round may
-// open (0 in a gap), the cap of each state, the projects to leave alone, the whole period table, and the three
+// open (0 in a gap), the cap of each state, the projects to leave alone, the whole period table, and the four
 // states it counts sessions in. md is DISPATCH.md ("" when there is none).
 func ReadDispatch(md string, at *string, now time.Time) (Dispatched, error) {
 	var minutes int
@@ -348,8 +372,7 @@ func ReadDispatch(md string, at *string, now time.Time) (Dispatched, error) {
 	out := Dispatched{At: clock(minutes), Caps: s.Caps, Skip: s.Skip, Periods: s.Periods, States: append([]string{}, States...)}
 	if p := periodAt(s.Periods, minutes); p != nil {
 		out.Period = &Span{p.Start, p.End}
-		d := p.Dispatch
-		out.Dispatch = &d
+		out.Dispatch = append([]string{}, p.Dispatch...)
 		out.PerRound = p.PerRound
 	}
 	return out, nil

@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 
-const afterFreeze = read('skills', 'design', 'uiux-refine', 'references', 'after-freeze.md');
+const afterFreeze = read('skills', 'design', 'uiux-design', 'references', 'after-freeze.md');
 const issueSession = read('skills', 'engineering', 'issue-session', 'SKILL.md');
 const toTicket = read('skills', 'engineering', 'to-ticket', 'SKILL.md');
 

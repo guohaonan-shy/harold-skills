@@ -165,7 +165,7 @@ test('pr 的 delivery-evidence.md 不再括号列形态，只指「视图菜单�
 test('插件里指 evidence 形态的地方用现在的名字：「UI 流程图」「截图标注」，不再写「UI flow」「UI 页面标注」（#438 工单 02，review 第 2 轮 S1）', () => {
   const hits = walk(join(pluginRoot, 'skills')).filter((f) => /UI flow|UI 页面标注/.test(readFileSync(f, 'utf8'))).map((f) => relative(pluginRoot, f));
   assert.deepEqual(hits, [], `还写着旧形态名：${hits.join(', ')}`);
-  const freeze = read('skills', 'design', 'uiux-refine', 'references', 'freeze.md');
+  const freeze = read('skills', 'design', 'uiux-design', 'references', 'freeze.md');
   assert.match(freeze, /「UI 流程图」/);
   assert.match(freeze, /「截图标注」/);
 });
@@ -192,8 +192,10 @@ test('every cited section of the evidence skill exists, and nothing points at th
 });
 
 test('issue-session 的「边界」把讨论中冒出的范围题指向 pr-review review 标准的范围题推荐法（#280 工单 02 的人的决定 D3）', () => {
-  const boundary = bodyOf(read('skills', 'engineering', 'issue-session', 'SKILL.md')).split('## 边界')[1] ?? '';
-  assert.match(boundary, /范围题（并进当前 PR 还是另开）/, '边界一节没提范围题');
+  const bound = bodyOf(read('skills', 'engineering', 'issue-session', 'SKILL.md')).split('## 边界')[1] ?? '';
+  assert.match(bound, /范围题（并进当前 PR 还是另开）[^\n]*references\/scope-question\.md/, '边界一节没把范围题指向参考');
+  // 范围题的做法在 issue-session 自己的参考里，边界一节只留一行指针
+  const boundary = bound + read('skills', 'engineering', 'issue-session', 'references', 'scope-question.md');
   assert.match(boundary, /`idea-loop:pr-review` 的 review 标准/, '范围题没指向 pr-review 的 review 标准');
   assert.doesNotMatch(boundary, /基准分支和本分支各走一遍/, '范围题推荐法不在这里转述，只指过去');
   assert.match(standards, /范围题（冒出的问题并进当前 PR，还是另开）/, 'review 标准里的范围题推荐法没了');
@@ -202,8 +204,8 @@ test('issue-session 的「边界」把讨论中冒出的范围题指向 pr-revie
 const STANDARDS_PATH = '${CLAUDE_PLUGIN_ROOT}/skills/engineering/pr-review/references/review-standards.md';
 
 test('issue 会话「边界」和 PR 汇报写法读 review 标准时写从插件根目录起的完整位置，照字面找得到（#280 工单 02，review 第 1 轮 C2）', () => {
-  const boundary = bodyOf(read('skills', 'engineering', 'issue-session', 'SKILL.md')).split('## 边界')[1] ?? '';
-  assert.ok(boundary.includes(STANDARDS_PATH), 'issue-session 的「边界」没写 review 标准的完整位置');
+  const boundary = read('skills', 'engineering', 'issue-session', 'references', 'scope-question.md');
+  assert.ok(boundary.includes(STANDARDS_PATH), 'issue-session 的范围题参考没写 review 标准的完整位置');
   const report = read('skills', 'engineering', 'pr-review', 'references', 'review-report.md');
   assert.ok(report.includes(STANDARDS_PATH), 'pr-review 的汇报写法没写 review 标准的完整位置');
   assert.ok(existsSync(join(pluginRoot, STANDARDS_PATH.replace('${CLAUDE_PLUGIN_ROOT}/', ''))), '写的位置不存在');

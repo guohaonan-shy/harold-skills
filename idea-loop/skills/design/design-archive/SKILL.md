@@ -57,7 +57,7 @@ description: 设计档案（docs/design/prod/）的结构、校验、查询与�
 
 ```
 <项目目录>/docs/design/
-├── tmp/<spec-slug>/{imagine,canvas,delta}/   过程文件，冻结与归档时才提交
+├── tmp/<spec-slug>/{intent.md,canvas,delta}/ 过程文件，冻结与归档时才提交
 └── prod/
     ├── index.md                              生成；frontmatter 定拍图设置
     ├── pages/<page>/<page>.md                页面
@@ -69,7 +69,7 @@ description: 设计档案（docs/design/prod/）的结构、校验、查询与�
 
 - **状态文件名带页面前缀**（`<page>--<state>`）：wikilink 按 basename 解析，不同页面都有 `loading` 时靠前缀区分。项目有不止一个前端时，**组件文件名带工作区前缀**（`mkt-SiteFooter`），前缀在 `prod/index.md` 的 `workspaces` 里声明。
 - basename 在 `docs/` 下全局唯一（`idea-loop:wiki-conventions` 的「slug 与链接」），由校验查。素材（状态截图、动效 GIF）走 Git LFS，`.gitattributes` 管 `docs/design/prod/**/assets/`。
-- `tmp/<spec-slug>/` 的生命周期见 `idea-loop:wiki-conventions` 的「目录」。冻结之后 `canvas/` 是唯一的设计真相，设计变了由 designer 改画布（`idea-loop:uiux-refine`）；`delta/` 只在合并前由 ui-reviewer 的归档模式从最终画布加实现整份写出。没有设计稿的 UI 改动没有画布，实现者在 `delta/` 记「最小差异」作为唯一的设计真相。
+- `tmp/<spec-slug>/` 的生命周期见 `idea-loop:wiki-conventions` 的「目录」。冻结之后 `canvas/` 是唯一的设计真相，设计变了由 designer 改画布（`idea-loop:uiux-design`）；`delta/` 只在合并前由 ui-reviewer 的归档模式从最终画布加实现整份写出。没有设计稿的 UI 改动没有画布，实现者在 `delta/` 记「最小差异」作为唯一的设计真相。
 - **`delta/` 与 `prod/` 同构**：新增或改动的对象放改完之后的**全文**（路径同 `prod/`）；删除的对象 id 列在 `delta/removed.md`，一行 `- [[<id>]]`（后面可跟一句原因）。
 - **`prod/` 只由归档命令写**，合并前要人批过（dreaming 对账的档案行例外，自动执行）。agent 只写 `tmp/<spec-slug>/delta/`。
 
