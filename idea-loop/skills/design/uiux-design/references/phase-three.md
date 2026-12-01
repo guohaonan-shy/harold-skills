@@ -22,7 +22,7 @@
 1. **designer**：任务「适配」（第一轮）或「按意见改」（交上一轮每个视口的 `critic.json`）。它交回新一版、各视口截图和「对应」（每处改动对上哪个视口、哪处重排）。
 2. **回归**：主端状态在主端视口下，截图与 `v<S>` 一致，做法照 [freeze.md](freeze.md) 的「部分冻结后重开」，结果记进这一轮的 `notes.md`。不一致的退回 designer。
 3. **评委**：每个视口新起一个 `idea-loop:ui-master`，给它这个视口各状态的截图，加签字那版主端对应状态的截图作对照（标明哪张是主端、哪张是本端）；意图那一句照旧，人的思路与「不算差距」清单不给。评委按「跟主端一致、在本端可用」评，每个视口一份 `canvas/work/round-<N>/<视口名>/critic.json`，`context.json` 的 `thoughts` 写 `[]`，照阶段二校验。
-4. **记分、判停**：这一轮的分数取各视口里最低的一个，记进 `canvas/work/adapt-scores.json`（`{ "v8": 7 }`），不进 `scores.json`（那是主端的历史，「最高分那一版」靠它）。判停同阶段二的四条（方向、分数 ≥ 8、不涨、轮数），数法照 [phase-two.md](phase-two.md) 的「判停怎么数」，序列取 `adapt-scores.json`；「方向」是任一视口的 `direction` 不空。外加一条：**不改主端就适配不了**，designer 交「卡住」写明是哪个视口、哪处、为什么，立刻停下摆给人，designer 不自己改主端。
+4. **记分、判停**：这一轮的分数取各视口里最低的一个，记进 `canvas/work/adapt-scores.json`（`{ "v8": 7 }`），不进 `scores.json`（那是主端的历史，「最高分那一版」靠它）。判停同阶段二的四条（方向、分数 ≥ 8、不涨、轮数），数法照 [phase-two.md](phase-two.md) 的「判停怎么数」，序列取 `adapt-scores.json` 里 `run.txt` 的 `adapt` 那一版及以后各版的分数，上一次适配留下的分数不算；人改主端、重新签字后再做的适配重新数轮；「方向」是任一视口的 `direction` 不空。外加一条：**不改主端就适配不了**，designer 交「卡住」写明是哪个视口、哪处、为什么，立刻停下摆给人，designer 不自己改主端。
 
 ## 停下以后
 
@@ -30,7 +30,12 @@
 
 检查全过后先合成页面用的分数文件：把 `canvas/work/scores.json` 与 `canvas/work/adapt-scores.json` 合成一份 `canvas/work/page-scores.json`（主端各版取主端分数，适配各版取适配分数，版号不重叠；页面「版本与分数」那一行每一版都有分数，人照它说「从 v<k> 重来」）。`page-scores.json` 每次发页前重合成，只给页面读；「最高分那一版」仍只按 `scores.json` 算。
 
-再发页：`dyna design report --judge`，`--scores` 传 `page-scores.json`，`--viewport` 传全部视口（见 [artifact-page.md](artifact-page.md)），`--judge` 取这一轮分数最低的那个视口的 `critic.json`。对话里放链接、各视口分数、哪条停的。页面排出全部视口的画框，人看完。人可以：
+再发页：`dyna design report --judge`，`--scores` 传 `page-scores.json`，`--viewport` 传全部视口（见 [artifact-page.md](artifact-page.md)）。`--judge` 只收一份 `critic.json`，取哪份看哪条停的：
+
+- 方向停：取判了 `direction` 的那个视口的 `critic.json`；几个视口都判了，取其中一份，其余视口的意见都带上，逐个列在「这一轮要人定的」或对话里。
+- 不是方向停：取这一轮分数最低的那个视口的 `critic.json`。
+
+对话里放链接、各视口分数、哪条停的。页面排出全部视口的画框，人看完。人可以：
 
 - **冻结**：见 `SKILL.md` 阶段三末的两个任务（冻结、部分冻结）。
 - **某个视口要改**：给 designer 任务「按意见改」，写明视口和人的话，回归一次主端，再评，再对该视口补一遍签字前检查。

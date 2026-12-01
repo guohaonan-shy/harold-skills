@@ -367,6 +367,26 @@ test('阶段三 says what the page score file merges, not the command that merge
   assert.match(three, /page-scores\.json[^\n]*版号不重叠/, 'phase-three.md: the merge rule (versions do not overlap) stays');
 });
 
+// Review round 5 of spec uiux-refine-merge (S1, S2): phase three counts its own stop sequence and picks the judge opinion
+// by why it stopped.
+test('阶段三 counts its stop sequence from this adaptation\'s first version; scores left by an earlier adaptation do not count', () => {
+  const three = ref('phase-three.md');
+  const step = three.split('\n').find((l) => l.startsWith('4. **记分、判停**'));
+  assert.ok(step, 'phase-three.md: the score-and-stop step is there');
+  assert.match(step, /序列[^\n]*`adapt-scores\.json`[^\n]*`run\.txt`[^\n]*`adapt`[^\n]*那一版及以后/, 'the sequence starts at the adapt version in run.txt');
+  assert.match(step, /上一次适配[^\n]*不算/, 'an earlier adaptation\'s scores are left out');
+  assert.match(step, /重新签字[^\n]*重新数/, 'after the human changes the primary and signs again, the rounds are counted afresh');
+});
+
+test('阶段三 stopped by a direction opinion: the page carries the opinion from the viewport that judged it; otherwise the lowest score', () => {
+  const three = ref('phase-three.md');
+  const send = three.slice(three.indexOf('再发页：'));
+  assert.match(send, /方向[^\n]*判了 `direction` 的那个视口的 `critic\.json`/, 'a direction stop takes the opinion of the viewport that judged it');
+  assert.match(send, /几个视口都判了[^\n]*(都带上|逐个列出)/, 'several viewports judged a direction: all of them are brought along');
+  assert.match(send, /这一轮要人定的/, 'the ones --judge cannot take go in words, in 「这一轮要人定的」');
+  assert.match(send, /不是方向[^\n]*分数最低/, 'not a direction stop: the lowest-score viewport as before');
+});
+
 test('where the session uses another skill on the spot, it says 用 Skill 工具调 and names the section', () => {
   const needs = [
     ['phase-two.md', 'idea-loop:ui-measure', '「两版画布对比」'],
