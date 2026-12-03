@@ -251,6 +251,24 @@ func TestALowercasePrefixOrAnIdThatIsNoNumberIsAProblemNotACountedSession(t *tes
 	}
 }
 
+func TestANumberFollowedByMoreIdentifierCharactersIsAProblemNotACountedSession(t *testing.T) {
+	for _, session := range []string{"shop-app#SHOP-12abc", "shop-app#12abc", "shop-app#SHOP-12-3", "shop-app#12-3", "shop-app#12_x", "shop-app#SHOP-12A"} {
+		code, res, out := countPool(t, map[string]string{"a.md": candidate(withOcc(line(session, "号后面还接着字")))})
+		if code != 2 || res.by("a.md").Count != 0 || len(res.Problems) != 1 || !strings.Contains(res.Problems[0].Message, "认不出会话") {
+			t.Fatal(session, code, res, out)
+		}
+	}
+}
+
+func TestANumberEndedByTheLineEndAColonWhitespaceOrAFullWidthBracketIsASession(t *testing.T) {
+	for _, raw := range []string{"- shop-app#SHOP-12", "- shop-app#SHOP-12：一句话", "- shop-app#SHOP-12: one sentence", "- shop-app#SHOP-12 一句话", "- shop-app#SHOP-12（2026-10-01）：一句话", "- shop-app#12", "- shop-app#12（2026-10-01）：一句话"} {
+		code, res, out := countPool(t, map[string]string{"a.md": candidate(withOcc(raw))})
+		if code != 0 || res.by("a.md").Count != 1 || len(res.Problems) != 0 {
+			t.Fatal(raw, code, res, out)
+		}
+	}
+}
+
 func TestMissingTheTitleOrTheLandingIsAProblem(t *testing.T) {
 	code, res, _ := countPool(t, map[string]string{"a.md": candidate(func(c *cand) { c.landing = nil })})
 	if code == 0 || !strings.Contains(res.Problems[0].Message, "落点") {
@@ -446,6 +464,18 @@ func TestRejectedOnceAndOnlyAnAlreadyKnownLinearSessionAgainIsNotReopened(t *tes
 	o, res := r.ask()
 	if o.code != 0 || res.Reopened || len(res.NewOccurrences) != 0 {
 		t.Fatal(o.all())
+	}
+}
+
+func TestRejectedOnceAndOnlyAMalformedNumberLineWasAddedIsNotReopened(t *testing.T) {
+	for _, bad := range []string{"shop-app#SHOP-18abc", "shop-app#18abc", "shop-app#SHOP-18-3"} {
+		r := newRepo(t)
+		r.commit(rejectedCandidate("驳回（人说这条太窄）", line("shop-app#SHOP-12", "一"), line("shop-app#SHOP-15", "二")), "2026-02-01T09:00:00")
+		r.commit(rejectedCandidate("驳回（人说这条太窄）", line("shop-app#SHOP-12", "一"), line("shop-app#SHOP-15", "二"), line(bad, "号写歪了")), "2026-03-01T09:00:00")
+		o, res := r.ask()
+		if o.code != 0 || res.Reopened || len(res.NewOccurrences) != 0 {
+			t.Fatal(bad, o.all())
+		}
 	}
 }
 

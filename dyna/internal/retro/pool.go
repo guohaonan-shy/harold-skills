@@ -31,7 +31,10 @@ var (
 	overturnedRe = regexp.MustCompile(`[（(]已推翻[：:]`)
 	// The number after `#` is a GitHub issue number (`12`) or a Linear one: a team key (capital letter first, then
 	// capitals and digits) + `-` + digits (`FA-954`, `ENG2-7`). A lowercase key is not Linear's and stays unrecognised.
-	sessionRe    = regexp.MustCompile(`^[-*]` + jsstr.WS + `+([\w./-]+#(?:[A-Z][A-Z0-9]*-)?\d+)`)
+	// The number ends there: what follows is the line end or a character that is not a letter, digit, `_` or `-`
+	// (a full-width bracket, a colon, a space). RE2 has no lookahead, so the following character is matched (and not
+	// captured); `12abc` and `SHOP-12-3` match nothing rather than being read as `12` / `SHOP-12`.
+	sessionRe    = regexp.MustCompile(`^[-*]` + jsstr.WS + `+([\w./-]+#(?:[A-Z][A-Z0-9]*-)?\d+)(?:[^\w-]|$)`)
 	occurrenceRe = regexp.MustCompile(`^##` + jsstr.WS + `+出现` + jsstr.WS + `*$`)
 	headingRe    = regexp.MustCompile(`^#{1,2}` + jsstr.WS)
 	bulletStart  = regexp.MustCompile(`^[-*]` + jsstr.WS)
