@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -468,6 +469,64 @@ func TestHintsExistingFilesAreLeftByteForByteOnlyTheMissingExtensionsAreNamed(t 
 	matches(t, `(?s)\*\.gif.*\*\.webm`, result.Hints[0].Message)
 	eq(t, read(t, root, ".gitattributes"), files[".gitattributes"])
 	eq(t, read(t, root, ".gitignore"), files[".gitignore"])
+}
+
+// nestedProject is the requirement laid out the way a knowledge base inside a bigger repository is: the project
+// directory is `projects/demo/` under a git repository, and the repository's root `.gitattributes` (not the
+// project's, which does not exist) holds the rules, each with the `projects/demo/` prefix.
+func nestedProject(t *testing.T, rootRules string) (projectDir string) {
+	t.Helper()
+	repoRoot := t.TempDir()
+	cmd := exec.Command("git", "init", "-q")
+	cmd.Dir = repoRoot
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Skipf("git is not usable here: %v\n%s", err, out)
+	}
+	projectDir = filepath.Join(repoRoot, "projects", "demo")
+	if _, err := fixture.WriteRepo(requirement(false), projectDir); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repoRoot, ".gitattributes"), []byte(rootRules), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return projectDir
+}
+
+func prefixedRules(exts ...string) string {
+	var lines []string
+	for _, e := range exts {
+		lines = append(lines, "projects/demo/docs/design/prod/**/assets/**/*."+e+" filter=lfs diff=lfs merge=lfs -text")
+	}
+	return strings.Join(lines, "\n") + "\n"
+}
+
+func TestHintsRulesOnlyInTheRepositoryRootAboveTheProjectDirectoryAreCountedNoLFSHint(t *testing.T) {
+	root := nestedProject(t, prefixedRules("png", "gif", "webm"))
+	for _, dryRun := range []bool{true, false} {
+		result, err := ArchiveSpec(root, slug, dryRun)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mustOK(t, result)
+		eq(t, kinds(result.Hints), []string{})
+		if has(root, ".gitattributes") {
+			t.Fatal("the writer must not create the project's own .gitattributes")
+		}
+	}
+}
+
+func TestHintsRulesAboveTheProjectDirectoryThatCoverOnlyPngStillNameGifAndWebm(t *testing.T) {
+	root := nestedProject(t, prefixedRules("png"))
+	result, err := ArchiveSpec(root, slug, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustOK(t, result)
+	eq(t, kinds(result.Hints), []string{"lfs"})
+	notMatches(t, `\*\.png`, result.Hints[0].Message)
+	matches(t, `(?s)\*\.gif.*\*\.webm`, result.Hints[0].Message)
+	matches(t, `项目目录的 \.gitattributes`, result.Hints[0].Message)
+	notMatches(t, `projects/demo`, result.Hints[0].Message)
 }
 
 func TestHintsAMissingMainViewportThemeLocaleInProdIndexIsSaidOnce(t *testing.T) {

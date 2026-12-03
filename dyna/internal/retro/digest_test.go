@@ -455,3 +455,152 @@ func TestDigestAndLocateAnswerLikeTheOldScript(t *testing.T) {
 		same("locate "+name, runOld(t, node, oldEnv(c.id), append([]string{script, "locate"}, c.args...)...), dyna(oldEnv(c.id), append([]string{"retro", "locate"}, c.args...)...))
 	}
 }
+
+// ---------- answers given in an AskUserQuestion card ----------
+//
+// Record shapes follow what Claude Code writes (checked 2026-12-03 against local transcripts): the AI's card is an
+// assistant tool_use named AskUserQuestion; the human's answer is a user record whose message.content holds a
+// tool_result block (tool_use_id = the card's id, content = text), with a structured `toolUseResult` at the top of
+// the record ({questions, answers, annotations?}). Closing the card writes is_error with a string toolUseResult.
+
+func card(id string) rec {
+	return ai(map[string]any{"type": "tool_use", "id": id, "name": "AskUserQuestion", "input": map[string]any{"questions": []any{}}})
+}
+
+func cardAnswer(id, text string, structured any, isError bool) rec {
+	block := map[string]any{"type": "tool_result", "tool_use_id": id, "content": text}
+	if isError {
+		block["is_error"] = true
+	}
+	r := rec{"type": "user", "timestamp": "2026-01-01T00:00:01Z", "message": map[string]any{"role": "user", "content": []any{block}}}
+	if structured != nil {
+		r["toolUseResult"] = structured
+	}
+	return r
+}
+
+func twoQuestionAnswer() map[string]any {
+	opt := func(label string) map[string]any {
+		return map[string]any{"label": label, "description": "说明-" + label}
+	}
+	return map[string]any{
+		"questions": []any{
+			map[string]any{"question": "外观保留现在的，还是换新的？", "header": "外观", "multiSelect": false, "options": []any{opt("保留现在的外观 (Recommended)"), opt("换新的")}},
+			map[string]any{"question": "要不要顺手改登录页？", "header": "范围", "multiSelect": false, "options": []any{opt("改 (Recommended)"), opt("不改")}},
+		},
+		"answers": map[string]any{
+			"外观保留现在的，还是换新的？": "保留现在的外观 (Recommended)",
+			"要不要顺手改登录页？":     "登录页先别动，等 #12 合了再说\n第二行也要保留",
+		},
+		"annotations": map[string]any{
+			"要不要顺手改登录页？": map[string]any{"notes": "#12 还没合"},
+		},
+	}
+}
+
+func TestACardAnswerIsAHumanUtteranceWithQuestionOptionsAnswerAndNotesAmongTheTypedOnes(t *testing.T) {
+	d := squeeze([]rec{
+		human("先看看设计"),
+		say("两个设计问题我还没定。"),
+		card("q1"),
+		cardAnswer("q1", "The user answered: ...", twoQuestionAnswer(), false),
+	})
+	if len(d.Turns) != 2 || !d.Turns[1].Card {
+		t.Fatalf("%+v", d.Turns)
+	}
+	if d.Turns[1].AI != "两个设计问题我还没定。" {
+		t.Fatal(d.Turns[1].AI)
+	}
+	text := retro.Render(d)
+	for _, want := range []string{
+		"人的发言 2 条（其中 1 条在提问卡片里）",
+		"## 2 · ",
+		"> 两个设计问题我还没定。",
+		"人（提问卡片）：\n问：外观保留现在的，还是换新的？\n选项：保留现在的外观 (Recommended) / 换新的\n答：保留现在的外观 (Recommended)\n\n问：要不要顺手改登录页？\n选项：改 (Recommended) / 不改\n答：登录页先别动，等 #12 合了再说\n第二行也要保留\n备注：#12 还没合\n",
+	} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("missing %q in:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "说明-") || strings.Contains(text, "The user answered") {
+		t.Fatal("option descriptions or the raw tool text leaked:\n" + text)
+	}
+}
+
+func TestWithoutCardsTheHeaderHasNoParenthesis(t *testing.T) {
+	if text := retro.Render(squeeze(session())); strings.Contains(text, "提问卡片") {
+		t.Fatal(text)
+	}
+}
+
+func TestACardTheHumanClosedOrASessionInterruptedIsNoUtteranceAndWhatHeTypesNextStillIs(t *testing.T) {
+	d := squeeze([]rec{
+		say("要改哪个？"),
+		card("q1"),
+		cardAnswer("q1", "The user doesn't want to proceed with this tool use.", "User rejected tool use", true),
+		human("先别问了，直接改 A"),
+		card("q2"),
+		cardAnswer("q2", "[Tool call interrupted by user]", "[Tool call interrupted by user]", true),
+	})
+	if fmt.Sprint(humans(d)) != "[先别问了，直接改 A]" || d.Turns[0].Card {
+		t.Fatalf("%+v", d.Turns)
+	}
+	if text := retro.Render(d); !strings.Contains(text, "人的发言 1 条，") || strings.Contains(text, "提问卡片") {
+		t.Fatal(text)
+	}
+}
+
+func TestACardInASubAgentAndAToolResultThatMerelySoundsLikeAnAnswerAreNoUtterance(t *testing.T) {
+	sub := func(r rec) rec { r["isSidechain"] = true; return r }
+	d := squeeze([]rec{
+		human("go"),
+		sub(card("s1")),
+		sub(cardAnswer("s1", "The user answered: x", twoQuestionAnswer(), false)),
+		// a main-session card id that is never asked, and another tool whose output starts like an answer
+		call("t1"),
+		cardAnswer("t1", "The user answered: 这是 Bash 的输出", nil, false),
+		cardAnswer("never-asked", "Your questions have been answered: ...", twoQuestionAnswer(), false),
+	})
+	if fmt.Sprint(humans(d)) != "[go]" {
+		t.Fatalf("%+v", d.Turns)
+	}
+}
+
+func TestACardAnswerWithoutTheStructuredResultFallsBackToTheToolResultTextAsTheAnswer(t *testing.T) {
+	d := squeeze([]rec{
+		say("选哪个？"),
+		card("q1"),
+		cardAnswer("q1", `Your questions have been answered: "选哪个？"="B". You can now continue.`, nil, false),
+	})
+	if len(d.Turns) != 1 || !d.Turns[0].Card {
+		t.Fatalf("%+v", d.Turns)
+	}
+	text := retro.Render(d)
+	if !strings.Contains(text, "人（提问卡片）：\n") || !strings.Contains(text, `"选哪个？"="B"`) || !strings.Contains(text, "人的发言 1 条（其中 1 条在提问卡片里）") {
+		t.Fatal(text)
+	}
+}
+
+func TestTextTheHumanTypedInTheSameRecordAsTheCardAnswerComesAfterTheCardContent(t *testing.T) {
+	r := cardAnswer("q1", "x", twoQuestionAnswer(), false)
+	r["message"].(map[string]any)["content"] = append(r["message"].(map[string]any)["content"].([]any), map[string]any{"type": "text", "text": "补一句：别忘了测试"})
+	d := squeeze([]rec{say("问你"), card("q1"), r})
+	if len(d.Turns) != 1 {
+		t.Fatalf("%+v", d.Turns)
+	}
+	h := d.Turns[0].Human
+	if !strings.Contains(h, "备注：#12 还没合") || strings.Index(h, "补一句：别忘了测试") < strings.Index(h, "备注：#12 还没合") {
+		t.Fatal(h)
+	}
+}
+
+func TestLocateStillReadsOnlyTypedWordsNotCardAnswers(t *testing.T) {
+	h := newFakeHome(t)
+	path := h.put("-p", "id-a", human("开场任务"), say("问"), card("q1"), cardAnswer("q1", "x", twoQuestionAnswer(), false))
+	if got := retro.FirstHumanUtterance(path); got != "开场任务" {
+		t.Fatal(got)
+	}
+	if got := dyna(map[string]string{"HOME": h.home}, "retro", "locate", "--marker", "登录页先别动"); got.code != 2 {
+		t.Fatal(got)
+	}
+}

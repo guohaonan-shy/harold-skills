@@ -2492,7 +2492,7 @@
       "command": "retro digest",
       "module": "retro",
       "use": "digest <transcript.jsonl>",
-      "summary": "把一份会话记录压成人的发言，每条带上它前一条 AI 回复的结论（不含工具调用、工具输出、压缩摘要）",
+      "summary": "把一份会话记录压成人的发言，每条带上它前一条 AI 回复的结论；人在提问卡片里的回答也是一条人的发言，标着「提问卡片」，带着题干和选项；别的工具调用和输出、压缩摘要都没有",
       "caller": "session",
       "next": "",
       "args": [

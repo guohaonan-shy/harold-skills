@@ -12,8 +12,8 @@
 //     frontmatter; the index's own viewport / theme / locale settings are kept)
 //  4. move the requirement's interaction figures into `prod/pages/<page>/assets/flows/` and point the
 //     spec's image links at the new place
-//  5. look at the root's `.gitattributes` (Git LFS for png / gif / webm under prod assets); say what is
-//     missing, change nothing
+//  5. ask git whether png / gif / webm under prod assets go through Git LFS (parent directories' rules count;
+//     without git, read the root's own `.gitattributes`); say what is missing, change nothing
 //  6. empty `tmp/<spec-slug>/`
 //
 // All of 2-4 is first built as a plan and applied to a throw-away copy of `docs/` (text files real, binaries as
@@ -29,14 +29,17 @@ package write
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/archive"
@@ -349,24 +352,70 @@ func LFSCovers(attributes, p string) bool {
 // Hint is something the archive noticed and did not change.
 type Hint struct{ Kind, Message string }
 
-func repoHints(root string) []Hint {
-	hints := []Hint{}
+// lfsSample is the example asset path the LFS check asks about: the project directory has no real asset yet when
+// a new project is archived for the first time, and the answer depends only on the extension.
+func lfsSample(ext string) string { return Prod + "/pages/x/assets/a." + ext }
+
+// gitFilterAttrs asks git itself which `filter` attribute each sample path gets, from inside the project
+// directory: the project's own and every parent directory's `.gitattributes`, the repository's
+// `info/attributes` and the global attributes file all count, the same rules a commit uses. ok is false when git
+// cannot answer (not installed, the directory is not in a repository, or the output is not what was asked for).
+func gitFilterAttrs(root string, paths []string) (values map[string]string, ok bool) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", append([]string{"check-attr", "filter", "--"}, paths...)...)
+	cmd.Dir = root
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, false
+	}
+	values = map[string]string{}
+	for _, line := range strings.Split(strings.TrimRight(string(out), "\r\n"), "\n") {
+		for _, p := range paths {
+			if prefix := p + ": filter: "; strings.HasPrefix(line, prefix) {
+				values[p] = strings.TrimSpace(strings.TrimPrefix(line, prefix))
+			}
+		}
+	}
+	return values, len(values) == len(paths)
+}
+
+// lfsMissing lists the extensions whose asset path git does not send through LFS. When git cannot answer it falls
+// back to reading only `<root>/.gitattributes`.
+func lfsMissing(root string) []string {
+	paths := make([]string, len(lfsExts))
+	for i, ext := range lfsExts {
+		paths[i] = lfsSample(ext)
+	}
+	var missing []string
+	if values, ok := gitFilterAttrs(root, paths); ok {
+		for i, ext := range lfsExts {
+			if values[paths[i]] != "lfs" {
+				missing = append(missing, ext)
+			}
+		}
+		return missing
+	}
 	attrs := ""
 	if b, err := os.ReadFile(filepath.Join(root, ".gitattributes")); err == nil {
 		attrs = string(b)
 	}
-	var missing []string
-	for _, ext := range lfsExts {
-		if !LFSCovers(attrs, Prod+"/pages/x/assets/a."+ext) {
+	for i, ext := range lfsExts {
+		if !LFSCovers(attrs, paths[i]) {
 			missing = append(missing, ext)
 		}
 	}
-	if len(missing) > 0 {
+	return missing
+}
+
+func repoHints(root string) []Hint {
+	hints := []Hint{}
+	if missing := lfsMissing(root); len(missing) > 0 {
 		var lines []string
 		for _, ext := range missing {
 			lines = append(lines, fmt.Sprintf("  %s/**/assets/**/*.%s filter=lfs diff=lfs merge=lfs -text", Prod, ext))
 		}
-		hints = append(hints, Hint{Kind: "lfs", Message: fmt.Sprintf(".gitattributes 还没有用 Git LFS 管 %s/**/assets/ 下的 %s；要加这几行（命令不代改）：\n%s", Prod, strings.Join(missing, " / "), strings.Join(lines, "\n"))})
+		hints = append(hints, Hint{Kind: "lfs", Message: fmt.Sprintf("按 git 的判定，%s/**/assets/ 下的 %s 还没有走 Git LFS；要加在项目目录的 .gitattributes 里的几行（命令不代改）：\n%s", Prod, strings.Join(missing, " / "), strings.Join(lines, "\n"))})
 	}
 	return hints
 }
