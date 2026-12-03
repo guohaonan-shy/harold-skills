@@ -131,7 +131,7 @@ func Command(d Deps) *cobra.Command {
 	)
 	root.AddCommand(pool)
 
-	digest := leaf("digest <transcript.jsonl>", "把一份会话记录压成人的发言，每条带上它前一条 AI 回复的结论（不含工具调用、工具输出、压缩摘要）", func(cmd *cobra.Command, args []string) error {
+	digest := leaf("digest <transcript.jsonl>", "把一份会话记录压成人的发言，每条带上它前一条 AI 回复的结论；人在提问卡片里的回答也是一条人的发言，标着「提问卡片」，带着题干和选项；别的工具调用和输出、压缩摘要都没有", func(cmd *cobra.Command, args []string) error {
 		if len(args) == 0 || args[0] == "" {
 			return fmt.Errorf("usage: dyna retro digest <transcript.jsonl> [--ai-max N]")
 		}
