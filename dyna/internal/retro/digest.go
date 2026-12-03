@@ -22,9 +22,10 @@ import (
 // so it is the one place that still holds the opening turns once the context has lost them.
 //
 // The digest is: every human utterance, each with the conclusion of the AI reply right before it, the text the AI
-// said after its last tool call, i.e. what the human was actually answering. Nothing else: no tool calls, no tool
-// output, no thinking, no compaction summary, no harness-injected messages (task notifications, skill bodies,
-// local command echoes, `!` shell input).
+// said after its last tool call, i.e. what the human was actually answering. An answer given in an AskUserQuestion
+// card is a human utterance too (marked Card, with the questions and option labels it answered). Nothing else: no
+// tool calls, no other tool output, no thinking, no compaction summary, no harness-injected messages (task
+// notifications, skill bodies, local command echoes, `!` shell input).
 
 // AIMaxDefault is how many characters of the AI's conclusion a digest keeps.
 const AIMaxDefault = 1500
@@ -158,6 +159,7 @@ type Turn struct {
 	Timestamp string
 	Human     string
 	AI        string
+	Card      bool // Human holds answers given in an AskUserQuestion card (plus anything typed in the same record)
 }
 
 // Event is a turn or a compaction marker, in file order.
@@ -176,6 +178,109 @@ type Digest struct {
 	Compactions int
 }
 
+// Cards is how many of the turns are card answers.
+func (d Digest) Cards() int {
+	n := 0
+	for _, t := range d.Turns {
+		if t.Card {
+			n++
+		}
+	}
+	return n
+}
+
+// askToolName is the tool the AI asks a card with; the answer comes back as the result of that call, not as text.
+const askToolName = "AskUserQuestion"
+
+// cardAnswer is what the human answered in the card(s) this record answers, "" when none. asked holds the ids of
+// the main session's AskUserQuestion calls. The record is recognised by structure: a tool_result block whose
+// tool_use_id is one of those calls, not by how the result text starts (the words differ between Claude Code
+// versions). Closing the card or an interrupted session is_error and answers nothing.
+func cardAnswer(r Record, asked map[string]bool) string {
+	if r["type"] != "user" || truthy(r["isMeta"]) || truthy(r["isCompactSummary"]) {
+		return ""
+	}
+	blocks, _ := asMap(r["message"])["content"].([]any)
+	var parts []string
+	for _, b := range blocks {
+		block := asMap(b)
+		if block["type"] != "tool_result" || !asked[str(block["tool_use_id"])] || truthy(block["is_error"]) {
+			continue
+		}
+		if text := renderCard(asMap(r["toolUseResult"])); text != "" {
+			parts = append(parts, text)
+		} else if text := jsstr.Trim(toolResultText(block["content"])); text != "" {
+			parts = append(parts, text) // no structured result (an older format): the text as it is
+		}
+	}
+	return strings.Join(parts, "\n\n")
+}
+
+func toolResultText(content any) string {
+	if s, ok := content.(string); ok {
+		return s
+	}
+	var parts []string
+	blocks, _ := content.([]any)
+	for _, b := range blocks {
+		if block := asMap(b); block["type"] == "text" && isString(block["text"]) {
+			parts = append(parts, str(block["text"]))
+		}
+	}
+	return strings.Join(parts, "\n")
+}
+
+// renderCard writes the structured result of one card: per question its text, the option labels, the answer and
+// the note, if any. "" when the result has no answers.
+func renderCard(result map[string]any) string {
+	answers := asMap(result["answers"])
+	if len(answers) == 0 {
+		return ""
+	}
+	annotations := asMap(result["annotations"])
+	var blocks []string
+	done := map[string]bool{}
+	write := func(question string, options []string) {
+		answer, ok := answers[question]
+		if !ok || done[question] {
+			return
+		}
+		done[question] = true
+		lines := []string{"问：" + question}
+		if len(options) > 0 {
+			lines = append(lines, "选项："+strings.Join(options, " / "))
+		}
+		lines = append(lines, "答："+scalarText(answer))
+		if notes := str(asMap(annotations[question])["notes"]); notes != "" {
+			lines = append(lines, "备注："+notes)
+		}
+		blocks = append(blocks, strings.Join(lines, "\n"))
+	}
+	questions, _ := result["questions"].([]any)
+	for _, q := range questions {
+		qm := asMap(q)
+		var labels []string
+		opts, _ := qm["options"].([]any)
+		for _, o := range opts {
+			if l := str(asMap(o)["label"]); l != "" {
+				labels = append(labels, l)
+			}
+		}
+		write(str(qm["question"]), labels)
+	}
+	var rest []string // answers whose question the list does not hold: still the human's words
+	for k := range answers {
+		if !done[k] {
+			rest = append(rest, k)
+		}
+	}
+	sort.Strings(rest)
+	for _, k := range rest {
+		write(k, nil)
+	}
+	return strings.Join(blocks, "\n\n")
+}
+
 func scalarText(v any) string {
 	switch x := v.(type) {
 	case string:
@@ -191,8 +296,9 @@ func scalarText(v any) string {
 // Squeeze turns records into a digest.
 func Squeeze(records []Record, aiMax int) Digest {
 	var d Digest
-	var current []string // text said since the last tool call
-	fallback := ""       // the last thing said before a tool call, for replies that end on one
+	asked := map[string]bool{} // ids of the AskUserQuestion calls the AI made in the main session
+	var current []string       // text said since the last tool call
+	fallback := ""             // the last thing said before a tool call, for replies that end on one
 	conclusion := func() string {
 		if len(current) > 0 {
 			return jsstr.Trim(strings.Join(current, "\n"))
@@ -226,6 +332,9 @@ func Squeeze(records []Record, aiMax int) Digest {
 				block := asMap(b)
 				switch block["type"] {
 				case "tool_use":
+					if block["name"] == askToolName {
+						asked[str(block["id"])] = true
+					}
 					if len(current) > 0 {
 						fallback = strings.Join(current, "\n")
 					}
@@ -238,11 +347,17 @@ func Squeeze(records []Record, aiMax int) Digest {
 			}
 			continue
 		}
-		text := humanUtterance(r)
+		text, isCard := humanUtterance(r), false
+		if answer := cardAnswer(r, asked); answer != "" {
+			if text != "" {
+				answer += "\n\n打字：" + text // typed in the same record: after the card content
+			}
+			text, isCard = answer, true
+		}
 		if text == "" {
 			continue
 		}
-		turn := Turn{Index: len(d.Turns) + 1, Timestamp: str(r["timestamp"]), Human: text, AI: clip(conclusion(), aiMax)}
+		turn := Turn{Index: len(d.Turns) + 1, Timestamp: str(r["timestamp"]), Human: text, AI: clip(conclusion(), aiMax), Card: isCard}
 		current, fallback = nil, ""
 		d.Turns = append(d.Turns, turn)
 		d.Events = append(d.Events, Event{Turn: turn})
@@ -260,7 +375,11 @@ func quote(text string) string {
 
 // Render is the digest as text.
 func Render(d Digest) string {
-	lines := []string{fmt.Sprintf("# 会话摘要：人的发言 %d 条，会话压缩过 %d 次", len(d.Turns), d.Compactions), ""}
+	cards := ""
+	if n := d.Cards(); n > 0 {
+		cards = fmt.Sprintf("（其中 %d 条在提问卡片里）", n)
+	}
+	lines := []string{fmt.Sprintf("# 会话摘要：人的发言 %d 条%s，会话压缩过 %d 次", len(d.Turns), cards, d.Compactions), ""}
 	for _, e := range d.Events {
 		if e.Compact {
 			trigger := "?"
@@ -278,7 +397,11 @@ func Render(d Digest) string {
 		if e.Turn.AI != "" {
 			lines = append(lines, "上一条 AI 回复的结论：", quote(e.Turn.AI), "")
 		}
-		lines = append(lines, "人：", e.Turn.Human, "")
+		who := "人："
+		if e.Turn.Card {
+			who = "人（提问卡片）："
+		}
+		lines = append(lines, who, e.Turn.Human, "")
 	}
 	return strings.Join(lines, "\n")
 }
