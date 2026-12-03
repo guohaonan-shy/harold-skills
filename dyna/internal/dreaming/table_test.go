@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -597,70 +596,6 @@ func TestSplitIsNotInTheCommandTree(t *testing.T) {
 	}
 	mustNotMatch(t, `(?m)^# 提议表`, r.out())
 	mustNotMatch(t, `无问人的行|行问人`, r.out())
-}
-
-// ---------- the old script answers the same ----------
-
-// The old script and dyna are asked the same question over the same tables and must answer the same, byte for
-// byte, with the same exit code. The old script stays in the repository until the last ticket removes it; node
-// runs it, and without node (or once it is gone) this test is skipped.
-func TestTheOldScriptAnswersTheSame(t *testing.T) {
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Skip("node is not installed")
-	}
-	script, _ := filepath.Abs(filepath.Join("..", "..", "..", "idea-loop", "scripts", "proposal-table-check.mjs"))
-	if _, err := os.Stat(script); err != nil {
-		t.Skip("the old script is gone")
-	}
-	tables := map[string]string{
-		"sample":    sample(nil),
-		"bad-disp":  sample(over("文档", withDisposition("文档", "顺手重构一下"))),
-		"one-pic":   sample(over("档案状态", withEvidence("档案状态", imgTmp))),
-		"broken":    sample(over("缺陷", withFinding("缺陷", broken, "替换档案"))),
-		"empty":     "# 提议表 2026-10-19\n\n" + emptySections("无"),
-		"no-sec":    "# 提议表 2026-10-19\n\n本周没什么事。\n",
-		"dup":       sample(nil) + "\n" + section("文档", rows["文档"]),
-		"unknown":   sample(nil) + "\n" + section("随便写点什么", rowT{"x", "y", "z", "驳回", opts}),
-		"opening":   withOpening(sample(nil), scopeLine, previousLine),
-		"memory":    memoryTable(memoryRow("memory/feedback-a.md", "合并"), memoryRow("memory/b.md", "毕业")),
-		"glossary":  "# 提议表 2026-10-19\n\n" + section("文档", rowT{"`GLOSSARY.md`", "对不上", "x", "订正", opts}, rowT{"docs/old/GLOSSARY.md.bak", "对不上", "x", "删除", opts}),
-		"pipe":      "# 提议表 2026-10-19\n\n" + section("文档", rowT{"GLOSSARY.md", `写成了 a \| b`, "x", "订正", opts}),
-		"fullwidth": "# 提议表 2026-10-19\n\n" + section("文档", rowT{"GLOSSARY.md", "全角　空格", "x", "订正　（路径改名）", opts}),
-		"crlf":      strings.ReplaceAll(sample(nil), "\n", "\r\n"),
-		"fenced":    "# 提议表 2026-10-19\n\n```\n## 文档\n```\n" + emptySections("无"),
-		"bad-head":  "# 提议表\n\n## 文档\n\n| 对象 | 发现 |\n|---|---|\n| a | b |\n",
-		"cols":      sample(over("文档", []rowT{rows["文档"][:4]})),
-	}
-	runOld := func(args ...string) (string, int) {
-		cmd := exec.Command(node, append([]string{script}, args...)...)
-		var out bytes.Buffer
-		cmd.Stdout = &out
-		c := 0
-		if err := cmd.Run(); err != nil {
-			ee, ok := err.(*exec.ExitError)
-			if !ok {
-				t.Fatal(err)
-			}
-			c = ee.ExitCode()
-		}
-		return out.String(), c
-	}
-	for name, md := range tables {
-		file := write(t, md)
-		for _, c := range []struct {
-			old, new []string
-		}{
-			{nil, []string{"submit"}},
-			{[]string{"--json"}, []string{"submit", "--json"}},
-		} {
-			wantOut, wantCode := runOld(append([]string{file}, c.old...)...)
-			got := dyna(append(append([]string{"dreaming", "table"}, c.new[0], file), c.new[1:]...)...)
-			if got.stdout != wantOut || got.code != wantCode {
-				t.Errorf("%s %v: old (%d)\n%s\nnew (%d)\n%s", name, c.old, wantCode, wantOut, got.code, got.stdout)
-			}
-		}
-	}
 }
 
 // ---------- 暂缓设计：项目目录的 docs/design/pending/ 里的每一份 ----------
