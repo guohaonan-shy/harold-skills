@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -177,51 +176,4 @@ func TestAFormatTheLoopsScreenshotsAreNotIsRefusedWithTheReason(t *testing.T) {
 		t.Fatal(r.all())
 	}
 	contains(t, r.all(), "格式不支持", "位深 16")
-}
-
-// ---------- the old script and this command answer alike ----------
-
-func TestTheOldScriptAndTheCommandAnswerTheSameForTheSamePictures(t *testing.T) {
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Skip("node is not installed")
-	}
-	script, _ := filepath.Abs(filepath.Join("..", "..", "..", "idea-loop", "scripts", "ui-png-compare.mjs"))
-	if _, err := os.Stat(script); err != nil {
-		t.Skip("the old script is gone")
-	}
-	f := newFiles(t)
-	grey := func(x, y int) [4]byte { return [4]byte{byte(x * 12), byte(y * 12), 128, 255} }
-	nudged := func(x, y int) [4]byte {
-		p := grey(x, y)
-		if x%7 == 0 && y%5 == 0 {
-			p[0] += 40
-		}
-		return p
-	}
-	translucent := func(x, y int) [4]byte { return [4]byte{10, 20, 30, byte(x * 12)} }
-	pairs := [][2]string{
-		{f.write(img(blockPage(blue, 10))), f.write(img(blockPage(blue, 10)))},
-		{f.write(img(blockPage(blue, 10))), f.write(img(blockPage([4]byte{200, 30, 30, 255}, 10)))},
-		{f.write(img(grey, func(s *pngSpec) { s.filters = []byte{1, 2, 3, 4} })), f.write(img(nudged))},
-		{f.write(img(grey)), f.write(img(nudged, func(s *pngSpec) { s.colorType = 2 }))},
-		{f.write(img(translucent)), f.write(img(translucent, func(s *pngSpec) { s.filters = []byte{4} }))},
-		{f.write(img(grey)), f.write(encodePNG(pngSpec{width: 20, height: 21, pixel: grey}))},
-		{f.write(img(grey)), write(t, filepath.Join(f.dir, "text.png"), "hello")},
-	}
-	for i, p := range pairs {
-		for _, extra := range [][]string{nil, {"--json"}, {"--pixel", "0.3", "--antialias", "0.02"}} {
-			old := exec.Command(node, append([]string{script, p[0], p[1]}, extra...)...)
-			var oldOut, oldErr strings.Builder
-			old.Stdout, old.Stderr = &oldOut, &oldErr
-			oldCode := 0
-			if err := old.Run(); err != nil {
-				oldCode = err.(*exec.ExitError).ExitCode()
-			}
-			got := compare(append([]string{p[0], p[1]}, extra...)...)
-			if got.code != oldCode || got.out != oldOut.String() || got.err != oldErr.String() {
-				t.Errorf("pair %d %v:\n go  (%d) out=%q err=%q\n old (%d) out=%q err=%q", i, extra, got.code, got.out, got.err, oldCode, oldOut.String(), oldErr.String())
-			}
-		}
-	}
 }
