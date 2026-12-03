@@ -29,7 +29,9 @@ const Threshold = 3
 
 var (
 	overturnedRe = regexp.MustCompile(`[（(]已推翻[：:]`)
-	sessionRe    = regexp.MustCompile(`^[-*]` + jsstr.WS + `+([\w./-]+#\d+)`)
+	// The number after `#` is a GitHub issue number (`12`) or a Linear one: a team key (capital letter first, then
+	// capitals and digits) + `-` + digits (`FA-954`, `ENG2-7`). A lowercase key is not Linear's and stays unrecognised.
+	sessionRe    = regexp.MustCompile(`^[-*]` + jsstr.WS + `+([\w./-]+#(?:[A-Z][A-Z0-9]*-)?\d+)`)
 	occurrenceRe = regexp.MustCompile(`^##` + jsstr.WS + `+出现` + jsstr.WS + `*$`)
 	headingRe    = regexp.MustCompile(`^#{1,2}` + jsstr.WS)
 	bulletStart  = regexp.MustCompile(`^[-*]` + jsstr.WS)
@@ -117,7 +119,8 @@ type Pool struct {
 	Problems   []Problem   `json:"problems"`
 }
 
-// ParseCandidate reads one candidate file. The count is the number of distinct sessions (`<repo>#<number>`) among
+// ParseCandidate reads one candidate file. The count is the number of distinct sessions (`<repo>#<number>`, the number
+// being GitHub's `12` or Linear's `FA-954`) among
 // the occurrence lines that are not marked 已推翻: two lines from one session are one occurrence, and an overturned
 // line stays in the file but does not count. A file whose shape is wrong (no 出现 section or an empty one, an
 // occurrence line naming no session, no 状态 line or one outside the closed set, no 落点, no title) is a problem: a

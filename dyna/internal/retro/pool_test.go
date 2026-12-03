@@ -216,6 +216,41 @@ func TestAnOccurrenceLineThatNamesNoSessionIsAProblemNotASilentZero(t *testing.T
 	}
 }
 
+func TestThreeDifferentLinearSessionsCountThreePassAndExitZero(t *testing.T) {
+	code, res, out := countPool(t, map[string]string{"a.md": candidate(withOcc(line("shop-app#SHOP-12", "一"), line("shop-app#SHOP-15", "二"), line("admin-app#ADM-7", "三")))})
+	a := res.by("a.md")
+	if code != 0 || a.Count != 3 || !a.Passes || len(res.Problems) != 0 {
+		t.Fatal(code, a, res.Problems, out)
+	}
+}
+
+func TestTheSameLinearNumberOnTwoLinesIsOneSessionAndALinearNumberDiffersFromAGitHubOneOfTheSameDigits(t *testing.T) {
+	_, res, _ := countPool(t, map[string]string{
+		"same.md":   candidate(withOcc(line("shop-app#SHOP-12", "一"), line("shop-app#SHOP-12", "同一场里又一句"), line("shop-app#SHOP-15", "三"))),
+		"mixed.md":  candidate(withOcc(line("shop-app#12", "GitHub 的 12 号"), line("shop-app#SHOP-12", "Linear 的 12 号"))),
+		"digits.md": candidate(withOcc(line("shop-app#ENG2-7", "团队 key 里带数字"), line("shop-app#ENG2-8", "另一场"))),
+	})
+	if res.by("same.md").Count != 2 || res.by("mixed.md").Count != 2 || res.by("digits.md").Count != 2 {
+		t.Fatal(res)
+	}
+}
+
+func TestAnOverturnedLinearLineDoesNotCount(t *testing.T) {
+	_, res, _ := countPool(t, map[string]string{"a.md": candidate(withOcc(line("shop-app#SHOP-12", "一"), line("shop-app#SHOP-15", "二", "（已推翻：「选错了」）")))})
+	if res.by("a.md").Count != 1 {
+		t.Fatal(res)
+	}
+}
+
+func TestALowercasePrefixOrAnIdThatIsNoNumberIsAProblemNotACountedSession(t *testing.T) {
+	for _, session := range []string{"shop-app#shop-12", "shop-app#abc", "shop-app#SHOP-", "shop-app#-12"} {
+		code, res, out := countPool(t, map[string]string{"a.md": candidate(withOcc(line(session, "写错的号")))})
+		if code != 2 || res.by("a.md").Count != 0 || len(res.Problems) != 1 || !strings.Contains(res.Problems[0].Message, "认不出会话") {
+			t.Fatal(session, code, res, out)
+		}
+	}
+}
+
 func TestMissingTheTitleOrTheLandingIsAProblem(t *testing.T) {
 	code, res, _ := countPool(t, map[string]string{"a.md": candidate(func(c *cand) { c.landing = nil })})
 	if code == 0 || !strings.Contains(res.Problems[0].Message, "落点") {
@@ -384,6 +419,32 @@ func TestRejectedOnceANewSessionCameUpAfterwardsReopenedAndNamesTheSession(t *te
 	r.commit(rejectedCandidate("驳回（人说这条太窄）", occs["a"], occs["b"], occs["c"]), "2026-03-01T09:00:00")
 	o, res := r.ask()
 	if o.code != 0 || !res.Reopened || fmt.Sprint(res.NewOccurrences) != "[shop-app#18]" {
+		t.Fatal(o.all())
+	}
+}
+
+func TestRejectedOnceANewLinearSessionCameUpAfterwardsReopenedAndNamesIt(t *testing.T) {
+	r := newRepo(t)
+	linear := func(n int) string {
+		return fmt.Sprintf("- shop-app#SHOP-%d（2026-10-%02d）：「折扣码填错了要等提交才报错」；决定记录：[[%d]]", n, n, n)
+	}
+	r.commit(rejectedCandidate("驳回（人说这条太窄）", linear(12), linear(15)), "2026-02-01T09:00:00")
+	r.commit(rejectedCandidate("驳回（人说这条太窄）", linear(12), linear(15), linear(18)), "2026-03-01T09:00:00")
+	o, res := r.ask()
+	if o.code != 0 || !res.Reopened || fmt.Sprint(res.NewOccurrences) != "[shop-app#SHOP-18]" {
+		t.Fatal(o.all())
+	}
+}
+
+func TestRejectedOnceAndOnlyAnAlreadyKnownLinearSessionAgainIsNotReopened(t *testing.T) {
+	r := newRepo(t)
+	linear := func(n int, words string) string {
+		return fmt.Sprintf("- shop-app#SHOP-%d（2026-10-%02d）：「%s」；决定记录：[[%d]]", n, n, words, n)
+	}
+	r.commit(rejectedCandidate("驳回（人说这条太窄）", linear(12, "一"), linear(15, "二")), "2026-02-01T09:00:00")
+	r.commit(rejectedCandidate("驳回（人说这条太窄）", linear(12, "一"), linear(15, "二"), linear(12, "同一场里又一句")), "2026-03-01T09:00:00")
+	o, res := r.ask()
+	if o.code != 0 || res.Reopened || len(res.NewOccurrences) != 0 {
 		t.Fatal(o.all())
 	}
 }
