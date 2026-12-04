@@ -73,7 +73,7 @@ func TestRegistryHasEverySeoCommandMarkedForSessionsWithTheArgumentsTheOldScript
 		t.Fatal(err)
 	}
 	want := []string{
-		"seo allocate", "seo check", "seo compare-audits", "seo due", "seo file-issues", "seo gaps",
+		"seo allocate", "seo check", "seo compare-audits", "seo due", "seo file-issues", "seo gaps", "seo merged-volume",
 		"seo og html", "seo og layouts", "seo og md5", "seo og render", "seo parse", "seo provenance", "seo record body",
 		"seo record from-rollback", "seo record list", "seo scope", "seo sync-context", "seo verify-live", "seo writing lint",
 	}
