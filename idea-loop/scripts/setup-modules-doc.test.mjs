@@ -5,6 +5,9 @@
  *   whether it is asked (`idea-loop:uiux-design`, `idea-loop:seo-scan`, `ai-eval:eval-setup`) and a steps link that opens.
  * - Design's two pieces left the core: no Mobbin row in the preflight table, no "做不做 UI 设计" in the questions, no LFS
  *   line in 「写」; they live in `references/design.md`.
+ * - Whether design archive assets go through Git LFS is judged by git (`git check-attr filter`, which counts the parent directories'
+ *   `.gitattributes` too), in design.md step 1 only; the survey points there and no longer reads `<项目目录>/.gitattributes`
+ *   (spec setup-lfs-check-git-attr, #569).
  * - The evaluation steps say `EVAL.md` is at the code repository root and setup does not commit it.
  * - The four device / repo tasks sit in one 「定时任务」 section; the body stays at or under 4500 characters (the plugin line; the 「迁移」 pointer took the room that was left under the old 4000).
  *
@@ -54,6 +57,22 @@ test('design left the core: no Mobbin preflight row, no UI question, no LFS line
   const design = read('references', 'design.md');
   assert.match(design, /Git LFS/);
   assert.match(design, /Mobbin/);
+});
+
+test('design.md step 1 asks git with `git check-attr filter`, not the project directory file alone', () => {
+  const design = read('references', 'design.md');
+  assert.match(design, /git check-attr filter/, 'the judgement is git check-attr filter');
+  for (const f of ['a.png', 'a.gif', 'a.webm']) assert.ok(design.includes(`docs/design/prod/pages/x/assets/${f}`), `${f} is one of the sample paths`);
+  assert.doesNotMatch(design, /\.gitattributes`[^\n。]*已有这几条就跳过/, 'skipping is not hung on the project directory file');
+  assert.match(design, /按 git 的判定/, 'the completion condition follows what git says');
+});
+
+test('survey.md no longer reads the project directory .gitattributes and points the design part at design.md', () => {
+  const survey = read('references', 'survey.md');
+  assert.doesNotMatch(survey, /`<项目目录>\/\.gitattributes` 的 LFS 规则/, 'no LFS judgement from the project directory file');
+  assert.doesNotMatch(survey.split('项目目录里读')[1] ?? '', /\.gitattributes/, 'the project directory reading list has no .gitattributes');
+  const row = survey.split('\n').find((l) => l.includes('已接过的')) ?? '';
+  assert.match(row, /design\.md/, 'the 已接过的 line points at design.md');
 });
 
 test('the evaluation steps say EVAL.md is at the code repository root and setup does not commit it', () => {
