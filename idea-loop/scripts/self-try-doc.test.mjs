@@ -6,7 +6,8 @@
  * whether a thing outside the two lines is done by the agent first; 「沟通」's 「要对方什么」 stopped at 「对卡点问题的判断、权限或资源」.
  *
  * Whether a model really goes and tries is decided by the replay case `self-try-before-handoff`; this pins that the fixed text
- * has the item, names the two lines, sits between 「停下问我」 and 「其余你自己定」, and that 「要对方什么」 asks for a step to follow.
+ * has the item, names the two lines, sits between 「停下问我」 and 「其余你自己定」, says a 卡点 is one that was tried (method + step it
+ * stuck on) and that tasks listed as options for the human count as handed over too, and that 「要对方什么」 asks for a step to follow.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -47,8 +48,11 @@ test('「思考与决策」has 「底线之外先自己试」: names both lines,
   assert.match(b, /「只由我做」/);
   assert.match(b, /「停下问我」/);
   assert.match(b, /卡点/, '试到卡点才来问');
-  assert.match(b, /试过什么/);
-  assert.match(b, /卡在哪/);
+  assert.match(b, /卡点是试出来的/, '卡点要是试出来的');
+  assert.match(b, /用了什么方法/);
+  assert.match(b, /卡在哪一步/);
+  assert.match(b, /「进不去」「做不到」要有这一步的结果撑着/, '没试过的进不去、做不到不算卡点');
+  assert.match(b, /选项里要我去做的事，也算交给我，同样先自己试/, '摆给人的选项里让人去做的事也算交给人');
   assert.match(b, /登录态的浏览器/, '例子里有带人登录态的浏览器');
 });
 
