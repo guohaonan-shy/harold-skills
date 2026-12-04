@@ -318,47 +318,6 @@ func TestADateLookingTitleIsStillAString(t *testing.T) {
 	}
 }
 
-// The old script answers the same over a pool that has a bit of everything.
-func TestPoolCountAnswersLikeTheOldScript(t *testing.T) {
-	node, script := oldScript(t, "retro-pool-count.mjs")
-	dir := t.TempDir()
-	files := map[string]string{
-		"a.md":     candidate(withOcc(line("shop-app#1", "一"), line("shop-app#2", "二"), line("admin-app#7", "三"))),
-		"b.md":     candidate(func(c *cand) { c.status = sp("- 状态：驳回（只在一个页面出现）") }),
-		"c.md":     candidate(func(c *cand) { c.section = nil }),
-		"d.md":     candidate(func(c *cand) { c.status = sp("- 状态：待定") }),
-		"e.md":     candidate(withOcc("- 上周某次会话里：「折扣码填错了」")),
-		"f.md":     candidate(func(c *cand) { c.landing = nil }),
-		"g.md":     candidate(func(c *cand) { c.status = sp("- 状态：已开 issue（https://example.test/o/r/issues/9）") }),
-		"index.md": "# x",
-	}
-	body := candidate()
-	rest := body[strings.Index(body, "\n---\n")+5:]
-	files["h.md"] = "---\ntitle: \"未闭合\ntags: [a\n---\n" + rest
-	files["i.md"] = "---\n- a\n- b\n---\n" + rest
-	files["j.md"] = "---\ntitle: 123\n---\n" + rest
-	files["k.md"] = rest
-	files["l.md"] = strings.Replace(body, `title: "结算页：折扣码输入框失焦后再校验"`, "title: 2026-10-26", 1)
-	files["m.md"] = "---\n---\n" + rest
-	for n, md := range files {
-		writeFile(t, filepath.Join(dir, n), md)
-	}
-	want := runOld(t, node, nil, script, dir)
-	got := dyna(nil, "retro", "pool", "count", dir)
-	if got.stdout != want.stdout || got.code != want.code {
-		t.Fatalf("old (%d)\n%s\nnew (%d)\n%s", want.code, want.stdout, got.code, got.stdout)
-	}
-	// the repository's own pool
-	real := repoPath("docs", "records", "retro-candidates")
-	if _, err := os.Stat(real); err == nil {
-		want := runOld(t, node, nil, script, real)
-		got := dyna(nil, "retro", "pool", "count", real)
-		if got.stdout != want.stdout || got.code != want.code {
-			t.Fatalf("the repository's pool: old (%d)\n%s\nnew (%d)\n%s", want.code, want.stdout, got.code, got.stdout)
-		}
-	}
-}
-
 // ---------- reopened ----------
 
 var occs = map[string]string{
@@ -573,30 +532,5 @@ func TestReopenedNoArgumentIsAUsageErrorAFileThatIsNotThereOrNotInGitExitsTwo(t 
 	writeFile(t, loose, rejectedCandidate("驳回（太窄）", occs["a"]))
 	if r := dyna(nil, "retro", "pool", "reopened", loose); r.code != 2 || !strings.Contains(r.stderr, "git") {
 		t.Fatal(r)
-	}
-}
-
-func TestReopenedAnswersLikeTheOldScript(t *testing.T) {
-	node, script := oldScript(t, "retro-pool-reopened.mjs")
-	r := newRepo(t)
-	r.commit(rejectedCandidate("驳回（太窄）", occs["a"], occs["b"]), "2026-02-01T09:00:00")
-	r.commit(rejectedCandidate("驳回（太窄）", occs["a"], occs["b"], occs["c"]), "2026-03-01T09:00:00")
-	check := func(name string) {
-		want := runOld(t, node, nil, script, r.file)
-		got := dyna(nil, "retro", "pool", "reopened", r.file)
-		if got.stdout != want.stdout || got.code != want.code || got.stderr != want.stderr {
-			t.Errorf("%s: old (%d)\n%s%s\nnew (%d)\n%s%s", name, want.code, want.stdout, want.stderr, got.code, got.stdout, got.stderr)
-		}
-	}
-	check("reopened")
-	r.commit(rejectedCandidate("驳回（再驳回）", occs["a"], occs["b"], occs["c"]), "2026-04-01T09:00:00")
-	check("rejected again")
-	writeFile(t, r.file, rejectedCandidate("在池里", occs["a"]))
-	check("not rejected now")
-	missing := filepath.Join(r.dir, "gone.md")
-	want := runOld(t, node, nil, script, missing)
-	got := dyna(nil, "retro", "pool", "reopened", missing)
-	if got.code != want.code || !strings.HasPrefix(got.stderr, "retro-pool-reopened:") || !strings.HasPrefix(want.stderr, "retro-pool-reopened:") {
-		t.Errorf("missing file: old (%d) %s new (%d) %s", want.code, want.stderr, got.code, got.stderr)
 	}
 }

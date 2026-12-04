@@ -412,50 +412,6 @@ func TestCLIDirKeepsTheSearchToThatOneDirectory(t *testing.T) {
 	}
 }
 
-// ---------- the old script answers the same ----------
-
-func TestDigestAndLocateAnswerLikeTheOldScript(t *testing.T) {
-	node, script := oldScript(t, "session-digest.mjs")
-	h := newFakeHome(t)
-	full := h.put("-wt", "self-id", session()...)
-	h.put("-one", "id-a", human(cardTask))
-	h.put("-two", "id-b", human(cardTask))
-	h.put("-dispatch", "dispatch-id", dispatcherRecords...)
-	emoji := h.put("-emoji", "emoji-id", say(strings.Repeat("😀前文。", 40)+"问你：选哪个？"), human("A"), human("B", rec{"timestamp": nil}))
-
-	oldEnv := func(id string) map[string]string {
-		env := map[string]string{"HOME": h.home}
-		if id != "" {
-			env["CLAUDE_CODE_SESSION_ID"] = id
-		}
-		return env
-	}
-	same := func(name string, want outcome, got outcome) {
-		t.Helper()
-		if want.stdout != got.stdout || want.stderr != got.stderr || want.code != got.code {
-			t.Errorf("%s: old (%d)\n%s%s\nnew (%d)\n%s%s", name, want.code, want.stdout, want.stderr, got.code, got.stdout, got.stderr)
-		}
-	}
-	for _, file := range []string{full, emoji} {
-		same("digest "+filepath.Base(file), runOld(t, node, oldEnv(""), script, "digest", file), dyna(nil, "retro", "digest", file))
-		same("digest --ai-max "+filepath.Base(file), runOld(t, node, oldEnv(""), script, "digest", file, "--ai-max", "30"), dyna(nil, "retro", "digest", file, "--ai-max", "30"))
-	}
-	for name, c := range map[string]struct {
-		id   string
-		args []string
-	}{
-		"by id":           {"self-id", nil},
-		"by session flag": {"", []string{"--session", "self-id"}},
-		"id then marker":  {"gone-id", []string{"--marker", marker}},
-		"two by marker":   {"", []string{"--marker", marker}},
-		"nothing":         {"", nil},
-		"none by id":      {"gone-id", nil},
-		"dir":             {"", []string{"--dir", h.projects("-dispatch"), "--marker", marker}},
-	} {
-		same("locate "+name, runOld(t, node, oldEnv(c.id), append([]string{script, "locate"}, c.args...)...), dyna(oldEnv(c.id), append([]string{"retro", "locate"}, c.args...)...))
-	}
-}
-
 // ---------- answers given in an AskUserQuestion card ----------
 //
 // Record shapes follow what Claude Code writes (checked 2026-12-03 against local transcripts): the AI's card is an

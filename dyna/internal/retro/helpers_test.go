@@ -33,21 +33,6 @@ func repoPath(parts ...string) string {
 
 func pluginRoot() string { return repoPath("idea-loop") }
 
-// oldScript is the old Node script for the module's commands; without node (or once the script is gone) the test
-// that asks for it is skipped. The old scripts stay in the repository until the last ticket removes them.
-func oldScript(t *testing.T, name string) (node, script string) {
-	t.Helper()
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Skip("node is not installed")
-	}
-	script = repoPath("idea-loop", "scripts", name)
-	if _, err := os.Stat(script); err != nil {
-		t.Skip("the old script is gone")
-	}
-	return node, script
-}
-
 // runOld runs node with the script and the arguments, with HOME and the session id as given.
 func runOld(t *testing.T, node string, env map[string]string, args ...string) outcome {
 	t.Helper()
