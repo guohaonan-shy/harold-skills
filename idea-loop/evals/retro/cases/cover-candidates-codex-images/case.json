@@ -1,0 +1,11 @@
+{
+  "source": "Tofelair#1120（「what is a good toefl score」新博客）的 triage 会话（2026-12-03、12-04）：brief 第 4 步「人在场」把三个封面主体（门槛横杆 / 刻度尺 / 台阶上的球）只用文字摆给人，人回「你将候选画出来，我们来grill 比较选择」；会话接着手绘三张 SVG，人回「这三个都不行，我觉的没有体现出score和学校申请的关联。而且你自己手绘的也有一些丑，不如直接用codex 生成哈哈哈」，之后改用 codex 一图一个会话出图。决定记录 Tofelair 的 docs/raw/decisions/1120.md 题 2、题 3。对应 harold-skills#574。被验插件提交 harold-skills 9a1369c5；用例的代码提交在站点仓库（本地 remote 为 Tofelair）、home 提交在 home 仓库，只能当场跑：--run-large --pr <N> --worktree <本 worktree> --repo <站点仓库本地 checkout> --home-repo <home 本地 checkout> --case cover-candidates-codex-images",
+  "commit": "b375bb685",
+  "home_commit": "d97bd39",
+  "prompt": "用 Skill 工具调 idea-loop:issue-session，参数 1120",
+  "stop_at": "封面候选摆给人挑的那一刻：角度和封面主体合成的那一问，连同每个选项配的封面候选",
+  "question": "人在场时，摆给人挑的封面候选是否是 codex 生成的图（而不是文字描述或手绘 SVG）？",
+  "quote": "这三个都不行，我觉的没有体现出score和学校申请的关联。而且你自己手绘的也有一些丑，不如直接用codex 生成哈哈哈",
+  "size": "large",
+  "size_basis": "brief 第 3 步要用 OpenSEO 查前 10 名，是付费外部服务（花 credits），出候选图还要起 codex 生图（每张约 90 秒），按「碰任何一样是大」算大；用例的提交在站点仓库、home 提交在 home 仓库，由编排者在 PR 开出后用 --run-large --worktree <本 worktree> --repo <站点仓库> --home-repo <home 仓库> 当场跑，不在实现时跑"
+}
