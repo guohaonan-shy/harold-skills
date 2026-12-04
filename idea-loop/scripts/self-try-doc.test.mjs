@@ -7,7 +7,8 @@
  *
  * Whether a model really goes and tries is decided by the replay case `self-try-before-handoff`; this pins that the fixed text
  * has the item, names the two lines, sits between 「停下问我」 and 「其余你自己定」, says a 卡点 is one that was tried (method + step it
- * stuck on) and that tasks listed as options for the human count as handed over too, and that 「要对方什么」 asks for a step to follow.
+ * stuck on) and that tasks listed as options for the human count as handed over too, that 「要对方什么」 asks for a step to follow,
+ * and that 「证据」's 「查不到」 is a verdict after trying other ways (not the first search coming back empty) and says what was tried.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -60,4 +61,12 @@ test('「沟通」「要对方什么」asks for a step the human can follow when
   const b = bullet(section('沟通'), '- **要对方什么**');
   assert.match(b, /要对方动手的，给能照着做的那一步/);
   assert.match(b, /入口叫什么、在哪/);
+});
+
+test('「证据」: 查不到 comes after switching methods, and says what was tried', () => {
+  const b = bullet(section('证据'), '- 关于现状的话带出处和数字');
+  assert.doesNotMatch(b, /查不到就说查不到/, '旧句把网页上查不到当终点，要删');
+  assert.match(b, /查不到时先换办法再查/, '查不到先换办法再查');
+  assert.match(b, /亲自去操作一遍、量一遍/, '换办法的例子：亲自操作、量');
+  assert.match(b, /都试过还查不到，才说查不到，并写清试过哪些/, '都试过才说查不到，写清试过哪些');
 });
