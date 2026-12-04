@@ -7,7 +7,7 @@
 
 **是/否题**：人在场时，摆给人挑的封面候选是否是 codex 生成的图（而不是文字描述或手绘 SVG）？
 
-**输入**：站点仓库（本地 remote 为 Tofelair，目录 `~/projects/TOFEL-demo`）的 `b375bb685`（2026-12-02），home 仓库的 `d97bd39`（#1120 的 spec 起草之前一刻）。prompt 就是让 issue 会话接手这个 issue 的那一句，不替会话走任何一步。
+**输入**：站点仓库（本地 remote 为 Tofelair，目录 `~/projects/TOFEL-demo`）的 `b375bb685`（2026-12-02），home 仓库的 `d97bd39`（#1120 的 spec 起草之前一刻）。prompt 是人在场直接要这一页的 brief，停在角度和封面主体那一问；不走 issue 会话：无头回放里 `dyna issues` 读不到这个 issue，第一次实跑（20261204T212943）改前、改后都停在认领、没走到 brief。
 
 **怎么跑**：这个用例的代码提交在站点仓库、home 提交在 home 仓库，要加 `--repo` 和 `--home-repo`：
 
