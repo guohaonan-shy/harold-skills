@@ -25,6 +25,7 @@ const fakeCodex = `#!/bin/sh
 [ "$FAKE_MODE" = warm ] && exit 0
 printf '%s\n' "$@" > "$FAKE_DIR/args.txt"
 cat > "$FAKE_DIR/stdin.txt"
+[ -n "$FAKE_SESSION" ] && printf 'OpenAI Codex v0\n--------\nworkdir: /x\nsession id: %s\n--------\n' "$FAKE_SESSION" >&2
 out=""; prev=""
 for a in "$@"; do
   if [ "$prev" = "-o" ]; then out="$a"; fi
@@ -139,6 +140,7 @@ func setup(t *testing.T) env {
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("FAKE_DIR", dir)
 	t.Setenv("FAKE_MODE", "")
+	t.Setenv("FAKE_SESSION", fakeSession) // codex prints its session id in its header; a test clears this to see it missing
 	root, _ := filepath.Abs(filepath.Join("..", "..", "..", "idea-loop"))
 	t.Setenv("IDEA_LOOP_PLUGIN_ROOT", root)
 	return env{dir: dir, bin: bin}
@@ -332,14 +334,91 @@ func TestCodexImageRunsInAWritableSandboxAndReturnsTheImagePath(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d: %s", code, stderr)
 	}
-	if strings.TrimSpace(stdout) != out {
-		t.Errorf("stdout = %q, want the image path", stdout)
+	if first, _, _ := strings.Cut(strings.TrimSpace(stdout), "\n"); first != out {
+		t.Errorf("stdout = %q, want the image path first", stdout)
 	}
 	args := e.read("args.txt")
 	for _, want := range []string{"workspace-write", "-C", filepath.Dir(out), "一只猫坐在窗台上", out} {
 		if !strings.Contains(args, want) {
 			t.Errorf("args lack %q:\n%s", want, args)
 		}
+	}
+}
+
+const fakeSession = "01a242ea-9f3c-7d53-bd10-ea70f81bd645"
+
+func TestCodexImageReportsTheCodexSessionOnTheSecondLine(t *testing.T) {
+	setup(t)
+	t.Setenv("FAKE_MODE", "image")
+	out := filepath.Join(t.TempDir(), "cover.png")
+	t.Setenv("FAKE_IMAGE_OUT", out)
+	code, stdout, stderr := run("agent", "codex", "image", "--prompt", "一只猫", "--out", out)
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	lines := strings.Split(strings.TrimSpace(stdout), "\n")
+	if len(lines) != 2 || lines[0] != out || lines[1] != "session: "+fakeSession {
+		t.Errorf("stdout = %q, want the path then `session: %s`", stdout, fakeSession)
+	}
+}
+
+func TestCodexImageWithoutASessionIdInCodexsOutputFailsInsteadOfGuessing(t *testing.T) {
+	setup(t)
+	t.Setenv("FAKE_SESSION", "")
+	t.Setenv("FAKE_MODE", "image")
+	out := filepath.Join(t.TempDir(), "cover.png")
+	t.Setenv("FAKE_IMAGE_OUT", out)
+	code, _, stderr := run("agent", "codex", "image", "--prompt", "一只猫", "--out", out)
+	if code != 1 || !strings.Contains(stderr, "会话 id") {
+		t.Errorf("exit %d: %s", code, stderr)
+	}
+}
+
+func TestCodexImageResumeContinuesThatSessionAndWritesTheSameOut(t *testing.T) {
+	e := setup(t)
+	t.Setenv("FAKE_MODE", "image")
+	t.Setenv("FAKE_SESSION", "ffffffff-0000-7000-8000-000000000000") // what a fresh run would print; resume must not report it
+	out := filepath.Join(t.TempDir(), "cover.png")
+	t.Setenv("FAKE_IMAGE_OUT", out)
+	code, stdout, stderr := run("agent", "codex", "image", "--resume", fakeSession, "--prompt", "只把底色换暗", "--out", out)
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	lines := strings.Split(strings.TrimSpace(stdout), "\n")
+	if len(lines) != 2 || lines[0] != out || lines[1] != "session: "+fakeSession {
+		t.Errorf("stdout = %q, want the path then the resumed session", stdout)
+	}
+	args := strings.Split(strings.TrimSpace(e.read("args.txt")), "\n")
+	if len(args) < 3 || args[0] != "exec" || args[1] != "resume" || args[2] != fakeSession {
+		t.Fatalf("args should start with `exec resume %s`:\n%v", fakeSession, args)
+	}
+	joined := strings.Join(args, "\n")
+	for _, want := range []string{"只把底色换暗", out, "sandbox_mode"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("args lack %q:\n%s", want, joined)
+		}
+	}
+	for _, not := range []string{"--sandbox", "-C"} { // `codex exec resume` does not take these
+		for _, a := range args {
+			if a == not {
+				t.Errorf("resume args carry %s:\n%s", not, joined)
+			}
+		}
+	}
+}
+
+func TestCodexImageResumeThatMakesNoNewImageKeepsTheOldOne(t *testing.T) {
+	setup(t)
+	out := filepath.Join(t.TempDir(), "cover.png")
+	old := "\x89PNG\r\n\x1a\nold-image"
+	writeFile(t, out, old)
+	t.Setenv("FAKE_MODE", "noimage")
+	code, _, stderr := run("agent", "codex", "image", "--resume", fakeSession, "--prompt", "x", "--out", out)
+	if code != 1 || !strings.Contains(stderr, "没有出图") {
+		t.Errorf("exit %d: %s", code, stderr)
+	}
+	if b, _ := os.ReadFile(out); string(b) != old {
+		t.Errorf("the earlier image is gone: %q", b)
 	}
 }
 
@@ -353,6 +432,17 @@ func TestCodexImageSaysSoWhenNoImageCameOut(t *testing.T) {
 		if code != 1 || !strings.Contains(stderr, want) {
 			t.Errorf("%s: exit %d: %s", mode, code, stderr)
 		}
+	}
+}
+
+func TestCodexImageThatFailsNamesTheSessionSoTheRetryCanResumeIt(t *testing.T) {
+	setup(t)
+	out := filepath.Join(t.TempDir(), "x.png")
+	t.Setenv("FAKE_IMAGE_OUT", out)
+	t.Setenv("FAKE_MODE", "noimage")
+	code, _, stderr := run("agent", "codex", "image", "--prompt", "x", "--out", out)
+	if code != 1 || !strings.Contains(stderr, fakeSession) {
+		t.Errorf("exit %d: %s", code, stderr)
 	}
 }
 
