@@ -183,18 +183,25 @@ func codexRun(d Deps, cmd *cobra.Command) error {
 
 func codexImageCommand(d Deps) *cobra.Command {
 	c := leaf("image",
-		"起 codex exec 用它内置的生图工具出一张图，存到 --out（可写沙箱，工作目录是 --out 所在目录）；stdin 关掉，默认 10 分钟超时，退出或超时时结束整个进程组；成功打印图的路径，没出图报错退出 1，超时退出 124，codex 自己非零退出时 dyna 以同一个码退出",
+		"起 codex exec 用它内置的生图工具出一张图，存到 --out（可写沙箱，工作目录是 --out 所在目录）；stdin 关掉，默认 10 分钟超时，退出或超时时结束整个进程组；成功打印两行：图的路径、`session: <codex 会话 id>`（从 codex 开头打印的 session id 取，取不到报错退出 1）；--resume <会话 id> 在那个会话里接着出图（codex exec resume），存到同一个 --out，打印的会话 id 就是传入的；没出图报错退出 1（报错里带这次的会话 id，重试用 --resume；--resume 时 --out 上原有的图原样留着），超时退出 124，codex 自己非零退出时 dyna 以同一个码退出",
 		"dyna agent codex image --help",
 		cobra.NoArgs,
 		func(cmd *cobra.Command, args []string) error { return codexImage(d, cmd) })
 	c.Flags().String("prompt-file", "", "生图要求所在的文件（与 --prompt 二选一）")
 	c.Flags().String("prompt", "", "生图要求文字（与 --prompt-file 二选一）")
 	c.Flags().String("out", "", "图存成这个文件，如 canvas/assets/hero.png（必填）")
+	c.Flags().String("resume", "", "在这个 codex 会话里接着出图（用上一次打印的会话 id）；prompt 只写要改什么")
 	c.Flags().String("model", "", "模型（默认用 Codex 配置里的）")
 	c.Flags().String("bin", "", "codex 命令（默认 PATH 上的 codex；测试放假的）")
 	c.Flags().String("timeout", DefaultImageTimeout.String(), "超过这个时长就结束它（如 10m、90s）")
 	return c
 }
+
+// sessionLine is the line codex prints in its header: `session id: <uuid>`.
+var sessionLine = regexp.MustCompile(`(?m)^session id: ([0-9A-Za-z-]+)\s*$`)
+
+// sessionWord keeps a --resume value from being taken for a flag or carrying anything but an id.
+var sessionWord = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z-]*$`)
 
 var pngMagic = []byte{0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'}
 
@@ -215,6 +222,10 @@ func codexImage(d Deps, cmd *cobra.Command) error {
 	if err != nil {
 		return err
 	}
+	resume, _ := cmd.Flags().GetString("resume")
+	if resume != "" && !sessionWord.MatchString(resume) {
+		return fmt.Errorf("--resume 要给上一次打印的会话 id（形如 01a242ea-9f3c-7d53-bd10-ea70f81bd645）；收到「%s」", resume)
+	}
 	binFlag, _ := cmd.Flags().GetString("bin")
 	bin, err := lookCodex(binFlag)
 	if err != nil {
@@ -224,39 +235,88 @@ func codexImage(d Deps, cmd *cobra.Command) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	_ = os.Remove(out)
+	// "出图了" must mean this run wrote it. A resumed run is a change to an image that exists, so the old one is
+	// set aside rather than deleted: a failed change leaves it where it was.
+	prev := ""
+	if resume != "" {
+		if _, err := os.Stat(out); err == nil {
+			prev = out + ".prev"
+			if err := os.Rename(out, prev); err != nil {
+				return err
+			}
+		}
+	} else {
+		_ = os.Remove(out)
+	}
+	keepOld := func() {
+		if prev != "" {
+			_ = os.Rename(prev, out)
+		}
+	}
 	logFile, err := os.CreateTemp("", "dyna-codex-image-*.log")
 	if err != nil {
 		return err
 	}
 	defer logFile.Close()
 
-	ask := fmt.Sprintf("用你内置的生图工具生成一张图。要求：\n\n%s\n\n生成后把图存成这个路径：%s。只生成这一张，不要改动或新建别的文件。存好后只回复一句话，写明保存的路径。", strings.TrimSpace(prompt), out)
-	args := []string{"exec", "--sandbox", "workspace-write", "--skip-git-repo-check", "--color", "never", "-C", dir}
-	if model, _ := cmd.Flags().GetString("model"); model != "" {
-		args = append(args, "-m", model)
+	var args []string
+	if resume == "" {
+		ask := fmt.Sprintf("用你内置的生图工具生成一张图。要求：\n\n%s\n\n生成后把图存成这个路径：%s。只生成这一张，不要改动或新建别的文件。存好后只回复一句话，写明保存的路径。", strings.TrimSpace(prompt), out)
+		args = []string{"exec", "--sandbox", "workspace-write", "--skip-git-repo-check", "--color", "never", "-C", dir}
+		if model, _ := cmd.Flags().GetString("model"); model != "" {
+			args = append(args, "-m", model)
+		}
+		args = append(args, ask)
+	} else {
+		// `codex exec resume` takes neither --sandbox nor -C: the sandbox goes in as a config override, and the
+		// working directory is the one this process starts in (the folder of --out, the same as the first run).
+		ask := fmt.Sprintf("接着改这张图。要求：\n\n%s\n\n改好后用内置的生图工具重新生成，仍存成这个路径：%s，覆盖原图。只改这一张，不要改动或新建别的文件。存好后只回复一句话，写明保存的路径。", strings.TrimSpace(prompt), out)
+		args = []string{"exec", "resume", resume, "--skip-git-repo-check", "-c", `sandbox_mode="workspace-write"`}
+		if model, _ := cmd.Flags().GetString("model"); model != "" {
+			args = append(args, "-m", model)
+		}
+		args = append(args, ask)
 	}
-	args = append(args, ask)
 	res, err := proctree.Run(bin, args, proctree.Options{Dir: dir, Stdout: logFile, Stderr: logFile, Timeout: timeout})
 	if err != nil {
+		keepOld()
 		return fmt.Errorf("起不来 %s：%v", bin, err)
 	}
 	partial := fmt.Sprintf("Codex 的过程日志：%s", logFile.Name())
 	if e := endingError("codex 生图", res, timeout, partial); e != nil {
+		keepOld()
 		return e
 	}
+	log, _ := os.ReadFile(logFile.Name())
+	session := resume
+	if m := sessionLine.FindSubmatch(log); session == "" && m != nil {
+		session = string(m[1])
+	}
+	if session != "" { // a failed run reports the session too, so the retry can resume it
+		partial += fmt.Sprintf("；codex 会话 id：%s", session)
+	}
 	if res.ExitCode != 0 {
-		log, _ := os.ReadFile(logFile.Name())
+		keepOld()
 		return failedExit("codex 生图", res.ExitCode, partial, string(log))
 	}
 	data, err := os.ReadFile(out)
 	missing := err != nil || len(data) == 0
 	if !missing && strings.EqualFold(filepath.Ext(out), ".png") && !bytes.HasPrefix(data, pngMagic) {
+		keepOld()
 		return nexterr.Plain("%s 写出来了，但不是 PNG 文件。%s", out, partial)
 	}
 	if missing {
+		keepOld()
 		return nexterr.Plain("codex 退出码 0，但 %s 没有出图。%s。Codex 生图会在 ~/.codex/generated_images/ 留一份原图，可以去那里找", out, partial)
 	}
+	if session == "" {
+		// the picture is made but could not be tied to a session: say so rather than hand back a guess
+		return nexterr.Plain("图出来了（%s），但 codex 的输出里没有「session id: …」一行，取不到会话 id，不猜。%s", out, partial)
+	}
+	if prev != "" {
+		_ = os.Remove(prev)
+	}
 	fmt.Fprintln(d.out(), out)
+	fmt.Fprintf(d.out(), "session: %s\n", session)
 	return nil
 }
