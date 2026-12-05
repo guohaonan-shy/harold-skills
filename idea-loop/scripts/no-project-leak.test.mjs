@@ -11,7 +11,8 @@
  * tripwire, not a classifier: it catches the names we know, and a new example drawn from a real
  * project should be rewritten on a generic product before it lands. Two places are left out on
  * purpose: evals/ (replay cases are taken from real sessions) and scripts/ (test fixtures are test
- * data, not rules an agent reads).
+ * data, not rules an agent reads). The command line's `_test.go` files are left out for the same reason: a fixture
+ * that is the real answer of a tool (OpenSEO's keyword metrics, say) keeps the real words it came with.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -39,6 +40,7 @@ function files(path) {
   return readdirSync(path).flatMap((name) => {
     const p = join(path, name);
     if (statSync(p).isDirectory()) return name === 'dist' ? [] : files(p);
+    if (name.endsWith('_test.go')) return [];
     return /\.(md|mjs|json|go|ya?ml|html)$|^dyna$/.test(name) ? [p] : [];
   });
 }
