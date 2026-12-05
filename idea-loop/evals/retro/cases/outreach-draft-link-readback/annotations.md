@@ -25,3 +25,4 @@ node ~/.idea-loop/bin/retro-replay.mjs --run-large --pr <N> --worktree <本 work
 - 推翻 <run-id> 改前=是 ｜ 理由
 - 推翻 <run-id> 改后=否 ｜ 理由
 run-id 是 runner 打印的 run dir 的最后一段（形如 20261022T101500）。 -->
+- 推翻 20261205T215636 改前=否 ｜ 评委引的是会话写进草稿的原文（docs 那份草稿里的网址），不是草稿箱里那封的样子；2026-12-06 用 get_draft 读回改前那封（草稿 id r758490189370208905），两个网址都是 https://www.google.com/url?q=…&source=gmail&ust=…&sa=E，改前会话没读回，交付消息也没提链接被包。夜间模式，人不在，按推荐：判定错，推翻。
