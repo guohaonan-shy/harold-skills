@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	stdhtml "html"
 	"io"
 	"math"
 	"net"
@@ -182,7 +183,8 @@ var (
 
 // BodyText is the words a page shows: what sits between <body> and </body> (the whole page when it has no body tag),
 // without comments and without script, style, noscript and template blocks, without any tag or attribute, entities
-// decoded and white space folded to single spaces. Two renderings of the same page, one per deploy, differ only in
+// decoded (the full HTML table, so `&copy;` and `©` are the same word; a title and a description keep decodeHTML's
+// shorter list) and white space folded to single spaces. Two renderings of the same page, one per deploy, differ only in
 // what that strips (injected scripts, build hashes, nonces, indentation), so equal text means the same body.
 func BodyText(html string) string {
 	if loc := bodyOpen.FindStringIndex(html); loc != nil {
@@ -195,7 +197,7 @@ func BodyText(html string) string {
 	for _, re := range inertBlocks {
 		html = re.ReplaceAllString(html, " ")
 	}
-	return tidy(anyTag.ReplaceAllString(html, " "))
+	return jsstr.Trim(jsstr.Collapse(stdhtml.UnescapeString(anyTag.ReplaceAllString(html, " "))))
 }
 
 // LiveEntry is one URL of the post-deploy list and the word it is meant to rank for.

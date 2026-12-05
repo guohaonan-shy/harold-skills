@@ -386,6 +386,20 @@ ones &amp; more.</p></main>
 	}
 }
 
+func TestWaitLiveABodyWrittenWithNamedEntitiesOnOneSideAndTheCharactersOnTheOtherIsLive(t *testing.T) {
+	built := "<p>© 2026 Cookbook — Five “quick” dinners…</p>"
+	served := "<p>&copy; 2026 Cookbook &mdash; Five &ldquo;quick&rdquo; dinners&hellip;</p>"
+	dist := build(t, pg{body: built})
+	clock := 0.0
+	r, err := WaitLive(entryFor("https://cookbook.example"), dist, WaitOpts{
+		Fetch:      fakeServed(func() string { return livePage(pg{body: served}) }),
+		IntervalMs: 60_000, MaxMs: 30 * 60_000, Sleep: func(ms float64) { clock += ms }, Now: func() float64 { return clock },
+	})
+	if err != nil || !r.Live || r.WaitedMs != 0 {
+		t.Fatalf("the same words, one side spelled with entities: %+v %v", r, err)
+	}
+}
+
 func TestLiveResultJSONKeepsTheOldKeyOrder(t *testing.T) {
 	minutes, limit := 0.0, 30.0
 	k := "kw"
