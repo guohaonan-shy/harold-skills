@@ -24,9 +24,7 @@ const ARTIFACT_WORDS = ['人在场时', '发现清单', '草稿箱', '表单', '
 for (const slug of SKILLS) {
   test(`${slug}: description has no flow or artifact, and keeps a trigger`, () => {
     const d = description(slug);
-    // 「联系表单」 is seo-outreach's trigger for the contact-form send branch (a user's word, not an artifact), so it is not counted as 「表单」.
-    const checked = d.replaceAll('联系表单', '');
-    for (const w of ARTIFACT_WORDS) assert.ok(!checked.includes(w), `${slug} description mentions 「${w}」: ${d}`);
+    for (const w of ARTIFACT_WORDS) assert.ok(!d.includes(w), `${slug} description mentions 「${w}」: ${d}`);
     assert.match(d, /时用/, `${slug} description has no trigger: ${d}`);
   });
 }

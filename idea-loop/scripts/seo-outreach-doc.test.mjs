@@ -27,7 +27,6 @@ const section = (md, title) => {
 test('description routes: carries the 发外联邮件 trigger, one line, no steps or file formats', () => {
   const description = SKILL.match(/^description: (.+)$/m)[1];
   assert.match(description, /发外联邮件/);
-  assert.match(description, /联系表单/);
   assert.ok(description.length < 200, `${description.length} characters`);
   assert.doesNotMatch(description, /docs\/|PR|草稿 id|线程 id|跟进表/);
 });
@@ -102,6 +101,20 @@ test('发送联系表单: fills in 人的浏览器 (basics from directory-submis
   assert.match(s, /`commit` 到 home/);
   assert.match(s, /没有『人的浏览器』[\s\S]*表单网址[\s\S]*草稿/);
   assert.match(s, /完成条件/);
+});
+
+test('发送联系表单: every numbered step ends with its own 完成条件, and step 5 writes the status as a fixed value plus a parenthesised note', () => {
+  const s = ref('send-form.md');
+  const steps = s.split('\n').filter((l) => /^[1-5]\. /.test(l));
+  assert.equal(steps.length, 5);
+  for (const l of steps) assert.match(l, /完成条件：/, `step without a completion condition: ${l.slice(0, 30)}`);
+  assert.match(steps[0], /完成条件：[^\n]*回信邮箱[^\n]*署名[^\n]*谁点送信/);
+  assert.match(steps[4], /已发送（走联系表单/);
+  assert.match(steps[4], /待发送（<原因>）/);
+});
+
+test('跟进表状态: the main file lets a value be followed by a parenthesised note', () => {
+  assert.match(section(SKILL, '写跟进表'), /取值写在开头[\s\S]*括号[\s\S]*已发送（走联系表单[^）]*）/);
 });
 
 test('跟进: reads threads of 已发送 rows, 已回复 plus a push on a reply, a follow-up draft after 7 days, into the mailbox', () => {
