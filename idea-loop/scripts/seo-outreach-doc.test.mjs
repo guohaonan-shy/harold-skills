@@ -1,7 +1,7 @@
 /**
- * Doc test — seo-outreach goes from "drafts only, never calls a mail or form tool" to five branches:
- * put the draft in the human's mailbox (the main file), send, follow up, directory submission and finding
- * candidate sites (the last four are reference files the main file's routing table points at). Building a draft or filling
+ * Doc test — seo-outreach goes from "drafts only, never calls a mail or form tool" to six branches:
+ * put the draft in the human's mailbox (the main file), send, send through a contact form, follow up, directory submission and
+ * finding candidate sites (the last five are reference files the main file's routing table points at). Building a draft or filling
  * a form is allowed; sending and submitting wait for the human. The skill's own text names capabilities,
  * never tools (runtime-tripwire guards that); this test pins the rules a reader of the skill must find.
  */
@@ -27,6 +27,7 @@ const section = (md, title) => {
 test('description routes: carries the 发外联邮件 trigger, one line, no steps or file formats', () => {
   const description = SKILL.match(/^description: (.+)$/m)[1];
   assert.match(description, /发外联邮件/);
+  assert.match(description, /联系表单/);
   assert.ok(description.length < 200, `${description.length} characters`);
   assert.doesNotMatch(description, /docs\/|PR|草稿 id|线程 id|跟进表/);
 });
@@ -40,9 +41,9 @@ test('the opening says building drafts and filling forms is allowed, and sending
   assert.doesNotMatch(text, /邮件需要你自己发/);
 });
 
-test('five branches: the mailbox one is a section of the skill, the other four are reference files the routing table points at', () => {
+test('six branches: the mailbox one is a section of the skill, the other five are reference files the routing table points at', () => {
   section(SKILL, '放进草稿箱');
-  for (const f of ['prospecting.md', 'send.md', 'follow-up.md', 'directory-submission.md']) {
+  for (const f of ['prospecting.md', 'send.md', 'send-form.md', 'follow-up.md', 'directory-submission.md']) {
     assert.ok(ref(f).length > 0, f);
     assert.ok(body(SKILL).includes(`references/${f}`), `the routing table points at ${f}`);
   }
@@ -66,6 +67,41 @@ test('发送: starts only from the human saying 发外联邮件, reads 待发送
   assert.match(s, /已发送/);
   assert.match(s, /`commit` 到 home/);
   assert.match(s, /没有邮件 MCP/);
+});
+
+test('联系表单: the main file records 联系表单 <网址> as a contact, drafts get 表单怎么填, no mailbox draft for rows without an email, the column takes three values', () => {
+  const text = body(SKILL);
+  assert.match(section(SKILL, '查联系方式'), /联系表单 <表单网址>/);
+  assert.match(section(SKILL, '写草稿'), /表单怎么填/);
+  assert.match(section(SKILL, '放进草稿箱'), /联系表单[\s\S]*未找到[\s\S]*不建/);
+  assert.match(section(SKILL, '写跟进表'), /联系表单 <网址>/);
+  assert.match(text, /发外联邮件[^\n]*send-form\.md|send-form\.md[^\n]*发外联邮件/);
+  assert.match(text, /用浏览器填表单/);
+  assert.match(ref('send.md'), /send-form\.md/);
+  assert.match(ref('follow-up.md'), /联系表单/);
+});
+
+test('发送联系表单: fills in 人的浏览器 (basics from directory-submission), asks return email, signature and who clicks, checks anti-spam then plain-text domain, never imitates a human to get past a check, records 已发送 only on success with the text actually sent', () => {
+  const s = ref('send-form.md');
+  assert.match(s, /『人的浏览器』/);
+  assert.match(s, /directory-submission\.md/);
+  assert.match(s, /『向人提问』/);
+  assert.match(s, /回信邮箱/);
+  assert.match(s, /署名/);
+  assert.match(s, /谁点送信/);
+  assert.match(s, /表单怎么填/);
+  assert.match(s, /reCAPTCHA/);
+  assert.match(s, /Turnstile/);
+  assert.match(s, /hCaptcha/);
+  assert.match(s, /纯文字域名/);
+  assert.match(s, /再送一次|重试一次/);
+  assert.match(s, /不模拟真人操作/);
+  assert.match(s, /成功才/);
+  assert.match(s, /已发送/);
+  assert.match(s, /实际发出的版本/);
+  assert.match(s, /`commit` 到 home/);
+  assert.match(s, /没有『人的浏览器』[\s\S]*表单网址[\s\S]*草稿/);
+  assert.match(s, /完成条件/);
 });
 
 test('跟进: reads threads of 已发送 rows, 已回复 plus a push on a reply, a follow-up draft after 7 days, into the mailbox', () => {
