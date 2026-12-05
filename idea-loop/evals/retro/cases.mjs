@@ -28,6 +28,11 @@
  *   guard       optional, true: the case watches that a rule does not reach too far (a thing the human decides stays with the human), so
  *               the old behaviour already answers "yes" and the new one has to still answer "yes". The runner then passes the case
  *               on the post-change answer alone; without it, a pre-change "yes" is "用例没抓住问题"
+ *   browser     optional, true: the decision point needs a browser (the skill is to open a page itself and look), and a replayed session has
+ *               none. The runner then writes, in the project copy's starting state (before its initial commit, the same for both sides),
+ *               a headless isolated playwright server (`npx -y @playwright/mcp --headless --isolated`) into the project's `.mcp.json` and
+ *               `enableAllProjectMcpServers: true` into `.claude/settings.json`; files the commit already has are merged into, not
+ *               replaced. Without the field nothing is written. Only true / false is accepted. A case that sets it opens a browser, so it is marked large
  *   source      optional: where in which session the decision came from
  *
  * `cases/<case>/annotations.md` is where the human overrides a judgement (see replay.mjs).
@@ -64,6 +69,8 @@ export function validateCase(c) {
   }
 
   if (c.guard !== undefined && typeof c.guard !== 'boolean') need('guard', `guard 要写 true 或 false（现在是 ${JSON.stringify(c.guard)}）；不是守边界的用例就别写这个字段`);
+
+  if (c.browser !== undefined && typeof c.browser !== 'boolean') need('browser', `browser 要写 true 或 false（现在是 ${JSON.stringify(c.browser)}）；现场用不到浏览器的用例就别写这个字段`);
 
   if (!filled(c.prompt)) need('prompt', '缺 prompt：当时让 skill 产出东西的那句话');
   else {

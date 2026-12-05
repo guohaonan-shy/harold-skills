@@ -81,6 +81,10 @@
  * `--before-dyna <bin>` / `--after-dyna <bin>` set `IDEA_LOOP_DYNA_BIN` for that side's session (and, after, for the command above): a plugin
  * calls the command line it was written against (the pre-change plugin's SessionStart hook injects what that version's `dyna` injects).
  *
+ * A case with `browser: true` (see cases.mjs) gets a browser in both sides' project copy, as part of the starting state: `.mcp.json` gets a
+ * headless, isolated playwright server and `.claude/settings.json` gets `enableAllProjectMcpServers: true`, both merged into what the case's
+ * commit already has there (see `seedBrowser`). Without the field neither file is touched.
+ *
  * Where the plugin under test and the cases are: `--worktree <dir>` says "this worktree" and stands for
  * `--repo <dir> --after-plugin <dir>/idea-loop --cases-root <dir>/idea-loop/evals/retro`; each can still be given
  * on its own. Run from the plugin's own copy, with none of them given, it tests that copy. Run from the installed
@@ -127,7 +131,7 @@ import { appendReplayResults, describeExercised, reviewLoopPath, summarizeResult
 import {
   applyExercised, buildArtifact, buildJudgePrompt, buildWorkerPrompt, decideOutcome, estimateCostUsd, exercisedBy, fileBody, homeAgentsMd, homeCopyEntries,
   homeProjectName, homeRemote, homeSourceOf, parseOverrides, parseVerdict, productsInOrder, projectMapMd, registerProject, relabelLarge, replayChildEnv,
-  RULES_FILE, RULES_MEMORY_FILE, rulesMemoryMd, sectionsOf, settleVerdicts, verdictsBySide, withDyna, withHome,
+  BROWSER_MCP_SERVER, RULES_FILE, RULES_MEMORY_FILE, rulesMemoryMd, sectionsOf, settleVerdicts, verdictsBySide, withDyna, withHome,
 } from './replay.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -370,6 +374,35 @@ export function seedRulesMemory(project, rules) {
     git(project, 'commit', '-q', '-m', 'the fixed text, where the session reads it');
   }
   return git(project, 'rev-parse', 'HEAD').toString('utf8').trim();
+}
+
+/** `dir`'s JSON file at `rel` as an object, or `{}` when there is none. A file that is not a JSON object is an error naming it: it is not overwritten. */
+function readJsonObject(dir, rel) {
+  const file = join(dir, rel);
+  if (!existsSync(file)) return {};
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (e) {
+    throw new Error(`${rel} 不是合法 JSON，没法把浏览器写进去（用例带 browser: true）：${e.message}`);
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error(`${rel} 不是一个 JSON 对象，没法把浏览器写进去（用例带 browser: true）`);
+  return parsed;
+}
+
+/**
+ * Give a project copy a browser (a case with `browser: true`): the headless isolated playwright server in `.mcp.json` and
+ * `enableAllProjectMcpServers: true` in `.claude/settings.json`. Files the project already has are merged into, not replaced: other
+ * servers, hooks and settings stay, and only the `playwright` entry and that one setting are set. Runs on the unpacked files before
+ * the initial commit, so it is part of the starting state (the same for both sides), not something the run wrote.
+ */
+export function seedBrowser(project) {
+  const mcp = readJsonObject(project, '.mcp.json');
+  const settings = readJsonObject(project, join('.claude', 'settings.json'));
+  const servers = mcp.mcpServers && typeof mcp.mcpServers === 'object' && !Array.isArray(mcp.mcpServers) ? mcp.mcpServers : {};
+  writeFileSync(join(project, '.mcp.json'), `${JSON.stringify({ ...mcp, mcpServers: { ...servers, playwright: BROWSER_MCP_SERVER } }, null, 2)}\n`);
+  mkdirSync(join(project, '.claude'), { recursive: true });
+  writeFileSync(join(project, '.claude', 'settings.json'), `${JSON.stringify({ ...settings, enableAllProjectMcpServers: true }, null, 2)}\n`);
 }
 
 /** Why a case cannot start (it needs a home repository nobody pointed at, or one that does not have its commit), or null. */
@@ -714,6 +747,7 @@ async function executeReplay(opts, t, c, { runLarge = false } = {}) {
       let swapped = false;
       prepareProject(t.repo, c.commit, project, () => {
         swapped = swapPluginFiles({ project, relDir: pluginRelDir, afterPlugin, sidePlugin: s.plugin, diff: pluginDiff });
+        if (c.browser) seedBrowser(project);
       });
       const name = projectName(t.repo);
       connectOrigin(project, homeRemote(originOf(t.repo), name));

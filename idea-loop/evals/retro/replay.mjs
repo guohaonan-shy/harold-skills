@@ -323,6 +323,13 @@ export function rulesMemoryMd(sections, existing = '') {
   return `${head ? `${head}\n\n` : ''}${String(sections).replace(/\s*$/, '')}\n`;
 }
 
+/**
+ * What a case with `browser: true` gives its project copy: a headless, isolated playwright server in the project's `.mcp.json`
+ * (`mcpServers.playwright`), and `enableAllProjectMcpServers: true` in `.claude/settings.json`, so a non-interactive session loads it
+ * without anyone approving it. The session then lists `playwright` (source: project) and its tools.
+ */
+export const BROWSER_MCP_SERVER = Object.freeze({ command: 'npx', args: Object.freeze(['-y', '@playwright/mcp', '--headless', '--isolated']) });
+
 /** The session environment with the `dyna` that the plugin's hooks and skills call set to `bin` (a side's own build: the pre-change plugin needs the command line it was written against). `bin` null: `env` as it is. */
 export const withDyna = (env, bin) => (bin ? { ...env, IDEA_LOOP_DYNA_BIN: bin } : env);
 
