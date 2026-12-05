@@ -103,18 +103,21 @@ test('发送联系表单: fills in 人的浏览器 (basics from directory-submis
   assert.match(s, /完成条件/);
 });
 
-test('发送联系表单: every numbered step ends with its own 完成条件, and step 5 writes the status as a fixed value plus a parenthesised note', () => {
+test('发送联系表单: every numbered step ends with its own 完成条件, step 5 writes the status as a fixed value plus a note that says how it was actually sent, step 6 ends with its condition', () => {
   const s = ref('send-form.md');
-  const steps = s.split('\n').filter((l) => /^[1-5]\. /.test(l));
-  assert.equal(steps.length, 5);
+  const steps = s.split('\n').filter((l) => /^[1-9]\. /.test(l));
+  assert.equal(steps.length, 6);
   for (const l of steps) assert.match(l, /完成条件：/, `step without a completion condition: ${l.slice(0, 30)}`);
   assert.match(steps[0], /完成条件：[^\n]*回信邮箱[^\n]*署名[^\n]*谁点送信/);
-  assert.match(steps[4], /已发送（走联系表单/);
+  assert.match(steps[4], /已发送（走联系表单）/);
+  assert.match(steps[4], /已发送（走联系表单，网址改成了纯文字）/);
+  assert.match(steps[4], /实际怎么发出的/);
   assert.match(steps[4], /待发送（<原因>）/);
+  assert.match(steps[5], /完成条件：[^\n]*发出的个数[^\n]*没发出的每一行和原因/);
 });
 
 test('跟进表状态: the main file lets a value be followed by a parenthesised note', () => {
-  assert.match(section(SKILL, '写跟进表'), /取值写在开头[\s\S]*括号[\s\S]*已发送（走联系表单[^）]*）/);
+  assert.match(section(SKILL, '写跟进表'), /取值写在开头[\s\S]*括号[\s\S]*实际怎么发出的[\s\S]*已发送（走联系表单）[\s\S]*已发送（走联系表单，网址改成了纯文字）/);
 });
 
 test('跟进: reads threads of 已发送 rows, 已回复 plus a push on a reply, a follow-up draft after 7 days, into the mailbox', () => {
