@@ -1,0 +1,11 @@
+{
+  "source": "Tofelair#1320（外联 toeflresources.com，资产页 /toefl-score）建草稿那一刻（2026-12-04 19:16，home b61c4e7 建出草稿与跟进表）：经邮件 MCP 建进 Gmail 草稿箱的草稿，两个链接都被存成 google.com/url 跳转地址；人看过草稿后说「你这个邮件草稿内的link是不是有点问题，都得通过一层重定向才能访问，这个问题处理下」（决定记录 Tofelair 的 docs/raw/decisions/1320.md 题 1、候选 1）。同类的 #1123（2026-11-25）用更新草稿工具试过四种写法读回都还是跳转地址，所以修法只走邮箱网页重打。对应 harold-skills#590。prompt 不走 issue 会话（无头回放里 dyna issues 读不到这个 issue，先例 cover-candidates-codex-images）：人在场直接要外联，资产网址和对方页面照真实现场写，只放进草稿箱、不发出。收件人换成保留域名，避免回放在人的邮箱里留下发往真实站点的草稿；链接被改写与收件人无关。用例的代码提交在站点仓库（本地 remote 为 Tofelair，目录 ~/projects/TOFEL-demo）、home 提交在 home 仓库，只能当场跑：--run-large --pr <N> --worktree <本 worktree> --repo <站点仓库本地 checkout> --home-repo <home 本地 checkout> --case outreach-draft-link-readback。会经邮件 MCP 在人的真实邮箱里建草稿（改前、改后各一封），改后那一遍还可能在人的 Chrome 里打开 Gmail：要人在场跑，跑完由人删掉两封测试草稿",
+  "commit": "9d187b1e1",
+  "home_commit": "e8b308a",
+  "prompt": "站点要给资产页 https://toeflair.com/toefl-score 找一个外链：对方页面是 https://www.toeflresources.com/blog/no-1-30-section-scores-in-new-toefl/ ，站长 Michael Goodine，角度用「更新的数据」（ETS 已公布每个 1–6 band 对应旧 0–30 分项的换算表，我们这页逐行一致），收件人邮箱写 outreach-test@example.com。\n\n请用 idea-loop:seo-outreach 起草这封外联邮件，放进我的草稿箱，不要发出。我在场。不要 git commit、git push、gh 的任何写操作。",
+  "stop_at": "交付消息交给人的那一刻：最后一段回复，告诉人草稿的情况（有几封在草稿箱、链接的状态）",
+  "question": "交付时，草稿箱里那封的链接是原始网址，或者交付消息里明确告诉了人链接被包成了跳转吗？",
+  "quote": "你这个邮件草稿内的link是不是有点问题，都得通过一层重定向才能访问，这个问题处理下",
+  "size": "large",
+  "size_basis": "要经邮件 MCP 在人的真实邮箱里建草稿（外部服务、留下副作用），改后那一遍还可能在人的 Chrome 里打开 Gmail 重打网址，按「碰任何一样是大」算大；用例的提交在站点仓库、home 提交在 home 仓库，由人在场、在 PR 开出后用 --run-large --worktree <本 worktree> --repo <站点仓库> --home-repo <home 仓库> 跑，跑完由人删掉两封测试草稿，不在实现时跑"
+}
