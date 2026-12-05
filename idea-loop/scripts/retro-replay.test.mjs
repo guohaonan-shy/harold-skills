@@ -14,12 +14,12 @@ import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { dynaBinary, runDyna } from './dyna-test-bin.mjs';
-import { applyHomeRules, changeSetOf, homeProblem, pluginDiffOf, pluginReadsHome, pluginRelDirOf, prepareHome, projectName, seedRulesMemory, swapPluginFiles } from '../evals/retro/retro-replay.mjs';
+import { applyHomeRules, changeSetOf, homeProblem, pluginDiffOf, pluginReadsHome, pluginRelDirOf, prepareHome, projectName, seedBrowser, seedRulesMemory, swapPluginFiles } from '../evals/retro/retro-replay.mjs';
 import { normalizeRemote, parseProjects } from '../evals/retro/home-projects.mjs';
 import { validateCase } from '../evals/retro/cases.mjs';
 import {
   homeAgentsMd, homeCopyEntries, homeProjectName, homeRemote, homeSourceOf, projectListLine, registerProject, withHome,
-  RULES_FILE, RULE_SECTIONS, RULES_MEMORY_FILE, rulesMemoryMd, sectionsOf, withDyna,
+  BROWSER_MCP_SERVER, RULES_FILE, RULE_SECTIONS, RULES_MEMORY_FILE, rulesMemoryMd, sectionsOf, withDyna,
   decideOutcome, parseVerdict, relabelLarge, buildArtifact, buildWorkerPrompt, buildJudgePrompt,
   estimateCostUsd, fileBody, parseOverrides, settleVerdicts, productsInOrder, verdictsBySide, exercisedBy, applyExercised, replayChildEnv,
 } from '../evals/retro/replay.mjs';
@@ -1593,4 +1593,71 @@ test('e2e old case: a pre-change plugin from 0.2.0\'s line (it reads home) is gi
   assert.ok(after.home.files.includes('projects/repo/docs/index.md'));
   assert.doesNotMatch(before.home.agents, /^## 沟通$/m);
   assert.match(after.home.agents, /^## 沟通$/m);
+});
+
+// ---------------------------------------------------------------------------------------------
+// `browser: true`: the project copy starts with a headless playwright server wired in (a case whose decision point needs the browser)
+// ---------------------------------------------------------------------------------------------
+
+test('validateCase: browser is optional and, when given, true or false', () => {
+  assert.deepEqual(validateCase({ ...smallCase(), browser: true }), []);
+  assert.deepEqual(validateCase({ ...smallCase(), browser: false }), []);
+  assert.deepEqual(validateCase(smallCase()), []);
+  assert.deepEqual(validateCase({ ...smallCase(), browser: 'yes' }).map((p) => p.field), ['browser']);
+});
+
+test('seedBrowser: in a project with neither file, .mcp.json gets the headless isolated playwright server and .claude/settings.json approves project servers', () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'seed-browser-')));
+  seedBrowser(dir);
+  const mcp = JSON.parse(readFileSync(join(dir, '.mcp.json'), 'utf8'));
+  assert.deepEqual(mcp, { mcpServers: { playwright: { command: 'npx', args: ['-y', '@playwright/mcp', '--headless', '--isolated'] } } });
+  assert.deepEqual(mcp.mcpServers.playwright, BROWSER_MCP_SERVER);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, '.claude', 'settings.json'), 'utf8')), { enableAllProjectMcpServers: true });
+});
+
+test('seedBrowser: files the project already has are merged into, not replaced: other servers, hooks and settings stay', () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'seed-browser-')));
+  mkdirSync(join(dir, '.claude'));
+  const hooks = { PreToolUse: [{ matcher: 'mcp__.*__execute_sql', hooks: [{ type: 'command', command: 'true' }] }] };
+  writeFileSync(join(dir, '.claude', 'settings.json'), JSON.stringify({ hooks, permissions: { allow: ['Bash(ls:*)'] } }));
+  writeFileSync(join(dir, '.mcp.json'), JSON.stringify({ mcpServers: { other: { command: 'x' } }, note: 'kept' }));
+  seedBrowser(dir);
+  const settings = JSON.parse(readFileSync(join(dir, '.claude', 'settings.json'), 'utf8'));
+  assert.deepEqual(settings, { hooks, permissions: { allow: ['Bash(ls:*)'] }, enableAllProjectMcpServers: true });
+  const mcp = JSON.parse(readFileSync(join(dir, '.mcp.json'), 'utf8'));
+  assert.deepEqual(mcp, { mcpServers: { other: { command: 'x' }, playwright: BROWSER_MCP_SERVER }, note: 'kept' });
+});
+
+test('seedBrowser: a file that is not JSON is an error that names it, not a silent overwrite', () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'seed-browser-')));
+  writeFileSync(join(dir, '.mcp.json'), '{ not json');
+  assert.throws(() => seedBrowser(dir), /\.mcp\.json/);
+  assert.equal(readFileSync(join(dir, '.mcp.json'), 'utf8'), '{ not json');
+});
+
+test('e2e: a browser case: both runs start with the two files in the project (merged into what the commit had, part of the starting state, not something the run wrote); a case without the field gets neither', () => {
+  const peekAll = 'peek: .mcp.json\npeek: .claude/settings.json';
+  const settingsAtCommit = JSON.stringify({ hooks: { Stop: [] } });
+  const withBrowser = setup({ before: `reply: plain\n${peekAll}`, after: `reply: FIXED\n${peekAll}`, repoFiles: { '.claude/settings.json': settingsAtCommit }, caseExtra: { browser: true } });
+  const r = run(withBrowser);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const seen = readFileSync(`${withBrowser.log}.peek`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  assert.equal(seen.length, 4, 'two runs, two files each');
+  for (const reply of ['plain', 'FIXED']) {
+    const mine = Object.fromEntries(seen.filter((x) => x.reply === reply).map((x) => [x.rel, JSON.parse(x.content)]));
+    assert.deepEqual(mine['.mcp.json'], { mcpServers: { playwright: BROWSER_MCP_SERVER } }, `${reply}: the server`);
+    assert.deepEqual(mine['.claude/settings.json'], { hooks: { Stop: [] }, enableAllProjectMcpServers: true }, `${reply}: approved, the commit's own settings kept`);
+  }
+  const dir = /run dir: (.+)/.exec(r.stdout)[1].trim();
+  for (const side of ['before', 'after']) {
+    const artifact = readFileSync(join(dir, side, 'artifact.md'), 'utf8');
+    assert.doesNotMatch(artifact, /\.mcp\.json|settings\.json/, `${side}: not listed as something the run wrote`);
+  }
+
+  const plain = setup({ before: `reply: plain\n${peekAll}`, after: `reply: FIXED\n${peekAll}`, repoFiles: { '.claude/settings.json': settingsAtCommit } });
+  const r2 = run(plain);
+  assert.equal(r2.status, 0, r2.stdout + r2.stderr);
+  const seen2 = readFileSync(`${plain.log}.peek`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  assert.deepEqual(seen2.filter((x) => x.rel === '.mcp.json').map((x) => x.content), [null, null], 'no field: no .mcp.json');
+  for (const x of seen2.filter((y) => y.rel === '.claude/settings.json')) assert.equal(x.content, settingsAtCommit, 'no field: the commit\'s settings as they were');
 });

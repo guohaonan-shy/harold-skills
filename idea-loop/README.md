@@ -386,6 +386,12 @@ injects a skill the change deleted only works with the `dyna` of an earlier vers
 **Guard cases.** A case with `"guard": true` watches that a rule does not reach too far (what the human decides stays with the human): the
 old behaviour already answers "yes", so the runner passes it on the post-change "yes" alone.
 
+**Browser cases.** A case with `"browser": true` is one whose decision point is the skill opening a page itself and looking, which a
+replayed session cannot do without a browser. The runner then writes, into the project copy's starting state (the same for both sides,
+before its initial commit, so the run is not credited with it), a headless isolated playwright server (`npx -y @playwright/mcp --headless
+--isolated`) in `.mcp.json` and `enableAllProjectMcpServers: true` in `.claude/settings.json`; files the case's commit already has there
+are merged into, not replaced. Without the field nothing is written. Such a case opens a browser, so it is marked large.
+
 **Who runs what, and when.** There is no night queue and no scheduled task: replays are run on the spot, by whoever has the
 change in hand. The implementer runs a small case itself (`--case`). A large case (it starts a plugin agent, opens a browser or
 calls a paid service) is not run by `--case`: the runner exits with code 3, and a small case that turns out to start a plugin
