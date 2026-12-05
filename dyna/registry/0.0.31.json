@@ -93,7 +93,7 @@
       "command": "agent codex image",
       "module": "agent",
       "use": "image",
-      "summary": "起 codex exec 用它内置的生图工具出一张图，存到 --out（可写沙箱，工作目录是 --out 所在目录）；stdin 关掉，默认 10 分钟超时，退出或超时时结束整个进程组；成功打印图的路径，没出图报错退出 1，超时退出 124，codex 自己非零退出时 dyna 以同一个码退出",
+      "summary": "起 codex exec 用它内置的生图工具出一张图，存到 --out（可写沙箱，工作目录是 --out 所在目录）；stdin 关掉，默认 10 分钟超时，退出或超时时结束整个进程组；成功打印两行：图的路径、`session: <codex 会话 id>`（从 codex 开头打印的 session id 取，取不到报错退出 1）；--resume <会话 id> 在那个会话里接着出图（codex exec resume），存到同一个 --out，打印的会话 id 就是传入的；没出图报错退出 1（报错里带这次的会话 id，重试用 --resume；--resume 时 --out 上原有的图原样留着），超时退出 124，codex 自己非零退出时 dyna 以同一个码退出",
       "caller": "session",
       "next": "dyna agent codex image --help",
       "args": [
@@ -131,6 +131,13 @@
           "required": false,
           "value": "string",
           "description": "生图要求所在的文件（与 --prompt 二选一）"
+        },
+        {
+          "name": "resume",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "在这个 codex 会话里接着出图（用上一次打印的会话 id）；prompt 只写要改什么"
         },
         {
           "name": "timeout",
@@ -2906,21 +2913,6 @@
           "kind": "positional",
           "required": true,
           "variadic": true
-        }
-      ]
-    },
-    {
-      "command": "seo merged-volume",
-      "module": "seo",
-      "use": "merged-volume <metrics.json>",
-      "summary": "查关键词指标（get_keyword_metrics 的原始返回，存成文件）里有没有近义词共用一个合并统计的搜索量：搜索量、难度、点击单价三项都有值且完全相同、搜索量大于 0 的两个词以上归成一组，JSON {groups:[{searchVolume,keywordDifficulty,cpc,keywords}]}；有组退出 1，没有退出 0，读不懂退出 2",
-      "caller": "session",
-      "next": "",
-      "args": [
-        {
-          "name": "metrics.json",
-          "kind": "positional",
-          "required": true
         }
       ]
     },
