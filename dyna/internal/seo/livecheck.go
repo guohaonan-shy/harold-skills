@@ -167,6 +167,37 @@ func Facts(html string) PageFacts {
 	return f
 }
 
+var (
+	bodyOpen    = regexp.MustCompile(`(?i)<body\b(?:[^>"']|"[^"]*"|'[^']*')*>`)
+	bodyClose   = regexp.MustCompile(`(?i)</body\s*>`)
+	htmlComment = regexp.MustCompile(`(?s)<!--.*?-->`)
+	inertBlocks = []*regexp.Regexp{
+		regexp.MustCompile(`(?is)<script\b.*?</script\s*>`),
+		regexp.MustCompile(`(?is)<style\b.*?</style\s*>`),
+		regexp.MustCompile(`(?is)<noscript\b.*?</noscript\s*>`),
+		regexp.MustCompile(`(?is)<template\b.*?</template\s*>`),
+	}
+	anyTag = regexp.MustCompile(`<(?:[^>"']|"[^"]*"|'[^']*')*>`)
+)
+
+// BodyText is the words a page shows: what sits between <body> and </body> (the whole page when it has no body tag),
+// without comments and without script, style, noscript and template blocks, without any tag or attribute, entities
+// decoded and white space folded to single spaces. Two renderings of the same page, one per deploy, differ only in
+// what that strips (injected scripts, build hashes, nonces, indentation), so equal text means the same body.
+func BodyText(html string) string {
+	if loc := bodyOpen.FindStringIndex(html); loc != nil {
+		html = html[loc[1]:]
+		if ends := bodyClose.FindAllStringIndex(html, -1); len(ends) > 0 {
+			html = html[:ends[len(ends)-1][0]]
+		}
+	}
+	html = htmlComment.ReplaceAllString(html, " ")
+	for _, re := range inertBlocks {
+		html = re.ReplaceAllString(html, " ")
+	}
+	return tidy(anyTag.ReplaceAllString(html, " "))
+}
+
 // LiveEntry is one URL of the post-deploy list and the word it is meant to rank for.
 type LiveEntry struct {
 	URL     string  `json:"url"`
@@ -462,16 +493,24 @@ func judgePage(e LiveEntry, got Response, built PageFacts, sm sitemap) LivePage 
 	return base
 }
 
-func builtFacts(distRoot, rawURL string) (PageFacts, error) {
+func builtHTML(distRoot, rawURL string) (string, error) {
 	f, err := DistFile(distRoot, rawURL)
 	if err != nil {
-		return PageFacts{}, err
+		return "", err
 	}
 	b, err := os.ReadFile(f)
 	if err != nil {
+		return "", err
+	}
+	return string(b), nil
+}
+
+func builtFacts(distRoot, rawURL string) (PageFacts, error) {
+	html, err := builtHTML(distRoot, rawURL)
+	if err != nil {
 		return PageFacts{}, err
 	}
-	return Facts(string(b)), nil
+	return Facts(html), nil
 }
 
 // FailedItem is one check that did not pass.
@@ -544,16 +583,18 @@ type WaitResult struct {
 	Pending  []string
 }
 
-// WaitLive polls until every page serves the build's title and description, or MaxMs ran out. A page whose
-// description alone changed would pass a title-only test against the old deploy, so the description counts too.
+// WaitLive polls until every page serves the build's title, description and body text, or MaxMs ran out. A page whose
+// description alone changed would pass a title-only test against the old deploy, and a page whose body alone changed
+// would pass a title-and-description test, so each counts.
 func WaitLive(entries []LiveEntry, distRoot string, o WaitOpts) (*WaitResult, error) {
 	built := make([]PageFacts, len(entries))
+	builtBody := make([]string, len(entries))
 	for i, e := range entries {
-		f, err := builtFacts(distRoot, e.URL)
+		html, err := builtHTML(distRoot, e.URL)
 		if err != nil {
 			return nil, err
 		}
-		built[i] = f
+		built[i], builtBody[i] = Facts(html), BodyText(html)
 	}
 	start := o.Now()
 	for {
@@ -565,7 +606,7 @@ func WaitLive(entries []LiveEntry, distRoot string, o WaitOpts) (*WaitResult, er
 				continue
 			}
 			f := Facts(got.Body)
-			if !samePtr(f.Title, built[i].Title) || !samePtr(f.Description, built[i].Description) {
+			if !samePtr(f.Title, built[i].Title) || !samePtr(f.Description, built[i].Description) || BodyText(got.Body) != builtBody[i] {
 				pending = append(pending, e.URL)
 			}
 		}
