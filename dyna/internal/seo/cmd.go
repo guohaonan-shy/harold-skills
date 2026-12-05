@@ -138,7 +138,7 @@ func Command(d Deps) *cobra.Command {
 	root.AddCommand(
 		d.parseCommand(), d.compareAuditsCommand(), d.allocateCommand(), d.checkCommand(), d.scopeCommand(),
 		d.syncContextCommand(), d.dueCommand(), d.gapsCommand(), d.fileIssuesCommand(), d.verifyLiveCommand(),
-		d.recordCommand(), d.provenanceCommand(),
+		d.recordCommand(), d.provenanceCommand(), d.mergedVolumeCommand(),
 		og.Command(og.Deps{Env: d.env(), Stdout: d.out()}), writing.Command(writing.Deps{Stdout: d.out()}),
 	)
 	return root
@@ -181,6 +181,27 @@ func (d Deps) compareAuditsCommand() *cobra.Command {
 			return err
 		}
 		d.printLine(dump(findings))
+		return nil
+	})
+}
+
+func (d Deps) mergedVolumeCommand() *cobra.Command {
+	return leaf("merged-volume <metrics.json>", "查关键词指标（get_keyword_metrics 的原始返回，存成文件）里有没有近义词共用一个合并统计的搜索量：搜索量、难度、点击单价三项都有值且完全相同、搜索量大于 0 的两个词以上归成一组，JSON {groups:[{searchVolume,keywordDifficulty,cpc,keywords}]}；有组退出 1，没有退出 0，读不懂退出 2", "", func(cmd *cobra.Command, args []string) error {
+		if arg(args, 0) == "" {
+			return &nexterr.Exit{Code: 2, Msg: "usage: dyna seo merged-volume <metrics.json>"}
+		}
+		raw, err := readJSONFile(args[0])
+		if err != nil {
+			return &nexterr.Exit{Code: 2, Msg: "读不懂 " + err.Error()}
+		}
+		groups, err := MergedVolumes(raw)
+		if err != nil {
+			return &nexterr.Exit{Code: 2, Msg: fmt.Sprintf("读不懂 %s：%v", args[0], err)}
+		}
+		d.printLine(dump(map[string]any{"groups": groups}))
+		if len(groups) > 0 {
+			return &nexterr.Exit{Code: 1}
+		}
 		return nil
 	})
 }
