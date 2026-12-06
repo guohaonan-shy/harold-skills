@@ -59,3 +59,10 @@ test('every wait for CI is `dyna pr checks`, with a way to go for each of green,
   assert.match(eng('pr-review', 'references', 'deliver.md'), /`dyna pr checks <owner\/repo> <PR 号>`/);
   for (const [name, text] of everything) assert.doesNotMatch(text, /gh pr checks/, `${name} still hand-writes gh pr checks`);
 });
+
+test('the competitor sync is `dyna seo sync-context`: no skill or agent still names the deleted seo-context script, and the positioning step and the research log say the command', () => {
+  const naming = everything.filter(([, text]) => /seo-context/.test(text)).map(([name]) => name);
+  assert.deepEqual(naming, [], 'still name the deleted seo-context script');
+  assert.match(eng('setup', 'references', 'seo', 'project-context.md'), /由 `dyna seo sync-context` 单向同步/);
+  assert.match(read('skills', 'seo', 'seo-scan', 'references', 'research-log.md'), /^同步：<`?dyna seo sync-context`? 的 summary \|/m);
+});

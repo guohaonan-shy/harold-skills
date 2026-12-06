@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // IssueRef is an issue a spec covers: a GitHub number, or (Key set) a Linear key such as FA-577.
@@ -38,10 +39,11 @@ func (r IssueRef) Label() string {
 	return "#" + strconv.Itoa(r.Num)
 }
 
-var fmLine = regexp.MustCompile(`^(\w+):\s*(.*?)\s*(#.*)?$`)
+var fmLine = regexp.MustCompile(`^(\w+):\s*(.*)$`)
 var fmBlock = regexp.MustCompile(`^---\n([\s\S]*?)\n---`)
 
-// Frontmatter reads the top-level `key: value` lines of the frontmatter.
+// Frontmatter reads the top-level `key: value` lines of the frontmatter. The value is trimmed and has a trailing
+// comment removed (see stripComment); quotes around it stay, the caller strips them.
 func Frontmatter(md string) map[string]string {
 	out := map[string]string{}
 	m := fmBlock.FindStringSubmatch(md)
@@ -50,10 +52,39 @@ func Frontmatter(md string) map[string]string {
 	}
 	for _, line := range strings.Split(m[1], "\n") {
 		if kv := fmLine.FindStringSubmatch(line); kv != nil {
-			out[kv[1]] = kv[2]
+			out[kv[1]] = stripComment(kv[2])
 		}
 	}
 	return out
+}
+
+// stripComment cuts a value at the first `#` that starts a comment and trims what is left. A `#` starts a comment
+// only when all three hold: it is outside single or double quotes; it is at the start of the value or follows
+// whitespace; it is followed by whitespace or the end of the line. So `#601` or `#og` inside a title stay in the
+// value, while `global   # note` loses its note. A quote that is never closed runs to the end of the line.
+//
+// This is deliberately looser than YAML, where ` #601` is a comment too: the files this reads are written by
+// people who mean `#601` as part of a title.
+func stripComment(v string) string {
+	var quote rune
+	rs := []rune(v)
+	for i, r := range rs {
+		switch {
+		case quote != 0:
+			if r == quote {
+				quote = 0
+			}
+		case r == '"' || r == '\'':
+			quote = r
+		case r == '#':
+			startsWord := i == 0 || unicode.IsSpace(rs[i-1])
+			endsWord := i == len(rs)-1 || unicode.IsSpace(rs[i+1])
+			if startsWord && endsWord {
+				return strings.TrimSpace(string(rs[:i]))
+			}
+		}
+	}
+	return strings.TrimSpace(v)
 }
 
 var refRe = regexp.MustCompile(`[A-Za-z][A-Za-z0-9]*-\d+|\d+`)
