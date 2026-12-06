@@ -209,6 +209,9 @@ test('SEO.md format: ten sections, the optional 分析 section with tool, projec
   assert.ok(row, 'the 每节读的人 table has no 分析 row');
   assert.match(row, /results-analyst/);
   assert.match(row, /可选|没写/);
+  assert.match(row, /「分析工具」/);
+  assert.doesNotMatch(row, /站内行为/);
+  assert.match(AGENT_BODY, /\*\*分析工具\*\*/);
 });
 
 test('READMEs list results-analyst, the every-3-days report and the daily schedule', () => {
