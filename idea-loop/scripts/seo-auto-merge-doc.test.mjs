@@ -77,6 +77,15 @@ test('seo-auto-merge.md: when it applies, the three conditions, the 上线自查
   assert.match(AUTO, /deliver\.md/, 'the report is written as usual first');
   assert.match(AUTO, /任一|缺一|有一条不满足|任何一条/, 'one failing condition stops');
   assert.doesNotMatch(AUTO, /每个 PR/, 'one issue has one PR: no several-PR rule');
+  assert.doesNotMatch(AUTO, /逐个合并|全部合并后|已合并的不撤/, 'one issue has one PR: no 逐个 / 全部 / 已合并 wording');
+});
+
+test('every 「…」 that follows `merge.md` in seo-auto-merge.md is a heading that exists in merge.md', () => {
+  const headings = new Set([...MERGE.matchAll(/^#{2,} (.+)$/gm)].map((m) => m[1].trim()));
+  const cited = [...AUTO.matchAll(/`merge\.md`(?:\]\([^)\n]*\))?\s*的?「([^」]+)」/g)].map((m) => m[1]);
+  assert.ok(cited.length >= 2, 'seo-auto-merge.md points at merge.md sections in the steps it does and when a merge fails');
+  const stale = cited.filter((t) => !headings.has(t));
+  assert.deepEqual(stale, [], 'refers to a merge.md section that does not exist');
 });
 
 test('merge.md: 人说合并 is still the way in, with the SEO exception named', () => {
