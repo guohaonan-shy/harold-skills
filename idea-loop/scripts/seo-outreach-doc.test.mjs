@@ -80,7 +80,7 @@ test('联系表单: the main file records 联系表单 <网址> as a contact, dr
   assert.match(ref('follow-up.md'), /联系表单/);
 });
 
-test('发送联系表单: fills in 人的浏览器 (basics from directory-submission), asks return email, signature and who clicks, checks anti-spam then plain-text domain, never imitates a human to get past a check, records 已发送 only on success with the text actually sent', () => {
+test('发送联系表单: fills in 人的浏览器 (basics from directory-submission), asks return email, signature and who clicks, tells the human the message the page shows when it did not go through and leaves the row at 待发送, records 已发送 only on success with the text actually sent', () => {
   const s = ref('send-form.md');
   assert.match(s, /『人的浏览器』/);
   assert.match(s, /directory-submission\.md/);
@@ -89,12 +89,9 @@ test('发送联系表单: fills in 人的浏览器 (basics from directory-submis
   assert.match(s, /署名/);
   assert.match(s, /谁点送信/);
   assert.match(s, /表单怎么填/);
-  assert.match(s, /reCAPTCHA/);
-  assert.match(s, /Turnstile/);
-  assert.match(s, /hCaptcha/);
-  assert.match(s, /纯文字域名/);
-  assert.match(s, /再送一次|重试一次/);
-  assert.match(s, /不模拟真人操作/);
+  assert.match(s, /页面[^\n]*提示[^\n]*原样告诉人/);
+  assert.match(s, /留在待发送/);
+  assert.doesNotMatch(s, /反垃圾|纯文字|reCAPTCHA|Turnstile|hCaptcha|被判垃圾/);
   assert.match(s, /成功才/);
   assert.match(s, /已发送/);
   assert.match(s, /实际发出的版本/);
@@ -103,21 +100,23 @@ test('发送联系表单: fills in 人的浏览器 (basics from directory-submis
   assert.match(s, /完成条件/);
 });
 
-test('发送联系表单: every numbered step ends with its own 完成条件, step 5 writes the status as a fixed value plus a note that says how it was actually sent, step 6 ends with its condition', () => {
+test('发送联系表单: every numbered step ends with its own 完成条件, step 4 writes the status as a fixed value plus a note that says how it was actually sent, step 5 ends with its condition', () => {
   const s = ref('send-form.md');
   const steps = s.split('\n').filter((l) => /^[1-9]\. /.test(l));
-  assert.equal(steps.length, 6);
+  assert.equal(steps.length, 5);
   for (const l of steps) assert.match(l, /完成条件：/, `step without a completion condition: ${l.slice(0, 30)}`);
   assert.match(steps[0], /完成条件：[^\n]*回信邮箱[^\n]*署名[^\n]*谁点送信/);
-  assert.match(steps[4], /已发送（走联系表单）/);
-  assert.match(steps[4], /已发送（走联系表单，网址改成了纯文字）/);
-  assert.match(steps[4], /实际怎么发出的/);
-  assert.match(steps[4], /待发送（<原因>）/);
-  assert.match(steps[5], /完成条件：[^\n]*发出的个数[^\n]*没发出的每一行和原因/);
+  assert.match(steps[2], /完成条件：[^\n]*判了发出没有[^\n]*原样告诉人/);
+  assert.match(steps[3], /已发送（走联系表单）/);
+  assert.doesNotMatch(steps[3], /纯文字/);
+  assert.match(steps[3], /实际怎么发出的/);
+  assert.match(steps[3], /待发送（<原因>）/);
+  assert.match(steps[4], /完成条件：[^\n]*发出的个数[^\n]*没发出的每一行/);
 });
 
 test('跟进表状态: the main file lets a value be followed by a parenthesised note', () => {
-  assert.match(section(SKILL, '写跟进表'), /取值写在开头[\s\S]*括号[\s\S]*实际怎么发出的[\s\S]*已发送（走联系表单）[\s\S]*已发送（走联系表单，网址改成了纯文字）/);
+  assert.match(section(SKILL, '写跟进表'), /取值写在开头[\s\S]*括号[\s\S]*实际怎么发出的[\s\S]*已发送（走联系表单）[\s\S]*待发送（<原因>）/);
+  assert.doesNotMatch(section(SKILL, '写跟进表'), /纯文字/);
 });
 
 test('跟进: reads threads of 已发送 rows, 已回复 plus a push on a reply, a follow-up draft after 7 days, into the mailbox', () => {
