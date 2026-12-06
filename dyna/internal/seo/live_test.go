@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-type pg struct{ title, description, head string }
+type pg struct{ title, description, head, body string }
 
 func livePage(o pg) string {
 	if o.title == "" {
@@ -20,7 +20,10 @@ func livePage(o pg) string {
 	if o.description == "" {
 		o.description = "Twelve dinners you can cook on a weeknight."
 	}
-	return `<!doctype html><html lang="en"><head><title>` + o.title + `</title><meta name="description" content="` + o.description + `">` + o.head + `</head><body><h1>x</h1></body></html>`
+	if o.body == "" {
+		o.body = "<h1>x</h1>"
+	}
+	return `<!doctype html><html lang="en"><head><title>` + o.title + `</title><meta name="description" content="` + o.description + `">` + o.head + `</head><body>` + o.body + `</body></html>`
 }
 
 // build is a build output: `/` and `/blog/weeknight-dinners/` (the page the PR changed).
@@ -329,6 +332,71 @@ func TestWaitLiveATitleThatMatchesWhileTheDescriptionIsStillOldIsNotLiveYet(t *t
 	})
 	if err != nil || r.Live {
 		t.Fatalf("%+v %v", r, err)
+	}
+}
+
+func TestWaitLiveTitleAndDescriptionMatchingWhileTheBodyIsStillOldIsNotLiveYet(t *testing.T) {
+	dist := build(t, pg{body: "<p>Five weeknight dinners.</p>"})
+	clock := 0.0
+	r, err := WaitLive(entryFor("https://cookbook.example"), dist, WaitOpts{
+		Fetch:      fakeServed(func() string { return livePage(pg{body: "<p>Nine weeknight dinners.</p>"}) }),
+		IntervalMs: 60_000, MaxMs: 60_000, Sleep: func(ms float64) { clock += ms }, Now: func() float64 { return clock },
+	})
+	if err != nil || r.Live || len(r.Pending) != 1 || r.Pending[0] != "https://cookbook.example"+livePath {
+		t.Fatalf("%+v %v", r, err)
+	}
+}
+
+func TestWaitLiveGoesLiveAtTheFirstPollThatServesTheNewBody(t *testing.T) {
+	dist := build(t, pg{body: "<p>Five weeknight dinners.</p>"})
+	polls, clock := 0, 0.0
+	r, err := WaitLive(entryFor("https://cookbook.example"), dist, WaitOpts{
+		Fetch: fakeServed(func() string {
+			polls++
+			if polls > 2 {
+				return livePage(pg{body: "<p>Five weeknight dinners.</p>"})
+			}
+			return livePage(pg{body: "<p>Nine weeknight dinners.</p>"})
+		}),
+		IntervalMs: 60_000, MaxMs: 30 * 60_000, Sleep: func(ms float64) { clock += ms }, Now: func() float64 { return clock },
+	})
+	if err != nil || !r.Live || r.WaitedMs != 120_000 {
+		t.Fatalf("polled at 0, 1 and 2 minutes; the third poll served the new body: %+v %v", r, err)
+	}
+}
+
+func TestWaitLiveABodyThatDiffersOnlyInScriptsStylesCommentsAttributesAndWhitespaceIsLive(t *testing.T) {
+	built := `<main id="a1b2"><h1>Weeknight   dinners</h1>
+  <p class="intro-3f9c">Five <a href="/blog/x/" data-build="111">quick</a> ones &amp; more.</p></main>
+<script>window.__build = "111";</script><style>.x{color:red}</style><!-- built 111 -->`
+	served := `<main id="zz99">
+<h1>Weeknight dinners</h1>
+
+<p class="intro-77aa">Five <a href="/blog/x/" data-build="222">quick</a>
+ones &amp; more.</p></main>
+<script nonce="n7">window.__build = "222"; inject()</script><style>.y{color:blue}</style><noscript>enable js</noscript><!-- edge 222 -->`
+	dist := build(t, pg{body: built})
+	clock := 0.0
+	r, err := WaitLive(entryFor("https://cookbook.example"), dist, WaitOpts{
+		Fetch:      fakeServed(func() string { return livePage(pg{body: served}) }),
+		IntervalMs: 60_000, MaxMs: 30 * 60_000, Sleep: func(ms float64) { clock += ms }, Now: func() float64 { return clock },
+	})
+	if err != nil || !r.Live || r.WaitedMs != 0 {
+		t.Fatalf("%+v %v", r, err)
+	}
+}
+
+func TestWaitLiveABodyWrittenWithNamedEntitiesOnOneSideAndTheCharactersOnTheOtherIsLive(t *testing.T) {
+	built := "<p>© 2026 Cookbook — Five “quick” dinners…</p>"
+	served := "<p>&copy; 2026 Cookbook &mdash; Five &ldquo;quick&rdquo; dinners&hellip;</p>"
+	dist := build(t, pg{body: built})
+	clock := 0.0
+	r, err := WaitLive(entryFor("https://cookbook.example"), dist, WaitOpts{
+		Fetch:      fakeServed(func() string { return livePage(pg{body: served}) }),
+		IntervalMs: 60_000, MaxMs: 30 * 60_000, Sleep: func(ms float64) { clock += ms }, Now: func() float64 { return clock },
+	})
+	if err != nil || !r.Live || r.WaitedMs != 0 {
+		t.Fatalf("the same words, one side spelled with entities: %+v %v", r, err)
 	}
 }
 

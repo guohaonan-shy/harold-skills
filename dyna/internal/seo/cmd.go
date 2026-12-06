@@ -555,7 +555,7 @@ func (d Deps) verifyLiveCommand() *cobra.Command {
 		return nil
 	})
 	c.Flags().String("urls", "", "网址清单：一行一个 `<网址> 目标词：<词>`；- 是标准输入")
-	c.Flags().Bool("wait", false, "先等部署：每隔 --interval 秒取一遍，每页 title 和 description 都同产物才算上线；超过 SEO.md 的「上线等待」分钟还没上线就报 not-live，不算失败")
+	c.Flags().Bool("wait", false, "先等部署：每隔 --interval 秒取一遍，每页 title、description 与正文都同产物才算上线；超过 SEO.md 的「上线等待」分钟还没上线就报 not-live，不算失败")
 	c.Flags().Float64("interval", 60, "--wait 每隔几秒取一遍")
 	c.Flags().Float64("max-wait", 0, "覆盖等多久（秒），给测试用；limitMinutes 仍是 SEO.md 的")
 	return c

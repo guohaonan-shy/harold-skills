@@ -3264,7 +3264,7 @@
           "kind": "flag",
           "required": false,
           "value": "bool",
-          "description": "先等部署：每隔 --interval 秒取一遍，每页 title 和 description 都同产物才算上线；超过 SEO.md 的「上线等待」分钟还没上线就报 not-live，不算失败"
+          "description": "先等部署：每隔 --interval 秒取一遍，每页 title、description 与正文都同产物才算上线；超过 SEO.md 的「上线等待」分钟还没上线就报 not-live，不算失败"
         }
       ]
     },
