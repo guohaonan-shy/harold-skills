@@ -9,7 +9,7 @@
 
 ## 1. 连上 OpenSEO，定下项目
 
-1. `whoami`。调不通：告诉人在 `/mcp` 里连上 `openseo`（idea-loop 插件自带这个服务）。人连不上就继续往下走，只做仓库里的事（`SEO.md` 里 OpenSEO 能推的值留给人填，第 5、7 步记「未做：OpenSEO 没连上」）。
+1. `whoami`。调不通：告诉人照当前运行环境『装与设置』的「OpenSEO MCP」接上（`dyna runtime show 装与设置`）。人连不上就继续往下走，只做仓库里的事（`SEO.md` 里 OpenSEO 能推的值留给人填，第 5、7 步记「未做：OpenSEO 没连上」）。
 2. `list_projects`，按 `SEO.md` 的域名或人说的站点找项目。
 3. 对不上唯一一个：见 [pick-project.md](pick-project.md)。
 
