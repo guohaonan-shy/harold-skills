@@ -54,7 +54,7 @@
 dyna seo verify-live <项目目录>/SEO.md <build 里的产物目录> --urls=.tmp/live-check/<PR 号>/urls.txt --wait > .tmp/live-check/<PR 号>/result.json
 ```
 
-它每分钟取一次线上页面，全部网址的 title 与 description 都换成产物里的，才算已上线，再逐个网址核四项：能打开、没有 noindex（meta robots 和 `X-Robots-Tag`）、title 与 description 同产物、在 `sitemap.xml` 里。最长等 `SEO.md`「构建与检查」的「上线等待」分钟（没写 30），所以用后台命令跑（前台命令有十分钟上限），在会话里说清在等什么、最久多久，结果回来时说一句。读 `result.json` 的 `verdict`，四种结局：
+它每分钟取一次线上页面，全部网址的 title、description 与正文都换成产物里的，才算已上线，再逐个网址核四项：能打开、没有 noindex（meta robots 和 `X-Robots-Tag`）、title 与 description 同产物、在 `sitemap.xml` 里。最长等 `SEO.md`「构建与检查」的「上线等待」分钟（没写 30），所以用后台命令跑（前台命令有十分钟上限），在会话里说清在等什么、最久多久，结果回来时说一句。读 `result.json` 的 `verdict`，四种结局：
 
 1. **`not-live`（等满了还没上线）**：不回滚。用『推送』发「部署可能没跑，<`pending` 里的网址>」；`dyna issues note <docs> <issue 号> <文件>` 评论「上线自查：等了 <`limitMinutes`> 分钟，线上还不是这次的内容（<网址>），未上线」，不带标记，不开排名追踪。部署补跑之后要再查，就人说一声，重跑这一节。
 2. **`pass`（全过）**：
