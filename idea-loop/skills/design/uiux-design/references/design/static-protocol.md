@@ -81,7 +81,6 @@ state, viewport and container dimensions captured.
 | Module | Read its code, data/state sources and direct parent layout; capture it inside enough parent context to judge width, rhythm, adjacency and scroll; reproduce the module, not the page, unless the boundary can't be judged otherwise |
 | Component | Read the component, direct parent, shared primitives, state/data sources, i18n strings and sibling implementations; capture it inside its actual container with enough surrounding UI to judge weight, available width/height, and competition with the parent primary; reproduce the component, not the page |
 | Brand-new work | Nothing to replicate: build an honest context frame from the real app shell, parent, siblings and tokens. Never a generic product frame or a flattering floating showcase card |
-| Imagine handoff | The baseline was already cloned from production and lives in `handoff/`: don't re-capture production or restart the app; verify the copy against the handoff canvas (the 「起手」 section of the `idea-loop:designer` agent) |
 
 Preserve shipped warts: lint findings against legacy styling are redesign backlog, not permission to
 change the baseline.

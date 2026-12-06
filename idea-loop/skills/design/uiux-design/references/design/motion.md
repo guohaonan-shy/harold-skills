@@ -10,8 +10,8 @@ law when there is none (design-law's "Precedence").
 
 ## 开不开 — when to open
 
-Motion serves the **block's job**, taken from the 「结构」 section of the direction note. Open the stage
-only when a block's job is one of four:
+Motion serves the **block's job**, taken from that block's intent entry in the intent file
+([intent-file.md](../intent-file.md), 「意图条目」). Open the stage only when a block's job is one of four:
 
 | job | What motion does there |
 |---|---|
