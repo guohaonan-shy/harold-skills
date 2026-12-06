@@ -57,6 +57,26 @@ func TestIndexOfTheRawLayerWalksTheBucketsAndHasSourceTypeAndCaptured(t *testing
 	}
 }
 
+func TestIndexKeepsAnIssueNumberOrTagInATitleThatIsNotAComment(t *testing.T) {
+	w := moved(t, opts{})
+	write(t, w.home, docsRel+"/raw/decisions/601.md", "---\ntype: raw\nsource_type: conversation\ncaptured: 2026-12-01\ntitle: 决定记录 —— #601 triage 与 todo 会话\n---\n")
+	write(t, w.home, docsRel+"/raw/decisions/602.md", "---\ntype: raw\nsource_type: conversation\ncaptured: 2026-12-02\ntitle: \"决定记录 —— #602 加引号\"\n---\n")
+	write(t, w.home, docsRel+"/raw/decisions/769.md", "---\ntype: raw\nsource_type: conversation\ncaptured: 2026-12-03\ntitle: #769 线上可观测性\n---\n")
+	write(t, w.home, docsRel+"/raw/decisions/770.md", "---\ntype: raw\nsource_type: conversation\ncaptured: 2026-12-04\nsummary: 1200×630 的 #og，渲成两张   # 真注释\n---\n")
+	w.run(w.home, "home", "index", "--project", "example-app", "--layer", "raw").ok(t)
+	got := readFile(t, docsOf(w)+"/raw/index.md")
+	for _, row := range []string{
+		"| [[601]] | conversation | 2026-12-01 | 决定记录 —— #601 triage 与 todo 会话 |",
+		"| [[602]] | conversation | 2026-12-02 | 决定记录 —— #602 加引号 |",
+		"| [[769]] | conversation | 2026-12-03 | #769 线上可观测性 |",
+		"| [[770]] | conversation | 2026-12-04 | 1200×630 的 #og，渲成两张 |",
+	} {
+		if !strings.Contains(got, row+"\n") {
+			t.Errorf("missing row %q in:\n%s", row, got)
+		}
+	}
+}
+
 func TestIndexWithNoLayerDoesTheLayersThatExistAndSkipsTheRest(t *testing.T) {
 	w := moved(t, opts{})
 	write(t, w.home, docsRel+"/adr/0001-a.md", "---\nstatus: 生效\nsummary: 一\n---\n")
