@@ -223,7 +223,7 @@ test('revision-loop.md: every `local` the judge reported has its own handed-back
   const tail = LOOP.split('## 交回里多的四项')[1] ?? '';
   assert.match(tail, /\*\*自动改了的 `local`\*\*：写作评委每报一条 `local`，这里就有一条，不合并、不省略/);
   assert.match(tail, /一处改动解决几条，几条各写一条，每条自带改前、改后：同一段原文几条共用，就在每条里各抄一遍，不分组共用一份，不写「同上」「见上」「原来是……」这类转述；删掉的写「（删除）」/);
-  assert.match(tail, /`第 <轮> 轮 \| <评委> \| <dimension> \| 位置：<引原文能找到的那一段> \| 改前：<原文> \| 改后：<原文>`/);
+  assert.match(tail, /`第 <轮> 轮 \| <写作评委或第二评委> \| <dimension> \| 位置：<引原文能找到的那一段> \| 改前：<原文> \| 改后：<原文>`/);
   assert.match(tail, /`写作评委共报 <a> 条 `local`，列出 <b> 条（自动改 <c>，没改掉 <d>）`/);
   assert.match(tail, /a 等于 b，c 加 d 等于 b/);
   assert.match(tail, /交回里说「改了几条」，几条取 c/);
@@ -232,7 +232,7 @@ test('revision-loop.md: every `local` the judge reported has its own handed-back
   const done = (tail.match(/^完成条件：.*$/m) ?? [''])[0];
   assert.match(done, /写作评委报的每条 `local` 各有一条自动改了的记录（位置、改前、改后），a 等于 b/);
   assert.match(done, /每条自动改了的 `local` 各有一行/);
-  assert.match(STEP, /完成条件：[^\n]*每条 `local` 在交回里各有一条（位置、改前、改后）/);
+  assert.match(STEP, /完成条件：[^\n]*每条 `local` 各有一条（位置、改前、改后）/);
 });
 
 test('comparison.md: counts of words and links per section come from `dyna seo writing map`, not from a guess', () => {

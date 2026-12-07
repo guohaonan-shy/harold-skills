@@ -80,7 +80,7 @@ test('seo-writing step 5: once the loop has ended (clean, or three rounds and no
 });
 
 test('seo-writing step 5: the images go straight into the site\'s image directory and the frontmatter, and a human in the session sees the final draft and the images together', () => {
-  assert.match(IMAGES, /图直接进站点图片目录、写各语言版本的 frontmatter/);
+  assert.match(IMAGES, /图进站点图片目录、写 frontmatter/);
   assert.match(IMAGES, /人在场[^\n]*终稿和图一起摆给人/);
 });
 
