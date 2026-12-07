@@ -3580,6 +3580,44 @@
       ]
     },
     {
+      "command": "trace scan",
+      "module": "trace",
+      "use": "scan",
+      "summary": "扫本机一个时间窗内的 Claude Code 会话日志，按「项目 × idea-loop 版本」出体检表（会话数、轮数、上下文、token、费用、AI 干活时间、工具报错率、dyna 报错、绕路、压缩占比），再列 dyna 报错最多的子命令、绕路最多的对照表行、零读取的 reference；--json 出完整数据；不调模型、不写任何仓库",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "输出完整数据的 JSON，不打印摘要"
+        },
+        {
+          "name": "project",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "只看这个项目（仓库名，不分大小写）"
+        },
+        {
+          "name": "refs",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "终端摘要里列出每份 reference 的读取次数（按次数升序）"
+        },
+        {
+          "name": "since",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "窗口起点：7d、30d、12h、30m（从现在往回数）或 2026-12-01（日期，当天 0 点）；终点是现在"
+        }
+      ]
+    },
+    {
       "command": "ui compare",
       "module": "ui",
       "use": "compare <archive.png> <fresh.png>",

@@ -9,10 +9,12 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/gitrun"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 )
@@ -20,6 +22,10 @@ import (
 // Deps is what the commands reach outside the process through.
 type Deps struct {
 	Stdout io.Writer
+	// Env is where HOME is read (nil: the process's); a scan looks for logs under it. Now is the clock of a scan
+	// (nil: time.Now).
+	Env home.Env
+	Now func() time.Time
 	// GitTop is the name of the git repository whose top directory contains dir, "" when dir is gone or not in
 	// one; nil means ask git.
 	GitTop func(dir string) string
@@ -78,7 +84,7 @@ func Command(d Deps) *cobra.Command {
 		_, err = io.WriteString(d.out(), summary(s))
 		return err
 	}
-	root.AddCommand(read)
+	root.AddCommand(read, scanCommand(d))
 	return root
 }
 
