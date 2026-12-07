@@ -2,7 +2,7 @@
 name: seo-scan
 description: 跑一次 SEO 扫描。每天的定时任务触发时用；人要手动扫一次站点、或按方向跑几个时用。
 argument-hint: "[<方向>...]（不给：按节奏挑；给了只跑这几个：technical pages keywords backlinks geo results）"
-allowed-tools: Read, Write, Edit, Agent, PushNotification, Bash(git rev-parse:*), Bash(git check-ignore:*), Bash(mkdir:*), Bash(date:*), Bash(wc:*), Bash(dyna seo:*), Bash(dyna issues:*), Bash(git fetch:*), Bash(dyna worktree:*), Bash(dyna home commit:*), Bash(cp:*), Bash(node -e:*), mcp__plugin_idea-loop_openseo__whoami, mcp__plugin_idea-loop_openseo__get_project_context, mcp__plugin_idea-loop_openseo__update_project_context, mcp__plugin_idea-loop_openseo__find_serp_competitors
+allowed-tools: Read, Write, Edit, Agent, PushNotification, Bash(git rev-parse:*), Bash(git check-ignore:*), Bash(mkdir:*), Bash(date:*), Bash(wc:*), Bash(dyna seo:*), Bash(dyna issues:*), Bash(git fetch:*), Bash(dyna worktree:*), Bash(dyna home commit:*), Bash(cp:*), Bash(node -e:*), mcp__openseo__whoami, mcp__openseo__get_project_context, mcp__openseo__update_project_context, mcp__openseo__find_serp_competitors
 ---
 
 一次扫描：挑方向，每个方向起一个 agent 并行查，发现开成 issue 并当场分流，最后写研究日志。产出是 issue、评论、研究日志、外联跟进和每 3 天一份的效果报告；外联跟进表、效果报告和关卡里人确认过的 `SEO.md` 改动提交到 home。

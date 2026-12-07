@@ -22,6 +22,32 @@ func TestIssuesOfReadsNumbersAndLinearKeys(t *testing.T) {
 	}
 }
 
+// A `#` starts a comment only outside quotes, at the start of the value or after whitespace, and before whitespace
+// or the end of the line. Anything else is part of the value (a title such as `… #601 …`).
+func TestFrontmatterTreatsOnlyWhitespaceHashWhitespaceAsAComment(t *testing.T) {
+	cases := []struct{ line, key, want string }{
+		{"title: 决定记录 —— #601 triage 与 todo 会话", "title", "决定记录 —— #601 triage 与 todo 会话"},
+		{`title: "决定记录 —— #602 加引号"`, "title", `"决定记录 —— #602 加引号"`},
+		{"title: #769 线上可观测性", "title", "#769 线上可观测性"},
+		{"summary: 1200×630 的 #og，渲成两张", "summary", "1200×630 的 #og，渲成两张"},
+		{"region: global   # 说明", "region", "global"},
+		{"issues: [12] # 注释", "issues", "[12]"},
+		{"key: #", "key", ""},
+		{"key: # 整行注释", "key", ""},
+		{"key: a#b", "key", "a#b"},
+		{"key: 值 #", "key", "值"},
+		{"key: 'a # b' # c", "key", "'a # b'"},
+		{`key: "a # b"   # c`, "key", `"a # b"`},
+		{`key: "没闭合 # 到行尾`, "key", `"没闭合 # 到行尾`},
+	}
+	for _, c := range cases {
+		got := Frontmatter("---\n" + c.line + "\n---\n")
+		if got[c.key] != c.want {
+			t.Errorf("%q: got %q, want %q", c.line, got[c.key], c.want)
+		}
+	}
+}
+
 func TestTouchesUIAndFreezeSummary(t *testing.T) {
 	if !TouchesUI(base) {
 		t.Fatal("touches")

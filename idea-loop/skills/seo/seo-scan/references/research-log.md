@@ -10,7 +10,7 @@
 seo-scan <YYYY-MM-DD HH:MM>，方向：<方向...>
 采集：<方向> <N> 条；<方向> 未采集（<原因>）；…
 花费：<n | 未知> credits，余额 <n | 未知>，份：<排名追踪 | 扫描 | 起草与验证>；预算跳过：<方向（原因）| 无>
-同步：<seo-context 的 summary | 无改动 | 失败：原因>
+同步：<dyna seo sync-context 的 summary | 无改动 | 失败：原因>
 新建：#<号> <标题>；…（无则写「无」）
 评论：#<号> <标题>；…
 分流：todo <n>，triage <n>，done <n>，canceled <n>（没翻成的号：#<号>（<原因>））
