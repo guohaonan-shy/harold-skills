@@ -1,7 +1,8 @@
 // Package trace reads Claude Code session logs (~/.claude/projects/<dir>/<session id>.jsonl) into the health
 // numbers of a session: turns, tokens, context size, cost, time, compactions, tool calls and errors, how many
 // messages the human sent, and the labels (project, issue, idea-loop version, model, client version) that the
-// numbers are compared by.
+// numbers are compared by. The replay runner's `claude -p --output-format stream-json` event streams are read into
+// the same fields (stream.go), by way of internal/claudestream.
 //
 // Field names are neutral (`tool_errors`, not a Claude-specific word) so another provider's adapter can fill the
 // same shape. Nothing here calls a model or GitHub; it reads the one file and the subagent logs next to it.
@@ -392,25 +393,51 @@ func tally(replies []*reply) (total Tokens, byModel map[string]*usageSum) {
 
 func round6(x float64) float64 { return math.Round(x*1e6) / 1e6 }
 
-// ReadSession reads the session log at path, and the subagent logs in the directory of the same name next to it.
+// ReadSession reads the log at path: a Claude Code session log, with the subagent logs in the directory of the same
+// name next to it, or the event stream of `claude -p --output-format stream-json --verbose`. The format is told from
+// the shape of the records, not from the file name.
 func ReadSession(path string, d Deps) (Session, error) {
-	text, err := os.ReadFile(path)
+	b, err := os.ReadFile(path)
 	if err != nil {
 		return Session{}, fmt.Errorf("读不了日志 %s：%v", path, err)
 	}
-	records := retro.ParseJSONL(string(text))
-	hasSession := false
+	text := string(b)
+	records := retro.ParseJSONL(text)
 	for _, r := range records {
 		if str(r["sessionId"]) != "" {
-			hasSession = true
-			break
+			return readTranscript(path, text, records, d), nil
 		}
 	}
-	if !hasSession {
-		return Session{}, fmt.Errorf("认不出 %s 的日志格式：要 Claude Code 的会话日志（一行一条 JSON，记录带 sessionId）", path)
+	if events := streamEvents(text); events != nil {
+		return readStream(path, text, events, d), nil
 	}
+	return Session{}, fmt.Errorf("认不出 %s 的日志格式：既不是 Claude Code 的会话日志（一行一条 JSON，记录带 sessionId），也不是 claude -p --output-format stream-json 的事件流（事件带 session_id）", path)
+}
 
+// readTranscript reads a session log and its subagent logs.
+func readTranscript(path, text string, records []retro.Record, d Deps) Session {
 	main := analyze(records, false)
+	if main.sessionID == "" {
+		main.sessionID = sessionIDOfFile(path)
+	}
+	var subs []analysis
+	versionTexts := []string{text}
+	logs, _ := filepath.Glob(filepath.Join(strings.TrimSuffix(path, ".jsonl"), "subagents", "agent-*.jsonl"))
+	sort.Strings(logs)
+	for _, p := range logs {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			continue
+		}
+		subs = append(subs, analyze(retro.ParseJSONL(string(b)), true))
+		versionTexts = append(versionTexts, string(b))
+	}
+	return build(main, subs, len(subs), versionTexts, d)
+}
+
+// build is the session of what the passes over its records found: main is the main session's own records; subs are
+// the subagents'; subCount is how many subagents there were.
+func build(main analysis, subs []analysis, subCount int, versionTexts []string, d Deps) Session {
 	total, byModel := tally(main.replies)
 	s := Session{
 		SessionID:      main.sessionID,
@@ -430,9 +457,6 @@ func ReadSession(path string, d Deps) (Session, error) {
 		References:     main.references,
 		Models:         []string{},
 		UnpricedModels: []string{},
-	}
-	if s.SessionID == "" {
-		s.SessionID = strings.TrimSuffix(filepath.Base(path), ".jsonl")
 	}
 
 	var ctxSum int64
@@ -468,14 +492,7 @@ func ReadSession(path string, d Deps) (Session, error) {
 	// Subagents: their own tokens and cost, never mixed into the main fields.
 	subTotal := Tokens{}
 	subByModel := map[string]*usageSum{}
-	logs, _ := filepath.Glob(filepath.Join(strings.TrimSuffix(path, ".jsonl"), "subagents", "agent-*.jsonl"))
-	sort.Strings(logs)
-	for _, p := range logs {
-		b, err := os.ReadFile(p)
-		if err != nil {
-			continue
-		}
-		sub := analyze(retro.ParseJSONL(string(b)), true)
+	for _, sub := range subs {
 		t, by := tally(sub.replies)
 		subTotal.Input += t.Input
 		subTotal.CacheRead += t.CacheRead
@@ -487,8 +504,8 @@ func ReadSession(path string, d Deps) (Session, error) {
 			}
 			subByModel[m].add(*u)
 		}
-		s.Subagents.Count++
 	}
+	s.Subagents.Count = subCount
 	s.Subagents.Tokens = subTotal
 	subCost, subUnpriced, subOK := costOf(subByModel)
 	if subOK {
@@ -498,12 +515,22 @@ func ReadSession(path string, d Deps) (Session, error) {
 	s.UnpricedModels = union(s.UnpricedModels, subUnpriced)
 
 	s.Project, s.Issue = labelsOf(main.cwd, d)
-	if m := pluginPath.FindSubmatch(text); m != nil {
-		v := string(m[1])
-		s.PluginVersion = &v
-		s.Bypass = main.bypass
+	// The version is the first the plugin path shows, in the main log and then in the subagents'. A session that
+	// loaded idea-loop has its hand-written gh / git counted, in the main session and in its subagents alike.
+	for _, t := range versionTexts {
+		if m := pluginPath.FindStringSubmatch(t); m != nil {
+			v := m[1]
+			s.PluginVersion = &v
+			s.Bypass = main.bypass
+			for _, sub := range subs {
+				for k, n := range sub.bypass {
+					s.Bypass[k] += n
+				}
+			}
+			break
+		}
 	}
-	return s, nil
+	return s
 }
 
 func union(a, b []string) []string {
