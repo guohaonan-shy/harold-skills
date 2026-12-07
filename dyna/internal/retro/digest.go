@@ -134,8 +134,8 @@ func humanText(content any) string {
 
 func isString(v any) bool { _, ok := v.(string); return ok }
 
-// humanUtterance is the text a human typed in this record, or "" when the record is not a human utterance.
-func humanUtterance(r Record) string {
+// HumanUtterance is the text a human typed in this record, or "" when the record is not a human utterance.
+func HumanUtterance(r Record) string {
 	if r == nil || truthy(r["isSidechain"]) || r["type"] != "user" || truthy(r["isMeta"]) || truthy(r["isCompactSummary"]) {
 		return ""
 	}
@@ -347,7 +347,7 @@ func Squeeze(records []Record, aiMax int) Digest {
 			}
 			continue
 		}
-		text, isCard := humanUtterance(r), false
+		text, isCard := HumanUtterance(r), false
 		if answer := cardAnswer(r, asked); answer != "" {
 			if text != "" {
 				answer += "\n\n打字：" + text // typed in the same record: after the card content
@@ -441,7 +441,7 @@ func FirstHumanUtterance(path string) string {
 		if json.Unmarshal(line, &r) != nil {
 			return "" // a half-written line, or noise: skip
 		}
-		return humanUtterance(r)
+		return HumanUtterance(r)
 	}
 	br := bufio.NewReaderSize(f, 64*1024)
 	for {
