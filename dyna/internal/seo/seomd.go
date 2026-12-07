@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/jsstr"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/seo/writing"
 )
 
 // Directions a finding can be filed under (`type:seo/<direction>`).
@@ -18,7 +19,7 @@ var Directions = []string{"technical", "pages", "keywords", "backlinks", "geo"}
 var ScanDirections = append(append([]string{}, Directions...), "results")
 
 // PageTypes are the page types SEO.md's 写作 may map a site's own types to.
-var PageTypes = []string{"对比与研究", "数据研究", "故事", "教程"}
+var PageTypes = writing.PageTypes
 
 // DefaultLiveWait is how many minutes the post-deploy check waits for the live site to match the build when SEO.md
 // does not say.

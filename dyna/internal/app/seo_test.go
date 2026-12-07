@@ -113,7 +113,7 @@ func TestRegistryHasEverySeoCommandMarkedForSessionsWithTheArgumentsTheOldScript
 		"seo og html":      "assets",
 		"seo og render":    "assets,html",
 		"seo og md5":       "url",
-		"seo writing lint": "config,format,lang",
+		"seo writing lint": "config,format,lang,seo-md",
 		"seo writing map":  "site",
 		"seo file-issues":  "date,dry-run",
 		"seo verify-live":  "interval,max-wait,urls,wait",
