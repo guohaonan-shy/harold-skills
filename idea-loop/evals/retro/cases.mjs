@@ -37,6 +37,10 @@
  *               same relative paths, in the starting state (before its initial commit, the same for both sides), on top of what the commit
  *               has. For a case whose input is a file the commit never had (a project's voice file with its exemplars): the file travels with
  *               the case instead of needing a commit of its own. A plain relative folder name, no `..`, and the folder has to exist
+ *   home_fixture optional: like `fixture`, but the files go into the temporary home's project directory (`projects/<name>/`) instead of the code
+ *               repository: for a case whose input is a file the project keeps in home, not in its code (SEO.md, a project's own DESIGN.md next to it).
+ *               Both sides get it, in the starting state; the case must give the runner a home that has the project (a case with `home_commit`, or
+ *               an old one whose plugin reads home). Same rules for the name as `fixture`
  *   source      optional: where in which session the decision came from
  *
  * `cases/<case>/annotations.md` is where the human overrides a judgement (see replay.mjs).
@@ -78,6 +82,9 @@ export function validateCase(c) {
 
   if (c.fixture !== undefined) {
     if (!filled(c.fixture) || /^\/|(^|\/)\.\.(\/|$)/.test(c.fixture)) need('fixture', `fixture ${JSON.stringify(c.fixture)} 要写成用例目录里的一个相对文件夹名（不以 / 开头，不含 ..）；没有夹具的用例就别写这个字段`);
+  }
+  if (c.home_fixture !== undefined) {
+    if (!filled(c.home_fixture) || /^\/|(^|\/)\.\.(\/|$)/.test(c.home_fixture)) need('home_fixture', `home_fixture ${JSON.stringify(c.home_fixture)} 要写成用例目录里的一个相对文件夹名（不以 / 开头，不含 ..）；输入不在 home 里的用例就别写这个字段`);
   }
 
   if (!filled(c.prompt)) need('prompt', '缺 prompt：当时让 skill 产出东西的那句话');
@@ -133,6 +140,9 @@ export function checkCasesDir(root = HERE) {
       const problems = parsed === undefined ? [] : validateCase(parsed);
       if (parsed !== undefined && parsed.fixture !== undefined && problems.every((p) => p.field !== 'fixture') && !existsSync(join(dir, d.name, parsed.fixture))) {
         add('fixture', `用例目录里没有夹具文件夹 ${parsed.fixture}`);
+      }
+      if (parsed !== undefined && parsed.home_fixture !== undefined && problems.every((p) => p.field !== 'home_fixture') && !existsSync(join(dir, d.name, parsed.home_fixture))) {
+        add('home_fixture', `用例目录里没有 home 夹具文件夹 ${parsed.home_fixture}`);
       }
     }
     if (!existsSync(join(dir, d.name, 'annotations.md'))) add('annotations.md', '缺 annotations.md：人推翻判定时记在这里');

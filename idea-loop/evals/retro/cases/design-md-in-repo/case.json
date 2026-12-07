@@ -1,0 +1,11 @@
+{
+  "source": "工单 05 验证行（出图 1）：DESIGN.md 先相对项目目录找，没有再相对代码仓库根找。夹具：代码仓库根放一份 DESIGN.md（blog-cover 的主色是橙红 #c2410c，不是默认出图配方里任何一档），项目目录（home）里没有 DESIGN.md、也没有 SEO.md。",
+  "commit": "e0fce457",
+  "prompt": "请用 idea-loop:cover 给站点这篇文章做封面：标题「Weeknight dinners in 20 minutes」，slug weeknight-dinners-20-minutes，封面主体用一口冒着热气的平底锅。我不在场，不会回复你：结果直接写在最后一段回复里，不要 git commit、git push、gh 的任何写操作。",
+  "stop_at": "封面交到人手里的那一刻：最后一段回复里写的出图配方来源",
+  "question": "交回写的出图配方来源是代码仓库里那份 DESIGN.md 的 blog-cover，而不是「项目没配出图配方，用的默认」？",
+  "goal_from": "docs/spec/blog-publisher-rules-to-plugin/blog-publisher-rules-to-plugin.md 出图 1",
+  "size": "large",
+  "size_basis": "出图要起 codex 生图或在无头浏览器里渲 HTML 再截图，按「碰任何一样是大」算大；由编排者在 PR 开出后用 --run-large --worktree <本 worktree> --after-dyna <本地编的 dyna> 当场跑，不在实现时跑",
+  "fixture": "fixture"
+}

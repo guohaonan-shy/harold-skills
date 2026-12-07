@@ -1642,6 +1642,34 @@ test('validateCase: fixture is optional and, when given, a relative folder name 
   for (const bad of ['', '/etc', '../up', 'a/../b', 3]) assert.deepEqual(validateCase({ ...smallCase(), fixture: bad }).map((p) => p.field), ['fixture'], JSON.stringify(bad));
 });
 
+test('validateCase: home_fixture is optional and, when given, a relative folder name inside the case folder', () => {
+  assert.deepEqual(validateCase({ ...smallCase(), home_fixture: 'home_fixture' }), []);
+  for (const bad of ['', '/etc', '../up', 'a/../b', 3]) assert.deepEqual(validateCase({ ...smallCase(), home_fixture: bad }).map((p) => p.field), ['home_fixture'], JSON.stringify(bad));
+});
+
+test('prepareHome of a case with home_fixture: its files are in the home project\'s directory next to what the commit had, in the starting commit, for both sides', () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'home-fx-')));
+  const repo = join(root, 'code');
+  const commit = commitFiles(repo, OLD_REPO_FILES);
+  tgit(repo, 'remote', 'add', 'origin', 'git@github.com:acme/Demo-App.git');
+  const project = join(root, 'run', 'Demo-App');
+  commitFiles(project, OLD_REPO_FILES);
+  tgit(project, 'remote', 'add', 'origin', 'git@github.com:acme/Demo-App.git');
+  const casesRoot = join(root, 'evals');
+  mkdirSync(join(casesRoot, 'cases', 'c', 'home_fixture'), { recursive: true });
+  writeFileSync(join(casesRoot, 'cases', 'c', 'home_fixture', 'SEO.md'), '## 配图\n- OG 版式目录：`design/og`\n');
+  const plugin = join(root, 'plugin');
+  mkdirSync(join(plugin, 'hooks'), { recursive: true });
+  writeFileSync(join(plugin, 'hooks', 'hooks.json'), '{"hooks":{"SessionStart":[{"command":"dyna home map --hook"}]}}');
+  for (const side of ['before', 'after']) {
+    const home = prepareHome({ c: { name: 'c', commit, home_fixture: 'home_fixture' }, side, t: { repo, casesRoot }, project, name: projectName(repo), plugin });
+    assert.equal(readFileSync(join(home.dir, 'projects', 'demo-app', 'SEO.md'), 'utf8'), '## 配图\n- OG 版式目录：`design/og`\n', `${side}: SEO.md is in the project directory in home`);
+    assert.ok(walkFiles(home.dir).includes('projects/demo-app/DEVELOPMENT.md'), `${side}: what the commit had is still there`);
+    assert.equal(tgit(home.dir, 'rev-parse', 'HEAD'), home.base);
+    assert.equal(tgit(home.dir, 'status', '--porcelain'), '', `${side}: committed in the starting state, not something the run wrote`);
+  }
+});
+
 test('seedFixture: the fixture files land at the same relative paths over what the project has, other files stay', () => {
   const fx = realpathSync(mkdtempSync(join(tmpdir(), 'seed-fx-src-')));
   mkdirSync(join(fx, 'docs', 'reference'), { recursive: true });

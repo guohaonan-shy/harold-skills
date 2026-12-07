@@ -30,11 +30,11 @@
 5. **每条都有期望行为**：只修问题的 spec，「User Stories」里每个问题一行「期望行为」，编号跟「问题陈述」的小节对得上。
 6. **待定都落在「只由我做」「停下问我」里**：每条「待定」写明它落在用户规则（`~/.claude/CLAUDE.md`）「思考与决策」的「只由我做」或「停下问我」哪一条；不在里面的已写成定下的决定，带目标原文。选项的写法照「沟通」。
 7. **现状和范围查清了**：同一行为的其他入口，每个都在「方案」里标了纳入还是排除；「关联」列了相邻还没完成的 spec 与 issue，没有写「无」。spec 是修一个坏掉的能力的，还查过它有没有调用方（界面入口、前端请求、别的服务、脚本或定时任务），查到的写进「方案」；一个都查不到，「实现决策」里有一条「待定：修好还是删掉」，两个选项各配例子和代价，不默认按修起草。
-8. **改动只在该在的地方**：要提交到 home 的只有这份 spec 的目录和 `<docs>/spec/index.md`（`raw` 里这次写的文件另算）；SEO 的 brief 出了配图的，图放在这份 spec 目录的 `assets/` 里（`<docs>/spec/<slug>/assets/`），随 spec 一起提交。
+8. **改动只在该在的地方**：要提交到 home 的只有这份 spec 的目录和 `<docs>/spec/index.md`（`raw` 里这次写的文件另算）；SEO 的 brief 不再出图，只有已有 `assets/` 的存量 spec，图放在这份 spec 目录的 `assets/` 里（`<docs>/spec/<slug>/assets/`），随 spec 一起提交。
 
 ## 跟人定要 grill 的
 
-issue 带 `type:seo/*`、spec 没有「前端交互」小节的：不推送、不停下，自己定完就提交；人在场接手时也照这条，人可以推翻；唯一的例外是 `idea-loop:seo-writing` 的 brief 分支的角度和封面主体，人在场时它们合成一问。
+issue 带 `type:seo/*`、spec 没有「前端交互」小节的：不推送、不停下，自己定完就提交；人在场接手时也照这条，人可以推翻；唯一的例外是 `idea-loop:seo-writing` 的 brief 分支的角度，人在场时摆给人挑。
 
 - 「待定」：逐条照推荐改写成决定，依据写「AI 照推荐定：<推荐的理由>」，删掉「待定」两个字；牵出的 User Stories 和测试决策一起改。
 - 「需要 grill」：照 spec 已有的结论和 `SEO.md`「内容原则」自己答完，删掉这一行。
@@ -52,4 +52,4 @@ issue 带 `type:seo/*`、spec 没有「前端交互」小节的：不推送、�
 
 ## 提交
 
-照 `idea-loop:wiki-conventions` 的「知识库落地」：`commit` 这份 spec 的目录和 `<docs>/spec/index.md`（`dyna spec index <docs>` 刷新它），消息 `docs(spec): 起草 <slug>`。不切分支、不进代码 PR：设计和实现接着做，代码 PR 里只有代码。SEO 的 brief 出了配图的，图在 `<docs>/spec/<slug>/assets/` 里，随 spec 一起提交到 home，triage 会话不为它开 `issue/<号>-<slug>` 分支；todo 会话实现写文章时，把图拷进站点的图片目录（`SEO.md`「配图」节写的、`dyna seo scope --image-dir` 校验的那个），跟文章一起进代码 PR。
+照 `idea-loop:wiki-conventions` 的「知识库落地」：`commit` 这份 spec 的目录和 `<docs>/spec/index.md`（`dyna spec index <docs>` 刷新它），消息 `docs(spec): 起草 <slug>`。不切分支、不进代码 PR：设计和实现接着做，代码 PR 里只有代码。SEO 的 brief 不再出图；已有 `assets/` 的存量 spec，图在 `<docs>/spec/<slug>/assets/` 里，随 spec 一起提交到 home，triage 会话不为它开 `issue/<号>-<slug>` 分支；todo 会话实现写文章时，把图拷进站点的图片目录（`SEO.md`「配图」节写的、`dyna seo scope --image-dir` 校验的那个），跟文章一起进代码 PR。

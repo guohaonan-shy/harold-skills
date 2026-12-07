@@ -86,7 +86,7 @@
  * commit already has there (see `seedBrowser`). Without the field neither file is touched.
  *
  * A case with `fixture` (see cases.mjs) gets the files of that folder of the case folder in both sides' project copy, at the same relative paths, as part
- * of the starting state too (see `seedFixture`).
+ * of the starting state too (see `seedFixture`). `home_fixture` is the same for the temporary home's project directory (`projects/<name>/`), see `prepareHome`.
  *
  * Where the plugin under test and the cases are: `--worktree <dir>` says "this worktree" and stands for
  * `--repo <dir> --after-plugin <dir>/idea-loop --cases-root <dir>/idea-loop/evals/retro`; each can still be given
@@ -319,6 +319,12 @@ export function prepareHome({ c, side, t, project, name, plugin = null, dyna = n
     git(dir, 'init', '-q', '-b', 'main');
   } else {
     git(dir, 'init', '-q', '-b', 'main');
+  }
+  // a case whose input is a file the project keeps in home (SEO.md): put it in the project's directory, in the starting state of both sides
+  if (c.home_fixture && source !== 'empty') {
+    const projectDir = join(dir, 'projects', key);
+    mkdirSync(projectDir, { recursive: true });
+    seedFixture(projectDir, join(t.casesRoot, 'cases', c.name, c.home_fixture));
   }
   const rules = applyHomeRules({ home: dir, plugin, dyna, env });
   git(dir, 'add', '-A');

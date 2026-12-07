@@ -22,6 +22,7 @@ const WRITTEN = `# SEO
 - 封面字段：\`cover\`
 - OG 字段：\`ogImage\`
 - DESIGN.md 路径：\`apps/site/DESIGN.md\`
+- OG 版式目录：\`design/og\`
 `;
 
 const NONE = `# SEO
@@ -37,6 +38,7 @@ const NONE = `# SEO
 - 封面字段：无
 - OG 字段：无
 - DESIGN.md 路径：无
+- OG 版式目录：无
 `;
 
 const UNWRITTEN = `# SEO
@@ -48,8 +50,8 @@ const UNWRITTEN = `# SEO
 - 说明：随便写点什么
 `;
 
-const NEW_KEYS = ['lintConfig', 'extraLint', 'secondJudge', 'imageDir', 'imageTool', 'coverField', 'ogField', 'designMd'];
-const EMPTY_IMAGES = { dir: null, tool: null, coverField: null, ogField: null, designMd: null };
+const NEW_KEYS = ['lintConfig', 'extraLint', 'secondJudge', 'imageDir', 'imageTool', 'coverField', 'ogField', 'designMd', 'ogAssets'];
+const EMPTY_IMAGES = { dir: null, tool: null, coverField: null, ogField: null, designMd: null, ogAssets: null };
 
 test('SEO.md 写作: lint 配置, 补充 lint and 第二评委 read as their values', () => {
   const w = parseSeoMd(WRITTEN).writing;
@@ -66,6 +68,7 @@ test('SEO.md 配图: every key reads as its value', () => {
     coverField: 'cover',
     ogField: 'ogImage',
     designMd: 'apps/site/DESIGN.md',
+    ogAssets: 'design/og',
   });
 });
 

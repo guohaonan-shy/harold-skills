@@ -65,7 +65,7 @@ description: 站点文章的写法：写 brief、按 brief 写新文或改写、
 - **段落**：一段最多四句，每段落在一个具体的东西上（例子、数字、具名的机制）；纯文字连续两百词左右就该有一个表、图或样例。
 - **每节的高度对准它的任务**：讲「这能给读者什么」的节写结论，细节放内链；教方法的节拆成读者能照做的步骤。
 - **数字**：每个数字要么是查出来的，要么有引用；样例和格式从可信来源取或亲手跑过，不凭记忆复述。
-- **封面和 OG 的字段**：brief「配图」一节列了图的，读 [`references/article-fields.md`](references/article-fields.md)「封面和 OG 的字段」，把图拷进图片目录、路径写进各语言版本的 frontmatter。
+- **封面和 OG 的字段**：存量 brief 的「配图」一节列了图的，读 [`references/article-fields.md`](references/article-fields.md)「封面和 OG 的字段」，图不重出；新文的图第 5 步出。
 - **可被引用**：目标词出现在 title、slug、H1 和首句；至少三句话单独摘出来仍然完整、带数字、能归到出处；H2 覆盖目标词的常见变体问法，不是一个问法的五种说法；品牌、作者、自家指标的写法跨文章一致；至少两个指向站内相关页的内链，锚文本各不相同。
 - **不做成模板**：每个 H2 标上「同质」或「独有」，同质的不超过三分之一；H2 骨架不照抄站内已发布的文章。
 - **head 标签**：title、description、canonical、结构化数据只从站点模板的那一个来源出，正文和组件里不另加（重复的 meta description 会被 Bing 报错）。
@@ -76,18 +76,20 @@ description: 站点文章的写法：写 brief、按 brief 写新文或改写、
 
 ## 5. 改稿循环（只有按 brief 写走这步）
 
-初稿写完，一轮一轮改到干净，托管时中间不停；人在场时，结束后把交回摆给人改一遍。每轮：跑 lint（通用写作 lint 带「写作」节的 `lintConfig`，再跑 `extraLint`）；起写作评委子代理，按 [`references/judge-rubric.md`](references/judge-rubric.md) 给每个语言版本打分（配了 `secondJudge` 就一起打）；lint 的问题和写作评委的 `local` 问题自己改，回到 lint。命令、写作评委怎么起、第二评委怎么接读 [`references/revision-loop.md`](references/revision-loop.md)。
+初稿写完，一轮一轮改到干净，托管时中间不停；人在场时，结束后把交回和图一起摆给人改一遍。每轮：跑 lint（通用写作 lint 带「写作」节的 `lintConfig`，再跑 `extraLint`）；起写作评委子代理，按 [`references/judge-rubric.md`](references/judge-rubric.md) 给每个语言版本打分（配了 `secondJudge` 就一起打）；lint 的问题和写作评委的 `local` 问题自己改，回到 lint。命令、写作评委怎么起、第二评委怎么接读 [`references/revision-loop.md`](references/revision-loop.md)。
 
 lint 一条问题没有、写作评委没有 `local` 问题，就是干净，结束。最多三轮，三轮后没干净的写进交回的「没干净的」。`extraLint`、`secondJudge` 写 `无` 或没写，这一样跳过，循环照常跑。
 
-写作评委报出 `premise`（改它要动论点、章节或事实断言）：不自己改，这一轮其余的照改，然后停，写作评委原话进交回的 `premise` 一节，做法照 `references/revision-loop.md` 的「`premise`」。title 或第 3 步那句论点跟出图时用的不一样了，照同一份的「出图跟着变」重出图。
+写作评委报出 `premise`（改它要动论点、章节或事实断言）：不自己改，这一轮其余的照改，然后停，写作评委原话进交回的 `premise` 一节，做法照 `references/revision-loop.md` 的「`premise`」。
 
-完成条件：每个语言版本最后一轮 lint 的结果和写作评委轮次有了；要么干净，要么「没干净的」逐条列出；有 `premise` 就贴着写作评委原话。
+循环结束（干净，或三轮到顶，且没有 `premise`）后，用 Skill 工具调 `idea-loop:cover`、`idea-loop:og` 出图（存量 brief 已有图的除外），标题和论点用终稿的，图直接进站点图片目录、写各语言版本的 frontmatter；人在场时终稿和图一起摆给人。
+
+完成条件：每个语言版本最后一轮 lint 的结果和写作评委轮次有了；要么干净，要么「没干净的」逐条列出；有 `premise` 就贴着写作评委原话、不出图；没有就图和封面、OG 字段有了。
 
 ## 6. 检查，交回
 
 改了 title、description、FAQ、结构化数据或新增了页面，构建站点：构建后 hook 自动跑 `dyna seo check`，有 error 交回给你。想看 warn、或只看这篇的路由，手动跑它；参数和输出怎么读见 [references/checks.md](references/checks.md)，两个平台各自的要求见 [references/platforms.md](references/platforms.md)。
 
-改动留在工作区，交回调用方：改了哪些文件、类型和它的来源、SERP 重查的结果、没对上的规则、需要人决定的事；按 brief 写的再加 lint 结果、写作评委轮次、没干净的、`premise`（写法见 `references/revision-loop.md`）。
+改动留在工作区，交回调用方：改了哪些文件、类型和它的来源、SERP 重查的结果、没对上的规则、需要人决定的事；按 brief 写的再加 lint 结果、写作评委轮次、没干净的、`premise`（写法见 `references/revision-loop.md`）、`cover` 和 `og` 的交回。
 
 完成条件：`dyna seo check` 对本文的路由没有 error；新增或改了页面的，`references/checks.md`「交给人之前」四项做了；交回里每一项都有。

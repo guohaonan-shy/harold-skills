@@ -184,14 +184,16 @@ type Writing struct {
 
 // Images is SEO.md's 配图: where images go and how they are made — the image directory (inside 内容路径, which
 // the SEO module of setup checks when it writes it), the generating tool (an MCP tool name or a command), the frontmatter fields
-// holding the cover and the OG image, and which DESIGN.md to read when the repo has several. No section, no key or
-// `无` reads as null.
+// holding the cover and the OG image, which DESIGN.md to read when the repo has several, and the directory of the project's
+// own og layouts (OG 版式目录; the caller resolves it against the project directory, then the code repository root).
+// No section, no key or `无` reads as null.
 type Images struct {
 	Dir        *string `json:"dir"`
 	Tool       *string `json:"tool"`
 	CoverField *string `json:"coverField"`
 	OgField    *string `json:"ogField"`
 	DesignMd   *string `json:"designMd"`
+	OgAssets   *string `json:"ogAssets"`
 }
 
 // Brand is SEO.md's 品牌.
@@ -224,6 +226,7 @@ type Confirmed struct {
 	CoverField  bool `json:"coverField"`
 	OgField     bool `json:"ogField"`
 	DesignMd    bool `json:"designMd"`
+	OgAssets    bool `json:"ogAssets"`
 }
 
 // SeoMd is the ten sections of a project's SEO.md.
@@ -517,7 +520,7 @@ func written(kv map[string]string, key string) bool { return jsstr.Trim(kv[key])
 
 func parseImages(lines []string) Images {
 	kv := pairs(lines)
-	return Images{Dir: valueOf(kv["图片目录"]), Tool: valueOf(kv["生图工具"]), CoverField: valueOf(kv["封面字段"]), OgField: valueOf(kv["OG 字段"]), DesignMd: valueOf(kv["DESIGN.md 路径"])}
+	return Images{Dir: valueOf(kv["图片目录"]), Tool: valueOf(kv["生图工具"]), CoverField: valueOf(kv["封面字段"]), OgField: valueOf(kv["OG 字段"]), DesignMd: valueOf(kv["DESIGN.md 路径"]), OgAssets: valueOf(kv["OG 版式目录"])}
 }
 
 func parsePrinciples(lines []string) []Principle {
@@ -582,6 +585,7 @@ func ParseSeoMd(md string) (*SeoMd, error) {
 			CoverField:  written(ikv, "封面字段"),
 			OgField:     written(ikv, "OG 字段"),
 			DesignMd:    written(ikv, "DESIGN.md 路径"),
+			OgAssets:    written(ikv, "OG 版式目录"),
 		},
 	}, nil
 }

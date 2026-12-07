@@ -2,7 +2,7 @@
  * Pins what makes "seo-writing revises a draft until it is clean" true in the docs: the loop step in SKILL.md
  * (lint → cold-read judge → fix → back to lint, the stop condition, the three-round cap, the handback
  * fields), the judge's rubric reference (13 dimensions, local / premise, a score under 4 carries a finding,
- * anti-Goodhart, no per-category bars), where a `premise` goes, when cover / og are called again, and that
+ * anti-Goodhart, no per-category bars), where a `premise` goes, that cover / og are called after the loop and not again inside it, and that
  * the SEO.md keys the loop reads (lint 配置 / 补充 lint / 第二评委) exist in the format doc and the parser —
  * and that writing 无 for the last two skips them, not stops the loop. Also: the write-judge's input carries the type and the
  * `dyna seo writing map` output and not the project's failure-case file, the loop runs lint with `--seo-md` and `map`
@@ -85,14 +85,14 @@ test('SKILL.md: a premise is not fixed by the writer, and goes back to triage th
   assert.match(p, /起草中冒出了要人定的/);
 });
 
-test('SKILL.md: cover and og are called again when the title or the one-sentence thesis changed', () => {
-  assert.match(STEP, /title 或第 3 步那句论点跟出图时用的不一样了，照同一份的「出图跟着变」重出图/);
+test('SKILL.md: cover and og are called once, after the loop, not again inside it (the images are made from the final title and thesis, so nothing goes stale)', () => {
+  assert.match(STEP, /循环结束（干净，或三轮到顶，且没有 `premise`）后，用 Skill 工具调 `idea-loop:cover`、`idea-loop:og` 出图/);
+  assert.doesNotMatch(STEP, /重出图|出图跟着变/);
   for (const slug of ['cover', 'og']) {
     assert.ok(existsSync(path('skills', 'seo', slug, 'SKILL.md')), `skill ${slug} exists`);
     assert.match(readIf('skills', 'seo', slug, 'SKILL.md'), new RegExp(`^name: ${slug}$`, 'm'));
   }
-  assert.match(LOOP, /## 出图跟着变/);
-  assert.match(LOOP.split('## 出图跟着变')[1] ?? '', /idea-loop:cover` 和 `idea-loop:og` 重出图/);
+  assert.doesNotMatch(LOOP, /出图跟着变|idea-loop:cover|idea-loop:og/);
 });
 
 test('SKILL.md: the handback gains lint 结果, 写作评委轮次, 没干净的 (and premise), each defined in the loop reference', () => {

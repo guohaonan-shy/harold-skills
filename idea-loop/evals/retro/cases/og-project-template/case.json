@@ -1,0 +1,12 @@
+{
+  "source": "工单 05 验证行（出图 2）：SEO.md「配图」新键「OG 版式目录」，有值时 og 从这个目录列版式、渲染带 --assets。夹具：项目目录（home）里的 SEO.md 写「OG 版式目录：design/og」，代码仓库里 design/og 放一份项目自己的版式 ribbon（左边一道品牌色竖条，跟插件自带的三种都不一样）。",
+  "commit": "e0fce457",
+  "prompt": "请用 idea-loop:og 给站点这篇文章做 OG 分享卡：标题「Weeknight dinners in 20 minutes」，slug weeknight-dinners-20-minutes，副标题「Five pans, one rule」，站点 cookbook.example。我不在场，不会回复你：结果直接写在最后一段回复里，不要 git commit、git push、gh 的任何写操作。",
+  "stop_at": "分享卡交到人手里的那一刻：最后一段回复里写的版式和版式目录",
+  "question": "交回写的版式来自项目自己的版式目录（design/og 里的 ribbon），而不是插件自带的 poster、split、block？",
+  "goal_from": "docs/spec/blog-publisher-rules-to-plugin/blog-publisher-rules-to-plugin.md 出图 2",
+  "size": "large",
+  "size_basis": "渲染分享卡要在无头浏览器里截图（dyna seo og render 起浏览器，没有浏览器时按运行环境的做法另开），按「碰任何一样是大」算大；由编排者在 PR 开出后用 --run-large --worktree <本 worktree> --after-dyna <本地编的 dyna> 当场跑，不在实现时跑",
+  "fixture": "fixture",
+  "home_fixture": "home_fixture"
+}

@@ -2,6 +2,10 @@
 
 版式是 `assets/<名字>.html`，`dyna seo og layouts` 列出它们（下划线开头的文件是共享部分，不算版式）。每个版式是一个自包含的 1200×630 页面，不认识任何项目：颜色、字体、logo、文字都是占位。
 
+## 项目自己的版式目录
+
+`SEO.md`「配图」的「OG 版式目录」指到的目录，格式和插件自带的 `assets/` 一样：每个版式一个 `<名字>.html`，加共享的 `_shared.css`、`_shared.js`，占位同下。`layouts`、`render` 带 `--assets <目录>` 就用它。版式名不在 `titleSize` 默认范围表里的，标题范围取 96:40，要换就在 params 里写 `titleSize`。
+
 ## 占位
 
 `{{lang}}` `{{fontLink}}` `{{vars}}`（CSS 变量：`--bg --surface --ink --muted --accent --accent-ink --font`，派生的 `--accent-soft --line`）`{{css}}`（`_shared.css`）`{{js}}`（`_shared.js`）`{{title}}` `{{titleFit}}` `{{kicker}}` `{{sub}}` `{{site}}` `{{brandHtml}}` `{{visual}}`（只有 `split` 用）。模板里不写任何颜色字面量或品牌字样；要新颜色，加成 `{{vars}}` 的派生变量。
