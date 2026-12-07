@@ -8,7 +8,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1667,6 +1667,30 @@ test('prepareHome of a case with home_fixture: its files are in the home project
     assert.ok(walkFiles(home.dir).includes('projects/demo-app/DEVELOPMENT.md'), `${side}: what the commit had is still there`);
     assert.equal(tgit(home.dir, 'rev-parse', 'HEAD'), home.base);
     assert.equal(tgit(home.dir, 'status', '--porcelain'), '', `${side}: committed in the starting state, not something the run wrote`);
+  }
+});
+
+test('prepareHome: the project directory in home has a docs/ folder even when the commit had no docs (home finds the project directory by it), for both sides, with and without home_fixture', () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'home-docs-')));
+  const repo = join(root, 'code');
+  const noDocs = { 'DEVELOPMENT.md': '# 开发\n', 'src/app.js': 'code\n' };
+  const commit = commitFiles(repo, noDocs);
+  tgit(repo, 'remote', 'add', 'origin', 'git@github.com:acme/Demo-App.git');
+  const project = join(root, 'run', 'Demo-App');
+  commitFiles(project, noDocs);
+  tgit(project, 'remote', 'add', 'origin', 'git@github.com:acme/Demo-App.git');
+  const casesRoot = join(root, 'evals');
+  mkdirSync(join(casesRoot, 'cases', 'c', 'home_fixture'), { recursive: true });
+  writeFileSync(join(casesRoot, 'cases', 'c', 'home_fixture', 'SEO.md'), '## 站点\n');
+  const plugin = join(root, 'plugin');
+  mkdirSync(join(plugin, 'hooks'), { recursive: true });
+  writeFileSync(join(plugin, 'hooks', 'hooks.json'), '{"hooks":{"SessionStart":[{"command":"dyna home map --hook"}]}}');
+  for (const extra of [{}, { home_fixture: 'home_fixture' }]) {
+    for (const side of ['before', 'after']) {
+      const home = prepareHome({ c: { name: 'c', commit, ...extra }, side, t: { repo, casesRoot }, project, name: projectName(repo), plugin });
+      assert.ok(statSync(join(home.dir, 'projects', 'demo-app', 'docs')).isDirectory(), `${side} ${JSON.stringify(extra)}: docs/ is there`);
+      assert.equal(tgit(home.dir, 'status', '--porcelain'), '', 'committed in the starting state');
+    }
   }
 });
 

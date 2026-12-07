@@ -98,7 +98,7 @@ test('SKILL.md: cover and og are called once, after the loop, not again inside i
 test('SKILL.md: the handback gains lint 结果, 写作评委轮次, 没干净的 (and premise), each defined in the loop reference', () => {
   for (const field of ['lint 结果', '写作评委轮次', '没干净的']) {
     assert.ok(HANDBACK.includes(field), `${field} is in the handback`);
-    assert.match(LOOP.split('## 交回里多的三项')[1] ?? '', new RegExp(`\\*\\*${field}\\*\\*`), `${field} is defined in the loop reference`);
+    assert.match(LOOP.split('## 交回里多的四项')[1] ?? '', new RegExp(`\\*\\*${field}\\*\\*`), `${field} is defined in the loop reference`);
   }
   assert.ok(HANDBACK.includes('`premise`'));
 });
@@ -219,13 +219,20 @@ test('revision-loop.md: the second judge command takes a sixth argument, the typ
   assert.doesNotMatch(second, /五个参数/);
 });
 
-test('revision-loop.md: every auto-fixed local is handed back one by one (position, before, after), and it is in the completion condition', () => {
-  const tail = LOOP.split('## 交回里多的三项')[1] ?? '';
-  assert.match(tail, /每处自动改了的 `local` 各列一条：位置（引原文能找到的那一段）、改前原文、改后原文/);
+test('revision-loop.md: every `local` the judge reported has its own handed-back entry (position, before, after), the counts are checked, and it is in the completion condition', () => {
+  const tail = LOOP.split('## 交回里多的四项')[1] ?? '';
+  assert.match(tail, /\*\*自动改了的 `local`\*\*：写作评委每报一条 `local`，这里就有一条，不合并、不省略/);
+  assert.match(tail, /一处改动解决几条，几条各写一条，每条自带改前、改后：同一段原文几条共用，就在每条里各抄一遍，不分组共用一份，不写「同上」「见上」「原来是……」这类转述；删掉的写「（删除）」/);
+  assert.match(tail, /`第 <轮> 轮 \| <评委> \| <dimension> \| 位置：<引原文能找到的那一段> \| 改前：<原文> \| 改后：<原文>`/);
+  assert.match(tail, /`写作评委共报 <a> 条 `local`，列出 <b> 条（自动改 <c>，没改掉 <d>）`/);
+  assert.match(tail, /a 等于 b，c 加 d 等于 b/);
+  assert.match(tail, /交回里说「改了几条」，几条取 c/);
   assert.match(tail, /分数只当趋势附上，不写平均/);
   assert.match(tail, /`自动改了一处 local：<位置> \| 子代理读稿 \| 改前：<原文>；改后：<原文>`/);
   const done = (tail.match(/^完成条件：.*$/m) ?? [''])[0];
-  assert.match(done, /每处自动改了的 `local` 各有一行（位置、改前、改后）/);
+  assert.match(done, /写作评委报的每条 `local` 各有一条自动改了的记录（位置、改前、改后），a 等于 b/);
+  assert.match(done, /每条自动改了的 `local` 各有一行/);
+  assert.match(STEP, /完成条件：[^\n]*每条 `local` 在交回里各有一条（位置、改前、改后）/);
 });
 
 test('comparison.md: counts of words and links per section come from `dyna seo writing map`, not from a guess', () => {
@@ -233,9 +240,9 @@ test('comparison.md: counts of words and links per section come from `dyna seo w
 });
 
 test('revision-loop.md: the caller turns the three handback items into verified rows, so they reach the PR description', () => {
-  const tail = LOOP.split('## 交回里多的三项')[1] ?? '';
+  const tail = LOOP.split('## 交回里多的四项')[1] ?? '';
   // who does it, and why this column
-  assert.match(tail, /调用方（执行方）把这三项写进它自己交回的 `verified`/);
+  assert.match(tail, /调用方（执行方）把这四项写进它自己交回的 `verified`/);
   assert.match(tail, /这一栏进 PR 描述/);
   // lint 结果 and 写作评委轮次: one verified row each
   assert.match(tail, /lint 结果、写作评委轮次各写一行/);
@@ -249,7 +256,7 @@ test('revision-loop.md: the caller turns the three handback items into verified 
 });
 
 test('revision-loop.md: the completion condition reads the same for a dirty and an all-clean draft', () => {
-  const tail = LOOP.split('## 交回里多的三项')[1] ?? '';
+  const tail = LOOP.split('## 交回里多的四项')[1] ?? '';
   const done = (tail.match(/^完成条件：.*$/m) ?? [''])[0];
   // the two rows that always exist
   assert.match(done, /lint 结果、写作评委轮次各有一行 `verified`/);

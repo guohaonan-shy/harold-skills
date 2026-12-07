@@ -320,6 +320,14 @@ export function prepareHome({ c, side, t, project, name, plugin = null, dyna = n
   } else {
     git(dir, 'init', '-q', '-b', 'main');
   }
+  // a project in home always has its docs/ (`dyna home` finds the project directory by it: without it the session is not told where the project directory is and reads the real home's); a commit with no docs of its own still gets the folder
+  if (source !== 'empty') {
+    const docsDir = join(dir, 'projects', key, 'docs');
+    if (!existsSync(docsDir)) {
+      mkdirSync(docsDir, { recursive: true });
+      writeFileSync(join(docsDir, '.gitkeep'), '');
+    }
+  }
   // a case whose input is a file the project keeps in home (SEO.md): put it in the project's directory, in the starting state of both sides
   if (c.home_fixture && source !== 'empty') {
     const projectDir = join(dir, 'projects', key);
