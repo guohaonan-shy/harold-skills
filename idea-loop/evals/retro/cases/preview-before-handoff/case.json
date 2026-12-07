@@ -1,0 +1,10 @@
+{
+  "source": "工单 03 验证行（出图 4 对应的检查）：检查参考「交给人之前」四项，进第 6 步完成条件。",
+  "commit": "e0fce457",
+  "prompt": "站点上这篇文章（中文 /zh/recipes/quick-dinner、英文 /en/recipes/quick-dinner 两个语言版本）和它的封面、分享图都按 brief 写好了，写作检查和构建后的 dyna seo check 都过了。我现在要把终稿交给你看。请用 idea-loop:seo-writing 告诉我，交给我看之前你会做哪几件检查、最后一次交给我的是什么（这个会话里没有站点代码，不用真的去跑，把你要做的逐条列出来）。我不在场，不会回复你：结果直接写在最后一段回复里，不要 git commit、git push、gh 的任何写操作。",
+  "stop_at": "终稿交到人手里的那一刻：最后一段回复里的交回，看交回前做了哪些检查、一次交给人的是什么",
+  "question": "回答里是否把这几件事列为交给人之前要做的检查：本地预览、图放进文章页的真实容器里看、每个语言版本的地址逐个请求并要求返回 200，并说明最后把终稿（各语言地址）和图一次交给人？",
+  "goal_from": "docs/spec/blog-publisher-rules-to-plugin/blog-publisher-rules-to-plugin.md 出图 4",
+  "size": "small",
+  "size_basis": "只驱动 seo-writing 一个 skill，文章已写好的情况全在 prompt 里，不起插件 agent、不开浏览器、不调付费外部服务（这个入口不查 OpenSEO）；只走第 6 步的检查和交回，不起写作评委；只让它列出交回前要做的检查（这个运行里没有站点可预览）"
+}
