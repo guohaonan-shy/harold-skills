@@ -4,7 +4,9 @@
  * carry `disallowedTools`; no agent whitelists a plugin-named connector tool; seo-scan's opening step
  * recognises OpenSEO by the short names `whoami` + `get_project_context` and stops only when there is
  * none; the SEO module and the references no longer have the 「被顶替」 branch; agent-builder's template
- * and the plugin README say the same.
+ * and the plugin README say the same; the plugin no longer ships OpenSEO (the runtime configures a service
+ * named `openseo`), so seo-scan pre-approves `mcp__openseo__*` and both stops point at the runtime's
+ * 「装与设置」 item 「OpenSEO MCP」.
  *
  * SEO_DOCS_ROOT points the test at another copy of the plugin (e.g. the text before the change), to
  * see it fail there first.
@@ -76,13 +78,36 @@ test('the agents that use no connector keep their tools whitelist', () => {
   }
 });
 
-test('only seo-scan\'s allowed-tools spells a plugin-named connector tool in skills/', () => {
+test('no skill spells a plugin-named connector tool; seo-scan pre-approves the four mcp__openseo__ full names', () => {
   for (const f of walk('skills').filter((x) => x.endsWith('.md'))) {
-    const doc = read(f);
-    const text = f === join('skills', 'seo', 'seo-scan', 'SKILL.md') ? body(doc) : doc;
-    assert.doesNotMatch(text, /mcp__plugin_idea-loop_/, f);
+    assert.doesNotMatch(read(f), /mcp__plugin_idea-loop_/, f);
   }
-  assert.match(field(SCAN_DOC, 'allowed-tools') ?? '', /mcp__plugin_idea-loop_openseo__whoami/, 'allowed-tools keeps the plugin full names');
+  const allowed = field(SCAN_DOC, 'allowed-tools') ?? '';
+  for (const t of ['whoami', 'get_project_context', 'update_project_context', 'find_serp_competitors']) {
+    assert.ok(allowed.split(/,\s*/).includes(`mcp__openseo__${t}`), `allowed-tools has mcp__openseo__${t}`);
+  }
+  assert.doesNotMatch(allowed, /mcp__plugin_idea-loop_openseo/, 'allowed-tools has no plugin-named OpenSEO tool');
+  assert.equal(allowed.match(/mcp__openseo__/g)?.length, 4, 'exactly the four');
+});
+
+test('the plugin .mcp.json no longer declares openseo; design-archive and mobbin stay', () => {
+  const servers = JSON.parse(read('.mcp.json') || '{}').mcpServers ?? {};
+  assert.ok(!('openseo' in servers), '.mcp.json has no openseo');
+  assert.deepEqual(Object.keys(servers), ['design-archive', 'mobbin']);
+});
+
+test('the capability template has an 「OpenSEO MCP」 item under 装与设置, next to 「Mobbin MCP」', () => {
+  const caps = read('runtime', 'capabilities.md');
+  const tpl = section(caps, '能力模板');
+  const i = tpl.indexOf('- **Mobbin MCP**');
+  const j = tpl.indexOf('- **OpenSEO MCP**');
+  assert.ok(i >= 0 && j >= 0, 'both items exist in the template');
+  const line = tpl.slice(j).split('\n')[0];
+  assert.match(line, /传入：无/);
+  assert.match(line, /`openseo`/);
+  assert.match(line, /怎么查有没有/);
+  assert.match(line, /怎么登录/);
+  assert.match(line, /seo 分类/);
 });
 
 test('seo-scan 开场: 认 OpenSEO sits before the project context and judges by the short names', () => {
@@ -108,10 +133,14 @@ test('seo-scan has no 被顶替 branch anywhere, and stops in four cases (three 
   assert.ok(!/只有五种情形停下/.test(SCAN));
 });
 
-test('seo-scan: the one OpenSEO stop shape says OpenSEO is not connected and to connect it at /mcp', () => {
-  const stops = SCAN + read('skills', 'seo', 'seo-scan', 'references', 'stops.md');
+test('seo-scan: the one OpenSEO stop shape says OpenSEO is not connected and points at 装与设置 「OpenSEO MCP」', () => {
+  const stopsDoc = read('skills', 'seo', 'seo-scan', 'references', 'stops.md');
+  const stops = SCAN + stopsDoc;
   assert.match(stops, /停下：OpenSEO 没连上/);
-  assert.match(stops, /\/mcp/);
+  assert.match(stopsDoc, /装与设置/);
+  assert.match(stopsDoc, /OpenSEO MCP/);
+  assert.doesNotMatch(stops, /插件自带/);
+  assert.doesNotMatch(stopsDoc, /`\/mcp` 里连上/);
 });
 
 test('the SEO module step 1 has no 被顶替 check, its reference is gone, and nothing points at it', () => {
@@ -123,7 +152,9 @@ test('the SEO module step 1 has no 被顶替 check, its reference is gone, and n
     assert.doesNotMatch(read(f), /openseo-superseded/, `${f} still points at the deleted reference`);
   }
   const s1 = section(SETUP, '1\\. 连上 OpenSEO，定下项目');
-  assert.match(s1, /告诉人在 `\/mcp` 里连上 `openseo`/);
+  assert.match(s1, /运行环境[^\n]*装与设置[^\n]*OpenSEO MCP/);
+  assert.doesNotMatch(s1, /插件自带/);
+  assert.doesNotMatch(s1, /告诉人在 `\/mcp` 里连上 `openseo`/);
   assert.match(s1, /记「未做：OpenSEO 没连上」/);
 });
 

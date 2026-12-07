@@ -138,9 +138,10 @@ test('seo-scan: four stop cases, a stop-and-wait return shape, and SEO.md change
 
 test('seo-scan: allowed-tools has what the gate uses', () => {
   const tools = frontmatterField(SCAN, 'allowed-tools');
-  for (const t of ['PushNotification', 'Edit', 'Bash(dyna seo:*)', 'mcp__plugin_idea-loop_openseo__find_serp_competitors']) {
+  for (const t of ['PushNotification', 'Edit', 'Bash(dyna seo:*)', 'mcp__openseo__find_serp_competitors']) {
     assert.ok(tools.includes(t), `allowed-tools lacks ${t}`);
   }
+  assert.ok(!tools.includes('mcp__plugin_idea-loop_openseo'), 'allowed-tools names no plugin-named OpenSEO tool');
 });
 
 test('the SEO module: the brand step points at the convention and writes 无 for a blank answer', () => {
