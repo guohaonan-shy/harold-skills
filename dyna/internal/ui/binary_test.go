@@ -36,6 +36,13 @@ func buildDyna(t *testing.T) string {
 	return builtPath
 }
 
+// asHome points the child process's HOME at the temporary directory the binary was built in: the real binary writes
+// a call line into ~/.idea-loop/log, and a test run must not leave lines in the machine's own.
+func asHome(cmd *exec.Cmd) *exec.Cmd {
+	cmd.Env = append(os.Environ(), "HOME="+builtDir)
+	return cmd
+}
+
 type buildError struct {
 	err error
 	out string
