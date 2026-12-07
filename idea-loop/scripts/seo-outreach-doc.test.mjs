@@ -58,6 +58,56 @@ test('放进草稿箱: finds a mail MCP with draft, send and thread search; push
   assert.match(s, /草稿在 <路径>/);
 });
 
+test('放进草稿箱: reads each built draft back (by draft id, or by searching recipient and subject when the tool does not know the id), points an inconsistent url to the redirected-links reference, and the done-condition requires the read-back', () => {
+  const s = section(SKILL, '放进草稿箱');
+  assert.match(s, /读回/);
+  assert.match(s, /href/);
+  assert.match(s, /草稿 id[^\n]*按 id 读/);
+  assert.match(s, /收件人和主题[^\n]*搜/);
+  assert.match(s, /不一致[^\n]*references\/redirected-links\.md/);
+  assert.match(s, /完成条件：[^\n]*读回过/);
+});
+
+test('redirected-links reference: retypes wrapped urls through 人的浏览器, tells the human in the first sentence when it cannot, and the main file keeps only the pointer', () => {
+  const s = ref('redirected-links.md');
+  assert.match(s, /跳转地址/);
+  assert.match(s, /google\.com\/url\?q=/);
+  assert.match(s, /『人的浏览器』[\s\S]*重新打入原始网址/);
+  assert.match(s, /整页刷新后再读回/);
+  assert.match(s, /第一句告诉人/);
+  assert.match(s, /推送/);
+  assert.match(s, /开头一行/);
+  assert.match(s, /完成条件/);
+  const main = section(SKILL, '放进草稿箱');
+  assert.doesNotMatch(main, /google\.com\/url/);
+  assert.doesNotMatch(main, /重新打入原始网址/);
+});
+
+test('交付: a link that stayed wrapped is the first thing the human hears', () => {
+  const s = section(SKILL, '交付');
+  assert.match(s, /第一句先说它/);
+});
+
+test('发送: reads the mailbox draft back before sending (searching when the id is unknown) and checks urls, points to the redirected-links reference for the fix, parks unfixable ones as 链接被包成跳转, reads the sent one back, sends by draft id or sends anew and clears the draft', () => {
+  const s = ref('send.md');
+  assert.match(s, /读回/);
+  assert.match(s, /网址/);
+  assert.match(s, /收件人和主题[^\n]*搜/);
+  assert.match(s, /redirected-links\.md/);
+  assert.doesNotMatch(s, /放进草稿箱」第 4 步/);
+  assert.match(s, /待发送，原因写「链接被包成跳转」/);
+  assert.match(s, /读回已发送那一封/);
+  assert.match(s, /按草稿 id 发/);
+  assert.match(s, /读回的收件人、主题、正文/);
+  assert.match(s, /删草稿[^\n]*删掉/);
+  assert.match(s, /按主题/);
+});
+
+test('SKILL.md body stays within the 4500-character line', () => {
+  const n = [...body(SKILL).replace(/^\n/, '')].length;
+  assert.ok(n <= 4500, `${n} characters`);
+});
+
 test('发送: starts only from the human saying 发外联邮件, reads 待发送 rows with a draft id, flips to 已发送 and commits the tracker to home', () => {
   const s = ref('send.md');
   assert.match(s, /发外联邮件/);
