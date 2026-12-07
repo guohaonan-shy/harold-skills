@@ -57,7 +57,7 @@ func Command(d Deps) *cobra.Command {
 
 	read := &cobra.Command{
 		Use:           "read <日志文件>",
-		Short:         "把一份会话日志读成会话级指标（轮数、token、上下文、费用、耗时、压缩、工具报错、人的消息数，及项目、issue、idea-loop 版本等标签）；同名目录下的子代理日志一并读；--json 出 JSON",
+		Short:         "把一份会话日志读成会话级指标（轮数、token、上下文、费用、耗时、压缩、工具报错、人的消息数，加载的 skill、读过的 reference、dyna 调用与报错、绕开 dyna 手写 gh/git 的次数，及项目、issue、idea-loop 版本等标签）；同名目录下的子代理日志一并读；--json 出 JSON",
 		Args:          cobra.ArbitraryArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -160,5 +160,9 @@ func summary(s Session) string {
 	}
 	fmt.Fprintf(&b, "工具调用：%s\n", counts(s.ToolCalls))
 	fmt.Fprintf(&b, "工具报错：%s；被人拒绝或打断 %d 次\n", counts(s.ToolErrors), s.ToolRejected)
+	fmt.Fprintf(&b, "加载的 skill：%s\n", counts(s.Skills))
+	fmt.Fprintf(&b, "读过的 reference：%s\n", counts(s.References))
+	fmt.Fprintf(&b, "dyna 调用（日志里看得出的）：%s；报错：%s\n", counts(s.Dyna.Calls), counts(s.Dyna.Errors))
+	fmt.Fprintf(&b, "绕开 dyna 手写的命令：%s\n", counts(s.Bypass))
 	return b.String()
 }

@@ -65,6 +65,12 @@ type Session struct {
 	ToolCalls      map[string]int `json:"tool_calls"`
 	ToolErrors     map[string]int `json:"tool_errors"`
 	ToolRejected   int            `json:"tool_rejected"`
+	Dyna           DynaUse        `json:"dyna"`
+	// Bypass counts the hand-written gh / git commands that dyna has a command for (internal/bypass), only in a
+	// session that loaded idea-loop; any other session has none.
+	Bypass     map[string]int `json:"bypass"`
+	Skills     map[string]int `json:"skills"`
+	References map[string]int `json:"references"`
 }
 
 // interruptPrefix starts the text Claude Code itself writes when the human interrupts a turn.
@@ -146,6 +152,10 @@ type analysis struct {
 	cwd         string
 	clientVer   string
 	sessionID   string
+
+	skills, references    map[string]int
+	dynaCalls, dynaErrors map[string]int
+	bypass                map[string]int
 }
 
 func parseTime(r retro.Record) (time.Time, bool) {
@@ -177,12 +187,46 @@ func humanQueued(r retro.Record) bool {
 	return isHuman(retro.Record{"type": "user", "message": map[string]any{"content": content}})
 }
 
+// answersCard is a record that holds the result of an AskUserQuestion call: the human's answer to an option card, or
+// the card closed without one. Either way the human was being waited for.
+func answersCard(r retro.Record, asked map[string]bool) bool {
+	if r["type"] != "user" {
+		return false
+	}
+	blocks, _ := asMap(r["message"])["content"].([]any)
+	for _, b := range blocks {
+		if m := asMap(b); m["type"] == "tool_result" && asked[str(m["tool_use_id"])] {
+			return true
+		}
+	}
+	return false
+}
+
+// askedCards is the ids of the AskUserQuestion calls of the records that count.
+func askedCards(records []retro.Record, all bool) map[string]bool {
+	asked := map[string]bool{}
+	for _, r := range records {
+		if r["type"] != "assistant" || (!all && isTrue(r["isSidechain"])) {
+			continue
+		}
+		blocks, _ := asMap(r["message"])["content"].([]any)
+		for _, b := range blocks {
+			if m := asMap(b); m["type"] == "tool_use" && m["name"] == askToolName {
+				asked[str(m["id"])] = true
+			}
+		}
+	}
+	return asked
+}
+
 // endsWait says, per record, whether the time up to it was spent waiting for the human: the record is a human
-// message, or a message the human typed while the AI was busy, or it is not a message at all (a queue-operation, an
+// message, or the answer to an option card (the human was being waited for from the card to the answer), or a message
+// the human typed while the AI was busy, or it is not a message at all (a queue-operation, an
 // attachment, a hook summary: Claude Code writes those a moment before the user record they belong to) and the next
 // message is a human one.
 func endsWait(records []retro.Record, all bool) []bool {
 	out := make([]bool, len(records))
+	asked := askedCards(records, all)
 	nextHuman := false
 	for i := len(records) - 1; i >= 0; i-- {
 		r := records[i]
@@ -191,7 +235,7 @@ func endsWait(records []retro.Record, all bool) []bool {
 		}
 		switch r["type"] {
 		case "user", "assistant":
-			nextHuman = isHuman(r)
+			nextHuman = isHuman(r) || answersCard(r, asked)
 			out[i] = nextHuman
 		default:
 			out[i] = nextHuman || humanQueued(r)
@@ -203,7 +247,11 @@ func endsWait(records []retro.Record, all bool) []bool {
 // analyze makes one pass over records. The main log counts only its own records (not a subagent's); a subagent log
 // (all = true) is all subagent records.
 func analyze(records []retro.Record, all bool) analysis {
-	a := analysis{toolCalls: map[string]int{}, toolErrors: map[string]int{}}
+	a := analysis{
+		toolCalls: map[string]int{}, toolErrors: map[string]int{},
+		skills: map[string]int{}, references: map[string]int{}, dynaCalls: map[string]int{}, dynaErrors: map[string]int{}, bypass: map[string]int{},
+	}
+	dynaKey := map[string]string{} // tool_use id -> the dyna command it was, when it was one
 	byID := map[string]*reply{}
 	toolName := map[string]string{} // tool_use id -> tool name
 	// Time runs on the latest timestamp seen so far: a record written out of order never moves it back, so the
@@ -255,6 +303,9 @@ func analyze(records []retro.Record, all bool) analysis {
 					}
 					toolName[id] = str(m["name"])
 					a.toolCalls[str(m["name"])]++
+					if key := a.note(str(m["name"]), asMap(m["input"])); key != "" {
+						dynaKey[id] = key
+					}
 				}
 			}
 			usage := asMap(msg["usage"])
@@ -273,6 +324,9 @@ func analyze(records []retro.Record, all bool) analysis {
 			}
 			rep.merge(usageOf(usage))
 		case "user":
+			if name := retro.SlashCommand(r); name != "" {
+				a.skills[name]++
+			}
 			if human {
 				if !openerDropped {
 					openerDropped = true // the first message is the prompt the session opened with
@@ -296,6 +350,9 @@ func analyze(records []retro.Record, all bool) analysis {
 				if rejected {
 					a.rejected++
 					continue
+				}
+				if key := dynaKey[str(m["tool_use_id"])]; key != "" {
+					a.dynaErrors[key]++
 				}
 				name := toolName[str(m["tool_use_id"])]
 				if name == "" {
@@ -367,6 +424,10 @@ func ReadSession(path string, d Deps) (Session, error) {
 		ToolCalls:      main.toolCalls,
 		ToolErrors:     main.toolErrors,
 		ToolRejected:   main.rejected,
+		Dyna:           DynaUse{Calls: main.dynaCalls, Errors: main.dynaErrors, Source: "transcript"},
+		Bypass:         map[string]int{},
+		Skills:         main.skills,
+		References:     main.references,
 		Models:         []string{},
 		UnpricedModels: []string{},
 	}
@@ -440,6 +501,7 @@ func ReadSession(path string, d Deps) (Session, error) {
 	if m := pluginPath.FindSubmatch(text); m != nil {
 		v := string(m[1])
 		s.PluginVersion = &v
+		s.Bypass = main.bypass
 	}
 	return s, nil
 }

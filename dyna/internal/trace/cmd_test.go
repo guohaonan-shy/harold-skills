@@ -75,6 +75,20 @@ func TestReadWithoutJSONPrintsAShortSummary(t *testing.T) {
 	}
 }
 
+func TestTheSummaryNamesTheSkillsReferencesDynaCallsAndDetours(t *testing.T) {
+	loadedLog := `{"type":"user","timestamp":"2026-01-01T00:00:01Z","sessionId":"s1","isMeta":true,"message":{"role":"user","content":"Base directory for this skill: /h/.claude/plugins/cache/harold-skills/idea-loop/0.2.0-beta.15/skills/engineering/implement"}}`
+	calls := `{"type":"assistant","timestamp":"2026-01-01T00:00:05Z","sessionId":"s1","message":{"id":"m1","role":"assistant","model":"claude-opus-5-5","usage":{"output_tokens":1},"content":[{"type":"tool_use","id":"t1","name":"Skill","input":{"skill":"idea-loop:implement"}},{"type":"tool_use","id":"t2","name":"Bash","input":{"command":"git push"}},{"type":"tool_use","id":"t3","name":"Bash","input":{"command":"dyna issues set d todo 1"}}]}}`
+	out, errs, code := dyna("trace", "read", logFile(t, opener, loadedLog, calls))
+	if code != 0 {
+		t.Fatal(errs)
+	}
+	for _, want := range []string{"idea-loop:implement 1", "git push 1", "issues set 1"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q in\n%s", want, out)
+		}
+	}
+}
+
 func TestReadRefusesWhatIsNotASessionLogAndAMissingFile(t *testing.T) {
 	_, errs, code := dyna("trace", "read", logFile(t, `{"type":"result","total_cost_usd":1}`))
 	if code != 1 || !strings.Contains(errs, "认不出") {
