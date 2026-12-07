@@ -101,5 +101,6 @@ func Command(d Deps) *cobra.Command {
 	lint.SetFlagErrorFunc(func(*cobra.Command, error) error { return bad(usage) })
 	registry.Mark(lint, registry.CallerSession, "")
 	root.AddCommand(lint)
+	root.AddCommand(newMapCommand(d))
 	return root
 }

@@ -76,6 +76,7 @@ func TestRegistryHasEverySeoCommandMarkedForSessionsWithTheArgumentsTheOldScript
 		"seo allocate", "seo check", "seo compare-audits", "seo due", "seo file-issues", "seo gaps", "seo merged-volume",
 		"seo og html", "seo og layouts", "seo og md5", "seo og render", "seo parse", "seo provenance", "seo record body",
 		"seo record from-rollback", "seo record list", "seo scope", "seo sync-context", "seo verify-live", "seo writing lint",
+		"seo writing map",
 	}
 	var have []string
 	for _, c := range reg.Commands {
@@ -113,6 +114,7 @@ func TestRegistryHasEverySeoCommandMarkedForSessionsWithTheArgumentsTheOldScript
 		"seo og render":    "assets,html",
 		"seo og md5":       "url",
 		"seo writing lint": "config,format,lang",
+		"seo writing map":  "site",
 		"seo file-issues":  "date,dry-run",
 		"seo verify-live":  "interval,max-wait,urls,wait",
 		"seo record body":  "merged,pr",
