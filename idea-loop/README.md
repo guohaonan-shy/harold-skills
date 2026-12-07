@@ -214,9 +214,11 @@ all inside the issue session; the angle is the only thing a human has to pick, a
 2. **Draft, then a revision loop** (`seo-writing`, todo session). The draft follows the brief, the
    project's voice files and the plugin's general writing details (`references/style.md`: mode and length, headings, sentences,
    Chinese, figures, FAQ, markup and numbers; a person changing writing rules reads `references/rule-changes.md`). Then, every language version, up to three rounds: `dyna seo writing lint`
-   (configured by `SEO.md` 「lint 配置」) and the project's own 「补充 lint」, then a 「写作评委」 (writing judge)
-   sub-agent scoring 13 dimensions (plus 「第二评委」, a second model's command, when the project set one).
-   Lint hits and `local` findings are fixed by the writer; what is still not clean goes into the handback.
+   (configured by `SEO.md` 「lint 配置」, with `--seo-md` so it reads the article type) and the project's own 「补充 lint」, then `dyna seo writing map`
+   (per-section words, internal links, markup spread) and a 「写作评委」 (writing judge)
+   sub-agent scoring 13 dimensions from those counts and, when the voice file lists exemplars for the type, against them
+   (plus 「第二评委」, a second model's command, when the project set one). Scores are a trend for the human; only findings decide whether the loop stops.
+   Lint hits and `local` findings are fixed by the writer and each fix is listed in the handback; what is still not clean goes into the handback.
    A `premise` finding (the thesis, the sections or the factual claims would change) is never fixed by the
    writer: the committed work is pushed and the issue goes back to triage with the writing judge's own words, in
    the day and in night mode alike (`skills/engineering/issue-session/references/night-mode.md`), because
@@ -372,7 +374,9 @@ has the `home map` SessionStart hook: the plugin of 0.2.0's line); a pre-change 
 repository and gets an empty home. A
 case with the optional field **`home_commit`** (a commit of the home repository) gives both runs a copy cut from it, and
 `--home-repo <dir>` says where the home repository is (required for such a case). The judge sees the files a run wrote in its home as well
-as in the workspace. The conversion from `docs/` to a home lives only in the runner.
+as in the workspace. The conversion from `docs/` to a home lives only in the runner. A case with the optional field **`fixture`** (a folder
+inside the case folder) has that folder's files put into both runs' project copy at the same relative paths, as part of the starting state: for
+an input the case's commit never had, such as a project's voice file with its exemplars.
 
 **The fixed text, per side.** A side whose plugin has `skills/engineering/setup/references/home-rules.md` gets its temporary home written
 the way `/idea-loop:setup` writes a real one (`dyna home config apply --only rules`, run with that plugin and a throwaway `HOME` so nothing

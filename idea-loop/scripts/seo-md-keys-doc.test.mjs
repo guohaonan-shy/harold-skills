@@ -10,10 +10,12 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseSeoMd } from './dyna-seo-parse.mjs';
+import { runDyna } from './dyna-test-bin.mjs';
 
 const root = process.env.SEO_DOCS_ROOT ?? join(dirname(fileURLToPath(import.meta.url)), '..');
 const path = (...p) => join(root, ...p);
@@ -110,4 +112,56 @@ test('README: the SEO module row lists the writing-check keys and the 配图 sec
   assert.match(line, /补充 lint/);
   assert.match(line, /配图/);
   assert.match(line, /image directory/);
+});
+
+/** The body of a `## ` heading up to the next `## ` heading that is not inside a code fence (an example may itself contain `## `). */
+function sectionOutsideFences(doc, title) {
+  const out = [];
+  let inSection = false;
+  let fenced = false;
+  for (const line of doc.split('\n')) {
+    if (line.startsWith('```')) fenced = !fenced;
+    if (!fenced && line.startsWith('## ')) {
+      if (inSection) break;
+      inSection = line === `## ${title}`;
+      continue;
+    }
+    if (inSection) out.push(line);
+  }
+  return out.join('\n');
+}
+const WRITING_NOTES = sectionOutsideFences(FORMAT, '写作：lint 配置示例，和文风文件里的范文');
+
+test('seo-md.md: the lint 配置 example is accepted by the real lint, and says how the three newer rules are configured and switched off', () => {
+  assert.ok(WRITING_NOTES, 'the section exists');
+  const json = (WRITING_NOTES.match(/```json\n([\s\S]*?)```/) ?? [])[1] ?? '';
+  const config = JSON.parse(json);
+  assert.deepEqual(Object.keys(config.thresholds), ['maxSentencesPerParagraphByType']);
+  assert.equal(config.fields.cta, 'cta.buttonHref');
+  for (const rule of ['zh-corner-quote', 'cta-link', 'correction-phrasing']) assert.ok(WRITING_NOTES.includes(`\`${rule}\``), `${rule} is explained`);
+  assert.match(WRITING_NOTES, /`fields\.cta` 写了 CTA 链接的 frontmatter 字段名[^\n]*没写不跑/);
+  assert.match(WRITING_NOTES, /把规则名列进 `disableRules`/);
+  assert.match(WRITING_NOTES, /`wordlists\.correctionPhrases`/);
+  assert.match(WRITING_NOTES, /`--seo-md`/);
+  assert.match(WRITING_NOTES, /第二评委命令\*\*的参数：改稿循环依次传稿件文件路径、评分表路径、目标词、文章模式、语言、类型/);
+  // the example is a config the command accepts (an unknown key or rule name is exit 2), and so is the full switch-off
+  const dir = mkdtempSync(join(tmpdir(), 'seo-md-lint-config-'));
+  writeFileSync(join(dir, 'a.en.md'), '---\ntitle: T\n---\n\nHello.\n');
+  const cfgPath = join(dir, 'lint.json');
+  for (const cfg of [config, { disableRules: ['zh-corner-quote', 'cta-link', 'correction-phrasing'] }]) {
+    writeFileSync(cfgPath, JSON.stringify(cfg));
+    const r = runDyna(['seo', 'writing', 'lint', `--config=${cfgPath}`, join(dir, 'a.en.md')]);
+    assert.notEqual(r.status, 2, `lint accepts ${JSON.stringify(cfg)}: ${r.stderr}`);
+  }
+});
+
+test('seo-md.md: the exemplar section of the voice file is written per general type, each exemplar with what to learn and a link', () => {
+  const block = (WRITING_NOTES.match(/```markdown\n([\s\S]*?)```/) ?? [])[1] ?? '';
+  assert.match(block, /^## 范文$/m);
+  const types = [...block.matchAll(/^### (.+)$/gm)].map((m) => m[1]);
+  assert.ok(types.length >= 2, 'more than one type is shown');
+  for (const t of types) assert.ok(['对比与研究', '数据研究', '故事', '教程'].includes(t), `${t} is a general type`);
+  for (const line of block.split('\n').filter((l) => l.startsWith('- '))) assert.match(line, /^- \[[^\]]+\]\(https?:\/\/[^)]+\)：学/, line);
+  assert.match(WRITING_NOTES, /写作评委打这个类型的 `hook`、`thesis`、`voice_register`、`human_warmth` 时对照它/);
+  assert.match(WRITING_NOTES, /某个类型没列，写作评委按评分表的线打/);
 });

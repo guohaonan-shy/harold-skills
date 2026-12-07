@@ -15,14 +15,14 @@ SEO 的发现、入队和解决：方向 agent 从 OpenSEO 取数据找问题，
 一篇站点文章（`type:seo/*` 的 issue，spec 的「方案」是 brief）在 issue 会话里走三步：
 
 1. **brief 出图**：`seo-writing` 的 brief 分支定角度和 title 后，推封面主体候选、取 OG 大标题，调 `cover`（文章列表封面和顶部大图）和 `og`（1200×630 分享卡）出图，写进 brief 的「配图」一节，图跟 spec 一起放进 spec 的 `assets/`、提交到 home，`seo-writing` 写正文时拷进站点的图片目录。
-2. **写作循环**：`seo-writing` 写完初稿，每个语言版本最多三轮：`dyna seo writing lint`（`SEO.md`「写作」节的 `lint 配置`）加项目的 `补充 lint`，再起写作评委按 13 个维度打分（配了 `第二评委` 就一起打）；lint 的问题和写作评委的 `local` 问题自动改。写作评委报 `premise` 时不自己改：issue 翻回 triage，评论放写作评委原话，夜间模式也一样（`issue-session/references/night-mode.md`）。title 或论点变了，重调 `cover`、`og`。
+2. **写作循环**：`seo-writing` 写完初稿，每个语言版本最多三轮：`dyna seo writing lint`（`SEO.md`「写作」节的 `lint 配置`，带 `--seo-md` 让它读文章类型）加项目的 `补充 lint`；再对每个语言版本跑 `dyna seo writing map`（每节词数、站内链接数、格式分布），起写作评委按 13 个维度打分，写作评委读 map 的输出、不自己数，文风文件给这个类型配了范文就对照范文（配了 `第二评委` 就一起打，命令多一个「类型」参数）；lint 的问题和写作评委的 `local` 问题自动改，每处改了什么逐条交回；分数只看趋势，停不停看 finding。写作评委报 `premise` 时不自己改：issue 翻回 triage，评论放写作评委原话，夜间模式也一样（`issue-session/references/night-mode.md`）。title 或论点变了，重调 `cover`、`og`。
 3. **发布**：构建后 `dyna seo check` 自动跑，之后的开 PR、自动合并、上线自查是已有流程。
 
 项目要写的取值（格式见 `engineering/setup/references/seo/seo-md.md`，`setup` 的 SEO 模块逐键推荐并提问）：
 
 | 位置 | 写什么 | 谁读 |
 |---|---|---|
-| `SEO.md`「写作」 | 文风文件、失败案例文件、类型字段与映射、`lint 配置`、`补充 lint`、`第二评委` | `seo-writing`、写作评委 |
+| `SEO.md`「写作」 | 文风文件（可写「范文」一节，按类型列）、失败案例文件（只给写稿的人）、类型字段与映射、`lint 配置`（可配 CTA 字段、按类型的段落句数线）、`补充 lint`、`第二评委` | `seo-writing`、写作评委 |
 | `SEO.md`「配图」 | 图片目录（要在「内容路径」里）、生图工具、封面字段、OG 字段、`DESIGN.md` 路径 | `cover`、`og`、`seo-writing` |
 | `DESIGN.md` | `colors` / `typography` token；可选的 `blog-cover` 组件（logo、底色、主体风格、提示词骨架）和 `og-card` 组件（版式、`titleSize`、logo） | `cover`、`og` |
 

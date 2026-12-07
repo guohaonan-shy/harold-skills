@@ -79,6 +79,39 @@
 | 内容原则 | 每行一条原则，行尾 `（出处：<人说的那句话、哪个 issue>）`；没有这一节、节里没有条目或只写 `无`，都读成没有原则 | 起草 SEO spec 的 issue 会话（`draft-spec` 的「输入」，以及它处理「需要 grill」的那一节） |
 | 分析（可选） | 工具（分析工具的名字）、项目（它那边的项目 id）、dashboard（报告里附的链接）；没有这一节、键没写或写 `无`，都读成没有接分析工具 | `results-analyst`（效果报告里「分析工具」那一段：营销站访问和 CTA 点击；只附链接，不截图） |
 
+## 写作：lint 配置示例，和文风文件里的范文
+
+**lint 配置**（「写作」的 `lint 配置` 指到的 JSON，没写的键用插件默认值）：
+
+```json
+{
+  "thresholds": { "maxSentencesPerParagraphByType": { "故事": 6 } },
+  "fields": { "cta": "cta.buttonHref" },
+  "disableRules": ["zh-corner-quote"]
+}
+```
+
+- `maxSentencesPerParagraphByType`：键是通用类型（对比与研究 / 数据研究 / 故事 / 教程），值是该类型的段落句数线；对上类型的文件用它，其余用 `maxSentencesPerParagraph`。
+- 三条较新的规则：`zh-corner-quote`（中文正文里的直角引号「」『』）默认开；`cta-link` 在 `fields.cta` 写了 CTA 链接的 frontmatter 字段名（点号进嵌套，如 `cta.buttonHref`）后才跑，没写不跑；`correction-phrasing`（对比文里「纠正别人的说法」的句式）只对类型是对比与研究的文章报，词表按语言写在 `wordlists.correctionPhrases`。
+- 关某一条：把规则名列进 `disableRules`，例如繁体站关 `zh-corner-quote`。`correction-phrasing` 的类型靠改稿循环给 lint 带的 `--seo-md` 读出（「写作」的类型字段和类型映射）；取不到类型的文件在输出的 `skipped` 里，不算问题。
+
+**范文**：「写作」的 `文风` 指到的文件里，可以写一节「范文」，按通用类型列，每篇写学它什么和链接。写作评委打这个类型的 `hook`、`thesis`、`voice_register`、`human_warmth` 时对照它；某个类型没列，写作评委按评分表的线打。格式：
+
+```markdown
+## 范文
+
+### 对比与研究
+- [A vs B：两款分析工具怎么选](https://blog.example/a-vs-b)：学开头一句话摊开利益关系，和单设一段写对方的强项
+- [为什么我们不做自动同步](https://blog.example/why-no-sync)：学结尾第一人称写一条不可兼得的取舍
+
+### 故事
+- [一次凌晨三点的数据库迁移](https://blog.example/migration-night)：学先用一个具体场景带入，第二段才亮论点
+```
+
+范文由项目自己挑，插件不带；推荐值不推测，人给了才写。
+
+**第二评委命令**的参数：改稿循环依次传稿件文件路径、评分表路径、目标词、文章模式、语言、类型（通用类型，取不到传 `无`）。第六个是新加的，只读前五个的现有命令照常能用。
+
 内容原则是人对内容说过的话，不是从仓库里推测出来的项目信息（下一节的推测、确认、写入不管它）：内容由项目自己填，插件只定节名和格式，不写任何项目的原则。人以后说的新原则，由说它的那个会话在当时 issue 的 PR 里往这一节追加一行，带上那句话和 issue 号。读它的人（起草 SEO spec 的 issue 会话）拿命令输出里的 `principles` 取用。
 
 方向名固定为 `technical`、`pages`、`keywords`、`backlinks`、`geo`，和「issue 分类」里 `seo` 的子类同名。

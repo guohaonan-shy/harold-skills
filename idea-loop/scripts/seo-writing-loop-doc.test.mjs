@@ -4,7 +4,10 @@
  * fields), the judge's rubric reference (13 dimensions, local / premise, a score under 4 carries a finding,
  * anti-Goodhart, no per-category bars), where a `premise` goes, when cover / og are called again, and that
  * the SEO.md keys the loop reads (lint 配置 / 补充 lint / 第二评委) exist in the format doc and the parser —
- * and that writing 无 for the last two skips them, not stops the loop.
+ * and that writing 无 for the last two skips them, not stops the loop. Also: the write-judge's input carries the type and the
+ * `dyna seo writing map` output and not the project's failure-case file, the loop runs lint with `--seo-md` and `map`
+ * before the judges, the second judge gets a sixth argument (the type), each auto-fixed `local` is handed back one by one,
+ * and the rubric says scores are a trend, not a stop signal.
  *
  * SEO_DOCS_ROOT points the test at another copy of the plugin (e.g. the text before the change), to see it
  * fail there first.
@@ -25,6 +28,7 @@ const SKILL_FILE = readIf(...WRITING_DIR, 'SKILL.md');
 const SKILL = SKILL_FILE.split(/^---\s*$/m).slice(2).join('---');
 const RUBRIC = readIf(...WRITING_DIR, 'references', 'judge-rubric.md');
 const LOOP = readIf(...WRITING_DIR, 'references', 'revision-loop.md');
+const COMPARISON = readIf(...WRITING_DIR, 'references', 'comparison.md');
 const FORMAT = readIf('skills', 'engineering', 'setup', 'references', 'seo', 'seo-md.md');
 const ISSUE_SESSION = readIf('skills', 'engineering', 'issue-session', 'SKILL.md');
 
@@ -145,9 +149,87 @@ test('judge-rubric.md: a score under 4 carries a finding, anti-Goodhart, a cold 
 });
 
 test('judge-rubric.md: per-category bars are the project\'s, pointed at from the writing section, not in the plugin', () => {
-  assert.match(RUBRIC, /项目的文风文件和失败案例文件路径/);
   assert.match(RUBRIC, /按类型调的分数线，以它为准/);
   assert.doesNotMatch(RUBRIC, /RESEARCH|DATA STUDY|PRODUCT GUIDE|STORY\b|TIPS\b|Per-category/);
+});
+
+/** The rubric's 「给写作评委的输入」 paragraph. */
+const JUDGE_INPUT = section(RUBRIC, '给写作评委的输入');
+
+test('judge-rubric.md: the write-judge\'s input carries the type and the map output, and the project\'s failure-case file is not in it', () => {
+  assert.ok(JUDGE_INPUT, 'the input section exists');
+  assert.match(JUDGE_INPUT, /类型（对比与研究 \/ 数据研究 \/ 故事 \/ 教程）/);
+  assert.match(JUDGE_INPUT, /`dyna seo writing map` 对这一版稿件的输出文件路径/);
+  assert.match(JUDGE_INPUT, /项目的文风文件路径/);
+  assert.doesNotMatch(JUDGE_INPUT, /失败案例/);
+  assert.doesNotMatch(RUBRIC, /失败案例/, 'the rubric never hands the failure cases to the write-judge');
+  // the writer still reads them
+  assert.match(SKILL_FILE, /`failures`（失败案例文件）/);
+});
+
+test('judge-rubric.md: the counts come from map, and emphasis_economy reads its format distribution', () => {
+  assert.match(section(RUBRIC, '不评 lint 已经量过的'), /每节词数、站内链接数、格式分布由 `map` 的输出给，写作评委报这些数时照抄它/);
+  assert.match(RUBRIC, /13\. \*\*emphasis_economy\*\*：先读 `map` 输出的 `format`/);
+});
+
+test('judge-rubric.md: 对照范文 — the project\'s exemplar per type is the ruler for hook / thesis / voice_register / human_warmth, with a fallback', () => {
+  const s = section(RUBRIC, '对照范文');
+  assert.ok(s, 'a section 「对照范文」 exists');
+  for (const d of ['hook', 'thesis', 'voice_register', 'human_warmth']) assert.ok(s.includes(`\`${d}\``), d);
+  assert.match(s, /文风文件给这篇的类型配了范文（每篇写着学什么、链接）/);
+  assert.match(s, /finding 里点名差在哪/);
+  assert.match(s, /这个类型没配范文，按下面维度的线打/);
+});
+
+test('judge-rubric.md: scores are a trend for the human; only findings decide whether the loop stops', () => {
+  const s = section(RUBRIC, '分数怎么用');
+  assert.ok(s, 'a section 「分数怎么用」 exists');
+  assert.match(s, /分数只给人看趋势/);
+  assert.match(s, /改稿循环停不停，只看有没有要改的 finding/);
+  assert.match(s, /分数不求平均/);
+  // the loop's 干净 does not read a score
+  assert.match(LOOP, /分数不进这条判断/);
+});
+
+test('revision-loop.md: lint runs with --seo-md, and the plugin asks for a dyna that has it and map', () => {
+  assert.match(LOOP, /dyna seo writing lint \[--config=<项目目录>\/<lintConfig>\] --seo-md=<项目目录>\/SEO\.md </);
+  assert.match(LOOP, /`skipped` 列出取不到类型的文件和原因，不是问题，不影响退出码/);
+  const lower = readIf('dyna-version').match(/>=(\d+)\.(\d+)\.(\d+)/);
+  assert.ok(lower, 'dyna-version has a lower bound');
+  const [maj, min, pat] = lower.slice(1).map(Number);
+  assert.ok(maj > 0 || min > 0 || pat >= 36, `the lower bound ${lower[0]} is at least 0.0.36 (--seo-md and map)`);
+});
+
+/** A `### n. title` step of the loop reference, up to the next step or `## ` heading. */
+const step = (title) => (LOOP.split(/^### /m).find((b) => b.startsWith(title)) ?? '').split(/^## /m)[0];
+
+test('revision-loop.md: map runs for every language version before the judges start, and its output path goes to them', () => {
+  const judge = step('2. 写作评委');
+  assert.ok(judge, 'the judge step exists');
+  assert.match(judge, /起写作评委前，对每个语言版本各跑一次 `dyna seo writing map \[--site=<域名>\] <该语言版本文件>`/);
+  assert.match(judge, /输出写进 `\.tmp\/seo-writing\/<slug>\/map\.<语言>\.json`/);
+  assert.ok(judge.indexOf('dyna seo writing map') < judge.indexOf('起一个**新的**子代理'), 'map comes before the judges are started');
+  assert.match(judge, /`map` 输出给该语言版本那份的文件路径/);
+  assert.match(judge, /类型的来源同 SKILL\.md 第 2 步/);
+});
+
+test('revision-loop.md: the second judge command takes a sixth argument, the type, after the original five', () => {
+  const second = step('3. 第二评委');
+  assert.match(second, /依次接上六个参数：稿件文件路径、评分表绝对路径、目标词、文章模式、语言、类型/);
+  assert.doesNotMatch(second, /五个参数/);
+});
+
+test('revision-loop.md: every auto-fixed local is handed back one by one (position, before, after), and it is in the completion condition', () => {
+  const tail = LOOP.split('## 交回里多的三项')[1] ?? '';
+  assert.match(tail, /每处自动改了的 `local` 各列一条：位置（引原文能找到的那一段）、改前原文、改后原文/);
+  assert.match(tail, /分数只当趋势附上，不写平均/);
+  assert.match(tail, /`自动改了一处 local：<位置> \| 子代理读稿 \| 改前：<原文>；改后：<原文>`/);
+  const done = (tail.match(/^完成条件：.*$/m) ?? [''])[0];
+  assert.match(done, /每处自动改了的 `local` 各有一行（位置、改前、改后）/);
+});
+
+test('comparison.md: counts of words and links per section come from `dyna seo writing map`, not from a guess', () => {
+  assert.match(COMPARISON, /字数和链接数用 `dyna seo writing map <各语言版本文件>` 数/);
 });
 
 test('revision-loop.md: the caller turns the three handback items into verified rows, so they reach the PR description', () => {

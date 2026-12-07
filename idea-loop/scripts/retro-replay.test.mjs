@@ -14,7 +14,7 @@ import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { dynaBinary, runDyna } from './dyna-test-bin.mjs';
-import { applyHomeRules, changeSetOf, homeProblem, pluginDiffOf, pluginReadsHome, pluginRelDirOf, prepareHome, projectName, seedBrowser, seedRulesMemory, swapPluginFiles } from '../evals/retro/retro-replay.mjs';
+import { applyHomeRules, changeSetOf, homeProblem, pluginDiffOf, pluginReadsHome, pluginRelDirOf, prepareHome, projectName, seedBrowser, seedFixture, seedRulesMemory, swapPluginFiles } from '../evals/retro/retro-replay.mjs';
 import { normalizeRemote, parseProjects } from '../evals/retro/home-projects.mjs';
 import { validateCase } from '../evals/retro/cases.mjs';
 import {
@@ -1633,6 +1633,40 @@ test('seedBrowser: a file that is not JSON is an error that names it, not a sile
   writeFileSync(join(dir, '.mcp.json'), '{ not json');
   assert.throws(() => seedBrowser(dir), /\.mcp\.json/);
   assert.equal(readFileSync(join(dir, '.mcp.json'), 'utf8'), '{ not json');
+});
+
+// `fixture`: a folder of the case folder whose files the project copy gets (a file the case's commit never had)
+test('validateCase: fixture is optional and, when given, a relative folder name inside the case folder', () => {
+  assert.deepEqual(validateCase({ ...smallCase(), fixture: 'fixture' }), []);
+  assert.deepEqual(validateCase(smallCase()), []);
+  for (const bad of ['', '/etc', '../up', 'a/../b', 3]) assert.deepEqual(validateCase({ ...smallCase(), fixture: bad }).map((p) => p.field), ['fixture'], JSON.stringify(bad));
+});
+
+test('seedFixture: the fixture files land at the same relative paths over what the project has, other files stay', () => {
+  const fx = realpathSync(mkdtempSync(join(tmpdir(), 'seed-fx-src-')));
+  mkdirSync(join(fx, 'docs', 'reference'), { recursive: true });
+  writeFileSync(join(fx, 'docs', 'reference', 'voice.md'), 'voice\n');
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'seed-fx-')));
+  mkdirSync(join(dir, 'docs'));
+  writeFileSync(join(dir, 'docs', 'keep.md'), 'keep\n');
+  seedFixture(dir, fx);
+  assert.equal(readFileSync(join(dir, 'docs', 'reference', 'voice.md'), 'utf8'), 'voice\n');
+  assert.equal(readFileSync(join(dir, 'docs', 'keep.md'), 'utf8'), 'keep\n');
+  assert.throws(() => seedFixture(dir, join(fx, 'missing')), /夹具文件夹不存在/);
+});
+
+test('e2e: a fixture case: both runs find the fixture file in the project at its relative path (part of the starting state, not something the run wrote)', () => {
+  const peek = 'peek: docs/reference/voice.md';
+  const env = setup({ before: `reply: plain\n${peek}`, after: `reply: FIXED\n${peek}`, caseExtra: { fixture: 'fixture' } });
+  mkdirSync(join(env.caseDir, 'fixture', 'docs', 'reference'), { recursive: true });
+  writeFileSync(join(env.caseDir, 'fixture', 'docs', 'reference', 'voice.md'), '## exemplars\n');
+  const r = run(env);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const seen = readFileSync(`${env.log}.peek`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  assert.equal(seen.length, 2, 'one file per run');
+  for (const x of seen) assert.equal(x.content, '## exemplars\n');
+  const dir = /run dir: (.+)/.exec(r.stdout)[1].trim();
+  for (const side of ['before', 'after']) assert.doesNotMatch(readFileSync(join(dir, side, 'artifact.md'), 'utf8'), /voice\.md/, `${side}: not listed as something the run wrote`);
 });
 
 test('e2e: a browser case: both runs start with the two files in the project (merged into what the commit had, part of the starting state, not something the run wrote); a case without the field gets neither', () => {
