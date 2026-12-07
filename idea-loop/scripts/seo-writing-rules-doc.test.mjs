@@ -166,12 +166,12 @@ test('comparison.md: one staleness period of 2 months, and no 90-day period for 
   assert.deepEqual(hits, [], 'no comparison staleness period of 90 days is left');
 });
 
-test('page-optimizer: the stale-comparison scan reads the period from the comparison reference (through seo-writing) and writes no number of its own', () => {
+test('page-optimizer: the stale-comparison scan reads the period from the comparison reference (through the seo-writing skill, named in full) and writes no number of its own', () => {
   const line = PAGE_OPTIMIZER.split('\n').find((l) => l.includes('stale-comparison')) ?? '';
   // an agent may not read another skill's references by path (skill-private-references.test.mjs), so it goes through the skill
-  assert.match(line, /Skill 工具调 idea-loop 插件里的 seo-writing[^）]*「对比与研究」/);
-  // not written as the skill's full name: an agent that names a skill is taken to reach every runtime capability that skill mentions (session-inject-doc.test.mjs)
-  assert.doesNotMatch(line, /idea-loop:seo-writing/);
+  assert.match(line, /Skill 工具调 `idea-loop:seo-writing`[^）]*「对比与研究」/);
+  // naming the skill in full means the agent reaches every runtime capability that skill mentions, so the definition says how to fetch them (session-inject-doc.test.mjs)
+  assert.match(PAGE_OPTIMIZER, /dyna runtime show <能力>/);
   assert.doesNotMatch(line, /\d+\s*天/);
   // the outreach re-contact interval is another thing and stays
   assert.match(readIf('agents', 'backlink-analyst.md'), /超过 90 天/);
