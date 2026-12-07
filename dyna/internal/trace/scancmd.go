@@ -18,7 +18,7 @@ import (
 func scanCommand(d Deps) *cobra.Command {
 	scan := &cobra.Command{
 		Use:           "scan",
-		Short:         "扫本机一个时间窗内的 Claude Code 会话日志，按「项目 × idea-loop 版本」出体检表（会话数、轮数、上下文、token、费用、AI 干活时间、工具报错率、dyna 报错、绕路、压缩占比），再列 dyna 报错最多的子命令、绕路最多的对照表行、零读取的 reference；--json 出完整数据；不调模型、不写任何仓库",
+		Short:         "扫本机一个时间窗内的 Claude Code 会话日志，按「项目 × idea-loop 版本」出体检表（会话数、轮数、上下文、token、费用、AI 干活时间、工具报错率、dyna 报错、绕路、压缩占比），再列 dyna 报错最多的子命令、绕路最多的对照表行、零读取的 reference；对得上登记项目的 issue 还读它在 GitHub 上的结果、状态时间线和 PR 上的评论，算人工介入（纠正轮：实现阶段人打断、批示的次数，决策轮：评估、设计阶段人回答 grill 的次数），只读，--no-github 关掉；--json 出完整数据；不调模型、不写任何仓库",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
@@ -26,14 +26,16 @@ func scanCommand(d Deps) *cobra.Command {
 	scan.Flags().String("since", defaultSince, "窗口起点：7d、30d、12h、30m（从现在往回数）或 2026-12-01（日期，当天 0 点）；终点是现在")
 	scan.Flags().String("project", "", "只看这个项目（仓库名，不分大小写）")
 	scan.Flags().Bool("refs", false, "终端摘要里列出每份 reference 的读取次数（按次数升序）")
+	scan.Flags().Bool("no-github", false, "不读 GitHub：会话的 outcome 和 intervention 留空，汇总里没有 done 组和纠正轮、决策轮")
 	scan.Flags().Bool("json", false, "输出完整数据的 JSON，不打印摘要")
 	scan.RunE = func(cmd *cobra.Command, args []string) error {
 		if len(args) > 0 {
-			return nexterr.Plain("用法：dyna trace scan [--since 7d] [--project <仓库名>] [--refs] [--json]")
+			return nexterr.Plain("用法：dyna trace scan [--since 7d] [--project <仓库名>] [--refs] [--no-github] [--json]")
 		}
 		since, _ := cmd.Flags().GetString("since")
 		project, _ := cmd.Flags().GetString("project")
-		res, err := Scan(ScanOptions{Since: since, Project: project}, d)
+		noGitHub, _ := cmd.Flags().GetBool("no-github")
+		res, err := Scan(ScanOptions{Since: since, Project: project, NoGitHub: noGitHub}, d)
 		if err != nil {
 			return err
 		}
@@ -131,6 +133,19 @@ func percent(r Rate) string {
 	return fmt.Sprintf("%d%%", int(math.Round(*r.Value*100)))
 }
 
+// countStat is the median of a count, with how many sessions it is over when that is fewer than all (a session on no
+// issue has no count).
+func countStat(s Stat, sessions int) string {
+	if s.Median == nil {
+		return none
+	}
+	t := whole(*s.Median)
+	if s.N < sessions {
+		t += fmt.Sprintf("（%d 个有数）", s.N)
+	}
+	return t
+}
+
 func moneyStat(s Stat, sessions int) string {
 	if s.Median == nil {
 		return none
@@ -171,7 +186,7 @@ func (g Group) row() []string {
 		fmt.Sprintf("%d / %d", a.N, g.Done.N),
 		a.Turns.text(whole), a.HumanMessages.text(whole), a.AgentMS.text(clock), a.ContextMean.text(size), a.TokensTotal.text(size),
 		moneyStat(a.CostUSD, a.N), percent(a.ToolErrorRate), dynaErrors(a), a.Bypass.text(whole), percent(a.CompactionShare),
-		none, none, // the human's correction and decision turns: GitHub is not read here
+		countStat(a.InterventionCorrection, a.N), countStat(a.InterventionDecision, a.N),
 	}
 }
 
@@ -225,7 +240,7 @@ func (r ScanResult) Summary(listRefs bool) string {
 		b.WriteString("窗口里没有会话。\n")
 	} else {
 		b.WriteString(table(rows))
-		b.WriteString("每格是组内中位数（会话数、工具报错率、压缩占比除外）；dyna 报错的「记录」取自 dyna 自己写的调用记录，「日志」是从会话日志里看出的，两种不混着比；纠正轮、决策轮要读 GitHub，这一版还没接。\n")
+		b.WriteString("每格是组内中位数（会话数、工具报错率、压缩占比除外）；dyna 报错的「记录」取自 dyna 自己写的调用记录，「日志」是从会话日志里看出的，两种不混着比；纠正轮（实现阶段人打断、批示的次数，含 PR 上的批示）和决策轮（评估、设计阶段人回答 grill 的次数）、done 数要读 GitHub，没有 issue 或读不到的会话不进这三项，写了「有数」的是进了几个。\n")
 	}
 
 	var cmds []counted
@@ -276,6 +291,13 @@ func (r ScanResult) Summary(listRefs bool) string {
 			for _, ref := range refs {
 				fmt.Fprintf(&b, "  %4d  %s\n", ref.Reads, ref.Path)
 			}
+		}
+	}
+
+	if lines := r.github.lines(); len(lines) > 0 {
+		b.WriteString("\nGitHub\n")
+		for _, l := range lines {
+			fmt.Fprintf(&b, "  %s\n", l)
 		}
 	}
 

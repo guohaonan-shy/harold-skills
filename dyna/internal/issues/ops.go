@@ -534,33 +534,20 @@ func SetTypes(gh GH, types *Types, n int, values []string) ([]string, error) {
 }
 
 // inStateSince is when #n last got the `status:<state>` label (an ISO time), from the issue's events; "" when
-// the events never show it.
+// the events never show it. It is read off the status timeline (StateTimeline): the start of the latest stretch the
+// issue had that state.
 func inStateSince(gh GH, n int, state string) (string, error) {
+	timeline, err := StateTimeline(gh, n)
+	if err != nil {
+		return "", err
+	}
 	since := ""
-	for page := 1; ; page++ {
-		raw, err := gh([]string{"api", fmt.Sprintf("repos/{owner}/{repo}/issues/%d/events?per_page=%d&page=%d", n, pageSize, page)})
-		if err != nil {
-			return "", err
-		}
-		var rows []struct {
-			Event string `json:"event"`
-			Label *struct {
-				Name string `json:"name"`
-			} `json:"label"`
-			CreatedAt string `json:"created_at"`
-		}
-		if err := decode(raw, &rows); err != nil {
-			return "", err
-		}
-		for _, e := range rows {
-			if e.Event == "labeled" && e.Label != nil && e.Label.Name == Label(state) && (since == "" || e.CreatedAt > since) {
-				since = e.CreatedAt
-			}
-		}
-		if len(rows) < pageSize {
-			return since, nil
+	for _, seg := range timeline {
+		if seg.State == state && (since == "" || seg.Start > since) {
+			since = seg.Start
 		}
 	}
+	return since, nil
 }
 
 // DispatchStates are the states a dispatch round hands out.

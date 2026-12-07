@@ -15,6 +15,7 @@ import (
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/gitrun"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/issues"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 )
@@ -26,6 +27,8 @@ type Deps struct {
 	// (nil: time.Now).
 	Env home.Env
 	Now func() time.Time
+	// GH is gh aimed at a project's clone directory, for the reads of a scan (nil: the real gh).
+	GH func(dir string) issues.GH
 	// GitTop is the name of the git repository whose top directory contains dir, "" when dir is gone or not in
 	// one; nil means ask git.
 	GitTop func(dir string) string
@@ -59,7 +62,7 @@ func gitTop(dir string) string {
 
 // Command is the `trace` module.
 func Command(d Deps) *cobra.Command {
-	root := registry.Group("trace", "trace：本机 Claude Code 会话日志的体检（轮数、token、上下文、费用、耗时、压缩、工具报错、人发了几条消息），只读日志，不调模型、不碰 GitHub")
+	root := registry.Group("trace", "trace：本机 Claude Code 会话日志的体检（轮数、token、上下文、费用、耗时、压缩、工具报错、人发了几条消息），read 只读日志；scan 再只读 GitHub 上 issue 的结果、状态时间线与 PR 上的评论，算人工介入（--no-github 关掉）；都不调模型、不写任何仓库")
 
 	read := &cobra.Command{
 		Use:           "read <日志文件>",

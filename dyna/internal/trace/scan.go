@@ -27,8 +27,10 @@ type Window struct {
 	Until string `json:"until"`
 }
 
-// Intervention is how much the human stepped in on a session's issue. Nothing fills it here (it needs GitHub, which
-// the GitHub ticket adds): every session carries null.
+// Intervention is how much the human stepped in on a session's issue (see github.go): Decision is the human's messages
+// while the issue was in triage or in-design, Correction those while it was in in-progress or in-review plus the
+// human's notes on its pull requests (PRComments, counted once per issue, on its earliest session). null for a
+// session on no issue, and when GitHub was not read.
 type Intervention struct {
 	Decision   int `json:"decision"`
 	Correction int `json:"correction"`
@@ -38,7 +40,8 @@ type Intervention struct {
 // ScanSession is a session as `read` gives it, and the two facts that only a scan with GitHub knows.
 type ScanSession struct {
 	Session
-	// Outcome is "done", "canceled" or "open" once GitHub is read; null until then.
+	// Outcome is "done", "canceled" or "open" once GitHub is read; null for a session on no issue and when GitHub was
+	// not read.
 	Outcome      *string       `json:"outcome"`
 	Intervention *Intervention `json:"intervention"`
 }
@@ -81,6 +84,10 @@ type Metrics struct {
 	Bypass               Stat `json:"bypass"`
 	// CompactionShare is the sessions with at least one compaction over all sessions of the group.
 	CompactionShare Rate `json:"compaction_share"`
+	// The human's rounds on the sessions' issues, over the sessions that have an intervention (n is smaller than N
+	// when some have none): the north-star correction rounds, and the decision rounds that are only watched.
+	InterventionDecision   Stat `json:"intervention_decision"`
+	InterventionCorrection Stat `json:"intervention_correction"`
 }
 
 // Group is the sessions of one project and one idea-loop version; PluginVersion null is the project's sessions that
@@ -119,12 +126,15 @@ type ScanResult struct {
 	project       string
 	cacheVersion  string // the idea-loop version the references were listed from; "" when there was no plugin cache
 	callLogMonths int
+	github        githubNotes
 }
 
 // ScanOptions is what the flags say.
 type ScanOptions struct {
 	Since   string // "7d", "12h", "30m" or "2026-12-01"
 	Project string // keep only this project (any case); "" keeps all
+	// NoGitHub leaves outcome and intervention null and asks GitHub nothing.
+	NoGitHub bool
 }
 
 const defaultSince = "7d"
@@ -217,6 +227,12 @@ func Scan(opts ScanOptions, d Deps) (ScanResult, error) {
 			s.Dyna = *use
 		}
 		res.Sessions = append(res.Sessions, s)
+	}
+
+	if opts.NoGitHub {
+		res.github.skipped = true
+	} else {
+		res.github = attachGitHub(res.Sessions, d)
 	}
 
 	res.Groups = groupSessions(res.Sessions)
@@ -455,7 +471,7 @@ func totalCost(s Session) *float64 {
 }
 
 func metricsOf(ss []ScanSession) Metrics {
-	var turns, human, agent, wall, peak, mean, tokens, cost, logErrs, textErrs, bypass []float64
+	var turns, human, agent, wall, peak, mean, tokens, cost, logErrs, textErrs, bypass, decision, correction []float64
 	var toolErrors, toolCalls, compacted float64
 	for _, s := range ss {
 		turns = append(turns, float64(s.Turns))
@@ -475,6 +491,10 @@ func metricsOf(ss []ScanSession) Metrics {
 			textErrs = append(textErrs, errs)
 		}
 		bypass = append(bypass, float64(sumCounts(s.Bypass)))
+		if in := s.Intervention; in != nil {
+			decision = append(decision, float64(in.Decision))
+			correction = append(correction, float64(in.Correction))
+		}
 		toolErrors += float64(sumCounts(s.ToolErrors))
 		toolCalls += float64(sumCounts(s.ToolCalls))
 		if s.Compactions > 0 {
@@ -488,8 +508,9 @@ func metricsOf(ss []ScanSession) Metrics {
 		ContextPeak: median(peak), ContextMean: median(mean), TokensTotal: median(tokens), CostUSD: median(cost),
 		ToolErrorRate:     rate(toolErrors, toolCalls, n),
 		DynaErrorsCallLog: median(logErrs), DynaErrorsTranscript: median(textErrs),
-		Bypass:          median(bypass),
-		CompactionShare: rate(compacted, float64(n), n),
+		Bypass:               median(bypass),
+		CompactionShare:      rate(compacted, float64(n), n),
+		InterventionDecision: median(decision), InterventionCorrection: median(correction),
 	}
 }
 

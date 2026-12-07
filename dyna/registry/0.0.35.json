@@ -3583,7 +3583,7 @@
       "command": "trace scan",
       "module": "trace",
       "use": "scan",
-      "summary": "扫本机一个时间窗内的 Claude Code 会话日志，按「项目 × idea-loop 版本」出体检表（会话数、轮数、上下文、token、费用、AI 干活时间、工具报错率、dyna 报错、绕路、压缩占比），再列 dyna 报错最多的子命令、绕路最多的对照表行、零读取的 reference；--json 出完整数据；不调模型、不写任何仓库",
+      "summary": "扫本机一个时间窗内的 Claude Code 会话日志，按「项目 × idea-loop 版本」出体检表（会话数、轮数、上下文、token、费用、AI 干活时间、工具报错率、dyna 报错、绕路、压缩占比），再列 dyna 报错最多的子命令、绕路最多的对照表行、零读取的 reference；对得上登记项目的 issue 还读它在 GitHub 上的结果、状态时间线和 PR 上的评论，算人工介入（纠正轮：实现阶段人打断、批示的次数，决策轮：评估、设计阶段人回答 grill 的次数），只读，--no-github 关掉；--json 出完整数据；不调模型、不写任何仓库",
       "caller": "session",
       "next": "",
       "args": [
@@ -3593,6 +3593,13 @@
           "required": false,
           "value": "bool",
           "description": "输出完整数据的 JSON，不打印摘要"
+        },
+        {
+          "name": "no-github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "不读 GitHub：会话的 outcome 和 intervention 留空，汇总里没有 done 组和纠正轮、决策轮"
         },
         {
           "name": "project",

@@ -72,6 +72,11 @@ type Session struct {
 	Bypass     map[string]int `json:"bypass"`
 	Skills     map[string]int `json:"skills"`
 	References map[string]int `json:"references"`
+
+	// Kept for `scan`, not part of the JSON: when each human message (the opener left out, so as many as
+	// HumanMessages) was sent, the zero time for one the log gives no time, and when the session began.
+	humanAt []time.Time
+	started time.Time
 }
 
 // interruptPrefix starts the text Claude Code itself writes when the human interrupts a turn.
@@ -149,6 +154,8 @@ type analysis struct {
 	rejected    int
 	compactions int
 	human       int
+	humanAt     []time.Time
+	started     time.Time
 	wall, agent int64
 	cwd         string
 	clientVer   string
@@ -333,6 +340,8 @@ func analyze(records []retro.Record, all bool) analysis {
 					openerDropped = true // the first message is the prompt the session opened with
 				} else {
 					a.human++
+					at, _ := parseTime(r)
+					a.humanAt = append(a.humanAt, at)
 				}
 			}
 			blocks, _ := msg["content"].([]any)
@@ -369,6 +378,7 @@ func analyze(records []retro.Record, all bool) analysis {
 	}
 	if haveTime {
 		a.wall = latest.Sub(earliest).Milliseconds()
+		a.started = earliest
 	}
 	return a
 }
@@ -444,6 +454,8 @@ func build(main analysis, subs []analysis, subCount int, versionTexts []string, 
 		ClientVersion:  main.clientVer,
 		Turns:          len(main.replies),
 		HumanMessages:  main.human,
+		humanAt:        main.humanAt,
+		started:        main.started,
 		WallMS:         main.wall,
 		AgentMS:        main.agent,
 		Tokens:         total,

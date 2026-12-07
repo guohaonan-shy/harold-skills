@@ -88,7 +88,7 @@ func readStream(path, text string, events []*claudestream.Event, d Deps) Session
 	if main.sessionID == "" {
 		main.sessionID = sessionIDOfFile(path)
 	}
-	main.human = 0
+	main.human, main.humanAt = 0, nil
 	// Nobody is waited for in a headless run, so the agent time is the wall time. The result event's duration_ms is the
 	// whole run; the events' own timestamps (Claude Code 2.1.327 puts one on the assistant and user events only, so the
 	// time before the first reply is not in them) are the span for a run cut off before its result event.

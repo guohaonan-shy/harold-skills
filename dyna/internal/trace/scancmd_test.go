@@ -3,12 +3,14 @@ package trace_test
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/app"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/issues"
 )
 
 // dynaAt runs dyna in memory with HOME at home.
@@ -120,6 +122,67 @@ func TestScanTakesAProjectAndASinceAndRefusesWhatItDoesNotKnow(t *testing.T) {
 func TestTheScanHelpIsInChinese(t *testing.T) {
 	out, _, code := dynaAt(t.TempDir(), "trace", "scan", "--help")
 	if code != 0 || !strings.Contains(out, "项目 × idea-loop 版本") || !strings.Contains(out, "--since") || !strings.Contains(out, "--refs") || !strings.Contains(out, "--json") {
+		t.Fatal(out)
+	}
+}
+
+// registered makes the session of scanHome one of a registered project, and says what GitHub does.
+func registered(t *testing.T, gh func(args []string) (string, error)) (run func(args ...string) (string, string, int)) {
+	t.Helper()
+	home := scanHome(t)
+	agents := "## 项目\n\nharold-skills（插件）: ~/projects/harold-skills. Clone from https://github.com/guohaonan-shy/harold-skills.git if missing.\n"
+	if err := os.MkdirAll(filepath.Join(home, "home"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "home", "AGENTS.md"), []byte(agents), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return func(args ...string) (string, string, int) {
+		var out, errb bytes.Buffer
+		code := app.Run(args, app.IO{Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errb,
+			Env: func(k string) string {
+				if k == "HOME" {
+					return home
+				}
+				return ""
+			},
+			GH: func(string) issues.GH { return gh },
+		})
+		return out.String(), errb.String(), code
+	}
+}
+
+func TestScanExitsZeroAndSaysWhyWhenGitHubCannotBeRead(t *testing.T) {
+	run := registered(t, func([]string) (string, error) {
+		return "", &issues.GHError{Stderr: "gh: To get started with GitHub CLI, please run:  gh auth login", Err: errors.New("exit 4")}
+	})
+	out, errs, code := run("trace", "scan", "--json")
+	if code != 0 || errs != "" {
+		t.Fatal(errs, code)
+	}
+	var got struct {
+		Sessions []map[string]any `json:"sessions"`
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil || len(got.Sessions) != 1 {
+		t.Fatal(err, out)
+	}
+	if s := got.Sessions[0]; s["outcome"] != nil || s["intervention"] != nil || s["issue"] != float64(610) {
+		t.Fatal(s)
+	}
+	out, errs, code = run("trace", "scan")
+	if code != 0 || errs != "" || !strings.Contains(out, "读不了 guohaonan-shy/harold-skills") || !strings.Contains(out, "gh auth login") {
+		t.Fatal(out, errs, code)
+	}
+}
+
+func TestScanNoGitHubFlagKeepsGHUntouchedThroughTheCommandLine(t *testing.T) {
+	calls := 0
+	run := registered(t, func([]string) (string, error) { calls++; return "", nil })
+	out, _, code := run("trace", "scan", "--no-github")
+	if code != 0 || calls != 0 || !strings.Contains(out, "--no-github") {
+		t.Fatal(out, code, calls)
+	}
+	if out, _, _ := run("trace", "scan", "--help"); !strings.Contains(out, "--no-github") {
 		t.Fatal(out)
 	}
 }
