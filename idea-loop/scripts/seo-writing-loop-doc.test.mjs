@@ -86,7 +86,7 @@ test('SKILL.md: a premise is not fixed by the writer, and goes back to triage th
 });
 
 test('SKILL.md: cover and og are called once, after the loop, not again inside it (the images are made from the final title and thesis, so nothing goes stale)', () => {
-  assert.match(STEP, /循环结束（干净，或三轮到顶，且没有 `premise`）后，用 Skill 工具调 `idea-loop:cover`、`idea-loop:og` 出图/);
+  assert.match(STEP, /循环结束（干净，或三轮到顶，且没有 `premise`）后，调 `idea-loop:cover`、`idea-loop:og` 出图/);
   assert.doesNotMatch(STEP, /重出图|出图跟着变/);
   for (const slug of ['cover', 'og']) {
     assert.ok(existsSync(path('skills', 'seo', slug, 'SKILL.md')), `skill ${slug} exists`);

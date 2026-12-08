@@ -33,7 +33,7 @@ disallowedTools: Edit, NotebookEdit, Agent
 
 ## 图
 
-两张，用 Skill 工具调 `excalidrawer:chart` 出 PNG，放到 `<运行目录>/results/assets/`，文件名 `<今天>-clicks.png` 和 `<今天>-before-after.png`：
+两张，调 `excalidrawer:chart` 出 PNG，放到 `<运行目录>/results/assets/`，文件名 `<今天>-clicks.png` 和 `<今天>-before-after.png`：
 
 1. **近 4 周每日点击折线**：横轴是日期，每个改动的上线日在对应日期的点旁标出 issue 号。改动清单里近 4 周内没有改动的，就是一条没有标记的折线。
 2. **每个改动前后对比的柱状图**：每个上线满 14 天的改动两根柱，前 14 天点击和后 14 天点击，横轴写 issue 号；最多 8 个改动，多的按点击变化的绝对值取前 8，其余只留在报告的表里。没有满 14 天的改动：不画这张空图。

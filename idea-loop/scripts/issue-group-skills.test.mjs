@@ -73,8 +73,8 @@ test('issue-session：triage 会话、设计会话、todo 会话三条路，认�
 test('issue-session：triage 会话读证据评论、调 to-spec 起草并照 draft-spec；todo 会话没有分支就自己起草 spec，冒出要人定的翻回 triage', () => {
   const md = skill('issue-session');
   assert.match(md, /证据评论/);
-  assert.match(md, /用 Skill 工具调 `idea-loop:to-spec` 起草，再照 \[references\/draft-spec\.md\]/);
-  assert.match(md, /用 Skill 工具调 `idea-loop:to-spec` 起草，上下文是 issue 全文和评论，再照 \[references\/draft-spec\.md\]/);
+  assert.match(md, /调 `idea-loop:to-spec` 起草，再照 \[references\/draft-spec\.md\]/);
+  assert.match(md, /调 `idea-loop:to-spec` 起草，上下文是 issue 全文和评论，再照 \[references\/draft-spec\.md\]/);
   assert.match(md, /issues set <docs> triage \$ARGUMENTS --comment=/);
 });
 
@@ -95,7 +95,7 @@ test('issue-session：设计会话一节——调 uiux-design，冻结提交到 
   assert.ok(at >= 0, '有「## 设计会话」一节');
   const rest = md.slice(at + 1);
   const section = md.slice(at, at + 1 + (rest.indexOf('\n## ') < 0 ? rest.length : rest.indexOf('\n## ')));
-  assert.match(section, /用 Skill 工具调 `idea-loop:uiux-design`/);
+  assert.match(section, /调 `idea-loop:uiux-design`/);
   assert.match(section, /提交到 home/);
   assert.match(section, /issues set <docs> todo \$ARGUMENTS --comment=/);
   assert.match(section, /issues set <docs> triage \$ARGUMENTS --comment=/);
@@ -137,8 +137,8 @@ test('issue-session：一个 issue 只改一个仓库，不在别的仓库开 wo
 test('issue-session：本会话里切票、实现、review，指向 implement 与 pr-review，PR 合并后 done', () => {
   const md = skill('issue-session');
   for (const s of ['idea-loop:to-ticket', 'idea-loop:implement', 'idea-loop:pr-review']) assert.ok(md.includes(s), `缺 ${s}`);
-  assert.match(md, /用 Skill 工具调 `idea-loop:implement`/);
-  assert.match(md, /用 Skill 工具调 `idea-loop:pr-review`/);
+  assert.match(md, /调 `idea-loop:implement`/);
+  assert.match(md, /调 `idea-loop:pr-review`/);
   assert.match(md, /PR 合并后 issue 应已是 done/);
 });
 
@@ -217,10 +217,10 @@ test('issue-triager：frontmatter 不硬编码 provider model/effort，只读不
   assert.match(md, /不翻状态/);
 });
 
-test('issue-triager 不设 tools 白名单（继承会话全部工具，浏览器与 Linear MCP 才拿得到），skill 都写「用 Skill 工具调」，评论链接取自 issues note 的输出', () => {
+test('issue-triager 不设 tools 白名单（继承会话全部工具，浏览器与 Linear MCP 才拿得到），skill 都写「调 `<插件>:<名字>`」，评论链接取自 issues note 的输出', () => {
   const md = readFileSync(join(root, 'agents/issue-triager.md'), 'utf8');
   assert.doesNotMatch(front(md), /^tools:/m);
-  assert.match(md, new RegExp('用 Skill 工具调 `idea-loop:evidence`'), 'idea-loop:evidence 没写「用 Skill 工具调」（子 agent 收不到开场注入）');
+  assert.match(md, /调 `idea-loop:evidence`/, 'idea-loop:evidence 没写「调 `idea-loop:evidence`」');
   assert.match(md, /起浏览器前跑 `dyna runtime show 浏览器`/, '浏览器没写 dyna runtime show');
   assert.match(md, /已评论 <链接>/);
 });

@@ -29,7 +29,7 @@ function section(doc, title) {
 test('draft-spec 输入: a SEO issue also reads SEO.md 「内容原则」, next to the direction skill\'s principles', () => {
   const input = section(DRAFT_SPEC, '输入');
   const lines = input.split('\n').filter((l) => /type:seo/.test(l));
-  assert.ok(lines.some((l) => /先用 Skill 工具调这个方向的 agent 调的那个 SEO skill/.test(l)), 'the direction-principles line stays');
+  assert.ok(lines.some((l) => /先调这个方向的 agent 调的那个 SEO skill/.test(l)), 'the direction-principles line stays');
   assert.ok(lines.some((l) => /SEO\.md[\s\S]*「内容原则」/.test(l)), 'a type:seo line reads SEO.md 「内容原则」');
 });
 
