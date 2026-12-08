@@ -12,17 +12,20 @@ import (
 // them through the plugin cache, through a checkout, or through the project's own copy gives the same keys.
 
 // PluginScope says where a plugin is, in the spellings a run's paths can have. The zero value is "no plugin asked
-// about": no file is counted.
+// about": no file is counted. A scope with no Roots is the same: RelDirs only add spellings to a plugin whose root was
+// given, they never say a plugin was asked about by themselves.
 type PluginScope struct {
 	// Roots are absolute directories the plugin was loaded from (a plugin cache directory, a checkout's `idea-loop/`).
 	// A Read of a path under one, or a Bash command naming one, counts.
 	Roots []string
-	// RelDirs are where the plugin sits relative to the project (`idea-loop`). A Bash command that names a file under one
-	// as a project-relative path counts; a Read always has an absolute path, so it is matched by Roots.
+	// RelDirs are where the plugin sits relative to the project (`idea-loop`). Only with Roots given: a Bash command that
+	// names a file under one as a project-relative path then also counts; a Read always has an absolute path, so it is
+	// matched by Roots.
 	RelDirs []string
 }
 
-func (p PluginScope) empty() bool { return len(p.Roots) == 0 && len(p.RelDirs) == 0 }
+// empty is "no plugin asked about": no Roots, whatever RelDirs say.
+func (p PluginScope) empty() bool { return len(p.Roots) == 0 }
 
 // NewPluginScope tidies the spellings (no trailing slash; a root that exists also by its real path, since a run
 // started under /tmp may report /private/tmp) and refuses what cannot be matched.
@@ -65,6 +68,9 @@ const before = "(?:^|[\\s'\"`=(;|&<>]|\\./)"
 
 // matchers is one regexp per directory of the scope; its one group is the path under the directory a command names.
 func (p PluginScope) matchers() []*regexp.Regexp {
+	if p.empty() {
+		return nil
+	}
 	var out []*regexp.Regexp
 	for _, r := range p.Roots {
 		out = append(out, regexp.MustCompile(before+regexp.QuoteMeta(r)+"/("+pathChars+")"))

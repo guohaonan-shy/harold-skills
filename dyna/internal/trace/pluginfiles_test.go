@@ -93,6 +93,25 @@ func TestWithNoPluginAskedAboutBothAreEmptyObjectsAndNothingElseChanges(t *testi
 	}
 }
 
+// A project-relative directory alone does not say which plugin was asked about: without a root both are empty objects
+// (the spec's "不给 --plugin-root 时这两项是空对象"); with a root it only adds the project-relative spelling.
+func TestARelDirWithoutARootCountsNothingAndWithARootOnlyAddsItsSpelling(t *testing.T) {
+	steps := pluginRun()
+	relOnly := scopeOf(t, nil, []string{"idea-loop"})
+	for name, s := range map[string]Session{
+		"stream":      readWith(t, streamOf(steps, nil), relOnly),
+		"session log": readTranscriptWith(t, steps, relOnly),
+	} {
+		if s.PluginFiles == nil || len(s.PluginFiles) != 0 || s.Agents == nil || len(s.Agents) != 0 {
+			t.Errorf("%s: plugin files = %#v, agents = %#v, want two empty maps", name, s.PluginFiles, s.Agents)
+		}
+	}
+	withRoot := readWith(t, streamOf(steps, nil), scopeOf(t, []string{root}, []string{"idea-loop"}))
+	if withRoot.PluginFiles[rootSkil] != 1 || len(withRoot.Agents) == 0 {
+		t.Errorf("with a root: plugin files = %v, agents = %v", withRoot.PluginFiles, withRoot.Agents)
+	}
+}
+
 func TestOnlyTheFilesUnderTheRootOrRelDirCountAndNotTheTailOfALongerPathOrADirectory(t *testing.T) {
 	steps := []step{asStep(amsg("m1", opus, usage(1, 1, 1, 1),
 		bash("b1", "cat /other"+root+"/"+rootSkil),                         // the tail of a longer path: not this root

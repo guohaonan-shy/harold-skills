@@ -73,8 +73,8 @@ func Command(d Deps) *cobra.Command {
 	}
 	registry.Mark(read, registry.CallerSession, "")
 	read.Flags().Bool("json", false, "输出一个 JSON 对象，不打印摘要")
-	read.Flags().StringArray("plugin-root", nil, "插件所在的绝对目录（可多次）：给了才统计 plugin_files（Read 的路径，或 Bash 命令里写出的路径，落在它下面的，按相对插件根的路径计数）；不给时 plugin_files 是空对象")
-	read.Flags().StringArray("plugin-rel-dir", nil, "插件在项目里的相对目录，如 idea-loop（可多次）：Bash 命令里以项目相对路径点名的插件文件也算进 plugin_files；Read 的路径是绝对的，由 --plugin-root 认")
+	read.Flags().StringArray("plugin-root", nil, "插件所在的绝对目录（可多次）：给了才统计 plugin_files（Read 的路径，或 Bash 命令里写出的路径，落在它下面的，按相对插件根的路径计数）；不给时 plugin_files 和 agents 都是空对象")
+	read.Flags().StringArray("plugin-rel-dir", nil, "插件在项目里的相对目录，如 idea-loop（可多次），只在同时给了 --plugin-root 时作补充：Bash 命令里以项目相对路径点名的插件文件也算进 plugin_files；Read 的路径是绝对的，由 --plugin-root 认；单给它不统计，plugin_files 和 agents 仍是空对象")
 	read.RunE = func(cmd *cobra.Command, args []string) error {
 		if len(args) != 1 || args[0] == "" {
 			return nexterr.Plain("用法：dyna trace read <日志文件> [--json] [--plugin-root <目录>]… [--plugin-rel-dir <相对目录>]…")
