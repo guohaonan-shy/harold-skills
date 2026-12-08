@@ -88,6 +88,11 @@ func read(t *testing.T, path string) Session {
 
 const opus = "claude-opus-5-5"
 
+// subTokens is the subagents' tokens when their output is a number (a session log; a stream with no result summary).
+func subTokens(in, read, write, out int64) SubagentTokens {
+	return SubagentTokens{Input: in, CacheRead: read, CacheWrite: write, Output: &out}
+}
+
 func TestOneReplySplitOverThreeRowsIsOneTurnAndItsTokensCountOnce(t *testing.T) {
 	u := usage(10, 1000, 200, 50)
 	s := session(t,
@@ -298,7 +303,7 @@ func TestSubagentLogsAreCountedApartAndNeverMixedIntoTheMainFields(t *testing.T)
 	if s.Turns != 1 || s.Tokens != (Tokens{Input: 100, Output: 10}) {
 		t.Fatalf("main fields were touched: turns %d, tokens %+v", s.Turns, s.Tokens)
 	}
-	if s.Subagents.Count != 2 || s.Subagents.Tokens != (Tokens{Input: 1000000, Output: 1000000}) {
+	if s.Subagents.Count != 2 || !reflect.DeepEqual(s.Subagents.Tokens, subTokens(1000000, 0, 0, 1000000)) {
 		t.Fatalf("subagents = %+v", s.Subagents)
 	}
 	if s.Subagents.CostUSD == nil || *s.Subagents.CostUSD != 24 { // 1M input at $4 + 1M output at $20

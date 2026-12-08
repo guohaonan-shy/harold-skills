@@ -66,18 +66,26 @@ func Command(d Deps) *cobra.Command {
 
 	read := &cobra.Command{
 		Use:           "read <日志文件>",
-		Short:         "把一份会话日志读成会话级指标（轮数、token、上下文、费用、耗时、压缩、工具报错、人的消息数，加载的 skill、读过的 reference、dyna 调用与报错、绕开 dyna 手写 gh/git 的次数，及项目、issue、idea-loop 版本等标签）；同名目录下的子代理日志一并读；也读 claude -p --output-format stream-json 的事件流（回放留下的），按记录形状认格式，字段同名；--json 出 JSON",
+		Short:         "把一份会话日志读成会话级指标（轮数、token、上下文、费用、耗时、压缩、工具报错、人的消息数，加载的 skill、读过的 reference、dyna 调用与报错、绕开 dyna 手写 gh/git 的次数，及项目、issue、idea-loop 版本等标签）；同名目录下的子代理日志一并读；也读 claude -p --output-format stream-json 的事件流（回放留下的），按记录形状认格式，字段同名（事件流的输出 token 取结尾 result 事件按模型的汇总，output_tokens_from 说取自哪里）；给 --plugin-root 时另数读过的插件文件（plugin_files）和起过的 agent（agents）；--json 出 JSON",
 		Args:          cobra.ArbitraryArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
 	registry.Mark(read, registry.CallerSession, "")
 	read.Flags().Bool("json", false, "输出一个 JSON 对象，不打印摘要")
+	read.Flags().StringArray("plugin-root", nil, "插件所在的绝对目录（可多次）：给了才统计 plugin_files（Read 的路径，或 Bash 命令里写出的路径，落在它下面的，按相对插件根的路径计数）；不给时 plugin_files 是空对象")
+	read.Flags().StringArray("plugin-rel-dir", nil, "插件在项目里的相对目录，如 idea-loop（可多次）：Bash 命令里以项目相对路径点名的插件文件也算进 plugin_files；Read 的路径是绝对的，由 --plugin-root 认")
 	read.RunE = func(cmd *cobra.Command, args []string) error {
 		if len(args) != 1 || args[0] == "" {
-			return nexterr.Plain("用法：dyna trace read <日志文件> [--json]")
+			return nexterr.Plain("用法：dyna trace read <日志文件> [--json] [--plugin-root <目录>]… [--plugin-rel-dir <相对目录>]…")
 		}
-		s, err := ReadSession(args[0], d.read())
+		roots, _ := cmd.Flags().GetStringArray("plugin-root")
+		relDirs, _ := cmd.Flags().GetStringArray("plugin-rel-dir")
+		scope, err := NewPluginScope(roots, relDirs)
+		if err != nil {
+			return nexterr.Plain("%v", err)
+		}
+		s, err := ReadSessionWith(args[0], d.read(), scope)
 		if err != nil {
 			return nexterr.Plain("%v", err)
 		}
@@ -161,8 +169,8 @@ func summary(s Session) string {
 	fmt.Fprintf(&b, "模型 %s，Claude Code %s\n", s.Model, s.ClientVersion)
 	fmt.Fprintf(&b, "%d 轮，人发了 %d 条消息，上下文压缩 %d 次\n", s.Turns, s.HumanMessages, s.Compactions)
 	fmt.Fprintf(&b, "耗时 %s，其中 AI 干活 %s\n", duration(s.WallMS), duration(s.AgentMS))
-	fmt.Fprintf(&b, "token：输入 %d，缓存读 %d，缓存写 %d，输出 %d；上下文峰值 %d，均值 %d\n",
-		s.Tokens.Input, s.Tokens.CacheRead, s.Tokens.CacheWrite, s.Tokens.Output, s.Context.Peak, s.Context.Mean)
+	fmt.Fprintf(&b, "token：输入 %d，缓存读 %d，缓存写 %d，输出 %d（%s）；上下文峰值 %d，均值 %d\n",
+		s.Tokens.Input, s.Tokens.CacheRead, s.Tokens.CacheWrite, s.Tokens.Output, outputFrom(s.OutputTokensFrom), s.Context.Peak, s.Context.Mean)
 	fmt.Fprintf(&b, "费用 %s；子代理 %d 个，%s\n", money(s.CostUSD), s.Subagents.Count, money(s.Subagents.CostUSD))
 	if len(s.UnpricedModels) > 0 {
 		fmt.Fprintf(&b, "没有价格的模型：%s\n", strings.Join(s.UnpricedModels, "、"))
@@ -173,5 +181,21 @@ func summary(s Session) string {
 	fmt.Fprintf(&b, "读过的 reference：%s\n", counts(s.References))
 	fmt.Fprintf(&b, "dyna 调用（日志里看得出的）：%s；报错：%s\n", counts(s.Dyna.Calls), counts(s.Dyna.Errors))
 	fmt.Fprintf(&b, "绕开 dyna 手写的命令：%s\n", counts(s.Bypass))
+	if len(s.PluginFiles) > 0 || len(s.Agents) > 0 {
+		fmt.Fprintf(&b, "读过的插件文件：%s\n起过的 agent：%s\n", counts(s.PluginFiles), counts(s.Agents))
+	}
 	return b.String()
+}
+
+// outputFrom says in words where the output tokens of a session come from.
+func outputFrom(from string) string {
+	switch from {
+	case OutputFromResult:
+		return "取自汇总"
+	case OutputFromReplies:
+		return "取自逐条回复，没有汇总，偏小"
+	case OutputFromTranscript:
+		return "取自会话日志"
+	}
+	return from
 }

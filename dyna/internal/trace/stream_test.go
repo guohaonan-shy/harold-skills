@@ -159,18 +159,33 @@ type view struct {
 	Model        string
 	Models       []string
 	Subagents    int
-	SubTokens    Tokens
+	SubTokens    SubagentTokens
 }
 
+// viewOf leaves the output tokens out of the view: since #611 they are no longer alike in the two formats by design. A
+// session log has the replies' own counts (main 120, subagent 4); a stream's replies hold only a snapshot taken as each
+// reply began, so its output is the result event's per-model summary, one number for the whole run (124) with the
+// subagent part null. TestTheOutputTokensOfAStream… checks that difference; every other field must still agree.
 func viewOf(s Session) view {
-	return view{s.Turns, s.Tokens, s.Context, s.ToolCalls, s.ToolErrors, s.ToolRejected, s.Compactions, s.Skills, s.References,
-		s.Dyna, s.Bypass, s.Model, s.Models, s.Subagents.Count, s.Subagents.Tokens}
+	tokens := s.Tokens
+	tokens.Output = 0
+	sub := s.Subagents.Tokens
+	sub.Output = nil
+	return view{s.Turns, tokens, s.Context, s.ToolCalls, s.ToolErrors, s.ToolRejected, s.Compactions, s.Skills, s.References,
+		s.Dyna, s.Bypass, s.Model, s.Models, s.Subagents.Count, sub}
+}
+
+// theRunsSummary is the result event that sums theRun by model, as Claude Code writes it: opus 50 + 4, sonnet 70.
+func theRunsSummary() rec {
+	return rec{"type": "result", "session_id": "s1", "total_cost_usd": 1, "duration_ms": 9000, "modelUsage": rec{
+		opus: rec{"outputTokens": 54}, sonnet: rec{"outputTokens": 70},
+	}}
 }
 
 func TestTheSameRunInASessionLogAndInAStreamGivesTheSameFields(t *testing.T) {
 	steps := theRun()
 	fromLog := readTranscriptOf(t, steps)
-	fromStream := readStreamText(t, streamOf(steps, rec{"type": "result", "session_id": "s1", "total_cost_usd": 1, "duration_ms": 9000}))
+	fromStream := readStreamText(t, streamOf(steps, theRunsSummary()))
 	if a, b := viewOf(fromLog), viewOf(fromStream); !reflect.DeepEqual(a, b) {
 		t.Fatalf("session log:\n%+v\nstream:\n%+v", a, b)
 	}
@@ -178,7 +193,7 @@ func TestTheSameRunInASessionLogAndInAStreamGivesTheSameFields(t *testing.T) {
 	v := viewOf(fromStream)
 	want := view{
 		Turns:        2,
-		Tokens:       Tokens{Input: 15, CacheRead: 3000, CacheWrite: 200, Output: 120},
+		Tokens:       Tokens{Input: 15, CacheRead: 3000, CacheWrite: 200},
 		Context:      Context{Peak: 2005, Mean: 1608},
 		ToolCalls:    map[string]int{"Skill": 1, "Read": 1, "Bash": 4},
 		ToolErrors:   map[string]int{"Bash": 2},
@@ -191,10 +206,99 @@ func TestTheSameRunInASessionLogAndInAStreamGivesTheSameFields(t *testing.T) {
 		Model:        sonnet, // the model with the most output: 70 against 50
 		Models:       []string{sonnet, opus},
 		Subagents:    1,
-		SubTokens:    Tokens{Input: 1, CacheRead: 2, CacheWrite: 3, Output: 4},
+		SubTokens:    SubagentTokens{Input: 1, CacheRead: 2, CacheWrite: 3},
 	}
 	if !reflect.DeepEqual(v, want) {
 		t.Fatalf("got\n%+v\nwant\n%+v", v, want)
+	}
+}
+
+func outputOf(s Session) (main int64, sub string, from string) {
+	sub = "null"
+	if s.Subagents.Tokens.Output != nil {
+		sub = fmt.Sprint(*s.Subagents.Tokens.Output)
+	}
+	return s.Tokens.Output, sub, s.OutputTokensFrom
+}
+
+func TestTheOutputTokensOfAStreamAreTheResultEventsSummedOverModelsAndSayWhereTheyCameFrom(t *testing.T) {
+	steps := theRun() // the replies' own outputs, as the stream shows them: 120 in the main session, 4 in the subagent
+
+	// The result event sums two models to 3,000; the replies add up to 40. The summary is the whole run, subagents included.
+	summed := readStreamText(t, streamOf(steps, rec{"type": "result", "session_id": "s1", "total_cost_usd": 1, "duration_ms": 9000, "modelUsage": rec{
+		opus: rec{"outputTokens": 2500}, sonnet: rec{"outputTokens": 500},
+	}}))
+	if main, sub, from := outputOf(summed); main != 3000 || sub != "null" || from != "result" {
+		t.Fatalf("with a result event: main %d, subagents %s, from %q", main, sub, from)
+	}
+
+	// The same run cut off before its result event: the replies are all there is, and the field says they are too small.
+	cut := readStreamText(t, streamOf(steps, nil))
+	if main, sub, from := outputOf(cut); main != 120 || sub != "4" || from != "replies" {
+		t.Fatalf("without a result event: main %d, subagents %s, from %q", main, sub, from)
+	}
+
+	// A result event with no per-model summary (or one that counts no output) is no source either.
+	for name, final := range map[string]rec{
+		"no modelUsage":      {"type": "result", "session_id": "s1", "total_cost_usd": 1, "duration_ms": 9000},
+		"empty modelUsage":   {"type": "result", "session_id": "s1", "modelUsage": rec{}},
+		"models without out": {"type": "result", "session_id": "s1", "modelUsage": rec{opus: rec{"inputTokens": 5}}},
+	} {
+		if _, _, from := outputOf(readStreamText(t, streamOf(steps, final))); from != "replies" {
+			t.Errorf("%s: from %q, want replies", name, from)
+		}
+	}
+
+	// A session log has no summary and no snapshot problem: its replies are the source.
+	if main, sub, from := outputOf(readTranscriptOf(t, steps)); main != 120 || sub != "4" || from != "transcript" {
+		t.Fatalf("session log: main %d, subagents %s, from %q", main, sub, from)
+	}
+
+	// The input and cache counts stay the replies' own, whichever the output's source.
+	if summed.Tokens.Input != cut.Tokens.Input || summed.Tokens.CacheRead != cut.Tokens.CacheRead || summed.Tokens.CacheWrite != cut.Tokens.CacheWrite {
+		t.Fatalf("input and cache differ: %+v against %+v", summed.Tokens, cut.Tokens)
+	}
+}
+
+// The ticket's example: two models sum to 3,000 in the result event, the replies add up to 40.
+func TestThreeThousandInTheSummaryAgainstFortyInTheReplies(t *testing.T) {
+	steps := []step{
+		asStep(amsg("m1", opus, usage(10, 100, 0, 30)), ""),
+		asStep(amsg("m2", sonnet, usage(10, 100, 0, 10)), ""),
+	}
+	with := readStreamText(t, streamOf(steps, rec{"type": "result", "session_id": "s1", "duration_ms": 1, "modelUsage": rec{
+		opus: rec{"outputTokens": 2000}, sonnet: rec{"outputTokens": 1000},
+	}}))
+	if main, sub, from := outputOf(with); main != 3000 || sub != "null" || from != "result" {
+		t.Errorf("with the result event: %d, %s, %q", main, sub, from)
+	}
+	without := readStreamText(t, streamOf(steps, nil))
+	if main, _, from := outputOf(without); main != 40 || from != "replies" {
+		t.Errorf("without it: %d, %q", main, from)
+	}
+}
+
+func TestTheOutputTokensFieldsAreInTheJSON(t *testing.T) {
+	steps := theRun()
+	b, err := json.Marshal(readStreamText(t, streamOf(steps, theRunsSummary())))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	subs := m["subagents"].(map[string]any)["tokens"].(map[string]any)
+	if v, ok := subs["output"]; !ok || v != nil {
+		t.Errorf("subagents.tokens.output should be present and null: %v (present: %v)", v, ok)
+	}
+	if m["output_tokens_from"] != "result" || m["tokens"].(map[string]any)["output"] != float64(124) {
+		t.Errorf("output_tokens_from %v, tokens %v", m["output_tokens_from"], m["tokens"])
+	}
+	for _, key := range []string{"plugin_files", "agents"} {
+		if o, ok := m[key].(map[string]any); !ok || len(o) != 0 {
+			t.Errorf("%s should be an empty object when no plugin was asked about: %v", key, m[key])
+		}
 	}
 }
 
@@ -256,7 +360,7 @@ func TestEventsOfASubagentGoOnlyToSubagentsAndTheirCountIsTheNumberOfParentIDs(t
 	if len(s.ToolErrors) != 0 || len(s.Skills) != 0 || s.Compactions != 0 {
 		t.Fatalf("a subagent's errors, skills and compactions are not the main session's: %v %v %d", s.ToolErrors, s.Skills, s.Compactions)
 	}
-	if s.Subagents.Count != 2 || s.Subagents.Tokens != (Tokens{Input: 110, Output: 110}) {
+	if s.Subagents.Count != 2 || !reflect.DeepEqual(s.Subagents.Tokens, subTokens(110, 0, 0, 110)) {
 		t.Fatalf("subagents = %+v", s.Subagents)
 	}
 }

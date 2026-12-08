@@ -65,7 +65,7 @@ func sessionIDOfFile(path string) string {
 }
 
 // readStream reads an event stream.
-func readStream(path, text string, events []*claudestream.Event, d Deps) Session {
+func readStream(path, text string, events []*claudestream.Event, d Deps, scope PluginScope) Session {
 	var mainRecs, subRecs []retro.Record
 	subagents := map[string]bool{}
 	var result *claudestream.Event
@@ -84,7 +84,7 @@ func readStream(path, text string, events []*claudestream.Event, d Deps) Session
 		}
 	}
 
-	main := analyze(mainRecs, false)
+	main := analyze(mainRecs, false, scope)
 	if main.sessionID == "" {
 		main.sessionID = sessionIDOfFile(path)
 	}
@@ -98,10 +98,22 @@ func readStream(path, text string, events []*claudestream.Event, d Deps) Session
 	main.agent = main.wall
 	var subs []analysis
 	if len(subRecs) > 0 {
-		subs = append(subs, analyze(subRecs, true))
+		subs = append(subs, analyze(subRecs, true, scope))
 	}
 
 	s := build(main, subs, len(subagents), []string{text}, d)
+	// The output of a reply in the stream is a snapshot from when the reply began, with most of it not yet counted (two
+	// real runs: 43 against 2,956, and 1,109 against 116,032). The result event's per-model summary is the whole run
+	// and is exact; the input and cache counts of the replies agree with it, so they stay. A run cut off before its
+	// result event has only the replies, and its output is too small.
+	s.OutputTokensFrom = OutputFromReplies
+	if result != nil {
+		if out, ok := result.ModelOutputTokens(); ok {
+			s.Tokens.Output = out
+			s.Subagents.Tokens.Output = nil
+			s.OutputTokensFrom = OutputFromResult
+		}
+	}
 	if result != nil && result.TotalCostUSD != nil {
 		c := *result.TotalCostUSD
 		s.CostUSD = &c

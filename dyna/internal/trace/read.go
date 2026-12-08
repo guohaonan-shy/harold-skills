@@ -36,42 +36,69 @@ type Context struct {
 	Mean int64 `json:"mean"`
 }
 
+// SubagentTokens is Tokens for the subagents. Output is null when the log gives the output of the whole run in one
+// number (the result event of an event stream): then the main session's output holds all of it, and there is no
+// subagent part to tell.
+type SubagentTokens struct {
+	Input      int64  `json:"input"`
+	CacheRead  int64  `json:"cache_read"`
+	CacheWrite int64  `json:"cache_write"`
+	Output     *int64 `json:"output"`
+}
+
 // Subagents is what the subagent logs of the session cost; main fields never include it.
 type Subagents struct {
-	Count   int      `json:"count"`
-	Tokens  Tokens   `json:"tokens"`
-	CostUSD *float64 `json:"cost_usd"`
+	Count   int            `json:"count"`
+	Tokens  SubagentTokens `json:"tokens"`
+	CostUSD *float64       `json:"cost_usd"`
 }
+
+// Where the output tokens of a session come from. A session log has them exactly; an event stream's per-reply usage is
+// a snapshot taken as each reply begins, with the output still uncounted, so the stream's result event is the source
+// when there is one.
+const (
+	OutputFromTranscript = "transcript" // the session log's replies
+	OutputFromResult     = "result"     // the result event's per-model summary: the whole run, sub-agents included
+	OutputFromReplies    = "replies"    // the stream's replies, for a run cut off before its result event: far too small
+)
 
 // Session is the session-level health of one log. The shape is the contract of the whole #610 / #611 / #613
 // group: later tickets add fields, none renames one.
 type Session struct {
-	SessionID      string         `json:"session_id"`
-	Project        string         `json:"project"`
-	Issue          *int           `json:"issue"`
-	PluginVersion  *string        `json:"plugin_version"`
-	Model          string         `json:"model"`
-	Models         []string       `json:"models"`
-	ClientVersion  string         `json:"client_version"`
-	Turns          int            `json:"turns"`
-	HumanMessages  int            `json:"human_messages"`
-	WallMS         int64          `json:"wall_ms"`
-	AgentMS        int64          `json:"agent_ms"`
-	Tokens         Tokens         `json:"tokens"`
-	Context        Context        `json:"context"`
-	CostUSD        *float64       `json:"cost_usd"`
-	UnpricedModels []string       `json:"unpriced_models"`
-	Subagents      Subagents      `json:"subagents"`
-	Compactions    int            `json:"compactions"`
-	ToolCalls      map[string]int `json:"tool_calls"`
-	ToolErrors     map[string]int `json:"tool_errors"`
-	ToolRejected   int            `json:"tool_rejected"`
-	Dyna           DynaUse        `json:"dyna"`
+	SessionID     string   `json:"session_id"`
+	Project       string   `json:"project"`
+	Issue         *int     `json:"issue"`
+	PluginVersion *string  `json:"plugin_version"`
+	Model         string   `json:"model"`
+	Models        []string `json:"models"`
+	ClientVersion string   `json:"client_version"`
+	Turns         int      `json:"turns"`
+	HumanMessages int      `json:"human_messages"`
+	WallMS        int64    `json:"wall_ms"`
+	AgentMS       int64    `json:"agent_ms"`
+	Tokens        Tokens   `json:"tokens"`
+	// OutputTokensFrom says where Tokens.Output comes from (the OutputFrom constants); the input and cache counts are
+	// always the replies' own.
+	OutputTokensFrom string         `json:"output_tokens_from"`
+	Context          Context        `json:"context"`
+	CostUSD          *float64       `json:"cost_usd"`
+	UnpricedModels   []string       `json:"unpriced_models"`
+	Subagents        Subagents      `json:"subagents"`
+	Compactions      int            `json:"compactions"`
+	ToolCalls        map[string]int `json:"tool_calls"`
+	ToolErrors       map[string]int `json:"tool_errors"`
+	ToolRejected     int            `json:"tool_rejected"`
+	Dyna             DynaUse        `json:"dyna"`
 	// Bypass counts the hand-written gh / git commands that dyna has a command for (internal/bypass), only in a
 	// session that loaded idea-loop; any other session has none.
 	Bypass     map[string]int `json:"bypass"`
 	Skills     map[string]int `json:"skills"`
 	References map[string]int `json:"references"`
+	// PluginFiles is the files of a plugin the run read (a Read of a path under a plugin root, or a Bash command naming
+	// one), by path inside the plugin, and Agents the agent types it started (Agent / Task calls), sub-agents' calls
+	// included. PluginFiles is empty unless the reader was told where the plugin is (PluginScope).
+	PluginFiles map[string]int `json:"plugin_files"`
+	Agents      map[string]int `json:"agents"`
 
 	// Kept for `scan`, not part of the JSON: when each human message (the opener left out, so as many as
 	// HumanMessages) was sent, the zero time for one the log gives no time, and when the session began.
@@ -161,6 +188,9 @@ type analysis struct {
 	clientVer   string
 	sessionID   string
 
+	pluginFiles, agents   map[string]int
+	scope                 PluginScope
+	matchers              []*regexp.Regexp
 	skills, references    map[string]int
 	dynaCalls, dynaErrors map[string]int
 	bypass                map[string]int
@@ -254,8 +284,9 @@ func endsWait(records []retro.Record, all bool) []bool {
 
 // analyze makes one pass over records. The main log counts only its own records (not a subagent's); a subagent log
 // (all = true) is all subagent records.
-func analyze(records []retro.Record, all bool) analysis {
+func analyze(records []retro.Record, all bool, scope PluginScope) analysis {
 	a := analysis{
+		scope: scope, matchers: scope.matchers(), pluginFiles: map[string]int{}, agents: map[string]int{},
 		toolCalls: map[string]int{}, toolErrors: map[string]int{},
 		skills: map[string]int{}, references: map[string]int{}, dynaCalls: map[string]int{}, dynaErrors: map[string]int{}, bypass: map[string]int{},
 	}
@@ -407,6 +438,11 @@ func round6(x float64) float64 { return math.Round(x*1e6) / 1e6 }
 // name next to it, or the event stream of `claude -p --output-format stream-json --verbose`. The format is told from
 // the shape of the records, not from the file name.
 func ReadSession(path string, d Deps) (Session, error) {
+	return ReadSessionWith(path, d, PluginScope{})
+}
+
+// ReadSessionWith is ReadSession with the place of a plugin told, so that PluginFiles is filled.
+func ReadSessionWith(path string, d Deps, scope PluginScope) (Session, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return Session{}, fmt.Errorf("读不了日志 %s：%v", path, err)
@@ -415,18 +451,18 @@ func ReadSession(path string, d Deps) (Session, error) {
 	records := retro.ParseJSONL(text)
 	for _, r := range records {
 		if str(r["sessionId"]) != "" {
-			return readTranscript(path, text, records, d), nil
+			return readTranscript(path, text, records, d, scope), nil
 		}
 	}
 	if events := streamEvents(text); events != nil {
-		return readStream(path, text, events, d), nil
+		return readStream(path, text, events, d, scope), nil
 	}
 	return Session{}, fmt.Errorf("认不出 %s 的日志格式：既不是 Claude Code 的会话日志（一行一条 JSON，记录带 sessionId），也不是 claude -p --output-format stream-json 的事件流（事件带 session_id）", path)
 }
 
 // readTranscript reads a session log and its subagent logs.
-func readTranscript(path, text string, records []retro.Record, d Deps) Session {
-	main := analyze(records, false)
+func readTranscript(path, text string, records []retro.Record, d Deps, scope PluginScope) Session {
+	main := analyze(records, false, scope)
 	if main.sessionID == "" {
 		main.sessionID = sessionIDOfFile(path)
 	}
@@ -439,7 +475,7 @@ func readTranscript(path, text string, records []retro.Record, d Deps) Session {
 		if err != nil {
 			continue
 		}
-		subs = append(subs, analyze(retro.ParseJSONL(string(b)), true))
+		subs = append(subs, analyze(retro.ParseJSONL(string(b)), true, scope))
 		versionTexts = append(versionTexts, string(b))
 	}
 	return build(main, subs, len(subs), versionTexts, d)
@@ -450,25 +486,29 @@ func readTranscript(path, text string, records []retro.Record, d Deps) Session {
 func build(main analysis, subs []analysis, subCount int, versionTexts []string, d Deps) Session {
 	total, byModel := tally(main.replies)
 	s := Session{
-		SessionID:      main.sessionID,
-		ClientVersion:  main.clientVer,
-		Turns:          len(main.replies),
-		HumanMessages:  main.human,
-		humanAt:        main.humanAt,
-		started:        main.started,
-		WallMS:         main.wall,
-		AgentMS:        main.agent,
-		Tokens:         total,
-		Compactions:    main.compactions,
-		ToolCalls:      main.toolCalls,
-		ToolErrors:     main.toolErrors,
-		ToolRejected:   main.rejected,
-		Dyna:           DynaUse{Calls: main.dynaCalls, Errors: main.dynaErrors, Source: "transcript"},
-		Bypass:         map[string]int{},
-		Skills:         main.skills,
-		References:     main.references,
-		Models:         []string{},
-		UnpricedModels: []string{},
+		SessionID:     main.sessionID,
+		ClientVersion: main.clientVer,
+		Turns:         len(main.replies),
+		HumanMessages: main.human,
+		humanAt:       main.humanAt,
+		started:       main.started,
+		WallMS:        main.wall,
+		AgentMS:       main.agent,
+		Tokens:        total,
+		// The replies of a session log are the source; an event stream says otherwise (readStream).
+		OutputTokensFrom: OutputFromTranscript,
+		PluginFiles:      main.pluginFiles,
+		Agents:           main.agents,
+		Compactions:      main.compactions,
+		ToolCalls:        main.toolCalls,
+		ToolErrors:       main.toolErrors,
+		ToolRejected:     main.rejected,
+		Dyna:             DynaUse{Calls: main.dynaCalls, Errors: main.dynaErrors, Source: "transcript"},
+		Bypass:           map[string]int{},
+		Skills:           main.skills,
+		References:       main.references,
+		Models:           []string{},
+		UnpricedModels:   []string{},
 	}
 
 	var ctxSum int64
@@ -505,6 +545,13 @@ func build(main analysis, subs []analysis, subCount int, versionTexts []string, 
 	subTotal := Tokens{}
 	subByModel := map[string]*usageSum{}
 	for _, sub := range subs {
+		// What a subagent read and started counts for the session: "was the changed file used" does not ask who used it.
+		for k, n := range sub.pluginFiles {
+			s.PluginFiles[k] += n
+		}
+		for k, n := range sub.agents {
+			s.Agents[k] += n
+		}
 		t, by := tally(sub.replies)
 		subTotal.Input += t.Input
 		subTotal.CacheRead += t.CacheRead
@@ -518,7 +565,8 @@ func build(main analysis, subs []analysis, subCount int, versionTexts []string, 
 		}
 	}
 	s.Subagents.Count = subCount
-	s.Subagents.Tokens = subTotal
+	subOutput := subTotal.Output
+	s.Subagents.Tokens = SubagentTokens{Input: subTotal.Input, CacheRead: subTotal.CacheRead, CacheWrite: subTotal.CacheWrite, Output: &subOutput}
 	subCost, subUnpriced, subOK := costOf(subByModel)
 	if subOK {
 		c := round6(subCost)

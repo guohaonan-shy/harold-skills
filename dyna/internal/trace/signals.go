@@ -70,6 +70,13 @@ func dynaKeyOf(command string) string {
 // note records what one tool call of the main session shows. It returns the dyna key of the call, "" when it is not
 // a dyna call.
 func (a *analysis) note(name string, input map[string]any) (dynaKey string) {
+	for _, rel := range a.scope.filesOf(a.matchers, name, input) {
+		a.pluginFiles[rel]++
+	}
+	// Without a plugin asked about, both are left empty, so a session read without the new flags is what it was.
+	if agent := agentOf(name, input); agent != "" && !a.scope.empty() {
+		a.agents[agent]++
+	}
 	switch name {
 	case "Skill":
 		if s := str(input["skill"]); s != "" {

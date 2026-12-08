@@ -176,6 +176,26 @@ func TestDigestJSONKeepsTheNamesTheRunnersWrite(t *testing.T) {
 	}
 }
 
+func TestModelOutputTokensAddsUpTheModelsOfAResultEventAndSaysWhenThereIsNothingToAdd(t *testing.T) {
+	for name, c := range map[string]struct {
+		line string
+		want int64
+		ok   bool
+	}{
+		"two models":        {`{"type":"result","modelUsage":{"a":{"outputTokens":2956,"inputTokens":12},"b":{"outputTokens":29}}}`, 2985, true},
+		"a zero is a count": {`{"type":"result","modelUsage":{"a":{"outputTokens":0}}}`, 0, true},
+		"no summary":        {`{"type":"result","total_cost_usd":1}`, 0, false},
+		"no models":         {`{"type":"result","modelUsage":{}}`, 0, false},
+		"no output counts":  {`{"type":"result","modelUsage":{"a":{"inputTokens":5}}}`, 0, false},
+		"not an object":     {`{"type":"result","modelUsage":[1]}`, 0, false},
+	} {
+		got, ok := ParseEvent(c.line).ModelOutputTokens()
+		if got != c.want || ok != c.ok {
+			t.Errorf("%s: got %d, %v; want %d, %v", name, got, ok, c.want, c.ok)
+		}
+	}
+}
+
 func TestAnEventWithAFieldOfTheWrongTypeStillCounts(t *testing.T) {
 	// a user event's content is a string, not a list; the event is not a tool call, and nothing breaks
 	text := `{"type":"user","message":{"content":"hello"}}` + "\n" + `{"type":"assistant","parent_tool_use_id":null,"message":{"content":"text only"}}`

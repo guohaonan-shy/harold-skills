@@ -1,0 +1,133 @@
+package trace
+
+import (
+	"fmt"
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
+// Which files of a plugin a run read, and which of its agents it started: what the replay runner asks of a run to
+// know whether a change was used ("exercised"). The files are counted as paths inside the plugin, so a run that read
+// them through the plugin cache, through a checkout, or through the project's own copy gives the same keys.
+
+// PluginScope says where a plugin is, in the spellings a run's paths can have. The zero value is "no plugin asked
+// about": no file is counted.
+type PluginScope struct {
+	// Roots are absolute directories the plugin was loaded from (a plugin cache directory, a checkout's `idea-loop/`).
+	// A Read of a path under one, or a Bash command naming one, counts.
+	Roots []string
+	// RelDirs are where the plugin sits relative to the project (`idea-loop`). A Bash command that names a file under one
+	// as a project-relative path counts; a Read always has an absolute path, so it is matched by Roots.
+	RelDirs []string
+}
+
+func (p PluginScope) empty() bool { return len(p.Roots) == 0 && len(p.RelDirs) == 0 }
+
+// NewPluginScope tidies the spellings (no trailing slash; a root that exists also by its real path, since a run
+// started under /tmp may report /private/tmp) and refuses what cannot be matched.
+func NewPluginScope(roots, relDirs []string) (PluginScope, error) {
+	var p PluginScope
+	seen := map[string]bool{}
+	add := func(dst *[]string, s string) {
+		if !seen[s] {
+			seen[s] = true
+			*dst = append(*dst, s)
+		}
+	}
+	for _, r := range roots {
+		if !filepath.IsAbs(r) {
+			return p, fmt.Errorf("--plugin-root 要绝对路径，拿到 %q", r)
+		}
+		clean := filepath.Clean(r)
+		add(&p.Roots, clean)
+		if real, err := filepath.EvalSymlinks(clean); err == nil && real != clean {
+			add(&p.Roots, real)
+		}
+	}
+	for _, d := range relDirs {
+		clean := strings.Trim(filepath.ToSlash(filepath.Clean(d)), "/")
+		if clean == "" || clean == "." || strings.HasPrefix(clean, "..") || filepath.IsAbs(d) {
+			return p, fmt.Errorf("--plugin-rel-dir 要项目内的相对目录（如 idea-loop），拿到 %q", d)
+		}
+		add(&p.RelDirs, clean)
+	}
+	return p, nil
+}
+
+// pathChars is what a path in a shell command is made of: anything up to a space, a quote or a shell operator.
+const pathChars = "[^\\s'\"`;|&<>()*?$\\\\{}\\[\\]!]+"
+
+// before is what may stand before a path in a command for it to be the start of a path: the start of the command, a
+// space, a quote, `=`, `(`, a shell operator, or `./`; not the tail of a longer path. This is the rule the replay
+// runner's `namesRelativePath` uses.
+const before = "(?:^|[\\s'\"`=(;|&<>]|\\./)"
+
+// matchers is one regexp per directory of the scope; its one group is the path under the directory a command names.
+func (p PluginScope) matchers() []*regexp.Regexp {
+	var out []*regexp.Regexp
+	for _, r := range p.Roots {
+		out = append(out, regexp.MustCompile(before+regexp.QuoteMeta(r)+"/("+pathChars+")"))
+	}
+	for _, d := range p.RelDirs {
+		out = append(out, regexp.MustCompile(before+regexp.QuoteMeta(d)+"/("+pathChars+")"))
+	}
+	return out
+}
+
+// tidyPath is a path as the command wrote it, without the punctuation a sentence puts after it; "" when what is left is
+// not a file (a command naming a directory, or a glob that stops at its `*`, reads no file by that).
+func tidyPath(p string) string {
+	p = strings.TrimRight(p, ".,:")
+	if p == "" || strings.HasSuffix(p, "/") {
+		return ""
+	}
+	if !strings.Contains(filepath.Base(p), ".") {
+		return ""
+	}
+	return p
+}
+
+// filesOf is the plugin files one tool call names, each once: the path of a Read, the paths a Bash command writes.
+func (p PluginScope) filesOf(matchers []*regexp.Regexp, name string, input map[string]any) []string {
+	if p.empty() {
+		return nil
+	}
+	var out []string
+	seen := map[string]bool{}
+	add := func(rel string) {
+		if rel != "" && !seen[rel] {
+			seen[rel] = true
+			out = append(out, rel)
+		}
+	}
+	switch name {
+	case "Read":
+		path := str(input["file_path"])
+		if path == "" || !filepath.IsAbs(path) {
+			return nil
+		}
+		path = filepath.Clean(path)
+		for _, r := range p.Roots {
+			if rel, ok := strings.CutPrefix(path, r+"/"); ok {
+				add(rel)
+			}
+		}
+	case "Bash":
+		command := str(input["command"])
+		for _, re := range matchers {
+			for _, m := range re.FindAllStringSubmatch(command, -1) {
+				add(tidyPath(m[1]))
+			}
+		}
+	}
+	return out
+}
+
+// agentOf is the agent type a tool call started: Agent, or its older name Task, with a subagent_type; "" for any other.
+func agentOf(name string, input map[string]any) string {
+	if name == "Agent" || name == "Task" {
+		return str(input["subagent_type"])
+	}
+	return ""
+}

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -48,6 +49,7 @@ func claudeRunCommand(d Deps) *cobra.Command {
 	f.String("cwd", "", "会话的工作目录（默认当前目录）")
 	f.StringArray("plugin-dir", nil, "加载这个目录里的插件（可重复；指向工作树的 idea-loop/ 而不是已装的那份）")
 	f.String("model", "", "模型别名")
+	f.Int("max-turns", 0, "会话最多跑几轮，原样传给 claude 的 --max-turns（不给：不限）；到了上限 claude 自己结束会话")
 	f.Bool("skip-permissions", false, "跳过权限检查（无人值守的跑要它）")
 	f.String("stream", "", "事件流存到这个文件（默认不存）")
 	f.Bool("stop-on-escalation", false, "会话一起 agent 或一开浏览器就结束它（退出 3，summary 里写是哪个工具）")
@@ -138,6 +140,13 @@ func claudeRun(d Deps, cmd *cobra.Command) error {
 	args = append(args, "--output-format", "stream-json", "--verbose")
 	if model, _ := cmd.Flags().GetString("model"); model != "" {
 		args = append(args, "--model", model)
+	}
+	if cmd.Flags().Changed("max-turns") {
+		turns, _ := cmd.Flags().GetInt("max-turns")
+		if turns < 1 {
+			return nexterr.New("给 --max-turns 一个 1 或更大的整数，或不给这个参数（不限轮数）", "--max-turns 是 %d，要 1 或更大", turns)
+		}
+		args = append(args, "--max-turns", strconv.Itoa(turns))
 	}
 
 	streamPath, _ := cmd.Flags().GetString("stream")
