@@ -32,8 +32,15 @@ export function decideOutcome({ before, after, guard = false, goal = false }) {
   return { outcome: 'pass', reason: '过：改前答「否」（问题复现），改后答「是」' };
 }
 
-/** The variables `gh` takes a login from, other than its config dir: github.com and enterprise tokens. */
-const GH_TOKEN_VARS = ['GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN'];
+/**
+ * Whether a variable holds a GitHub token, under any name: split on `_` (any case), one part is `GH` or `GITHUB` and one is `TOKEN`
+ * or `PAT`. Covers what `gh` reads itself (`GH_TOKEN`, `GITHUB_TOKEN`, the enterprise pair) and the ones a session can hand it
+ * (`GITHUB_PERSONAL_ACCESS_TOKEN`, `GITHUB_PAT`, `COPILOT_GITHUB_TOKEN`). Parts, not substrings, so `PATH` stays.
+ */
+function isGithubTokenVar(name) {
+  const parts = name.toUpperCase().split('_');
+  return parts.some((p) => p === 'GH' || p === 'GITHUB') && parts.some((p) => p === 'TOKEN' || p === 'PAT');
+}
 
 /**
  * The environment every process the runner starts (the two workers, the Claude judge, the Codex judge) gets: the runner's own
@@ -43,7 +50,7 @@ const GH_TOKEN_VARS = ['GH_TOKEN', 'GITHUB_TOKEN', 'GH_ENTERPRISE_TOKEN', 'GITHU
  */
 export function replayChildEnv(env, ghConfigDir) {
   const child = { ...env, GH_CONFIG_DIR: ghConfigDir };
-  for (const k of GH_TOKEN_VARS) delete child[k];
+  for (const k of Object.keys(child)) if (isGithubTokenVar(k)) delete child[k];
   return child;
 }
 
