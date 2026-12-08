@@ -134,6 +134,9 @@ func TestSubAddRefusesAParentAlreadyInProgressSubRemoveStillWorks(t *testing.T) 
 	refused(t, run(p, f, "sub", "add", p.docs, "2", "9"), `#2 已经是 in-progress：这一组的范围已定.*单独开 issue`)
 	eq(t, f.issues[9].SubOf, 0)
 	eq(t, len(writes(f.calls)), 0)
+	other := open(4, "status:todo")
+	other.SubOf = 2
+	f.issues[4] = other
 	r := run(p, f, "sub", "remove", p.docs, "2", "3")
 	eq(t, r.code, 0, r.err)
 	eq(t, f.issues[3].SubOf, 0)
@@ -219,4 +222,21 @@ func TestAnOldStyleParentWithItsOwnPRKeepsTheOldReconcileNoProblemNoAutoDone(t *
 	eq(t, run(p, f, "reconcile", p.docs).lines(), []string(nil), "an old-style parent in-review with its PR is no problem")
 	f.prs["o/r"][0].State = "MERGED"
 	eq(t, run(p, f, "reconcile", p.docs).lines(), []string{"#2: in-review → done（PR o/r#10 都已合并）"})
+}
+
+func TestSubRemoveRefusesTakingTheLastSubIssueOffAnInProgressParentAndWritesNothing(t *testing.T) {
+	p := docsWith(t, nil, nil, "")
+	a, b := open(3, "status:todo"), closed(4)
+	a.SubOf, b.SubOf = 2, 2
+	f := newFake(open(2, "status:in-progress"), a, b)
+	refused(t, run(p, f, "sub", "remove", p.docs, "2", "3", "4"), `#2 是 in-progress.*最后一个子 issue.*先把 #2 关成 done 或 canceled`)
+	eq(t, f.issues[3].SubOf, 2)
+	eq(t, f.issues[4].SubOf, 2)
+	eq(t, len(writes(f.calls)), 0)
+	refused(t, run(p, f, "sub", "remove", p.docs, "2", "3", "4"), `最后一个子 issue`)
+	eq(t, run(p, f, "sub", "remove", p.docs, "2", "3").code, 0)
+	refused(t, run(p, f, "sub", "remove", p.docs, "2", "4"), `最后一个子 issue`)
+	f.issues[2].Labels = []string{"status:triage"}
+	eq(t, run(p, f, "sub", "remove", p.docs, "2", "4").code, 0)
+	eq(t, f.issues[4].SubOf, 0)
 }

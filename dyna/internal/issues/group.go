@@ -67,6 +67,35 @@ func RemoveSub(gh GH, parent, child int) error {
 	return err
 }
 
+// CheckRemoveSubs refuses, before anything is written, taking every sub-issue off a parent that is in-progress:
+// without sub-issues it is no parent, and an in-progress issue with none has no way to done.
+func CheckRemoveSubs(gh GH, parent int, kids []int) error {
+	p, err := ReadIssue(gh, parent)
+	if err != nil {
+		return err
+	}
+	if p.State != "in-progress" {
+		return nil
+	}
+	subs, err := SubIssues(gh, parent)
+	if err != nil {
+		return err
+	}
+	gone := map[int]bool{}
+	for _, k := range kids {
+		gone[k] = true
+	}
+	for _, s := range subs {
+		if !gone[s.Number] {
+			return nil
+		}
+	}
+	if len(subs) == 0 {
+		return nil
+	}
+	return fmt.Errorf("#%d 是 in-progress，这次要摘的包括它最后一个子 issue：摘光后它不再是父 issue，却卡在 in-progress 没有出口，没摘；先把 #%d 关成 done 或 canceled（dyna issues set <docs> done|canceled %d）", parent, parent, parent)
+}
+
 // ListSubs are the sub-issues of #parent, open and closed.
 func ListSubs(gh GH, parent int) ([]SubIssue, error) {
 	kids, err := SubIssues(gh, parent)
@@ -196,11 +225,16 @@ func subCommand(d Deps) *cobra.Command {
 		}
 		return s, p, kids, nil
 	}
-	run := func(name, verb string, op func(GH, int, int) error) func(*cobra.Command, []string) error {
+	run := func(name, verb string, op func(GH, int, int) error, check func(GH, int, []int) error) func(*cobra.Command, []string) error {
 		return func(cmd *cobra.Command, args []string) error {
 			s, p, kids, err := many(name, args)
 			if err != nil {
 				return err
+			}
+			if check != nil {
+				if err := check(s.gh, p, kids); err != nil {
+					return err
+				}
 			}
 			for _, k := range kids {
 				if err := op(s.gh, p, k); err != nil {
@@ -217,9 +251,9 @@ func subCommand(d Deps) *cobra.Command {
 		}
 	}
 	add := leaf("add <docs> <parent> <child>...", "挂：子 issue 挂到父 issue 下（原来挂在别处的移过来），再同步父 issue 的优先级；父 issue 已是 in-progress 的拒绝（范围已定，新问题单独开 issue）", registry.CallerSession, "dyna issues sub list <docs> <parent>",
-		run("add", "挂到", AddSub))
-	remove := leaf("remove <docs> <parent> <child>...", "摘：子 issue 从父 issue 下摘掉，再同步父 issue 的优先级", registry.CallerSession, "dyna issues sub list <docs> <parent>",
-		run("remove", "摘离", RemoveSub))
+		run("add", "挂到", AddSub, nil))
+	remove := leaf("remove <docs> <parent> <child>...", "摘：子 issue 从父 issue 下摘掉，再同步父 issue 的优先级；父 issue 已是 in-progress 时，摘光它的子 issue 会被拒绝（先把父 issue 关成 done 或 canceled），还有别的子 issue 时照旧", registry.CallerSession, "dyna issues sub list <docs> <parent>",
+		run("remove", "摘离", RemoveSub, CheckRemoveSubs))
 	list := leaf("list <docs> <parent>", "列：JSON，父 issue 下的子 issue（开着的和关了的）", registry.CallerSession, "dyna issues show <docs> <n>",
 		func(cmd *cobra.Command, args []string) error {
 			s, err := d.open("sub", arg(args, 0), "")

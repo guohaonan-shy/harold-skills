@@ -1984,7 +1984,7 @@
       "command": "issues sub remove",
       "module": "issues",
       "use": "remove <docs> <parent> <child>...",
-      "summary": "摘：子 issue 从父 issue 下摘掉，再同步父 issue 的优先级",
+      "summary": "摘：子 issue 从父 issue 下摘掉，再同步父 issue 的优先级；父 issue 已是 in-progress 时，摘光它的子 issue 会被拒绝（先把父 issue 关成 done 或 canceled），还有别的子 issue 时照旧",
       "caller": "session",
       "next": "dyna issues sub list <docs> <parent>",
       "args": [
