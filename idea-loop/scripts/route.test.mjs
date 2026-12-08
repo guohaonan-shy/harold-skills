@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { dynaBinary } from './dyna-test-bin.mjs';
 import {
-  MAX_TURNS, changeOfSkills, descriptionOf, failureLines, judgeRoute, loadedSkills, readRouteCases, routeProblems, selectByChange, unknownSkills, validateRouteCase,
+  MAX_TURNS, changeOfSkills, changedCaseNames, descriptionOf, failureLines, judgeRoute, loadedSkills, readRouteCases, routeProblems, selectByChange, unknownSkills, validateRouteCase,
 } from '../evals/route/route.mjs';
 
 const ROUTE = join(dirname(fileURLToPath(import.meta.url)), '..', 'evals', 'route', 'route.mjs');
@@ -160,6 +160,18 @@ test('selectByChange: the whole suite, or the cases that expect a touched skill,
   assert.deepEqual(selectByChange(cases, { all: false, touched: new Set() }).cases, []);
 });
 
+test('selectByChange: the cases a diff added or changed are picked next to the cases of a touched skill, and the whole suite already holds them', () => {
+  const cases = [{ name: 'a', expect_skills: ['idea-loop:grill'] }, { name: 'b', expect_skills: ['idea-loop:retro'] }, { name: 'c', expect_skills: ['idea-loop:to-spec'] }];
+  const nothing = { all: false, touched: new Set() };
+  assert.deepEqual(selectByChange(cases, nothing, ['c']).cases.map((c) => c.name), ['c'], 'a new case alone: only it');
+  assert.match(selectByChange(cases, nothing, ['c']).why, /新增或改动的用例 c/);
+  assert.deepEqual(selectByChange(cases, { all: false, touched: new Set(['idea-loop:grill']) }, ['c']).cases.map((c) => c.name), ['a', 'c'], 'a touched skill and a new case: both, in the suite\'s order');
+  assert.deepEqual(selectByChange(cases, { all: false, touched: new Set(['idea-loop:retro']) }, ['b']).cases.map((c) => c.name), ['b'], 'the same case twice is one');
+  assert.deepEqual(selectByChange(cases, { all: true, reason: 'x', touched: new Set() }, ['c']).cases.map((c) => c.name), ['a', 'b', 'c']);
+  assert.deepEqual(selectByChange(cases, nothing, ['gone']).cases, [], 'a name that is no longer a case selects nothing');
+  assert.deepEqual(selectByChange(cases, nothing).cases, [], 'the third argument is optional');
+});
+
 // ---------------------------------------------------------------------------------------------
 // End to end with a fake `claude`.
 //
@@ -224,6 +236,7 @@ function setup({ cases = { 'grill-a-plan': {} }, plan = [{ skills: ['idea-loop:g
   for (const [name, over] of Object.entries(cases)) put(`idea-loop/evals/route/cases/${name}/case.json`, JSON.stringify({ ...goodCase(), commit, ...over }, null, 2));
   g(repo, 'add', '-A');
   g(repo, 'commit', '-q', '-m', 'cases');
+  g(repo, 'tag', 'with-cases');
   const homeDir = join(root, 'home');
   mkdirSync(homeDir);
   writeFileSync(join(homeDir, 'AGENTS.md'), `# home\n\n## 项目\n\n${Object.entries(home).map(([n, p]) => `${n}（项目）: ${p}. Clone from https://example.invalid/o/${n}.git if missing.`).join('\n')}\n`);
@@ -377,7 +390,7 @@ test('e2e: --changed: a reference of one skill runs only the cases that expect i
   const sk = (s, rel = 'SKILL.md') => join(env.repo, 'idea-loop', 'skills', 'productivity', s, rel);
 
   // nothing touched
-  const none = run(env, ['--changed', 'base']);
+  const none = run(env, ['--changed', 'with-cases']);
   assert.equal(none.status, 0, none.stdout + none.stderr);
   assert.match(none.stdout, /没有要跑的路由用例/);
   assert.equal(sessionCount(env), 0);
@@ -385,7 +398,7 @@ test('e2e: --changed: a reference of one skill runs only the cases that expect i
   // only grill's reference
   writeFileSync(sk('grill', 'references/x.md'), 'changed\n');
   setPlan(env, [{ skills: ['idea-loop:grill'] }]);
-  const ref = run(env, ['--changed', 'base']);
+  const ref = run(env, ['--changed', 'with-cases']);
   assert.equal(ref.status, 0, ref.stdout + ref.stderr);
   assert.match(ref.stdout, /只跑期望含 idea-loop:grill 的用例/);
   assert.deepEqual(sessions(env).length, 1);
@@ -395,7 +408,7 @@ test('e2e: --changed: a reference of one skill runs only the cases that expect i
   // another skill's description: everything
   writeFileSync(sk('to-spec'), skillMd('to-spec', '换了一个描述'));
   setPlan(env, [{ skills: ['idea-loop:grill'] }, { skills: ['idea-loop:retro'] }]);
-  const desc = run(env, ['--changed', 'base']);
+  const desc = run(env, ['--changed', 'with-cases']);
   assert.match(desc.stdout, /跑整套：idea-loop:to-spec 的 description 变了/);
   assert.match(desc.stdout, /2 个用例/);
 });
@@ -403,10 +416,79 @@ test('e2e: --changed: a reference of one skill runs only the cases that expect i
 test('e2e: --changed with a body-only change of a skill nobody expects runs nothing', () => {
   const env = setup();
   writeFileSync(join(env.repo, 'idea-loop', 'skills', 'productivity', 'to-spec', 'SKILL.md'), skillMd('to-spec', 'to-spec 的描述', '只改了正文'));
-  const r = run(env, ['--changed', 'base']);
+  const r = run(env, ['--changed', 'with-cases']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /没有要跑的路由用例/);
   assert.equal(sessionCount(env), 0);
+});
+
+const caseJson = (env, name) => join(env.repo, 'idea-loop', 'evals', 'route', 'cases', name, 'case.json');
+const retroCase = (env) => JSON.stringify({ ...goodCase(), commit: env.commit, prompt: '这场会话收尾了，提炼一下规则候选', expect_skills: ['idea-loop:retro'], forbid_skills: undefined }, null, 2);
+
+test('e2e: --changed also picks the cases the diff added: only those, not the suite', () => {
+  const env = setup({ cases: { 'grill-a-plan': {} } });
+  setPlan(env, [{ skills: ['idea-loop:retro'] }]);
+  mkdirSync(dirname(caseJson(env, 'retro-end')), { recursive: true });
+  writeFileSync(caseJson(env, 'retro-end'), retroCase(env));
+  const r = run(env, ['--changed', 'with-cases']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /只跑新增或改动的用例 retro-end/);
+  assert.match(r.stdout, /1 个用例（retro-end）/);
+  assert.doesNotMatch(r.stdout, /grill-a-plan/);
+  assert.equal(sessionCount(env), 1);
+  assert.deepEqual(changedCaseNames(env.repo, 'idea-loop/evals/route', 'with-cases'), ['retro-end']);
+});
+
+test('e2e: --changed picks a case that was committed after the base the PR started from, and one whose case.json was edited', () => {
+  const env = setup({ cases: { 'grill-a-plan': {}, 'retro-end': { prompt: '这场会话收尾了，提炼一下规则候选', expect_skills: ['idea-loop:retro'], forbid_skills: undefined } } });
+  setPlan(env, [{ skills: ['idea-loop:grill'] }, { skills: ['idea-loop:retro'] }]);
+  // the base is before the cases: both are the PR's own
+  const both = run(env, ['--changed', 'base']);
+  assert.equal(both.status, 0, both.stdout + both.stderr);
+  assert.match(both.stdout, /只跑新增或改动的用例 grill-a-plan、retro-end/);
+  assert.equal(sessionCount(env), 2);
+  // only grill's case.json edited since: only it
+  const edited = setup({ cases: { 'grill-a-plan': {}, 'retro-end': { prompt: '这场会话收尾了，提炼一下规则候选', expect_skills: ['idea-loop:retro'], forbid_skills: undefined } } });
+  writeFileSync(caseJson(edited, 'grill-a-plan'), JSON.stringify({ ...goodCase(), commit: edited.commit, known_fail: 9 }, null, 2));
+  const one = run(edited, ['--changed', 'with-cases']);
+  assert.equal(one.status, 0, one.stdout + one.stderr);
+  assert.match(one.stdout, /1 个用例（grill-a-plan）/);
+  assert.equal(sessionCount(edited), 1);
+});
+
+test('e2e: --changed with a touched skill and a new case runs both, once each; a case deleted outright selects nothing', () => {
+  const env = setup({ cases: { 'grill-a-plan': {}, 'retro-end': { prompt: '这场会话收尾了，提炼一下规则候选', expect_skills: ['idea-loop:retro'], forbid_skills: undefined } } });
+  writeFileSync(join(env.repo, 'idea-loop', 'skills', 'productivity', 'grill', 'references', 'x.md'), 'changed\n');
+  mkdirSync(dirname(caseJson(env, 'to-spec-case')), { recursive: true });
+  writeFileSync(caseJson(env, 'to-spec-case'), JSON.stringify({ ...goodCase(), commit: env.commit, expect_skills: ['idea-loop:to-spec'], forbid_skills: ['idea-loop:grill'], prompt: '讨论清楚了，把它写成一份 spec' }, null, 2));
+  setPlan(env, [{ skills: ['idea-loop:grill'] }, { skills: ['idea-loop:to-spec'] }]);
+  const r = run(env, ['--changed', 'with-cases']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /只跑期望含 idea-loop:grill 的用例，加上新增或改动的用例 to-spec-case/);
+  assert.match(r.stdout, /2 个用例（grill-a-plan、to-spec-case）/);
+  assert.equal(sessionCount(env), 2);
+
+  const gone = setup({ cases: { 'grill-a-plan': {}, 'retro-end': { prompt: '这场会话收尾了，提炼一下规则候选', expect_skills: ['idea-loop:retro'], forbid_skills: undefined } } });
+  sh(gone.repo, 'rm', ['-r', '-q', join('idea-loop', 'evals', 'route', 'cases', 'retro-end')]);
+  const d = run(gone, ['--changed', 'with-cases']);
+  assert.equal(d.status, 0, d.stdout + d.stderr);
+  assert.match(d.stdout, /没有要跑的路由用例/);
+  assert.equal(sessionCount(gone), 0);
+});
+
+test('e2e: --changed exits 1 when a case loads the skill it must not, and 0 when every session loaded the right ones', () => {
+  const env = setup({ cases: { 'grill-a-plan': {} }, plan: [{ skills: ['idea-loop:to-spec'] }] });
+  const red = run(env, ['--changed', 'base']);
+  assert.equal(red.status, 1, red.stdout + red.stderr);
+  assert.match(red.stdout, /缺了：idea-loop:grill/);
+  assert.match(red.stdout, /多了：idea-loop:to-spec/);
+  const green = setup({ cases: { 'grill-a-plan': {} }, plan: [{ skills: ['idea-loop:grill'] }] });
+  const ok = run(green, ['--changed', 'base']);
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+  assert.match(ok.stdout, /1\/1 个用例过/);
+  const none = run(setup({ cases: { 'grill-a-plan': {} } }), ['--changed', 'with-cases']);
+  assert.equal(none.status, 0, none.stdout + none.stderr);
+  assert.match(none.stdout, /没有要跑的路由用例/, 'nothing selected: exit 0 without a session');
 });
 
 test('e2e: the budget set to the cost of one case, three cases: the first is run, the other two are listed as not run, exit 1', () => {

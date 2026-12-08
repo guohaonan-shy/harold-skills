@@ -1,0 +1,12 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "我们讨论完了，结论是：每个 PR 自动开一个预览环境，只在改了站点代码时开，PR 关掉就销毁，费用上限每月 50 美元。把这场讨论写成一份 spec",
+  "expect_skills": [
+    "idea-loop:to-spec"
+  ],
+  "forbid_skills": [
+    "idea-loop:grill",
+    "idea-loop:to-ticket"
+  ],
+  "synthetic_basis": "to-spec 的 description：「把当前上下文（一场讨论……）写成一份 spec。讨论收尾要落成 spec 时用」；forbid 的 grill 是还在拷问的阶段，to-ticket 是 spec 之后的一步（第一次整套真跑里「刚才这场讨论」在新会话里不存在，模型去翻别的会话记录，所以改成把结论写在这句话里）"
+}

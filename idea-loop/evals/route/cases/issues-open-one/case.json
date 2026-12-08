@@ -1,0 +1,8 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "发现登录页点「忘记密码」没反应，这次先不修，把它开成一个 issue",
+  "expect_skills": [
+    "idea-loop:issues"
+  ],
+  "synthetic_basis": "issues 的 description：「翻 issue 的状态、开 issue、标挡路、让 issue 先放着时用」；本机会话里有真实原话「开 issue」，但它靠前文才有意义，单独一句话的新会话里模型只能先追问，不能当路由用例，所以改写成自带上下文的一句"
+}

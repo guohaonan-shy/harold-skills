@@ -57,7 +57,9 @@
  *                                                                limited to the plugin's `skills/`: a skill added or deleted, or any
  *                                                                SKILL.md whose frontmatter `description` changed: the whole suite;
  *                                                                otherwise only the cases whose `expect_skills` has a skill whose body or
- *                                                                files (references/) changed; neither: "没有要跑的路由用例", exit 0, no session
+ *                                                                files (references/) changed; plus the cases the diff added or changed
+ *                                                                (files under `cases/<name>/`), only those, not the suite; none of
+ *                                                                these: "没有要跑的路由用例", exit 0, no session
  *
  * Options: `--worktree <dir>` (= `--repo <dir> --after-plugin <dir>/idea-loop --cases-root <dir>/idea-loop/evals/route`, each can be given on
  * its own; without any, this runner's own plugin), `--home-repo <dir>` (where the home repository is; default the home dir, needed only
@@ -82,7 +84,7 @@
 
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, readSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { revealingWordsIn } from '../retro/cases.mjs';
@@ -235,6 +237,36 @@ export function failureLines(c, j) {
   return lines;
 }
 
+// ---------- which skills have a case ----------
+
+/**
+ * The skills of a plugin that the model may load on its own, as `<plugin>:<name>`: every `skills/<category>/<skill>/SKILL.md` whose frontmatter
+ * does not say `disable-model-invocation: true` (a skill only a person can call is not routed, so a sentence cannot load it). Sorted.
+ */
+export function modelInvocableSkills(pluginRoot = PLUGIN_ROOT) {
+  const plugin = pluginNameOf(pluginRoot);
+  const skillsDir = join(pluginRoot, 'skills');
+  if (!existsSync(skillsDir)) return [];
+  const out = [];
+  for (const cat of readdirSync(skillsDir, { withFileTypes: true }).filter((e) => e.isDirectory())) {
+    for (const sk of readdirSync(join(skillsDir, cat.name), { withFileTypes: true }).filter((e) => e.isDirectory())) {
+      const file = join(skillsDir, cat.name, sk.name, 'SKILL.md');
+      if (!existsSync(file)) continue;
+      const text = readFileSync(file, 'utf8');
+      const front = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? '';
+      if (/^disable-model-invocation:\s*true\s*$/m.test(front)) continue;
+      out.push(`${plugin}:${nameOf(text) ?? sk.name}`);
+    }
+  }
+  return out.sort();
+}
+
+/** The skills no case expects: `skills` against the `expect_skills` of the cases (`{expect_skills}` each; a case that could not be read has none). */
+export const uncoveredSkills = (skills, cases) => {
+  const covered = new Set(cases.flatMap((c) => c?.expect_skills ?? []));
+  return skills.filter((s) => !covered.has(s));
+};
+
 // ---------- which cases a diff selects ----------
 
 /** The text of the frontmatter's `description` (the key through the line before the next top-level key; folded or literal blocks included), whitespace squeezed; '' when there is none. */
@@ -300,11 +332,37 @@ export function changeOfSkills({ changes, read, plugin }) {
   return out;
 }
 
-/** The cases a change selects: all of them, or those whose `expect_skills` has a touched skill. */
-export function selectByChange(cases, change) {
+/**
+ * The cases a change selects: all of them, or those whose `expect_skills` has a touched skill, plus the cases the diff itself added or
+ * changed (`changedCases`, names): a case nobody has run yet would otherwise wait for some skill to be edited.
+ */
+export function selectByChange(cases, change, changedCases = []) {
   if (change.all) return { cases, why: `跑整套：${change.reason}` };
-  const picked = cases.filter((c) => c.expect_skills.some((s) => change.touched.has(s)));
-  return { cases: picked, why: picked.length ? `只跑期望含 ${[...change.touched].join('、')} 的用例` : null };
+  const own = new Set(changedCases);
+  const bySkill = cases.filter((c) => c.expect_skills.some((s) => change.touched.has(s)));
+  const byCase = cases.filter((c) => own.has(c.name));
+  const picked = cases.filter((c) => bySkill.includes(c) || byCase.includes(c));
+  const why = [
+    bySkill.length ? `期望含 ${[...change.touched].join('、')} 的用例` : null,
+    byCase.length ? `新增或改动的用例 ${byCase.map((c) => c.name).join('、')}` : null,
+  ].filter(Boolean);
+  return { cases: picked, why: picked.length ? `只跑${why.join('，加上')}` : null };
+}
+
+/**
+ * The names of the cases a diff added or changed: the files under `<casesRel>/cases/<name>/` that differ between `git merge-base <base> HEAD`
+ * and the working tree (untracked ones count), as the case's directory name. A case deleted outright is in the list too; the caller keeps
+ * only the names that still exist. `casesRel` is relative to the repository root; `[]` when the cases are outside the repository.
+ */
+export function changedCaseNames(repo, casesRel, base) {
+  if (!casesRel || casesRel.startsWith('..')) return [];
+  const dir = `${casesRel}/cases/`;
+  const mb = git(repo, 'merge-base', base, 'HEAD').toString('utf8').trim();
+  const paths = new Set();
+  const tokens = git(repo, 'diff', '--name-status', '--no-renames', '-z', mb, '--', dir).toString('utf8').split('\0').filter(Boolean);
+  for (let i = 0; i + 1 < tokens.length; i += 2) paths.add(tokens[i + 1]);
+  for (const p of git(repo, 'ls-files', '--others', '--exclude-standard', '-z', '--', dir).toString('utf8').split('\0').filter(Boolean)) paths.add(p);
+  return [...new Set([...paths].map((p) => p.slice(dir.length).split('/')[0]).filter(Boolean))].sort();
 }
 
 /** The plugin's changed files under `skills/` since `git merge-base <base> HEAD`, working tree included (untracked files count as added). Throws when `<base>` is not a commit. */
@@ -583,16 +641,18 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
   } else {
     const pluginRel = pluginRelDirOf(t.afterPlugin);
     let change;
+    let changedCases;
     try {
       const { changes, read } = diffOfSkills(t.repo, pluginRel, opts.changed);
       change = changeOfSkills({ changes, read, plugin: pluginNameOf(t.afterPlugin) });
+      changedCases = changedCaseNames(t.repo, relative(realpathSync(t.repo), realpathSync(t.casesRoot)), opts.changed);
     } catch (e) {
       console.error(`读不了 ${opts.changed} 到现在的改动：${e.message.trim().split('\n')[0]}`);
       return 2;
     }
-    const picked = selectByChange(all, change);
+    const picked = selectByChange(all, change, changedCases);
     if (!picked.cases.length) {
-      console.log('没有要跑的路由用例：这次改动没碰 skill，或碰到的 skill 没有用例期望它。');
+      console.log('没有要跑的路由用例：这次改动没碰 skill，碰到的 skill 没有用例期望它，也没有新增或改动的用例。');
       return 0;
     }
     console.log(picked.why);

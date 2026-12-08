@@ -1,0 +1,12 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "接手 issue #123，开一个 issue 会话，把它从评估一路做到合并",
+  "expect_skills": [
+    "idea-loop:issue-session"
+  ],
+  "forbid_skills": [
+    "idea-loop:issue-dispatch",
+    "idea-loop:issue-triage"
+  ],
+  "synthetic_basis": "issue-session 的 description：「人要接手某个 issue 时用」；forbid 的 issue-dispatch、issue-triage 同属 issue 流程，容易混"
+}

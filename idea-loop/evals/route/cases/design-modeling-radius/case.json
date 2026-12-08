@@ -1,0 +1,11 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "我想往项目的 DESIGN.md 里加一条按钮圆角的规定，先帮我判断这一条该不该进 DESIGN.md",
+  "expect_skills": [
+    "idea-loop:design-modeling"
+  ],
+  "forbid_skills": [
+    "idea-loop:design-archive"
+  ],
+  "synthetic_basis": "design-modeling 的 description 里的触发词「判断一条内容该不该进 DESIGN.md」；forbid 的 design-archive 管设计档案，也在 docs/design/ 下，容易混"
+}

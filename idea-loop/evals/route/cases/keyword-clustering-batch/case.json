@@ -1,0 +1,11 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "我手上有 200 个关键词，按搜索意图分组，映射到页面上，看有没有几个页面在抢同一个词",
+  "expect_skills": [
+    "idea-loop:keyword-clustering"
+  ],
+  "forbid_skills": [
+    "idea-loop:keyword-research"
+  ],
+  "synthetic_basis": "keyword-clustering 的 description：「按搜索意图把词分组，映射到已有或要新建的页面，查出蚕食」；forbid 的 keyword-research 是找新词"
+}

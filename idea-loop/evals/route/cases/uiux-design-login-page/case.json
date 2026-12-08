@@ -1,0 +1,8 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "这份 spec 要改登录页的版面，帮我把它的 UI 设计从意图一路做到我签字冻结",
+  "expect_skills": [
+    "idea-loop:uiux-design"
+  ],
+  "synthetic_basis": "uiux-design 的 description：「设计一份碰 UI 的 spec，从意图一路做到人签字冻结」"
+}

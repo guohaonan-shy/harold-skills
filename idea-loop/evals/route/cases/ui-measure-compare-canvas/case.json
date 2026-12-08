@@ -1,0 +1,8 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "UI 已经实现了，把它和冻结的设计画布逐格测量比对，看像不像",
+  "expect_skills": [
+    "idea-loop:ui-measure"
+  ],
+  "synthetic_basis": "ui-measure 的 description：「把 UI 实现和冻结的设计画布逐格测量比对，让「像不像」变成一个会红的测试」"
+}

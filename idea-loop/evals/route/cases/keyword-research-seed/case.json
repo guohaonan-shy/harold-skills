@@ -1,0 +1,11 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "我想做一个菜谱站，从「晚餐菜谱」这个种子话题出发，找出有机会的词，评估指标和 SERP，排个优先级",
+  "expect_skills": [
+    "idea-loop:keyword-research"
+  ],
+  "forbid_skills": [
+    "idea-loop:keyword-clustering"
+  ],
+  "synthetic_basis": "keyword-research 的 description：「从种子话题发现机会词，评估指标和 SERP，排出优先级」；forbid 的 keyword-clustering 是把已有的词分组"
+}

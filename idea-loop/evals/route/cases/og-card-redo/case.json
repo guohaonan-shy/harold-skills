@@ -1,0 +1,11 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "这篇文章的标题换了，OG 分享卡要重做",
+  "expect_skills": [
+    "idea-loop:og"
+  ],
+  "forbid_skills": [
+    "idea-loop:cover"
+  ],
+  "synthetic_basis": "og 的 description：「做 OG、分享卡、重做 OG」；forbid 的 cover 是列表封面"
+}

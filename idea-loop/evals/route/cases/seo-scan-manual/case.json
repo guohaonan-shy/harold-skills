@@ -1,0 +1,11 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "手动把站点的 SEO 扫描跑一遍",
+  "expect_skills": [
+    "idea-loop:seo-scan"
+  ],
+  "forbid_skills": [
+    "idea-loop:seo-audit"
+  ],
+  "synthetic_basis": "seo-scan 的 description：「跑一次 SEO 扫描……人要手动扫一次站点……时用」；forbid 的 seo-audit 是单次的体检"
+}

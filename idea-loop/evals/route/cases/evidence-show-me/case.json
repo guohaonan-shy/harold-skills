@@ -1,0 +1,9 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "讲清楚 dyna 的 issues 命令是怎么翻 issue 状态的，用调用树或时序图这类视图摆给我看，别光讲文字",
+  "expect_skills": [
+    "idea-loop:evidence"
+  ],
+  "synthetic_basis": "evidence 的 description：「帮人看懂你在说的事……有哪些视图可挑（伪代码、调用树……时序图……）」（第一次整套真跑里「你刚才说的结论」在新会话里不存在，所以改成自带要讲的事）",
+  "known_fail": 625
+}

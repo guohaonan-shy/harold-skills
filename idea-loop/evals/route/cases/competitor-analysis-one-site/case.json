@@ -1,0 +1,11 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "分析一下 recipebox.example 这个竞品：它的自然流量、排名词、内容主题和外链，看我们在哪里有缺口",
+  "expect_skills": [
+    "idea-loop:competitor-analysis"
+  ],
+  "forbid_skills": [
+    "idea-loop:seo-audit"
+  ],
+  "synthetic_basis": "competitor-analysis 的 description：「一个竞品的自然流量、排名词、内容主题、外链和缺口」；forbid 的 seo-audit 是体检自己的站点"
+}
