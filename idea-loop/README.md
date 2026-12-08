@@ -443,9 +443,10 @@ It prints how many cases it will run and what that is expected to cost (about $0
 listed as not run and count as not passed. The result goes to `<repo>/.tmp/route/<fingerprint>.json` with each case's trace and the
 plugin list of the session's `init` event (which skills are available depends on the machine). The fingerprint is a hash of the content of
 every file of the plugin directory (the whole `idea-loop/`, cases included, as the working tree has them: uncommitted changes count, git-ignored
-files do not), the selected cases and the model; so a run whose three are what they were last time, with the selected cases all passing (a
-`known_fail` one does not count against), starts no session and prints that result and the model it actually ran on, whatever the head: a commit
-that only changes `dyna/`, a test outside the plugin or another plugin hits it, any file changed under `idea-loop/` or another model does not.
+files and files named `*.test.mjs` do not: a session can neither read nor run a test file), the selected cases and the model; so a run whose three
+are what they were last time, with the selected cases all passing (a `known_fail` one does not count against), starts no session and prints that
+result and the model it actually ran on, whatever the head: a commit that only changes `dyna/`, a test (in the plugin or outside it) or another
+plugin hits it, any other file changed under `idea-loop/` or another model does not.
 Without `--model` the model is the one Claude Code would pick: `ANTHROPIC_MODEL`, else the `model` of the organisation's, the project's
 (as of the case's commit) or the user's `settings.json`, in that order, plus the variables that say which id an alias stands for; so switching
 the default model from opus to sonnet runs again. The same alias moving to a new generation is not seen: pass `--model` with the id. Only a

@@ -73,10 +73,11 @@
  * the efficiency numbers are not compared, a session cut at 6 turns says nothing about efficiency, only the cost is watched, by the budget) and
  * the plugin list. The fingerprint is a hash of exactly three things: the content of every file of the plugin directory (the whole `idea-loop/`,
  * the cases and this runner included; the working tree's files, so uncommitted changes count and a commit that changes nothing in it does not;
- * what git ignores does not), the selected cases (their case.json), and the model (below). When every selected case has a passing (or known-failing)
+ * what git ignores does not; a file whose name ends in `.test.mjs` does not either: a session can neither read nor run it, so it cannot change
+ * the route), the selected cases (their case.json), and the model (below). When every selected case has a passing (or known-failing)
  * result under the fingerprint of now, nothing is run: the last result is printed and the exit is 0. So a commit that only touches `dyna/`, a
- * test outside the plugin or another plugin starts nothing, and `REVIEW.md`'s "run every verification command each round" costs once per
- * change of the plugin. Only a file named by a 64-hex fingerprint is a result; any other file in `.tmp/route/` is neither read nor touched.
+ * test (inside the plugin or outside it) or another plugin starts nothing, and `REVIEW.md`'s "run every verification command each round" costs
+ * once per change of what a session can see. Only a file named by a 64-hex fingerprint is a result; any other file in `.tmp/route/` is neither read nor touched.
  * With a hit it also prints the model the last sessions actually ran on (the `model` of each case's trace).
  *
  * The model of the fingerprint is the one the session will use, found the way Claude Code finds it: `--model` here; else `ANTHROPIC_MODEL` in the
@@ -548,15 +549,18 @@ const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 /** `v` as JSON with every object's keys in order, so the same case hashes the same whatever order its fields were written in. */
 const canonical = (v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x));
 
+/** A test file of the plugin (`scripts/x.test.mjs`): a session neither reads nor runs it, so it is not part of what a run is a function of. */
+export const isTestFile = (rel) => rel.endsWith('.test.mjs');
+
 /**
  * What a run is a function of: the files of the plugin directory as they are in the working tree (tracked files, and untracked ones git does not
- * ignore; a tracked file that is deleted is not there), the selected cases, and the model. A sha-256 hex, 64 characters. Throws when the plugin
- * directory is not in a git repository (the caller then does not cache).
+ * ignore; a tracked file that is deleted is not there; test files, see `isTestFile`, are left out), the selected cases, and the model. A sha-256
+ * hex, 64 characters. Throws when the plugin directory is not in a git repository (the caller then does not cache).
  */
 export function contentFingerprint({ pluginDir, cases, model }) {
   const listed = git(pluginDir, 'ls-files', '-z', '--cached', '--others', '--exclude-standard').toString('utf8').split('\0').filter(Boolean);
   const h = createHash('sha256');
-  for (const rel of [...new Set(listed)].sort()) {
+  for (const rel of [...new Set(listed)].filter((f) => !isTestFile(f)).sort()) {
     const file = join(pluginDir, rel);
     let st;
     try {

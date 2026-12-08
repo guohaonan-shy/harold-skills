@@ -575,6 +575,35 @@ test('e2e: any file under the plugin dir changed, another model, or a changed ca
   assert.equal(sessionCount(env), 4);
 });
 
+test('e2e: a test file under the plugin dir (a name ending in .test.mjs) is not content: adding, editing or deleting one starts no session; any other file there still does', () => {
+  const env = setup();
+  assert.equal(run(env, ['--all']).status, 0);
+  assert.equal(sessionCount(env), 1);
+  const test1 = pluginFile(env, 'scripts', 'some-doc.test.mjs');
+  // added (uncommitted), then committed, edited, deleted: the same entry every time
+  mkdirSync(dirname(test1), { recursive: true });
+  writeFileSync(test1, "// a comment\n");
+  const added = run(env, ['--all']);
+  assert.match(added.stdout, /不再起会话，上次的结果/);
+  g(env.repo, 'add', '-A');
+  g(env.repo, 'commit', '-q', '-m', 'add a test');
+  writeFileSync(test1, "// a comment, reworded\n");
+  assert.match(run(env, ['--all']).stdout, /不再起会话，上次的结果/);
+  g(env.repo, 'add', '-A');
+  g(env.repo, 'commit', '-q', '-m', 'edit a test');
+  rmSync(test1);
+  assert.match(run(env, ['--all']).stdout, /不再起会话，上次的结果/);
+  assert.equal(sessionCount(env), 1, 'a session can neither read nor run a test file, so it cannot change the route');
+  assert.equal(cacheFiles(env).length, 1, 'one entry');
+  // a file that merely has "test" in its name is content; so is a script that is not a test file
+  writeFileSync(pluginFile(env, 'scripts', 'helper.mjs'), 'export {};\n');
+  assert.equal(run(env, ['--all']).status, 0);
+  assert.equal(sessionCount(env), 2, 'a non-test file under the plugin dir runs again');
+  writeFileSync(pluginFile(env, 'scripts', 'test-helper.mjs'), 'export {};\n');
+  assert.equal(run(env, ['--all']).status, 0);
+  assert.equal(sessionCount(env), 3, 'only the .test.mjs ending is left out');
+});
+
 test('e2e: the selected cases are part of the fingerprint: running two of them is not a hit for one of them, and the other way round', () => {
   const env = setup({ cases: { 'case-a': {}, 'case-b': {} } });
   assert.equal(run(env, ['--all']).status, 0);
