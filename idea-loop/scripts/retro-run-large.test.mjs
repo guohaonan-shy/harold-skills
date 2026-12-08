@@ -321,7 +321,7 @@ test('a stand-in claude without RETRO_CODEX_BIN never reaches a Codex: the stand
   assert.match(readFileSync(reviewLoopPath(env.wt, 12), 'utf8'), /评委：Claude/);
 });
 
-// Spec skill-eval-health-loop, ticket 02 (#611): the entry carries the same efficiency line as the terminal.
+// The entry carries the same efficiency line as the terminal.
 
 test('--run-large: the entry has the efficiency line: pre-change no -> only the post-change numbers and the note that the pre-change run failed', () => {
   const env = setup({ before: 'reply: plain\nturns: 6\ncost: 0.50', after: 'reply: FIXED\nturns: 4\ncost: 0.30\nduration: 61000\noutput: 700' });

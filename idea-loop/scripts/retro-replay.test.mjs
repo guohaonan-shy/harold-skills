@@ -1007,7 +1007,7 @@ test('e2e: --settle keeps "not-exercised" even when the human overrules the judg
 });
 
 // ---------------------------------------------------------------------------------------------
-// Spec skill-eval-health-loop, ticket 02 (#611): each side's health in the result, and the efficiency line
+// Each side's health in the result, and the efficiency line
 // ---------------------------------------------------------------------------------------------
 
 const SLOW = 'turns: 6\noutput: 900\ncost: 0.50\nduration: 90000\ntoolerror'; // 6 replies, 900 output tokens, $0.50, 90 s, one tool error
@@ -1497,7 +1497,7 @@ test('pluginRelDirOf: the plugin\'s dir in its git repository (empty at the repo
 
 test('exercisedBy: a Bash command naming a changed file by its path relative to the project counts when that project dir is given; not as the tail of a longer path or a different file', () => {
   const change = { files: ['skills/a/SKILL.md'], skills: ['p:a'], agents: [] };
-  const used = (command, relDirs = ['tools/p']) => exercised([tool('Bash', { command })], change, {}, { roots: [], relDirs }).status;
+  const used = (command, relDirs = ['tools/p']) => exercised([tool('Bash', { command })], change, {}, { relDirs }).status;
   assert.equal(used('cat tools/p/skills/a/SKILL.md'), 'hit');
   assert.equal(used('cat ./tools/p/skills/a/SKILL.md'), 'hit');
   assert.equal(used('head -5 "tools/p/skills/a/SKILL.md" && ls'), 'hit');

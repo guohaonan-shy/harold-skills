@@ -187,7 +187,7 @@ test('the check line says which file, skill or agent was hit, or that it does no
   assert.doesNotMatch(text, /改动核对/, 'a result with no check recorded says nothing about one');
 });
 
-// Spec skill-eval-health-loop, ticket 02 (#611): the efficiency line under a case. Only a run that answered "yes" is compared.
+// The efficiency line under a case. Only a run that answered "yes" is compared.
 
 /** The part of `dyna trace read --json` the line reads. */
 const health = (o = {}) => ({
