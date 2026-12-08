@@ -1,0 +1,492 @@
+/**
+ * The route runner (idea-loop/evals/route/route.mjs): given what a session loaded, is the route right? Which cases does a diff select?
+ *
+ * The runner starts `claude -p` sessions (this plugin only, a few turns each). They cost money, so what it decides is a pure function
+ * tested here, and the flow around them (the cases a diff picks, the rerun, the budget, the same head, the limits a session is given)
+ * is tested end to end against a fake `claude` that loads the skills a plan says and prints them as stream-json.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import { dynaBinary } from './dyna-test-bin.mjs';
+import {
+  MAX_TURNS, changeOfSkills, descriptionOf, failureLines, judgeRoute, loadedSkills, readRouteCases, routeProblems, selectByChange, unknownSkills, validateRouteCase,
+} from '../evals/route/route.mjs';
+
+const ROUTE = join(dirname(fileURLToPath(import.meta.url)), '..', 'evals', 'route', 'route.mjs');
+
+const goodCase = () => ({
+  commit: 'a1b2c3d',
+  prompt: '我有个想法，帮我拷问一下，把暗中的假设问出来',
+  expect_skills: ['idea-loop:grill'],
+  forbid_skills: ['idea-loop:to-spec'],
+  synthetic_basis: 'grill 的 description：人要拷问自己的想法',
+});
+
+// ---------------------------------------------------------------------------------------------
+// the case format
+// ---------------------------------------------------------------------------------------------
+
+test('a complete case has no problems; a case that names a project, a home commit, references and a smaller turn limit still has none', () => {
+  assert.deepEqual(validateRouteCase(goodCase()), []);
+  const c = { ...goodCase(), repo: 'tofelair', home_commit: 'abcdef1', expect_references: ['skills/productivity/grill/references/x.md'], known_fail: 12, max_turns: 3, synthetic_basis: undefined, source: '2026-12-01 的 grill 会话' };
+  delete c.synthetic_basis;
+  assert.deepEqual(validateRouteCase(c), []);
+});
+
+test('a prompt that starts with a slash command is a format error: a slash command is not routed', () => {
+  for (const prompt of ['/idea-loop:grill 我的想法', '  /grill x']) {
+    const p = validateRouteCase({ ...goodCase(), prompt });
+    assert.equal(p.length, 1, prompt);
+    assert.equal(p[0].field, 'prompt');
+    assert.match(p[0].message, /斜杠命令/);
+  }
+  assert.deepEqual(validateRouteCase({ ...goodCase(), prompt: '看一下 /tmp/x 这个路径' }), [], 'a slash later in the sentence is fine');
+});
+
+test('a prompt with a word that tells the session it is a test is a format error, as for a replay case', () => {
+  for (const word of ['回放', 'eval', 'judge', '评测']) {
+    const p = validateRouteCase({ ...goodCase(), prompt: `这是一次 ${word}：帮我拷问` });
+    assert.ok(p.some((x) => x.field === 'prompt' && x.message.includes(word)), word);
+  }
+});
+
+test('expect_skills is required, a skill cannot be expected and forbidden, and the source is exactly one of source / synthetic_basis', () => {
+  const { expect_skills, ...noExpect } = goodCase();
+  assert.ok(validateRouteCase(noExpect).some((p) => p.field === 'expect_skills'));
+  assert.ok(validateRouteCase({ ...goodCase(), expect_skills: [] }).some((p) => p.field === 'expect_skills'));
+  assert.ok(validateRouteCase({ ...goodCase(), forbid_skills: ['idea-loop:grill'] }).some((p) => p.field === 'forbid_skills' && /同时在 expect_skills/.test(p.message)));
+  assert.ok(validateRouteCase({ ...goodCase(), source: '某会话' }).some((p) => p.field === 'synthetic_basis' && /冲突/.test(p.message)));
+  const { synthetic_basis, ...neither } = goodCase();
+  assert.ok(validateRouteCase(neither).some((p) => p.field === 'source' && /二选一/.test(p.message)));
+});
+
+test('known_fail is an issue number, max_turns is 1 to 6, a bad commit and a misspelled field are named', () => {
+  assert.ok(validateRouteCase({ ...goodCase(), known_fail: 'x' }).some((p) => p.field === 'known_fail'));
+  assert.ok(validateRouteCase({ ...goodCase(), known_fail: 0 }).some((p) => p.field === 'known_fail'));
+  assert.ok(validateRouteCase({ ...goodCase(), max_turns: MAX_TURNS + 1 }).some((p) => p.field === 'max_turns'));
+  assert.ok(validateRouteCase({ ...goodCase(), commit: 'zzz' }).some((p) => p.field === 'commit'));
+  assert.ok(validateRouteCase({ ...goodCase(), expect_skill: ['x'] }).some((p) => p.field === 'expect_skill' && /没有 expect_skill 这个字段/.test(p.message)));
+  assert.ok(validateRouteCase({ ...goodCase(), expect_references: ['/abs/x.md'] }).some((p) => p.field === 'expect_references'));
+});
+
+// ---------------------------------------------------------------------------------------------
+// judging
+// ---------------------------------------------------------------------------------------------
+
+test('a route passes when every expected skill and reference is there and no forbidden skill is', () => {
+  const c = { ...goodCase(), expect_references: ['skills/productivity/grill/references/x.md'] };
+  const ok = judgeRoute(c, { loaded: ['idea-loop:grill'], pluginFiles: { 'skills/productivity/grill/references/x.md': 1 } });
+  assert.equal(ok.pass, true);
+  const noRef = judgeRoute(c, { loaded: ['idea-loop:grill'], pluginFiles: {} });
+  assert.equal(noRef.pass, false);
+  assert.deepEqual(noRef.missingReferences, ['skills/productivity/grill/references/x.md']);
+});
+
+test('a failure says what was missing, what was too much and everything that was loaded, next to the sentence', () => {
+  const j = judgeRoute(goodCase(), { loaded: ['idea-loop:to-spec', 'idea-loop:issues'] });
+  assert.equal(j.pass, false);
+  assert.deepEqual(j.missingSkills, ['idea-loop:grill']);
+  assert.deepEqual(j.extraSkills, ['idea-loop:to-spec']);
+  const text = failureLines(goodCase(), j).join('\n');
+  assert.ok(text.includes(goodCase().prompt));
+  assert.match(text, /缺了：idea-loop:grill/);
+  assert.match(text, /多了：idea-loop:to-spec/);
+  assert.match(text, /实际加载了：idea-loop:to-spec、idea-loop:issues/);
+  assert.match(failureLines(goodCase(), judgeRoute(goodCase(), { loaded: [] })).join('\n'), /没有加载任何 skill/);
+});
+
+test('a bare skill name the session used is read as the one listed skill that ends with it; an ambiguous one stays as it is', () => {
+  const available = ['idea-loop:grill', 'idea-loop:retro', 'other:retro'];
+  assert.deepEqual(loadedSkills(['grill', 'idea-loop:retro'], available), ['idea-loop:grill', 'idea-loop:retro']);
+  assert.deepEqual(loadedSkills(['retro'], available), ['retro']);
+});
+
+test('a name the case asks for that the skill list does not have is reported', () => {
+  const c = { ...goodCase(), expect_skills: ['idea-loop:grill', 'idea-loop:nope'], forbid_skills: ['idea-loop:to-spec', 'idea-loop:gone'] };
+  assert.deepEqual(unknownSkills(c, ['idea-loop:grill', 'idea-loop:to-spec']), ['idea-loop:nope', 'idea-loop:gone']);
+});
+
+// ---------------------------------------------------------------------------------------------
+// which cases a diff selects
+// ---------------------------------------------------------------------------------------------
+
+const skillMd = (name, description, body = 'body') => `---\nname: ${name}\ndescription: ${description}\n---\n\n${body}\n`;
+
+test('descriptionOf reads a one-line, a folded and a literal description, and squeezes the spaces', () => {
+  assert.equal(descriptionOf(skillMd('a', '拷问式访谈  做 x')), '拷问式访谈 做 x');
+  assert.equal(descriptionOf('---\nname: a\ndescription: >\n  第一行\n  第二行\nallowed-tools: Read\n---\nbody'), '> 第一行 第二行');
+  assert.equal(descriptionOf('no frontmatter'), '');
+});
+
+/** A `read(path, side)` over two small trees. */
+const trees = (base, work) => (path, side) => (side === 'base' ? base : work)[path] ?? null;
+
+test('a skill whose reference changed is touched; the suite is not run whole', () => {
+  const t = { 'skills/p/grill/SKILL.md': skillMd('grill', 'd'), 'skills/p/grill/references/x.md': 'a' };
+  const out = changeOfSkills({ changes: [{ status: 'M', path: 'skills/p/grill/references/x.md' }], read: trees(t, { ...t, 'skills/p/grill/references/x.md': 'b' }), plugin: 'idea-loop' });
+  assert.equal(out.all, false);
+  assert.deepEqual([...out.touched], ['idea-loop:grill']);
+});
+
+test('a body-only change to a SKILL.md touches that skill; a description change runs the whole suite', () => {
+  const base = { 'skills/p/grill/SKILL.md': skillMd('grill', 'd', 'old') };
+  const body = changeOfSkills({ changes: [{ status: 'M', path: 'skills/p/grill/SKILL.md' }], read: trees(base, { 'skills/p/grill/SKILL.md': skillMd('grill', 'd', 'new') }), plugin: 'idea-loop' });
+  assert.equal(body.all, false);
+  assert.deepEqual([...body.touched], ['idea-loop:grill']);
+  const desc = changeOfSkills({ changes: [{ status: 'M', path: 'skills/p/grill/SKILL.md' }], read: trees(base, { 'skills/p/grill/SKILL.md': skillMd('grill', 'd2', 'old') }), plugin: 'idea-loop' });
+  assert.equal(desc.all, true);
+  assert.match(desc.reason, /idea-loop:grill 的 description 变了/);
+});
+
+test('a skill added or deleted runs the whole suite; a file outside any skill touches nothing', () => {
+  const added = changeOfSkills({ changes: [{ status: 'A', path: 'skills/p/new/SKILL.md' }], read: trees({}, { 'skills/p/new/SKILL.md': skillMd('new', 'd') }), plugin: 'idea-loop' });
+  assert.equal(added.all, true);
+  const deleted = changeOfSkills({ changes: [{ status: 'D', path: 'skills/p/old/SKILL.md' }], read: trees({ 'skills/p/old/SKILL.md': skillMd('old', 'd') }, {}), plugin: 'idea-loop' });
+  assert.equal(deleted.all, true);
+  const other = changeOfSkills({ changes: [{ status: 'M', path: 'skills/README.md' }, { status: 'M', path: 'agents/x.md' }], read: trees({}, {}), plugin: 'idea-loop' });
+  assert.equal(other.all, false);
+  assert.equal(other.touched.size, 0);
+});
+
+test('selectByChange: the whole suite, or the cases that expect a touched skill, or nothing', () => {
+  const cases = [{ name: 'a', expect_skills: ['idea-loop:grill'] }, { name: 'b', expect_skills: ['idea-loop:retro', 'idea-loop:grill'] }, { name: 'c', expect_skills: ['idea-loop:retro'] }];
+  assert.deepEqual(selectByChange(cases, { all: true, reason: 'x', touched: new Set() }).cases.map((c) => c.name), ['a', 'b', 'c']);
+  assert.deepEqual(selectByChange(cases, { all: false, touched: new Set(['idea-loop:grill']) }).cases.map((c) => c.name), ['a', 'b']);
+  assert.deepEqual(selectByChange(cases, { all: false, touched: new Set() }).cases, []);
+});
+
+// ---------------------------------------------------------------------------------------------
+// End to end with a fake `claude`.
+//
+// The fake plays one plan per session, in the order the sessions start (the last plan goes on repeating): FAKE_PLAN is a JSON file of
+//   { skills: [..], reads: [plugin-relative paths], agent: bool (start an Agent, then hang), noInit: bool, cost: number }
+// It prints the session's `init` event (the skill list is FAKE_SKILLS) and the tool calls of the plan as stream-json, and a result event.
+// ---------------------------------------------------------------------------------------------
+
+const FAKE = `#!/usr/bin/env node
+const fs = require('node:fs');
+const path = require('node:path');
+const args = process.argv.slice(2);
+const prompt = args[args.indexOf('-p') + 1];
+const pd = args.includes('--plugin-dir') ? args[args.indexOf('--plugin-dir') + 1] : null;
+const log = process.env.FAKE_LOG;
+const n = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\\n').filter(Boolean).length : 0;
+fs.appendFileSync(log, 'session\\n');
+fs.appendFileSync(log + '.json', JSON.stringify({ args, prompt, cwd: process.cwd(), files: fs.readdirSync(process.cwd()), pluginDir: pd, gh: process.env.GH_TOKEN ?? null }) + '\\n');
+const plans = JSON.parse(fs.readFileSync(process.env.FAKE_PLAN, 'utf8'));
+const plan = plans[Math.min(n, plans.length - 1)];
+const emit = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
+if (plan.noInit) process.exit(1);
+const skills = JSON.parse(process.env.FAKE_SKILLS);
+emit({ type: 'system', subtype: 'init', session_id: 's' + n, cwd: process.cwd(), skills, plugins: [{ name: 'idea-loop', path: pd, source: 'idea-loop@inline', version: '0.0.0-test' }], model: 'fake' });
+const call = (name, input) => emit({ type: 'assistant', parent_tool_use_id: null, message: { id: 'm' + Math.random(), content: [{ type: 'tool_use', id: 'u' + Math.random(), name, input }] } });
+for (const s of plan.skills ?? []) call('Skill', { skill: s });
+for (const r of plan.reads ?? []) call('Read', { file_path: path.join(pd, r) });
+if (plan.agent) {
+  call('Agent', { subagent_type: 'idea-loop:designer', prompt: 'x' });
+  setInterval(() => {}, 1000);
+} else {
+  emit({ type: 'result', subtype: 'success', result: 'done', total_cost_usd: plan.cost ?? 0.25, num_turns: 1, duration_ms: 5, modelUsage: { fake: {} } });
+}
+`;
+
+const SKILL_LIST = ['idea-loop:grill', 'idea-loop:to-spec', 'idea-loop:retro'];
+
+const sh = (cwd, cmd, args) => spawnSync(cmd, args, { cwd, encoding: 'utf8' });
+const g = (cwd, ...a) => sh(cwd, 'git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...a]);
+
+/**
+ * A repository with the plugin `idea-loop` (skills grill, to-spec, retro) at commit `base`, then the cases at HEAD. `cases` maps a case name to
+ * what to override in `goodCase()` (a `repo` of another project needs `home`: the projects listed in home's AGENTS.md as `{name: path}`).
+ */
+function setup({ cases = { 'grill-a-plan': {} }, plan = [{ skills: ['idea-loop:grill'] }], home = {} } = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'route-e2e-'));
+  const repo = join(root, 'repo');
+  const put = (rel, text) => {
+    mkdirSync(dirname(join(repo, rel)), { recursive: true });
+    writeFileSync(join(repo, rel), text);
+  };
+  mkdirSync(repo);
+  put('README.md', 'a project\n');
+  put('idea-loop/.claude-plugin/plugin.json', JSON.stringify({ name: 'idea-loop', version: '0.0.0' }));
+  for (const s of ['grill', 'to-spec', 'retro']) put(`idea-loop/skills/productivity/${s}/SKILL.md`, skillMd(s, `${s} 的描述`));
+  put('idea-loop/skills/productivity/grill/references/x.md', 'x\n');
+  g(repo, 'init', '-q', '-b', 'main');
+  g(repo, 'add', '-A');
+  g(repo, 'commit', '-q', '-m', 'base');
+  g(repo, 'tag', 'base');
+  const commit = g(repo, 'rev-parse', 'HEAD').stdout.trim();
+  for (const [name, over] of Object.entries(cases)) put(`idea-loop/evals/route/cases/${name}/case.json`, JSON.stringify({ ...goodCase(), commit, ...over }, null, 2));
+  g(repo, 'add', '-A');
+  g(repo, 'commit', '-q', '-m', 'cases');
+  const homeDir = join(root, 'home');
+  mkdirSync(homeDir);
+  writeFileSync(join(homeDir, 'AGENTS.md'), `# home\n\n## 项目\n\n${Object.entries(home).map(([n, p]) => `${n}（项目）: ${p}. Clone from https://example.invalid/o/${n}.git if missing.`).join('\n')}\n`);
+  const bin = join(root, 'fake-claude');
+  writeFileSync(bin, FAKE);
+  chmodSync(bin, 0o755);
+  const planFile = join(root, 'plan.json');
+  writeFileSync(planFile, JSON.stringify(plan));
+  // a `dyna` that writes down what it was asked, then is the real one
+  const dyna = join(root, 'dyna-spy');
+  writeFileSync(dyna, `#!/bin/sh\necho "$@" >> "${join(root, 'dyna-args.log')}"\nexec "${dynaBinary()}" "$@"\n`);
+  chmodSync(dyna, 0o755);
+  const log = join(root, 'calls.log');
+  writeFileSync(log, '');
+  return { root, repo, commit, bin, plan: planFile, log, dyna, homeDir, tmp: mkdtempSync(join(tmpdir(), 'sbx-')), out: join(root, 'out') };
+}
+
+const sessions = (env) => (existsSync(`${env.log}.json`) ? readFileSync(`${env.log}.json`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
+const sessionCount = (env) => readFileSync(env.log, 'utf8').split('\n').filter(Boolean).length;
+const setPlan = (env, plan) => writeFileSync(env.plan, JSON.stringify(plan));
+
+function run(env, args, { skills = SKILL_LIST } = {}) {
+  return spawnSync(process.execPath, [ROUTE, '--worktree', env.repo, '--out', env.out, '--dyna', env.dyna, ...args], {
+    encoding: 'utf8',
+    env: {
+      ...process.env, RETRO_CLAUDE_BIN: env.bin, FAKE_LOG: env.log, FAKE_PLAN: env.plan, FAKE_SKILLS: JSON.stringify(skills), TMPDIR: env.tmp, IDEA_LOOP_HOME: env.homeDir,
+    },
+    timeout: 120_000,
+  });
+}
+
+const stored = (env) => JSON.parse(readFileSync(join(env.repo, '.tmp', 'route', `${g(env.repo, 'rev-parse', 'HEAD').stdout.trim()}.json`), 'utf8'));
+
+test('e2e: both runs load a skill that must not be loaded: exit 1, the output says the sentence, what is missing and what is too much; known_fail turns it into exit 0 that still lists it', () => {
+  const env = setup({ plan: [{ skills: ['idea-loop:to-spec'] }] });
+  const r = run(env, ['--case', 'grill-a-plan']);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.equal(sessionCount(env), 2, 'one rerun');
+  assert.ok(r.stdout.includes(goodCase().prompt), r.stdout);
+  assert.match(r.stdout, /缺了：idea-loop:grill/);
+  assert.match(r.stdout, /多了：idea-loop:to-spec/);
+  assert.match(r.stdout, /实际加载了：idea-loop:to-spec/);
+  assert.match(r.stdout, /两次都不过/);
+
+  const known = setup({ cases: { 'grill-a-plan': { known_fail: 77 } }, plan: [{ skills: ['idea-loop:to-spec'] }] });
+  const k = run(known, ['--case', 'grill-a-plan']);
+  assert.equal(k.status, 0, k.stdout + k.stderr);
+  assert.match(k.stdout, /已知不过 #77/);
+  assert.match(k.stdout, /缺了：idea-loop:grill/, 'still lists what is wrong');
+  assert.match(k.stdout, /多了：idea-loop:to-spec/);
+});
+
+test('e2e: the first run loads wrong and the second right: a pass that says it was rerun once', () => {
+  const env = setup({ plan: [{ skills: ['idea-loop:to-spec'] }, { skills: ['idea-loop:grill'] }] });
+  const r = run(env, ['--case', 'grill-a-plan']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(sessionCount(env), 2);
+  assert.match(r.stdout, /过（重跑过一次/);
+  assert.equal(stored(env).results['grill-a-plan'].rerun, true);
+});
+
+test('e2e: a pass on the first run is one session; the result keeps the trace and the plugin list of the init event', () => {
+  const env = setup();
+  const r = run(env, ['--case', 'grill-a-plan']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(sessionCount(env), 1);
+  const res = stored(env).results['grill-a-plan'];
+  assert.equal(res.outcome, 'pass');
+  assert.deepEqual(res.plugins, [{ name: 'idea-loop', source: 'idea-loop@inline', version: '0.0.0-test' }]);
+  assert.equal(res.attempts[0].trace.skills['idea-loop:grill'], 1, 'the trace of dyna trace read');
+  assert.ok(res.cost > 0);
+});
+
+test('e2e: an expected skill that the session list does not have is a format error of the case: exit 2, no second run', () => {
+  const env = setup({ cases: { 'grill-a-plan': { expect_skills: ['idea-loop:no-such-skill'] } }, plan: [{ skills: ['idea-loop:grill'] }] });
+  const r = run(env, ['--case', 'grill-a-plan']);
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stdout, /用例格式错：idea-loop:no-such-skill 不在会话的 skill 列表里/);
+  assert.equal(sessionCount(env), 1);
+});
+
+test('e2e: a reference that was not read fails; one that was read passes', () => {
+  const ref = 'skills/productivity/grill/references/x.md';
+  const env = setup({ cases: { 'grill-a-plan': { expect_references: [ref] } }, plan: [{ skills: ['idea-loop:grill'] }] });
+  const miss = run(env, ['--case', 'grill-a-plan']);
+  assert.equal(miss.status, 1, miss.stdout + miss.stderr);
+  assert.match(miss.stdout, new RegExp(`缺读：${ref}`));
+  setPlan(env, [{ skills: ['idea-loop:grill'], reads: [ref] }]);
+  g(env.repo, 'commit', '-q', '--allow-empty', '-m', 'next head');
+  const hit = run(env, ['--case', 'grill-a-plan']);
+  assert.equal(hit.status, 0, hit.stdout + hit.stderr);
+});
+
+test('e2e: the project of a case that the home list does not have, or whose clone is not there, is "环境缺": exit 2, no session', () => {
+  const env = setup({ cases: { 'grill-a-plan': { repo: 'other-project' } } });
+  const noList = run(env, ['--case', 'grill-a-plan']);
+  assert.equal(noList.status, 2, noList.stdout + noList.stderr);
+  assert.match(noList.stderr, /环境缺 .*other-project/);
+  const noClone = setup({ cases: { 'grill-a-plan': { repo: 'other-project' } }, home: { 'other-project': '/nonexistent/clone/dir' } });
+  const r = run(noClone, ['--case', 'grill-a-plan']);
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /环境缺 .*本机 clone \/nonexistent\/clone\/dir 不存在/);
+  assert.equal(sessionCount(env) + sessionCount(noClone), 0);
+});
+
+test('e2e: a case whose project is listed but whose clone lacks the commit is "环境缺" too; one that has it runs there', () => {
+  const other = mkdtempSync(join(tmpdir(), 'route-other-'));
+  writeFileSync(join(other, 'f.txt'), 'x');
+  g(other, 'init', '-q', '-b', 'main');
+  g(other, 'add', '-A');
+  g(other, 'commit', '-q', '-m', 'c');
+  const have = g(other, 'rev-parse', 'HEAD').stdout.trim();
+  const env = setup({ cases: { 'grill-a-plan': { repo: 'other-project' } }, home: { 'other-project': other } });
+  const missing = run(env, ['--case', 'grill-a-plan']);
+  assert.equal(missing.status, 2, missing.stdout + missing.stderr);
+  assert.match(missing.stderr, /里没有提交/);
+  const ok = setup({ cases: { 'grill-a-plan': { repo: 'other-project', commit: have } }, home: { 'other-project': other } });
+  const r = run(ok, ['--case', 'grill-a-plan']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const files = sessions(ok)[0].files;
+  assert.ok(files.includes('f.txt') && !files.includes('README.md'), `the session works in a copy of the listed clone: ${files}`);
+});
+
+test('e2e: --list reports a prompt that starts with a slash command and one with a word that gives the test away, exit 2, no session', () => {
+  const env = setup({ cases: { 'grill-a-plan': {}, 'slash-prompt': { prompt: '/idea-loop:grill 我的想法' }, 'says-replay': { prompt: '这是回放：帮我拷问' } } });
+  const r = run(env, ['--list']);
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stdout, /格式问题 slash-prompt: prompt: .*斜杠命令/);
+  assert.match(r.stdout, /格式问题 says-replay: prompt: .*「回放」/);
+  assert.doesNotMatch(r.stdout, /格式问题 grill-a-plan/);
+  assert.equal(sessionCount(env), 0);
+  const run2 = run(env, ['--all']);
+  assert.equal(run2.status, 2, 'a run with a malformed case does not start either');
+  assert.equal(sessionCount(env), 0);
+});
+
+test('e2e: --list of a good suite shows each case and exits 0; an empty forbid list is a format problem (the field is left out instead)', () => {
+  const env = setup({ cases: { 'grill-a-plan': {}, 'retro-end': { prompt: '这场会话收尾了，提炼一下规则候选', expect_skills: ['idea-loop:retro'], forbid_skills: undefined } } });
+  const good = run(env, ['--list']);
+  assert.equal(good.status, 0, good.stdout + good.stderr);
+  assert.match(good.stdout, /grill-a-plan[\s\S]*必须加载：idea-loop:grill {2}不该加载：idea-loop:to-spec/);
+  assert.match(good.stdout, /retro-end/);
+  const bad = setup({ cases: { 'retro-end': { expect_skills: ['idea-loop:retro'], forbid_skills: [] } } });
+  const r = run(bad, ['--list']);
+  assert.equal(r.status, 2);
+  assert.match(r.stdout, /格式问题 retro-end: forbid_skills/);
+});
+
+test('e2e: --changed: a reference of one skill runs only the cases that expect it; another skill\'s description change runs the whole suite; no skill touched runs nothing', () => {
+  const env = setup({ cases: { 'grill-a-plan': {}, 'retro-end': { prompt: '这场会话收尾了，提炼一下规则候选', expect_skills: ['idea-loop:retro'], forbid_skills: undefined } } });
+  const sk = (s, rel = 'SKILL.md') => join(env.repo, 'idea-loop', 'skills', 'productivity', s, rel);
+
+  // nothing touched
+  const none = run(env, ['--changed', 'base']);
+  assert.equal(none.status, 0, none.stdout + none.stderr);
+  assert.match(none.stdout, /没有要跑的路由用例/);
+  assert.equal(sessionCount(env), 0);
+
+  // only grill's reference
+  writeFileSync(sk('grill', 'references/x.md'), 'changed\n');
+  setPlan(env, [{ skills: ['idea-loop:grill'] }]);
+  const ref = run(env, ['--changed', 'base']);
+  assert.equal(ref.status, 0, ref.stdout + ref.stderr);
+  assert.match(ref.stdout, /只跑期望含 idea-loop:grill 的用例/);
+  assert.deepEqual(sessions(env).length, 1);
+  assert.match(ref.stdout, /grill-a-plan/);
+  assert.doesNotMatch(ref.stdout, /retro-end/);
+
+  // another skill's description: everything
+  writeFileSync(sk('to-spec'), skillMd('to-spec', '换了一个描述'));
+  setPlan(env, [{ skills: ['idea-loop:grill'] }, { skills: ['idea-loop:retro'] }]);
+  const desc = run(env, ['--changed', 'base']);
+  assert.match(desc.stdout, /跑整套：idea-loop:to-spec 的 description 变了/);
+  assert.match(desc.stdout, /2 个用例/);
+});
+
+test('e2e: --changed with a body-only change of a skill nobody expects runs nothing', () => {
+  const env = setup();
+  writeFileSync(join(env.repo, 'idea-loop', 'skills', 'productivity', 'to-spec', 'SKILL.md'), skillMd('to-spec', 'to-spec 的描述', '只改了正文'));
+  const r = run(env, ['--changed', 'base']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /没有要跑的路由用例/);
+  assert.equal(sessionCount(env), 0);
+});
+
+test('e2e: the budget set to the cost of one case, three cases: the first is run, the other two are listed as not run, exit 1', () => {
+  const env = setup({ cases: { 'case-a': {}, 'case-b': {}, 'case-c': {} } });
+  const r = run(env, ['--all', '--budget', '0.25']);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.equal(sessionCount(env), 1);
+  assert.match(r.stdout, /没跑（整轮上限 \$0\.25 到了，算不过）：case-b、case-c/);
+  assert.match(r.stdout, /预计花费约 \$1\.80/, 'says what it expects before it starts');
+});
+
+test('e2e: the same head runs once: the second run starts no session and prints the last result', () => {
+  const env = setup();
+  const first = run(env, ['--all']);
+  assert.equal(first.status, 0, first.stdout + first.stderr);
+  assert.equal(sessionCount(env), 1);
+  const second = run(env, ['--all']);
+  assert.equal(second.status, 0, second.stdout + second.stderr);
+  assert.equal(sessionCount(env), 1, 'no new session');
+  assert.match(second.stdout, /不再起会话，上次的结果/);
+  assert.match(second.stdout, /✓ grill-a-plan：过/);
+  // a new head runs again; so does a different model
+  g(env.repo, 'commit', '-q', '--allow-empty', '-m', 'next');
+  assert.equal(run(env, ['--all']).status, 0);
+  assert.equal(sessionCount(env), 2);
+  assert.equal(run(env, ['--all', '--model', 'other']).status, 0);
+  assert.equal(sessionCount(env), 3);
+});
+
+test('e2e: a failure at this head is run again next time (only passes and known failures are kept); uncommitted changes under the plugin neither read nor write the head file', () => {
+  const env = setup({ plan: [{ skills: ['idea-loop:to-spec'] }] });
+  assert.equal(run(env, ['--all']).status, 1);
+  assert.equal(sessionCount(env), 2);
+  assert.equal(run(env, ['--all']).status, 1);
+  assert.equal(sessionCount(env), 4, 'the failing case runs again');
+  const dirty = setup();
+  writeFileSync(join(dirty.repo, 'idea-loop', 'skills', 'productivity', 'retro', 'SKILL.md'), skillMd('retro', 'retro 的描述', '改了正文，没提交'));
+  assert.equal(run(dirty, ['--all']).status, 0);
+  assert.equal(run(dirty, ['--all']).status, 0);
+  assert.equal(sessionCount(dirty), 2, 'no cache for an uncommitted plugin');
+  assert.equal(existsSync(join(dirty.repo, '.tmp', 'route')), false);
+});
+
+test('e2e: a session is given at most 6 turns and 3 minutes and ends when it starts an agent; what happened before that is judged', () => {
+  const env = setup({ plan: [{ skills: ['idea-loop:grill'], agent: true }] });
+  const r = run(env, ['--case', 'grill-a-plan']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const s = sessions(env)[0];
+  assert.equal(s.args[s.args.indexOf('--max-turns') + 1], String(MAX_TURNS), 'claude is given --max-turns 6');
+  assert.equal(MAX_TURNS, 6);
+  assert.ok(s.args.includes('--plugin-dir'));
+  const asked = readFileSync(join(env.root, 'dyna-args.log'), 'utf8').split('\n').find((l) => l.startsWith('agent claude run'));
+  assert.match(asked, /--timeout 180s/);
+  assert.match(asked, /--stop-on-escalation/);
+  assert.match(asked, /--max-turns 6/);
+  assert.match(r.stdout, /起了 agent 或开了浏览器（Agent）/, 'says why it stopped');
+  // a case may ask for fewer turns
+  const few = setup({ cases: { 'grill-a-plan': { max_turns: 2 } } });
+  run(few, ['--case', 'grill-a-plan']);
+  assert.match(readFileSync(join(few.root, 'dyna-args.log'), 'utf8'), /--max-turns 2/);
+});
+
+test('e2e: the session has no gh login and its working copy is not named after a test', () => {
+  const env = setup();
+  const r = run(env, ['--case', 'grill-a-plan']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const s = sessions(env)[0];
+  assert.equal(s.gh, null);
+  assert.doesNotMatch(s.cwd + s.pluginDir, /route|retro|replay|before|after|eval/i);
+  assert.equal(s.prompt, goodCase().prompt, 'the session is given the sentence and nothing else');
+});
+
+test('e2e: a session that never started (no init event) is "没有产出": exit 5', () => {
+  const env = setup({ plan: [{ noInit: true }] });
+  const r = run(env, ['--case', 'grill-a-plan']);
+  assert.equal(r.status, 5, r.stdout + r.stderr);
+  assert.match(r.stdout, /没有产出/);
+});
+
+test('route cases that ship with the plugin pass the format check', () => {
+  const root = join(dirname(ROUTE));
+  assert.deepEqual(routeProblems(readRouteCases(root)), []);
+});

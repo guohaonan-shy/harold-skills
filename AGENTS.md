@@ -114,6 +114,8 @@ description 常驻在每一轮的上下文里，只写触发它需要的东西�
 它不打分，不是质量基线，只判一条规则对应的那一个点。能机械判定的规则不走这里，做成检查并先在历史错误上看到它失败。
 主观输出（研究方案、文本、图表风格）的定量 baseline 对比不做；目标项目的 AI 流水线评测归 `ai-eval` plugin，不在这一节。
 
+**路由用例**：一句人的原话，加必须加载、不该加载的 skill（可加必须读到的 reference），只跑改后插件的前几轮，由代码判，没有判官。回放问产出好不好，路由用例只问对的 skill 有没有被加载。用例在 `idea-loop/evals/route/cases/<用例>/case.json`；新加模型可调的 skill，同一个改动带一个路由用例。**路由回归**：`node idea-loop/evals/route/route.mjs --changed origin/<基准分支>`，退出 1 就挡；改了 description 或增删 skill 跑整套，只改正文或 `references/` 的只跑期望含它的用例，没碰 skill 的零花费退出 0。格式、判定、上限、退出码：`route.mjs` 的文件头。
+
 **有意例外：`idea-loop` 的「标注样本」**（一个 skill 一组，放 `idea-loop/evals/<skill>/cases/`；第一组是 evidence，在 `idea-loop/evals/evidence/cases/`）。
 理由：交付物（给人看的 spec、PR 描述、汇报、要人定的题）写得好不好，没法先写成断言，只能拿人当时追问的真实现场，改前、改后各跑一遍，让人在旁边标注。
 所以它**不打分**；它也不是单条规则的验收（那是上面的回放和目标用例），而是一组跟着某个 skill 的常驻样本，这个 skill 改了就重跑，看人当时追问的那几处现在是不是写好了。

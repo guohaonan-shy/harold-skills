@@ -154,7 +154,7 @@ const CLAUDE = process.env.RETRO_CLAUDE_BIN || 'claude';
 const CODEX_ARGS = ['--model', 'gpt-5.6-sol', '--effort', 'high'];
 
 /** The `dyna` that starts the sessions: `IDEA_LOOP_DYNA_BIN`, else the installed one, else the one on PATH. */
-function dynaBin() {
+export function dynaBin() {
   if (process.env.IDEA_LOOP_DYNA_BIN) return process.env.IDEA_LOOP_DYNA_BIN;
   const installed = join(homedir(), '.idea-loop', 'bin', 'dyna');
   return existsSync(installed) ? installed : 'dyna';
@@ -169,7 +169,7 @@ function onPath(name) {
 }
 
 /** Run `dyna <args>` to the end; resolves `{ status, stdout, stderr }` (status null when dyna could not be started). */
-function runDyna(args, { cwd, env }) {
+export function runDyna(args, { cwd, env }) {
   return new Promise((resolvePromise) => {
     const child = spawn(dynaBin(), args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '';
@@ -264,16 +264,16 @@ function resolveTargets(o, { needPlugin = true, needCases = true } = {}) {
   return t;
 }
 
-function sh(cwd, cmd, args, input) {
+export function sh(cwd, cmd, args, input) {
   const r = spawnSync(cmd, args, { cwd, input, maxBuffer: 1 << 30 });
   if (r.status !== 0) throw new Error(`${cmd} ${args.join(' ')} failed: ${r.stderr?.toString()}`);
   return r.stdout;
 }
 
-const git = (cwd, ...args) => sh(cwd, 'git', ['-c', 'user.name=retro', '-c', 'user.email=retro@example.invalid', ...args]);
+export const git = (cwd, ...args) => sh(cwd, 'git', ['-c', 'user.name=retro', '-c', 'user.email=retro@example.invalid', ...args]);
 
 /** Unpack `git archive <treeish>` of `repo` into a fresh `dest`. */
-function extractArchive(repo, treeish, dest) {
+export function extractArchive(repo, treeish, dest) {
   rmSync(dest, { recursive: true, force: true });
   mkdirSync(dest, { recursive: true });
   sh(dest, 'tar', ['-x', '-C', dest], git(repo, 'archive', treeish));
@@ -284,7 +284,7 @@ function extractArchive(repo, treeish, dest) {
  * on the unpacked files, before the initial commit: what it changes is part of the project's starting state, not something the
  * run wrote.
  */
-function prepareProject(repo, commit, dest, beforeCommit) {
+export function prepareProject(repo, commit, dest, beforeCommit) {
   extractArchive(repo, commit, dest);
   beforeCommit?.(dest);
   git(dest, 'init', '-q');
@@ -296,13 +296,13 @@ function prepareProject(repo, commit, dest, beforeCommit) {
 const NO_PUSH_URL = 'file:///nonexistent/no-push';
 
 /** The remote of `repo` (its `origin`), or null. */
-function originOf(repo) {
+export function originOf(repo) {
   const r = spawnSync('git', ['remote', 'get-url', 'origin'], { cwd: repo, encoding: 'utf8' });
   return r.status === 0 ? r.stdout.trim() : null;
 }
 
 /** Give the project copy an `origin` (what `dyna home` matches against home's project list) that cannot be pushed to. */
-function connectOrigin(project, remote) {
+export function connectOrigin(project, remote) {
   git(project, 'remote', 'add', 'origin', remote);
   git(project, 'remote', 'set-url', '--push', 'origin', NO_PUSH_URL);
 }
@@ -461,7 +461,7 @@ const isPlainName = (n) => /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(n ?? '') && !reve
  */
 const madeTmp = new Set();
 /** Run as the command (not imported by a test): on an interrupt, remove what this process made, then end as the signal would. */
-function cleanUpOnInterrupt() {
+export function cleanUpOnInterrupt() {
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
     process.once(sig, () => {
       for (const d of madeTmp) rmSync(d, { recursive: true, force: true });
@@ -471,7 +471,7 @@ function cleanUpOnInterrupt() {
 }
 
 /** A fresh `<tmp dir>/<random>/<name>` for a run to work in; the random part keeps the two runs of a case apart. */
-function workDirFor(name) {
+export function workDirFor(name) {
   const dir = join(tmpdir(), randomBytes(8).toString('hex'), name);
   mkdirSync(dir, { recursive: true });
   madeTmp.add(dirname(dir));
@@ -483,7 +483,7 @@ function workDirFor(name) {
  * "Base directory" shows it. Both sides get the same dir name (the plugin's own, `project`-style fallback when it would give the
  * test away) under their own random dir, so nothing in the path says retro, replay, before, after or eval. `remove()` deletes the copy.
  */
-function stagePlugin(src, afterPlugin) {
+export function stagePlugin(src, afterPlugin) {
   const own = basename(afterPlugin);
   const dir = workDirFor(isPlainName(own) ? own : 'plugin');
   cpSync(src, dir, { recursive: true });
@@ -641,9 +641,10 @@ const NO_DIGEST = { session: { tools: {}, referoCalls: 0 }, subagents: { tools: 
  * Run one `claude -p` to the end, through `dyna agent claude run`: the event stream is kept at `streamPath`, and the
  * command reads it as it comes. With `watch`, the first plugin-agent or browser tool call in the stream ends the session
  * at once and is returned as `escalation`. `plugin` (a plugin dir) also means the unattended run: permissions are skipped.
+ * `maxTurns` ends the session after that many turns (route.mjs; the replay runs have no limit).
  * Resolves `{ status, stderr, escalation, timedOut, digest }`: `status` is claude's own exit code, `digest` what the session did.
  */
-async function runClaude({ prompt, plugin, cwd, streamPath, timeoutMs, watch, env, model }) {
+export async function runClaude({ prompt, plugin, cwd, streamPath, timeoutMs, watch, env, model, maxTurns }) {
   const promptFile = `${streamPath}.prompt.md`;
   writeFileSync(promptFile, prompt);
   const args = ['agent', 'claude', 'run', '--json', '--bin', CLAUDE, '--prompt-file', promptFile, '--cwd', cwd, '--stream', streamPath,
@@ -651,6 +652,7 @@ async function runClaude({ prompt, plugin, cwd, streamPath, timeoutMs, watch, en
   if (plugin) args.push('--plugin-dir', plugin, '--skip-permissions');
   if (watch) args.push('--stop-on-escalation');
   if (model) args.push('--model', model);
+  if (maxTurns) args.push('--max-turns', String(maxTurns));
   const r = await runDyna(args, { cwd, env });
   let summary = null;
   try {
