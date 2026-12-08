@@ -41,7 +41,7 @@ issue 的优先级是 `priority:P0`、`priority:P1`、`priority:P2` 三个 label
 
 ## 分类 label
 
-issue 还带两种分类 label：模块 `type:<父类>`，可选的子类 `type:<父类>/<子类>`，打子类时父类一起打；类型 `kind:bug`、`kind:feature`、`kind:improvement`，放量父 issue 另带 `kind:rollout`（见 `idea-loop:issues` 的 `references/group.md`）。分类由 idea-loop 分拣 issue 时打，人也可以手动打。不在状态、分类和保留清单里的 label 会被清掉，要留的列在「保留的 label」。
+issue 还带两种分类 label：模块 `type:<父类>`，可选的子类 `type:<父类>/<子类>`，打子类时父类一起打；类型 `kind:bug`、`kind:feature`、`kind:improvement`，放量父 issue 另带 `kind:rollout`（见 `idea-loop:issues`）。分类由 idea-loop 分拣 issue 时打，人也可以手动打。不在状态、分类和保留清单里的 label 会被清掉，要留的列在「保留的 label」。
 
 模块的写法（命令照这个格式读本节：父类、子类各一行，名字放反引号里，后面「：」接说明，子类缩进两格；「保留的 label」一行把别的要留的 label 放反引号里；本节到下一个 `##` 标题为止）：
 
