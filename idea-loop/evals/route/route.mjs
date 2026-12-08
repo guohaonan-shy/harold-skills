@@ -281,6 +281,49 @@ export const uncoveredSkills = (skills, cases) => {
   return skills.filter((s) => !covered.has(s));
 };
 
+/**
+ * The skills a SKILL.md tells its reader to call by name, as `<plugin>:<name>`: a back-quoted name right after 调 or 调用
+ * ("用 Skill 工具调 `idea-loop:pr`"); 指调 does not count, it only says which session is meant ("指调 `x` 的会话"). Sorted, without repeats.
+ */
+export function calledSkills(skillMd) {
+  const out = new Set();
+  for (const m of String(skillMd ?? '').matchAll(/(?<!指)调(?:用)?\s*`([a-z0-9-]+:[a-z0-9-]+)`/g)) out.add(m[1]);
+  return [...out].sort();
+}
+
+/**
+ * The forbidden skills that an expected skill's own SKILL.md tells to call: a session that follows the skill loads them, so the case
+ * can never pass. `{case, expect, forbid}` each; `[]` when there is none. `textOf(skill)` gives a skill's SKILL.md text (null when unknown).
+ */
+export function forbiddenButCalled(cases, textOf) {
+  const out = [];
+  for (const c of cases) {
+    for (const expect of c?.expect_skills ?? []) {
+      const called = calledSkills(textOf(expect));
+      for (const forbid of c.forbid_skills ?? []) if (called.includes(forbid)) out.push({ case: c.name, expect, forbid });
+    }
+  }
+  return out;
+}
+
+/** A function from `<plugin>:<name>` to that skill's SKILL.md text under `pluginRoot` (null when there is no such skill). */
+export function skillTextReader(pluginRoot = PLUGIN_ROOT) {
+  const plugin = pluginNameOf(pluginRoot);
+  const texts = new Map();
+  const skillsDir = join(pluginRoot, 'skills');
+  if (existsSync(skillsDir)) {
+    for (const cat of readdirSync(skillsDir, { withFileTypes: true }).filter((e) => e.isDirectory())) {
+      for (const sk of readdirSync(join(skillsDir, cat.name), { withFileTypes: true }).filter((e) => e.isDirectory())) {
+        const file = join(skillsDir, cat.name, sk.name, 'SKILL.md');
+        if (!existsSync(file)) continue;
+        const text = readFileSync(file, 'utf8');
+        texts.set(`${plugin}:${nameOf(text) ?? sk.name}`, text);
+      }
+    }
+  }
+  return (skill) => texts.get(skill) ?? null;
+}
+
 // ---------- which cases a diff selects ----------
 
 /** The text of the frontmatter's `description` (the key through the line before the next top-level key; folded or literal blocks included), whitespace squeezed; '' when there is none. */

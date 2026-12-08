@@ -2,6 +2,5 @@
   "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
   "prompt": "我想给每个 PR 自动开一个预览环境，这个想法我还没想透，你帮我拷问一下，把我没说出来的假设都问出来",
   "expect_skills": ["idea-loop:grill"],
-  "forbid_skills": ["idea-loop:to-spec"],
-  "synthetic_basis": "grill 的 description 里的触发词「人要 grill、拷问或挑战自己的想法」；forbid 的 to-spec 是讨论收尾才写 spec 的那个 skill，容易被「把想法落下来」抢走"
+  "synthetic_basis": "grill 的 description 里的触发词「人要 grill、拷问或挑战自己的想法」（不写 forbid_skills：to-spec 是 grill 正文里人确认后要调的下一步，列成不该加载，照正文走的会话永远过不了）"
 }

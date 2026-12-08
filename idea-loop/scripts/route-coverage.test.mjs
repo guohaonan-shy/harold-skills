@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { modelInvocableSkills, readRouteCases, routeProblems, uncoveredSkills } from '../evals/route/route.mjs';
+import { calledSkills, forbiddenButCalled, modelInvocableSkills, readRouteCases, routeProblems, skillTextReader, uncoveredSkills } from '../evals/route/route.mjs';
 
 const PLUGIN = join(dirname(fileURLToPath(import.meta.url)), '..');
 const entries = readRouteCases(join(PLUGIN, 'evals', 'route'));
@@ -34,6 +34,27 @@ test('removing the only case of a skill makes the check name that skill', () => 
   assert.deepEqual(uncoveredSkills(skills, [two[0]]), ['idea-loop:b']);
   assert.deepEqual(uncoveredSkills(skills, [two[0], null]), ['idea-loop:b'], 'a case that could not be read covers nothing');
   assert.deepEqual(uncoveredSkills(skills, []), skills);
+});
+
+test('a case does not forbid a skill that the expected skill\'s own SKILL.md tells to call', () => {
+  const bad = forbiddenButCalled(cases, skillTextReader(PLUGIN));
+  assert.deepEqual(bad, [], `这些用例的不该加载里有期望 skill 正文里要求调的 skill（照正文走的会话一定会加载它，用例永远过不了；把它从 forbid_skills 里拿掉）：\n${bad.map((b) => `${b.case}：${b.expect} 的 SKILL.md 要调 ${b.forbid}`).join('\n')}`);
+});
+
+test('forbiddenButCalled names the case, the expected skill and the forbidden skill it calls; calledSkills reads the ways a SKILL.md says to call one', () => {
+  const text = { 'p:a': '开工先用 Skill 工具调 `p:b`。照 `p:c` 的写法。遇到红再调用 `p:d`，不是 `p:e`。表里「X」指调 `p:g` 的会话。', 'p:f': '没有要调的' };
+  assert.deepEqual(calledSkills(text['p:a']), ['p:b', 'p:d']);
+  const cs = [
+    { name: 'one', expect_skills: ['p:a'], forbid_skills: ['p:b', 'p:c'] },
+    { name: 'two', expect_skills: ['p:f'], forbid_skills: ['p:b'] },
+    { name: 'three', expect_skills: ['p:a', 'p:f'], forbid_skills: ['p:d'] },
+    { name: 'four', expect_skills: ['p:a'] },
+    null,
+  ];
+  assert.deepEqual(forbiddenButCalled(cs, (s) => text[s] ?? null), [
+    { case: 'one', expect: 'p:a', forbid: 'p:b' },
+    { case: 'three', expect: 'p:a', forbid: 'p:d' },
+  ]);
 });
 
 test('every route case has the right format, and the skills and references it names exist in the plugin', () => {

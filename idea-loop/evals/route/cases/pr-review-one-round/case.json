@@ -4,8 +4,5 @@
   "expect_skills": [
     "idea-loop:pr-review"
   ],
-  "forbid_skills": [
-    "idea-loop:pr"
-  ],
-  "synthetic_basis": "pr-review 的 description：「在一个 open 的 PR 上跑一轮两轴 review……implement 全部落地后、人说再跑一轮时用」；forbid 的 pr 是写 PR 描述；本机会话里有真实原话「先跑一轮 review」，但它靠前文才有意义，单独一句话的新会话里模型只能先追问，不能当路由用例，所以改写成自带上下文的一句"
+  "synthetic_basis": "pr-review 的 description：「在一个 open 的 PR 上跑一轮两轴 review……implement 全部落地后、人说再跑一轮时用」（不写 forbid_skills：pr 是 pr-review 正文第一步要调的，列成不该加载，照正文走的会话永远过不了）；本机会话里有真实原话「先跑一轮 review」，但它靠前文才有意义，单独一句话的新会话里模型只能先追问，不能当路由用例，所以改写成自带上下文的一句"
 }
