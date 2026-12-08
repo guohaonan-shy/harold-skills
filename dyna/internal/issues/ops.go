@@ -844,7 +844,7 @@ func NewIssue(gh GH, types *Types, o NewIssueOpts) (int, error) {
 		return 0, fmt.Errorf("--kind 只能是 %s（给的是「%s」）", strings.Join(Kinds, " / "), o.Kind)
 	}
 	if o.Kind == RolloutKind {
-		return 0, fmt.Errorf("--kind=%s 只给放量父 issue：带 --project=<号>… 和 --sub 开（一个普通 issue 不带这个 kind）", RolloutKind)
+		return 0, fmt.Errorf("--kind=%s 只给放量父 issue：带 --project=<号>… 和 --sub=<号>… 开（一个普通 issue 不带这个 kind）", RolloutKind)
 	}
 	if state == "todo" && o.Priority == "" {
 		return 0, fmt.Errorf("开成 todo 要带 --priority（P0 / P1 / P2）")
@@ -934,6 +934,15 @@ func SetPriority(gh GH, n int, p string) ([]string, error) {
 func SetKind(gh GH, n int, k string) ([]string, error) {
 	if !contains(Kinds, k) {
 		return nil, fmt.Errorf("类型只能是 %s（给的是「%s」）", strings.Join(Kinds, " / "), k)
+	}
+	if k == RolloutKind {
+		i, err := ReadIssue(gh, n)
+		if err != nil {
+			return nil, err
+		}
+		if i.SubTotal == 0 {
+			return nil, fmt.Errorf("#%d 没有子 issue，没改：%s 只给放量父 issue（先用 dyna issues sub add 挂上各步，或用 new --kind=%s 开）", n, KindPrefix+k, k)
+		}
 	}
 	have, err := labelsOf(gh, n)
 	if err != nil {

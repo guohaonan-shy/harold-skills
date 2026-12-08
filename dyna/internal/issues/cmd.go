@@ -309,7 +309,7 @@ func Command(d Deps) *cobra.Command {
 	set.Flags().String("comment", "", "翻状态时的评论（翻 backlog 必须写清停在哪；从 in-design 翻回 triage 必须写清推翻了 spec 的哪一句）")
 	set.Flags().Bool("skip-design", false, "没装 design 插件时跳过「设计已冻结」的核对")
 
-	newCmd := leaf("new <docs> <title> <body-file>", "开 issue：先核正文的五节和同标题的 open issue；打印新号。带 --sub 开父 issue：正文核父 issue 的四节，挂上这些子 issue，优先级取它们里最高的。带 --kind=rollout --project=<号>… 开放量父 issue（正文也核四节，--sub 可以先不给）：放进这些 GitHub Project（它们属于仓库的所有者），并把这些 Project 里开着的同仓库 issue（它自己和它的子 issue 除外）标成被它挡着，在做的（in-progress / in-review）单列出来；之后 reconcile 每轮补标新进 Project 的，它关了就不再挡", sess,
+	newCmd := leaf("new <docs> <title> <body-file>", "开 issue：先核正文的五节和同标题的 open issue；打印新号。带 --sub 开父 issue：正文核父 issue 的四节，挂上这些子 issue，优先级取它们里最高的。带 --kind=rollout --project=<号>… 开放量父 issue（要带 --sub：它是一个父 issue，正文也核四节，先建好各步再开）：放进这些 GitHub Project（它们属于仓库的所有者），并把这些 Project 里开着的同仓库 issue（它自己和它的子 issue 除外）标成被它挡着，在做的（in-progress / in-review）单列出来；之后 reconcile 每轮补标新进 Project 的，它关了就不再挡", sess,
 		"dyna issues body <docs> <body-file>", func(cmd *cobra.Command, args []string) error {
 			repo, _ := cmd.Flags().GetString("repo")
 			s, err := d.open("new", arg(args, 0), repo)
@@ -317,7 +317,7 @@ func Command(d Deps) *cobra.Command {
 				return err
 			}
 			if len(args) < 3 {
-				return fmt.Errorf("usage: dyna issues new <docs> <标题> <正文文件> [--state=backlog|todo] [--priority=P0|P1|P2] [--kind=bug|feature|improvement] [--type=<分类>]... [--repo=<owner/repo>]  |  --kind=rollout --project=<号>... [--sub=<号>...] [--state=backlog|triage]")
+				return fmt.Errorf("usage: dyna issues new <docs> <标题> <正文文件> [--state=backlog|todo] [--priority=P0|P1|P2] [--kind=bug|feature|improvement] [--type=<分类>]... [--repo=<owner/repo>]  |  --kind=rollout --project=<号>... --sub=<号>... [--state=backlog|triage]")
 			}
 			body, err := bodyFile(args[2])
 			if err != nil {
@@ -373,9 +373,9 @@ func Command(d Deps) *cobra.Command {
 			s.println(strconv.Itoa(n))
 			return nil
 		})
-	newCmd.Flags().String("state", "", "backlog（默认）或 todo")
+	newCmd.Flags().String("state", "", "普通 issue：backlog（默认）或 todo；父 issue 和放量父 issue：triage（默认）或 backlog")
 	newCmd.Flags().String("priority", "", "P0 / P1 / P2（开成 todo 必须带）")
-	newCmd.Flags().String("kind", "", "bug / feature / improvement / rollout（放量父 issue，必须带 --project）")
+	newCmd.Flags().String("kind", "", "bug / feature / improvement / rollout（放量父 issue，必须带 --project 和 --sub）")
 	newCmd.Flags().IntSlice("project", nil, "放量父 issue 放进、并据此标挡的 GitHub Project 的号（属于仓库的所有者），可重复或逗号分隔；只和 --kind=rollout 一起用")
 	newCmd.Flags().StringArray("type", nil, "分类，如 seo/blog，可重复")
 	newCmd.Flags().String("repo", "", "开在别的仓库：owner/repo")
@@ -436,7 +436,7 @@ func Command(d Deps) *cobra.Command {
 			return nil
 		})
 
-	kind := leaf("kind <docs> <n> <"+strings.Join(Kinds, "|")+">", "换 issue 的 kind:* label（先加新的、再去掉别的 kind:*；已经是这个就不动）；rollout 只给放量父 issue", sess,
+	kind := leaf("kind <docs> <n> <"+strings.Join(Kinds, "|")+">", "换 issue 的 kind:* label（先加新的、再去掉别的 kind:*；已经是这个就不动）；rollout 只给已经有子 issue 的放量父 issue", sess,
 		"dyna issues labels <docs>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open("kind", arg(args, 0), "")
 			if err != nil {
@@ -556,7 +556,7 @@ func Command(d Deps) *cobra.Command {
 		})
 	candidates.Flags().String("state", "todo", "todo、triage 或 in-design")
 
-	reconcile := leaf("reconcile <docs>", "PR 全合并 → done；PR 全 ready → in-review；in-progress 的父 issue 子 issue 全关 → done；每个开着的放量父 issue（kind:rollout）把它所在 Project 里新进的、还没被它挡的开着的同仓库 issue 补标成被它挡着，写出补了哪些（在做的单列）；旧 label、两个 status label、在 in-design / todo / in-review 的父 issue 报问题", sess,
+	reconcile := leaf("reconcile <docs>", "PR 全合并 → done；PR 全 ready → in-review；in-progress 的父 issue 子 issue 全关 → done；每个开着的、有子 issue 的放量父 issue（kind:rollout）把它所在 Project 里新进的、还没被它挡的开着的同仓库 issue 补标成被它挡着，写出补了哪些（在做的单列）；旧 label、两个 status label、在 in-design / todo / in-review 的父 issue 报问题", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open("reconcile", arg(args, 0), "")
 			if err != nil {

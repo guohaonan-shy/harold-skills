@@ -43,7 +43,7 @@
 
 放量：一个新版本在线上按比例逐步调过去（20% → 50% → 100%）。放量父 issue 是带 `kind:rollout` 的父 issue，正文照上面四节写，讨论线上监控指标；子 issue 是每一步（20%、50%、100%、更新基线），用 `dyna issues block add` 串成链：前一步关了，后一步留在 backlog，人看完指标手动翻 todo，调度才派它。
 
-- **开**：`dyna issues new <docs> <标题> <正文文件> --kind=rollout --project=<号>,<号>… --sub=<号>…`。`--project` 是它影响的 GitHub Project（项目自己定一个 project 框哪块范围；同一个 issue 要被两次放量挡，就进两个 project）；没给 project 的拒绝。开出来当场把这些 project 里开着的同仓库 issue（它自己和它的子 issue 除外）标成被它挡着，调度在 triage、in-design、todo 都不再派它们。
+- **开**：先建好每一步的子 issue（链也串好），再 `dyna issues new <docs> <标题> <正文文件> --kind=rollout --project=<号>,<号>… --sub=<号>…`。`--project` 是它影响的 GitHub Project（项目自己定一个 project 框哪块范围；同一个 issue 要被两次放量挡，就进两个 project）；没给 project 或 sub 的拒绝。`dyna issues kind <号> rollout` 同样只给已经有子 issue 的 issue。开出来当场把这些 project 里开着的同仓库 issue（它自己和它的子 issue 除外）标成被它挡着，调度在 triage、in-design、todo 都不再派它们。
 - **开着即挡**：不看放量父 issue 的状态。`dyna issues reconcile` 每轮把新进这些 project 的 issue 补标上，输出写出补了哪些。放量父 issue 关了，被挡的 issue 下一轮就能派；挡路关系留作记录，不调 `dyna issues block remove`。
 - **在做的交给人定**：标挡的输出单列这些 project 里已经 in-progress / in-review 的 issue。挡路不影响已开的会话，由人定：做完，还是 `dyna issues set <docs> backlog <号> --comment=…` 先停。
 - 子 issue 挂到放量父 issue 下时，`sub add` 会摘掉它已有的、被这个放量父 issue 挡着的那一条。

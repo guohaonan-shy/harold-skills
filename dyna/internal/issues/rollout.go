@@ -1,7 +1,7 @@
 package issues
 
 // A rollout parent is a parent issue labelled `kind:rollout`: a new version going out to production step by step
-// (its sub-issues are the steps). While it is open, every other open issue of the repository that sits in a GitHub
+// (its sub-issues are the steps; one with none is not one, so none is opened without and `kind` refuses to make one). While it is open, every other open issue of the repository that sits in a GitHub
 // Project the rollout parent sits in is blocked by it (GitHub's own "blocked by"), so the dispatch, which already
 // skips an issue an open issue blocks, hands none of them out. The block is made when the rollout parent is opened
 // (NewRollout) and made up for every reconcile round (BlockForRollouts: what joined the Project since). Closing the
@@ -274,12 +274,15 @@ func RolloutLines(r int, blocked []Issue, why string) []string {
 	return lines
 }
 
-// NewRollout opens a rollout parent (a parent issue, `kind:rollout`; subs may be none yet), puts it in the Projects
-// and blocks what they hold. Every Project is found before anything is made. Returns the new number and the lines
+// NewRollout opens a rollout parent (a parent issue, `kind:rollout`, with at least one sub-issue), puts it in the
+// Projects and blocks what they hold. Every Project is found before anything is made. Returns the new number and the lines
 // that say what it blocked.
 func NewRollout(gh GH, owner, title, body, state string, subs, projects []int) (int, []string, error) {
 	if len(projects) == 0 {
 		return 0, nil, fmt.Errorf("放量父 issue 要带 --project=<号>…（它影响哪几个 GitHub Project），没开")
+	}
+	if len(subs) == 0 {
+		return 0, nil, fmt.Errorf("放量父 issue 要带 --sub=<号>…（至少一个子 issue，先建好各步再开），没开")
 	}
 	var found []Project
 	for _, n := range projects {
@@ -314,7 +317,8 @@ func NewRollout(gh GH, owner, title, body, state string, subs, projects []int) (
 	return n, lines, nil
 }
 
-// BlockForRollouts is what reconcile does for every open rollout parent of open: block what is in its Projects and
+// BlockForRollouts is what reconcile does for every open rollout parent of open (a `kind:rollout` issue with no
+// sub-issue is not one: it blocks nothing): block what is in its Projects and
 // is not blocked by it yet. gone are the issues reconcile closed in this pass (a rollout parent among them blocks
 // nothing), state what it moved the others to.
 func BlockForRollouts(gh GH, open []Issue, gone map[int]bool, state map[int]string) ([]string, error) {
@@ -331,7 +335,7 @@ func BlockForRollouts(gh GH, open []Issue, gone map[int]bool, state map[int]stri
 	items := map[string][]int{}
 	var lines []string
 	for _, r := range live {
-		if !IsRollout(r) {
+		if !IsRollout(r) || r.SubTotal == 0 {
 			continue
 		}
 		projects, err := ProjectsOf(gh, r.Repo, r.Number)

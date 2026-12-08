@@ -75,14 +75,11 @@ func TestNewRolloutBlocksTheProjectsOpenIssuesExceptItsOwnItsSubIssuesAndWhatIsN
 	eq(t, lines[1:4], []string{"#3: 被放量 #21 挡着", "#4: 被放量 #21 挡着", "#5: 被放量 #21 挡着"})
 	eq(t, len(lines), 5, r.out)
 	mustMatch(t, `^放量 #21 标挡时已经在做的 issue.*：#4（in-progress）$`, lines[4])
-	// the rollout parent: labelled, in triage, holding its steps, and in the Project
 	eq(t, sorted(f.issues[21].Labels), []string{"kind:rollout", "status:triage"})
 	eq(t, []int{f.issues[10].SubOf, f.issues[11].SubOf}, []int{21, 21})
 	if last := proj.Items[len(proj.Items)-1]; last.Number != 21 {
 		t.Fatalf("the rollout parent was not put in the Project: %v", proj.Items)
 	}
-	// blocked: A, B, C. Not blocked: itself, its steps, a step's child, C's parent G (not in the Project), a closed issue,
-	// a pull request, an issue of o/r that is not in the Project although another repository's #8 is
 	for _, n := range []int{3, 4, 5} {
 		eq(t, blockedBy(f, n), []int{21}, fmt.Sprint("#", n))
 	}
@@ -101,24 +98,31 @@ func TestNewRolloutWithoutAProjectIsRefusedAndNothingIsCreated(t *testing.T) {
 	refused(t, newRollout(t, p, f, "--project=99", "--sub=10"), `#99`)
 	eq(t, len(writes(f.calls)), 0, "a Project that does not exist is found before the issue is opened")
 	refused(t, run(p, f, "new", p.docs, "普通", fileWith(t, parentBody), "--kind=bug", "--project=7"), `--kind=rollout`)
-	refused(t, newRollout(t, p, f, "--project=7", "--priority=P1"), `放量父 issue 不带`)
+	refused(t, newRollout(t, p, f, "--project=7", "--priority=P1", "--sub=10"), `放量父 issue 不带`)
 	eq(t, len(writes(f.calls)), 0)
 	eq(t, len(f.issues), 10)
 }
 
-func TestNewRolloutWithoutSubIssuesYetBlocksAtOnceAndHangingAStepLaterFreesItFromTheRollout(t *testing.T) {
+func TestNewRolloutWithoutASubIssueIsRefusedAndNothingIsCreated(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
 	f, _ := rolloutWorld()
-	r := newRollout(t, p, f, "--project=7")
+	refused(t, newRollout(t, p, f, "--project=7"), `--sub`)
+	refused(t, newRollout(t, p, f, "--project=7", "--sub=99"), `#99`)
+	eq(t, len(writes(f.calls)), 0)
+	eq(t, len(f.issues), 10)
+}
+
+func TestHangingAnIssueOfTheProjectUnderTheRolloutParentLaterFreesItFromTheRollout(t *testing.T) {
+	p := docsWith(t, nil, nil, "")
+	f, _ := rolloutWorld()
+	r := newRollout(t, p, f, "--project=7", "--sub=10")
 	eq(t, r.code, 0, r.err)
-	eq(t, len(blockPosts(f)), 6, r.out)
-	eq(t, blockedBy(f, 10), []int{21})
-	// a step the rollout's own block would hold back forever: hanging it under the rollout parent takes that block off
-	r = run(p, f, "sub", "add", p.docs, "21", "10")
+	eq(t, blockedBy(f, 11), []int{21})
+	r = run(p, f, "sub", "add", p.docs, "21", "11")
 	eq(t, r.code, 0, r.err)
 	eq(t, blockRemovals(f), 1)
-	eq(t, len(f.issues[10].BlockedBy), 0)
-	eq(t, blockedBy(f, 11), []int{21}, "the others stay blocked")
+	eq(t, len(f.issues[11].BlockedBy), 0)
+	eq(t, blockedBy(f, 3), []int{21}, "the others stay blocked")
 }
 
 func TestReconcileBlocksWhatJoinedTheProjectSinceAndNothingTwice(t *testing.T) {
@@ -126,12 +130,10 @@ func TestReconcileBlocksWhatJoinedTheProjectSinceAndNothingTwice(t *testing.T) {
 	f, proj := rolloutWorld()
 	eq(t, newRollout(t, p, f, "--project=7", "--sub=10,11").code, 0)
 	before := len(blockPosts(f))
-	// nothing new: reconcile says nothing and writes nothing
 	r := run(p, f, "reconcile", p.docs)
 	eq(t, r.code, 0, r.err)
 	eq(t, len(r.lines()), 0, r.out)
 	eq(t, len(blockPosts(f)), before)
-	// #12 joins the Project, #14 is open but not in it
 	f.issues[12] = open(12, "status:in-review")
 	f.issues[14] = open(14, "status:triage")
 	proj.Items = append(proj.Items, fItem{12, "o/r", "Issue"})
@@ -162,7 +164,7 @@ func TestReconcileBlocksInAProjectTheRolloutParentJoinedLater(t *testing.T) {
 func TestAnIssueBlockedBySomethingElseIsStillBlockedByTheRollout(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
 	f, _ := rolloutWorld()
-	f.issues[3].BlockedBy = []int{6} // #6 is open, so #3 is already blocked, but not by the rollout
+	f.issues[3].BlockedBy = []int{6}
 	eq(t, newRollout(t, p, f, "--project=7", "--sub=10,11").code, 0)
 	eq(t, blockedBy(f, 3), []int{6, 21})
 }
@@ -181,7 +183,6 @@ func TestWhenTheRolloutParentClosesTheyAreFreeAgainWithoutAnyBlockBeingRemoved(t
 	eq(t, triage(), []int{8}, "#3 is blocked; #6 and #21 are parents or blocked, #8 is outside the Project")
 	f.issues[21].Open = false
 	eq(t, triage(), []int{3, 8})
-	// and reconcile has nothing more to do for it
 	posts := len(blockPosts(f))
 	f.issues[30] = open(30, "status:triage")
 	f.projects[0].Items = append(f.projects[0].Items, fItem{30, "o/r", "Issue"})
@@ -211,7 +212,6 @@ func TestReconcileDoesNotBlockForARolloutParentItClosesInTheSamePass(t *testing.
 	p := docsWith(t, nil, nil, "")
 	f, _ := rolloutWorld()
 	eq(t, newRollout(t, p, f, "--project=7", "--sub=10,11").code, 0)
-	// the steps are done and the parent goes in-progress, then done by reconcile
 	f.issues[21].Labels = []string{"kind:rollout", "status:in-progress"}
 	f.issues[10].Open, f.issues[11].Open = false, false
 	f.issues[13].SubOf = 0
@@ -227,9 +227,14 @@ func TestReconcileDoesNotBlockForARolloutParentItClosesInTheSamePass(t *testing.
 	eq(t, len(blockedBy(f, 40)), 0)
 }
 
-func TestKindSwapsToRolloutAndLabelsMakesItsLabel(t *testing.T) {
+func TestKindSwapsToRolloutOnlyForAnIssueThatAlreadyHasSubIssuesAndLabelsMakesItsLabel(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
-	f := newFake(open(7, "status:todo", "kind:improvement"))
+	parent, step, plain := open(7, "status:todo", "kind:improvement"), open(8, "status:todo"), open(9, "status:todo", "kind:bug")
+	step.SubOf = 7
+	f := newFake(parent, step, plain)
+	refused(t, run(p, f, "kind", p.docs, "9", "rollout"), `没有子 issue`)
+	eq(t, sorted(f.issues[9].Labels), []string{"kind:bug", "status:todo"})
+	eq(t, len(writes(f.calls)), 0)
 	r := run(p, f, "kind", p.docs, "7", "rollout")
 	eq(t, r.code, 0, r.err)
 	eq(t, r.lines(), []string{"#7: kind:rollout"})
@@ -239,4 +244,22 @@ func TestKindSwapsToRolloutAndLabelsMakesItsLabel(t *testing.T) {
 	if !contains(f.labels, "kind:rollout") {
 		t.Fatalf("labels made %v", f.labels)
 	}
+}
+
+func TestReconcileBlocksOnlyForARolloutParentThatHasSubIssues(t *testing.T) {
+	p := docsWith(t, nil, nil, "")
+	f, proj := rolloutWorld()
+	f.issues[50] = open(50, "status:triage", "kind:rollout")
+	proj.Items = append(proj.Items, fItem{50, "o/r", "Issue"})
+	r := run(p, f, "reconcile", p.docs)
+	eq(t, r.code, 0, r.err)
+	eq(t, len(r.lines()), 0, r.out)
+	eq(t, len(blockPosts(f)), 0)
+}
+
+func TestNewHelpSaysWhichStatesAnOrdinaryIssueAndAParentTake(t *testing.T) {
+	p := docsWith(t, nil, nil, "")
+	r := run(p, nil, "new", "--help")
+	eq(t, r.code, 0, r.err)
+	mustMatch(t, `--state string\s+普通 issue：backlog（默认）或 todo；父 issue 和放量父 issue：triage（默认）或 backlog`, r.out)
 }
