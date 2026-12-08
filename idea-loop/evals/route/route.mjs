@@ -73,10 +73,18 @@
  * the efficiency numbers are not compared, a session cut at 6 turns says nothing about efficiency, only the cost is watched, by the budget) and
  * the plugin list. The fingerprint is a hash of exactly three things: the content of every file of the plugin directory (the whole `idea-loop/`,
  * the cases and this runner included; the working tree's files, so uncommitted changes count and a commit that changes nothing in it does not;
- * what git ignores does not), the selected cases (their case.json), and the model. When every selected case has a passing (or known-failing)
+ * what git ignores does not), the selected cases (their case.json), and the model (below). When every selected case has a passing (or known-failing)
  * result under the fingerprint of now, nothing is run: the last result is printed and the exit is 0. So a commit that only touches `dyna/`, a
  * test outside the plugin or another plugin starts nothing, and `REVIEW.md`'s "run every verification command each round" costs once per
- * change of the plugin. A file named by a commit (`<40 hex>.json`, what this runner kept before) is never read.
+ * change of the plugin. Only a file named by a 64-hex fingerprint is a result; any other file in `.tmp/route/` is neither read nor touched.
+ * With a hit it also prints the model the last sessions actually ran on (the `model` of each case's trace).
+ *
+ * The model of the fingerprint is the one the session will use, found the way Claude Code finds it: `--model` here; else `ANTHROPIC_MODEL` in the
+ * environment; else the `model` of the settings, the first that has one of the organisation's (`managed-settings.json`), the project's
+ * (`.claude/settings.json` as of the case's commit: the session runs in a copy of that), and the user's (`$CLAUDE_CONFIG_DIR` or `~/.claude`,
+ * `settings.json`). The variables that say which id an alias is (`ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU}_MODEL`), as the environment has them
+ * and as the `env` of those settings do, are in it too. So changing the default model from opus to sonnet misses the cache. When the same
+ * alias is changed to a new generation behind its back, the fingerprint does not see it: pass `--model` with the id, or delete the file.
  *
  * Exit codes: 0 all passed (a case with `known_fail` does not count against it) · 1 a case did not pass, or some were not run (budget) ·
  * 2 a malformed case, or the environment is missing (the project's clone, the commit, the home repository) or a name not in the skill list ·
@@ -565,6 +573,73 @@ export function contentFingerprint({ pluginDir, cases, model }) {
   return h.digest('hex');
 }
 
+// ---------- the model of a run ----------
+
+/** The variables that decide the model of a session (`ANTHROPIC_MODEL`) or which id an alias stands for. */
+export const MODEL_ENV = ['ANTHROPIC_MODEL', 'ANTHROPIC_DEFAULT_OPUS_MODEL', 'ANTHROPIC_DEFAULT_SONNET_MODEL', 'ANTHROPIC_DEFAULT_HAIKU_MODEL'];
+
+/** Where Claude Code reads the organisation's settings from on this platform. */
+export const managedSettingsFile = (platform = process.platform) => (platform === 'darwin'
+  ? '/Library/Application Support/ClaudeCode/managed-settings.json'
+  : platform === 'win32' ? 'C:\\Program Files\\ClaudeCode\\managed-settings.json' : '/etc/claude-code/managed-settings.json');
+
+const parseSettings = (text) => {
+  try {
+    const v = JSON.parse(text);
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : null;
+  } catch {
+    return null;
+  }
+};
+
+const settingsFile = (file) => {
+  try {
+    return parseSettings(readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+};
+
+/** `.claude/settings.json` of `dir` as of `commit`, or null (not there, not JSON). */
+function projectSettingsAt(dir, commit) {
+  const r = spawnSync('git', ['show', `${commit}:.claude/settings.json`], { cwd: dir, encoding: 'utf8' });
+  return r.status === 0 ? parseSettings(r.stdout) : null;
+}
+
+const modelEnvOf = (vars) => Object.fromEntries(MODEL_ENV.filter((k) => typeof vars?.[k] === 'string' && vars[k]).map((k) => [k, vars[k]]));
+
+/**
+ * What decides the model each selected case's session runs on, as a string for the fingerprint; null when nothing is set anywhere (the machine's
+ * default, which is then not named). `flag` is `--model`, `env` the environment, `cloneOf(name)` the clone a case's session is copied from,
+ * `managedFile` the organisation's settings file. The precedence is Claude Code's: the flag, `ANTHROPIC_MODEL`, then the settings' `model`
+ * (organisation, project, user); the settings' `model` is left out when the flag or `ANTHROPIC_MODEL` already decides, so changing it then
+ * does not miss the cache.
+ */
+export function modelKey({ flag, env, cases, cloneOf, managedFile = managedSettingsFile() }) {
+  const configDir = env.CLAUDE_CONFIG_DIR || join(env.HOME || homedir(), '.claude');
+  const user = settingsFile(join(configDir, 'settings.json'));
+  const managed = settingsFile(managedFile);
+  const decided = Boolean(flag) || Boolean(env.ANTHROPIC_MODEL);
+  const perCase = {};
+  for (const c of cases) {
+    const project = projectSettingsAt(cloneOf(c.name), c.commit);
+    const model = [managed, project, user].map((l) => l?.model).find((m) => typeof m === 'string' && m);
+    const settingsEnv = Object.assign({}, ...[user, project, managed].map((l) => modelEnvOf(l?.env)));
+    const entry = { ...(decided || !model ? {} : { model }), ...(Object.keys(settingsEnv).length ? { env: settingsEnv } : {}) };
+    if (Object.keys(entry).length) perCase[c.name] = entry;
+  }
+  const processEnv = modelEnvOf(env);
+  if (!flag && !Object.keys(processEnv).length && !Object.keys(perCase).length) return null;
+  return canonical({ flag: flag ?? null, env: processEnv, cases: perCase });
+}
+
+/** The models the cached sessions ran on (the `model` of each attempt's trace), sorted. */
+export function modelsRan(results, cases) {
+  const found = new Set();
+  for (const c of cases) for (const a of results?.[c.name]?.attempts ?? []) if (a.trace?.model) found.add(a.trace.model);
+  return [...found].sort();
+}
+
 /** The head commit of `repo` (only recorded with a result, to say where it was made), or null. */
 function headOf(repo) {
   const r = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' });
@@ -717,7 +792,7 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
   // the same content, the same selection, the same model: print what was found last time
   let fingerprint = null;
   try {
-    fingerprint = contentFingerprint({ pluginDir: t.afterPlugin, cases: selected, model: opts.model });
+    fingerprint = contentFingerprint({ pluginDir: t.afterPlugin, cases: selected, model: modelKey({ flag: opts.model, env: process.env, cases: selected, cloneOf: (name) => clones.get(name) }) });
   } catch {
     console.log('插件目录不在 git 仓库里，算不出内容指纹：这次结果不读也不写缓存。');
   }
@@ -726,7 +801,8 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
   if (stored && selected.every((c) => stored.results?.[c.name]?.ok)) {
     console.log(`插件目录、这${selected.length}个用例和模型都跟上次一样（内容指纹 ${fingerprint.slice(0, 9)}${stored.head ? `，上次跑在 ${stored.head.slice(0, 9)}` : ''}），上次全过（已知不过的不算），不再起会话，上次的结果：`);
     for (const c of selected) for (const l of stored.results[c.name].lines ?? [`${c.name}：${stored.results[c.name].outcome}`]) console.log(l);
-    console.log(`上次花费 ${usd(stored.spent)}，文件 ${cacheFile}`);
+    const ran = modelsRan(stored.results, selected);
+    console.log(`上次花费 ${usd(stored.spent)}，实际用的模型 ${ran.length ? ran.join('、') : '没记下'}，文件 ${cacheFile}`);
     return 0;
   }
 

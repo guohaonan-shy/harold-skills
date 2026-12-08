@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { dynaBinary } from './dyna-test-bin.mjs';
 import {
-  MAX_TURNS, changeOfSkills, changedCaseNames, descriptionOf, failureLines, judgeRoute, loadedSkills, readRouteCases, routeProblems, selectByChange, unknownSkills, validateRouteCase,
+  MAX_TURNS, MODEL_ENV, changeOfSkills, changedCaseNames, descriptionOf, failureLines, judgeRoute, loadedSkills, managedSettingsFile, modelKey, modelsRan, readRouteCases, routeProblems, selectByChange, unknownSkills, validateRouteCase,
 } from '../evals/route/route.mjs';
 
 const ROUTE = join(dirname(fileURLToPath(import.meta.url)), '..', 'evals', 'route', 'route.mjs');
@@ -196,7 +196,7 @@ const emit = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
 if (plan.noInit) process.exit(1);
 const skills = JSON.parse(process.env.FAKE_SKILLS);
 emit({ type: 'system', subtype: 'init', session_id: 's' + n, cwd: process.cwd(), skills, plugins: [{ name: 'idea-loop', path: pd, source: 'idea-loop@inline', version: '0.0.0-test' }], model: 'fake' });
-const call = (name, input) => emit({ type: 'assistant', parent_tool_use_id: null, message: { id: 'm' + Math.random(), content: [{ type: 'tool_use', id: 'u' + Math.random(), name, input }] } });
+const call = (name, input) => emit({ type: 'assistant', parent_tool_use_id: null, message: { id: 'm' + Math.random(), model: process.env.FAKE_MODEL || 'claude-opus-5-5', usage: { input_tokens: 10, output_tokens: 5 }, content: [{ type: 'tool_use', id: 'u' + Math.random(), name, input }] } });
 for (const s of plan.skills ?? []) call('Skill', { skill: s });
 for (const r of plan.reads ?? []) call('Read', { file_path: path.join(pd, r) });
 if (plan.agent) {
@@ -216,7 +216,7 @@ const g = (cwd, ...a) => sh(cwd, 'git', ['-c', 'user.name=t', '-c', 'user.email=
  * A repository with the plugin `idea-loop` (skills grill, to-spec, retro) at commit `base`, then the cases at HEAD. `cases` maps a case name to
  * what to override in `goodCase()` (a `repo` of another project needs `home`: the projects listed in home's AGENTS.md as `{name: path}`).
  */
-function setup({ cases = { 'grill-a-plan': {} }, plan = [{ skills: ['idea-loop:grill'] }], home = {} } = {}) {
+function setup({ cases = { 'grill-a-plan': {} }, plan = [{ skills: ['idea-loop:grill'] }], home = {}, projectSettings = null } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'route-e2e-'));
   const repo = join(root, 'repo');
   const put = (rel, text) => {
@@ -225,6 +225,7 @@ function setup({ cases = { 'grill-a-plan': {} }, plan = [{ skills: ['idea-loop:g
   };
   mkdirSync(repo);
   put('README.md', 'a project\n');
+  if (projectSettings) put('.claude/settings.json', JSON.stringify(projectSettings));
   put('idea-loop/.claude-plugin/plugin.json', JSON.stringify({ name: 'idea-loop', version: '0.0.0' }));
   for (const s of ['grill', 'to-spec', 'retro']) put(`idea-loop/skills/productivity/${s}/SKILL.md`, skillMd(s, `${s} 的描述`));
   put('idea-loop/skills/productivity/grill/references/x.md', 'x\n');
@@ -251,24 +252,32 @@ function setup({ cases = { 'grill-a-plan': {} }, plan = [{ skills: ['idea-loop:g
   chmodSync(dyna, 0o755);
   const log = join(root, 'calls.log');
   writeFileSync(log, '');
-  return { root, repo, commit, bin, plan: planFile, log, dyna, homeDir, tmp: mkdtempSync(join(tmpdir(), 'sbx-')), out: join(root, 'out') };
+  // the user's own HOME of the run: the runner reads Claude Code's settings from `<userHome>/.claude/settings.json`, never the real machine's
+  const userHome = join(root, 'user-home');
+  mkdirSync(join(userHome, '.claude'), { recursive: true });
+  return { root, repo, commit, bin, plan: planFile, log, dyna, homeDir, userHome, tmp: mkdtempSync(join(tmpdir(), 'sbx-')), out: join(root, 'out') };
 }
+
+/** Write the user-level settings of the run (`~/.claude/settings.json` under the run's own HOME). */
+const setUserSettings = (env, settings) => writeFileSync(join(env.userHome, '.claude', 'settings.json'), JSON.stringify(settings));
 
 const sessions = (env) => (existsSync(`${env.log}.json`) ? readFileSync(`${env.log}.json`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
 const sessionCount = (env) => readFileSync(env.log, 'utf8').split('\n').filter(Boolean).length;
 const setPlan = (env, plan) => writeFileSync(env.plan, JSON.stringify(plan));
 
-function run(env, args, { skills = SKILL_LIST } = {}) {
+function run(env, args, { skills = SKILL_LIST, vars = {} } = {}) {
+  const inherited = { ...process.env };
+  for (const k of ['CLAUDE_CONFIG_DIR', ...MODEL_ENV]) delete inherited[k]; // what the machine running the tests has set must not decide the model of a test
   return spawnSync(process.execPath, [ROUTE, '--worktree', env.repo, '--out', env.out, '--dyna', env.dyna, ...args], {
     encoding: 'utf8',
     env: {
-      ...process.env, RETRO_CLAUDE_BIN: env.bin, FAKE_LOG: env.log, FAKE_PLAN: env.plan, FAKE_SKILLS: JSON.stringify(skills), TMPDIR: env.tmp, IDEA_LOOP_HOME: env.homeDir,
+      ...inherited, HOME: env.userHome, RETRO_CLAUDE_BIN: env.bin, FAKE_LOG: env.log, FAKE_PLAN: env.plan, FAKE_SKILLS: JSON.stringify(skills), TMPDIR: env.tmp, IDEA_LOOP_HOME: env.homeDir, ...vars,
     },
     timeout: 120_000,
   });
 }
 
-// the one result file the runner wrote (they are named by the content's fingerprint; a file named by a commit is the old kind)
+// the one result file the runner wrote (result files are named by the content's fingerprint: 64 hex)
 const stored = (env) => {
   const dir = join(env.repo, '.tmp', 'route');
   const files = readdirSync(dir).filter((f) => /^[0-9a-f]{64}\.json$/.test(f));
@@ -629,19 +638,147 @@ test('e2e: uncommitted changes under the plugin dir are the content: the fingerp
   assert.equal(sessionCount(env), 4);
 });
 
-test('e2e: a result file named by a commit (what the runner kept before) is never read, and is no error', () => {
+test('e2e: a file in .tmp/route/ that is not named by a fingerprint (a commit id, say) is never read, and is no error', () => {
   const env = setup();
   const head = g(env.repo, 'rev-parse', 'HEAD').stdout.trim();
   mkdirSync(cacheDir(env), { recursive: true });
-  const old = { head, model: null, ranAt: '2026-12-01T00:00:00Z', spent: 1, results: { 'grill-a-plan': { case: 'grill-a-plan', outcome: 'pass', ok: true, lines: ['✓ grill-a-plan：过（旧文件）'] } } };
-  writeFileSync(join(cacheDir(env), `${head}.json`), JSON.stringify(old));
+  const named = { head, model: null, ranAt: '2026-12-01T00:00:00Z', spent: 1, results: { 'grill-a-plan': { case: 'grill-a-plan', outcome: 'pass', ok: true, lines: ['✓ grill-a-plan：过（别处的文件）'] } } };
+  writeFileSync(join(cacheDir(env), `${head}.json`), JSON.stringify(named));
   writeFileSync(join(cacheDir(env), `${'a'.repeat(40)}.json`), 'not json at all');
   const r = run(env, ['--all']);
   assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.equal(sessionCount(env), 1, 'the old file did not stand in for a run');
-  assert.doesNotMatch(r.stdout + r.stderr, /旧文件/);
-  assert.equal(cacheFiles(env).length, 3, 'the old files are left alone, the new one is written beside them');
+  assert.equal(sessionCount(env), 1, 'the file did not stand in for a run');
+  assert.doesNotMatch(r.stdout + r.stderr, /别处的文件/);
+  assert.equal(cacheFiles(env).length, 3, 'the files are left alone, the result is written beside them');
   assert.match(run(env, ['--all']).stdout, /不再起会话/);
+});
+
+// ---------- the model is the one Claude Code would run on ----------
+
+test('e2e: without --model the model is the settings\' (user level): changing it from opus to sonnet runs again, and a hit says which model the last sessions ran on', () => {
+  const env = setup();
+  setUserSettings(env, { model: 'opus[1m]' });
+  assert.equal(run(env, ['--all'], { vars: { FAKE_MODEL: 'claude-opus-5-5' } }).status, 0);
+  assert.equal(sessionCount(env), 1);
+  const hit = run(env, ['--all']);
+  assert.match(hit.stdout, /不再起会话，上次的结果/);
+  assert.match(hit.stdout, /实际用的模型 claude-opus-5-5/, hit.stdout);
+  assert.equal(sessionCount(env), 1);
+  setUserSettings(env, { model: 'sonnet' });
+  assert.equal(run(env, ['--all'], { vars: { FAKE_MODEL: 'claude-sonnet-5-5' } }).status, 0);
+  assert.equal(sessionCount(env), 2, 'the model of the settings changed: the old result does not stand in');
+  assert.match(run(env, ['--all']).stdout, /实际用的模型 claude-sonnet-5-5/);
+  assert.equal(sessionCount(env), 2);
+  // the settings that say nothing about a model are a model too: the machine's default, which is a different entry from "sonnet"
+  setUserSettings(env, { theme: 'dark' });
+  assert.equal(run(env, ['--all']).status, 0);
+  assert.equal(sessionCount(env), 3);
+  // other keys of the settings are not part of it
+  setUserSettings(env, { theme: 'light', permissions: {} });
+  assert.match(run(env, ['--all']).stdout, /不再起会话/);
+  assert.equal(sessionCount(env), 3);
+});
+
+test('e2e: --model, then ANTHROPIC_MODEL, decide before the settings do: the settings\' model changing then is not a change of model', () => {
+  const env = setup();
+  setUserSettings(env, { model: 'opus' });
+  assert.equal(run(env, ['--all', '--model', 'haiku']).status, 0);
+  assert.equal(sessionCount(env), 1);
+  setUserSettings(env, { model: 'sonnet' });
+  assert.match(run(env, ['--all', '--model', 'haiku']).stdout, /不再起会话/, 'the flag decides, the settings do not matter');
+  assert.equal(sessionCount(env), 1);
+  assert.equal(run(env, ['--all', '--model', 'sonnet']).status, 0);
+  assert.equal(sessionCount(env), 2, 'another flag is another model');
+  // the environment variable, no flag
+  assert.equal(run(env, ['--all'], { vars: { ANTHROPIC_MODEL: 'opus' } }).status, 0);
+  assert.equal(sessionCount(env), 3);
+  setUserSettings(env, { model: 'haiku' });
+  assert.match(run(env, ['--all'], { vars: { ANTHROPIC_MODEL: 'opus' } }).stdout, /不再起会话/, 'the variable beats the settings');
+  assert.equal(sessionCount(env), 3);
+  assert.equal(run(env, ['--all'], { vars: { ANTHROPIC_MODEL: 'sonnet' } }).status, 0);
+  assert.equal(sessionCount(env), 4, 'the variable changed');
+});
+
+test('e2e: the variables that say which id an alias stands for, in the environment or in the settings\' env, are part of the model', () => {
+  const env = setup();
+  setUserSettings(env, { model: 'opus' });
+  assert.equal(run(env, ['--all']).status, 0);
+  assert.equal(run(env, ['--all'], { vars: { ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-opus-4-8' } }).status, 0);
+  assert.equal(sessionCount(env), 2, 'the environment redefines what opus is');
+  assert.match(run(env, ['--all'], { vars: { ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-opus-4-8' } }).stdout, /不再起会话/);
+  setUserSettings(env, { model: 'opus', env: { ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-opus-4-7' } });
+  assert.equal(run(env, ['--all']).status, 0);
+  assert.equal(sessionCount(env), 3, 'the settings\' env redefines what opus is');
+  setUserSettings(env, { model: 'opus', env: { ANTHROPIC_DEFAULT_OPUS_MODEL: 'claude-opus-4-7', UNRELATED: '1' } });
+  assert.match(run(env, ['--all']).stdout, /不再起会话/, 'a variable that has nothing to do with the model is not part of it');
+  assert.equal(sessionCount(env), 3);
+});
+
+test('e2e: the project\'s settings (as of the case\'s commit) beat the user\'s: the user changing the model is no change when the project has one', () => {
+  const env = setup({ projectSettings: { model: 'sonnet' } });
+  setUserSettings(env, { model: 'opus' });
+  assert.equal(run(env, ['--all']).status, 0);
+  assert.equal(sessionCount(env), 1);
+  setUserSettings(env, { model: 'haiku' });
+  assert.match(run(env, ['--all']).stdout, /不再起会话/, 'the project\'s model is the one the session runs on');
+  assert.equal(sessionCount(env), 1);
+  // the project's file is not the working tree's: it is what the case's commit has, which is what the session's copy has
+  writeFileSync(join(env.repo, '.claude', 'settings.json'), JSON.stringify({ model: 'opus' }));
+  assert.match(run(env, ['--all']).stdout, /不再起会话/, 'the working tree\'s .claude/settings.json is not the session\'s');
+  assert.equal(sessionCount(env), 1);
+});
+
+test('e2e: CLAUDE_CONFIG_DIR moves the user settings, as it does for Claude Code', () => {
+  const env = setup();
+  const other = join(env.root, 'other-config');
+  mkdirSync(other);
+  setUserSettings(env, { model: 'opus' });
+  writeFileSync(join(other, 'settings.json'), JSON.stringify({ model: 'sonnet' }));
+  assert.equal(run(env, ['--all']).status, 0);
+  assert.equal(run(env, ['--all'], { vars: { CLAUDE_CONFIG_DIR: other } }).status, 0);
+  assert.equal(sessionCount(env), 2, 'the settings in the other directory are another model');
+  writeFileSync(join(other, 'settings.json'), JSON.stringify({ model: 'haiku' }));
+  assert.equal(run(env, ['--all'], { vars: { CLAUDE_CONFIG_DIR: other } }).status, 0);
+  assert.equal(sessionCount(env), 3);
+});
+
+test('modelKey: nothing set anywhere is null; the organisation\'s settings beat the project\'s and the user\'s; the settings\' model is left out when the flag or ANTHROPIC_MODEL decides', () => {
+  const root = mkdtempSync(join(tmpdir(), 'route-model-'));
+  const user = join(root, '.claude');
+  mkdirSync(user);
+  const managed = join(root, 'managed-settings.json');
+  const cases = [{ name: 'a', commit: 'HEAD' }];
+  const key = (over = {}) => modelKey({ flag: null, env: { HOME: root }, cases, cloneOf: () => root, managedFile: managed, ...over });
+  assert.equal(key(), null, 'no settings, no variable, no flag');
+  writeFileSync(join(user, 'settings.json'), JSON.stringify({ model: 'opus' }));
+  const userOnly = key();
+  assert.match(userOnly, /opus/);
+  writeFileSync(managed, JSON.stringify({ model: 'sonnet' }));
+  assert.match(key(), /sonnet/);
+  assert.doesNotMatch(key(), /opus/, 'the organisation\'s model is the one');
+  assert.doesNotMatch(key({ flag: 'haiku' }), /sonnet|opus/, 'the flag decides, the settings are not in the key');
+  assert.match(key({ flag: 'haiku' }), /haiku/);
+  assert.doesNotMatch(key({ env: { HOME: root, ANTHROPIC_MODEL: 'opus' } }), /sonnet/);
+  assert.notEqual(key({ flag: 'haiku' }), key({ flag: 'opus' }));
+  // a settings file that is not JSON says nothing
+  writeFileSync(managed, 'not json');
+  assert.equal(key(), userOnly);
+  assert.ok(MODEL_ENV.includes('ANTHROPIC_MODEL'));
+  assert.match(managedSettingsFile('darwin'), /ClaudeCode\/managed-settings\.json$/);
+  assert.equal(managedSettingsFile('linux'), '/etc/claude-code/managed-settings.json');
+  rmSync(root, { recursive: true, force: true });
+});
+
+test('modelsRan: the models the cached sessions ran on, from the traces of the selected cases only', () => {
+  const results = {
+    a: { attempts: [{ trace: { model: 'claude-opus-5-5' } }, { trace: { model: 'claude-opus-5-5' } }] },
+    b: { attempts: [{ trace: { model: 'claude-sonnet-5-5' } }] },
+    c: { attempts: [{ trace: {} }, { status: 'no-result' }] },
+  };
+  assert.deepEqual(modelsRan(results, [{ name: 'a' }, { name: 'b' }, { name: 'c' }]), ['claude-opus-5-5', 'claude-sonnet-5-5']);
+  assert.deepEqual(modelsRan(results, [{ name: 'a' }]), ['claude-opus-5-5']);
+  assert.deepEqual(modelsRan(results, [{ name: 'c' }, { name: 'gone' }]), []);
+  assert.deepEqual(modelsRan(undefined, [{ name: 'a' }]), []);
 });
 
 test('e2e: a session is given at most 6 turns and 3 minutes and ends when it starts an agent; what happened before that is judged', () => {

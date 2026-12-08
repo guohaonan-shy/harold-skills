@@ -444,9 +444,12 @@ listed as not run and count as not passed. The result goes to `<repo>/.tmp/route
 plugin list of the session's `init` event (which skills are available depends on the machine). The fingerprint is a hash of the content of
 every file of the plugin directory (the whole `idea-loop/`, cases included, as the working tree has them: uncommitted changes count, git-ignored
 files do not), the selected cases and the model; so a run whose three are what they were last time, with the selected cases all passing (a
-`known_fail` one does not count against), starts no session and prints that result, whatever the head: a commit that only changes `dyna/`, a test
-outside the plugin or another plugin hits it, any file changed under `idea-loop/` or another model does not. A result file named by a commit
-(the older kind) is never read. Exit codes: 0 all passed, 1 a case did not pass or some were not run,
+`known_fail` one does not count against), starts no session and prints that result and the model it actually ran on, whatever the head: a commit
+that only changes `dyna/`, a test outside the plugin or another plugin hits it, any file changed under `idea-loop/` or another model does not.
+Without `--model` the model is the one Claude Code would pick: `ANTHROPIC_MODEL`, else the `model` of the organisation's, the project's
+(as of the case's commit) or the user's `settings.json`, in that order, plus the variables that say which id an alias stands for; so switching
+the default model from opus to sonnet runs again. The same alias moving to a new generation is not seen: pass `--model` with the id. Only a
+file named by a 64-hex fingerprint is a result; other files in `.tmp/route/` are left alone. Exit codes: 0 all passed, 1 a case did not pass or some were not run,
 2 a malformed case or a missing environment (a project's clone, a commit), 5 a session produced nothing. Details: the header of
 `evals/route/route.mjs`. Needs a command line (`dyna`) of 0.0.36 or newer, which has `trace read --plugin-root` and `agent claude run --max-turns`; point the runner
 at a local build with `--dyna <bin>` until that version is released.
