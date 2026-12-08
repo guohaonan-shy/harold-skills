@@ -843,6 +843,9 @@ func NewIssue(gh GH, types *Types, o NewIssueOpts) (int, error) {
 	if o.Kind != "" && !contains(Kinds, o.Kind) {
 		return 0, fmt.Errorf("--kind 只能是 %s（给的是「%s」）", strings.Join(Kinds, " / "), o.Kind)
 	}
+	if o.Kind == RolloutKind {
+		return 0, fmt.Errorf("--kind=%s 只给放量父 issue：带 --project=<号>… 和 --sub 开（一个普通 issue 不带这个 kind）", RolloutKind)
+	}
 	if state == "todo" && o.Priority == "" {
 		return 0, fmt.Errorf("开成 todo 要带 --priority（P0 / P1 / P2）")
 	}
@@ -1226,7 +1229,8 @@ func SetState(gh GH, docs, state string, numbers []int, o FlipOpts) ([]string, e
 	return lines, nil
 }
 
-// Reconcile flips what needs no judgement: every PR merged → done; every PR ready → in-review.
+// Reconcile flips what needs no judgement: every PR merged → done; every PR ready → in-review. Then, for every open
+// rollout parent, it blocks the issues that joined its Projects since (BlockForRollouts), and says which.
 func Reconcile(gh GH) (done, problems []string, err error) {
 	open, err := OpenIssues(gh, "")
 	if err != nil {
@@ -1255,13 +1259,20 @@ func Reconcile(gh GH) (done, problems []string, err error) {
 	for _, i := range open {
 		byNumber[i.Number] = i
 	}
+	gone, moved := map[int]bool{}, map[int]string{}
 	for _, a := range actions {
 		if err := move(gh, byNumber[a.N], a.To, fmt.Sprintf("%s，翻成 %s。", a.Why, a.To)); err != nil {
 			return done, problems, err
 		}
 		done = append(done, fmt.Sprintf("#%d: %s → %s（%s）", a.N, a.From, a.To, a.Why))
+		moved[a.N] = a.To
+		if _, closes := Closed[a.To]; closes {
+			gone[a.N] = true
+		}
 	}
-	return done, problems, nil
+	blocks, err := BlockForRollouts(gh, open, gone, moved)
+	done = append(done, blocks...)
+	return done, problems, err
 }
 
 const consolidationMark = "由整合定时任务开出"

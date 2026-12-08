@@ -53,12 +53,12 @@ var about = map[string]string{
 
 var colors = map[string]string{"triage": "1d76db", "in-design": "5319e7", "todo": "0e8a16", "in-progress": "fbca04", "in-review": "d93f0b"}
 
-// Kinds and their labels.
-var Kinds = []string{"bug", "feature", "improvement"}
+// Kinds and their labels. `rollout` marks a rollout parent (see rollout.go) and sits on nothing else.
+var Kinds = []string{"bug", "feature", "improvement", RolloutKind}
 
 const KindPrefix = "kind:"
 
-var kindColors = map[string]string{"bug": "d73a4a", "feature": "a2eeef", "improvement": "7057ff"}
+var kindColors = map[string]string{"bug": "d73a4a", "feature": "a2eeef", "improvement": "7057ff", RolloutKind: "bfd4f2"}
 
 // Priorities and their labels.
 var Priorities = []string{"P0", "P1", "P2"}

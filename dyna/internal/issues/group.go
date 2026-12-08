@@ -38,8 +38,23 @@ func AddSub(gh GH, parent, child int) error {
 	if err != nil {
 		return err
 	}
-	_, err = gh([]string{"api", "-X", "POST", fmt.Sprintf("repos/{owner}/{repo}/issues/%d/sub_issues", parent), "-F", fmt.Sprintf("sub_issue_id=%d", c.ID), "-F", "replace_parent=true"})
-	return err
+	if _, err = gh([]string{"api", "-X", "POST", fmt.Sprintf("repos/{owner}/{repo}/issues/%d/sub_issues", parent), "-F", fmt.Sprintf("sub_issue_id=%d", c.ID), "-F", "replace_parent=true"}); err != nil {
+		return err
+	}
+	if IsRollout(p) && c.BlockedBy > 0 {
+		// a step of a rollout is not held back by the rollout itself: the block it got while it was an issue of the
+		// Project (before it was hung here) would never lift, the parent being open until the steps are done
+		blockers, err := ListBlockers(gh, child)
+		if err != nil {
+			return err
+		}
+		for _, b := range blockers {
+			if b.Number == parent {
+				return RemoveBlocker(gh, child, parent)
+			}
+		}
+	}
+	return nil
 }
 
 // RemoveSub takes #child off #parent.
@@ -96,6 +111,11 @@ func SyncParentPriority(gh GH, parent int) (string, error) {
 // no open issue has the same title. It opens in triage (or backlog), hangs the sub-issues under it and gives it
 // their highest priority. Nothing is created unless every check passed.
 func NewParent(gh GH, title, body, state string, subs []int) (int, error) {
+	return newParent(gh, title, body, state, subs, "")
+}
+
+// newParent is NewParent that also gives the parent a `kind:` label when kind is not empty (a rollout parent).
+func newParent(gh GH, title, body, state string, subs []int, kind string) (int, error) {
 	if strings.TrimSpace(title) == "" {
 		return 0, fmt.Errorf("没给标题")
 	}
@@ -127,6 +147,9 @@ func NewParent(gh GH, title, body, state string, subs []int) (int, error) {
 	args := []string{"issue", "create", "--title", strings.TrimSpace(title), "--body", body}
 	if state == "triage" {
 		args = append(args, "--label", Label("triage"))
+	}
+	if kind != "" {
+		args = append(args, "--label", KindPrefix+kind)
 	}
 	out, err := gh(args)
 	if err != nil {

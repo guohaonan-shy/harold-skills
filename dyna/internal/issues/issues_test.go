@@ -726,7 +726,7 @@ func TestLabelsCreatesTheMissingOnesAndListsTheRestWithTheirUse(t *testing.T) {
 		return out
 	}
 	eq(t, pick("status:"), []string{"status:triage", "status:in-design", "status:in-progress", "status:in-review"})
-	eq(t, pick("kind:"), []string{"kind:bug", "kind:feature", "kind:improvement"})
+	eq(t, pick("kind:"), []string{"kind:bug", "kind:feature", "kind:improvement", "kind:rollout"})
 	eq(t, pick("type:"), []string{"type:billing", "type:seo/backlink", "type:seo/blog", "type:uiux"})
 	eq(t, pick("priority:"), []string{"priority:P0", "priority:P1", "priority:P2"})
 	mustMatch(t, `  bug（2 个 open issue 在用）`, r.out)
@@ -737,7 +737,7 @@ func TestLabelsCreatesTheMissingOnesAndListsTheRestWithTheirUse(t *testing.T) {
 		}
 	}
 	kept := issues.KeptLabels(mustTypes(t))
-	if !kept["kind:improvement"] || kept["status:done"] || !kept["priority:P1"] {
+	if !kept["kind:improvement"] || !kept["kind:rollout"] || kept["status:done"] || !kept["priority:P1"] {
 		t.Fatal("kept set")
 	}
 }
