@@ -66,7 +66,7 @@ func Command(d Deps) *cobra.Command {
 
 	read := &cobra.Command{
 		Use:           "read <日志文件>",
-		Short:         "把一份会话日志读成会话级指标（轮数、token、上下文、费用、耗时、压缩、工具报错、人的消息数，加载的 skill、读过的 reference、dyna 调用与报错、绕开 dyna 手写 gh/git 的次数，及项目、issue、idea-loop 版本等标签）；同名目录下的子代理日志一并读；也读 claude -p --output-format stream-json 的事件流（回放留下的），按记录形状认格式，字段同名（事件流的输出 token 取结尾 result 事件按模型的汇总，output_tokens_from 说取自哪里）；给 --plugin-root 时另数读过的插件文件（plugin_files）和起过的 agent（agents）；--json 出 JSON",
+		Short:         "把一份会话日志读成会话级指标（轮数、token、上下文、费用、耗时、压缩、工具报错、人的消息数，加载的 skill（子代理加载的另列在 subagents.skills）、读过的 reference、dyna 调用与报错、绕开 dyna 手写 gh/git 的次数，及项目、issue、idea-loop 版本等标签）；同名目录下的子代理日志一并读；也读 claude -p --output-format stream-json 的事件流（回放留下的），按记录形状认格式，字段同名（事件流的输出 token 取结尾 result 事件按模型的汇总，output_tokens_from 说取自哪里）；给 --plugin-root 时另数读过的插件文件（plugin_files）和起过的 agent（agents）；--json 出 JSON",
 		Args:          cobra.ArbitraryArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,

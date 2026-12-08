@@ -51,6 +51,9 @@ type Subagents struct {
 	Count   int            `json:"count"`
 	Tokens  SubagentTokens `json:"tokens"`
 	CostUSD *float64       `json:"cost_usd"`
+	// Skills is the skills the subagents loaded (Skill calls), by name. The main session's own are in Session.Skills,
+	// which never includes these; "did the run use a skill" asks both.
+	Skills map[string]int `json:"skills"`
 }
 
 // Where the output tokens of a session come from. A session log has them exactly; an event stream's per-reply usage is
@@ -544,7 +547,11 @@ func build(main analysis, subs []analysis, subCount int, versionTexts []string, 
 	// Subagents: their own tokens and cost, never mixed into the main fields.
 	subTotal := Tokens{}
 	subByModel := map[string]*usageSum{}
+	s.Subagents.Skills = map[string]int{}
 	for _, sub := range subs {
+		for k, n := range sub.skills {
+			s.Subagents.Skills[k] += n
+		}
 		// What a subagent read and started counts for the session: "was the changed file used" does not ask who used it.
 		for k, n := range sub.pluginFiles {
 			s.PluginFiles[k] += n

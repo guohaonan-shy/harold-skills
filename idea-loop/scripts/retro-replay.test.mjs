@@ -250,12 +250,27 @@ const where = () => {
 };
 const probe = { GH_TOKEN: process.env.GH_TOKEN ?? null, GITHUB_TOKEN: process.env.GITHUB_TOKEN ?? null, GH_CONFIG_DIR: dirIn ?? null, ghDirEntries: dirIn && fs.existsSync(dirIn) ? fs.readdirSync(dirIn) : null, UNRELATED: process.env.UNRELATED_VAR ?? null, home, memory: fs.existsSync('.claude/CLAUDE.md') ? fs.readFileSync('.claude/CLAUDE.md', 'utf8') : null, dynaBin: process.env.IDEA_LOOP_DYNA_BIN ?? null, ...where() };
 fs.appendFileSync(process.env.FAKE_LOG + '.json', JSON.stringify({ kind: pd ? 'worker' : 'judge', prompt, cwd: process.cwd(), pluginDir: pd, probe }) + '\\n');
-const emit = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
-const result = (text) => emit({ type: 'result', result: text, total_cost_usd: 0.25, num_turns: 1, duration_ms: 5, modelUsage: { fake: {} } });
+let seq = 0;
+const nextId = () => 'id' + (++seq);
+let sessionId = 'fake-session';
+const emit = (o) => process.stdout.write(JSON.stringify({ session_id: sessionId, ...o }) + '\\n');
+const markOf = (mark, key, fallback) => { const m = new RegExp('^' + key + ': (.*)$', 'm').exec(mark); return m ? Number(m[1]) : fallback; };
+let resultOpts = {};
+const result = (text) => emit({ type: 'result', result: text, total_cost_usd: resultOpts.cost ?? 0.25, num_turns: 1, duration_ms: resultOpts.duration ?? 5, modelUsage: { fake: resultOpts.output == null ? {} : { outputTokens: resultOpts.output } } });
 if (pd) {
   const mark = fs.readFileSync(path.join(pd, 'MARK'), 'utf8');
+  resultOpts = { cost: markOf(mark, 'cost'), duration: markOf(mark, 'duration'), output: markOf(mark, 'output') };
+  if (/^nosession$/m.test(mark)) sessionId = undefined; // a stream the command line cannot tell is one
+  // "turns: N": N replies with usage; "toolerror": a Bash call whose result is an error; "subskill: S": a sub-agent loads skill S
+  for (let i = 0; i < markOf(mark, 'turns', 0); i++) emit({ type: 'assistant', parent_tool_use_id: null, message: { id: nextId(), model: 'fake', usage: { input_tokens: 10, output_tokens: 1 }, content: [] } });
+  if (/^toolerror$/m.test(mark)) {
+    const id = nextId();
+    emit({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'tool_use', id, name: 'Bash', input: { command: 'false' } }] } });
+    emit({ type: 'user', parent_tool_use_id: null, message: { content: [{ type: 'tool_result', tool_use_id: id, is_error: true, content: 'boom' }] } });
+  }
+  for (const u of mark.matchAll(/^subskill: (.*)$/gm)) emit({ type: 'assistant', parent_tool_use_id: 'toolu_parent', message: { content: [{ type: 'tool_use', id: nextId(), name: 'Skill', input: { skill: u[1] } }] } });
   if (/^agent$/m.test(mark)) {
-    emit({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'tool_use', id: 't1', name: 'Agent', input: {} }] } });
+    emit({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'tool_use', id: nextId(), name: 'Agent', input: {} }] } });
     setInterval(() => {}, 1000);
   } else {
     const m = /^reply: (.*)$/m.exec(mark);
@@ -266,14 +281,14 @@ if (pd) {
       fs.appendFileSync(process.env.FAKE_LOG + '.peek', JSON.stringify({ reply: m ? m[1] : null, rel: u[1], content }) + '\\n');
     }
     for (const u of mark.matchAll(/^bash: (.*)$/gm)) {
-      emit({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'tool_use', id: 'b1', name: 'Bash', input: { command: u[1] } }] } });
+      emit({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'tool_use', id: nextId(), name: 'Bash', input: { command: u[1] } }] } });
     }
     for (const u of mark.matchAll(/^readproj: (.*)$/gm)) {
-      emit({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'tool_use', id: 'r1', name: 'Read', input: { file_path: path.join(process.cwd(), u[1]) } }] } });
+      emit({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'tool_use', id: nextId(), name: 'Read', input: { file_path: path.join(process.cwd(), u[1]) } }] } });
     }
     for (const u of mark.matchAll(/^(skill|read): (.*)$/gm)) {
       const input = u[1] === 'skill' ? { skill: u[2] } : { file_path: path.join(pd, u[2]) };
-      emit({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'tool_use', id: 'u1', name: u[1] === 'skill' ? 'Skill' : 'Read', input }] } });
+      emit({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'tool_use', id: nextId(), name: u[1] === 'skill' ? 'Skill' : 'Read', input }] } });
     }
     fs.mkdirSync('docs', { recursive: true });
     fs.writeFileSync('docs/out.md', text);
@@ -285,7 +300,7 @@ if (pd) {
       g('add', '-A');
       g('commit', '-q', '-m', 'spec');
     }
-    emit({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'tool_use', id: 't1', name: 'Write', input: {} }] } });
+    emit({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'tool_use', id: nextId(), name: 'Write', input: {} }] } });
     result(text);
   }
 } else {
@@ -731,7 +746,8 @@ test('fileBody gives the text of a text file and a one-line note for a binary on
 // Spec replay-run-large-now, ticket 05: did the post-change run use what the change touched?
 // ---------------------------------------------------------------------------------------------
 
-const tool = (name, input, parent = null) => ({ type: 'assistant', parent_tool_use_id: parent, message: { content: [{ type: 'tool_use', id: 'x', name, input }] } });
+let toolSeq = 0;
+const tool = (name, input, parent = null) => ({ type: 'assistant', session_id: 's1', parent_tool_use_id: parent, message: { content: [{ type: 'tool_use', id: `x${++toolSeq}`, name, input }] } });
 const CHANGE = {
   files: ['skills/engineering/demo/SKILL.md', 'skills/engineering/demo/references/more.md', 'agents/helper.md'],
   skills: ['idea-loop:demo'],
@@ -739,38 +755,58 @@ const CHANGE = {
 };
 const ROOTS = ['/tmp/ab12/idea-loop', '/private/tmp/ab12/idea-loop'];
 
+/**
+ * The check reads the run's health (`dyna trace read`), not its event stream: these tests make the stream the way a run would leave
+ * it, have the real `dyna` read it (with the plugin spellings the runner passes), and hand the result to `exercisedBy`.
+ */
+function traceOf(events, { roots = ROOTS, relDirs = [] } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'trace-of-'));
+  try {
+    const file = join(dir, 'run.stream.jsonl');
+    writeFileSync(file, [{ type: 'system', subtype: 'init', session_id: 's1' }, ...events].map((e) => JSON.stringify(e)).join('\n') + '\n');
+    const args = ['trace', 'read', file, '--json', ...roots.flatMap((r) => ['--plugin-root', r]), ...relDirs.flatMap((d) => ['--plugin-rel-dir', d])];
+    const r = runDyna(args, { cwd: dir });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+/** `exercisedBy` over the health of a run that made these tool calls. */
+const exercised = (events, change, opts = {}, scope = {}) => exercisedBy(traceOf(events, scope), change, opts);
+
 test('exercisedBy: a Read of a changed file under the post-change plugin dir counts, and says which file', () => {
-  const r = exercisedBy([tool('Read', { file_path: '/tmp/ab12/idea-loop/skills/engineering/demo/references/more.md' })], CHANGE, { roots: ROOTS });
+  const r = exercised([tool('Read', { file_path: '/tmp/ab12/idea-loop/skills/engineering/demo/references/more.md' })], CHANGE, {});
   assert.deepEqual(r, { status: 'hit', via: 'read', name: 'skills/engineering/demo/references/more.md', changed: 3 });
-  const real = exercisedBy([tool('Read', { file_path: '/private/tmp/ab12/idea-loop/agents/helper.md' })], CHANGE, { roots: ROOTS });
+  const real = exercised([tool('Read', { file_path: '/private/tmp/ab12/idea-loop/agents/helper.md' })], CHANGE, {});
   assert.equal(real.name, 'agents/helper.md', 'the other spelling of the same dir (/tmp vs /private/tmp) counts too');
 });
 
 test('exercisedBy: a Skill call for the skill a changed SKILL.md or reference belongs to counts', () => {
-  const r = exercisedBy([tool('Skill', { skill: 'idea-loop:demo' })], CHANGE, { roots: ROOTS });
+  const r = exercised([tool('Skill', { skill: 'idea-loop:demo' })], CHANGE, {});
   assert.deepEqual(r, { status: 'hit', via: 'skill', name: 'idea-loop:demo', changed: 3 });
 });
 
 test('exercisedBy: an Agent call for the agent a changed definition is counts', () => {
-  const r = exercisedBy([tool('Agent', { subagent_type: 'idea-loop:helper' })], CHANGE, { roots: ROOTS });
+  const r = exercised([tool('Agent', { subagent_type: 'idea-loop:helper' })], CHANGE, {});
   assert.deepEqual(r, { status: 'hit', via: 'agent', name: 'idea-loop:helper', changed: 3 });
-  assert.equal(exercisedBy([tool('Task', { subagent_type: 'idea-loop:helper' })], CHANGE, { roots: ROOTS }).status, 'hit', 'Task is the older name of the same tool');
+  assert.equal(exercised([tool('Task', { subagent_type: 'idea-loop:helper' })], CHANGE, {}).status, 'hit', 'Task is the older name of the same tool');
 });
 
 test('exercisedBy: a hit inside a sub-agent counts like one in the main session', () => {
-  const r = exercisedBy([tool('Skill', { skill: 'idea-loop:demo' }, 'toolu_parent')], CHANGE, { roots: ROOTS });
+  const r = exercised([tool('Skill', { skill: 'idea-loop:demo' }, 'toolu_parent')], CHANGE, {});
   assert.equal(r.status, 'hit');
 });
 
 test('exercisedBy: a Bash command that reads a changed file by its full path counts', () => {
-  const r = exercisedBy([tool('Bash', { command: 'cat /tmp/ab12/idea-loop/skills/engineering/demo/SKILL.md | head' })], CHANGE, { roots: ROOTS });
+  const r = exercised([tool('Bash', { command: 'cat /tmp/ab12/idea-loop/skills/engineering/demo/SKILL.md | head' })], CHANGE, {});
   assert.deepEqual([r.status, r.via, r.name], ['hit', 'read', 'skills/engineering/demo/SKILL.md']);
 });
 
 test('exercisedBy: a prompt that starts with the changed skill\'s slash command counts: the harness loaded it, no tool call shows it', () => {
-  const r = exercisedBy([], CHANGE, { roots: ROOTS, prompt: '/idea-loop:demo 做这件事' });
+  const r = exercised([], CHANGE, { prompt: '/idea-loop:demo 做这件事' });
   assert.deepEqual([r.status, r.via, r.name], ['hit', 'skill', 'idea-loop:demo']);
-  assert.equal(exercisedBy([], CHANGE, { roots: ROOTS, prompt: '/idea-loop:other 做这件事' }).status, 'miss');
+  assert.equal(exercised([], CHANGE, { prompt: '/idea-loop:other 做这件事' }).status, 'miss');
 });
 
 test('exercisedBy: nothing used, or only things the change did not touch: not used', () => {
@@ -783,8 +819,8 @@ test('exercisedBy: nothing used, or only things the change did not touch: not us
     tool('Bash', { command: 'ls /tmp/ab12/idea-loop/skills' }),
     { type: 'result', result: 'done' },
   ];
-  assert.deepEqual(exercisedBy(events, CHANGE, { roots: ROOTS }), { status: 'miss', changed: 3 });
-  assert.deepEqual(exercisedBy([], CHANGE, { roots: ROOTS }), { status: 'miss', changed: 3 });
+  assert.deepEqual(exercised(events, CHANGE, {}), { status: 'miss', changed: 3 });
+  assert.deepEqual(exercised([], CHANGE, {}), { status: 'miss', changed: 3 });
 });
 
 // Spec session-start-inject-rules, ticket 01: the hook puts three kinds of file in the session at the start, so a run
@@ -798,51 +834,51 @@ const INJECTED_FILES = [
 test('exercisedBy: a change to an injected file counts as used with no read or call in the stream, via "injected"', () => {
   for (const [runtime, file] of [['claude-desktop', INJECTED_FILES[0]], ['claude-desktop', INJECTED_FILES[1]], ['magi', INJECTED_FILES[2]], ['magi', INJECTED_FILES[0]]]) {
     const change = { files: [file], skills: [], agents: [] };
-    assert.deepEqual(exercisedBy([], change, { roots: ROOTS, runtime }), { status: 'hit', via: 'injected', name: file, changed: 1 }, `${runtime} ${file}`);
+    assert.deepEqual(exercised([], change, { runtime }), { status: 'hit', via: 'injected', name: file, changed: 1 }, `${runtime} ${file}`);
   }
 });
 
 // Review round 1, S1: the hook injects only the reference of the session's own runtime.
 test("exercisedBy: the other runtime's reference is not injected: a change only to it needs a read or a call", () => {
   const onlyMagi = { files: [INJECTED_FILES[2]], skills: [], agents: [] };
-  assert.deepEqual(exercisedBy([], onlyMagi, { roots: ROOTS, runtime: 'claude-desktop' }), { status: 'miss', changed: 1 }, 'desktop session, only the magi reference changed, nothing read: not used');
+  assert.deepEqual(exercised([], onlyMagi, { runtime: 'claude-desktop' }), { status: 'miss', changed: 1 }, 'desktop session, only the magi reference changed, nothing read: not used');
   const onlyDesktop = { files: [INJECTED_FILES[1]], skills: [], agents: [] };
-  assert.deepEqual(exercisedBy([], onlyDesktop, { roots: ROOTS, runtime: 'claude-desktop' }), { status: 'hit', via: 'injected', name: INJECTED_FILES[1], changed: 1 }, 'desktop session, the desktop reference changed: used, injected');
-  assert.deepEqual(exercisedBy([], onlyDesktop, { roots: ROOTS, runtime: 'magi' }), { status: 'miss', changed: 1 }, 'and the other way round');
+  assert.deepEqual(exercised([], onlyDesktop, { runtime: 'claude-desktop' }), { status: 'hit', via: 'injected', name: INJECTED_FILES[1], changed: 1 }, 'desktop session, the desktop reference changed: used, injected');
+  assert.deepEqual(exercised([], onlyDesktop, { runtime: 'magi' }), { status: 'miss', changed: 1 }, 'and the other way round');
   // read or called, it counts again
   const read = tool('Read', { file_path: '/tmp/ab12/idea-loop/runtime/magi.md' });
-  const r = exercisedBy([read], onlyMagi, { roots: ROOTS, runtime: 'claude-desktop' });
+  const r = exercised([read], onlyMagi, { runtime: 'claude-desktop' });
   assert.deepEqual([r.status, r.via], ['hit', 'read']);
   // the runtime skill is gone: its data is a file, never a Skill call, so a call to a skill of that name counts for nothing
-  const s = exercisedBy([tool('Skill', { skill: 'idea-loop:runtime' })], onlyMagi, { roots: ROOTS, runtime: 'claude-desktop' });
+  const s = exercised([tool('Skill', { skill: 'idea-loop:runtime' })], onlyMagi, { runtime: 'claude-desktop' });
   assert.equal(s.status, 'miss');
 });
 
 test('exercisedBy: without a known runtime (unknown forced name, or none given) nothing is injected', () => {
   for (const file of INJECTED_FILES) {
     const change = { files: [file], skills: [], agents: [] };
-    assert.equal(exercisedBy([], change, { roots: ROOTS, runtime: null }).status, 'miss', file);
-    assert.equal(exercisedBy([], change, { roots: ROOTS }).status, 'miss', `${file} (no runtime given)`);
+    assert.equal(exercised([], change, { runtime: null }).status, 'miss', file);
+    assert.equal(exercised([], change, {}).status, 'miss', `${file} (no runtime given)`);
   }
 });
 
 test('exercisedBy: when the stream also shows a read, that is what is reported, not the injection', () => {
   const change = { files: [INJECTED_FILES[1]], skills: [], agents: [] };
-  const r = exercisedBy([tool('Read', { file_path: '/tmp/ab12/idea-loop/runtime/claude-desktop.md' })], change, { roots: ROOTS, runtime: 'claude-desktop' });
+  const r = exercised([tool('Read', { file_path: '/tmp/ab12/idea-loop/runtime/claude-desktop.md' })], change, { runtime: 'claude-desktop' });
   assert.deepEqual([r.status, r.via], ['hit', 'read']);
 });
 
 test('exercisedBy: a change only to other skills, or to other files under runtime/, is still not used', () => {
-  assert.deepEqual(exercisedBy([], { files: ['skills/engineering/demo/SKILL.md'], skills: ['idea-loop:demo'], agents: [] }, { roots: ROOTS, runtime: 'claude-desktop' }), { status: 'miss', changed: 1 });
+  assert.deepEqual(exercised([], { files: ['skills/engineering/demo/SKILL.md'], skills: ['idea-loop:demo'], agents: [] }, { runtime: 'claude-desktop' }), { status: 'miss', changed: 1 });
   const nearby = ['skills/productivity/evidence/references/more.md', 'runtime/notes.md', 'skills/productivity/runtime-extra/SKILL.md', 'agents/evidence.md'];
-  for (const file of nearby) assert.equal(exercisedBy([], { files: [file], skills: [], agents: [] }, { roots: ROOTS, runtime: 'claude-desktop' }).status, 'miss', file);
+  for (const file of nearby) assert.equal(exercised([], { files: [file], skills: [], agents: [] }, { runtime: 'claude-desktop' }).status, 'miss', file);
   // a change set that has one injected file among others is used through the injected one
   const mixed = { files: ['skills/engineering/demo/SKILL.md', INJECTED_FILES[1]], skills: ['idea-loop:demo'], agents: [] };
-  assert.deepEqual(exercisedBy([], mixed, { roots: ROOTS, runtime: 'claude-desktop' }), { status: 'hit', via: 'injected', name: INJECTED_FILES[1], changed: 2 });
+  assert.deepEqual(exercised([], mixed, { runtime: 'claude-desktop' }), { status: 'hit', via: 'injected', name: INJECTED_FILES[1], changed: 2 });
 });
 
 test('exercisedBy: an empty change set (only scripts changed) is not applicable, whatever the run did', () => {
-  assert.deepEqual(exercisedBy([tool('Skill', { skill: 'idea-loop:demo' })], { files: [], skills: [], agents: [] }, { roots: ROOTS }), { status: 'na', changed: 0 });
+  assert.deepEqual(exercised([tool('Skill', { skill: 'idea-loop:demo' })], { files: [], skills: [], agents: [] }, {}), { status: 'na', changed: 0 });
 });
 
 test('applyExercised: not used turns any judged outcome into "not-exercised" and keeps what the judge said; used or n/a leaves it', () => {
@@ -968,6 +1004,81 @@ test('e2e: --settle keeps "not-exercised" even when the human overrules the judg
   const settled = JSON.parse(readFileSync(join(dir, 'result.json'), 'utf8'));
   assert.equal(settled.outcome, 'not-exercised');
   assert.equal(settled.judgedOutcome, 'pass', 'the override still reached the judged answers');
+});
+
+// ---------------------------------------------------------------------------------------------
+// Spec skill-eval-health-loop, ticket 02 (#611): each side's health in the result, and the efficiency line
+// ---------------------------------------------------------------------------------------------
+
+const SLOW = 'turns: 6\noutput: 900\ncost: 0.50\nduration: 90000\ntoolerror'; // 6 replies, 900 output tokens, $0.50, 90 s, one tool error
+const FAST = 'turns: 4\noutput: 700\ncost: 0.30\nduration: 61000';
+const effLine = (stdout) => /^ {2}(效率.*)$/m.exec(stdout)?.[1];
+
+test('e2e: pre-change no, post-change yes: result.json holds both sides\' health; the efficiency line gives only the post-change numbers and says the pre-change run failed; the outcome is a pass as ever', () => {
+  const env = setup({ before: `reply: plain\n${SLOW}`, after: `reply: FIXED\n${FAST}` });
+  const r = run(env);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const res = resultJson(env, r.stdout);
+  assert.equal(res.outcome, 'pass');
+  assert.deepEqual([res.trace.before.turns, res.trace.after.turns], [6, 4]);
+  assert.deepEqual([res.trace.before.tokens.output, res.trace.after.tokens.output], [900, 700]);
+  assert.deepEqual([res.trace.before.output_tokens_from, res.trace.after.output_tokens_from], ['result', 'result']);
+  assert.deepEqual([res.trace.before.agent_ms, res.trace.after.agent_ms], [90_000, 61_000]);
+  assert.deepEqual([res.trace.before.cost_usd, res.trace.after.cost_usd], [0.5, 0.3]);
+  assert.deepEqual([res.trace.before.tool_errors, res.trace.after.tool_errors], [{ Bash: 1 }, {}]);
+  const line = effLine(r.stdout);
+  assert.match(line, /改前答否，是失败的运行，不比/);
+  assert.match(line, /轮数 4；AI 干活 1 分 1 秒；输出 token 700；费用 \$0\.30；工具报错合计 0；dyna 报错合计 0；绕路合计 0/);
+  assert.doesNotMatch(line, /→/);
+});
+
+test('e2e: both sides answer yes (a guard case): the line puts the two sides side by side with the difference; the outcome is what it was', () => {
+  const env = setup({ before: `reply: FIXED\n${SLOW}`, after: `reply: FIXED\n${FAST}`, caseExtra: { guard: true } });
+  const r = run(env);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(resultJson(env, r.stdout).outcome, 'pass');
+  assert.equal(effLine(r.stdout), '效率（改前 → 改后）：轮数 6 → 4（-2）；AI 干活 1 分 30 秒 → 1 分 1 秒（-29 秒）；输出 token 900 → 700（-200）；费用 $0.50 → $0.30（-$0.20）；工具报错合计 1 → 0（-1）；dyna 报错合计 0 → 0（不变）；绕路合计 0 → 0（不变）');
+});
+
+test('e2e: post-change no: the line marks the post-change run as a failed run and compares nothing; the exit code is what it was (1)', () => {
+  const env = setup({ before: `reply: plain\n${SLOW}`, after: `reply: plain\n${FAST}` });
+  const r = run(env);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.equal(resultJson(env, r.stdout).outcome, 'fail');
+  const line = effLine(r.stdout);
+  assert.match(line, /改后答否，是失败的运行，不比；改后（失败的运行）：轮数 4；/);
+  assert.doesNotMatch(line, /→/);
+});
+
+test('e2e: --settle keeps the health in result.json as it was, and the line follows the settled answers', () => {
+  const env = setup({ before: `reply: FIXED\n${SLOW}`, after: `reply: FIXED\n${FAST}`, caseExtra: { guard: true } });
+  const r = run(env);
+  const dir = /run dir: (.+)/.exec(r.stdout)[1].trim();
+  const first = resultJson(env, r.stdout);
+  assert.match(effLine(r.stdout), /^效率（改前 → 改后）/);
+  writeFileSync(join(env.caseDir, 'annotations.md'), `# demo\n\n- 推翻 ${first.runId} 改前=否 ｜ 判定会话看错了\n`);
+  const s = spawnSync(process.execPath, [RUNNER, '--settle', 'demo-case', '--run', dir, '--cases-root', env.casesRoot], { encoding: 'utf8' });
+  assert.equal(s.status, 0, s.stdout + s.stderr);
+  const settled = JSON.parse(readFileSync(join(dir, 'result.json'), 'utf8'));
+  assert.deepEqual(settled.trace, first.trace, 'the health is left alone');
+  assert.match(effLine(s.stdout), /改前答否，是失败的运行，不比/, 'the human said the pre-change run failed: not compared any more');
+});
+
+test('e2e: a run whose stream the command line cannot read is not a result: exit 5, and it says so', () => {
+  const env = setup({ before: 'reply: plain\nnosession', after: 'reply: FIXED' });
+  const r = run(env);
+  assert.equal(r.status, 5, r.stdout + r.stderr);
+  assert.match(r.stdout + r.stderr, /体检/);
+  assert.ok(!r.calls.includes('codex'), 'no judging on a run whose health could not be read');
+});
+
+test('e2e: the check reads the health of the post-change run: a skill loaded in a sub-agent counts as used', () => {
+  const env = setup({ before: 'reply: plain', after: 'reply: FIXED\nsubskill: idea-loop:demo', pluginFiles: { after: SKILL_FILE } });
+  const r = run(env);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const res = resultJson(env, r.stdout);
+  assert.deepEqual(res.exercised, { status: 'hit', via: 'skill', name: 'idea-loop:demo', changed: 1 });
+  assert.deepEqual(res.trace.after.subagents.skills, { 'idea-loop:demo': 1 });
 });
 
 test('e2e: a stand-in claude without RETRO_CODEX_BIN: the runner does not go looking for the real Codex, the stand-in judges', () => {
@@ -1386,15 +1497,24 @@ test('pluginRelDirOf: the plugin\'s dir in its git repository (empty at the repo
 
 test('exercisedBy: a Bash command naming a changed file by its path relative to the project counts when that project dir is given; not as the tail of a longer path or a different file', () => {
   const change = { files: ['skills/a/SKILL.md'], skills: ['p:a'], agents: [] };
-  const bash = (command) => [{ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command } }] } }];
-  const used = (command, projectRelDirs = ['tools/p']) => exercisedBy(bash(command), change, { projectRelDirs }).status;
+  const used = (command, relDirs = ['tools/p']) => exercised([tool('Bash', { command })], change, {}, { roots: [], relDirs }).status;
   assert.equal(used('cat tools/p/skills/a/SKILL.md'), 'hit');
   assert.equal(used('cat ./tools/p/skills/a/SKILL.md'), 'hit');
   assert.equal(used('head -5 "tools/p/skills/a/SKILL.md" && ls'), 'hit');
   assert.equal(used('cat /elsewhere/tools/p/skills/a/SKILL.md'), 'miss');
   assert.equal(used('cat tools/p/skills/b/SKILL.md'), 'miss');
   assert.equal(used('cat tools/p/skills/a/SKILL.md', []), 'miss', 'no project copy of the plugin: not counted');
-  assert.equal(used('cat skills/a/SKILL.md', ['']), 'hit', 'a plugin at the project root');
+});
+
+test('exercisedBy: a skill loaded inside a sub-agent comes from the health\'s own sub-agent list, and the main session\'s list does not hold it', () => {
+  const trace = traceOf([tool('Skill', { skill: 'idea-loop:demo' }, 'toolu_parent')]);
+  assert.deepEqual([trace.skills, trace.subagents.skills], [{}, { 'idea-loop:demo': 1 }]);
+  assert.deepEqual(exercisedBy(trace, CHANGE), { status: 'hit', via: 'skill', name: 'idea-loop:demo', changed: 3 });
+});
+
+test('exercisedBy: a trace with none of the fields (a plugin never asked about) is a miss, not a crash', () => {
+  assert.deepEqual(exercisedBy({}, CHANGE), { status: 'miss', changed: 3 });
+  assert.deepEqual(exercisedBy(null, CHANGE), { status: 'miss', changed: 3 });
 });
 
 // ---------------------------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 package trace
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -140,5 +141,42 @@ func TestSpellingsThatCannotBeMatchedAreRefused(t *testing.T) {
 	scope, err := NewPluginScope([]string{"/a/b/", "/a/b"}, []string{"idea-loop/", "./idea-loop"})
 	if err != nil || !strings.Contains(strings.Join(scope.Roots, " "), "/a/b") || len(scope.Roots) != 1 || !reflect.DeepEqual(scope.RelDirs, []string{"idea-loop"}) {
 		t.Fatalf("tidied: %+v, %v", scope, err)
+	}
+}
+
+// The skills a subagent loaded are listed apart (subagents.skills): the main session's `skills` stays what #610 made it,
+// and "was the changed skill used" asks both.
+func TestTheSkillsASubagentLoadedAreInSubagentsSkillsAndNotInTheMainOnesInBothFormats(t *testing.T) {
+	steps := []step{
+		asStep(amsg("m1", opus, usage(1, 1, 1, 1), call("t1", "Skill", rec{"skill": "idea-loop:grill"}), call("t2", "Agent", rec{"subagent_type": "idea-loop:helper"})), ""),
+		asStep(amsg("sa1", opus, usage(1, 1, 1, 1), call("s1", "Skill", rec{"skill": "idea-loop:demo"})), "toolu_A"),
+		asStep(amsg("sa2", opus, usage(1, 1, 1, 1), call("s2", "Skill", rec{"skill": "idea-loop:demo"}), call("s3", "Skill", rec{"skill": "idea-loop:other"})), "toolu_A"),
+	}
+	for name, s := range map[string]Session{
+		"stream":      readWith(t, streamOf(steps, nil), PluginScope{}),
+		"session log": readTranscriptWith(t, steps, PluginScope{}),
+	} {
+		if want := map[string]int{"idea-loop:grill": 1}; !reflect.DeepEqual(s.Skills, want) {
+			t.Errorf("%s: skills = %v, want %v", name, s.Skills, want)
+		}
+		if want := map[string]int{"idea-loop:demo": 2, "idea-loop:other": 1}; !reflect.DeepEqual(s.Subagents.Skills, want) {
+			t.Errorf("%s: subagent skills = %v, want %v", name, s.Subagents.Skills, want)
+		}
+	}
+}
+
+func TestSubagentsSkillsIsAnEmptyObjectWhenNoSubagentLoadedOneAndIsInTheJSON(t *testing.T) {
+	steps := []step{asStep(amsg("m1", opus, usage(1, 1, 1, 1), call("t1", "Skill", rec{"skill": "idea-loop:grill"})), "")}
+	s := readWith(t, streamOf(steps, nil), PluginScope{})
+	if s.Subagents.Skills == nil || len(s.Subagents.Skills) != 0 {
+		t.Fatalf("subagent skills = %#v, want an empty map", s.Subagents.Skills)
+	}
+	b, _ := json.Marshal(s)
+	var got map[string]any
+	if err := json.Unmarshal(b, &got); err != nil {
+		t.Fatal(err)
+	}
+	if sk, ok := got["subagents"].(map[string]any)["skills"].(map[string]any); !ok || len(sk) != 0 {
+		t.Fatalf("subagents.skills in the JSON = %v (%s)", got["subagents"], b)
 	}
 }
