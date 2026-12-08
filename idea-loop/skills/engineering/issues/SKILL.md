@@ -15,7 +15,7 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 |---|---|
 | 号、标题、正文 | 格式见「正文」 |
 | 状态 | 下面八个之一 |
-| 类型 | Bug / Feature / Improvement 三选一 |
+| 类型 | Bug / Feature / Improvement / 放量四选一；放量只挂在放量父 issue 上 |
 | 模块 | issue 落在项目的哪一块，项目自己定（`ISSUE_TRACKER.md` 的「分类 label」） |
 | 优先级 | P0 / P1 / P2，最多一个，没有就是没有；GitHub 上是 `priority:P0` / `priority:P1` / `priority:P2` label。P0 = 线上坏了、安全问题（权限、付款、数据越权），拿不准不判 |
 | blocked by | 挡着它的 issue |
