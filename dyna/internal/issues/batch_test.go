@@ -200,9 +200,9 @@ func TestReconcileReportsAParentInDesignTodoOrInReviewAsAProblemWithoutFlippingI
 	r := run(p, f, "reconcile", p.docs)
 	eq(t, r.code, 0, r.err)
 	eq(t, r.lines(), []string{
-		"问题：#2 是父 issue，却在 in-design：父 issue 只走 triage → in-progress，讨论完照 idea-loop:issues 的 references/group.md 翻 in-progress（dyna issues set <docs> in-progress 2）",
-		"问题：#4 是父 issue，却在 todo：父 issue 只走 triage → in-progress，讨论完照 idea-loop:issues 的 references/group.md 翻 in-progress（dyna issues set <docs> in-progress 4）",
-		"问题：#6 是父 issue，却在 in-review：父 issue 只走 triage → in-progress，讨论完照 idea-loop:issues 的 references/group.md 翻 in-progress（dyna issues set <docs> in-progress 6）",
+		"问题：#2 是父 issue，却在 in-design：父 issue 只走 triage → in-progress，讨论完照 idea-loop:issues 的「一组」翻 in-progress（dyna issues set <docs> in-progress 2）",
+		"问题：#4 是父 issue，却在 todo：父 issue 只走 triage → in-progress，讨论完照 idea-loop:issues 的「一组」翻 in-progress（dyna issues set <docs> in-progress 4）",
+		"问题：#6 是父 issue，却在 in-review：父 issue 只走 triage → in-progress，讨论完照 idea-loop:issues 的「一组」翻 in-progress（dyna issues set <docs> in-progress 6）",
 	})
 	eq(t, f.issues[2].Labels, []string{"status:in-design"})
 	eq(t, len(writes(f.calls)), 0)

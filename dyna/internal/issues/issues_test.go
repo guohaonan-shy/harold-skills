@@ -454,8 +454,6 @@ func TestCandidatesAreTodoIssuesNoOpenIssueBlocks(t *testing.T) {
 	eq(t, nums(candidatesOf(t, f, "1")), []int{2})
 }
 
-// A parent (an issue with sub-issues) is never a candidate; its sub-issues are, but only once the parent is
-// in-progress (batch_test.go has the whole story).
 func TestCandidatesLeaveOutParentsAndTheSubIssuesOfAParentNotYetInProgress(t *testing.T) {
 	kid, triageKid, otherKid := open(3, "status:todo"), open(6, "status:triage"), open(8, "status:todo")
 	kid.SubOf, triageKid.SubOf, otherKid.SubOf = 2, 2, 9

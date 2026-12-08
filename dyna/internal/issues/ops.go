@@ -234,7 +234,7 @@ func ReconcilePlan(issues []Row, prs map[int][]PR) (actions []Action, problems [
 					actions = append(actions, Action{N: it.Number, From: cur, To: "done", Why: "子 issue 全关了"})
 				}
 			case "in-design", "todo", "in-review":
-				problems = append(problems, fmt.Sprintf("#%d 是父 issue，却在 %s：父 issue 只走 triage → in-progress，讨论完照 idea-loop:issues 的 references/group.md 翻 in-progress（dyna issues set <docs> in-progress %d）", it.Number, cur, it.Number))
+				problems = append(problems, fmt.Sprintf("#%d 是父 issue，却在 %s：父 issue 只走 triage → in-progress，讨论完照 idea-loop:issues 的「一组」翻 in-progress（dyna issues set <docs> in-progress %d）", it.Number, cur, it.Number))
 			}
 			continue
 		}
