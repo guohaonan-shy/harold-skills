@@ -281,7 +281,7 @@ func Command(d Deps) *cobra.Command {
 	check.Flags().String("comment", "", "翻状态时的评论")
 	check.Flags().Bool("skip-design", false, "没装 design 插件时跳过「设计已冻结」的核对")
 
-	set := leaf("set <docs> <state> <n>...", "翻 issue 的状态：先逐个核对，再写；done / canceled 先关 issue 再去 label；碰 UI 的 spec 定稿后翻 in-design，设计冻结后翻 todo", sess,
+	set := leaf("set <docs> <state> <n>...", "翻 issue 的状态：先逐个核对，再写；done / canceled 先关 issue 再去 label；碰 UI 的 spec 定稿后翻 in-design，设计冻结后翻 todo；父 issue（有子 issue）只走 triage → in-progress（它的 spec 没有「需要 grill」「待定」才翻），不进 in-design / todo / in-review，子 issue 全关后由 reconcile 翻 done", sess,
 		"dyna issues check <docs> <状态> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open("set", arg(args, 0), "")
 			if err != nil {
@@ -511,7 +511,7 @@ func Command(d Deps) *cobra.Command {
 			return nil
 		})
 
-	candidates := leaf("candidates <docs> [limit]", "JSON：没被挡路、也不是别的 issue 的子 issue 的 todo（或 triage、in-design）issue，按「我的优先、再按优先级、再按等得久」排好", sess,
+	candidates := leaf("candidates <docs> [limit]", "JSON：没被挡路的 todo（或 triage、in-design）issue，按「我的优先、再按优先级、再按等得久」排好；父 issue（有子 issue）不取，子 issue 只在父 issue 是 in-progress 时取（父 issue 自己有开着的 PR 的老做法除外，它的子 issue 不取）", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open("candidates", arg(args, 0), "")
 			if err != nil {
@@ -533,7 +533,7 @@ func Command(d Deps) *cobra.Command {
 		})
 	candidates.Flags().String("state", "todo", "todo、triage 或 in-design")
 
-	reconcile := leaf("reconcile <docs>", "PR 全合并 → done；PR 全 ready → in-review；旧 label、两个 status label 报问题", sess,
+	reconcile := leaf("reconcile <docs>", "PR 全合并 → done；PR 全 ready → in-review；in-progress 的父 issue 子 issue 全关 → done；旧 label、两个 status label、在 in-design / todo / in-review 的父 issue 报问题", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open("reconcile", arg(args, 0), "")
 			if err != nil {

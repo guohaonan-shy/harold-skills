@@ -454,11 +454,13 @@ func TestCandidatesAreTodoIssuesNoOpenIssueBlocks(t *testing.T) {
 	eq(t, nums(candidatesOf(t, f, "1")), []int{2})
 }
 
-func TestCandidatesLeaveOutSubIssues(t *testing.T) {
-	kid, triageKid := open(3, "status:todo"), open(6, "status:triage")
-	kid.SubOf, triageKid.SubOf = 2, 2
-	f := newFake(open(2, "status:todo"), kid, open(5, "status:todo"), triageKid, open(7, "status:triage"))
-	eq(t, nums(candidatesOf(t, f)), []int{2, 5})
+// A parent (an issue with sub-issues) is never a candidate; its sub-issues are, but only once the parent is
+// in-progress (batch_test.go has the whole story).
+func TestCandidatesLeaveOutParentsAndTheSubIssuesOfAParentNotYetInProgress(t *testing.T) {
+	kid, triageKid, otherKid := open(3, "status:todo"), open(6, "status:triage"), open(8, "status:todo")
+	kid.SubOf, triageKid.SubOf, otherKid.SubOf = 2, 2, 9
+	f := newFake(open(2, "status:todo"), kid, open(5, "status:todo"), triageKid, open(7, "status:triage"), open(9, "status:in-progress"), otherKid)
+	eq(t, nums(candidatesOf(t, f)), []int{5, 8})
 	eq(t, nums(candidatesOf(t, f, "--state=triage")), []int{7})
 }
 

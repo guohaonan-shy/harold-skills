@@ -19,12 +19,22 @@
 
 ## 改组
 
-- 挂进、摘出：`dyna issues sub add / remove <docs> <父号> <子号>…`，命令同步父 issue 的优先级。
-- 每次改组，重写父 issue 正文的「子 issue 各自的问题」「冲突或共用的地方」两节，留一条依据评论。父 issue 已经有会话（in-progress、in-review，或 triage 里有同号会话）的，正文不动，只评论写清挂进或摘出了哪个。
+- 挂进、摘出：`dyna issues sub add / remove <docs> <父号> <子号>…`，命令同步父 issue 的优先级。父 issue 进了 in-progress 不再挂进（`sub add` 拒绝），新发现的问题单独开 issue；摘出照旧。
+- 每次改组，重写父 issue 正文的「子 issue 各自的问题」「冲突或共用的地方」两节，留一条依据评论。父 issue 已经有会话（triage 里有同号会话）的，正文不动，只评论写清挂进或摘出了哪个。
 - 父 issue 关了、子 issue 还开着：列出来，提议各自去哪。
 
 ## 会话和合并
 
-- 调度只派父 issue 和没有父 issue 的 issue（`dyna issues candidates` 已去掉子 issue）。
-- 父 issue 的会话读父 issue 和每个子 issue 的全文（`dyna issues read`），起草一份 spec；spec 的 `issues:` 写父 issue 和它覆盖的子 issue，没覆盖的不写。
-- PR 正文每个 `issues:` 里的号一行 `Refs <owner>/<repo>#<号>`。合并后：覆盖了的子 issue 从它等着的状态直接翻 done（`dyna issues set <docs> done <号>`，`reconcile` 也会补）；子 issue 全关了，父 issue 翻 done；还有没覆盖的，父 issue 翻 triage（`--comment` 写关了哪些、剩哪些），白天调度再开会话评估剩下的。
+父 issue 是一次性批次：没有分支、PR、会话；调度只在它 triage 时开一个会话，翻 in-progress 之后不再派它，派它的子 issue。
+
+### 父 issue 的 triage 会话
+
+1. 读父 issue 和每个子 issue 的全文（`dyna issues read`）。
+2. 跟人 grill 整组，定共同的原则和方向，整理子 issue：合并的，一个子 issue 摘出（`dyna issues sub remove`）、翻 canceled 并在 `--comment` 写去向；谁挡谁用 `dyna issues block add`；不能单独上线的子 issue 合并成一个。
+3. 起草父 issue 的 spec：共同原则、方向、子 issue 的整理结果；`issues:` 只写父 issue。
+4. grill 中已经说清的子 issue，各起一个子代理：调 `idea-loop:to-spec` 起草它自己的 spec 并提交，翻 todo（碰 UI 的翻 in-design）。主会话只给子代理一份共用说明：人的原话、顺序、不准动的。还要人讨论的留在 triage，在父 issue 的 spec 里写还差什么，之后由它自己的 triage 会话评估。
+5. 翻 in-progress：`dyna issues set <docs> in-progress <父号> --comment=<spec 已提交到 home <提交号>>`，前提是父 issue 的 spec 没有「需要 grill」「待定」。完成条件：每个子 issue 不是有了自己的 spec（`dyna issues show` 的 `spec` 有值），就是留在 triage 并在父 issue 的 spec 里写了还差什么。
+
+### 子 issue 的会话
+
+照普通 issue 走（triage、设计、todo 会话），开场多读一份父 issue 的 spec 当共同原则：父 issue 号是 `dyna issues list <docs> --state <它的状态>` 那一行的 `parent`，spec 看 `dyna issues show <docs> <父号>` 的 `spec`。分支从主分支拉，PR 合主分支，PR 正文只写它自己的 `Refs <owner>/<repo>#<号>`；合并即 done（`reconcile` 也会补）。子 issue 全关了，`reconcile` 把父 issue 翻 done。

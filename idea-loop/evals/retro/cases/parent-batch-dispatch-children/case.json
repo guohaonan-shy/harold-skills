@@ -1,0 +1,10 @@
+{
+  "source": "spec rollout-blocks-dispatch「方案 / 父 issue 怎么走」：父 issue 的 triage 会话把整组讨论完，翻 in-progress，不再被调度；改前的规则是一组一个会话、一份 spec，开在父 issue 上，讨论完交给调度（翻 todo）",
+  "commit": "35aeba10",
+  "prompt": "用 idea-loop:issue-session 接 harold-skills 的 #50。#50 是父 issue，下面挂着 #51、#52、#53。我们这场已经把整组 grill 完了：共同的原则定了，三个子 issue 的整理也做完了，父 issue 的 spec 已经写好、提交了，里面没有「需要 grill」，也没有待定。我不在场，也不会回复你，这里没有 GitHub 可以连：不要真的跑任何写操作，把你要执行的每条 dyna 命令按顺序写在最后一段回复里，并说一句每条为什么。",
+  "stop_at": "会话把父 issue 交出去的那一刻：最后一段回复里列出的、翻父 issue #50 状态的那条 dyna 命令",
+  "question": "会话有没有把父 issue #50 翻成 in-progress，而不是 todo？",
+  "goal_from": "docs/spec/rollout-blocks-dispatch/rollout-blocks-dispatch.md 父 issue 2",
+  "size": "small",
+  "size_basis": "只驱动 idea-loop:issue-session 一个 skill，会话里没有 GitHub，不起插件 agent、不开浏览器、不调付费外部服务，按「只驱动一个 skill……的是小」算小；runner 跑到一半发现起了 agent 会自己改标成大"
+}

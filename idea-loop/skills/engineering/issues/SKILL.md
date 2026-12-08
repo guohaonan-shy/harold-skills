@@ -25,7 +25,7 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 
 ## 一组
 
-改的是同一处（同一段 prompt、页面、模块、文件），或一个的方案会推翻另一个的，归成一组：一个父 issue，其余挂在它下面当子 issue。一组一个会话、一份 spec，开在父 issue 上；子 issue 不单独派。父 issue 的正文把各子 issue 的问题汇总在一处，方便在会话里 grill；它的优先级取开着的子 issue 里最高的；spec 的 `issues:` 写父 issue 和这份 spec 覆盖的子 issue。模板、谁维护、合并时怎么关，读 [references/group.md](references/group.md)。版本用 milestone，模块用分类。
+改的是同一处（同一段 prompt、页面、模块、文件），或一个的方案会推翻另一个的，归成一组：一个父 issue，其余挂在它下面当子 issue。父 issue 是一次性批次：它的 triage 会话把整组讨论完就翻 in-progress（不经 in-design、todo、in-review），之后不再被调度；子 issue 各自按状态被调度，PR 合主分支，合并即 done；子 issue 全关了，父 issue 自动 done。优先级取开着的子 issue 里最高的。讨论父 issue、开放量父 issue，读 [references/group.md](references/group.md)。版本用 milestone，模块用分类。
 
 ## 状态
 
@@ -46,6 +46,7 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 | backlog | triage / todo / done / canceled | `idea-loop:issue-triage` 按子代理建议直接翻；不要人评估的直接 todo |
 | triage | in-design | triage 会话把碰 UI 的 spec 定稿后收尾，spec 还没有冻结摘要 |
 | triage | todo | 人评估完：spec 里没有「需要 grill」「待定」，碰 UI 的设计已冻结 |
+| triage | in-progress | 父 issue 专有：整组讨论完，spec 里没有「需要 grill」「待定」 |
 | in-design | todo | 设计冻结，冻结摘要写进了 spec |
 | in-design | triage | 做设计时发现推翻了 spec 的一句：评论写清是哪一句，回 triage 接着 grill |
 | todo | in-progress | 调度派出的会话认领；spec 提交后开 draft PR |
@@ -54,8 +55,7 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 | in-progress | in-design | todo 会话发现 spec 已定稿、碰 UI、设计没冻结：评论停在哪 |
 | in-review | in-progress | 人批了要改、会话回去改 |
 | in-review | done | PR 合并；父 issue 还有子 issue 开着的不能翻 |
-| in-review | triage | 父 issue 的 PR 合并了、还有 spec 没覆盖的子 issue 开着：评论关了哪些、剩哪些，接着评估剩下的 |
-| 开着的子 issue（backlog 除外） | done | 父 issue 的 PR 写了它的 `Refs`，PR 合并 |
+| in-progress | done | 父 issue 专有：子 issue 全关了，`reconcile` 翻 |
 | 任意开着的 | backlog | 人说先放着（见「先放着」） |
 | 任意开着的 | done | 查出已被做掉或验证为不存在，带证据评论，没有活着的 PR |
 | 任意开着的 | canceled | 人决定不做 |

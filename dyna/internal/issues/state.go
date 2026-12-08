@@ -114,6 +114,22 @@ var Next = map[string][]string{
 	"canceled":    {},
 }
 
+// ParentNext are the flips `set` allows a parent issue (one with sub-issues). A parent is a one-off batch: its
+// triage session discusses the whole group, then it goes triage → in-progress and is never dispatched again; its
+// sub-issues go on as issues of their own and `reconcile` flips the parent to done once they are all closed. It
+// goes through no in-design, todo or in-review. A parent already in in-design, todo or in-review (the old way)
+// goes to in-progress the new way; in-review → done stays for the groups whose parent still has a PR of its own.
+var ParentNext = map[string][]string{
+	"backlog":     {"triage", "canceled"},
+	"triage":      {"in-progress", "backlog", "canceled"},
+	"in-design":   {"in-progress", "triage", "backlog", "canceled"},
+	"todo":        {"in-progress", "triage", "backlog", "canceled"},
+	"in-progress": {"triage", "backlog", "canceled"},
+	"in-review":   {"in-progress", "done", "backlog", "canceled"},
+	"done":        {},
+	"canceled":    {},
+}
+
 // NeedsComment are the flips that must say, in a comment on the issue, where the work stopped.
 var NeedsComment = map[string]bool{"backlog": true}
 
@@ -185,6 +201,7 @@ type Transition struct {
 	SkipDesign bool
 	SkipTriage bool
 	Sub        bool // the issue is another issue's sub-issue
+	Parent     bool // the issue has sub-issues of its own
 	OpenSubs   int  // the issue's own sub-issues still open
 }
 
@@ -199,8 +216,12 @@ func TransitionError(from, to string, t Transition) string {
 	if from == to {
 		return fmt.Sprintf("issue 已经是「%s」", to)
 	}
+	next := Next[from]
+	if t.Parent {
+		next = ParentNext[from]
+	}
 	var choices []string
-	for _, s := range Next[from] {
+	for _, s := range next {
 		if !(t.SkipTriage && (s == "triage" || s == "in-design")) {
 			choices = append(choices, s)
 		}
@@ -219,6 +240,8 @@ func TransitionError(from, to string, t Transition) string {
 	// it waited in; a parent whose PR merged with sub-issues left goes back to triage to take up the rest.
 	subDone := to == "done" && t.Sub && from != "backlog"
 	parentBack := from == "in-review" && to == "triage" && t.OpenSubs > 0
+	// A parent in-progress with every sub-issue closed is done: no PR of its own to wait for (`reconcile` flips it).
+	parentDone := to == "done" && t.Parent && from == "in-progress" && t.OpenSubs == 0
 	// A PR is alive when it is not closed; open are the alive ones not yet merged.
 	var live, unmerged []PR
 	if to == "done" {
@@ -233,13 +256,13 @@ func TransitionError(from, to string, t Transition) string {
 	}
 	// Closing on evidence: an open issue with no live PR (none, or every one closed unmerged) and a comment that
 	// says what the evidence is. Whether the comment really is evidence is up to whoever wrote it.
-	evidenceDone := to == "done" && len(Next[from]) > 0 && len(live) == 0 && strings.TrimSpace(t.Comment) != ""
-	if !contains(Next[from], to) && !subDone && !parentBack && !evidenceDone {
+	evidenceDone := to == "done" && len(next) > 0 && len(live) == 0 && strings.TrimSpace(t.Comment) != ""
+	if !contains(next, to) && !subDone && !parentBack && !evidenceDone && !parentDone {
 		if len(unmerged) > 0 {
 			return unmergedError(unmerged)
 		}
 		why := fmt.Sprintf("「%s」不能翻成「%s」（能翻成：%s）", from, to, list)
-		if to == "done" && len(Next[from]) > 0 && len(live) == 0 {
+		if to == "done" && len(next) > 0 && len(live) == 0 {
 			why += "；" + evidenceHint
 		}
 		return why
@@ -255,6 +278,14 @@ func TransitionError(from, to string, t Transition) string {
 	}
 	if from == "in-design" && to == "triage" && strings.TrimSpace(t.Comment) == "" {
 		return "翻回 triage 要带 --comment：写清设计里推翻了 spec 的哪一句、为什么，grill 靠它接上"
+	}
+	if t.Parent && to == "in-progress" {
+		if t.Spec == nil {
+			return "没有 spec 的 issues: 列着这个父 issue——整组讨论的产出是父 issue 的 spec，写好才翻 in-progress"
+		}
+		if human := spec.ForHuman(*t.Spec); len(human) > 0 {
+			return "spec 里还有等人定的，整组讨论完才翻 in-progress：" + strings.Join(human, "；")
+		}
 	}
 	if to == "in-design" {
 		if why := inDesignError(t); why != "" {
@@ -280,7 +311,7 @@ func TransitionError(from, to string, t Transition) string {
 			return "spec 碰 UI，「实现决策」里还没有「冻结摘要」——先设计；没装 design 插件时带 --skip-design，并在汇报里写明跳过了设计"
 		}
 	}
-	if to == "done" && !evidenceDone {
+	if to == "done" && !evidenceDone && !parentDone {
 		if len(live) == 0 {
 			return "没有 PR 挂在这个 issue 上（PR 正文要有 `Refs <owner>/<repo>#<号>`）——全部 PR 合并才能翻 done；" + evidenceHint
 		}

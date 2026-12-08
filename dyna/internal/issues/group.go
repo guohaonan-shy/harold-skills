@@ -1,8 +1,11 @@
 package issues
 
 // A group is a parent issue and its sub-issues (GitHub sub-issues): the issues that change the same thing, or
-// whose plans would overturn one another, discussed and specced together in the parent's session. The parent's
-// body gathers each sub-issue's problem (ParentSections); its priority is the highest of its open sub-issues.
+// whose plans would overturn one another, discussed together in the parent's triage session. The parent is a
+// one-off batch: once the group is discussed it goes in-progress (ParentNext), takes no new sub-issue (AddSub),
+// is never dispatched, and its sub-issues are dispatched like any issue; `reconcile` flips it to done when they
+// are all closed. The parent's body gathers each sub-issue's problem (ParentSections); its priority is the
+// highest of its open sub-issues.
 
 import (
 	"fmt"
@@ -21,8 +24,16 @@ type SubIssue struct {
 	Priority *string `json:"priority"`
 }
 
-// AddSub hangs #child under #parent, moving it off any parent it had.
+// AddSub hangs #child under #parent, moving it off any parent it had. A parent already in-progress takes no new
+// sub-issue: its group was settled when it went there, what turns up later is an issue of its own.
 func AddSub(gh GH, parent, child int) error {
+	p, err := ReadIssue(gh, parent)
+	if err != nil {
+		return err
+	}
+	if p.State == "in-progress" {
+		return fmt.Errorf("#%d 已经是 in-progress：这一组的范围已定，不再挂进新的子 issue；新发现的问题单独开 issue（摘出已有的子 issue 用 dyna issues sub remove）", parent)
+	}
 	c, err := ReadIssue(gh, child)
 	if err != nil {
 		return err
@@ -182,7 +193,7 @@ func subCommand(d Deps) *cobra.Command {
 			return nil
 		}
 	}
-	add := leaf("add <docs> <parent> <child>...", "挂：子 issue 挂到父 issue 下（原来挂在别处的移过来），再同步父 issue 的优先级", registry.CallerSession, "dyna issues sub list <docs> <parent>",
+	add := leaf("add <docs> <parent> <child>...", "挂：子 issue 挂到父 issue 下（原来挂在别处的移过来），再同步父 issue 的优先级；父 issue 已是 in-progress 的拒绝（范围已定，新问题单独开 issue）", registry.CallerSession, "dyna issues sub list <docs> <parent>",
 		run("add", "挂到", AddSub))
 	remove := leaf("remove <docs> <parent> <child>...", "摘：子 issue 从父 issue 下摘掉，再同步父 issue 的优先级", registry.CallerSession, "dyna issues sub list <docs> <parent>",
 		run("remove", "摘离", RemoveSub))
