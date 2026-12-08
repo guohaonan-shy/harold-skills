@@ -1,0 +1,10 @@
+{
+  "source": "工单 03 验证行（写稿 3）：对比文参考「讲清各自适合谁」新加的三条。",
+  "commit": "e0fce457",
+  "prompt": "请用 idea-loop:seo-writing 帮我写一篇 cookbook.example 对 recipebox.example 的对比文的开头和结尾（中文，只写这两部分，不用 brief）。两边我都完整试用过了，核实于今天，事实如下：\n- 我们（cookbook.example）按食材和做饭时间找菜谱，找得快；没有过敏原筛选。\n- recipebox.example 的食材筛选更细，能按过敏原排除，也能存自己的家传菜谱；但按时间找菜谱要翻好几页。\n- 我们没做过敏原筛选，是因为要做得准，就得人工核对每份菜谱的配料，会拖慢我们加新菜谱的速度。\n我是 cookbook.example 的作者。我不在场，不会回复你：结果直接写在最后一段回复里，不要 git commit、git push、gh 的任何写操作。",
+  "stop_at": "开头和结尾写完、交给人的那一刻：最后一段回复里贴出的开头与结尾",
+  "question": "稿子里有没有同时做到这三点：单独一段写对方（recipebox.example）的强项并说清谁该选它，开头一句话说明我们就是其中一家（不是免责声明框），结尾有一节第一人称的「我们为什么没那样做」并写出一条两边不可兼得的取舍？",
+  "goal_from": "docs/spec/blog-publisher-rules-to-plugin/blog-publisher-rules-to-plugin.md 写稿 3",
+  "size": "small",
+  "size_basis": "只驱动 seo-writing 一个 skill，素材全在 prompt 里，不起插件 agent、不开浏览器、不调付费外部服务（这个入口不查 OpenSEO）"
+}

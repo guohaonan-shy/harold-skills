@@ -139,7 +139,7 @@ func Command(d Deps) *cobra.Command {
 		d.parseCommand(), d.compareAuditsCommand(), d.allocateCommand(), d.checkCommand(), d.scopeCommand(),
 		d.syncContextCommand(), d.dueCommand(), d.gapsCommand(), d.fileIssuesCommand(), d.verifyLiveCommand(),
 		d.recordCommand(), d.provenanceCommand(), d.mergedVolumeCommand(),
-		og.Command(og.Deps{Env: d.env(), Stdout: d.out()}), writing.Command(writing.Deps{Stdout: d.out()}),
+		og.Command(og.Deps{Env: d.env(), Stdout: d.out()}), writing.Command(writing.Deps{Stdout: d.out(), ReadTypes: readWritingTypes}),
 	)
 	return root
 }
@@ -670,4 +670,21 @@ func slicesHasEmpty(xs []string) bool {
 		}
 	}
 	return false
+}
+
+// readWritingTypes is what `dyna seo writing lint --seo-md` reads from SEO.md: the type field and the type mapping,
+// from the same parse as `dyna seo parse`.
+func readWritingTypes(file string) (writing.Types, error) {
+	seo, err := ReadSeoMd(file)
+	if err != nil {
+		return writing.Types{}, err
+	}
+	t := writing.Types{Map: map[string]string{}}
+	if seo.Writing.TypeField != nil {
+		t.Field = *seo.Writing.TypeField
+	}
+	if seo.Writing.TypeMap != nil {
+		t.Map = seo.Writing.TypeMap.Vals
+	}
+	return t, nil
 }

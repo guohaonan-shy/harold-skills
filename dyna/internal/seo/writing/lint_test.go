@@ -25,6 +25,7 @@ type result struct {
 }
 
 type reportJSON struct {
+	Skipped    []Skipped            `json:"skipped"`
 	Clean      bool                 `json:"clean"`
 	Total      int                  `json:"total"`
 	BySeverity map[string]int       `json:"bySeverity"`
@@ -32,9 +33,13 @@ type reportJSON struct {
 	Rules      map[string][]Finding `json:"rules"`
 }
 
-func lint(args ...string) result {
+func lint(args ...string) result { return lintWith(Deps{}, args...) }
+
+// lintWith runs the command with the given outside reach (what reads SEO.md); its output is always captured.
+func lintWith(d Deps, args ...string) result {
 	var out bytes.Buffer
-	c := Command(Deps{Stdout: &out})
+	d.Stdout = &out
+	c := Command(d)
 	c.SetArgs(append([]string{"lint"}, args...))
 	c.SetOut(&out)
 	c.SetErr(&out)
@@ -262,10 +267,12 @@ func TestEveryRuleHasAFixtureCase(t *testing.T) {
 		got = append(got, k)
 	}
 	got = append(got, "locale-parity")
+	// the three rules that need more than the text have their own tests (lint_types_test.go)
+	got = append(got, "zh-corner-quote", "cta-link", "correction-phrasing")
 	sort.Strings(got)
 	want := append([]string{}, Rules...)
 	sort.Strings(want)
-	if strings.Join(got, ",") != strings.Join(want, ",") || len(Rules) != 18 {
+	if strings.Join(got, ",") != strings.Join(want, ",") || len(Rules) != 21 {
 		t.Fatal(got)
 	}
 }

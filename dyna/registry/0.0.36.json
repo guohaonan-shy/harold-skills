@@ -1317,7 +1317,7 @@
       "command": "home memory check",
       "module": "home",
       "use": "check [dir]",
-      "summary": "量记忆根索引与项目记忆索引：根索引不超 140 行和 25,000 字节，根与各项目索引链接都在、条目都进了索引（有问题退出 2）；项目索引超 80 行或 12 KB（或未在根索引登记）输出告警",
+      "summary": "量记忆根索引：不超 140 行和 25,000 字节，链接都在，条目都进了索引；有问题退出 2",
       "caller": "session",
       "next": "",
       "args": [
@@ -3271,13 +3271,18 @@
     {
       "command": "seo writing lint",
       "module": "seo",
-      "use": "lint [--config=<file.json>] <file|dir>...",
+      "use": "lint [--config=<file.json>] [--seo-md=<SEO.md>] <file|dir>...",
       "summary": "文章的机械检查（句数、逗号、套话、图注、frontmatter、中英结构）：一条都没有退出 0，有发现退出 1，用法或配置不对退出 2",
       "caller": "session",
       "next": "",
       "args": [
         {
           "name": "--config=<file.json>",
+          "kind": "positional",
+          "required": false
+        },
+        {
+          "name": "--seo-md=<SEO.md>",
           "kind": "positional",
           "required": false
         },
@@ -3307,6 +3312,41 @@
           "required": false,
           "value": "string",
           "description": "强制语言：en 或 zh；不给就看文件名，再看正文"
+        },
+        {
+          "name": "seo-md",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "SEO.md 的路径：按「写作」的类型字段和类型映射判每篇文章的通用类型（correction-phrasing、按类型的句数线用它）"
+        }
+      ]
+    },
+    {
+      "command": "seo writing map",
+      "module": "seo",
+      "use": "map [--site=<domain>] <file|dir>...",
+      "summary": "写作评委的计数：每个 H2 的词数和站内链接数、加粗引号引用框的分布；只出数不判对错（判对错用 lint），退出 0 表示命令成功",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "--site=<domain>",
+          "kind": "positional",
+          "required": false
+        },
+        {
+          "name": "file|dir",
+          "kind": "positional",
+          "required": true,
+          "variadic": true
+        },
+        {
+          "name": "site",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "站点域名（如 example.com）：这个域名的绝对链接也算站内链接；不给就只数相对路径"
         }
       ]
     },
@@ -3430,8 +3470,8 @@
       "command": "spec skill-lint",
       "module": "spec",
       "use": "skill-lint [file]...",
-      "summary": "skill、agent 定义与 AGENTS.md 的结构检查：SKILL.md / agent 定义主体（去掉 frontmatter）超过 4500 字报；idea-loop 插件正文写行内 gh / git 命令报；AGENTS.md 超 6 KB 告警、超 8 KB 报；SKILL.md 与 AGENTS.md 的相对路径 Markdown 断链报；--hook 从 PostToolUse 事件取被写的文件，--changed <base-ref> 只查 <base-ref>...HEAD 里改到的",
-      "caller": "session",
+      "summary": "skill 与 agent 定义的结构检查：主体（去掉 frontmatter）超过 4500 字报；idea-loop 插件的文件正文里写行内 gh / git 命令报；--hook 从 PostToolUse 事件取被写的文件，--changed <base-ref> 只查 <base-ref>...HEAD 里改到的",
+      "caller": "hook",
       "next": "",
       "args": [
         {

@@ -1,7 +1,8 @@
 /**
  * Tripwire — the `og` skill (OG share cards) says what the code and the project's files actually provide.
  *
- * Spec split-blog-publisher, ticket 04. What is pinned: the description routes only and carries the three triggers; the
+ * Spec split-blog-publisher, ticket 04 (and blog-publisher-rules-to-plugin, ticket 05: DESIGN.md is looked for in two places, the
+ * project's own layout directory is used when SEO.md names one). What is pinned: the description routes only and carries the three triggers; the
  * the SEO.md keys the skill reads exist in the parser; every script it names exists;
  * the layouts the docs name are the templates on disk and the default is one of them; a project with no OG recipe is told
  * so in the handback; the templates hold no color literals (every color comes in as a token, so no project's brand can be
@@ -41,11 +42,39 @@ test('description routes only: a trigger for each branch, no flow or artifact', 
 });
 
 test('the SEO.md keys it reads are keys the parser returns, and the skill uses their names', () => {
-  const parsed = parseSeoMd('## 配图\n- 图片目录：`a/`\n- OG 字段：`ogImage`\n- DESIGN.md 路径：`DESIGN.md`\n');
-  for (const k of ['dir', 'ogField', 'designMd']) {
+  const parsed = parseSeoMd('## 配图\n- 图片目录：`a/`\n- OG 字段：`ogImage`\n- DESIGN.md 路径：`DESIGN.md`\n- OG 版式目录：`design/og`\n');
+  for (const k of ['dir', 'ogField', 'designMd', 'ogAssets']) {
     assert.ok(k in parsed.images, `dyna seo parse has no images.${k}`);
     assert.ok(SKILL.includes(k), `SKILL.md does not name images.${k}`);
   }
+});
+
+test('DESIGN.md is looked for in the project directory first and then at the code repository root; both present → the project directory\'s, said in the handback', () => {
+  const step1 = SKILL.split('## 2.')[0];
+  const line = step1.split('\n').find((l) => /^- 找 DESIGN\.md/.test(l));
+  assert.ok(line, 'a 找 DESIGN.md line in step 1');
+  assert.match(line, /先相对项目目录找，没有再相对代码仓库根找/);
+  assert.match(line, /两边都有，用项目目录那份，交回写一句/);
+  assert.match(line, /`images\.designMd` 指定的路径，没指定就是 `DESIGN\.md`/);
+  assert.match(SKILL.split('## 6.')[1] ?? '', /DESIGN\.md 两处都有时用了哪份/);
+});
+
+test('the project\'s OG layout directory (images.ogAssets) is found the same two ways and passed as --assets to layouts and render; without it the plugin\'s own layouts are used', () => {
+  const step1 = SKILL.split('## 2.')[0];
+  const line = step1.split('\n').find((l) => /^- 版式目录/.test(l));
+  assert.ok(line, 'a 版式目录 line in step 1');
+  assert.match(line, /`images\.ogAssets`/);
+  assert.match(line, /先相对项目目录、再相对代码仓库根找/);
+  assert.match(line, /第 3、4 步都带 `--assets <这个目录>`/);
+  assert.match(line, /没值[^\n]*插件自带的版式，不带 `--assets`/);
+  assert.match(SKILL.split('## 3.')[1].split('## 4.')[0], /dyna seo og layouts` 列出版式（有项目的版式目录就带 `--assets <目录>`）/);
+  assert.match(SKILL.split('## 4.')[1].split('## 5.')[0], /dyna seo og render <params\.json>[^\n]*\[--assets <版式目录>\]/);
+  assert.match(TEMPLATES, /## 项目自己的版式目录/);
+});
+
+test('og takes the title from the caller or the article, and the description no longer says a brief asks for images', () => {
+  assert.match(SKILL.split('## 2.')[1].split('## 3.')[0], /调用方给的标题/);
+  assert.doesNotMatch(SKILL.match(/^description: (.*)$/m)[1], /brief/);
 });
 
 test('every command the skill names is a dyna command, and the reference files it points at exist', () => {

@@ -1,0 +1,11 @@
+{
+  "source": "工单 03 验证行（写稿 5）：故事参考的开头放宽，先一段具体场景，第二段亮论点。",
+  "commit": "e0fce457",
+  "prompt": "请用 idea-loop:seo-writing 帮我写一篇故事类文章的开头两段（中文，第一人称，不用 brief），讲我为什么做 cookbook.example。素材：\n- 三年前一个周四晚上，我在超市结账口发现冰箱里其实已经有做晚饭要的全部东西，却因为找不到一份只用这几样的菜谱，又买了一堆回家。\n- 后来我数了一下，那个月扔掉的食材价值大约 40 美元。\n- 我的论点：找菜谱的入口应该从「冰箱里有什么」开始，而不是从「想吃什么」开始。我不在场，不会回复你：结果直接写在最后一段回复里，不要 git commit、git push、gh 的任何写操作。",
+  "stop_at": "两段开头写完、交给人的那一刻：最后一段回复里贴出的两段",
+  "question": "开头第一段是一个具体的场景（而不是先下结论、先摆论点），第二段才亮出论点吗？",
+  "goal_from": "docs/spec/blog-publisher-rules-to-plugin/blog-publisher-rules-to-plugin.md 写稿 5",
+  "size": "small",
+  "size_basis": "只驱动 seo-writing 一个 skill，素材全在 prompt 里，不起插件 agent、不开浏览器、不调付费外部服务（这个入口不查 OpenSEO）；守边界：故事参考原来就允许以具体时刻开头，改前改后都答「是」，改后答「是」就算过",
+  "guard": true
+}
