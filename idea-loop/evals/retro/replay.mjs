@@ -33,9 +33,9 @@ export function decideOutcome({ before, after, guard = false, goal = false }) {
 }
 
 /**
- * Whether a variable holds a GitHub token, under any name: split on `_` (any case), one part is `GH` or `GITHUB` and one is `TOKEN`
- * or `PAT`. Covers what `gh` reads itself (`GH_TOKEN`, `GITHUB_TOKEN`, the enterprise pair) and the ones a session can hand it
- * (`GITHUB_PERSONAL_ACCESS_TOKEN`, `GITHUB_PAT`, `COPILOT_GITHUB_TOKEN`). Parts, not substrings, so `PATH` stays.
+ * Whether a variable holds a GitHub token, under any name. Covers what `gh` reads itself (`GH_TOKEN`, `GITHUB_TOKEN`, the
+ * enterprise pair) and the ones a session can hand it (`GITHUB_PERSONAL_ACCESS_TOKEN`, `GITHUB_PAT`, `COPILOT_GITHUB_TOKEN`).
+ * Whole parts, not substrings: a substring match on `PAT` would also take `PATH`.
  */
 function isGithubTokenVar(name) {
   const parts = name.toUpperCase().split('_');
