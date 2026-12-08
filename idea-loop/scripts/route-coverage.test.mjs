@@ -2,7 +2,7 @@
  * Every skill the model can load on its own has a route case (idea-loop/evals/route/cases/), and every case is well formed.
  *
  * Costs nothing: it reads the skills' frontmatter and the case files, starts no session. A new skill without a case turns this red and says
- * which one, so a skill cannot be added without saying what sentence must load it (spec skill-eval-health-loop, #611). The cases' own
+ * which one, so a skill cannot be added without saying what sentence must load it. The cases' own
  * runs (which are paid) are `route.mjs --changed <base>` in REVIEW.md.
  */
 import { test } from 'node:test';
