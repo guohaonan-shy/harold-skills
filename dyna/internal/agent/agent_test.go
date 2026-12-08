@@ -502,7 +502,10 @@ func TestCodexPromptRefusesWithExitOneAndSaysWhy(t *testing.T) {
 
 func TestCodexPromptWithNoPluginDirectoryTellsHowToRunIt(t *testing.T) {
 	setup(t)
+	t.Setenv("HOME", t.TempDir())
 	t.Setenv("IDEA_LOOP_PLUGIN_ROOT", "")
+	t.Setenv("PLUGIN_ROOT", "")
+	t.Setenv("CLAUDE_PLUGIN_ROOT", "")
 	code, _, stderr := run("agent", "codex", "prompt", "spec", filepath.Join(t.TempDir(), "p.md"))
 	if code != 1 || !strings.Contains(stderr, "IDEA_LOOP_PLUGIN_ROOT") || !strings.Contains(stderr, "下一条：") {
 		t.Errorf("exit %d: %s", code, stderr)

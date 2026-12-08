@@ -104,6 +104,11 @@ install_version() {
   tar -xzf "$tmp/$archive" -C "$tmp" dyna || { say "解不开 $archive，没装"; return 1; }
   mkdir -p "$BIN_DIR" || return 1
   cp "$tmp/dyna" "$BIN.new" && chmod +x "$BIN.new" && mv -f "$BIN.new" "$BIN" || return 1
+  printf '%s\n' "$ROOT" > "${HOME}/.idea-loop/plugin-root" 2>/dev/null || true
+  LOCAL_BIN="${HOME}/.local/bin"
+  if [ -d "$LOCAL_BIN" ] && { [ ! -e "$LOCAL_BIN/dyna" ] || [ -L "$LOCAL_BIN/dyna" ]; }; then
+    ln -sf "$BIN" "$LOCAL_BIN/dyna" 2>/dev/null || true
+  fi
   say "已装 dyna $ver 到 $BIN"
 }
 

@@ -12,6 +12,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/hookio"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/skilldoc"
@@ -487,7 +488,7 @@ func skillLintCommand(d Deps) *cobra.Command {
 	registry.Mark(c, registry.CallerSession, "")
 	c.RunE = func(cmd *cobra.Command, args []string) error {
 		if hook, _ := cmd.Flags().GetBool("hook"); hook {
-			return skillLintHook(cmd.InOrStdin(), d.homeDir())
+			return skillLintHook(cmd.InOrStdin(), d.out(), d.homeDir())
 		}
 		var files []lintTarget
 		for _, a := range args {
@@ -566,26 +567,18 @@ func (d Deps) changedFiles(base string) ([]lintTarget, error) {
 // skillLintHook is the PostToolUse hook: the file a Write or Edit just wrote is linted when it is in scope, and the
 // blocking problems go back to the model (stderr, exit 2). Silent for warnings, any other file, and an event it
 // cannot read: this hook must never slow normal work down.
-func skillLintHook(stdin io.Reader, homeDir string) error {
-	if stdin == nil {
+func skillLintHook(stdin io.Reader, stdout io.Writer, homeDir string) error {
+	ev, ok := hookio.Parse(stdin)
+	if !ok {
 		return nil
 	}
-	raw, _ := io.ReadAll(stdin)
-	var ev struct {
-		ToolInput struct {
-			FilePath any `json:"file_path"`
-		} `json:"tool_input"`
-	}
-	if json.Unmarshal(raw, &ev) != nil {
-		return nil
-	}
-	path, ok := ev.ToolInput.FilePath.(string)
-	if !ok || path == "" {
-		return nil
+	path := ev.FilePath
+	if path == "" {
+		return ev.PostToolAllow(stdout)
 	}
 	problems, _, err := lintFile(path, path, homeDir)
 	if err != nil || len(problems) == 0 {
-		return nil
+		return ev.PostToolAllow(stdout)
 	}
 	var lines []string
 	for _, p := range problems {
@@ -594,7 +587,7 @@ func skillLintHook(stdin io.Reader, homeDir string) error {
 		}
 	}
 	if len(lines) == 0 {
-		return nil
+		return ev.PostToolAllow(stdout)
 	}
-	return &nexterr.Exit{Code: 2, Msg: strings.Join(lines, "\n")}
+	return ev.PostToolFeedback(stdout, strings.Join(lines, "\n"))
 }
