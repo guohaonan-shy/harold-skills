@@ -3311,34 +3311,6 @@
       ]
     },
     {
-      "command": "seo writing map",
-      "module": "seo",
-      "use": "map [--site=<domain>] <file|dir>...",
-      "summary": "写作评委的计数：每个 H2 的词数和站内链接数、加粗引号引用框的分布；只出数不判对错（判对错用 lint），退出 0 表示命令成功",
-      "caller": "session",
-      "next": "",
-      "args": [
-        {
-          "name": "--site=<domain>",
-          "kind": "positional",
-          "required": false
-        },
-        {
-          "name": "file|dir",
-          "kind": "positional",
-          "required": true,
-          "variadic": true
-        },
-        {
-          "name": "site",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "站点域名（如 example.com）：这个域名的绝对链接也算站内链接；不给就只数相对路径"
-        }
-      ]
-    },
-    {
       "command": "serve start",
       "module": "serve",
       "use": "start <目录>",
@@ -3458,7 +3430,7 @@
       "command": "spec skill-lint",
       "module": "spec",
       "use": "skill-lint [file]...",
-      "summary": "skill 与 agent 定义的结构检查：主体（去掉 frontmatter）超过 4500 字报；idea-loop 插件的文件正文里写行内 gh / git 命令报；--hook 从 PostToolUse 事件取被写的文件，--changed <base-ref> 只查 <base-ref>...HEAD 里改到的",
+      "summary": "skill、agent 定义与 AGENTS.md 的结构检查：SKILL.md / agent 定义主体（去掉 frontmatter）超过 4500 字报；idea-loop 插件正文写行内 gh / git 命令报；AGENTS.md 超 6 KB 告警、超 8 KB 报；SKILL.md 与 AGENTS.md 的相对路径 Markdown 断链报；--hook 从 PostToolUse 事件取被写的文件，--changed <base-ref> 只查 <base-ref>...HEAD 里改到的",
       "caller": "hook",
       "next": "",
       "args": [
