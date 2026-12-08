@@ -41,7 +41,7 @@ function section(doc, title) {
 }
 
 const CONNECTOR_AGENTS = ['technical-auditor', 'page-optimizer', 'keyword-miner', 'backlink-analyst', 'geo-analyst', 'results-analyst'];
-const UNTOUCHED = { 'adr-reconciler': 'Read, Grep, Glob, Bash, Write, Skill, Agent', explorer: 'Read, Grep, Glob, Bash, Write, WebFetch', 'ui-master': 'Read' };
+const NON_CONNECTOR_AGENTS = ['adr-reconciler', 'explorer', 'ui-master'];
 
 const SCAN_DOC = read('skills', 'seo', 'seo-scan', 'SKILL.md');
 const SCAN = body(SCAN_DOC);
@@ -72,9 +72,9 @@ test('no agent whitelists a plugin-named connector tool, and no agent body spell
   }
 });
 
-test('the agents that use no connector keep their tools whitelist', () => {
-  for (const [name, tools] of Object.entries(UNTOUCHED)) {
-    assert.equal(field(read('agents', `${name}.md`), 'tools'), tools, name);
+test('no agent carries a provider-specific comma-string tools whitelist', () => {
+  for (const name of NON_CONNECTOR_AGENTS) {
+    assert.equal(field(read('agents', `${name}.md`), 'tools'), undefined, `${name}: no comma-string tools whitelist`);
   }
 });
 

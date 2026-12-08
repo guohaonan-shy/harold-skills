@@ -380,8 +380,8 @@ func TestInjectRuntimeLeavesTheTemplateOutAndShowKeepsListAndFallbacks(t *testin
 
 func TestTheCapabilityTableAndTheFallbacksAreTheOnesThatWereThereBeforeTheTemplate(t *testing.T) {
 	// the table and the fallbacks are checked word for word by the plugin's own test (runtime-data-doc.test.mjs);
-	// here the part that matters to the commands: the capability list is still the closed set of eleven
-	if got := capabilities(t); len(got) != 11 {
+	// here the part that matters to the commands: the capability list is the closed set of twelve
+	if got := capabilities(t); len(got) != 12 {
 		t.Fatalf("%v", got)
 	}
 }

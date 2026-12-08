@@ -1,7 +1,6 @@
 package lint
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -12,6 +11,7 @@ import (
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/jsx"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/frontmatter"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/hookio"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 )
@@ -44,7 +44,7 @@ func Command() *cobra.Command {
 	c.RunE = func(cmd *cobra.Command, args []string) error {
 		hook, _ := cmd.Flags().GetBool("hook")
 		if hook {
-			return runHook(cmd.InOrStdin())
+			return runHook(cmd.InOrStdin(), cmd.OutOrStdout())
 		}
 		asJSON, _ := cmd.Flags().GetBool("json")
 		return runFiles(cmd.OutOrStdout(), args, asJSON)
@@ -102,39 +102,31 @@ func findingsJSON(all []Finding) string {
 }
 
 // runHook is the PostToolUse hook: every Write/Edit that lands in a design canvas gets linted without anyone
-// remembering to check, and findings go back to the model (stderr + exit 2). Silent for any other file: this hook
+// remembering to check, and findings go back to the model. Silent for any other file: this hook
 // must never slow normal work down.
-func runHook(stdin io.Reader) error {
-	if stdin == nil {
+func runHook(stdin io.Reader, stdout io.Writer) error {
+	ev, ok := hookio.Parse(stdin)
+	if !ok {
 		return nil
 	}
-	raw, _ := io.ReadAll(stdin)
-	var ev struct {
-		ToolInput struct {
-			FilePath any `json:"file_path"`
-		} `json:"tool_input"`
-	}
-	if json.Unmarshal(raw, &ev) != nil {
-		return nil
-	}
-	path, ok := ev.ToolInput.FilePath.(string)
-	if !ok || !IsCanvas(path) {
-		return nil
+	path := ev.FilePath
+	if !IsCanvas(path) {
+		return ev.PostToolAllow(stdout)
 	}
 	data, err := os.ReadFile(path)
 	if err != nil || isDir(path) {
-		return nil
+		return ev.PostToolAllow(stdout)
 	}
 	findings := Lint(string(data), path)
 	if !Blocking(findings) {
-		return nil // clean: stay silent
+		return ev.PostToolAllow(stdout) // clean: stay silent
 	}
 	report := strings.Join([]string{
 		"design-lint on " + path + ":",
 		Render(findings),
 		"\nFix P0 before continuing (design-law.md, section Close-out protocol); P1 should be fixed or consciously justified in the review list.",
 	}, "\n")
-	return &nexterr.Exit{Code: 2, Msg: report}
+	return ev.PostToolFeedback(stdout, report)
 }
 
 func isDir(p string) bool {

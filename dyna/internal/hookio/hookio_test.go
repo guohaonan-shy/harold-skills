@@ -1,0 +1,149 @@
+package hookio_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/hookio"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
+)
+
+func TestParseSnakeCasePayloads(t *testing.T) {
+	ev, ok := hookio.Parse(strings.NewReader(`{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_use_id":"u1","cwd":"/repo","tool_input":{"command":"git worktree remove x"}}`))
+	if !ok {
+		t.Fatal("expected ok")
+	}
+	if ev.Protocol != hookio.ProtocolSnake {
+		t.Fatalf("got protocol %v, want ProtocolSnake", ev.Protocol)
+	}
+	if ev.EventName != "PreToolUse" || ev.ToolName != "Bash" || ev.ToolID != "u1" || ev.Cwd != "/repo" || ev.Command != "git worktree remove x" {
+		t.Fatalf("unexpected event: %+v", ev)
+	}
+	if !ev.IsShellTool() {
+		t.Fatal("Bash must be shell tool")
+	}
+
+	ev2, ok := hookio.Parse(strings.NewReader(`{"hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{"file_path":"/repo/GLOSSARY.md"}}`))
+	if !ok || ev2.Protocol != hookio.ProtocolSnake || ev2.FilePath != "/repo/GLOSSARY.md" {
+		t.Fatalf("unexpected post event: %+v ok=%v", ev2, ok)
+	}
+}
+
+func TestParseCamelCasePayloads(t *testing.T) {
+	preJSON := `{"conversationId":"c1","hookEventName":"PreToolUse","cwd":"/ws","toolCall":{"id":"tc1","name":"run_command","args":{"CommandLine":"gh issue edit 1 --add-label status:todo"}}}`
+	ev, ok := hookio.Parse(strings.NewReader(preJSON))
+	if !ok {
+		t.Fatal("expected ok")
+	}
+	if ev.Protocol != hookio.ProtocolCamel {
+		t.Fatalf("got protocol %v, want ProtocolCamel", ev.Protocol)
+	}
+	if ev.EventName != "PreToolUse" || ev.ToolName != "run_command" || ev.ToolID != "tc1" || ev.Cwd != "/ws" || ev.Command != "gh issue edit 1 --add-label status:todo" {
+		t.Fatalf("unexpected camel pre event: %+v", ev)
+	}
+	if !ev.IsShellTool() {
+		t.Fatal("run_command must be shell tool")
+	}
+
+	postJSON := `{"conversationId":"c1","hookEventName":"PostToolUse","workspacePaths":["/ws2"],"toolCall":{"id":"tc2","name":"write_file","args":{"Path":"/ws2/docs/spec/a/a.md"}}}`
+	ev2, ok := hookio.Parse(strings.NewReader(postJSON))
+	if !ok || ev2.Protocol != hookio.ProtocolCamel || ev2.Cwd != "/ws2" || ev2.FilePath != "/ws2/docs/spec/a/a.md" {
+		t.Fatalf("unexpected camel post event: %+v ok=%v", ev2, ok)
+	}
+	if ev2.IsShellTool() {
+		t.Fatal("write_file must not be shell tool")
+	}
+}
+
+func TestSnakeCaseOutputs(t *testing.T) {
+	ev := hookio.Event{Protocol: hookio.ProtocolSnake}
+
+	var out bytes.Buffer
+	if err := ev.WriteSessionStart(&out, "hello\n"); err != nil || out.String() != "hello\n" {
+		t.Fatalf("session start: out=%q err=%v", out.String(), err)
+	}
+
+	out.Reset()
+	if err := ev.PreToolAllow(&out); err != nil || out.Len() != 0 {
+		t.Fatalf("pre allow: out=%q err=%v", out.String(), err)
+	}
+
+	err := ev.PreToolDeny(&out, "blocked")
+	var exit *nexterr.Exit
+	if !errors.As(err, &exit) || exit.Code != 2 || exit.Msg != "blocked" {
+		t.Fatalf("pre deny: got %v", err)
+	}
+
+	out.Reset()
+	if err := ev.PostToolAllow(&out); err != nil || out.Len() != 0 {
+		t.Fatalf("post allow: out=%q err=%v", out.String(), err)
+	}
+
+	err = ev.PostToolFeedback(&out, "lint failed")
+	exit = nil
+	if !errors.As(err, &exit) || exit.Code != 2 || exit.Msg != "lint failed" {
+		t.Fatalf("post feedback: got %v", err)
+	}
+}
+
+func TestCamelCaseOutputs(t *testing.T) {
+	ev := hookio.Event{Protocol: hookio.ProtocolCamel}
+
+	var out bytes.Buffer
+	if err := ev.WriteSessionStart(&out, "injected text"); err != nil {
+		t.Fatal(err)
+	}
+	var ss struct {
+		InjectSteps []struct {
+			SystemMessage struct {
+				SystemMessage string `json:"systemMessage"`
+			} `json:"systemMessage"`
+		} `json:"injectSteps"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &ss); err != nil {
+		t.Fatalf("invalid json %q: %v", out.String(), err)
+	}
+	if len(ss.InjectSteps) != 1 || ss.InjectSteps[0].SystemMessage.SystemMessage != "injected text" {
+		t.Fatalf("unexpected session start json: %s", out.String())
+	}
+
+	out.Reset()
+	if err := ev.WriteSessionStart(&out, "   \n"); err != nil || strings.TrimSpace(out.String()) != "{}" {
+		t.Fatalf("empty session start: out=%q err=%v", out.String(), err)
+	}
+
+	out.Reset()
+	if err := ev.PreToolAllow(&out); err != nil {
+		t.Fatal(err)
+	}
+	var dec map[string]string
+	if err := json.Unmarshal(out.Bytes(), &dec); err != nil || dec["decision"] != "allow" {
+		t.Fatalf("pre allow json: %q err=%v", out.String(), err)
+	}
+
+	out.Reset()
+	if err := ev.PreToolDeny(&out, "stop now"); err != nil {
+		t.Fatalf("camel deny must return nil (exit 0), got %v", err)
+	}
+	dec = nil
+	if err := json.Unmarshal(out.Bytes(), &dec); err != nil || dec["decision"] != "deny" || dec["reason"] != "stop now" {
+		t.Fatalf("pre deny json: %q err=%v", out.String(), err)
+	}
+
+	out.Reset()
+	if err := ev.PostToolAllow(&out); err != nil || strings.TrimSpace(out.String()) != "{}" {
+		t.Fatalf("post allow json: %q err=%v", out.String(), err)
+	}
+
+	out.Reset()
+	if err := ev.PostToolFeedback(&out, "fix lint"); err != nil {
+		t.Fatalf("camel post feedback must return nil (exit 0), got %v", err)
+	}
+	dec = nil
+	if err := json.Unmarshal(out.Bytes(), &dec); err != nil || dec["overwriteResult"] != "fix lint" {
+		t.Fatalf("post feedback json: %q err=%v", out.String(), err)
+	}
+}

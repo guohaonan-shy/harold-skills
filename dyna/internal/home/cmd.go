@@ -12,7 +12,9 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/hookio"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/pluginroot"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 )
 
@@ -160,8 +162,25 @@ func Command(d Deps) *cobra.Command {
 
 	mapCmd := leaf("map", "开场注入当前项目的项目目录和项目地图（出任何岔子都什么也不打印）", registry.CallerHook, "", func(cmd *cobra.Command, args []string) error {
 		defer func() { _ = recover() }()
-		fmt.Fprint(d.out(), ProjectMap(d.cwd(), d.env()))
-		fmt.Fprint(d.out(), RulesLagLine(d.env()))
+		hook, _ := cmd.Flags().GetBool("hook")
+		var ev hookio.Event
+		cwd := d.cwd()
+		if hook {
+			in := d.Stdin
+			if in == nil {
+				in = cmd.InOrStdin()
+			}
+			ev = hookio.Read(in)
+			if d.Cwd == "" && ev.Cwd != "" {
+				cwd = ev.Cwd
+			}
+		}
+		text := ProjectMap(cwd, d.env()) + RulesLagLine(d.env())
+		if hook {
+			_ = ev.WriteSessionStart(d.out(), text)
+			return nil
+		}
+		fmt.Fprint(d.out(), text)
 		return nil
 	})
 	mapCmd.Flags().Bool("hook", false, "由 SessionStart hook 调：命令行版本不对或没装时只在 stderr 留一行、退出 0，不拦会话")
@@ -202,7 +221,7 @@ func Command(d Deps) *cobra.Command {
 
 	config := registry.Group("config", "setup 的四处用户级配置：启用插件、记忆目录、CLAUDE.md 软链到 home 的 AGENTS.md、home 的 AGENTS.md 里的固定文案三节；另有第五项 knowledge、skills、memories（只在 --only 点名时做）：knowledge 把一个项目的引导文件和 docs/ 搬进 home；skills 把 ~/.claude/skills/ 逐个定去留、留的搬进 home 的 skills/ 并换成软链；memories 把各项目的记忆合并进 home 的 memory/")
 	pluginRoot := func() (string, error) {
-		root := d.env()(EnvPluginRoot)
+		root := pluginroot.Resolve(d.env())
 		if root == "" {
 			return "", nexterr.Plain("不知道插件装在哪：%s 没设（经插件的 bin/dyna 调用会自己设）", EnvPluginRoot)
 		}
@@ -339,7 +358,7 @@ func Command(d Deps) *cobra.Command {
 		}
 		if knowledge {
 			planFile, _ := cmd.Flags().GetString("plan")
-			done, err := ApplyKnowledge(d.env(), d.cwd(), project(cmd), planFile, d.env()(EnvPluginRoot), d.now())
+			done, err := ApplyKnowledge(d.env(), d.cwd(), project(cmd), planFile, pluginroot.Resolve(d.env()), d.now())
 			d.println(done.Lines...)
 			if err != nil {
 				return err
@@ -436,32 +455,24 @@ func nonEmpty(args []string, from int) []string {
 }
 
 // glossaryHook is the PostToolUse hook: every Write or Edit that lands on a file named GLOSSARY.md is linted, and
-// violations are fed back to the model (stderr, exit 2) so it fixes them in the same turn. Silent for every other
+// violations are fed back to the model so it fixes them in the same turn. Silent for every other
 // file: this must never slow down normal work.
 func (d Deps) glossaryHook() error {
-	if d.Stdin == nil {
+	ev, ok := hookio.Parse(d.Stdin)
+	if !ok {
 		return nil
 	}
-	raw, _ := io.ReadAll(d.Stdin)
-	var ev struct {
-		ToolInput struct {
-			FilePath string `json:"file_path"`
-		} `json:"tool_input"`
-	}
-	if json.Unmarshal(raw, &ev) != nil {
-		return nil
-	}
-	path := ev.ToolInput.FilePath
+	path := ev.FilePath
 	if filepath.Base(path) != "GLOSSARY.md" {
-		return nil
+		return ev.PostToolAllow(d.out())
 	}
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil
+		return ev.PostToolAllow(d.out())
 	}
 	res := CheckGlossary(string(b))
 	if res.Valid {
-		return nil
+		return ev.PostToolAllow(d.out())
 	}
-	return &nexterr.Exit{Code: 2, Msg: GlossaryHookReply(res, path)}
+	return ev.PostToolFeedback(d.out(), GlossaryHookReply(res, path))
 }

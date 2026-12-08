@@ -16,6 +16,7 @@ import (
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/pluginroot"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 )
 
@@ -184,7 +185,7 @@ func (d Deps) installCommand() *cobra.Command {
 		} else if abs, err := filepath.Abs(dest); err == nil {
 			dest = abs
 		}
-		root := d.env(EnvPluginRoot)
+		root := pluginroot.Resolve(d.env)
 		if root == "" {
 			return fmt.Errorf("retro install 要从插件目录取 runner，环境变量 %s 没设：经插件自带的 dyna 调用，或把它设成插件目录", EnvPluginRoot)
 		}

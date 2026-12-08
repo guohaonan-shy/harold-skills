@@ -12,6 +12,7 @@ package runtime
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -294,6 +295,43 @@ func Check(file string, env home.Env, cwd string) (Checked, error) {
 	if err != nil {
 		return Checked{}, err
 	}
+	knownDocs := Known(env, cwd)
+	checkOne := func(label, name, path, raw string, extraDir string) []string {
+		if BaseOf(raw) == "" {
+			return CheckDescription(label, raw, caps, tmpl)
+		}
+		var problems []string
+		if _, ok := MarkerOf(raw); !ok {
+			problems = append(problems, label+"：开头没有标记行：第一个 ## 小节之前要有一行「标记：」，后面是用反引号包住的环境变量名，或写「没有」")
+		}
+		lookup := func(target string) (string, bool) {
+			for _, d := range knownDocs {
+				if d.Name == target {
+					return d.Path, true
+				}
+			}
+			if extraDir != "" {
+				cand := filepath.Join(extraDir, target+".md")
+				if st, err := os.Stat(cand); err == nil && !st.IsDir() {
+					return cand, true
+				}
+			}
+			return "", false
+		}
+		merged, err := ResolveText(name, path, lookup, func(p string) (string, error) {
+			b, err := os.ReadFile(p)
+			if err != nil {
+				return "", nexterr.Plain("读不到 %s：%v", p, err)
+			}
+			return string(b), nil
+		})
+		if err != nil {
+			problems = append(problems, label+"："+err.Error())
+			return problems
+		}
+		return append(problems, CheckDescription(label, merged, caps, tmpl)...)
+	}
+
 	var res Checked
 	if file != "" {
 		b, err := os.ReadFile(file)
@@ -301,7 +339,8 @@ func Check(file string, env home.Env, cwd string) (Checked, error) {
 			return Checked{}, nexterr.Plain("读不到 %s：%v", file, err)
 		}
 		res.Labels = []string{file}
-		res.Problems = CheckDescription(file, string(b), caps, tmpl)
+		name := strings.TrimSuffix(filepath.Base(file), ".md")
+		res.Problems = checkOne(file, name, file, string(b), filepath.Dir(file))
 		return res, nil
 	}
 	docs := Found(env, cwd)
@@ -315,7 +354,7 @@ func Check(file string, env home.Env, cwd string) (Checked, error) {
 			return Checked{}, nexterr.Plain("读不到 %s：%v", d.Path, err)
 		}
 		res.Labels = append(res.Labels, label)
-		res.Problems = append(res.Problems, CheckDescription(label, string(b), caps, tmpl)...)
+		res.Problems = append(res.Problems, checkOne(label, d.Name, d.Path, string(b), filepath.Dir(d.Path))...)
 	}
 	return res, nil
 }

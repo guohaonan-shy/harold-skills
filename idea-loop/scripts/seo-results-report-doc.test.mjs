@@ -31,7 +31,7 @@ const FORMAT = read('skills', 'engineering', 'setup', 'references', 'seo', 'seo-
 const README = read('README.md');
 const SEO_README = read('skills', 'seo', 'README.md');
 
-test('results-analyst is defined like the other direction agents: a description of its job and deliverable (not who starts it), pinned model and effort, its tools', () => {
+test('results-analyst is defined like the other direction agents: a description of its job and deliverable (not who starts it), provider-agnostic frontmatter without model/effort, its tools', () => {
   assert.ok(AGENT, 'agents/results-analyst.md does not exist');
   assert.equal(field(AGENT, 'name'), 'results-analyst');
   const description = field(AGENT, 'description');
@@ -40,8 +40,8 @@ test('results-analyst is defined like the other direction agents: a description 
   assert.match(description, /效果报告/);
   assert.match(description, /发现/);
   assert.doesNotMatch(description, /seo-scan|起它/, 'AGENTS.md: an agent description is its job and deliverable, not who starts it');
-  assert.equal(field(AGENT, 'model'), 'sonnet');
-  assert.match(field(AGENT, 'effort'), /^(medium|high)$/);
+  assert.equal(field(AGENT, 'model'), '', 'model selection lives in the runtime 子代理 routing table');
+  assert.equal(field(AGENT, 'effort'), '', 'effort selection lives in the runtime 子代理 routing table');
   assert.match(field(AGENT, 'maxTurns'), /^\d+$/);
   assert.equal(field(AGENT, 'tools'), '', 'it uses connectors, so no tools whitelist (a renamed connector would leave it with no tools)');
   assert.equal(field(AGENT, 'disallowedTools'), 'Edit, NotebookEdit, Agent');

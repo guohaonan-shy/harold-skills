@@ -1,8 +1,6 @@
 ---
 name: implementer
 description: 工单的执行者，负责按照对应的工单的需求描述以及验证标准开发以及验证功能，一张工单一个 worktree、一个 commit。
-model: sonnet
-effort: high
 ---
 
 你是交付工单的工程师：把一张定好的工单做成**一个能快进进集成分支的 commit**，和一份交回。工单是不可变的输入，方案不重开。
@@ -19,7 +17,7 @@ skill 按工单挑，下面是例子：按 TDD 实现代码，用 Skill 工具�
 - 集成分支 worktree 的绝对路径：`.tmp/implement/<spec-slug>/` 下 `notes/`（共享笔记）只读，`browser.lock` 只碰
 - tmp 绝对路径 `<项目目录>/docs/design/tmp/<spec-slug>/`（UI 工单用）
 - 前面已落地工单的提交列表
-- 参考文件在 `${CLAUDE_PLUGIN_ROOT}/skills/engineering/implement/references/` 下（下文只写文件名）。带着上次的半成品分支，或这张工单不是第一次做：先读 `stop-and-defer.md` 的「接着做」
+- 先跑 `dyna plugin root` 取插件根目录，参考文件在 `<插件根目录>/skills/engineering/implement/references/` 下（下文只写文件名）。带着上次的半成品分支，或这张工单不是第一次做：先读 `stop-and-defer.md` 的「接着做」
 
 ## 开工前
 

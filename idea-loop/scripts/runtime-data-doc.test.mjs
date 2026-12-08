@@ -22,7 +22,7 @@ const dir = join(pluginRoot, 'runtime');
 const read = (name) => readFileSync(join(dir, name), 'utf8');
 const capabilitiesMd = read('capabilities.md');
 
-const CAPABILITIES = ['定时任务', '会话内循环', '会话管理', '浏览器', '人的浏览器', '向人提问', '发布审阅页', '推送', '发文件给人', '调用 MCP', '装与设置'];
+const CAPABILITIES = ['定时任务', '会话内循环', '会话管理', '子代理', '浏览器', '人的浏览器', '向人提问', '发布审阅页', '推送', '发文件给人', '调用 MCP', '装与设置'];
 
 /** The capability names in the first column of the table under 「能力清单」. */
 export function capabilitiesOf(text) {
@@ -45,7 +45,7 @@ export function diff(capabilities, sections) {
   };
 }
 
-test('the capability list is the closed set of eleven', () => {
+test('the capability list is the closed set of twelve', () => {
   assert.deepEqual(capabilitiesOf(capabilitiesMd), CAPABILITIES);
 });
 
