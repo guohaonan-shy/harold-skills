@@ -16,6 +16,7 @@ import (
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/pluginroot"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 )
 
@@ -83,7 +84,7 @@ func promptCommand(d Deps) *cobra.Command {
 			if len(args) < 2 {
 				return fmt.Errorf("用法：dyna agent codex prompt <spec|standards> <out-file> key=value...")
 			}
-			root := d.env()(EnvPluginRoot)
+			root := pluginroot.Resolve(d.env())
 			if root == "" {
 				return nexterr.New("经插件的 bin/dyna 调用，或设 "+EnvPluginRoot+"=<插件目录> 再重跑", "没设 %s：prompt 模板放在插件目录里，读不到", EnvPluginRoot)
 			}

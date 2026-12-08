@@ -258,7 +258,7 @@ func (d Deps) allocateCommand() *cobra.Command {
 func (d Deps) checkCommand() *cobra.Command {
 	c := leaf("check [dist-dir]", "查构建产物里每个 index.html 的 SEO（Google 和 Bing 两个平台），按路由列出问题；有 error 退出 1，参数不对或目录不存在退出 2。--hook：读 PreToolUse、PostToolUse 事件，构建后跑检查，有 error 退出 2 并在 stderr 回话", "", func(cmd *cobra.Command, args []string) error {
 		if hook, _ := cmd.Flags().GetBool("hook"); hook {
-			return HookDeps{Env: d.env(), Stdin: d.in(), Now: d.Now}.Run()
+			return HookDeps{Env: d.env(), Stdin: d.in(), Stdout: d.out(), Now: d.Now}.Run()
 		}
 		argv := append([]string{}, args...)
 		flags := cmd.Flags()

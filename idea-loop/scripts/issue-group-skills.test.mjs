@@ -205,10 +205,10 @@ test('issue-triage：三种调用、同时最多 5 个 issue-triager、15 个一
   assert.match(md, /跳过 triage/);
 });
 
-test('issue-triager：sonnet、medium、只读不翻状态，五步、复现手段表、输出放 .tmp/triage、交回一行 JSON', () => {
+test('issue-triager：frontmatter 不硬编码 provider model/effort，只读不翻状态，五步、复现手段表、输出放 .tmp/triage、交回一行 JSON', () => {
   const md = readFileSync(join(root, 'agents/issue-triager.md'), 'utf8');
-  assert.match(front(md), /^model: sonnet$/m);
-  assert.match(front(md), /^effort: medium$/m);
+  assert.doesNotMatch(front(md), /^model:/m);
+  assert.doesNotMatch(front(md), /^effort:/m);
   for (const k of ['查重', '「不做」清单', '是否已实现', '复现', '打分类']) assert.ok(md.includes(k), `缺步骤 ${k}`);
   for (const k of ['一个会红的测试', '一张截图加标注', '一条查询或一段日志']) assert.ok(md.includes(k), `缺复现手段 ${k}`);
   assert.match(md, /\.tmp\/triage\/<号>\//);

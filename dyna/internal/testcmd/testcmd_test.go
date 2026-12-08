@@ -112,7 +112,8 @@ func TestSkillDocFindsThePluginAboveTheSkillOrTakesOneFromAFlagOrTheEnvironment(
 	if _, _, err := execCmd(Deps{}, "skill-doc", skillDir); err == nil || !strings.Contains(err.Error(), "README.md:1") {
 		t.Fatalf("plugin found above the skill: %v", err)
 	}
-	if _, _, err := execCmd(Deps{}, "skill-doc", filepath.Join(loose, "demo")); err == nil || !strings.Contains(err.Error(), "找不到插件根目录") {
+	noEnv := Deps{Env: func(string) string { return "" }}
+	if _, _, err := execCmd(noEnv, "skill-doc", filepath.Join(loose, "demo")); err == nil || !strings.Contains(err.Error(), "找不到插件根目录") {
 		t.Fatalf("no plugin, no flag, no environment: %v", err)
 	}
 	if _, _, err := execCmd(Deps{}, "skill-doc", filepath.Join(loose, "demo"), "--plugin", root); err == nil || !strings.Contains(err.Error(), "README.md:1") {
@@ -232,7 +233,8 @@ func TestRunFindsThePluginFromTheRepoRootOrFromInsideItOrFromAFlagOrTheEnvironme
 		}
 	}
 	elsewhere := t.TempDir()
-	if _, _, err := execCmd(Deps{Cwd: elsewhere, Run: recorder(0, &calls)}, "run"); err == nil || !strings.Contains(err.Error(), "找不到插件根目录") {
+	noEnv := func(string) string { return "" }
+	if _, _, err := execCmd(Deps{Cwd: elsewhere, Env: noEnv, Run: recorder(0, &calls)}, "run"); err == nil || !strings.Contains(err.Error(), "找不到插件根目录") {
 		t.Fatal(err)
 	}
 	if _, _, err := execCmd(Deps{Cwd: elsewhere, Run: recorder(0, &calls)}, "run", "--plugin", plug); err != nil {
