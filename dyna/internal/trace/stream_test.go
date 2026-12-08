@@ -162,10 +162,10 @@ type view struct {
 	SubTokens    SubagentTokens
 }
 
-// viewOf leaves the output tokens out of the view: since #611 they are no longer alike in the two formats by design. A
-// session log has the replies' own counts (main 120, subagent 4); a stream's replies hold only a snapshot taken as each
-// reply began, so its output is the result event's per-model summary, one number for the whole run (124) with the
-// subagent part null. TestTheOutputTokensOfAStream… checks that difference; every other field must still agree.
+// viewOf leaves the output tokens out of the view: the two formats differ there by design. A session log has the
+// replies' own counts (main 120, subagent 4); a stream's replies hold only a snapshot taken as each reply began, so
+// its output is the result event's per-model summary, one number for the whole run (124) with the subagent part null.
+// TestTheOutputTokensOfAStream… checks that difference; every other field must still agree.
 func viewOf(s Session) view {
 	tokens := s.Tokens
 	tokens.Output = 0

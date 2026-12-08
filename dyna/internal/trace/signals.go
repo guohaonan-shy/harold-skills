@@ -73,7 +73,7 @@ func (a *analysis) note(name string, input map[string]any) (dynaKey string) {
 	for _, rel := range a.scope.filesOf(a.matchers, name, input) {
 		a.pluginFiles[rel]++
 	}
-	// Without a plugin asked about, both are left empty, so a session read without the new flags is what it was.
+	// Without a plugin asked about (no root or relative directory given), both are left empty.
 	if agent := agentOf(name, input); agent != "" && !a.scope.empty() {
 		a.agents[agent]++
 	}

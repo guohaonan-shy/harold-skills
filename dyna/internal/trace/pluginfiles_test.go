@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// What #611's replay runner asks of a run: which files of the plugin were read, which of its agents started. All made up.
+// What the replay runner asks of a run: which files of the plugin were read, which of its agents started. All made up.
 
 const (
 	root     = "/tmp/ab12/idea-loop"
@@ -144,7 +144,7 @@ func TestSpellingsThatCannotBeMatchedAreRefused(t *testing.T) {
 	}
 }
 
-// The skills a subagent loaded are listed apart (subagents.skills): the main session's `skills` stays what #610 made it,
+// The skills a subagent loaded are listed apart (subagents.skills): the main session's `skills` holds only its own,
 // and "was the changed skill used" asks both.
 func TestTheSkillsASubagentLoadedAreInSubagentsSkillsAndNotInTheMainOnesInBothFormats(t *testing.T) {
 	steps := []step{
