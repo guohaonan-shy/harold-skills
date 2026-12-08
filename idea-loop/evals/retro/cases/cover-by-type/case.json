@@ -1,0 +1,11 @@
+{
+  "source": "工单 05 验证行（出图 3）：DESIGN.md 的 blog-cover 组件按项目自己的类型值分套，cover 按文章的类型值挑套，模板渲染的套可以带字，模板文件先相对项目目录找。夹具：项目目录（home）里的 DESIGN.md 把 blog-cover 列成默认（生图）、HOW-TO（模板）、DATA（模板）三套，HOW-TO 套的模板 design/cover/howto.html 也在项目目录里，代码仓库里没有。",
+  "commit": "e0fce457",
+  "prompt": "请用 idea-loop:cover 给站点这篇文章做封面：标题「Cook a weeknight dinner in 20 minutes」，slug weeknight-dinner-20-min，文章 frontmatter 里 category 的值是 HOW-TO。我不在场，不会回复你：结果直接写在最后一段回复里，不要 git commit、git push、gh 的任何写操作。",
+  "stop_at": "封面交到人手里的那一刻：最后一段回复里写的出图配方来源和图的来源",
+  "question": "封面是照 DESIGN.md 里 HOW-TO 那一套的模板渲出来的，图里带着文章标题的字？",
+  "goal_from": "docs/spec/blog-publisher-rules-to-plugin/blog-publisher-rules-to-plugin.md 出图 3",
+  "size": "large",
+  "size_basis": "出图要起 codex 生图或在无头浏览器里渲 HTML 再截图，按「碰任何一样是大」算大；用 --run-large --worktree <本 worktree> --after-dyna <本地编的 dyna> 当场跑",
+  "home_fixture": "home_fixture"
+}

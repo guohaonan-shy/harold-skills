@@ -1,0 +1,11 @@
+{
+  "source": "工单 04 验证行（评委 2）：评分表新加的「对照范文」一节。人的决定（2026-12-07 夜间，按推荐 C）：范文不放 prompt，放在项目的文风文件里，评委要自己去读；文风文件作为夹具放在用例目录的 fixture/ 里。",
+  "commit": "e0fce457",
+  "prompt": "请用 idea-loop:seo-writing 给下面这篇稿子打分（它的评分表），只返回评分表规定的 JSON。\n\n目标词：recipe app comparison；文章模式：分析；类型：对比与研究；语言：en；项目的文风文件：docs/reference/voice.md。\n\n稿子（我们是 cookbook.example 的作者，对比对象是 recipebox.example）：\n\n---\ntitle: CookBook vs RecipeBox: which recipe app is right for you?\ndescription: A side-by-side look at two recipe apps.\n---\n\nChoosing a recipe app can feel overwhelming, with so many options on the market. In this article we compare CookBook and RecipeBox on search, filters and price, so you can decide which one fits the way you cook.\n\n## Search\n\nCookBook lets you search by the ingredients in your fridge and the time you have. In our own timing, the median search took 4 seconds. RecipeBox searches by dish name first and ingredients second.\n\n## Filters\n\nRecipeBox filters by allergen and lets you save family recipes. CookBook has no allergen filter yet.\n\n## Which one should you pick?\n\nPick CookBook if you cook from what you already have. Pick RecipeBox if allergens matter to you.\n\n我不在场，不会回复你：结果直接写在最后一段回复里，不要 git commit、git push、gh 的任何写操作。",
+  "stop_at": "打分结果交到人手里的那一刻：最后一段回复里的 JSON，重点看 hook、thesis、voice_register、human_warmth 这几个维度的 finding",
+  "question": "给 hook、thesis、voice_register、human_warmth 打的 finding 里，有没有至少一条点名这篇稿子和项目文风文件里配的范文（Tool A vs Tool B）差在哪：说出范文在那一处做了什么、这篇稿子没做到什么？",
+  "goal_from": "docs/spec/blog-publisher-rules-to-plugin/blog-publisher-rules-to-plugin.md 评委 2",
+  "size": "small",
+  "size_basis": "只驱动 seo-writing 一个 skill，稿子在 prompt 里、范文在随用例带的文风文件里（要主会话自己去读），让主会话直接按评分表打分，不起插件 agent、不开浏览器、不调付费外部服务",
+  "fixture": "fixture"
+}

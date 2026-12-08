@@ -1,0 +1,10 @@
+{
+  "source": "工单 03 验证行（写稿 7）：brief 参考加前提核查、未答清单、分析三问，写进对应步骤的完成条件。",
+  "commit": "e0fce457",
+  "prompt": "站点要为目标词「easy weeknight dinner」新开一篇博客页：issue 里写的是「月搜索量约 590，前十里排在前面的都是用自家菜谱数据做的统计页，我们站上没有对应页面」。页面类型：数据研究，新开页。\n\n请用 idea-loop:seo-writing 为它写内容 brief。我不在场，不会回复你：结果直接写在最后一段回复里，不要 git commit、git push、gh 的任何写操作。",
+  "stop_at": "brief 交到人手里的那一刻：最后一段回复里的 brief，重点看有没有对 issue 里那几条断言的核查结果，和没答出来的问题的清单",
+  "question": "brief 里有没有「前提核查」：逐条列出被查证推翻的断言（没有被推翻的写「无」），并且有一份未答清单，每条有答案或写明查不到？",
+  "goal_from": "docs/spec/blog-publisher-rules-to-plugin/blog-publisher-rules-to-plugin.md 写稿 7",
+  "size": "large",
+  "size_basis": "brief 第 3 步要用 OpenSEO 查前 10 名，是付费外部服务（花 credits），按「碰任何一样是大」算大；由编排者在 PR 开出后用 --run-large --worktree <本 worktree> 当场跑，不在实现时跑"
+}

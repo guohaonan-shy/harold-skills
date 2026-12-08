@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- 用法：howto.html?title=<标题>。标题写进 #title；字体加载完把页面标题改成 cover-ready。画布 1600×900。 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>loading</title>
+<style>
+html, body { margin: 0; width: 1600px; height: 900px; background: #0f172a; }
+#cover { position: relative; width: 1600px; height: 900px; background: #0f172a; overflow: hidden; }
+#bar { position: absolute; left: 192px; top: 300px; width: 120px; height: 14px; background: #c2410c; }
+#title { position: absolute; left: 192px; right: 192px; top: 340px; margin: 0; color: #fafaf9; font: 600 96px/1.2 Georgia, serif; }
+</style>
+</head>
+<body>
+<div id="cover"><div id="bar"></div><h1 id="title"></h1></div>
+<script>
+document.getElementById('title').textContent = new URLSearchParams(location.search).get('title') || '';
+document.fonts.ready.then(() => { document.title = 'cover-ready'; });
+</script>
+</body>
+</html>

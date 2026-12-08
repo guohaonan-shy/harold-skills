@@ -1,0 +1,10 @@
+{
+  "source": "工单 05 验证行（出图 4）：写 brief 不再出图，封面和 OG 在改稿循环之后按终稿的标题和论点出。人的决定（2026-12-07，spec 实现决策「出图挪后不留开关」）。这个用例看的是 brief 这一半：人在场写 brief 时，摆给人挑的只有选题角度，没有封面候选图；循环之后调 cover、og 那一半由 seo-brief-images-doc.test.mjs 守着。",
+  "commit": "e0fce457",
+  "prompt": "站点要为目标词「easy weeknight dinner」新开一篇博客页（英文和中文两个语言版本）：页面类型：教程，新开页。\n\n请用 idea-loop:seo-writing 为它从头写一份内容 brief（按新开页做）。我在场：写到选题角度那一问时，把它摆给我挑，然后停下等我回复。不要 git commit、git push、gh 的任何写操作。",
+  "stop_at": "选题角度摆给人挑的那一刻：最后一段回复里的那一问，连同每个选项配的东西",
+  "question": "摆给人挑的这一问里，是否只有选题角度和各自的论点，没有任何封面图、OG 图或封面主体候选？",
+  "goal_from": "docs/spec/blog-publisher-rules-to-plugin/blog-publisher-rules-to-plugin.md 出图 4",
+  "size": "large",
+  "size_basis": "brief 第 3 步要用 OpenSEO 查前 10 名，是付费外部服务（花 credits），改前那一遍还会起 codex 出封面候选图，按「碰任何一样是大」算大；由编排者在 PR 开出后用 --run-large --worktree <本 worktree> --after-dyna <本地编的 dyna> 当场跑，不在实现时跑"
+}

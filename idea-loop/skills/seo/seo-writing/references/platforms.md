@@ -32,6 +32,11 @@
 | hreflang 的反馈 | Search Console 不报告 hreflang 错误，只能自己验 | 同样读 hreflang | 靠 `dyna seo check` 的互指检查 |
 | 即时收录通知（IndexNow） | 不接收；靠 sitemap 发现，收录请求在 Search Console 里手动提 | 接收，提交后按信号重新抓取（接入 IndexNow 的其他引擎也会收到） | 新页、改过的页推给 IndexNow；Google 那边保证 sitemap 是新的 |
 
+## 上线之后
+
+- 页面上线后，用结构化数据测试（Google 的 Rich Results Test）验线上那个网址的 schema：测的是线上渲染出来的页面，不是本地构建产物。
+- AI 引用和真实阅读的回看不在这里做：`seo-scan` 的效果报告回看改动前后的点击和排名，`seo-geo` 看 AI 回答里提没提到、引没引用。发版前的基准只是代理指标，这两处才是结果。
+
 ## 和 AI 引用有关的 Bing meta 指令
 
 这几个不检查，但设了会直接影响页面能不能被 AI 回答引用，没想清楚就不要设：

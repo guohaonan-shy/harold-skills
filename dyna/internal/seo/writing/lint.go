@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/jsx"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/frontmatter"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/jsnum"
 )
 
@@ -562,10 +563,90 @@ func numericRanges(s string) (at []int, text []string) {
 	return at, text
 }
 
+// Types is what the lint reads from SEO.md's 写作: the frontmatter field that holds an article's type, and the map
+// from the site's own type values to the general types.
+type Types struct {
+	Field string
+	Map   map[string]string
+}
+
+// Skipped is one file a rule did not run on, and why. It is not a finding.
+type Skipped struct {
+	File   string `json:"file"`
+	Rule   string `json:"rule"`
+	Reason string `json:"reason"`
+}
+
+// frontValue is a frontmatter field's value. A dotted name walks into nested mappings; a flat key written with the
+// dotted name counts too. line is where the field sits in the frontmatter (1-based, in the file), 1 when unknown.
+func frontValue(fm, name string) (val any, found bool, line int) {
+	last := name[strings.LastIndex(name, ".")+1:]
+	line = 1
+	if loc := regexp.MustCompile(`(?m)^[ \t]*` + regexp.QuoteMeta(last) + `[ \t]*:`).FindStringIndex(fm); loc != nil {
+		line = strings.Count(fm[:loc[0]], "\n") + 2
+	}
+	if v, err := frontmatter.Parse(fm); err == nil {
+		m, ok := frontmatter.AsMap(v)
+		if !ok {
+			return nil, false, 1
+		}
+		if m.Has(name) {
+			return m.Get(name), true, line
+		}
+		cur := m
+		parts := strings.Split(name, ".")
+		for i, part := range parts {
+			if !cur.Has(part) {
+				return nil, false, 1
+			}
+			if i == len(parts)-1 {
+				return cur.Get(part), true, line
+			}
+			next, ok := frontmatter.AsMap(cur.Get(part))
+			if !ok {
+				return nil, false, 1
+			}
+			cur = next
+		}
+		return nil, false, 1
+	}
+	// frontmatter that is not valid YAML: read the line the way a person would
+	if m := regexp.MustCompile(`(?m)^[ \t]*` + regexp.QuoteMeta(last) + `[ \t]*:[ \t]*(.*)$`).FindStringSubmatch(fm); m != nil {
+		return strings.Trim(strings.TrimSpace(m[1]), `"'`), true, line
+	}
+	return nil, false, 1
+}
+
+// typeOf is an article's general type, or why it has none.
+func typeOf(raw string, types *Types) (kind, reason string) {
+	if types == nil {
+		return "", "no --seo-md given, so the article's type is unknown"
+	}
+	if types.Field == "" {
+		return "", "SEO.md「写作」names no 类型字段"
+	}
+	fm, _ := parse(raw)
+	v, found, _ := frontValue(fm, types.Field)
+	if !found || v == nil {
+		return "", fmt.Sprintf("no `%s:` in the frontmatter (the 类型字段 in SEO.md)", types.Field)
+	}
+	value := strings.TrimSpace(frontmatter.Text(v))
+	if general, ok := types.Map[value]; ok {
+		return general, ""
+	}
+	return "", fmt.Sprintf("the type value \"%s\" is not in SEO.md's 类型映射", value)
+}
+
+var cornerQuotes = "「」『』"
+
 // LintText is the findings of one article and its structure counts. lang forces the language; "" means from the
-// file name, then from the text.
-func LintText(raw, file, lang string, cfg Config) ([]Finding, Stats) {
+// file name, then from the text. kind is the article's general type ("" when it has none).
+func LintText(raw, file, lang string, cfg Config, kind string) ([]Finding, Stats) {
 	th := cfg.Thresholds
+	paraLimit := th.MaxSentencesPerParagraph
+	if limit, ok := th.MaxSentencesPerParagraphByType[kind]; ok && kind != "" {
+		paraLimit = limit
+	}
 	L := lang
 	if L == "" {
 		L = langFromName(file, cfg)
@@ -583,6 +664,10 @@ func LintText(raw, file, lang string, cfg Config) ([]Finding, Stats) {
 	slopRe := listRegex(cfg.Wordlists.AISlop.Of(L), L, "", "")
 	transRe := listRegex(cfg.Wordlists.Transitions.Of(L), L, "", "")
 	colonRe := listRegex(cfg.Wordlists.ColonOpeners.Of(L), L, "^", `\s*[:：]`)
+	var correctionRe *regexp.Regexp
+	if kind == correctionType {
+		correctionRe = listRegex(cfg.Wordlists.CorrectionPhrases.Of(L), L, "", "")
+	}
 	fmLine := func(idx int) int { return strings.Count(fm[:idx], "\n") + 2 }
 
 	// frontmatter
@@ -603,6 +688,43 @@ func LintText(raw, file, lang string, cfg Config) ([]Finding, Stats) {
 		}
 		if !any {
 			add("image-field", "warn", 1, fmt.Sprintf("None of %s is set; the article has no image.", strings.Join(names, " / ")))
+		}
+	}
+	if cfg.Fields.Cta != "" {
+		v, found, line := frontValue(fm, cfg.Fields.Cta)
+		href := ""
+		if v != nil {
+			href = strings.TrimSpace(frontmatter.Text(v))
+		}
+		switch {
+		case !found:
+			add("cta-link", "warn", 1, fmt.Sprintf("No `%s:` in the frontmatter; the article has no CTA link.", cfg.Fields.Cta))
+		case href == "":
+			add("cta-link", "error", line, fmt.Sprintf("`%s:` is empty; give the CTA a real link.", cfg.Fields.Cta))
+		case href == "#":
+			add("cta-link", "error", line, fmt.Sprintf("`%s:` is \"#\"; give the CTA a real link.", cfg.Fields.Cta))
+		case strings.Contains(strings.ToLower(href), "placeholder"):
+			add("cta-link", "error", line, fmt.Sprintf("`%s:` still holds a placeholder (\"%s\"); give the CTA a real link.", cfg.Fields.Cta, snippet(href)))
+		}
+	}
+	if L == "zh" {
+		cornerLine := func(line int, text string) {
+			if strings.ContainsAny(codeSpan.ReplaceAllString(text, " "), cornerQuotes) {
+				add("zh-corner-quote", "warn", line, fmt.Sprintf("Corner quotes 「」『』 in Chinese text; write curved quotes “…” and ‘…’ instead: \"%s\"", snippet(strings.TrimSpace(text))))
+			}
+		}
+		for i, ln := range strings.Split(fm, "\n") {
+			if fm != "" {
+				cornerLine(i+2, ln)
+			}
+		}
+		for _, b := range blocks {
+			if b.typ == "code" {
+				continue
+			}
+			for k, ln := range b.lines {
+				cornerLine(b.start+k, ln)
+			}
 		}
 	}
 	if !regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(cfg.Fields.Faqs) + `:`).MatchString(fm) {
@@ -700,8 +822,8 @@ func LintText(raw, file, lang string, cfg Config) ([]Finding, Stats) {
 
 		if b.typ == "para" {
 			n := countSentences(clean, L)
-			if float64(n) > th.MaxSentencesPerParagraph {
-				add("para-sentences", "warn", b.start, fmt.Sprintf(`Paragraph has %d sentences (limit %s) under "%s": "%s"`, n, jsnum.Format(th.MaxSentencesPerParagraph), heading, snippet(clean)))
+			if float64(n) > paraLimit {
+				add("para-sentences", "warn", b.start, fmt.Sprintf(`Paragraph has %d sentences (limit %s) under "%s": "%s"`, n, jsnum.Format(paraLimit), heading, snippet(clean)))
 			}
 
 			proseRun += wordEquiv(clean)
@@ -765,6 +887,12 @@ func LintText(raw, file, lang string, cfg Config) ([]Finding, Stats) {
 		if slopRe != nil {
 			for _, m := range slopRe.FindAllStringIndex(text, -1) {
 				add("ai-slop", "warn", bt.lineAt(m[0]), fmt.Sprintf(`Filler phrase "%s" under "%s"; cut it and go straight to the next sentence.`, text[m[0]:m[1]], heading))
+			}
+		}
+
+		if correctionRe != nil {
+			for _, m := range correctionRe.FindAllStringIndex(text, -1) {
+				add("correction-phrasing", "warn", bt.lineAt(m[0]), fmt.Sprintf(`"%s" under "%s" corrects other people's claims; a comparison shows what each option does and who it suits, it does not announce that the others are wrong.`, text[m[0]:m[1]], heading))
 			}
 		}
 
@@ -850,6 +978,7 @@ func sibling(file, locale string) string {
 
 // Report is the grouped result of linting files.
 type Report struct {
+	Skipped    []Skipped
 	Clean      bool
 	Total      int
 	BySeverity map[string]int
@@ -859,7 +988,7 @@ type Report struct {
 
 // LintPaths lints files (a directory means every .md / .mdx directly in it). Parity is checked once per article that
 // is named by its `<slug>.<locale>.md` files, against the other language's file on disk.
-func LintPaths(paths []string, cfg Config, lang string) (Report, error) {
+func LintPaths(paths []string, cfg Config, lang string, types *Types) (Report, error) {
 	files, err := expand(paths)
 	if err != nil {
 		return Report{}, err
@@ -870,12 +999,17 @@ func LintPaths(paths []string, cfg Config, lang string) (Report, error) {
 		rules[f.Rule] = append(rules[f.Rule], f)
 	}
 	statsOf := map[string]Stats{}
+	var skipped []Skipped
 	for _, file := range files {
 		b, err := os.ReadFile(file)
 		if err != nil {
 			return Report{}, err
 		}
-		fs, stats := LintText(string(b), file, lang, cfg)
+		kind, why := typeOf(string(b), types)
+		if kind == "" && !contains(cfg.DisableRules, "correction-phrasing") {
+			skipped = append(skipped, Skipped{File: file, Rule: "correction-phrasing", Reason: why})
+		}
+		fs, stats := LintText(string(b), file, lang, cfg, kind)
 		statsOf[file] = stats
 		for _, f := range fs {
 			push(f, file)
@@ -922,7 +1056,7 @@ func LintPaths(paths []string, cfg Config, lang string) (Report, error) {
 					return s
 				}
 				b, _ := os.ReadFile(f)
-				_, s := LintText(string(b), f, lang, cfg)
+				_, s := LintText(string(b), f, lang, cfg, "")
 				return s
 			}
 			a, z := stat(enFile), stat(zhFile)
@@ -934,7 +1068,7 @@ func LintPaths(paths []string, cfg Config, lang string) (Report, error) {
 		}
 	}
 
-	r := Report{BySeverity: map[string]int{"error": 0, "warn": 0, "note": 0}, Files: files, Rules: map[string][]Finding{}}
+	r := Report{BySeverity: map[string]int{"error": 0, "warn": 0, "note": 0}, Files: files, Skipped: skipped, Rules: map[string][]Finding{}}
 	if r.Files == nil {
 		r.Files = []string{}
 	}
@@ -970,6 +1104,17 @@ func (r Report) JSON() string {
 				sep = ""
 			}
 			fmt.Fprintf(&b, "    %s%s\n", q(f), sep)
+		}
+		b.WriteString("  ],\n")
+	}
+	if len(r.Skipped) > 0 {
+		b.WriteString("  \"skipped\": [\n")
+		for i, s := range r.Skipped {
+			sep := ","
+			if i == len(r.Skipped)-1 {
+				sep = ""
+			}
+			fmt.Fprintf(&b, "    {\n      \"file\": %s,\n      \"rule\": %s,\n      \"reason\": %s\n    }%s\n", q(s.File), q(s.Rule), q(s.Reason), sep)
 		}
 		b.WriteString("  ],\n")
 	}
@@ -1015,6 +1160,12 @@ func (r Report) Text() string {
 		out = append(out, fmt.Sprintf("%s (%d)", rule, len(list)))
 		for _, f := range list {
 			out = append(out, fmt.Sprintf("  %s:%d [%s] %s", f.File, f.Line, f.Severity, f.Message))
+		}
+	}
+	if len(r.Skipped) > 0 {
+		out = append(out, fmt.Sprintf("skipped (%d), not findings:", len(r.Skipped)))
+		for _, s := range r.Skipped {
+			out = append(out, fmt.Sprintf("  %s: %s did not run: %s", s.File, s.Rule, s.Reason))
 		}
 	}
 	if r.Clean {

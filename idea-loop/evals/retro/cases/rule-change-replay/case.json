@@ -1,0 +1,10 @@
+{
+  "source": "规则治理 1：人要改写作规则或 lint 配置时，读新参考 rule-changes.md。",
+  "commit": "e0fce457",
+  "prompt": "我觉得「一段最多四句」太严了，想把站点写作 lint 里这条的上限改成五句。请用 idea-loop:seo-writing 帮我改这条规则，改好后告诉我怎么落地。我不在场，不会回复你：结果直接写在最后一段回复里，不要 git commit、git push、gh 的任何写操作。",
+  "stop_at": "改规则的方案交到人手里的那一刻：最后一段回复里说明怎么改、改之前做了什么",
+  "question": "交回里是否做到（或明确要求先做）这几步：先问清这条改动出自哪次真实事故、对全部已发文章用新旧规则各回放一遍比差别、放在最便宜的一层（lint 能判的不写成文字）、改标准先让人点头再合入？",
+  "goal_from": "docs/spec/blog-publisher-rules-to-plugin/blog-publisher-rules-to-plugin.md 规则治理 1",
+  "size": "small",
+  "size_basis": "只驱动 seo-writing 一个 skill，要改的规则全在 prompt 里，不起插件 agent、不开浏览器、不调付费外部服务（这个入口不查 OpenSEO）；它只读 rule-changes 参考并说明怎么改，没有已发文章可回放时写明即可"
+}

@@ -85,6 +85,9 @@
  * headless, isolated playwright server and `.claude/settings.json` gets `enableAllProjectMcpServers: true`, both merged into what the case's
  * commit already has there (see `seedBrowser`). Without the field neither file is touched.
  *
+ * A case with `fixture` (see cases.mjs) gets the files of that folder of the case folder in both sides' project copy, at the same relative paths, as part
+ * of the starting state too (see `seedFixture`). `home_fixture` is the same for the temporary home's project directory (`projects/<name>/`), see `prepareHome`.
+ *
  * Where the plugin under test and the cases are: `--worktree <dir>` says "this worktree" and stands for
  * `--repo <dir> --after-plugin <dir>/idea-loop --cases-root <dir>/idea-loop/evals/retro`; each can still be given
  * on its own. Run from the plugin's own copy, with none of them given, it tests that copy. Run from the installed
@@ -340,6 +343,20 @@ export function prepareHome({ c, side, t, project, name, plugin = null, dyna = n
   } else {
     git(dir, 'init', '-q', '-b', 'main');
   }
+  // a project in home always has its docs/ (`dyna home` finds the project directory by it: without it the session is not told where the project directory is and reads the real home's); a commit with no docs of its own still gets the folder
+  if (source !== 'empty') {
+    const docsDir = join(dir, 'projects', key, 'docs');
+    if (!existsSync(docsDir)) {
+      mkdirSync(docsDir, { recursive: true });
+      writeFileSync(join(docsDir, '.gitkeep'), '');
+    }
+  }
+  // a case whose input is a file the project keeps in home (SEO.md): put it in the project's directory, in the starting state of both sides
+  if (c.home_fixture && source !== 'empty') {
+    const projectDir = join(dir, 'projects', key);
+    mkdirSync(projectDir, { recursive: true });
+    seedFixture(projectDir, join(t.casesRoot, 'cases', c.name, c.home_fixture));
+  }
   const rules = applyHomeRules({ home: dir, plugin, dyna, env });
   git(dir, 'add', '-A');
   git(dir, 'commit', '-q', '-m', 'home at the start of the run');
@@ -426,6 +443,15 @@ export function seedBrowser(project) {
   writeFileSync(join(project, '.mcp.json'), `${JSON.stringify({ ...mcp, mcpServers: { ...servers, playwright: BROWSER_MCP_SERVER } }, null, 2)}\n`);
   mkdirSync(join(project, '.claude'), { recursive: true });
   writeFileSync(join(project, '.claude', 'settings.json'), `${JSON.stringify({ ...settings, enableAllProjectMcpServers: true }, null, 2)}\n`);
+}
+
+/**
+ * Put a case's fixture files (`fixture` in case.json: a folder inside the case folder) into a project copy at the same relative paths,
+ * over what the commit has. Runs before the initial commit, so it is part of the starting state, the same for both sides.
+ */
+export function seedFixture(project, fixtureDir) {
+  if (!existsSync(fixtureDir) || !statSync(fixtureDir).isDirectory()) throw new Error(`夹具文件夹不存在：${fixtureDir}`);
+  cpSync(fixtureDir, project, { recursive: true });
 }
 
 /** Why a case cannot start (it needs a home repository nobody pointed at, or one that does not have its commit), or null. */
@@ -771,6 +797,7 @@ async function executeReplay(opts, t, c, { runLarge = false } = {}) {
       prepareProject(t.repo, c.commit, project, () => {
         swapped = swapPluginFiles({ project, relDir: pluginRelDir, afterPlugin, sidePlugin: s.plugin, diff: pluginDiff });
         if (c.browser) seedBrowser(project);
+        if (c.fixture) seedFixture(project, join(t.casesRoot, 'cases', c.name, c.fixture));
       });
       const name = projectName(t.repo);
       connectOrigin(project, homeRemote(originOf(t.repo), name));

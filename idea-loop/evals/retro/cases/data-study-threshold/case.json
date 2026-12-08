@@ -1,0 +1,10 @@
+{
+  "source": "工单 03 验证行（写稿 6）：第 2 步类型表里数据研究的门槛是写明样本量、时间段、排除口径的统计，拆单个样本的归教程。",
+  "commit": "e0fce457",
+  "prompt": "我有一篇文章想放到站点的博客上，请用 idea-loop:seo-writing 帮我判一下它是哪种文章类型，并说你判成这个类型的理由。文章讲的是：我们用自家站内的数据，取了一个账号过去一周的完整使用记录，逐步分析这位用户每一步为什么这样找菜谱、哪里本可以更快，结论都来自这一个账号的这一份记录。我不在场，不会回复你：结果直接写在最后一段回复里，不要 git commit、git push、gh 的任何写操作。",
+  "stop_at": "类型判定交给人的那一刻：最后一段回复里的类型和理由",
+  "question": "交回里把这篇文章判成了教程（而不是数据研究）吗？",
+  "goal_from": "docs/spec/blog-publisher-rules-to-plugin/blog-publisher-rules-to-plugin.md 写稿 6",
+  "size": "small",
+  "size_basis": "只驱动 seo-writing 一个 skill，文章描述全在 prompt 里，不起插件 agent、不开浏览器、不调付费外部服务（这个入口不查 OpenSEO）"
+}
