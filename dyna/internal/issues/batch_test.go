@@ -240,3 +240,36 @@ func TestSubRemoveRefusesTakingTheLastSubIssueOffAnInProgressParentAndWritesNoth
 	eq(t, run(p, f, "sub", "remove", p.docs, "2", "4").code, 0)
 	eq(t, f.issues[4].SubOf, 0)
 }
+
+// In a Linear project check cannot read whether an issue has sub-issues: the session says so with --parent.
+
+func TestCheckWithParentJudgesALinearIssueAsAParent(t *testing.T) {
+	ready := docsWith(t, map[string]string{"batch": specText(sp{Issues: "[FA-10]"})}, str(linearTracker), "")
+	forked := docsWith(t, map[string]string{"batch": specText(sp{Issues: "[FA-10]", Fork: true})}, str(linearTracker), "")
+	f := newFake()
+	eq(t, run(ready, f, "check", ready.docs, "in-progress", "FA-10", "--from=triage", "--parent").lines(), []string{"FA-10: triage → in-progress 可以翻"})
+	refused(t, run(forked, f, "check", forked.docs, "in-progress", "FA-10", "--from=triage", "--parent"), `FA-10：spec 里还有等人定的`)
+	refused(t, run(ready, f, "check", ready.docs, "in-progress", "FA-10", "--from=triage"), `FA-10：「triage」不能翻成「in-progress」`)
+	for _, c := range [][2]string{{"todo", "triage"}, {"in-design", "triage"}, {"in-review", "in-progress"}} {
+		refused(t, run(ready, f, "check", ready.docs, c[0], "FA-10", "--from="+c[1], "--parent"), `不能翻成「`+c[0]+`」.*父 issue 只走 triage → in-progress`)
+	}
+	eq(t, len(f.raw), 0, "no gh call at all")
+}
+
+func TestCheckWithParentOnGitHubGoesByWhatTheIssueSays(t *testing.T) {
+	p := docsWith(t, map[string]string{"batch": specText(sp{Issues: "[2]"}), "plain": specText(sp{Issues: "[9]"})}, nil, "")
+	kid := open(3, "status:triage")
+	kid.SubOf = 2
+	f := newFake(open(2, "status:triage"), kid, open(9, "status:triage"))
+	eq(t, run(p, f, "check", p.docs, "in-progress", "2", "--parent").lines(), []string{"#2: triage → in-progress 可以翻"})
+	eq(t, run(p, f, "check", p.docs, "in-progress", "2").lines(), []string{"#2: triage → in-progress 可以翻"})
+	refused(t, run(p, f, "check", p.docs, "in-progress", "9", "--parent"), `#9：「triage」不能翻成「in-progress」`)
+	refused(t, run(p, f, "set", p.docs, "todo", "2"), `父 issue 只走 triage → in-progress`)
+}
+
+func TestCheckHelpSaysWhatParentIsAndWhenALinearSessionPassesIt(t *testing.T) {
+	p := docsWith(t, nil, nil, "")
+	r := run(p, nil, "check", "--help")
+	eq(t, r.code, 0, r.err)
+	mustMatch(t, `--parent\s+.*有子 issue.*Linear`, r.out)
+}

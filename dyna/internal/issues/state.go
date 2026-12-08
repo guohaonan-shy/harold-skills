@@ -262,6 +262,9 @@ func TransitionError(from, to string, t Transition) string {
 			return unmergedError(unmerged)
 		}
 		why := fmt.Sprintf("「%s」不能翻成「%s」（能翻成：%s）", from, to, list)
+		if t.Parent && (to == "in-design" || to == "todo" || to == "in-review") {
+			why += "；父 issue 只走 triage → in-progress，不进 in-design / todo / in-review"
+		}
 		if to == "done" && len(next) > 0 && len(live) == 0 {
 			why += "；" + evidenceHint
 		}

@@ -1541,6 +1541,13 @@
           "description": "issue 现在的状态（给了就不读 issue）"
         },
         {
+          "name": "parent",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "这个 issue 有子 issue，按父 issue 核（只走 triage → in-progress）；Linear 上读不到父子关系，会话用 MCP 查出它有子 issue 时带上，和 --from 一起用；读 issue 时以 issue 为准"
+        },
+        {
           "name": "skip-design",
           "kind": "flag",
           "required": false,

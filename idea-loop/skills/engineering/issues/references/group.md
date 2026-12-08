@@ -2,6 +2,8 @@
 
 一组 = 一个父 issue + 挂在它下面的子 issue（平台原生的 sub-issues）。归组、改组由分拣做（`idea-loop:issue-triage`，或项目的分拣 bot），每次改动在父 issue 上留一条评论写依据。
 
+下面的命令是 GitHub 项目的。Linear 项目走同一套批次，每一步的读写换成 [linear.md](linear.md) 里的对应操作：读父子关系、挂摘子 issue、翻状态（翻父 issue 时 `check` 带 `--parent`）；放量父 issue 只在 GitHub 上用。
+
 ## 父 issue 的正文
 
 `dyna issues new <docs> <标题> <正文文件> --sub=<号>,<号>…` 开父 issue：正文核下面四节，开成 triage（或 `--state=backlog`），挂上子 issue，优先级取它们里最高的。只核正文用 `dyna issues body <docs> <正文文件> --parent`。
@@ -19,7 +21,7 @@
 
 ## 改组
 
-- 挂进、摘出：`dyna issues sub add / remove <docs> <父号> <子号>…`，命令同步父 issue 的优先级。父 issue 进了 in-progress 不再挂进（`sub add` 拒绝），新发现的问题单独开 issue；摘出照旧。
+- 挂进、摘出：`dyna issues sub add / remove <docs> <父号> <子号>…`，命令同步父 issue 的优先级。父 issue 进了 in-progress 不再挂进（`sub add` 拒绝），新发现的问题单独开 issue；摘出照旧，只是不摘它最后一个子 issue（`sub remove` 拒绝），先把父 issue 关成 done 或 canceled。
 - 每次改组，重写父 issue 正文的「子 issue 各自的问题」「冲突或共用的地方」两节，留一条依据评论。父 issue 已经有会话（triage 里有同号会话）的，正文不动，只评论写清挂进或摘出了哪个。
 - 父 issue 关了、子 issue 还开着：列出来，提议各自去哪。
 
@@ -37,7 +39,7 @@
 
 ### 子 issue 的会话
 
-照普通 issue 走（triage、设计、todo 会话），开场多读一份父 issue 的 spec 当共同原则：父 issue 号是 `dyna issues list <docs> --state <它的状态>` 那一行的 `parent`，spec 看 `dyna issues show <docs> <父号>` 的 `spec`。分支从主分支拉，PR 合主分支，PR 正文只写它自己的 `Refs <owner>/<repo>#<号>`；合并即 done（`reconcile` 也会补）。子 issue 全关了，`reconcile` 把父 issue 翻 done。
+照普通 issue 走（triage、设计、todo 会话），开场多读一份父 issue 的 spec 当共同原则：父 issue 号是 `dyna issues list <docs> --state <它的状态>` 那一行的 `parent`（Linear：`get_issue` 的 `parentId`），spec 看 `dyna issues show <docs> <父号>` 的 `spec`。分支从主分支拉，PR 合主分支，PR 正文只写它自己的 `Refs <owner>/<repo>#<号>`；合并即 done（`reconcile` 也会补）。子 issue 全关了，`reconcile` 把父 issue 翻 done（Linear 上由团队设置「Parent auto-close」推，见 [linear.md](linear.md)「谁翻状态」）。
 
 ### 放量父 issue
 

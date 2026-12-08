@@ -1137,6 +1137,7 @@ type FlipOpts struct {
 	Comment    string
 	SkipDesign bool
 	From       *string // the state the caller says the issue is in; the issue is then not read
+	Parent     bool    // the caller says the issue has sub-issues; counts only when the issue is not read
 	Repo       string  // the project's repository
 }
 
@@ -1147,8 +1148,8 @@ type flip struct {
 }
 
 // checkFlip is everything that can refuse the flip of #n to state, nothing written. With From the issue is not
-// read: From is the state the caller says it is in, and ref may be a Linear key; the PRs are then looked for in
-// the project's repository.
+// read: From is the state the caller says it is in, Parent whether it has sub-issues, and ref may be a Linear key;
+// the PRs are then looked for in the project's repository.
 func checkFlip(gh GH, docs, state string, ref spec.IssueRef, o FlipOpts) (flip, error) {
 	var f flip
 	f.cur = ""
@@ -1180,6 +1181,8 @@ func checkFlip(gh GH, docs, state string, ref spec.IssueRef, o FlipOpts) (flip, 
 	t := Transition{PRs: f.prs, Comment: o.Comment, SkipDesign: o.SkipDesign, SkipTriage: SkipsTriage(tracker)}
 	if f.it != nil {
 		t.Sub, t.OpenSubs, t.Parent = f.it.Parent != 0, f.it.SubOpen, f.it.SubTotal > 0
+	} else {
+		t.Parent = o.Parent
 	}
 	if _, md, ok := SpecFor(docs, ref); ok {
 		t.Spec = &md

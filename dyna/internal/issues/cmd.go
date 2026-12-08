@@ -251,7 +251,7 @@ func Command(d Deps) *cobra.Command {
 				return err
 			}
 			if len(args) < 3 {
-				return fmt.Errorf("usage: dyna issues check <docs> <状态> <issue 号> [--from=<现在的状态>] [--comment=<文字>] [--skip-design]")
+				return fmt.Errorf("usage: dyna issues check <docs> <状态> <issue 号> [--from=<现在的状态>] [--parent] [--comment=<文字>] [--skip-design]")
 			}
 			opts, err := flipOpts(cmd, s)
 			if err != nil {
@@ -280,6 +280,7 @@ func Command(d Deps) *cobra.Command {
 	check.Flags().String("from", "", "issue 现在的状态（给了就不读 issue）")
 	check.Flags().String("comment", "", "翻状态时的评论")
 	check.Flags().Bool("skip-design", false, "没装 design 插件时跳过「设计已冻结」的核对")
+	check.Flags().Bool("parent", false, "这个 issue 有子 issue，按父 issue 核（只走 triage → in-progress）；Linear 上读不到父子关系，会话用 MCP 查出它有子 issue 时带上，和 --from 一起用；读 issue 时以 issue 为准")
 
 	set := leaf("set <docs> <state> <n>...", "翻 issue 的状态：先逐个核对，再写；done / canceled 先关 issue 再去 label；碰 UI 的 spec 定稿后翻 in-design，设计冻结后翻 todo；父 issue（有子 issue）只走 triage → in-progress（它的 spec 没有「需要 grill」「待定」才翻），不进 in-design / todo / in-review，子 issue 全关后由 reconcile 翻 done", sess,
 		"dyna issues check <docs> <状态> <n>", func(cmd *cobra.Command, args []string) error {
@@ -608,6 +609,7 @@ func flipOpts(cmd *cobra.Command, s *session) (FlipOpts, error) {
 	o := FlipOpts{Repo: s.project.Repo}
 	o.Comment, _ = cmd.Flags().GetString("comment")
 	o.SkipDesign, _ = cmd.Flags().GetBool("skip-design")
+	o.Parent, _ = cmd.Flags().GetBool("parent")
 	if cmd.Flags().Changed("from") {
 		from, _ := cmd.Flags().GetString("from")
 		o.From = &from
