@@ -27,6 +27,9 @@ dyna home where --project <名字>
 - **起 agent**：prompt 里把项目目录、代码 worktree、中间物目录三个绝对路径都给它。
 - **提交**：改动用 `commit` 直接提交到 home（`idea-loop:wiki-conventions` 的「知识库落地」），只列这次改到的文件，目录也可以；删掉的文件直接删，`commit` 会把删除一起提交。消息写「dreaming：<日期> <名字> 知识库对账」。
 - **issue 与 PR**：开 issue、查 PR 都对着项目自己的代码仓库（`where` 输出的 `repo`），不是 home。
+- **`skill-lint` 机械体检（只读、不开代码 PR、不直接改业务仓库）**：在提议段自己跑一遍，不起 agent。在代码 worktree 中找出所有 `AGENTS.md` 以及插件/项目下的 `skills/**/SKILL.md`、`agents/*.md`，统一跑一次 `dyna spec skill-lint <文件>...`（检查 `AGENTS.md` 6 KB 告警 / 8 KB 上限、相对路径 Markdown 断链、`SKILL.md` / agent 正文 ≤ 4500 字）：
+  - **硬违规（退出码 1：`AGENTS.md` > 8 KB、相对路径断链、`SKILL.md` / agent > 4500 字）**：写入提议表 `文档` 一节，建议处置写 `报警`，证据贴 `dyna spec skill-lint` 原始输出行；执行段对目标仓库查重（按文件路径与规则关键词搜索已开 issue，已有就不重复开），没有则开一条 backlog issue。**无人值守绝不直接修改业务代码仓库的 `AGENTS.md`、`CLAUDE.md` 或代码。**
+  - **告警（退出码 0 但输出 `警告:`，如 `AGENTS.md` 在 6–8 KB 之间）**：不自动改文件、不开阻塞单，记入本次 dreaming 汇报的体检摘要，提醒人按需瘦身。
 
 ## 3. 重写项目地图
 
@@ -43,6 +46,16 @@ dyna home where --project <名字>
 - 只重写 `~/home/AGENTS.md` 的「## 设备地图」一节：从这一行起到下一个 `## ` 之前。别的节（尤其是 `## 项目` 和人写的跨项目规矩）一个字节不动；写完核对改动都落在设备地图那一节里，才提交。
 - 不超过 2000 字，数法同上。
 - `commit` 到 home，只列 `AGENTS.md`，消息「dreaming：<日期> 重写设备地图」。
+
+## home 体检与噪音巡检（只读）
+
+全部项目跑完、设备地图重写完成后做一次毫秒级只读巡检，结果写入本次 dreaming 汇报，**绝不修改业务仓库，也绝不自动删除任何本机或项目里的 skill 文件**：
+
+1. **home 地图体检**：对 `~/home/AGENTS.md` 与所有存在的 `~/home/projects/*/AGENTS.md` 跑一次 `dyna spec skill-lint <文件>...`，检查相对路径断链与 6 KB / 8 KB 体积预算；有告警或断链时在汇报里单列明细。
+2. **本机与项目 skill 噪音扫描（只读）**：
+   - 扫描 `~/.agents/skills/`（若存在）：列出其中的第三方 skill，以及名字与已装插件（如 `idea-loop` 等已启用插件）里现有 skill 重叠的目录。
+   - 对清单里每个有本地 `cloneDir` 的项目，只读检查 `<cloneDir>/.agents/skills/`（若存在）：对照这次切出的 `origin/<基准分支>` 代码 worktree（只含 git 追踪文件），找出未进 git 追踪的第三方 skill 或与已装插件重叠的 skill。
+   - 上述命中项**仅**在 dreaming 汇报中归入「待清理噪音提示」（写出路径、大小与重叠插件名，供人按需手删），**绝不自动删除**。
 
 ## 跑不了的项目、整次成功
 

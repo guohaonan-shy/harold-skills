@@ -391,7 +391,7 @@ func TestTheRegistryHasSkillLintAsAHookCommand(t *testing.T) {
 		for _, a := range c.Args {
 			names = append(names, a.Kind+":"+a.Name)
 		}
-		if c.Caller != "hook" || strings.Join(names, ",") != "positional:file,flag:changed,flag:hook" {
+		if c.Caller != "session" || strings.Join(names, ",") != "positional:file,flag:changed,flag:hook" {
 			t.Fatalf("%+v", c)
 		}
 		return
