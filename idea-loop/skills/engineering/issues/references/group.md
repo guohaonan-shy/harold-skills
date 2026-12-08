@@ -29,10 +29,10 @@
 
 ### 父 issue 的 triage 会话
 
-1. 读父 issue 和每个子 issue 的全文（`dyna issues read`）。
-2. 跟人 grill 整组，定共同的原则和方向，整理子 issue：合并的，一个子 issue 摘出（`dyna issues sub remove`）、翻 canceled 并在 `--comment` 写去向；谁挡谁用 `dyna issues block add`；不能单独上线的子 issue 合并成一个。
-3. 起草父 issue 的 spec：共同原则、方向、子 issue 的整理结果；`issues:` 只写父 issue。
-4. grill 中已经说清的子 issue，各起一个子代理：调 `idea-loop:to-spec` 起草它自己的 spec 并提交，翻 todo（碰 UI 的翻 in-design）。主会话只给子代理一份共用说明：人的原话、顺序、不准动的。还要人讨论的留在 triage，在父 issue 的 spec 里写还差什么，之后由它自己的 triage 会话评估。
+1. 读父 issue 和每个子 issue 的全文（`dyna issues read`）。完成条件：每个子 issue 的问题你都说得出。
+2. 跟人 grill 整组，定共同的原则和方向，整理子 issue：合并的，一个子 issue 摘出（`dyna issues sub remove`）、翻 canceled 并在 `--comment` 写去向；谁挡谁用 `dyna issues block add`；不能单独上线的子 issue 合并成一个。完成条件：每个子 issue 都有去向（留在组里、摘出、翻 canceled），挡路关系已登记。
+3. 起草父 issue 的 spec：共同原则、方向、子 issue 的整理结果；`issues:` 只写父 issue。完成条件：spec 已提交到 home。
+4. grill 中已经说清的子 issue，各起一个子代理：调 `idea-loop:to-spec` 起草它自己的 spec 并提交，翻 todo（碰 UI 的翻 in-design）。主会话只给子代理一份共用说明：人的原话、顺序、不准动的。还要人讨论的留在 triage，在父 issue 的 spec 里写还差什么，之后由它自己的 triage 会话评估。完成条件：说清的子 issue 都已翻出 triage。
 5. 翻 in-progress：`dyna issues set <docs> in-progress <父号> --comment=<spec 已提交到 home <提交号>>`，前提是父 issue 的 spec 没有「需要 grill」「待定」。完成条件：每个子 issue 不是有了自己的 spec（`dyna issues show` 的 `spec` 有值），就是留在 triage 并在父 issue 的 spec 里写了还差什么。
 
 ### 子 issue 的会话

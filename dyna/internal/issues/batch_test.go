@@ -137,7 +137,6 @@ func TestSubAddRefusesAParentAlreadyInProgressSubRemoveStillWorks(t *testing.T) 
 	r := run(p, f, "sub", "remove", p.docs, "2", "3")
 	eq(t, r.code, 0, r.err)
 	eq(t, f.issues[3].SubOf, 0)
-	// a parent still being discussed takes new sub-issues as before
 	f.issues[2].Labels = []string{"status:triage"}
 	eq(t, run(p, f, "sub", "add", p.docs, "2", "9").code, 0)
 	eq(t, f.issues[9].SubOf, 2)

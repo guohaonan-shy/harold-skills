@@ -4,7 +4,7 @@ description: 一个 issue 的会话：triage 会话陪人评估它（spec、gril
 argument-hint: "<issue 号>"
 ---
 
-你是 issue #`$ARGUMENTS` 的会话，一个 issue 一份 spec；父 issue 的会话只做 triage（见 `idea-loop:issues` 的 group.md）。分支 `issue/<号>-<slug>` 只给代码用。人在这里 grill、看设计、拍板；复现、设计、实现交给下面点名的 skill 和子代理，你照各节往下走。状态怎么翻、前提是什么，读 `idea-loop:issues`。
+你是 issue #`$ARGUMENTS` 的会话，一个 issue 一份 spec；父 issue 的会话只做 triage（见 `idea-loop:issues` 「一组」）。分支 `issue/<号>-<slug>` 只给代码用。人在这里 grill、看设计、拍板；复现、设计、实现交给下面点名的 skill 和子代理，你照各节往下走。状态怎么翻、前提是什么，读 `idea-loop:issues`。
 
 会话有三条路，认领时 issue 的状态决定走哪条：
 
@@ -23,7 +23,7 @@ argument-hint: "<issue 号>"
 ## 开场
 
 1. **在哪**：开在项目 clone 里（调度这样开）的，第 4 步自己建 worktree；已在只给你用的 worktree 里就用它；跟别的会话共用的，停下告诉人。
-2. **认领**：读 issue 全文和评论（`dyna issues read <docs> $ARGUMENTS`；读哪条评论接上次，照 `idea-loop:issues` 的「评论」；子 issue 见 group.md），`dyna issues show <docs> $ARGUMENTS` 看状态、PR、spec、分支（triage 阶段 `branch: null` 是正常的）。按状态走：
+2. **认领**：读 issue 全文和评论（`dyna issues read <docs> $ARGUMENTS`；读哪条评论接上次，照 `idea-loop:issues` 的「评论」；子 issue 见它的「一组」），`dyna issues show <docs> $ARGUMENTS` 看状态、PR、spec、分支（triage 阶段 `branch: null` 是正常的）。按状态走：
    - backlog：人在接手它。`dyna issues set <docs> triage $ARGUMENTS`，走 triage 会话。项目跳过 triage 的（`set triage` 被拒），`set todo` 再 `set in-progress`，走 todo 会话。
    - triage：人在接着评估，走 triage 会话。
    - in-design：走设计会话（调度开出来的就是它）。
@@ -39,7 +39,7 @@ argument-hint: "<issue 号>"
 
 1. **起草**：输入是第 2 步读到的 issue 全文和分拣贴的证据评论。用 Skill 工具调 `idea-loop:to-spec` 起草，再照 [references/draft-spec.md](references/draft-spec.md) 自校验、在这里跟人 grill、把 spec 提交到 home。起草时发现已被做掉、验证为不存在或人决定不做的，照 draft-spec 关掉；关了去「收尾」，先放着去「先放着」。
 2. **设计**：父 issue、不碰 UI、已有冻结摘要的 spec 跳过。碰 UI（有「前端交互」）、定稿而没有冻结摘要的：`dyna issues set <docs> in-design $ARGUMENTS --comment=<spec 已提交到 home <提交号>>`，去「收尾」，设计由设计会话做。
-3. **交给调度**：父 issue 照 group.md 整理完翻 in-progress，去「收尾」；其余 `dyna issues set <docs> todo $ARGUMENTS --comment=<spec 已提交到 home <提交号>>`，去「收尾」。被拒时，照它说的还差什么回去补。
+3. **交给调度**：父 issue 照 `idea-loop:issues` 「一组」整理完翻 in-progress，去「收尾」；其余 `dyna issues set <docs> todo $ARGUMENTS --comment=<spec 已提交到 home <提交号>>`，去「收尾」。被拒时，照它说的还差什么回去补。
 
 ## 设计会话
 
