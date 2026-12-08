@@ -240,7 +240,6 @@ func TransitionError(from, to string, t Transition) string {
 	// it waited in; a parent whose PR merged with sub-issues left goes back to triage to take up the rest.
 	subDone := to == "done" && t.Sub && from != "backlog"
 	parentBack := from == "in-review" && to == "triage" && t.OpenSubs > 0
-	// A parent in-progress with every sub-issue closed is done: no PR of its own to wait for (`reconcile` flips it).
 	parentDone := to == "done" && t.Parent && from == "in-progress" && t.OpenSubs == 0
 	// A PR is alive when it is not closed; open are the alive ones not yet merged.
 	var live, unmerged []PR
