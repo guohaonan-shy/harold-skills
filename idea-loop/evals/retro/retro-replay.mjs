@@ -111,6 +111,19 @@
  *             2 bad arguments or a malformed case · 3 a large case, left to `--run-large` · 4 judge gave no usable answer ·
  *             5 a session produced no result.
  *
+ * Subtraction ablation mode (blind audit of reference docs or rule sections, without mutating the repo):
+ *
+ *   node idea-loop/evals/retro/retro-replay.mjs --ablate <path> [--ablate-section <heading>] (--case <name> | --cases a,b) [--runs 3] [--threshold 0.5] [--worktree <dir>] [--out <dir>]
+ *
+ * Copies the plugin into an isolated temp dir with `<path>` (a file or directory relative to the plugin) deleted, or with
+ * `--ablate-section <heading>` stripped from that markdown file, leaving the working tree untouched. For each case it runs
+ * `--runs` (default 3) independent paired trials comparing baseline A (full plugin) vs ablated B (target removed), audits
+ * every baseline event stream for actual reads of the ablated file(s) (surfacing 0-read dead docs), has the blind judge
+ * score both anonymous products 0-10 in a random order, applies the pre-registered `--threshold` (default 0.5: baseline
+ * median must beat ablated median by at least the margin to keep, else prune candidate), and writes `ablation-result.json`
+ * and `ablation-report.md` under `<out>/ablation/<runId>`. Exit codes: 0 completed (keep/prune) · 2 bad arguments, invalid
+ * target/section, or malformed case · 4 judge gave no usable score · 5 a session produced no result.
+ *
  * Every `claude -p` and `codex exec` this runner starts goes through `dyna agent claude run` / `dyna agent codex run`: they close stdin,
  * enforce the timeout, end the whole process tree when the session exits or runs out of time, and (claude) digest the event stream.
  * The command is `IDEA_LOOP_DYNA_BIN`, else `~/.idea-loop/bin/dyna`, else `dyna` on PATH.
@@ -129,9 +142,12 @@ import { spawn, spawnSync } from 'node:child_process';
 import { checkCasesDir, loadCases, revealingWordsIn, validateCase } from './cases.mjs';
 import { appendReplayResults, describeExercised, reviewLoopPath, summarizeResults } from './queue.mjs';
 import {
-  applyExercised, buildArtifact, buildJudgePrompt, buildWorkerPrompt, decideOutcome, estimateCostUsd, exercisedBy, fileBody, homeAgentsMd, homeCopyEntries,
-  homeProjectName, homeRemote, homeSourceOf, parseOverrides, parseVerdict, productsInOrder, projectMapMd, registerProject, relabelLarge, replayChildEnv,
-  BROWSER_MCP_SERVER, RULES_FILE, RULES_MEMORY_FILE, rulesMemoryMd, sectionsOf, settleVerdicts, verdictsBySide, withDyna, withHome,
+  DEFAULT_ABLATION_RUNS, DEFAULT_ABLATION_THRESHOLD, ablationVerdictsBySide, aggregateReadAudits, applyExercised, auditTranscriptReads,
+  buildAblationJudgePrompt, buildArtifact, buildJudgePrompt, buildWorkerPrompt, decideAblationVerdict, decideOutcome, estimateAblationCostUsd,
+  estimateCostUsd, exercisedBy, fileBody, formatAblationReport, homeAgentsMd, homeCopyEntries, homeProjectName, homeRemote, homeSourceOf,
+  normalizeAblationTarget, parseAblationVerdict, parseOverrides, parseVerdict, productsInOrder, projectMapMd, registerProject, relabelLarge,
+  removeMarkdownSection, replayChildEnv, BROWSER_MCP_SERVER, RULES_FILE, RULES_MEMORY_FILE, rulesMemoryMd, sectionsOf, settleVerdicts,
+  verdictsBySide, withDyna, withHome,
 } from './replay.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -178,11 +194,11 @@ async function sessionRuntime() {
 const DEFAULT_TIMEOUT_MIN = 20;
 const RUN_LARGE_TIMEOUT_MIN = 45;
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const o = {
     list: false, case: null, settle: null, run: null, base: null, repo: null, out: DEFAULT_OUT, model: null, timeoutMin: null,
     casesRoot: null, beforePlugin: null, afterPlugin: null, worktree: null, runLarge: false, pr: null, cases: null, homeRepo: null,
-    beforeDyna: null, afterDyna: null,
+    beforeDyna: null, afterDyna: null, ablate: null, ablateSection: null, runs: null, threshold: null, timeoutMinExplicit: false,
   };
   const val = (i) => {
     if (i >= argv.length) throw new Error(`${argv[i - 1]} needs a value`);
@@ -198,7 +214,10 @@ function parseArgs(argv) {
     else if (a === '--repo') o.repo = resolve(val(++i));
     else if (a === '--out') o.out = resolve(val(++i));
     else if (a === '--model') o.model = val(++i);
-    else if (a === '--timeout-min') o.timeoutMin = Number(val(++i));
+    else if (a === '--timeout-min') {
+      o.timeoutMin = Number(val(++i));
+      o.timeoutMinExplicit = true;
+    }
     else if (a === '--cases-root') o.casesRoot = resolve(val(++i));
     else if (a === '--before-plugin') o.beforePlugin = resolve(val(++i));
     else if (a === '--after-plugin') o.afterPlugin = resolve(val(++i));
@@ -209,6 +228,10 @@ function parseArgs(argv) {
     else if (a === '--before-dyna') o.beforeDyna = resolve(val(++i));
     else if (a === '--after-dyna') o.afterDyna = resolve(val(++i));
     else if (a === '--cases') o.cases = val(++i).split(',').map((x) => x.trim()).filter(Boolean);
+    else if (a === '--ablate') o.ablate = val(++i);
+    else if (a === '--ablate-section') o.ablateSection = val(++i);
+    else if (a === '--runs') o.runs = Number(val(++i));
+    else if (a === '--threshold') o.threshold = Number(val(++i));
     else throw new Error(`unknown argument: ${a}`);
   }
   o.timeoutMin ??= o.runLarge ? RUN_LARGE_TIMEOUT_MIN : DEFAULT_TIMEOUT_MIN;
@@ -1001,14 +1024,350 @@ async function runLarge(opts, t) {
   return 1;
 }
 
+// ---------- --ablate (subtraction ablation mode) ----------
+
+/**
+ * Create an isolated copy of `baselinePlugin` at `dest` with the ablation target removed (file, directory, or markdown section).
+ * Never mutates `baselinePlugin`. Supports `<relPath>#<heading>` shorthand when `section` is not given and the literal path does not exist.
+ */
+export function prepareAblatedPlugin({ baselinePlugin, target, section = null, dest }) {
+  if (!baselinePlugin || !existsSync(baselinePlugin)) throw new Error(`插件目录不存在：${baselinePlugin}`);
+  if (section !== null && section !== undefined && !String(section).trim()) throw new Error('--ablate-section 需要非空的 Markdown 章节标题');
+  const relDir = pluginRelDirOf(baselinePlugin);
+  let rawPath = String(target ?? '').trim();
+  let effectiveSection = section !== null && section !== undefined ? String(section).trim() : null;
+  if (!effectiveSection && rawPath.includes('#')) {
+    const idx = rawPath.indexOf('#');
+    let literalExists = false;
+    try {
+      const asLiteral = normalizeAblationTarget(rawPath, relDir);
+      literalExists = existsSync(join(baselinePlugin, asLiteral));
+    } catch {
+      literalExists = false;
+    }
+    if (!literalExists) {
+      effectiveSection = rawPath.slice(idx + 1).trim();
+      rawPath = rawPath.slice(0, idx).trim();
+      if (!effectiveSection) throw new Error(`--ablate 的 # 后需要非空的章节标题：${target}`);
+    }
+  }
+  const normalizedTarget = normalizeAblationTarget(rawPath, relDir);
+  const srcTarget = join(baselinePlugin, normalizedTarget);
+  if (!existsSync(srcTarget)) throw new Error(`消融目标不存在：${normalizedTarget}（插件目录：${baselinePlugin}）`);
+  const baselineReal = realpathSync(baselinePlugin);
+  const targetReal = realpathSync(srcTarget);
+  if (targetReal !== baselineReal && !targetReal.startsWith(`${baselineReal}/`)) {
+    throw new Error(`消融目标不能超出插件目录：${normalizedTarget}`);
+  }
+  const st = statSync(srcTarget);
+  if (st.isDirectory()) {
+    if (effectiveSection) throw new Error(`--ablate-section 只能用于单个文件，不能用于目录：${normalizedTarget}`);
+    const targetFiles = allFilesUnder(srcTarget, `${normalizedTarget}/`).filter((f) => !f.startsWith('evals/') && !f.startsWith('.claude-plugin/'));
+    if (!targetFiles.length) throw new Error(`消融目标目录里没有文件：${normalizedTarget}`);
+    const removedBytes = targetFiles.reduce((sum, f) => sum + statSync(join(baselinePlugin, f)).size, 0);
+    rmSync(dest, { recursive: true, force: true });
+    mkdirSync(dest, { recursive: true });
+    cpSync(baselinePlugin, dest, { recursive: true });
+    rmSync(join(dest, normalizedTarget), { recursive: true, force: true });
+    return { dir: dest, kind: 'directory', target: normalizedTarget, section: null, targetFiles, removedBytes };
+  }
+  if (!st.isFile()) throw new Error(`消融目标必须是文件或目录：${normalizedTarget}`);
+  rmSync(dest, { recursive: true, force: true });
+  mkdirSync(dest, { recursive: true });
+  cpSync(baselinePlugin, dest, { recursive: true });
+  const dstTarget = join(dest, normalizedTarget);
+  if (effectiveSection) {
+    const original = readFileSync(dstTarget, 'utf8');
+    const stripped = removeMarkdownSection(original, effectiveSection);
+    if (!stripped.removed) {
+      rmSync(dest, { recursive: true, force: true });
+      throw new Error(`在 ${normalizedTarget} 中找不到标题为「${effectiveSection}」的 Markdown 章节`);
+    }
+    writeFileSync(dstTarget, stripped.content);
+    const removedBytes = Buffer.byteLength(original, 'utf8') - Buffer.byteLength(stripped.content, 'utf8');
+    return {
+      dir: dest, kind: 'section', target: normalizedTarget, section: stripped.matchedHeading,
+      targetFiles: [normalizedTarget], removedBytes, removedChars: stripped.removedChars,
+    };
+  }
+  const removedBytes = st.size;
+  rmSync(dstTarget, { force: true });
+  return { dir: dest, kind: 'file', target: normalizedTarget, section: null, targetFiles: [normalizedTarget], removedBytes };
+}
+
+/** Which anonymous letter the ablated product gets for a trial: random, unless RETRO_JUDGE_ORDER fixes it. */
+function pickAblatedLetter() {
+  const fixed = { 'ablated-first': 'A', 'after-first': 'A', 'baseline-first': 'B', 'before-first': 'B' }[process.env.RETRO_JUDGE_ORDER ?? ''];
+  return fixed ?? (randomInt(2) === 0 ? 'A' : 'B');
+}
+
+/** Run one paired trial (baseline A vs ablated B + blind judge + baseline transcript read audit). */
+async function executeAblationTrial(opts, t, c, { ablated, pluginDiff, pluginRelDir, trialIndex, trialDir, codex, childEnv, timeoutMin }) {
+  mkdirSync(trialDir, { recursive: true });
+  const sides = [
+    { side: 'baseline', plugin: t.afterPlugin },
+    { side: 'ablated', plugin: ablated.dir },
+  ];
+  const products = {};
+  const costs = {};
+  let baselineReads = null;
+  for (const s of sides) {
+    const dir = join(trialDir, s.side);
+    const project = workDirFor(projectName(t.repo));
+    const staged = stagePlugin(s.plugin, t.afterPlugin);
+    let home = null;
+    try {
+      mkdirSync(dir, { recursive: true });
+      let swapped = false;
+      prepareProject(t.repo, c.commit, project, () => {
+        swapped = swapPluginFiles({ project, relDir: pluginRelDir, afterPlugin: t.afterPlugin, sidePlugin: s.plugin, diff: pluginDiff });
+        if (c.browser) seedBrowser(project);
+      });
+      const name = projectName(t.repo);
+      connectOrigin(project, homeRemote(originOf(t.repo), name));
+      const sideDyna = opts.afterDyna;
+      home = prepareHome({ c, side: 'after', t, project, name, plugin: s.plugin, dyna: sideDyna ?? null, env: childEnv });
+      const base = seedRulesMemory(project, home.rules);
+      const sideEnv = withDyna(withHome(childEnv, home.dir), sideDyna);
+      const streamPath = join(dir, 'run.stream.jsonl');
+      process.stdout.write(`  [第 ${trialIndex} 次] ${s.side} …`);
+      const r = await runClaude({
+        prompt: buildWorkerPrompt(c), plugin: staged.dir, model: opts.model, cwd: project,
+        streamPath, timeoutMs: timeoutMin * 60_000, watch: false, env: sideEnv,
+      });
+      const keepProject = () => {
+        cpSync(project, join(dir, 'project'), { recursive: true });
+        cpSync(home.dir, join(dir, 'home'), { recursive: true });
+      };
+      const digest = r.digest;
+      if (r.stderr) writeFileSync(join(dir, 'run.stderr.log'), r.stderr);
+      products[s.side] = digest.result ? buildArtifact({
+        resultText: digest.result.text,
+        files: changedFiles(project, base),
+        ...(home.base ? { homeFiles: changedFiles(home.dir, home.base), homePath: home.dir } : {}),
+      }) : null;
+      keepProject();
+      if (!digest.result) {
+        const why = r.timedOut ? '超时' : `退出码 ${r.status}`;
+        console.log(` 没有产出 result（${why}），见 ${dir}`);
+        return { code: 5, message: `第 ${trialIndex} 次 ${s.side} 没有产出 result（${why}），现场在 ${dir}`, trialDir };
+      }
+      costs[s.side] = digest.result.cost;
+      writeFileSync(join(dir, 'result.txt'), digest.result.text);
+      writeFileSync(join(dir, 'digest.json'), JSON.stringify({ session: digest.session, subagents: digest.subagents, result: { ...digest.result, text: undefined } }, null, 2));
+      writeFileSync(join(dir, 'artifact.md'), products[s.side]);
+      if (s.side === 'baseline') {
+        const inProject = swapped ? [join(project, pluginRelDir), join(realpathSync(project), pluginRelDir)].map((p) => p.replace(/\/+$/, '')) : [];
+        const roots = [...new Set([staged.dir, realpathSync(staged.dir), ...inProject])];
+        baselineReads = auditTranscriptReads(eventsOf(streamPath), ablated.targetFiles, { roots, projectRelDirs: swapped ? [pluginRelDir] : [] });
+        writeFileSync(join(dir, 'read-audit.json'), JSON.stringify(baselineReads, null, 2));
+        console.log(` 完成，${usd(digest.result.cost)}，读取目标 ${baselineReads.totalReads} 次`);
+      } else {
+        console.log(` 完成，${usd(digest.result.cost)}`);
+      }
+    } finally {
+      staged.remove();
+      rmSync(dirname(project), { recursive: true, force: true });
+      if (home) rmSync(dirname(home.dir), { recursive: true, force: true });
+    }
+  }
+
+  const judgeDir = join(trialDir, 'judge');
+  mkdirSync(judgeDir, { recursive: true });
+  const ablatedIs = pickAblatedLetter();
+  const { A, B } = ablatedIs === 'A'
+    ? { A: products.ablated, B: products.baseline }
+    : { A: products.baseline, B: products.ablated };
+  const judgePrompt = buildAblationJudgePrompt(c, A, B);
+  let judge = codex ? 'codex' : 'claude';
+  let judgeText = null;
+  if (judge === 'codex') {
+    const promptFile = join(judgeDir, 'prompt.md');
+    writeFileSync(promptFile, judgePrompt);
+    process.stdout.write(`  [第 ${trialIndex} 次] 盲测评分（Codex）…`);
+    const cx = await runCodexJudge({ codex, promptFile, cwd: judgeDir, outPath: join(judgeDir, 'codex.stdout.txt'), timeoutMs: timeoutMin * 60_000, env: childEnv });
+    if (cx.text) {
+      judgeText = cx.text;
+      console.log(' 完成（不占 Claude 额度）');
+    } else {
+      console.log(` Codex 没给出判定（${cx.why}），评委退回 Claude`);
+      judge = 'claude';
+    }
+  }
+  if (judge === 'claude') {
+    const jStream = join(judgeDir, 'run.stream.jsonl');
+    process.stdout.write(`  [第 ${trialIndex} 次] 盲测评分 …`);
+    const j = await runClaude({ prompt: judgePrompt, model: opts.model, cwd: judgeDir, streamPath: jStream, timeoutMs: timeoutMin * 60_000, watch: false, env: childEnv });
+    const jDigest = j.digest;
+    if (!jDigest.result) {
+      console.log(` 没有产出 result（退出码 ${j.status}），见 ${judgeDir}`);
+      return { code: 5, message: `第 ${trialIndex} 次判定会话没有产出 result（退出码 ${j.status}），现场在 ${judgeDir}`, trialDir };
+    }
+    costs.judge = jDigest.result.cost;
+    console.log(` 完成，${usd(jDigest.result.cost)}`);
+    judgeText = jDigest.result.text;
+  }
+  writeFileSync(join(judgeDir, 'result.txt'), judgeText);
+
+  const verdict = parseAblationVerdict(judgeText);
+  const verdicts = ablationVerdictsBySide(verdict, ablatedIs);
+  const cost = Object.values(costs).reduce((a, b) => a + (b ?? 0), 0);
+  const trial = {
+    case: c.name, trial: trialIndex, commit: c.commit, ablatedIs, judge, verdicts, baselineReads, costs, cost, trialDir,
+  };
+  writeFileSync(join(trialDir, 'trial-result.json'), JSON.stringify(trial, null, 2));
+  return { code: verdicts ? 0 : 4, trial };
+}
+
+/** Run subtraction ablation mode across N independent copies per case without mutating the repo. */
+async function runAblation(opts, t) {
+  const bad = (m) => {
+    console.error(m);
+    return 2;
+  };
+  const runsPerCase = opts.runs ?? DEFAULT_ABLATION_RUNS;
+  if (!Number.isSafeInteger(runsPerCase) || runsPerCase < 1) return bad(`--runs 必须是大于等于 1 的整数（现在是 ${opts.runs}）`);
+  const threshold = opts.threshold ?? DEFAULT_ABLATION_THRESHOLD;
+  if (typeof threshold !== 'number' || !Number.isFinite(threshold) || threshold < 0) return bad(`--threshold 必须是大于等于 0 的数字（现在是 ${opts.threshold}）`);
+  if (opts.ablateSection !== null && !String(opts.ablateSection).trim()) return bad('--ablate-section 需要非空的 Markdown 章节标题');
+  const names = [...new Set([...(opts.case ? [opts.case] : []), ...(opts.cases ?? [])])];
+  if (!names.length) return bad('--ablate 需要用 --case <名字> 或 --cases a,b 指定要跑的用例');
+
+  let known;
+  let repo = t.repo;
+  try {
+    known = new Map(loadCases(t.casesRoot).map((c) => [c.name, c]));
+    repo ??= git(process.cwd(), 'rev-parse', '--show-toplevel').toString('utf8').trim();
+  } catch (e) {
+    return bad(e.message);
+  }
+  const found = [];
+  for (const name of names) {
+    const c = known.get(name);
+    if (!c) return bad(`no case "${name}"; cases: ${[...known.keys()].join(', ') || '(none)'}`);
+    const problems = validateCase(c);
+    if (problems.length) return bad(problems.map((p) => `${name}: ${p.field}: ${p.message}`).join('\n'));
+    const noHome = homeProblem(c, t);
+    if (noHome) return bad(noHome);
+    found.push(c);
+  }
+
+  const ablatedWorkDir = workDirFor('ablated-plugin');
+  let ablated;
+  try {
+    ablated = prepareAblatedPlugin({ baselinePlugin: t.afterPlugin, target: opts.ablate, section: opts.ablateSection, dest: ablatedWorkDir });
+  } catch (e) {
+    rmSync(dirname(ablatedWorkDir), { recursive: true, force: true });
+    return bad(e.message);
+  }
+
+  try {
+    const timeoutMin = opts.timeoutMinExplicit ? opts.timeoutMin : (found.some((c) => c.size === 'large') ? RUN_LARGE_TIMEOUT_MIN : DEFAULT_TIMEOUT_MIN);
+    const est = estimateAblationCostUsd(found.length, runsPerCase);
+    const codex = locateCodex();
+    console.log(`--ablate 减法消融：目标 ${ablated.target}${ablated.section ? `（章节 ${ablated.section}）` : ''}（${ablated.kind}，共 ${ablated.targetFiles.length} 个文件，移出 ${ablated.removedBytes} 字节）`);
+    console.log(`用例：${names.join('、')} · 每用例 ${runsPerCase} 次独立对照 · 预注册淘汰线 ${threshold} · 预计花费约 ${usd(est.low)}–${usd(est.high)}`);
+    console.log(codex ? `评委：Codex（${codex}）` : '没找到 Codex，评委用 Claude');
+
+    const runId = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*$/, '');
+    const runDir = join(opts.out, 'ablation', runId);
+    rmSync(runDir, { recursive: true, force: true });
+    mkdirSync(runDir, { recursive: true });
+    console.log(`run dir: ${runDir}`);
+    const ghConfigDir = join(runDir, 'gh-config');
+    mkdirSync(ghConfigDir);
+    const childEnv = replayChildEnv(process.env, ghConfigDir);
+
+    const pluginDiff = pluginDiffOf(t.afterPlugin, ablated.dir);
+    const pluginRelDir = pluginRelDirOf(t.afterPlugin);
+    const targetCtx = { ...t, repo };
+
+    const trials = [];
+    const baselineScores = [];
+    const ablatedScores = [];
+    const baselineAudits = [];
+    let anyInconclusive = false;
+    let totalCost = 0;
+
+    for (const c of found) {
+      console.log(`\n用例 ${c.name}（${runsPerCase} 次独立副本）：`);
+      for (let k = 1; k <= runsPerCase; k++) {
+        const trialDir = join(runDir, 'trials', c.name, `run-${k}`);
+        const res = await executeAblationTrial(opts, targetCtx, c, {
+          ablated, pluginDiff, pluginRelDir, trialIndex: k, trialDir, codex, childEnv, timeoutMin,
+        });
+        if (res.code === 5) {
+          console.error(res.message);
+          return 5;
+        }
+        trials.push(res.trial);
+        totalCost += res.trial.cost ?? 0;
+        if (res.trial.baselineReads) baselineAudits.push(res.trial.baselineReads);
+        if (res.trial.verdicts) {
+          baselineScores.push(res.trial.verdicts.baseline.score);
+          ablatedScores.push(res.trial.verdicts.ablated.score);
+        } else {
+          anyInconclusive = true;
+        }
+      }
+    }
+
+    const readAudit = aggregateReadAudits(baselineAudits, ablated.targetFiles);
+    const decision = anyInconclusive
+      ? {
+        ...decideAblationVerdict({ baselineScores, ablatedScores, threshold, readAudit }),
+        recommendation: 'inconclusive',
+        label: '没有结论',
+        reason: '部分或全部盲测副本未产出有效 0–10 分数，无法按预注册淘汰线裁决',
+      }
+      : decideAblationVerdict({ baselineScores, ablatedScores, threshold, readAudit });
+    const cost = Math.round(totalCost * 100) / 100;
+    const judgesUsed = [...new Set(trials.map((x) => x.judge).filter(Boolean))];
+    const judge = judgesUsed.length === 1 ? judgesUsed[0] : (judgesUsed.length > 1 ? 'mixed' : (codex ? 'codex' : 'claude'));
+    const result = {
+      mode: 'ablation',
+      runId,
+      runDir,
+      target: ablated.target,
+      kind: ablated.kind,
+      section: ablated.section,
+      targetFiles: ablated.targetFiles,
+      removedBytes: ablated.removedBytes,
+      cases: names,
+      runsPerCase,
+      threshold,
+      judge,
+      ...decision,
+      readAudit,
+      trials,
+      cost,
+    };
+    const reportMd = formatAblationReport(result);
+    writeFileSync(join(runDir, 'ablation-result.json'), JSON.stringify(result, null, 2));
+    writeFileSync(join(runDir, 'ablation-report.md'), reportMd);
+    console.log(`\n${reportMd}`);
+    return decision.recommendation === 'inconclusive' ? 4 : 0;
+  } finally {
+    rmSync(dirname(ablatedWorkDir), { recursive: true, force: true });
+  }
+}
+
 export async function main(argv = process.argv.slice(2)) {
   let opts;
   let t;
   try {
     opts = parseArgs(argv);
-    t = resolveTargets(opts, { needPlugin: Boolean(opts.case) || opts.runLarge });
+    t = resolveTargets(opts, { needPlugin: Boolean(opts.case) || opts.runLarge || Boolean(opts.ablate) });
   } catch (e) {
     console.error(e.message);
+    return 2;
+  }
+  if (opts.ablate && (opts.list || opts.settle || opts.runLarge)) {
+    console.error('--ablate 不跟 --list、--settle、--run-large 一起用');
+    return 2;
+  }
+  if (!opts.ablate && (opts.ablateSection !== null || opts.runs !== null || opts.threshold !== null)) {
+    console.error('--ablate-section、--runs、--threshold 只能和 --ablate 一起用');
     return 2;
   }
   if (opts.runLarge && (opts.settle || opts.list)) {
@@ -1021,10 +1380,11 @@ export async function main(argv = process.argv.slice(2)) {
     for (const p of bad) console.log(`格式问题 ${p.case}: ${p.field}: ${p.message}`);
     return 0;
   }
+  if (opts.ablate) return runAblation(opts, t);
   if (opts.runLarge) return runLarge(opts, t);
   if (opts.settle) return settle(opts, t);
   if (opts.case) return replay(opts, t);
-  console.error('usage: retro-replay.mjs --list | --case <name> | --settle <name> --run <dir> | --run-large --pr <N> (--case <name> | --cases a,b)');
+  console.error('usage: retro-replay.mjs --list | --case <name> | --settle <name> --run <dir> | --run-large --pr <N> (--case <name> | --cases a,b) | --ablate <path> [--ablate-section <heading>] (--case <name> | --cases a,b) [--runs 3] [--threshold 0.5]');
   return 2;
 }
 
