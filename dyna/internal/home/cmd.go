@@ -358,7 +358,7 @@ func Command(d Deps) *cobra.Command {
 	config.AddCommand(plan, apply)
 
 	memory := registry.Group("memory", "设备记忆的检查")
-	memCheck := leaf("check [dir]", "量记忆根索引：不超 140 行和 25,000 字节，链接都在，条目都进了索引；有问题退出 2", sess,
+	memCheck := leaf("check [dir]", "量记忆根索引与项目记忆索引：根索引不超 140 行和 25,000 字节，根与各项目索引链接都在、条目都进了索引（有问题退出 2）；项目索引超 80 行或 12 KB（或未在根索引登记）输出告警", sess,
 		"", func(cmd *cobra.Command, args []string) error {
 			dir := filepath.Join(Dir(d.env()), "memory")
 			if a := arg(args, 0); a != "" {
@@ -372,12 +372,23 @@ func Command(d Deps) *cobra.Command {
 				return err
 			}
 			if rep.OK() {
-				d.println(fmt.Sprintf("memory-check: green ✓ (%s) —— 根索引 %d 行 / %d 字节，在 %d 行、25,000 字节以内", dir, rep.Lines, rep.Bytes, MemoryMaxLines))
+				if len(rep.Warnings) == 0 {
+					d.println(fmt.Sprintf("memory-check: green ✓ (%s) —— 根索引 %d 行 / %d 字节，在 %d 行、25,000 字节以内", dir, rep.Lines, rep.Bytes, MemoryMaxLines))
+					return nil
+				}
+				out := []string{fmt.Sprintf("memory-check: green ✓ (%s) —— 根索引 %d 行 / %d 字节，在 %d 行、25,000 字节以内（%d 条告警）", dir, rep.Lines, rep.Bytes, MemoryMaxLines, len(rep.Warnings))}
+				for _, w := range rep.Warnings {
+					out = append(out, "  - "+w)
+				}
+				d.println(strings.Join(out, "\n"))
 				return nil
 			}
 			out := []string{fmt.Sprintf("memory-check: 有问题 (%s) ——", dir)}
 			for _, p := range rep.Problems {
 				out = append(out, "  - "+p)
+			}
+			for _, w := range rep.Warnings {
+				out = append(out, "  - "+w)
 			}
 			d.println(strings.Join(out, "\n"))
 			return &nexterr.Exit{Code: 2}

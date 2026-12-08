@@ -13,7 +13,7 @@ description: 知识库、设计档案、DESIGN.md 和术语表跟代码的对账
 
 - **代码的核实对 `origin/<基准分支>`**，不对本地工作树：本地会落后，在落后的树上判「未实现」就是误判；派给 agent 的是下面新切的 worktree。
 - **每个判定都靠这一次跑出来的证据**，不凭记忆、不凭文档自己的旧结论。存疑就留着不动。
-- **扫描范围**：项目目录的 `docs/`、`GLOSSARY.md`、`REVIEW.md`、`DESIGN.md`，代码仓库里各插件的 references。`CLAUDE.md` 与 `AGENTS.md` 不在范围内。
+- **扫描范围**：项目目录的 `docs/`、`GLOSSARY.md`、`REVIEW.md`、`DESIGN.md`，代码仓库里各插件的 references；**绝不直接改业务仓库的代码或 `AGENTS.md` / `CLAUDE.md`**，但每项目对代码 worktree 跑只读 `dyna spec skill-lint`（超标/断链只开去重 issue），并只读巡检 home 地图与 skill 噪音（做法见 [references/per-project.md](references/per-project.md)）。
 
 ## 记忆一段（在提议段之前）
 
@@ -26,7 +26,7 @@ description: 知识库、设计档案、DESIGN.md 和术语表跟代码的对账
 1. **取项目**：`where --project <名字>` 拿项目目录；把登记的本地 clone 同步到 origin 最新，从 `origin/<基准分支>` 在 home 的 `.worktrees/` 下切一个 worktree（不动人在 clone 里的工作），对完删掉。基准分支取 `<项目目录>/DEVELOPMENT.md` 的「分支」节。完成条件：项目目录和代码 worktree 都在。
 2. **对账**：下面的「流程」。`<docs>` 指 `<项目目录>/docs/`，对的是这个 worktree 里的代码。完成条件：每一行都执行了或记为没执行成，提交已进 home；汇报写每个项目提交了几行和提交号。
 3. **重写项目地图** `projects/<名字>/AGENTS.md`，不超过 2000 字，`commit` 到 home（内容没变就没有提交）。
-4. **重写设备地图**：只改 `~/home/AGENTS.md` 的「## 设备地图」一节，不超过 2000 字；「## 项目」一节由 setup 维护，不改。
+4. **重写设备地图**：只改 `~/home/AGENTS.md` 的「## 设备地图」一节，不超过 2000 字；「## 项目」一节由 setup 维护，不改。随后做只读的 home 体检与 skill 噪音巡检（不自动删文件）。
 
 跑不了的项目（本地 clone 不在、fetch 失败、`where` 报「还没搬」）跳过，汇报里写一行原因，不挡后面的项目。有项目没对完，这次就不算成功，汇报里写明哪个。人手敲时（会话开在某个项目的代码 worktree 里）只对这一个项目做 1–3 步。开在 home 时项目自己的 hook、`.mcp.json`、`.claude/skills` 都不加载，对账只用 idea-loop 自己的工具。
 

@@ -49,7 +49,7 @@
 
 | 节（行类型） | 一行是什么 | 建议处置的闭集 |
 |---|---|---|
-| `文档` | 文档对账（`adr-reconciler`）里一份有话要说的文档 | 写 ADR 删 spec · 写 ADR 未采纳删 spec · 报警 · 订正 · 标注被取代 · 删漏网工单 · 迁移布局 · 删除 |
+| `文档` | 文档对账（`adr-reconciler`）里一份有话要说的文档，或 `per-project` 的 `dyna spec skill-lint` 违规项 | 写 ADR 删 spec · 写 ADR 未采纳删 spec · 报警 · 订正 · 标注被取代 · 删漏网工单 · 迁移布局 · 删除 · 提名消融 |
 | `档案对象` | 设计档案里源码一侧查出问题的一个对象 | 改代码路径 · 删对象 · 补扫页面 · 标进入方式过期 |
 | `档案状态` | 实时重新驱动后，一个有话要说的状态 | 替换档案 · 改进入方式 · 补进不去说明 |
 | `初扫页面` | 全站初扫建出来的一整页（整页一行） | 新增页面 |
@@ -167,7 +167,8 @@
 | 行类型 | 怎么执行 |
 |---|---|
 | `文档` | 照 [docs-reconcile.md](docs-reconcile.md) 的「几种情况怎么处置」：先写 ADR（提议段把草稿放在 `adr-drafts/`），再删掉整个 spec 目录；写 ADR、删 spec 时，顺带把设计档案里「决定」的来源链接 `[[<spec-slug>]]` 改指新 ADR（编号不复用、原地改写）。迁移布局照 `idea-loop:wiki-conventions` 的「从平铺布局迁移」 |
-| `文档` 的「报警」 | 照下面 `缺陷` 一行的做法开成 backlog issue，开到目标仓库，正文写 spec 说的是什么、代码现在是什么，两边各一段；spec 不动，文档也不动 |
+| `文档` 的「报警」 | 照下面 `缺陷` 一行的做法查重后开成 backlog issue，开到目标仓库（若是 spec 与代码不符，正文写两边各是什么，spec 不动，文档也不动；若是 `dyna spec skill-lint` 检出的 `AGENTS.md` / `SKILL.md` 超标或相对路径断链，正文贴原始输出，绝不直接改业务仓库代码或 `AGENTS.md`） |
+| `文档` 的「提名消融」 | 只把该路径、体积与手跑 `retro-replay.mjs --ablate <路径>` 提示记入本次 dreaming 汇报的「减法消融候选」清单；不改任何文件，绝不在每周 dreaming 里直接跑付费消融回放 |
 | `候选` / `DESIGN.md 条目` | 照 [candidate-distillation.md](candidate-distillation.md) 与 [design-md-reconcile.md](design-md-reconcile.md) 的「执行段」落笔；lint 过了才算执行成 |
 | `缺陷` | 照 `idea-loop:issues` 的「开一个 issue」开成 backlog issue，开到**目标仓库**，标题和正文用表里起草的，查重时连状态 id 一起搜；「已有 #N」的不开。产品坏了的行只开 issue，档案不动，它的 `evidence/` 图随 tmp 目录一起丢 |
 | `retro 候选` | 照 [retro-candidates.md](retro-candidates.md) 的「执行段」：建议开 issue 的，开到落点所在的仓库，并把候选文件的状态改成 `已开 issue（<链接>）`；建议驳回的改成 `驳回（<理由>）`；留在池里的不动。dreaming 不改 skill |
@@ -185,7 +186,7 @@
 4. **提交前检查**：不等人看。依次：
    - 在代码 worktree 里跑 `<项目目录>/REVIEW.md` 的验证命令（那张表里的每一条）、`dyna spec check <docs>`（它报的结构问题只管这次写的 spec，dreaming 不写 spec，所以照旧列出、不处理、不挡提交；别的报告算没过）、删除后查死链；有设计档案时跑 `dyna design archive check`。
    - 全过就第 3 步的 `commit`。有一条没过：不提交，改动留在工作区，用『推送』说哪一条没过。`commit` 报「home 没推上去」不算没过，在汇报里带上这一句，流程照走。
-5. 最后报告：每个项目提交了几行、提交号；没执行成的小表；没提交成、没跑成的部分。
+5. 最后报告：每个项目提交了几行、提交号；没执行成的小表；没提交成、没跑成的部分；以及只读巡检产出的「待清理噪音提示」与「减法消融候选」（有才有）。
 
 ## 收尾
 

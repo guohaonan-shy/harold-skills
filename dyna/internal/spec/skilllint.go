@@ -484,7 +484,7 @@ func skillLintCommand(d Deps) *cobra.Command {
 	}
 	c.Flags().Bool("hook", false, "从标准输入读 PostToolUse 事件；有问题时退出码 2、报错写到 stderr，不在范围内或干净时静默")
 	c.Flags().String("changed", "", "只查 <base-ref>...HEAD 里改到的（没删掉的）、在范围内的文件")
-	registry.Mark(c, registry.CallerHook, "")
+	registry.Mark(c, registry.CallerSession, "")
 	c.RunE = func(cmd *cobra.Command, args []string) error {
 		if hook, _ := cmd.Flags().GetBool("hook"); hook {
 			return skillLintHook(cmd.InOrStdin(), d.homeDir())
