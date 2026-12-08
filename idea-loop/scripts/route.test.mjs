@@ -2,12 +2,12 @@
  * The route runner (idea-loop/evals/route/route.mjs): given what a session loaded, is the route right? Which cases does a diff select?
  *
  * The runner starts `claude -p` sessions (this plugin only, a few turns each). They cost money, so what it decides is a pure function
- * tested here, and the flow around them (the cases a diff picks, the rerun, the budget, the same head, the limits a session is given)
+ * tested here, and the flow around them (the cases a diff picks, the rerun, the budget, the same content, the limits a session is given)
  * is tested end to end against a fake `claude` that loads the skills a plan says and prints them as stream-json.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -268,7 +268,13 @@ function run(env, args, { skills = SKILL_LIST } = {}) {
   });
 }
 
-const stored = (env) => JSON.parse(readFileSync(join(env.repo, '.tmp', 'route', `${g(env.repo, 'rev-parse', 'HEAD').stdout.trim()}.json`), 'utf8'));
+// the one result file the runner wrote (they are named by the content's fingerprint; a file named by a commit is the old kind)
+const stored = (env) => {
+  const dir = join(env.repo, '.tmp', 'route');
+  const files = readdirSync(dir).filter((f) => /^[0-9a-f]{64}\.json$/.test(f));
+  assert.equal(files.length, 1, `one result file, got ${files}`);
+  return JSON.parse(readFileSync(join(dir, files[0]), 'utf8'));
+};
 
 test('e2e: both runs load a skill that must not be loaded: exit 1, the output says the sentence, what is missing and what is too much; known_fail turns it into exit 0 that still lists it', () => {
   const env = setup({ plan: [{ skills: ['idea-loop:to-spec'] }] });
@@ -500,7 +506,11 @@ test('e2e: the budget set to the cost of one case, three cases: the first is run
   assert.match(r.stdout, /预计花费约 \$1\.80/, 'says what it expects before it starts');
 });
 
-test('e2e: the same head runs once: the second run starts no session and prints the last result', () => {
+const cacheDir = (env) => join(env.repo, '.tmp', 'route');
+const cacheFiles = (env) => (existsSync(cacheDir(env)) ? readdirSync(cacheDir(env)) : []);
+const pluginFile = (env, ...p) => join(env.repo, 'idea-loop', ...p);
+
+test('e2e: the same content runs once: a new commit that touches nothing under the plugin dir starts no session and prints the last result', () => {
   const env = setup();
   const first = run(env, ['--all']);
   assert.equal(first.status, 0, first.stdout + first.stderr);
@@ -510,26 +520,128 @@ test('e2e: the same head runs once: the second run starts no session and prints 
   assert.equal(sessionCount(env), 1, 'no new session');
   assert.match(second.stdout, /不再起会话，上次的结果/);
   assert.match(second.stdout, /✓ grill-a-plan：过/);
-  // a new head runs again; so does a different model
+  // a new head (an empty commit; then a commit that only changes a file outside the plugin dir) is the same content: still a hit
   g(env.repo, 'commit', '-q', '--allow-empty', '-m', 'next');
+  const empty = run(env, ['--all']);
+  assert.equal(empty.status, 0, empty.stdout + empty.stderr);
+  assert.match(empty.stdout, /不再起会话，上次的结果/);
+  writeFileSync(join(env.repo, 'README.md'), 'a project, edited\n');
+  mkdirSync(join(env.repo, 'dyna'), { recursive: true });
+  writeFileSync(join(env.repo, 'dyna', 'main.go'), 'package main\n');
+  g(env.repo, 'add', '-A');
+  g(env.repo, 'commit', '-q', '-m', 'outside the plugin');
+  const outside = run(env, ['--all']);
+  assert.equal(outside.status, 0, outside.stdout + outside.stderr);
+  assert.match(outside.stdout, /不再起会话，上次的结果/);
+  assert.equal(sessionCount(env), 1, 'two new heads, still no session');
+  assert.equal(cacheFiles(env).length, 1, 'one result file: it is named by the content, not by the head');
+});
+
+test('e2e: any file under the plugin dir changed, another model, or a changed case reruns; the new content is cached in its own right', () => {
+  const env = setup();
+  assert.equal(run(env, ['--all']).status, 0);
+  assert.equal(sessionCount(env), 1);
+  // one reference file of one skill, committed: the content is different
+  writeFileSync(pluginFile(env, 'skills', 'productivity', 'grill', 'references', 'x.md'), 'changed\n');
+  g(env.repo, 'add', '-A');
+  g(env.repo, 'commit', '-q', '-m', 'edit a reference');
+  assert.equal(run(env, ['--all']).status, 0);
+  assert.equal(sessionCount(env), 2, 'a changed file under the plugin dir runs again');
+  const again = run(env, ['--all']);
+  assert.match(again.stdout, /不再起会话，上次的结果/, 'the new content was cached');
+  assert.equal(sessionCount(env), 2);
+  // the model is part of it
+  assert.equal(run(env, ['--all', '--model', 'other']).status, 0);
+  assert.equal(sessionCount(env), 3);
+  assert.match(run(env, ['--all', '--model', 'other']).stdout, /不再起会话/);
+  assert.equal(sessionCount(env), 3);
+  // the selected cases are part of it: another selection is another entry
+  assert.equal(run(env, ['--case', 'grill-a-plan']).status, 0);
+  assert.equal(sessionCount(env), 3, 'the same one case selected as --all did: the same entry');
+  // a case file edited is plugin content too
+  writeFileSync(caseJson(env, 'grill-a-plan'), JSON.stringify({ ...goodCase(), commit: env.commit, known_fail: 9 }, null, 2));
+  g(env.repo, 'add', '-A');
+  g(env.repo, 'commit', '-q', '-m', 'edit the case');
+  assert.equal(run(env, ['--all']).status, 0);
+  assert.equal(sessionCount(env), 4);
+});
+
+test('e2e: the selected cases are part of the fingerprint: running two of them is not a hit for one of them, and the other way round', () => {
+  const env = setup({ cases: { 'case-a': {}, 'case-b': {} } });
   assert.equal(run(env, ['--all']).status, 0);
   assert.equal(sessionCount(env), 2);
-  assert.equal(run(env, ['--all', '--model', 'other']).status, 0);
+  // one of the two selected: another selection, so not the entry the two were stored in
+  assert.equal(run(env, ['--case', 'case-a']).status, 0);
+  assert.equal(sessionCount(env), 3, 'another selection is another entry');
+  assert.match(run(env, ['--case', 'case-a']).stdout, /不再起会话/);
   assert.equal(sessionCount(env), 3);
 });
 
-test('e2e: a failure at this head is run again next time (only passes and known failures are kept); uncommitted changes under the plugin neither read nor write the head file', () => {
+test('e2e: a failure is run again next time (only passes and known failures are kept), at the same content too', () => {
   const env = setup({ plan: [{ skills: ['idea-loop:to-spec'] }] });
   assert.equal(run(env, ['--all']).status, 1);
   assert.equal(sessionCount(env), 2);
   assert.equal(run(env, ['--all']).status, 1);
   assert.equal(sessionCount(env), 4, 'the failing case runs again');
-  const dirty = setup();
-  writeFileSync(join(dirty.repo, 'idea-loop', 'skills', 'productivity', 'retro', 'SKILL.md'), skillMd('retro', 'retro 的描述', '改了正文，没提交'));
-  assert.equal(run(dirty, ['--all']).status, 0);
-  assert.equal(run(dirty, ['--all']).status, 0);
-  assert.equal(sessionCount(dirty), 2, 'no cache for an uncommitted plugin');
-  assert.equal(existsSync(join(dirty.repo, '.tmp', 'route')), false);
+  const known = setup({ cases: { 'grill-a-plan': { known_fail: 77 } }, plan: [{ skills: ['idea-loop:to-spec'] }] });
+  assert.equal(run(known, ['--all']).status, 0);
+  assert.equal(sessionCount(known), 2);
+  const hit = run(known, ['--all']);
+  assert.equal(hit.status, 0, hit.stdout + hit.stderr);
+  assert.equal(sessionCount(known), 2, 'a known failure does not make it run again');
+  assert.match(hit.stdout, /已知不过 #77/);
+});
+
+test('e2e: uncommitted changes under the plugin dir are the content: the fingerprint is of the working tree, not of the commit', () => {
+  const env = setup();
+  const retro = pluginFile(env, 'skills', 'productivity', 'retro', 'SKILL.md');
+  writeFileSync(retro, skillMd('retro', 'retro 的描述', '改了正文，没提交'));
+  assert.equal(run(env, ['--all']).status, 0);
+  assert.equal(sessionCount(env), 1);
+  assert.equal(cacheFiles(env).length, 1, 'the result of a dirty tree is written');
+  const same = run(env, ['--all']);
+  assert.match(same.stdout, /不再起会话，上次的结果/, 'the same uncommitted content hits');
+  assert.equal(sessionCount(env), 1);
+  writeFileSync(retro, skillMd('retro', 'retro 的描述', '又改了一次，还是没提交'));
+  assert.equal(run(env, ['--all']).status, 0);
+  assert.equal(sessionCount(env), 2, 'a further uncommitted edit runs again');
+  // a new untracked file in the plugin dir counts, and so does committing what was uncommitted (same content, same entry)
+  writeFileSync(pluginFile(env, 'skills', 'productivity', 'grill', 'references', 'new.md'), 'new\n');
+  assert.equal(run(env, ['--all']).status, 0);
+  assert.equal(sessionCount(env), 3, 'an untracked file is content');
+  g(env.repo, 'add', '-A');
+  g(env.repo, 'commit', '-q', '-m', 'commit what was uncommitted');
+  assert.match(run(env, ['--all']).stdout, /不再起会话，上次的结果/);
+  assert.equal(sessionCount(env), 3, 'committing it changes the head, not the content');
+  // a file deleted in the working tree is content too
+  rmSync(pluginFile(env, 'skills', 'productivity', 'grill', 'references', 'x.md'));
+  assert.equal(run(env, ['--all']).status, 0);
+  assert.equal(sessionCount(env), 4);
+  // a change under an ignored path (the repository's own `.tmp/`, or any file git ignores) is not content
+  writeFileSync(join(env.repo, '.gitignore'), 'ignored.txt\n');
+  g(env.repo, 'add', '-A');
+  g(env.repo, 'commit', '-q', '-m', 'ignore');
+  const afterIgnore = run(env, ['--all']);
+  assert.equal(afterIgnore.status, 0);
+  assert.equal(sessionCount(env), 4, 'a .gitignore outside the plugin dir is not content');
+  writeFileSync(pluginFile(env, 'ignored.txt'), 'x\n');
+  assert.match(run(env, ['--all']).stdout, /不再起会话/);
+  assert.equal(sessionCount(env), 4);
+});
+
+test('e2e: a result file named by a commit (what the runner kept before) is never read, and is no error', () => {
+  const env = setup();
+  const head = g(env.repo, 'rev-parse', 'HEAD').stdout.trim();
+  mkdirSync(cacheDir(env), { recursive: true });
+  const old = { head, model: null, ranAt: '2026-12-01T00:00:00Z', spent: 1, results: { 'grill-a-plan': { case: 'grill-a-plan', outcome: 'pass', ok: true, lines: ['✓ grill-a-plan：过（旧文件）'] } } };
+  writeFileSync(join(cacheDir(env), `${head}.json`), JSON.stringify(old));
+  writeFileSync(join(cacheDir(env), `${'a'.repeat(40)}.json`), 'not json at all');
+  const r = run(env, ['--all']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(sessionCount(env), 1, 'the old file did not stand in for a run');
+  assert.doesNotMatch(r.stdout + r.stderr, /旧文件/);
+  assert.equal(cacheFiles(env).length, 3, 'the old files are left alone, the new one is written beside them');
+  assert.match(run(env, ['--all']).stdout, /不再起会话/);
 });
 
 test('e2e: a session is given at most 6 turns and 3 minutes and ends when it starts an agent; what happened before that is judged', () => {

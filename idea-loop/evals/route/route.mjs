@@ -67,12 +67,16 @@
  * model, so another model measures another route), `--budget <usd>`, `--dyna <bin>` (the `dyna` the sessions and this runner use, else
  * `IDEA_LOOP_DYNA_BIN`, else the installed one), `--out <dir>` (run dirs; default /tmp/idea-loop-route).
  *
- * ## The same head runs once
+ * ## The same content runs once
  *
- * The result of a run goes to `<repo>/.tmp/route/<head commit>.json`, each case with its trace (`dyna trace read`, kept as a record; the
- * efficiency numbers are not compared, a session cut at 6 turns says nothing about efficiency, only the cost is watched, by the budget) and
- * the plugin list. When every selected case already has a passing (or known-failing) result for this head and model, nothing is run:
- * the last result is printed and the exit is 0. A working tree with uncommitted changes under the plugin neither reads nor writes it.
+ * The result of a run goes to `<repo>/.tmp/route/<fingerprint>.json` (64 hex), each case with its trace (`dyna trace read`, kept as a record;
+ * the efficiency numbers are not compared, a session cut at 6 turns says nothing about efficiency, only the cost is watched, by the budget) and
+ * the plugin list. The fingerprint is a hash of exactly three things: the content of every file of the plugin directory (the whole `idea-loop/`,
+ * the cases and this runner included; the working tree's files, so uncommitted changes count and a commit that changes nothing in it does not;
+ * what git ignores does not), the selected cases (their case.json), and the model. When every selected case has a passing (or known-failing)
+ * result under the fingerprint of now, nothing is run: the last result is printed and the exit is 0. So a commit that only touches `dyna/`, a
+ * test outside the plugin or another plugin starts nothing, and `REVIEW.md`'s "run every verification command each round" costs once per
+ * change of the plugin. A file named by a commit (`<40 hex>.json`, what this runner kept before) is never read.
  *
  * Exit codes: 0 all passed (a case with `known_fail` does not count against it) · 1 a case did not pass, or some were not run (budget) ·
  * 2 a malformed case, or the environment is missing (the project's clone, the commit, the home repository) or a name not in the skill list ·
@@ -82,7 +86,8 @@
  * No process started here has a `gh` login (see `replayChildEnv`).
  */
 
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, readSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, readlinkSync, readSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -526,22 +531,50 @@ export function describeResult(c, record, attempts) {
   return [head, ...failureLines(c, last.judged).map((l) => `    ${l}`), ...(record.rerun ? ['    两次都不过'] : [])];
 }
 
-// ---------- the same head runs once ----------
+// ---------- the same content runs once ----------
 
-export const cachePath = (repo, head) => join(repo, '.tmp', 'route', `${head}.json`);
+export const cachePath = (repo, fingerprint) => join(repo, '.tmp', 'route', `${fingerprint}.json`);
 
-/** The head commit of `repo`, and whether the plugin dir has uncommitted changes (then the head says nothing about what would run). */
-function headState(repo, pluginRel) {
-  const r = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' });
-  if (r.status !== 0) return { head: null, dirty: false };
-  const dirty = spawnSync('git', ['status', '--porcelain', '--', pluginRel || '.'], { cwd: repo, encoding: 'utf8' }).stdout.trim().length > 0;
-  return { head: r.stdout.trim(), dirty };
+const sha256 = (data) => createHash('sha256').update(data).digest('hex');
+
+/** `v` as JSON with every object's keys in order, so the same case hashes the same whatever order its fields were written in. */
+const canonical = (v) => JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x));
+
+/**
+ * What a run is a function of: the files of the plugin directory as they are in the working tree (tracked files, and untracked ones git does not
+ * ignore; a tracked file that is deleted is not there), the selected cases, and the model. A sha-256 hex, 64 characters. Throws when the plugin
+ * directory is not in a git repository (the caller then does not cache).
+ */
+export function contentFingerprint({ pluginDir, cases, model }) {
+  const listed = git(pluginDir, 'ls-files', '-z', '--cached', '--others', '--exclude-standard').toString('utf8').split('\0').filter(Boolean);
+  const h = createHash('sha256');
+  for (const rel of [...new Set(listed)].sort()) {
+    const file = join(pluginDir, rel);
+    let st;
+    try {
+      st = lstatSync(file);
+    } catch {
+      continue; // tracked, and deleted in the working tree
+    }
+    if (st.isSymbolicLink()) h.update(`L ${rel}\0${readlinkSync(file)}\n`);
+    else if (st.isFile()) h.update(`F ${rel}\0${sha256(readFileSync(file))}\n`);
+  }
+  h.update('cases\n');
+  for (const c of [...cases].sort((a, b) => a.name.localeCompare(b.name))) h.update(`${c.name}\0${canonical(c)}\n`);
+  h.update(`model\0${model ?? ''}\n`);
+  return h.digest('hex');
 }
 
-function readCache(file, model) {
+/** The head commit of `repo` (only recorded with a result, to say where it was made), or null. */
+function headOf(repo) {
+  const r = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' });
+  return r.status === 0 ? r.stdout.trim() : null;
+}
+
+function readCache(file, fingerprint) {
   try {
     const stored = JSON.parse(readFileSync(file, 'utf8'));
-    return stored.model === (model ?? null) ? stored : null;
+    return stored.fingerprint === fingerprint ? stored : null;
   } catch {
     return null;
   }
@@ -681,18 +714,21 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
   }
   t.homeRepo ??= homeDir;
 
-  // the same head, the same selection: print what was found last time
-  const pluginRel = pluginRelDirOf(t.afterPlugin);
-  const { head, dirty } = headState(t.repo, pluginRel);
-  const cacheFile = head && !dirty ? cachePath(t.repo, head) : null;
-  const stored = cacheFile ? readCache(cacheFile, opts.model) : null;
+  // the same content, the same selection, the same model: print what was found last time
+  let fingerprint = null;
+  try {
+    fingerprint = contentFingerprint({ pluginDir: t.afterPlugin, cases: selected, model: opts.model });
+  } catch {
+    console.log('插件目录不在 git 仓库里，算不出内容指纹：这次结果不读也不写缓存。');
+  }
+  const cacheFile = fingerprint ? cachePath(t.repo, fingerprint) : null;
+  const stored = cacheFile ? readCache(cacheFile, fingerprint) : null;
   if (stored && selected.every((c) => stored.results?.[c.name]?.ok)) {
-    console.log(`同一个 head（${head.slice(0, 9)}）上这${selected.length}个用例已经跑过且没有不挡的失败，不再起会话，上次的结果：`);
+    console.log(`插件目录、这${selected.length}个用例和模型都跟上次一样（内容指纹 ${fingerprint.slice(0, 9)}${stored.head ? `，上次跑在 ${stored.head.slice(0, 9)}` : ''}），上次全过（已知不过的不算），不再起会话，上次的结果：`);
     for (const c of selected) for (const l of stored.results[c.name].lines ?? [`${c.name}：${stored.results[c.name].outcome}`]) console.log(l);
     console.log(`上次花费 ${usd(stored.spent)}，文件 ${cacheFile}`);
     return 0;
   }
-  if (head && dirty) console.log('插件目录里有没提交的改动：这次结果不读也不写 head 缓存。');
 
   console.log(`路由回归：${selected.length} 个用例（${selected.map((c) => c.name).join('、')}），每个最多 ${MAX_TURNS} 轮、${TIMEOUT_MS / 60_000} 分钟，起 agent 或开浏览器就停。预计花费约 ${usd(selected.length * COST_PER_CASE)}（每例按 ${usd(COST_PER_CASE)} 算；不过的重跑一次，最坏再加 ${usd(selected.length * COST_PER_CASE)}）；整轮上限 ${usd(opts.budget)}。`);
 
@@ -731,7 +767,7 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
     const merged = { ...(stored?.results ?? {}) };
     for (const r of results) merged[r.case] = r;
     mkdirSync(dirname(cacheFile), { recursive: true });
-    writeFileSync(cacheFile, JSON.stringify({ head, model: opts.model ?? null, ranAt: new Date().toISOString(), spent, budget: opts.budget, plugins: results.find((r) => r.plugins)?.plugins ?? null, results: merged }, null, 2));
+    writeFileSync(cacheFile, JSON.stringify({ fingerprint, head: headOf(t.repo), model: opts.model ?? null, ranAt: new Date().toISOString(), spent, budget: opts.budget, plugins: results.find((r) => r.plugins)?.plugins ?? null, results: merged }, null, 2));
     console.log(`结果存在 ${cacheFile}`);
   }
 

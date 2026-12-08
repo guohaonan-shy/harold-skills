@@ -440,9 +440,13 @@ node idea-loop/evals/route/route.mjs --changed origin/<base>   # by the diff: a 
 
 It prints how many cases it will run and what that is expected to cost (about $0.6 each, a rerun not counted in) before it starts;
 `--budget` (default $25) is a ceiling for the whole run: once the cost so far reaches it no new case is started and the rest are
-listed as not run and count as not passed. The result goes to `<repo>/.tmp/route/<head commit>.json` with each case's trace and the
-plugin list of the session's `init` event (which skills are available depends on the machine); a second run at the same head, with the
-selected cases all passing, starts no session and prints that result. Exit codes: 0 all passed, 1 a case did not pass or some were not run,
+listed as not run and count as not passed. The result goes to `<repo>/.tmp/route/<fingerprint>.json` with each case's trace and the
+plugin list of the session's `init` event (which skills are available depends on the machine). The fingerprint is a hash of the content of
+every file of the plugin directory (the whole `idea-loop/`, cases included, as the working tree has them: uncommitted changes count, git-ignored
+files do not), the selected cases and the model; so a run whose three are what they were last time, with the selected cases all passing (a
+`known_fail` one does not count against), starts no session and prints that result, whatever the head: a commit that only changes `dyna/`, a test
+outside the plugin or another plugin hits it, any file changed under `idea-loop/` or another model does not. A result file named by a commit
+(the older kind) is never read. Exit codes: 0 all passed, 1 a case did not pass or some were not run,
 2 a malformed case or a missing environment (a project's clone, a commit), 5 a session produced nothing. Details: the header of
 `evals/route/route.mjs`. Needs a command line (`dyna`) of 0.0.36 or newer, which has `trace read --plugin-root` and `agent claude run --max-turns`; point the runner
 at a local build with `--dyna <bin>` until that version is released.
