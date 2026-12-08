@@ -1,0 +1,87 @@
+# Retro Replay & Subtraction Ablation
+
+`retro-replay.mjs` is the replay runner for `idea-loop`. Beyond pre-change vs post-change rule replay (`--case`, `--run-large`, `--settle`), it supports a **subtraction ablation mode (`--ablate`)** to audit whether a high-cost reference file, reference directory, or markdown rule section actually improves replay quality — without mutating the repository.
+
+## Subtraction Ablation Mode (`--ablate`)
+
+How it works:
+1. Copies the plugin into an isolated temporary directory and removes only the targeted file, directory, or markdown section to create **variant B (ablated)**, while keeping **variant A (baseline)** intact. The working tree is never modified.
+2. Runs `--runs N` (default `3`) independent paired trials per case, each in its own isolated temp working directory and staged plugin directory.
+3. Audits every baseline event stream (`run.stream.jsonl`, main session + sub-agents) for `Read` / `Bash` / `Grep` accesses to the ablated target file(s), surfacing **0-read dead docs**.
+4. Sends anonymous products A and B in a random order to the blind judge (Codex by default, falling back to Claude) for 0–10 scoring.
+5. Applies the pre-registered `--threshold` (default `0.5`): if `baseline.median - ablated.median` does not beat the threshold (`>= threshold` when `threshold > 0`, `> 0` when `threshold === 0`), recommends **prune (`建议删减`)**; otherwise **keep (`建议保留`)** (with a dead-doc warning if baseline read count was 0).
+6. Writes `ablation-result.json` and `ablation-report.md` under `<out>/ablation/<runId>`.
+
+### Minimal Usage Example (`uiux-design/references/design/`)
+
+1. **Ablate the entire `uiux-design/references/design/` directory** (6 files, ~102 KB) across 3 independent copies with a pre-registered 0.5-point threshold:
+
+```bash
+node idea-loop/evals/retro/retro-replay.mjs \
+  --ablate skills/design/uiux-design/references/design/ \
+  --case refine-merge-intent-grill-refs \
+  --runs 3 \
+  --threshold 0.5 \
+  --worktree "$PWD"
+```
+
+2. **Ablate a single reference file**:
+
+```bash
+node idea-loop/evals/retro/retro-replay.mjs \
+  --ablate skills/design/uiux-design/references/design/motion.md \
+  --case refine-merge-intent-grill-refs \
+  --runs 3 \
+  --threshold 0.5 \
+  --worktree "$PWD"
+```
+
+3. **Ablate a single markdown rule section inside a file**:
+
+```bash
+node idea-loop/evals/retro/retro-replay.mjs \
+  --ablate skills/design/uiux-design/references/design/motion.md \
+  --ablate-section "Motion slop catalog" \
+  --case refine-merge-intent-grill-refs \
+  --runs 3 \
+  --threshold 0.5 \
+  --worktree "$PWD"
+```
+
+### Flags & Exit Codes
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--ablate <path>` | (required) | File or directory path relative to the plugin directory (also accepts `<path>#<heading>` shorthand) |
+| `--ablate-section <heading>` | none | Strip only the matching ATX markdown section from `<path>` instead of deleting the whole file |
+| `--case <name>` / `--cases a,b` | (required) | One or more replay cases from `cases/` (large cases are allowed and never relabelled) |
+| `--runs <N>` | `3` | Independent paired copies per case |
+| `--threshold <margin>` | `0.5` | Pre-registered median score margin (`baseline.median - ablated.median`) required to keep |
+| `--out <dir>` | `/tmp/idea-loop-retro` | Output root (`<out>/ablation/<runId>/ablation-{report.md,result.json}`) |
+
+Exit codes: `0` completed (`keep` / `prune`) · `2` invalid arguments, target/section, or malformed case (no session started) · `4` judge gave no usable 0–10 score (`inconclusive`) · `5` a worker/judge session produced no result.
+
+### Example Report Output
+
+```markdown
+# 减法消融报告
+
+- **消融目标**：`skills/design/uiux-design/references/design`（directory）
+- **用例**：`refine-merge-intent-grill-refs`
+- **独立副本数**：每用例 3 次（共 3 次成对盲测）
+- **预注册淘汰线**：基线中位数需至少高出消融版 `0.5` 分
+- **裁决**：**建议删减（prune）** — 基线中位数 7 vs 消融版中位数 7（差值 +0，未达到阈值 0.5），建议删减；且基线运行中目标文件读取 0 次（死文档候选）
+
+## 分数分布对比（基线 A vs 消融 B）
+
+| 组别 | 有效样本 | 分数分布（有序） | 中位数 | 均值 | 范围 / 胜负 |
+|---|---:|---|---:|---:|---|
+| 基线 A（完整版） | 3 | [7, 7, 8] | 7 | 7.33 | 7–8 |
+| 消融 B（删去目标） | 3 | [7, 7, 7] | 7 | 7 | 7–7 |
+| 差值（A − B） | 3 | [+0, +0, +1] | +0 | +0.33 | 胜 1 / 平 2 / 负 0 |
+
+## Transcript 文件读取审计（基线运行）
+
+- **总读取次数**：0 次（0/3 次基线运行打开过目标文件；主会话 0 次，子 agent 0 次）
+- **0 次读取文件（死文档信号）**：`skills/design/uiux-design/references/design/accessibility-baseline.md`、`skills/design/uiux-design/references/design/critique.md`、...
+```

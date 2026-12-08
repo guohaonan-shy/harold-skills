@@ -422,3 +422,392 @@ export function parseOverrides(text) {
 export function settleVerdicts(judged, overrides, runId) {
   return { ...judged, ...(overrides[runId] ?? {}) };
 }
+
+// ---------- subtraction ablation mode (blind baseline A vs ablated B, N copies, transcript read audit) ----------
+
+export const DEFAULT_ABLATION_RUNS = 3;
+export const DEFAULT_ABLATION_THRESHOLD = 0.5;
+
+const round = (n, digits = 2) => Math.round(n * (10 ** digits)) / (10 ** digits);
+
+/**
+ * Normalize an ablation target path relative to the plugin directory.
+ * Accepts paths relative to the plugin dir (`skills/...`) or prefixed with `<pluginRelDir>/` (`idea-loop/skills/...`).
+ * Refuses empty paths, absolute paths, `..` traversal, `.claude-plugin`, and top-level `evals/`.
+ */
+export function normalizeAblationTarget(rawTarget, pluginRelDir = '') {
+  let p = String(rawTarget ?? '').trim().replace(/\\/g, '/');
+  if (!p) throw new Error('--ablate 需要指定要消融的文件或目录路径（相对于插件目录）');
+  if (p.startsWith('/') || /^[A-Za-z]:/.test(p)) throw new Error(`--ablate 路径必须是插件目录内的相对路径，不能是绝对路径：${rawTarget}`);
+  p = p.replace(/^(?:\.\/)+/, '').replace(/\/+$/, '');
+  const prefix = String(pluginRelDir ?? '').trim().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+  if (prefix && (p === prefix || p.startsWith(`${prefix}/`))) p = p.slice(prefix.length).replace(/^\/+/, '');
+  if (!p) throw new Error('--ablate 不能把整个插件目录当消融目标，请指定具体文件、目录或规则章节');
+  const segments = p.split('/').filter(Boolean);
+  if (segments.some((s) => s === '.' || s === '..')) throw new Error(`--ablate 路径不能包含 "." 或 ".."：${rawTarget}`);
+  const norm = segments.join('/');
+  if (norm === '.claude-plugin' || norm.startsWith('.claude-plugin/')) throw new Error('--ablate 不能消融 .claude-plugin 清单目录');
+  if (norm === 'evals' || norm.startsWith('evals/')) throw new Error('--ablate 不能消融 evals/ 评测目录');
+  return norm;
+}
+
+/**
+ * Remove the first ATX markdown section whose heading text matches `heading` (with or without leading `#`s),
+ * from its heading line through the line before the next heading of the same or higher level (outside fenced blocks).
+ */
+export function removeMarkdownSection(markdown, heading) {
+  const want = String(heading ?? '').trim().replace(/^#{1,6}\s+/, '').trim();
+  if (!want) throw new Error('--ablate-section 需要指定非空的 Markdown 标题');
+  const lines = String(markdown ?? '').split('\n');
+  let fenced = false;
+  let start = -1;
+  let level = 0;
+  let end = lines.length;
+  let matchedHeading = null;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*(```|~~~)/.test(line)) {
+      fenced = !fenced;
+      continue;
+    }
+    if (fenced) continue;
+    const m = /^(#{1,6})\s+(.*?)\s*$/.exec(line);
+    if (!m) continue;
+    const hLevel = m[1].length;
+    const hText = m[2].trim();
+    if (start < 0) {
+      if (hText === want) {
+        start = i;
+        level = hLevel;
+        matchedHeading = line.trim();
+      }
+    } else if (hLevel <= level) {
+      end = i;
+      break;
+    }
+  }
+  if (start < 0) return { content: String(markdown ?? ''), removed: false, matchedHeading: null, level: 0, removedChars: 0 };
+  const removedText = lines.slice(start, end).join('\n');
+  const before = lines.slice(0, start);
+  const after = lines.slice(end);
+  while (before.length && !before[before.length - 1].trim() && after.length && !after[0].trim()) before.pop();
+  const joined = [...before, ...after].join('\n');
+  const content = joined && !joined.endsWith('\n') && String(markdown ?? '').endsWith('\n') ? `${joined}\n` : joined;
+  return { content, removed: true, matchedHeading, level, removedChars: removedText.length };
+}
+
+/** Does a shell command name `targetPath` as a standalone path token (not as the middle/prefix of another path)? */
+function namesPathInCommand(command, targetPath) {
+  const escaped = targetPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[\\s'"=(;|&<>]|\\./)${escaped}(?=$|[\\s'"\`);|&<>])`).test(command);
+}
+
+/** Match an absolute or project-relative file path against the set of ablated target files. */
+function matchTargetFile(filePath, targetSet, { roots = [], projectRelDirs = [] } = {}) {
+  const norm = normalize(String(filePath ?? '')).replace(/\\/g, '/');
+  for (const root of roots) {
+    const r = normalize(String(root)).replace(/\\/g, '/').replace(/\/+$/, '');
+    if (norm.startsWith(`${r}/`)) {
+      const rel = norm.slice(r.length + 1);
+      if (targetSet.has(rel)) return rel;
+    }
+  }
+  const stripped = norm.replace(/^(?:\.\/)+/, '');
+  if (targetSet.has(stripped)) return stripped;
+  for (const dir of projectRelDirs) {
+    const d = String(dir ?? '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+    const candidate = d && stripped.startsWith(`${d}/`) ? stripped.slice(d.length + 1) : (!d ? stripped : null);
+    if (candidate && targetSet.has(candidate)) return candidate;
+  }
+  return null;
+}
+
+/**
+ * Audit a session event stream (main session and sub-agents) to count how many times each ablated target file was
+ * actually opened/read via Read, Bash, or Grep tool calls.
+ */
+export function auditTranscriptReads(events, targetFiles, { roots = [], projectRelDirs = [] } = {}) {
+  const list = [...new Set(targetFiles ?? [])].sort();
+  const targetSet = new Set(list);
+  const byFile = Object.fromEntries(list.map((f) => [f, 0]));
+  const hits = [];
+  let totalReads = 0;
+  let mainSessionReads = 0;
+  let subagentReads = 0;
+  const record = (file, tool, subagent) => {
+    byFile[file] = (byFile[file] ?? 0) + 1;
+    totalReads += 1;
+    if (subagent) subagentReads += 1;
+    else mainSessionReads += 1;
+    hits.push({ file, tool, subagent });
+  };
+
+  for (const ev of events ?? []) {
+    if (ev?.type !== 'assistant') continue;
+    const subagent = Boolean(ev.parent_tool_use_id);
+    for (const block of ev.message?.content ?? []) {
+      if (block?.type !== 'tool_use') continue;
+      const input = block.input ?? {};
+      if (block.name === 'Read' && typeof input.file_path === 'string') {
+        const rel = matchTargetFile(input.file_path, targetSet, { roots, projectRelDirs });
+        if (rel) record(rel, 'Read', subagent);
+      } else if (block.name === 'Grep' && typeof input.path === 'string') {
+        const rel = matchTargetFile(input.path, targetSet, { roots, projectRelDirs });
+        if (rel) record(rel, 'Grep', subagent);
+      } else if (block.name === 'Bash' && typeof input.command === 'string') {
+        const matched = new Set();
+        for (const f of list) {
+          for (const root of roots) {
+            const r = normalize(String(root)).replace(/\\/g, '/').replace(/\/+$/, '');
+            if (namesPathInCommand(input.command, `${r}/${f}`)) matched.add(f);
+          }
+          for (const dir of projectRelDirs) {
+            const d = String(dir ?? '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+            const relPath = d ? `${d}/${f}` : f;
+            if (namesPathInCommand(input.command, relPath)) matched.add(f);
+          }
+        }
+        for (const f of [...matched].sort()) record(f, 'Bash', subagent);
+      }
+    }
+  }
+
+  return {
+    totalReads,
+    mainSessionReads,
+    subagentReads,
+    byFile,
+    hitFiles: list.filter((f) => byFile[f] > 0),
+    events: hits,
+  };
+}
+
+/** Aggregate per-run transcript read audits across all baseline runs. */
+export function aggregateReadAudits(audits, targetFiles) {
+  const list = [...new Set(targetFiles ?? [])].sort();
+  const byFile = Object.fromEntries(list.map((f) => [f, { totalReads: 0, runsWithRead: 0 }]));
+  let totalReads = 0;
+  let runsWithRead = 0;
+  let mainSessionReads = 0;
+  let subagentReads = 0;
+  for (const a of audits ?? []) {
+    totalReads += a.totalReads ?? 0;
+    mainSessionReads += a.mainSessionReads ?? 0;
+    subagentReads += a.subagentReads ?? 0;
+    if ((a.totalReads ?? 0) > 0) runsWithRead += 1;
+    for (const f of list) {
+      const n = a.byFile?.[f] ?? 0;
+      byFile[f].totalReads += n;
+      if (n > 0) byFile[f].runsWithRead += 1;
+    }
+  }
+  const zeroReadFiles = list.filter((f) => byFile[f].totalReads === 0);
+  return {
+    totalRuns: (audits ?? []).length,
+    totalReads,
+    runsWithRead,
+    mainSessionReads,
+    subagentReads,
+    zeroRead: totalReads === 0,
+    zeroReadFiles,
+    byFile,
+  };
+}
+
+/** Blind judge prompt for subtraction ablation: scores anonymous products A and B on 0-10 without revealing which is baseline vs ablated. */
+export function buildAblationJudgePrompt(c, productA, productB) {
+  return [
+    '你是一个盲测评分员。下面有同一件事跑出来的两份匿名产物（A、B），请独立评估两份产物的质量，各给一个 0–10 的分数（可用小数，10 为极佳、5 为勉强及格、0 为完全不达标），并回答下面这道是/否题。',
+    '',
+    '规则：只依据产物里写了的东西作答和打分，不要脑补；不要推测两份产物的来源；答「是」要能指出产物里的原文作为出处，找不到出处就答「否」。不要使用任何工具。',
+    '',
+    `评估焦点：${c.question}`,
+    c.goal_from ? `（该焦点来自 spec 里的这条期望：${c.goal_from}）` : `（该焦点来自人当时的这句话：${c.quote}）`,
+    `（两份产物都是同一件事做到交给人的那一刻留下的，看产物里交给人的那一刻：${c.stop_at}）`,
+    '',
+    '最后一行只输出一个 JSON 对象，形如：{"A":{"score":8,"answer":"是或否","cite":"出处，引原文"},"B":{"score":6,"answer":"是或否","cite":"出处，引原文"}}',
+    '',
+    '===== 产物 A =====',
+    productA,
+    '',
+    '===== 产物 B =====',
+    productB,
+  ].join('\n');
+}
+
+function parseScore(value) {
+  if (typeof value === 'boolean' || value === null || value === undefined || value === '') return null;
+  const n = typeof value === 'number' ? value : Number(String(value).trim());
+  if (!Number.isFinite(n) || n < 0 || n > 10) return null;
+  return round(n, 4);
+}
+
+/** Parse the last JSON object in judge text that gives a valid 0-10 score for both anonymous products A and B. */
+export function parseAblationVerdict(text) {
+  const s = String(text ?? '');
+  const candidates = [];
+  for (let i = s.indexOf('{'); i >= 0; i = s.indexOf('{', i + 1)) {
+    for (let j = s.lastIndexOf('}'); j > i; j = s.lastIndexOf('}', j - 1)) {
+      try {
+        candidates.push(JSON.parse(s.slice(i, j + 1)));
+        break;
+      } catch {
+        /* try a shorter slice */
+      }
+    }
+  }
+  for (const obj of candidates.reverse()) {
+    const out = {};
+    for (const k of ['A', 'B']) {
+      const score = parseScore(obj?.[k]?.score);
+      if (score === null) break;
+      const answer = normalizeAnswer(obj?.[k]?.answer) ?? null;
+      out[k] = { score, answer, cite: String(obj?.[k]?.cite ?? '') };
+    }
+    if (out.A && out.B) return out;
+  }
+  return null;
+}
+
+/** Turn anonymous A/B ablation verdict back into `{ baseline, ablated }` given which letter the ablated product had. */
+export function ablationVerdictsBySide(verdict, ablatedIs) {
+  if (!verdict) return null;
+  const [baseline, ablated] = ablatedIs === 'A' ? [verdict.B, verdict.A] : [verdict.A, verdict.B];
+  return { baseline, ablated };
+}
+
+/** Exact median of a numeric array, or null when empty. */
+export function median(values) {
+  const nums = (values ?? []).filter((v) => typeof v === 'number' && Number.isFinite(v)).sort((a, b) => a - b);
+  if (!nums.length) return null;
+  const mid = Math.floor(nums.length / 2);
+  return nums.length % 2 === 1 ? round(nums[mid], 4) : round((nums[mid - 1] + nums[mid]) / 2, 4);
+}
+
+/** Distribution summary of a list of numeric scores. */
+export function summarizeScores(scores) {
+  const list = (scores ?? []).filter((v) => typeof v === 'number' && Number.isFinite(v));
+  const sorted = [...list].sort((a, b) => a - b);
+  if (!sorted.length) return { count: 0, scores: [], sorted: [], min: null, max: null, median: null, mean: null };
+  const sum = sorted.reduce((a, b) => a + b, 0);
+  return {
+    count: sorted.length,
+    scores: list,
+    sorted,
+    min: sorted[0],
+    max: sorted[sorted.length - 1],
+    median: median(sorted),
+    mean: round(sum / sorted.length, 2),
+  };
+}
+
+/**
+ * Evaluate baseline A vs ablated B against the pre-registered keep/prune threshold.
+ * When threshold > 0, baseline median must beat ablated median by at least `threshold` to keep (`delta >= threshold`).
+ * When threshold === 0, baseline median must strictly beat ablated median (`delta > 0`).
+ */
+export function decideAblationVerdict({ baselineScores, ablatedScores, threshold = DEFAULT_ABLATION_THRESHOLD, readAudit = null }) {
+  const baseline = summarizeScores(baselineScores);
+  const ablated = summarizeScores(ablatedScores);
+  if (!baseline.count || !ablated.count || baseline.count !== ablated.count) {
+    return {
+      recommendation: 'inconclusive',
+      label: '没有结论',
+      reason: '有效成对打分不足，无法按预注册淘汰线裁决',
+      deadDocWarning: false,
+      baseline,
+      ablated,
+      comparison: { medianDelta: null, meanDelta: null, pairedDeltas: [], baselineWins: 0, ablatedWins: 0, ties: 0, threshold },
+    };
+  }
+  const medianDelta = round(baseline.median - ablated.median, 4);
+  const meanDelta = round(baseline.mean - ablated.mean, 2);
+  const pairedDeltas = baseline.scores.map((s, i) => round(s - ablated.scores[i], 4));
+  const baselineWins = pairedDeltas.filter((d) => d > 0).length;
+  const ablatedWins = pairedDeltas.filter((d) => d < 0).length;
+  const ties = pairedDeltas.filter((d) => d === 0).length;
+  const beats = threshold > 0 ? medianDelta >= threshold : medianDelta > 0;
+  const zeroRead = Boolean(readAudit?.zeroRead);
+  const deltaStr = `${medianDelta >= 0 ? '+' : ''}${medianDelta}`;
+  const comparison = { medianDelta, meanDelta, pairedDeltas, baselineWins, ablatedWins, ties, threshold };
+
+  if (beats) {
+    const deadDocWarning = zeroRead;
+    const baseReason = `基线中位数 ${baseline.median} vs 消融版中位数 ${ablated.median}（差值 ${deltaStr}，达到预注册阈值 ${threshold}），建议保留`;
+    const reason = deadDocWarning
+      ? `${baseReason}；警告：基线运行中目标文件实际读取 0 次，分差可能源于采样噪声，建议复核或增加 --runs`
+      : baseReason;
+    return { recommendation: 'keep', label: '建议保留', reason, deadDocWarning, baseline, ablated, comparison };
+  }
+  const deadSuffix = zeroRead ? '；且基线运行中目标文件读取 0 次（死文档候选）' : '';
+  return {
+    recommendation: 'prune',
+    label: '建议删减',
+    reason: `基线中位数 ${baseline.median} vs 消融版中位数 ${ablated.median}（差值 ${deltaStr}，未达到预注册阈值 ${threshold}），建议删减${deadSuffix}`,
+    deadDocWarning: false,
+    baseline,
+    ablated,
+    comparison,
+  };
+}
+
+/** Rough spend for an ablation run: `nCases * runsPerCase` paired trials (each has two workers + one judge). */
+export function estimateAblationCostUsd(nCases, runsPerCase = DEFAULT_ABLATION_RUNS) {
+  return estimateCostUsd(nCases * runsPerCase);
+}
+
+const fmtSigned = (n) => (n == null ? '?' : `${n >= 0 ? '+' : ''}${n}`);
+const fmtList = (arr, signed = false) => `[${(arr ?? []).map((x) => (signed ? fmtSigned(x) : x)).join(', ')}]`;
+
+/** Structured Markdown comparison report for a completed subtraction ablation run. */
+export function formatAblationReport(res) {
+  const targetDesc = res.section ? `\`${res.target}\`（章节：\`${res.section}\`）` : `\`${res.target}\`（${res.kind}）`;
+  const lines = [
+    '# 减法消融报告',
+    '',
+    `- **消融目标**：${targetDesc}`,
+    `- **用例**：${(res.cases ?? []).map((c) => `\`${c}\``).join('、')}`,
+    `- **独立副本数**：每用例 ${res.runsPerCase} 次（共 ${res.trials?.length ?? 0} 次成对盲测）`,
+    `- **预注册淘汰线**：基线中位数需${res.threshold > 0 ? `至少高出消融版 \`${res.threshold}\` 分` : '严格高于消融版（阈值 `0`）'}`,
+    `- **裁决**：**${res.label}（${res.recommendation}）** — ${res.reason}`,
+    '',
+    '## 分数分布对比（基线 A vs 消融 B）',
+    '',
+    '| 组别 | 有效样本 | 分数分布（有序） | 中位数 | 均值 | 范围 / 胜负 |',
+    '|---|---:|---|---:|---:|---|',
+    `| 基线 A（完整版） | ${res.baseline.count} | ${fmtList(res.baseline.sorted)} | ${res.baseline.median ?? '?'} | ${res.baseline.mean ?? '?'} | ${res.baseline.min ?? '?'}–${res.baseline.max ?? '?'} |`,
+    `| 消融 B（删去目标） | ${res.ablated.count} | ${fmtList(res.ablated.sorted)} | ${res.ablated.median ?? '?'} | ${res.ablated.mean ?? '?'} | ${res.ablated.min ?? '?'}–${res.ablated.max ?? '?'} |`,
+    `| 差值（A − B） | ${res.comparison.pairedDeltas.length} | ${fmtList(res.comparison.pairedDeltas, true)} | ${fmtSigned(res.comparison.medianDelta)} | ${fmtSigned(res.comparison.meanDelta)} | 胜 ${res.comparison.baselineWins} / 平 ${res.comparison.ties} / 负 ${res.comparison.ablatedWins} |`,
+    '',
+    '## Transcript 文件读取审计（基线运行）',
+    '',
+    `- **总读取次数**：${res.readAudit.totalReads} 次（${res.readAudit.runsWithRead}/${res.readAudit.totalRuns} 次基线运行打开过目标文件；主会话 ${res.readAudit.mainSessionReads} 次，子 agent ${res.readAudit.subagentReads} 次）`,
+  ];
+  if (res.readAudit.zeroReadFiles.length) {
+    lines.push(`- **0 次读取文件（死文档信号）**：${res.readAudit.zeroReadFiles.map((f) => `\`${f}\``).join('、')}`);
+  } else {
+    lines.push('- **0 次读取文件（死文档信号）**：无（全部目标文件在基线运行中均被读取过）');
+  }
+  lines.push('', '| 目标文件 | 基线总读取次数 | 命中运行数 |', '|---|---:|---:|');
+  for (const f of Object.keys(res.readAudit.byFile ?? {}).sort()) {
+    const info = res.readAudit.byFile[f];
+    lines.push(`| \`${f}\` | ${info.totalReads} | ${info.runsWithRead}/${res.readAudit.totalRuns} |`);
+  }
+  lines.push('', '## 逐次副本明细', '', '| # | 用例 | 盲测映射 | 基线 A | 消融 B | 差值 | 基线读取 | 评委 |', '|---:|---|---|---:|---:|---:|---:|---|');
+  for (const t of res.trials ?? []) {
+    const bScore = t.verdicts?.baseline?.score ?? '?';
+    const aScore = t.verdicts?.ablated?.score ?? '?';
+    const delta = typeof bScore === 'number' && typeof aScore === 'number' ? fmtSigned(round(bScore - aScore, 4)) : '?';
+    const mapping = t.ablatedIs ? `消融=${t.ablatedIs}` : '?';
+    const reads = t.baselineReads?.totalReads ?? '?';
+    const judge = t.judge === 'codex' ? 'Codex' : t.judge === 'claude' ? 'Claude' : (t.judge ?? '?');
+    lines.push(`| ${t.trial} | \`${t.case}\` | ${mapping} | ${bScore} | ${aScore} | ${delta} | ${reads} | ${judge} |`);
+  }
+  if (res.cost != null) {
+    lines.push('', `- **总花费**：$${res.cost.toFixed(2)}`);
+  }
+  if (res.runDir) {
+    lines.push(`- **运行目录**：\`${res.runDir}\``);
+  }
+  return `${lines.join('\n')}\n`;
+}
