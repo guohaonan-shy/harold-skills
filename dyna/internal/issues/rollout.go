@@ -171,7 +171,6 @@ func AddToProject(gh GH, p Project, nodeID string) error {
 	return graphql(gh, mutationAdd, map[string]any{"project": p.ID, "content": nodeID}, nil)
 }
 
-// blocking are the numbers of the issues #n blocks.
 func blocking(gh GH, n int) (map[int]bool, error) {
 	out := map[int]bool{}
 	for page := 1; ; page++ {
@@ -192,7 +191,6 @@ func blocking(gh GH, n int) (map[int]bool, error) {
 	}
 }
 
-// blockedByID makes #n blocked by the issue whose id is id.
 func blockedByID(gh GH, n int, id int64) error {
 	_, err := gh([]string{"api", "-X", "POST", fmt.Sprintf("repos/{owner}/{repo}/issues/%d/dependencies/blocked_by", n), "-F", fmt.Sprintf("issue_id=%d", id)})
 	return err
