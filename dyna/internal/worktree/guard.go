@@ -3,35 +3,18 @@ package worktree
 import (
 	"encoding/json"
 	"io"
-	"regexp"
 
 	"github.com/spf13/cobra"
 
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/bypass"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 )
 
-// A git call with any options before its subcommand (`-C <dir>`, `-c k=v`, `--git-dir <dir>`, `--no-pager`),
-// then `worktree remove`.
-const (
-	word    = `(?:"[^"]*"|'[^']*'|\S+)`
-	gitOpts = `(?:\s+(?:-[Cc]\s+` + word + `|--(?:git-dir|work-tree|namespace)\s+` + word + `|--[\w-]+(?:=` + word + `)?))*`
-)
-
-var (
-	handRemove = regexp.MustCompile(`(?:^|\s)git` + gitOpts + `\s+worktree\s+remove(?:\s|$)`)
-	cmdSplit   = regexp.MustCompile(`&&|\|\||[;|\n]`)
-)
-
-// HandRemovesWorktree reports whether a shell command line runs `git worktree remove`.
-func HandRemovesWorktree(command string) bool {
-	for _, seg := range cmdSplit.Split(command, -1) {
-		if handRemove.MatchString(seg) {
-			return true
-		}
-	}
-	return false
-}
+// HandRemovesWorktree reports whether a shell command line runs `git worktree remove` (with any options before the
+// subcommand: `-C <dir>`, `-c k=v`, `--git-dir <dir>`, `--no-pager`). What counts is decided by the row of the
+// hand-written command table (internal/bypass) that is about it.
+func HandRemovesWorktree(command string) bool { return bypass.Has(command, bypass.KeyWorktreeRemove) }
 
 // GuardMessage is what a blocked command is told.
 const GuardMessage = "不要手写 git worktree remove：它不解锁（上了锁的删不掉）、也不删分支。用 `dyna worktree remove <路径>`（保留分支加 --keep-branch；里面有没提交的改动会拒绝，确定不要了加 --force；`--help` 看参数）。"

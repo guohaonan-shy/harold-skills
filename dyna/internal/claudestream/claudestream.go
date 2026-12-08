@@ -10,6 +10,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"iter"
 	"regexp"
@@ -27,6 +28,15 @@ type Event struct {
 	DurationMs      *float64        `json:"duration_ms"`
 	IsError         *bool           `json:"is_error"`
 	ModelUsage      json.RawMessage `json:"modelUsage"`
+
+	// What the session health reader (dyna trace) takes from the events on top of the tool calls: every event carries
+	// the session id; the system `init` event has the working directory and the Claude Code version; a system event's
+	// subtype tells `init` from `compact_boundary`. Timestamp is there only when the stream has one (it usually has not).
+	SessionID         string `json:"session_id"`
+	Subtype           string `json:"subtype"`
+	CWD               string `json:"cwd"`
+	ClaudeCodeVersion string `json:"claude_code_version"`
+	Timestamp         string `json:"timestamp"`
 }
 
 type block struct {
@@ -75,8 +85,35 @@ func (ev *Event) toolUses() []block {
 	return out
 }
 
-// fromSubagent is whether the event came from a sub-agent: its parent_tool_use_id is set (JavaScript truthiness,
-// as the old reader had it).
+// Subagent is whether the event came from a sub-agent: its parent_tool_use_id is set (JavaScript truthiness, as the
+// old reader had it).
+func (ev *Event) Subagent() bool { return ev.fromSubagent() }
+
+// ParentID is the parent_tool_use_id of a sub-agent's event, which names the sub-agent; "" for the calling session.
+func (ev *Event) ParentID() string {
+	if !ev.fromSubagent() {
+		return ""
+	}
+	if s, ok := ev.ParentToolUseID.(string); ok {
+		return s
+	}
+	return fmt.Sprint(ev.ParentToolUseID)
+}
+
+// MessageObject is the event's message as a generic object, the shape a session log's `message` has; nil when the
+// event has none.
+func (ev *Event) MessageObject() map[string]any {
+	if len(ev.Message) == 0 {
+		return nil
+	}
+	var m map[string]any
+	if json.Unmarshal(ev.Message, &m) != nil {
+		return nil
+	}
+	return m
+}
+
+// fromSubagent is the test behind Subagent.
 func (ev *Event) fromSubagent() bool {
 	switch v := ev.ParentToolUseID.(type) {
 	case nil:

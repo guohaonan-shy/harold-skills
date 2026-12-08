@@ -242,26 +242,26 @@ func TestManyCallersAtOnceExactlyOneHoldsTheLock(t *testing.T) {
 func TestTwoProcessesAtOnceTheSecondWaitsOrIsRefused(t *testing.T) {
 	bin := buildDyna(t)
 	dir := lockDir(t)
-	first := exec.Command(bin, "ui", "lock", "acquire", dir, "--owner", "03")
+	first := asHome(exec.Command(bin, "ui", "lock", "acquire", dir, "--owner", "03"))
 	if out, err := first.CombinedOutput(); err != nil {
 		t.Fatal(err, string(out))
 	}
 
-	refused := exec.Command(bin, "ui", "lock", "acquire", dir, "--owner", "05", "--wait-min", "0")
+	refused := asHome(exec.Command(bin, "ui", "lock", "acquire", dir, "--owner", "05", "--wait-min", "0"))
 	out, err := refused.CombinedOutput()
 	if ee, ok := err.(*exec.ExitError); !ok || ee.ExitCode() != 1 || !strings.Contains(string(out), "still held by 03") {
 		t.Fatalf("refused: %v %s", err, out)
 	}
 
 	// the second one waits (it tries every 3 s); the first lets go; the second gets it
-	waiter := exec.Command(bin, "ui", "lock", "acquire", dir, "--owner", "05", "--wait-min", "1")
+	waiter := asHome(exec.Command(bin, "ui", "lock", "acquire", dir, "--owner", "05", "--wait-min", "1"))
 	var buf strings.Builder
 	waiter.Stderr = &buf
 	if err := waiter.Start(); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(500 * time.Millisecond)
-	if out, err := exec.Command(bin, "ui", "lock", "release", dir, "--owner", "03").CombinedOutput(); err != nil {
+	if out, err := asHome(exec.Command(bin, "ui", "lock", "release", dir, "--owner", "03")).CombinedOutput(); err != nil {
 		t.Fatal(err, string(out))
 	}
 	done := make(chan error, 1)

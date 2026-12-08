@@ -26,9 +26,16 @@ type event struct {
 	CreatedAt string `json:"created_at"`
 }
 
+type account struct {
+	Login string `json:"login"`
+	Type  string `json:"type"`
+}
+
 type comment struct {
-	Body      string `json:"body"`
-	CreatedAt string `json:"created_at"`
+	Body      string   `json:"body"`
+	CreatedAt string   `json:"created_at"`
+	User      *account `json:"user,omitempty"`
+	State     string   `json:"state,omitempty"` // a review's
 }
 
 type fIssue struct {
@@ -68,6 +75,9 @@ type fake struct {
 	raw    [][]string // everything, as given
 	// fails makes a call fail (a dropped connection, say)
 	fails func(args []string) bool
+	// what was said on pull requests: reviews[n] and reviewComments[n] of PR n (its plain comments are the Comments
+	// of the issue of the same number)
+	reviews, reviewComments map[int][]comment
 }
 
 func newFake(issueList ...*fIssue) *fake {
@@ -373,11 +383,27 @@ func (f *fake) apiRead(raw string) (string, error) {
 		}
 		return js(out), nil
 	}
+	for kind, rows := range map[string]map[int][]comment{"reviews": f.reviews, "comments": f.reviewComments} {
+		if m := regexp.MustCompile(`^pulls/(\d+)/` + kind + `$`).FindStringSubmatch(path); m != nil {
+			n, _ := strconv.Atoi(m[1])
+			var all []any
+			for _, c := range rows[n] {
+				all = append(all, c)
+			}
+			out := page(all, q)
+			if out == nil {
+				out = []any{}
+			}
+			return js(out), nil
+		}
+	}
 	if m := regexp.MustCompile(`^issues/(\d+)/comments$`).FindStringSubmatch(path); m != nil {
 		n, _ := strconv.Atoi(m[1])
 		var rows []any
-		for _, c := range f.issues[n].Comments {
-			rows = append(rows, c)
+		if i := f.issues[n]; i != nil { // a pull request with no comments is no issue of the fake's
+			for _, c := range i.Comments {
+				rows = append(rows, c)
+			}
 		}
 		out := page(rows, q)
 		if out == nil {

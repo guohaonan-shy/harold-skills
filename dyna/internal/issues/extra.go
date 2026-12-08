@@ -4,11 +4,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"regexp"
 	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/bypass"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 )
@@ -220,28 +220,9 @@ func blockCommand(d Deps) *cobra.Command {
 
 // ---------- guard: no hand-edited status labels ----------
 
-var (
-	ghEdit    = regexp.MustCompile(`\bgh\s+(?:-R\s+\S+\s+)?issue\s+edit\b`)
-	labelFlag = regexp.MustCompile(`--(?:add|remove)-label(?:\s+|=)["']?([^\s"']+)`)
-	cmdSplit  = regexp.MustCompile(`&&|\|\||[;|\n]`)
-)
-
-// HandEditsStatus reports whether a shell command line adds or removes a status:* label with `gh issue edit`.
-func HandEditsStatus(command string) bool {
-	for _, seg := range cmdSplit.Split(command, -1) {
-		if !ghEdit.MatchString(seg) {
-			continue
-		}
-		for _, m := range labelFlag.FindAllStringSubmatch(seg, -1) {
-			for _, l := range strings.Split(m[1], ",") {
-				if strings.HasPrefix(strings.TrimSpace(l), Prefix) {
-					return true
-				}
-			}
-		}
-	}
-	return false
-}
+// HandEditsStatus reports whether a shell command line adds or removes a status:* label with `gh issue edit`. What
+// counts is decided by the row of the hand-written command table (internal/bypass) that is about it.
+func HandEditsStatus(command string) bool { return bypass.Has(command, bypass.KeyIssueStatus) }
 
 // GuardMessage is what a blocked command is told.
 const GuardMessage = "不要用 gh issue edit 手改 status:* label：issue 的状态只从一个地方改，用 `dyna issues set <docs> <状态> <issue 号>`（先 `dyna issues check` 核对翻得了；`--help` 看参数）。别的 label（kind:、priority:、type:）照常用 gh issue edit。"
