@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 // The dispositions a 记忆 row may carry, as `dyna dreaming table submit` accepts them (`RowTypes` in dyna/internal/dreaming/table.go).
-const MEMORY_DISPOSITIONS = ['挪进项目', '合并', '订正', '毕业', '删除', '缩短索引行', '机械化'];
+const MEMORY_DISPOSITIONS = ['挪进项目', '合并', '订正', '毕业', '删除', '缩短索引行', '机械化', '转设计法候选', '待起名'];
 const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 const body = (md) => md.split(/^---\s*$/m).slice(2).join('---');
 const section = (md, title) => {
@@ -55,7 +55,7 @@ test('the memory reference writes the steps in order: measure, judge, execute', 
   assert.match(memory, /判不准留在根里/);
 });
 
-test('judging reads a body only to merge, to correct, to place an entry with a project origin, or to judge mechanizability; an entry without a project origin stays in the root unread for placement', () => {
+test('judging reads a body only to merge, to correct, to place an entry with a project origin, or to judge mechanizability / coverage / promotion; an entry without a project origin stays in the root unread for placement', () => {
   const judge = section(memory, '2\\. 判每一条');
   assert.doesNotMatch(memory, /只在要合并、要订正时读正文/, 'the old rule contradicts reading content to judge ownership');
   assert.match(judge, /正文只在需要时读/);
@@ -63,8 +63,11 @@ test('judging reads a body only to merge, to correct, to place an entry with a p
   assert.match(judge, /要订正/);
   assert.match(judge, /要判一条有项目出处（项目前缀、`originSessionId` 对得上某个项目）的条目归不归那个项目/);
   assert.match(judge, /判一条 `feedback` 记忆能不能机械化/);
+  assert.match(judge, /是不是已被项目知识库或已上线检查覆盖/);
   assert.match(judge, /没有项目出处的条目不为判归属读正文，留在根里/);
-  assert.match(judge, /完成条件：每条 feedback 记忆都答了能不能机械化/);
+  assert.match(judge, /完成条件：每条 feedback 记忆都答了「能不能机械化」「是不是已被覆盖」两问/);
+  assert.match(judge, /fetch`? 后读 `origin\/<基准分支>`/);
+  assert.match(judge, /知识库不往记忆沉淀/);
 });
 
 test('the memory reference lists exactly the dispositions `dyna dreaming table submit` accepts, each with what to do', () => {
@@ -107,10 +110,23 @@ test('the memory pass opens no worktree and no PR, keeps its intermediates in ho
   assert.match(memory, /有会话在写记忆/);
 });
 
-test('the proposal-table reference lists the 记忆 row type and says the memory pass executes its own rows', () => {
+test('the proposal-table reference lists the 记忆 row type, executes its own rows, and includes 待你起名的术语 in the weekly report/push', () => {
   const ref = read(...dreamingDir, 'references', 'proposal-table.md');
   assert.match(ref, /^\| `记忆` \|/m);
   assert.match(ref, /\[memory-tidy\.md\]\(memory-tidy\.md\)/);
+  assert.match(ref, /转设计法候选/);
+  assert.match(ref, /待起名/);
+  assert.match(ref, /待你起名的术语/);
+});
+
+test('candidate-distillation adds 项目记忆 as the fourth source and design-steward stays in sync', () => {
+  const distill = read(...dreamingDir, 'references', 'candidate-distillation.md');
+  const steward = read('agents', 'design-steward.md');
+  assert.match(distill, /^## 四种来源$/m);
+  assert.match(distill, /^\| \*\*项目记忆\*\* \|/m);
+  assert.match(distill, /memory-design-candidates\.md/);
+  assert.match(steward, /四种来源（含项目记忆）/);
+  assert.doesNotMatch(steward, /三种来源/);
 });
 
 test('setup 「每周对账」 creates the device-level task dreaming-home, never a per-repository dreaming-<仓库名>', () => {
