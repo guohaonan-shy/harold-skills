@@ -180,9 +180,9 @@ func TestWhenTheRolloutParentClosesTheyAreFreeAgainWithoutAnyBlockBeingRemoved(t
 		must(t, json.Unmarshal([]byte(r.out), &rows))
 		return nums(rows)
 	}
-	eq(t, triage(), []int{8}, "#3 is blocked; #6 and #21 are parents or blocked, #8 is outside the Project")
+	eq(t, triage(), []int{6, 8, 21}, "#3 is blocked by the rollout; #6 and #21 are parents in triage, #8 is outside the Project")
 	f.issues[21].Open = false
-	eq(t, triage(), []int{3, 8})
+	eq(t, triage(), []int{3, 6, 8})
 	posts := len(blockPosts(f))
 	f.issues[30] = open(30, "status:triage")
 	f.projects[0].Items = append(f.projects[0].Items, fItem{30, "o/r", "Issue"})

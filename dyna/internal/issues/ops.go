@@ -589,8 +589,9 @@ type Candidate struct {
 }
 
 // Candidates are the issues of one state (`todo` by default, or `triage`, `in-design`) a dispatch round may hand out, in the
-// order to take them: none an open issue still blocks, no parent (an issue with sub-issues is a one-off batch,
-// never dispatched), and a sub-issue only while its parent is in-progress (the group is discussed first) and has
+// order to take them: none an open issue still blocks, a parent (an issue with sub-issues, a one-off batch) only
+// while it is in triage (its triage session discusses the whole group; once in-progress it is never handed out
+// again), and a sub-issue only while its parent is in-progress (the group is discussed first) and has
 // no PR of its own open (a group of the old way, whose integration branch its own session opens the sub-issues
 // from). Whose it is decides first. Those assigned to me (the login
 // gh runs as) come alone, P0 → P1 → P2 → none, the lower number first within a priority; someone else's are never
@@ -613,7 +614,7 @@ func Candidates(gh GH, limit int, state string) ([]Candidate, error) {
 	parentHeld := map[int]bool{} // parent → whether its own open PR holds its sub-issues back
 	var free []Issue
 	for _, i := range all {
-		if i.State != state || i.BlockedBy > 0 || i.SubTotal > 0 {
+		if i.State != state || i.BlockedBy > 0 || (i.SubTotal > 0 && state != "triage") {
 			continue
 		}
 		if i.Parent != 0 {

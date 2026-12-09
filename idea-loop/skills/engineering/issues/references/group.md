@@ -27,7 +27,7 @@
 
 ## 会话和合并
 
-父 issue 是一次性批次：没有分支、PR；调度不派它，它的 triage 会话由人用 `/idea-loop:issue-session <号>` 开，翻 in-progress 之后调度派它的子 issue。
+父 issue 是一次性批次：没有分支、PR；调度只在它 triage 时开一个会话，翻 in-progress 之后不再派它，派它的子 issue。
 
 ### 父 issue 的 triage 会话
 

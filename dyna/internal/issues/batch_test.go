@@ -17,13 +17,13 @@ func batchCandidates(t *testing.T, p project, f *fake, args ...string) []int {
 	return nums(rows)
 }
 
-func TestAParentAndItsSubIssuesAreNotDispatchedUntilTheParentIsInProgressThenOnlyTheSubIssuesAre(t *testing.T) {
+func TestATriageParentIsATriageCandidateItsSubIssuesWaitUntilItIsInProgressThenOnlyTheSubIssuesAre(t *testing.T) {
 	p := docsWith(t, map[string]string{"batch": specText(sp{Issues: "[2]"})}, nil, "")
 	kid := open(3, "status:todo")
 	kid.SubOf = 2
 	f := newFake(open(2, "status:triage"), kid)
 	eq(t, batchCandidates(t, p, f, "--state=todo"), []int{})
-	eq(t, batchCandidates(t, p, f, "--state=triage"), []int{})
+	eq(t, batchCandidates(t, p, f, "--state=triage"), []int{2})
 	r := run(p, f, "set", p.docs, "in-progress", "2")
 	eq(t, r.code, 0, r.err)
 	eq(t, r.lines(), []string{"#2: triage → in-progress"})
@@ -31,6 +31,26 @@ func TestAParentAndItsSubIssuesAreNotDispatchedUntilTheParentIsInProgressThenOnl
 	eq(t, batchCandidates(t, p, f, "--state=todo"), []int{3})
 	eq(t, batchCandidates(t, p, f, "--state=triage"), []int{})
 	eq(t, batchCandidates(t, p, f, "--state=in-design"), []int{})
+}
+
+func TestATriageParentIsTakenLikeAnyTriageIssueARolloutOneTooParentsInOtherStatesAreNot(t *testing.T) {
+	p := docsWith(t, nil, nil, "")
+	var all []*fIssue
+	for _, c := range [][3]any{{2, "status:triage", 20}, {3, "status:in-design", 21}, {4, "status:todo", 22}, {5, "status:in-review", 23}} {
+		kid := open(c[2].(int), "status:triage")
+		kid.SubOf = c[0].(int)
+		all = append(all, open(c[0].(int), c[1].(string), "priority:P1"), kid)
+	}
+	rollout, step := open(6, "kind:rollout", "status:triage", "priority:P0"), open(24, "status:todo")
+	step.SubOf = 6
+	blocked, kidOfBlocked := open(7, "status:triage"), open(25, "status:todo")
+	blocked.BlockedBy, kidOfBlocked.SubOf = []int{4}, 7
+	nested, kidOfNested := open(8, "status:triage"), open(26, "status:todo")
+	nested.SubOf, kidOfNested.SubOf = 2, 8
+	f := newFake(append(all, rollout, step, blocked, kidOfBlocked, nested, kidOfNested, open(9, "status:triage", "priority:P1"))...)
+	eq(t, batchCandidates(t, p, f, "--state=triage"), []int{6, 2, 9})
+	eq(t, batchCandidates(t, p, f, "--state=in-design"), []int{})
+	eq(t, batchCandidates(t, p, f, "--state=todo"), []int{})
 }
 
 func TestAParentInProgressDispatchesItsSubIssuesInTheirOwnStatesBlockedAndPrioritisedLikeAnyIssue(t *testing.T) {
@@ -272,4 +292,10 @@ func TestCheckHelpSaysWhatParentIsAndWhenALinearSessionPassesIt(t *testing.T) {
 	r := run(p, nil, "check", "--help")
 	eq(t, r.code, 0, r.err)
 	mustMatch(t, `--parent\s+.*有子 issue.*Linear`, r.out)
+}
+
+func TestCandidatesHelpSaysAParentIsTakenOnlyWhileInTriage(t *testing.T) {
+	r := run(docsWith(t, nil, nil, ""), nil, "candidates", "--help")
+	eq(t, r.code, 0, r.err)
+	mustMatch(t, `父 issue（有子 issue）只在它 triage 时当 triage 候选取`, r.out)
 }
