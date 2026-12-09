@@ -3,7 +3,7 @@
  * 1. Project memory governance (`projects/<name>/memory/MEMORY.md` <= 80 lines / 12 KB, graduation/deletion, root dedup).
  * 2. Per-project `dyna spec skill-lint` read-only audit (never edits business repo code/AGENTS.md; opens deduplicated backlog issue).
  * 3. Read-only home `AGENTS.md` skill-lint + `~/.agents/skills/` and untracked `.agents/skills/` noise reminder (never auto-deletes).
- * 4. `docs-reconcile` mechanized-rule condensation and zero-cost static `#618` `retro-replay --ablate` nomination (never runs paid replays).
+ * 4. `docs-reconcile` mechanized-rule condensation and zero-cost static `#618` `dyna eval ablate` nomination (never runs paid replays).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -65,15 +65,15 @@ test('docs-reconcile supports mechanized-rule condensation and zero-cost static 
   assert.match(docsReconcile, /> 50 KB/);
   assert.match(docsReconcile, /> 15 KB/);
   assert.match(docsReconcile, /提名消融/);
-  assert.match(docsReconcile, /retro-replay\.mjs --ablate/);
-  assert.match(docsReconcile, /绝不在每周 dreaming 里直接跑付费的 `retro-replay` 消融回放/);
+  assert.match(docsReconcile, /dyna eval ablate/);
+  assert.match(docsReconcile, /绝不在每周 dreaming 里直接跑付费的 `dyna eval ablate` 消融回放/);
   assert.match(docsReconcile, /代码存量注释清理归 `pr-review` diff 审查，不在 dreaming 范围内/);
 });
 
 test('proposal-table includes 提名消融 in 文档 closed set and documents execution for skill-lint 报警 and 提名消融', () => {
   const docRow = proposalTable.split('\n').find((l) => l.startsWith('| `文档` |')) ?? '';
   assert.match(docRow, /提名消融/);
-  assert.match(proposalTable, /\| `文档` 的「提名消融」 \|[^\n]*retro-replay\.mjs --ablate[^\n]*绝不在每周 dreaming 里直接跑付费消融回放/);
+  assert.match(proposalTable, /\| `文档` 的「提名消融」 \|[^\n]*dyna eval ablate[^\n]*绝不在每周 dreaming 里直接跑付费消融回放/);
   assert.match(proposalTable, /\| `文档` 的「报警」 \|[^\n]*dyna spec skill-lint[^\n]*绝不直接改业务仓库代码或 `AGENTS\.md`/);
   assert.match(proposalTable, /待清理噪音提示/);
   assert.match(proposalTable, /减法消融候选/);
@@ -85,5 +85,5 @@ test('README documents the dreaming governance upgrades', () => {
   assert.match(row, /dyna spec skill-lint/);
   assert.match(row, /~\/\.agents\/skills\//);
   assert.match(row, /提名消融/);
-  assert.match(row, /retro-replay\.mjs --ablate/);
+  assert.match(row, /dyna eval ablate/);
 });

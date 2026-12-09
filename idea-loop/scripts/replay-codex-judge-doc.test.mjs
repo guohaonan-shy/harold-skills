@@ -33,12 +33,3 @@ test('README: the judge is Codex, in a random A/B order, with a fall back to Cla
   assert.match(readme, /没找到 Codex，评委用 Claude/);
   assert.match(readme, /judge: codex|`judge`/);
 });
-
-test('retro-replay.mjs: the runner header says who judges and how the order is turned back', () => {
-  const header = read('evals', 'retro', 'retro-replay.mjs').split('*/')[0];
-  assert.match(header, /Codex/);
-  assert.match(header, /afterIs/);
-  assert.match(header, /--plugin-dir/);
-  assert.match(header, /RETRO_CODEX_BIN/);
-  assert.match(header, /dyna agent codex run/);
-});

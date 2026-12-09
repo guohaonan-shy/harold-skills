@@ -262,7 +262,7 @@ func TestRetroCase(t *testing.T) {
 		}
 	})
 
-	t.Run("the format description in cases.mjs says what goal_from is, what it points at, and that it is either-or with quote", func(t *testing.T) {
+	t.Run("the format description in cases.go says what goal_from is, what it points at, and that it is either-or with quote", func(t *testing.T) {
 		b, err := os.ReadFile("cases.go")
 		if err != nil {
 			t.Fatal(err)
@@ -283,7 +283,7 @@ func TestRetroCase(t *testing.T) {
 		}
 	})
 
-	t.Run("the format description in cases.mjs says what home_commit is for", func(t *testing.T) {
+	t.Run("the format description in cases.go says what home_commit is for", func(t *testing.T) {
 		b, err := os.ReadFile("cases.go")
 		if err != nil {
 			t.Fatal(err)

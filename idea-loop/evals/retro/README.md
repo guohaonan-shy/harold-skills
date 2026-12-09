@@ -1,13 +1,13 @@
 # Retro Replay & Subtraction Ablation
 
-`retro-replay.mjs` is the replay runner for `idea-loop`. Beyond pre-change vs post-change rule replay (`--case`, `--run-large`, `--settle`), it supports a **subtraction ablation mode (`--ablate`)** to audit whether a high-cost reference file, reference directory, or markdown rule section actually improves replay quality — without mutating the repository.
+`dyna eval` is the eval runner for `idea-loop` (cases stay under `idea-loop/evals/`). Beyond pre-change vs post-change rule replay (`dyna eval replay --case`, `--run-large`, `--settle`), `dyna eval ablate` runs **subtraction ablation** to audit whether a high-cost reference file, reference directory, or markdown rule section actually improves replay quality — without mutating the repository.
 
-## Subtraction Ablation Mode (`--ablate`)
+## Subtraction Ablation (`dyna eval ablate`)
 
 How it works:
 1. Copies the plugin into an isolated temporary directory and removes only the targeted file, directory, or markdown section to create **variant B (ablated)**, while keeping **variant A (baseline)** intact. The working tree is never modified.
 2. Runs `--runs N` (default `3`) independent paired trials per case, each in its own isolated temp working directory and staged plugin directory.
-3. Reads each side's health via `dyna trace read --plugin-root` (stored on every trial as `trace.baseline` / `trace.ablated`) and audits baseline reads of the ablated target file(s) from `plugin_files` (main session + sub-agents), surfacing **0-read dead docs**.
+3. Reads each side's health via `dyna`'s `trace` package (stored on every trial as `trace.baseline` / `trace.ablated`) and audits baseline reads of the ablated target file(s) from `plugin_files` (main session + sub-agents), surfacing **0-read dead docs**.
 4. Sends anonymous products A and B in a random order to the blind judge (Codex by default, falling back to Claude) for 0–10 scoring.
 5. Applies the pre-registered `--threshold` (default `0.5`): if `baseline.median - ablated.median` does not beat the threshold (`>= threshold` when `threshold > 0`, `> 0` when `threshold === 0`), recommends **prune (`建议删减`)**; otherwise **keep (`建议保留`)** (with a dead-doc warning if baseline read count was 0).
 6. Writes `ablation-result.json` and `ablation-report.md` under `<out>/ablation/<runId>`.
@@ -17,8 +17,7 @@ How it works:
 1. **Ablate the entire `uiux-design/references/design/` directory** (6 files, ~102 KB) across 3 independent copies with a pre-registered 0.5-point threshold:
 
 ```bash
-node idea-loop/evals/retro/retro-replay.mjs \
-  --ablate skills/design/uiux-design/references/design/ \
+dyna eval ablate skills/design/uiux-design/references/design/ \
   --case refine-merge-intent-grill-refs \
   --runs 3 \
   --threshold 0.5 \
@@ -28,8 +27,7 @@ node idea-loop/evals/retro/retro-replay.mjs \
 2. **Ablate a single reference file**:
 
 ```bash
-node idea-loop/evals/retro/retro-replay.mjs \
-  --ablate skills/design/uiux-design/references/design/motion.md \
+dyna eval ablate skills/design/uiux-design/references/design/motion.md \
   --case refine-merge-intent-grill-refs \
   --runs 3 \
   --threshold 0.5 \
@@ -39,9 +37,8 @@ node idea-loop/evals/retro/retro-replay.mjs \
 3. **Ablate a single markdown rule section inside a file**:
 
 ```bash
-node idea-loop/evals/retro/retro-replay.mjs \
-  --ablate skills/design/uiux-design/references/design/motion.md \
-  --ablate-section "Motion slop catalog" \
+dyna eval ablate skills/design/uiux-design/references/design/motion.md \
+  --section "Motion slop catalog" \
   --case refine-merge-intent-grill-refs \
   --runs 3 \
   --threshold 0.5 \
@@ -52,8 +49,8 @@ node idea-loop/evals/retro/retro-replay.mjs \
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--ablate <path>` | (required) | File or directory path relative to the plugin directory (also accepts `<path>#<heading>` shorthand) |
-| `--ablate-section <heading>` | none | Strip only the matching ATX markdown section from `<path>` instead of deleting the whole file |
+| `<path>` | (required positional) | File or directory path relative to the plugin directory (also accepts `<path>#<heading>` shorthand) |
+| `--section <heading>` | none | Strip only the matching ATX markdown section from `<path>` instead of deleting the whole file |
 | `--case <name>` / `--cases a,b` | (required) | One or more replay cases from `cases/` (large cases are allowed and never relabelled) |
 | `--runs <N>` | `3` | Independent paired copies per case |
 | `--threshold <margin>` | `0.5` | Pre-registered median score margin (`baseline.median - ablated.median`) required to keep |

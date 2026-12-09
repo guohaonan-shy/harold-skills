@@ -25,7 +25,7 @@ test('AGENTS.md has the deliberate exception for annotated samples, naming its r
   const section = annotatedSamplesSection(agents);
   assert.match(section, /标注样本/);
   assert.match(section, /idea-loop\/evals\/<skill>\/cases\//);
-  assert.match(section, /retro-replay\.mjs/);
+  assert.match(section, /dyna eval replay/);
   assert.match(section, /--cases-root/);
   assert.match(section, /annotations\.md/);
   assert.match(section, /不打分/);

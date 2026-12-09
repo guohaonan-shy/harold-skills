@@ -168,7 +168,7 @@
 |---|---|
 | `文档` | 照 [docs-reconcile.md](docs-reconcile.md) 的「几种情况怎么处置」：先写 ADR（提议段把草稿放在 `adr-drafts/`），再删掉整个 spec 目录；写 ADR、删 spec 时，顺带把设计档案里「决定」的来源链接 `[[<spec-slug>]]` 改指新 ADR（编号不复用、原地改写）。迁移布局照 `idea-loop:wiki-conventions` 的「从平铺布局迁移」 |
 | `文档` 的「报警」 | 照下面 `缺陷` 一行的做法查重后开成 backlog issue，开到目标仓库（若是 spec 与代码不符，正文写两边各是什么，spec 不动，文档也不动；若是 `dyna spec skill-lint` 检出的 `AGENTS.md` / `SKILL.md` 超标或相对路径断链，正文贴原始输出，绝不直接改业务仓库代码或 `AGENTS.md`） |
-| `文档` 的「提名消融」 | 只把该路径、体积与手跑 `retro-replay.mjs --ablate <路径>` 提示记入本次 dreaming 汇报的「减法消融候选」清单；不改任何文件，绝不在每周 dreaming 里直接跑付费消融回放 |
+| `文档` 的「提名消融」 | 只把该路径、体积与手跑 `dyna eval ablate <路径>` 提示记入本次 dreaming 汇报的「减法消融候选」清单；不改任何文件，绝不在每周 dreaming 里直接跑付费消融回放 |
 | `候选` / `DESIGN.md 条目` | 照 [candidate-distillation.md](candidate-distillation.md) 与 [design-md-reconcile.md](design-md-reconcile.md) 的「执行段」落笔；lint 过了才算执行成 |
 | `缺陷` | 照 `idea-loop:issues` 的「开一个 issue」开成 backlog issue，开到**目标仓库**，标题和正文用表里起草的，查重时连状态 id 一起搜；「已有 #N」的不开。产品坏了的行只开 issue，档案不动，它的 `evidence/` 图随 tmp 目录一起丢 |
 | `retro 候选` | 照 [retro-candidates.md](retro-candidates.md) 的「执行段」：建议开 issue 的，开到落点所在的仓库，并把候选文件的状态改成 `已开 issue（<链接>）`；建议驳回的改成 `驳回（<理由>）`；留在池里的不动。dreaming 不改 skill |

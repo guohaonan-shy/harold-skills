@@ -21,7 +21,7 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/trace"
 )
 
-// Route runner defaults and limits, matching idea-loop/evals/route/route.mjs.
+// Route runner defaults and limits.
 const (
 	RouteMaxTurns      = 6
 	RouteTimeoutSec    = 180

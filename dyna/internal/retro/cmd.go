@@ -1,3 +1,5 @@
+// Package retro is the `retro` module: what the retro skill and the dreaming pass use around the candidate pool
+// and the session transcripts.
 package retro
 
 import (
@@ -16,12 +18,8 @@ import (
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
-	"github.com/guohaonan-shy/harold-skills/dyna/internal/pluginroot"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 )
-
-// EnvPluginRoot is the plugin's directory, set by the plugin's own `bin/dyna`; `install` copies the runner from it.
-const EnvPluginRoot = "IDEA_LOOP_PLUGIN_ROOT"
 
 // Deps is what the commands reach outside the process through.
 type Deps struct {
@@ -71,9 +69,7 @@ func writeJSON(w io.Writer, v any) error {
 
 // Command is the `retro` module.
 func Command(d Deps) *cobra.Command {
-	root := registry.Group("retro", "retro：候选池的计数与重新出现、会话记录的摘要与定位、回放 runner 的固定路径安装")
-
-	root.AddCommand(d.installCommand())
+	root := registry.Group("retro", "retro：候选池的计数与重新出现、会话记录的摘要与定位")
 
 	pool := registry.Group("pool", "候选池（docs/records/retro-candidates/）")
 	pool.AddCommand(
@@ -180,38 +176,4 @@ func Command(d Deps) *cobra.Command {
 
 	root.AddCommand(digest, locate)
 	return root
-}
-
-func (d Deps) installCommand() *cobra.Command {
-	use := "usage: dyna retro install [--dest <dir>]"
-	c := leaf("install", "把回放 runner 装到固定路径（默认 ~/.idea-loop/bin），打印要加进权限设置的允许规则；不改任何权限设置", func(cmd *cobra.Command, args []string) error {
-		dest, _ := cmd.Flags().GetString("dest")
-		home := d.homeDir()
-		if dest == "" {
-			dest = filepath.Join(home, ".idea-loop", "bin")
-		} else if abs, err := filepath.Abs(dest); err == nil {
-			dest = abs
-		}
-		root := pluginroot.Resolve(d.env)
-		if root == "" {
-			return fmt.Errorf("retro install 要从插件目录取 runner，环境变量 %s 没设：经插件自带的 dyna 调用，或把它设成插件目录", EnvPluginRoot)
-		}
-		entry, err := Install(dest, root)
-		if err != nil {
-			return err
-		}
-		fmt.Fprintf(d.out(), "runner 已装到 %s\n", entry)
-		fmt.Fprintf(d.out(), "允许规则（请你自己加进运行环境的 permissions.allow，位置见「dyna runtime show 装与设置」，这条命令不改权限设置）：\n  %s\n", AllowRule(dest, home))
-		return nil
-	})
-	// a bad argument is a usage error with exit 2, as the old script ended
-	c.Args = func(cmd *cobra.Command, args []string) error {
-		if len(args) > 0 {
-			return &nexterr.Exit{Code: 2, Msg: use}
-		}
-		return nil
-	}
-	c.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error { return &nexterr.Exit{Code: 2, Msg: use} })
-	c.Flags().String("dest", "", "装到哪个目录（默认 ~/.idea-loop/bin）")
-	return c
 }

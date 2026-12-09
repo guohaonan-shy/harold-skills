@@ -1202,9 +1202,6 @@ func TestRealPluginSkillSectionRemovalMatchesNodeByteForByte(t *testing.T) {
 		},
 	}
 
-	nodeRunner := filepath.Join(pluginDir, "evals", "retro", "retro-replay.mjs")
-	hasNodeRunner := fileExists(nodeRunner)
-
 	for _, tc := range cases {
 		t.Run(tc.wantNorm+"#"+tc.section, func(t *testing.T) {
 			norm, err := NormalizeAblationTarget(tc.rawTarget, PluginRelDirOf(pluginDir))
@@ -1233,28 +1230,6 @@ func TestRealPluginSkillSectionRemovalMatchesNodeByteForByte(t *testing.T) {
 			}
 			if len(goBytes) >= len(origBytes) || goRes.RemovedBytes != int64(len(origBytes)-len(goBytes)) {
 				t.Fatalf("expected section removed: orig=%d go=%d removedBytes=%d", len(origBytes), len(goBytes), goRes.RemovedBytes)
-			}
-
-			if !hasNodeRunner {
-				t.Skip("Node retro-replay.mjs no longer present (removed in later ticket)")
-			}
-			nodeDest := filepath.Join(t.TempDir(), "node-ablated")
-			script := fmt.Sprintf(`
-import { prepareAblatedPlugin } from %q;
-const res = prepareAblatedPlugin({ baselinePlugin: %q, target: %q, section: %q, dest: %q });
-process.stdout.write(JSON.stringify(res));
-`, nodeRunner, pluginDir, tc.rawTarget, tc.section, nodeDest)
-			cmd := exec.Command("node", "--input-type=module", "-e", script)
-			out, err := cmd.CombinedOutput()
-			if err != nil {
-				t.Fatalf("Node prepareAblatedPlugin failed: %v\n%s", err, string(out))
-			}
-			nodeBytes, err := os.ReadFile(filepath.Join(nodeDest, filepath.FromSlash(tc.wantNorm)))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !bytes.Equal(goBytes, nodeBytes) {
-				t.Fatalf("Go and Node ablated files differ!\nGo (%d bytes) vs Node (%d bytes)", len(goBytes), len(nodeBytes))
 			}
 		})
 	}

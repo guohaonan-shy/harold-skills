@@ -21,7 +21,7 @@ func TestRegistryHasEveryDreamingAndRetroCommandMarkedForSessions(t *testing.T) 
 	}
 	want := []string{
 		"dreaming table submit",
-		"retro install", "retro pool count", "retro pool reopened", "retro digest", "retro locate",
+		"retro pool count", "retro pool reopened", "retro digest", "retro locate",
 	}
 	have := map[string]registry.Command{}
 	var module []string
@@ -59,7 +59,6 @@ func TestRegistryHasEveryDreamingAndRetroCommandMarkedForSessions(t *testing.T) 
 	}
 	for name, want := range map[string]string{
 		"dreaming table submit": "json",
-		"retro install":         "dest",
 		"retro digest":          "ai-max",
 		"retro locate":          "dir,marker,session",
 	} {

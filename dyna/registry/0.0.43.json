@@ -3025,23 +3025,6 @@
       ]
     },
     {
-      "command": "retro install",
-      "module": "retro",
-      "use": "install",
-      "summary": "把回放 runner 装到固定路径（默认 ~/.idea-loop/bin），打印要加进权限设置的允许规则；不改任何权限设置",
-      "caller": "session",
-      "next": "",
-      "args": [
-        {
-          "name": "dest",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "装到哪个目录（默认 ~/.idea-loop/bin）"
-        }
-      ]
-    },
-    {
       "command": "retro locate",
       "module": "retro",
       "use": "locate",

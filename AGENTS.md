@@ -25,9 +25,9 @@
 
 ## 插件布局与运行时产物
 
-- `references/` 按复用范围放 plugin 级、skill 级或两级共存；跨 skill 约定放 plugin 级 `references/conventions.md` 并在 `SKILL.md` 开头引用；长篇领域知识、模板与案例外置到 `references/`。
+- `references/` 按复用范围放 plugin 级、skill 级或两级共存；跨 skill 约定放 plugin 级 `references/conventions.md` 并在 `SKILL.md` 开头引用；长篇内容外置到 `references/`。
 - **plugin 目录只读**（升级会换路径），运行时产物分两类：
-  - **任务产物（per-project）**：用户 cwd 固定语义文件名（如 `./design-brief.md`、`./cover-<name>.png`），不用 `outputs/<timestamp>/`；中间产物放 `/tmp/`。
+  - **任务产物（per-project）**：cwd 固定语义文件名（如 `./design-brief.md`、`./cover-<name>.png`），不用 `outputs/<timestamp>/`；中间产物放 `/tmp/`。
   - **跨会话用户数据**：放 `~/.<plugin-name>/`（如 `~/.idea-loop/github-apps.json`）。
 
 ## SKILL.md 编写约定（跨所有 plugin）
@@ -53,14 +53,14 @@ description 常驻每轮上下文，只写触发路由所需信息（细则见 [
 
 ### 5. Eval 策略
 
-**改 skill 的每处改动都要写明怎么验**：spec 杠杆诊断每处末尾一行「验证：」（检查 / 回放 / 目标用例 / 不改行为 / 判不了，定义见 [agent-docs.md](idea-loop/skills/engineering/to-spec/references/agent-docs.md)）。回放和目标用例是 skill 改动的验收手段（runner 在 `idea-loop/evals/retro/`）：在改前、改后各跑一遍，改前「否」改后「是」才算生效；能机械判定的规则直接写检查，不走这里。不做主观输出的定量 baseline 对比；目标项目的 AI 流水线评测归 `ai-eval`。
+**改 skill 的每处改动都要写明怎么验**：spec 杠杆诊断每处末尾一行「验证：」（检查 / 回放 / 目标用例 / 不改行为 / 判不了，见 [agent-docs.md](idea-loop/skills/engineering/to-spec/references/agent-docs.md)）。回放和目标用例是 skill 改动的验收手段（`dyna eval replay`，用例在 `idea-loop/evals/retro/cases/`）：改前「否」改后「是」才生效；能机械判定的写检查。不做主观定量 baseline；目标项目 AI 流水线评测归 `ai-eval`。
 
-**路由用例**：一句人的原话，加必须加载、不该加载的 skill（可加必须读到的 reference），只跑改后插件的前几轮，由代码判，没有判官。回放问产出好不好，路由用例只问对的 skill 有没有被加载。用例在 `idea-loop/evals/route/cases/<用例>/case.json`；新加模型可调的 skill，同一个改动带一个路由用例。**路由回归**：`node idea-loop/evals/route/route.mjs --changed origin/<基准分支>`，退出 1 就挡；改了 description 或增删 skill 跑整套，只改正文或 `references/` 的只跑期望含它的用例，没碰 skill 的零花费退出 0。格式、判定、上限、退出码：`route.mjs` 的文件头。
+**路由用例**：一句原话加必载/禁载 skill（可选 reference），只跑改后插件前几轮、代码判，放 `idea-loop/evals/route/cases/<用例>/case.json`；新加模型可调 skill 须同改动带用例。**路由回归**：`dyna eval route --changed origin/<基准分支>`，退出 1 即挡（改 description 或增删 skill 跑整套，只改正文或 `references/` 跑期望含它的，没碰 skill 零花费退出 0；细则见 `dyna eval route --help`）。
 
-**有意例外：`idea-loop` 的「标注样本」**（放 `idea-loop/evals/<skill>/cases/`，**不打分**）：面向人的交付物（spec、PR 描述、汇报、决策题）难用静态断言衡量，改对应 skill 时复用 `retro-replay.mjs --cases-root idea-loop/evals/<skill>` 在真实历史现场对比改前改后，人工推翻记在 `annotations.md` 再 `--settle`。现有三组：`evidence`、`to-spec`（#451）、`pr`（#452，跨仓样本需 `--repo` 指到目标仓库），各组具体样本清单以目录及对应测试为准。
+**有意例外：`idea-loop` 的「标注样本」**（`idea-loop/evals/<skill>/cases/`，**不打分**）：面向人的交付物改对应 skill 时跑 `dyna eval replay --cases-root idea-loop/evals/<skill>` 对比改前改后，人工推翻记 `annotations.md` 再 `--settle`。三组：`evidence`、`to-spec`（#451）、`pr`（#452，跨仓需 `--repo`），清单见目录及测试。
 
 ## 构建新 skill 的工作流
 
 1. 先写设计稿（用途、触发、必收信息、流程、输出、领域要点）。
-2. 一次只写一个 `SKILL.md` 草稿，经人确认后再写下一个；有依赖按上游 → 下游推进。
-3. 全部 skill 定稿后再写 plugin `README.md`。
+2. 一次写一个 `SKILL.md` 草稿，经人确认再写下一个；有依赖按上游 → 下游推进。
+3. 全部定稿后再写 plugin `README.md`。
