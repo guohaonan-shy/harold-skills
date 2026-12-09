@@ -12,7 +12,9 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -182,7 +184,78 @@ test('mechanization requires worker to use an isolated dyna worktree and dreamin
   assert.match(mech, /CODING_STANDARDS\.md/);
   assert.match(mech, /~\/\.claude\/projects/);
   assert.match(mech, /~\/\.gemini\/antigravity-cli\/brain/);
+  assert.match(mech, /\.timestamp/);
+  assert.match(mech, /\.created_at/);
   assert.match(mech, /"tool_name":"Bash"/);
-  assert.match(mech, /total=%d blocked=%d/);
+  assert.match(mech, /total=%d blocked=%d earliest=%s/);
   assert.match(mech, /无关命令拦下数为 0/);
+});
+
+test('command-hook 7-day replay pipeline filters out commands older than 7 days inside recently-modified sessions', () => {
+  const mech = section(memory, '机械化');
+  const block = mech.match(/([ \t]*)```sh\n([\s\S]*?)\n\1```/);
+  assert.ok(block, 'no ```sh replay pipeline block in 机械化 section');
+  const indent = block[1];
+  const rawScript = block[2]
+    .split('\n')
+    .map((line) => (line.startsWith(indent) ? line.slice(indent.length) : line))
+    .join('\n');
+
+  const fakeHome = mkdtempSync(join(tmpdir(), 'dreaming-replay-'));
+  try {
+    const now = Date.now();
+    const iso = (msOffset) => new Date(now + msOffset).toISOString();
+    const day = 24 * 60 * 60 * 1000;
+    const hour = 60 * 60 * 1000;
+
+    const ccDir = join(fakeHome, '.claude', 'projects', 'long-session');
+    mkdirSync(ccDir, { recursive: true });
+    const ccAssistant = (ts, command) => JSON.stringify({
+      type: 'assistant',
+      timestamp: ts,
+      message: { content: [{ type: 'tool_use', name: 'Bash', input: { command } }] },
+    });
+    const recent3d = iso(-3 * day);
+    const recent2dNanos = iso(-2 * day).replace(/\.\d+Z$/, '.123456789Z');
+    writeFileSync(join(ccDir, 'session.jsonl'), [
+      ccAssistant(iso(-10 * day), 'echo claude-old'),
+      ccAssistant(iso(-10 * day), 'echo claude-dup'),
+      ccAssistant(iso(-1 * day), 'echo claude-recent'),
+      ccAssistant(recent2dNanos, 'echo claude-nanos'),
+      ccAssistant(iso(-1 * hour), 'echo claude-dup'),
+    ].join('\n') + '\n');
+
+    const agDir = join(fakeHome, '.gemini', 'antigravity-cli', 'brain', 'long-ag', '.system_generated', 'logs');
+    mkdirSync(agDir, { recursive: true });
+    const agTurn = (ts, command) => JSON.stringify({
+      created_at: ts.replace(/\.\d+Z$/, 'Z'),
+      tool_calls: [{ name: 'run_command', args: { CommandLine: JSON.stringify(command) } }],
+    });
+    writeFileSync(join(agDir, 'transcript.jsonl'), [
+      agTurn(iso(-10 * day), 'echo ag-old'),
+      agTurn(recent3d, 'echo ag-recent'),
+      agTurn(iso(-2 * hour), 'echo ag-bad-recent'),
+    ].join('\n') + '\n');
+
+    const hookCmd = `python3 -c 'import json,sys; cmd=json.load(sys.stdin)["tool_input"]["command"]; sys.exit(2) if ("old" in cmd or "bad" in cmd) else sys.exit(0)'`;
+    const script = rawScript.replace("HOOK='<钩子命令>'", `HOOK=${JSON.stringify(hookCmd)}`);
+    const out = execFileSync('sh', ['-c', script], {
+      env: { ...process.env, HOME: fakeHome },
+      encoding: 'utf8',
+    });
+
+    assert.doesNotMatch(out, /claude-old/);
+    assert.doesNotMatch(out, /ag-old/);
+    assert.match(out, /BLOCKED\(rc=2\): "echo ag-bad-recent"/);
+    const summary = out.match(/total=(\d+) blocked=(\d+) earliest=(\S+)/);
+    assert.ok(summary, `expected summary line with earliest, got:\n${out}`);
+    assert.equal(Number(summary[1]), 5);
+    assert.equal(Number(summary[2]), 1);
+    const earliestMs = Date.parse(summary[3]);
+    assert.ok(!Number.isNaN(earliestMs), `invalid earliest timestamp: ${summary[3]}`);
+    assert.ok(earliestMs >= now - 7 * day, `earliest ${summary[3]} must be within 7 days`);
+    assert.equal(summary[3], recent3d.replace(/\.\d+Z$/, 'Z'));
+  } finally {
+    rmSync(fakeHome, { recursive: true, force: true });
+  }
 });

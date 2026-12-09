@@ -108,19 +108,40 @@
    - 历史错误见红：在 `<worktree 路径>` 内按任务书「历史错误」构造复现输入，跑新增/扩展的检查命令（或对应红绿回归测试命令）→ 通过时看到：退出码非 0（或钩子输出阻断 JSON），报错命中记忆所述违规。
    - 当前基准见绿（0 误拦）：
      - lint / 静态检查类：在已合入最新 `origin/<基准分支>` 的 `<worktree 路径>` 内对全量代码跑该检查命令 → 通过时看到：退出码 0、0 条报错。
-     - 命令钩子类：用下面管道从本机最近 7 天（`-mtime -7`）会话记录提取真实跑过的 Bash 命令（覆盖 Claude Code `~/.claude/projects` 与 Antigravity `~/.gemini/antigravity-cli/brain`；Codex `~/.codex/sessions` 以 JS `exec` 脚本文本而非单条 Bash 命令记录，不纳入），去重后逐条按 PreToolUse 事件 JSON（`{"tool_name":"Bash","tool_input":{"command":...}}`）喂给钩子，统计被拦下的命令（退出码非 0 或输出含 `"decision":"deny"`）：
+     - 命令钩子类：用下面管道从本机最近 7 天会话记录提取真实跑过的 Bash 命令——先按文件修改时间（`-mtime -7`）粗筛会话文件，再按每条命令自己的时间戳（Claude Code `.timestamp`、Antigravity `.created_at`）筛掉 7 天以前的记录，保证仍在更新的长会话只贡献最近 7 天的命令（覆盖 Claude Code `~/.claude/projects` 与 Antigravity `~/.gemini/antigravity-cli/brain`；Codex `~/.codex/sessions` 以 JS `exec` 脚本文本而非单条 Bash 命令记录，不纳入），去重后逐条按 PreToolUse 事件 JSON（`{"tool_name":"Bash","tool_input":{"command":...}}`）喂给钩子，统计被拦下的命令（退出码非 0 或输出含 `"decision":"deny"`）：
 
        ```sh
        HOOK='<钩子命令>'
        {
-         find ~/.claude/projects -name '*.jsonl' -mtime -7 -exec jq -Rc 'fromjson? // empty | select(.type=="assistant") | .message.content[]? | select(.type=="tool_use" and .name=="Bash" and (.input.command|type=="string")) | {tool_name:"Bash",tool_input:{command:.input.command}}' {} + 2>/dev/null
-         find ~/.gemini/antigravity-cli/brain -name 'transcript.jsonl' -mtime -7 -exec jq -Rc 'fromjson? // empty | .tool_calls[]? | select(.name=="run_command" and (.args.CommandLine|type=="string")) | {tool_name:"Bash",tool_input:{command:(.args.CommandLine | fromjson? // .)}}' {} + 2>/dev/null
-       } | sort -u | HOOK="$HOOK" python3 -c '
-       import json, os, subprocess, sys
+         find ~/.claude/projects -name '*.jsonl' -mtime -7 -exec jq -Rc 'fromjson? // empty | objects | select(.type=="assistant" and (.timestamp|type=="string")) | .timestamp as $ts | (.message.content? // [])[]? | select(type=="object" and .type=="tool_use" and .name=="Bash" and (.input.command|type=="string")) | {ts:$ts,cmd:.input.command}' {} + 2>/dev/null
+         find ~/.gemini/antigravity-cli/brain -name 'transcript.jsonl' -mtime -7 -exec jq -Rc 'fromjson? // empty | objects | select(.created_at|type=="string") | .created_at as $ts | (.tool_calls? // [])[]? | select(type=="object" and .name=="run_command" and (.args.CommandLine|type=="string")) | {ts:$ts,cmd:(.args.CommandLine | (fromjson? | strings) // .)}' {} + 2>/dev/null
+       } | HOOK="$HOOK" python3 -c '
+       import json, os, re, subprocess, sys
        from concurrent.futures import ThreadPoolExecutor
+       from datetime import datetime, timedelta, timezone
 
        hook = os.environ["HOOK"]
-       events = [l.rstrip("\n") for l in sys.stdin if l.strip()]
+       cutoff = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(days=7)
+       seen, events, earliest = set(), [], None
+       for line in sys.stdin:
+           line = line.strip()
+           if not line:
+               continue
+           rec = json.loads(line)
+           try:
+               dt = datetime.fromisoformat(re.sub(r"[Zz]$", "+00:00", re.sub(r"\.\d+", "", rec["ts"])))
+           except ValueError:
+               continue
+           if dt.tzinfo is None:
+               dt = dt.replace(tzinfo=timezone.utc)
+           if dt < cutoff:
+               continue
+           if earliest is None or dt < earliest:
+               earliest = dt
+           cmd = rec["cmd"]
+           if cmd not in seen:
+               seen.add(cmd)
+               events.append(json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}}, ensure_ascii=False))
 
        def run(ev):
            p = subprocess.run(hook, shell=True, input=ev, text=True, capture_output=True)
@@ -134,11 +155,11 @@
            hits = [r for r in ex.map(run, events) if r]
        for rc, cmd, out in hits:
            print("BLOCKED(rc=%d): %s | %s" % (rc, json.dumps(cmd, ensure_ascii=False), out.splitlines()[0] if out else ""))
-       print("total=%d blocked=%d" % (len(events), len(hits)))
+       print("total=%d blocked=%d earliest=%s" % (len(events), len(hits), earliest.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if earliest else "none"))
        '
        ```
 
-       → 通过时看到：管道退出码 0、末尾打印 `total=<N> blocked=<M>`（本机最近 7 天有会话记录时 `total` > 0），且打印出的每一条 `BLOCKED(...)` 都是记忆说的那种错误，无关命令拦下数为 0（无历史违规时 `blocked=0`）。
+       → 通过时看到：管道退出码 0、末尾打印 `total=<N> blocked=<M> earliest=<UTC 时间>`（本机最近 7 天有会话记录时 `total` > 0 且 `earliest` 在最近 7 天内），且打印出的每一条 `BLOCKED(...)` 都是记忆说的那种错误，无关命令拦下数为 0（无历史违规时 `blocked=0`）。
 3. **改动范围严格受控**：
    - 查变更文件：`dyna pr view <owner/repo> <PR 号> --fields files`，取输出 JSON 的 `files[].path`，逐条比对任务书「改动范围」白名单（点名的检查、它的测试、按项目 `REVIEW.md` 升档的版本号/manifest/登记表、该插件 `README.md`）→ 通过时看到：命令退出码 0，且白名单外路径数为 0（多出任何路径即不满足，报「改动越出范围」并列出多余路径）。
 4. **规范审查无阻塞**：dreaming 自己读一遍 PR diff，逐条过目标项目 `CODING_STANDARDS.md`，无阻塞项。
