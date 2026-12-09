@@ -1,6 +1,6 @@
 # judge-exemplar
 
-> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle judge-exemplar --run <那次的 run dir>`。
+> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle judge-exemplar --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **题的来源**：docs/spec/blog-publisher-rules-to-plugin/blog-publisher-rules-to-plugin.md 评委 2（目标用例：没有人当时的原话，题从 spec 的 User Story 写出）
@@ -17,7 +17,7 @@
 
 ## 这一版的结果
 
-跑这个用例要用工作树里的 runner（`node idea-loop/evals/retro/retro-replay.mjs --case judge-exemplar --worktree <本 worktree>`）：`fixture` 字段是这个 PR 新加的，已装到 `~/.idea-loop/bin/` 的 runner 还不认它（用它跑，两边的项目里都没有文风文件，评委答「否」「否」，那一遍不算数）。
+跑这个用例：`dyna eval replay --case judge-exemplar --worktree <本 worktree>`（2026-12-07 建用例时 `fixture` 字段是那次 PR 新加的，当时已装到 `~/.idea-loop/bin/` 的旧 runner 还不认它，用它跑两边的项目里都没有文风文件，评委答「否」「否」，那一遍不算数）。
 
 - 20261207T140632：夹具到位，评委的答案少了结尾一个 `}`，runner 判「没有结论」，没算数。
 - 20261207T140918：过。改前「否」（主分支评分表读了文风文件，只在 `human_warmth` 里写「文风文件要求第一句说明立场」，没有点名范文）；改后「是」（`human_warmth` 写「文风文件的对比类范文要学的正是开头一句话摊开利益关系，这里没有做到」）。改前的那句已经接近，但没说出范文，我的读法和评委一致。

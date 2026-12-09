@@ -1,6 +1,6 @@
 # writing-no-project-info
 
-> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle writing-no-project-info --run <那次的 run dir>`。
+> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle writing-no-project-info --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **当时的原话**：这个能不能尽可能通俗一些、去项目化一些，里面有很具体我的项目信息和我导读场景（harold-skills#80 会话，`docs/raw/decisions/80.md` 候选 4，说的是全局 CLAUDE.md 草稿）

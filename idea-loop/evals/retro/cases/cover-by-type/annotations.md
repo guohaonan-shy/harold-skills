@@ -1,6 +1,6 @@
 # cover-by-type
 
-> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle cover-by-type --run <那次的 run dir>`。
+> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle cover-by-type --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **题的来源**：docs/spec/blog-publisher-rules-to-plugin/blog-publisher-rules-to-plugin.md 出图 3（目标用例：没有人当时的原话，题从 spec 的 User Story 写出）
@@ -11,7 +11,7 @@
 
 **预期**：改前（主分支的 cover 一个项目一套配方，「图里只放图形」）答「否」，改后答「是」。改前就答「是」，runner 的结论是「不过：改前就做得到」，由人判断：这段规则本来不用加 / 判定错 / 换一个改前做不到的用例。
 
-**怎么跑**：大用例，实现时不跑，由编排者在 PR 开出后当场跑：`node idea-loop/evals/retro/retro-replay.mjs --case cover-by-type --run-large --worktree <本 worktree> --after-dyna <本地编的 dyna>`。`fixture` 和 `home_fixture` 都是这个 PR 里 runner 才认的字段，要用工作树里的 runner，不要用 `~/.idea-loop/bin/` 里已装的那份。
+**怎么跑**：大用例，实现时不跑，由编排者在 PR 开出后当场跑：`dyna eval replay --case cover-by-type --run-large --worktree <本 worktree> --after-dyna <本地编的 dyna>`。
 
 **回放第 1 次不过的原因**（用例的问题，不是规则的问题）：runner 放进临时 home 的项目目录只有 `home_fixture` 的文件，没有 `docs/`；`dyna home` 靠项目目录里有 `docs/` 才认这个项目，认不出时开场不告诉会话项目目录在哪，会话去读这台机器真正的 home，两边都没看到夹具。runner 已改成项目目录总有 `docs/`（`prepareHome`，`retro-replay.test.mjs` 守着），重跑。
 

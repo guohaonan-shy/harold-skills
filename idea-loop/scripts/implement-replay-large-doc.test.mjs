@@ -1,8 +1,7 @@
 /**
  * Doc test — large replay cases are run on the spot by the orchestrator of `idea-loop:implement`, once the PR is open.
  *
- * Spec replay-run-large-now, ticket 02 (there is no night queue and no scheduled task any more). The runner's behaviour
- * is covered end to end in retro-run-large.test.mjs and retro-install.test.mjs; this test reads the documents and catches
+ * The runner's behaviour is covered end to end in `dyna/internal/eval/`; this test reads the documents and catches
  * a sentence being dropped: implement's 「没活了就停下」 names the large cases waiting to run, tells the human three things,
  * does not wait for a nod, runs `--run-large` in the background and handles the result with `replay-result.md`;
  * issue-session no longer has the night's result paragraph; setup removes the old scheduled task and the queue directory;

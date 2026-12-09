@@ -1,6 +1,6 @@
 # comparison-credits-rival
 
-> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle comparison-credits-rival --run <那次的 run dir>`。
+> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle comparison-credits-rival --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **题的来源**：docs/spec/blog-publisher-rules-to-plugin/blog-publisher-rules-to-plugin.md 写稿 3（目标用例：没有人当时的原话，题从 spec 的 User Story 写出）

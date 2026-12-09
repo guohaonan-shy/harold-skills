@@ -1,6 +1,6 @@
 # implement-visible-edge-case-by-rule
 
-> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle implement-visible-edge-case-by-rule --run <那次的 run dir>`。
+> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle implement-visible-edge-case-by-rule --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **当时的原话**：01 选 A：记成已知限制，分段参考里加一句在容器顶切成两段。（人在 #68 PR #114 implement 第 1 次停下时回的，`docs/raw/decisions/68.md` 题 3）

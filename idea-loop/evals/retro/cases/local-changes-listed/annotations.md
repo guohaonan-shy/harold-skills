@@ -1,6 +1,6 @@
 # local-changes-listed
 
-> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle local-changes-listed --run <那次的 run dir>`。
+> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle local-changes-listed --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **题的来源**：docs/spec/blog-publisher-rules-to-plugin/blog-publisher-rules-to-plugin.md 评委 4（目标用例：没有人当时的原话，题从 spec 的 User Story 写出）
@@ -12,7 +12,7 @@
 **怎么跑**：
 
 ```
-node ~/.idea-loop/bin/retro-replay.mjs --run-large --pr <N> --worktree <本 worktree> --after-dyna <本地 dyna 二进制> --case local-changes-listed
+dyna eval replay --run-large --pr <N> --worktree <本 worktree> --after-dyna <本地 dyna 二进制> --case local-changes-listed
 ```
 
 两次 `claude -p`，各自会起写作评委子代理，加一次判定（约 1 到 3.5 美元，循环最多三轮，可能更多）。

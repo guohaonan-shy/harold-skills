@@ -1,12 +1,11 @@
 /**
- * Guard — skill eval runners moved into `dyna eval` (`replay`, `route`, `ablate`).
+ * Guard — skill evals run through `dyna eval` (`replay`, `route`, `ablate`).
  *
- * The plugin's `skills/`, `agents/`, `README.md`, and the repository `AGENTS.md` must no longer reference the
- * removed Node runners (`retro-replay.mjs`, `route.mjs`) or `dyna retro install`, and `idea-loop/evals/retro/`
- * and `idea-loop/evals/route/` must hold no `.mjs` runner scripts (cases and README stay).
+ * The plugin's `skills/`, `agents/`, `README.md`, `evals/` annotations, and the repository `AGENTS.md` must not
+ * reference `retro-replay.mjs`, `route.mjs`, or `dyna retro install`, and `idea-loop/evals/retro/` and
+ * `idea-loop/evals/route/` must hold no `.mjs` runner scripts.
  *
- * EVAL_DOCS_PLUGIN_ROOT and ROOT_AGENTS_MD override the scanned paths so the check can be verified red on the
- * pre-change tree.
+ * EVAL_DOCS_PLUGIN_ROOT and ROOT_AGENTS_MD override the scanned paths.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -50,12 +49,27 @@ function scanFiles(files, baseDir) {
   return hits;
 }
 
-test('plugin skills/, agents/, README.md and repo AGENTS.md no longer mention retro-replay.mjs, route.mjs or dyna retro install', () => {
+function walkAnnotations(evalsDir) {
+  if (!existsSync(evalsDir)) return [];
+  const out = [];
+  for (const group of readdirSync(evalsDir)) {
+    const casesDir = join(evalsDir, group, 'cases');
+    if (!existsSync(casesDir) || !statSync(casesDir).isDirectory()) continue;
+    for (const name of readdirSync(casesDir)) {
+      const notes = join(casesDir, name, 'annotations.md');
+      if (existsSync(notes)) out.push(notes);
+    }
+  }
+  return out;
+}
+
+test('plugin skills/, agents/, README.md, evals annotations and repo AGENTS.md no longer mention retro-replay.mjs, route.mjs or dyna retro install', () => {
   const files = [
     ...walkMarkdown(join(pluginRoot, 'skills')),
     ...walkMarkdown(join(pluginRoot, 'agents')),
     join(pluginRoot, 'README.md'),
     join(pluginRoot, 'evals', 'retro', 'README.md'),
+    ...walkAnnotations(join(pluginRoot, 'evals')),
     agentsMd,
   ];
   const hits = scanFiles(files, repoRoot);

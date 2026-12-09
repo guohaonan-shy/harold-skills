@@ -1,9 +1,9 @@
 /**
  * Doc test — what the replay documents say about who judges and what a case's prompt may hold.
  *
- * Spec replay-run-large-now, ticket 04. The runner's behaviour (Codex as judge, the A/B order, the fall back to Claude, the
- * plugin path) is tested end to end in retro-replay.test.mjs; this reads the documents around it and catches a sentence being
- * dropped. It cannot tell whether an implementer then writes the case the way the text says.
+ * The runner's behaviour (Codex as judge, the A/B order, the fall back to Claude, the plugin path) is tested end to end
+ * in `dyna/internal/eval/`; this reads the documents around it and catches a sentence being dropped. It cannot tell whether
+ * an implementer then writes the case the way the text says.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

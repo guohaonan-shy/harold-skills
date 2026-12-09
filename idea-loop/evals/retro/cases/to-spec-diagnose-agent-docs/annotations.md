@@ -1,6 +1,6 @@
 # to-spec-diagnose-agent-docs
 
-> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle to-spec-diagnose-agent-docs --run <那次的 run dir>`。
+> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle to-spec-diagnose-agent-docs --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **当时的原话**：你用writing-for-agent 这个skill扫design-archive这个skill，你觉得问题在哪？（紧接着还问了「这个skill目前是给谁引用的」）

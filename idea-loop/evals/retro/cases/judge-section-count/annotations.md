@@ -1,6 +1,6 @@
 # judge-section-count
 
-> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle judge-section-count --run <那次的 run dir>`。
+> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle judge-section-count --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **当时的原话**：站点仓库写作规则的失败案例 F7 一行：「Judges asked to count got it wrong; the same seat on an unchanged file swung its scores.」，实例「Judge runs on `magoosh-vs-toeflair` (101/297, 85/284, 90/293 vs a measured 85/286; thesis 4 → 2 on the same file)」。这是项目自己记下的失败案例，不是人在某次会话里的原话；它记的是评委数错字数这件事，题从它写出：评委报的每节词数和实测差不超过 5%。
@@ -12,7 +12,7 @@
 **怎么跑**：用例的提交在站点仓库，要加 `--repo`；改后一侧的 dyna 要有 `seo writing map`（本地编出来的）：
 
 ```
-node ~/.idea-loop/bin/retro-replay.mjs --run-large --pr <N> --worktree <本 worktree> --repo <站点仓库> --after-dyna <本地 dyna 二进制> --case judge-section-count
+dyna eval replay --run-large --pr <N> --worktree <本 worktree> --repo <站点仓库> --after-dyna <本地 dyna 二进制> --case judge-section-count
 ```
 
 两次 `claude -p`，改稿循环的评分会起写作评委子代理，加一次判定（约 1 到 3.5 美元）。
