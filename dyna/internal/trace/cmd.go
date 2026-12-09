@@ -187,7 +187,6 @@ func summary(s Session) string {
 	return b.String()
 }
 
-// outputFrom says in words where the output tokens of a session come from.
 func outputFrom(from string) string {
 	switch from {
 	case OutputFromResult:

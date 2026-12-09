@@ -7,7 +7,6 @@ import (
 	"testing"
 )
 
-// The result event's per-model summary, and the three calls the plugin flags are about.
 const (
 	streamSummary = `{"type":"result","subtype":"success","session_id":"s9","is_error":false,"duration_ms":4200,"num_turns":1,"total_cost_usd":0.0123,"result":"hi","modelUsage":{"claude-opus-5-5":{"outputTokens":2900},"claude-haiku-5-5":{"outputTokens":100}}}`
 	streamCalls   = `{"type":"assistant","session_id":"s9","parent_tool_use_id":null,"message":{"id":"m2","role":"assistant","model":"claude-opus-5-5","usage":{"input_tokens":1,"output_tokens":1},"content":[` +
@@ -58,7 +57,6 @@ func TestReadPluginFlagsFillPluginFilesAndAgentsAndWithoutThemBothAreEmpty(t *te
 	if f, a := without["plugin_files"].(map[string]any), without["agents"].(map[string]any); len(f) != 0 || len(a) != 0 {
 		t.Fatal(f, a)
 	}
-	// Each flag alone works, and the other fields are the same either way.
 	rootOnly := readJSON(t, file, "--plugin-root", "/p/idea-loop")
 	if f := rootOnly["plugin_files"].(map[string]any); len(f) != 1 || f["skills/x/references/a.md"] != float64(1) {
 		t.Fatal(f)

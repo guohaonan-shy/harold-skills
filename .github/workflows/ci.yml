@@ -55,7 +55,6 @@ jobs:
       - name: build dyna
         run: go -C dyna build -o ../.tmp/dyna ./cmd/dyna
       - name: node tests
-        # 版本测试拿 PR 的基准分支比；push 到 main 时没有 base_ref，回到 origin/main
         env:
           DYNA_VERSION_BASE: origin/${{ github.base_ref || 'main' }}
           PLUGIN_VERSION_BASE: origin/${{ github.base_ref || 'main' }}

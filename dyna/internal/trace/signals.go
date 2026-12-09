@@ -67,7 +67,6 @@ func dynaKeyOf(command string) string {
 	return key
 }
 
-// loadSkill records one load of a skill: counted, and put after the loads before it.
 func (a *analysis) loadSkill(name string) {
 	a.skills[name]++
 	a.skillOrder = append(a.skillOrder, name)
@@ -79,7 +78,8 @@ func (a *analysis) note(name string, input map[string]any) (dynaKey string) {
 	for _, rel := range a.scope.filesOf(a.matchers, name, input) {
 		a.pluginFiles[rel]++
 	}
-	// Without a plugin asked about (no root or relative directory given), both are left empty.
+	// agentOf knows nothing of plugins: with no plugin asked about, agents stays empty like plugin_files, as --plugin-root
+	// promises.
 	if agent := agentOf(name, input); agent != "" && !a.scope.empty() {
 		a.agents[agent]++
 	}

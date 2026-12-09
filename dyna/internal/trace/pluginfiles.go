@@ -24,7 +24,6 @@ type PluginScope struct {
 	RelDirs []string
 }
 
-// empty is "no plugin asked about": no Roots, whatever RelDirs say.
 func (p PluginScope) empty() bool { return len(p.Roots) == 0 }
 
 // NewPluginScope tidies the spellings (no trailing slash; a root that exists also by its real path, since a run
@@ -58,15 +57,14 @@ func NewPluginScope(roots, relDirs []string) (PluginScope, error) {
 	return p, nil
 }
 
-// pathChars is what a path in a shell command is made of: anything up to a space, a quote or a shell operator.
+// pathChars stops at glob and expansion characters too, so a pattern or `$VAR` is never read as a file name.
 const pathChars = "[^\\s'\"`;|&<>()*?$\\\\{}\\[\\]!]+"
 
-// before is what may stand before a path in a command for it to be the start of a path: the start of the command, a
-// space, a quote, `=`, `(`, a shell operator, or `./`; not the tail of a longer path. This is the rule the replay
-// runner's `namesRelativePath` uses.
+// before keeps the tail of a longer path (`/other/idea-loop/…`) from counting as a path under the scope. It is the
+// same rule as the replay runner's `namesRelativePath`.
 const before = "(?:^|[\\s'\"`=(;|&<>]|\\./)"
 
-// matchers is one regexp per directory of the scope; its one group is the path under the directory a command names.
+// matchers: the one group of each regexp is the path under the directory a command names.
 func (p PluginScope) matchers() []*regexp.Regexp {
 	if p.empty() {
 		return nil
@@ -94,7 +92,7 @@ func tidyPath(p string) string {
 	return p
 }
 
-// filesOf is the plugin files one tool call names, each once: the path of a Read, the paths a Bash command writes.
+// filesOf gives a file once per call: a command that names one file twice read it once.
 func (p PluginScope) filesOf(matchers []*regexp.Regexp, name string, input map[string]any) []string {
 	if p.empty() {
 		return nil
@@ -130,7 +128,7 @@ func (p PluginScope) filesOf(matchers []*regexp.Regexp, name string, input map[s
 	return out
 }
 
-// agentOf is the agent type a tool call started: Agent, or its older name Task, with a subagent_type; "" for any other.
+// agentOf: Task is the older name of the Agent tool, and older logs still have it.
 func agentOf(name string, input map[string]any) string {
 	if name == "Agent" || name == "Task" {
 		return str(input["subagent_type"])

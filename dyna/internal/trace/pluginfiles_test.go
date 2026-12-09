@@ -17,8 +17,6 @@ const (
 	rootSkil = "skills/engineering/demo/SKILL.md"
 )
 
-// pluginRun is a run that read a reference by its path under the plugin root, a SKILL.md by a path relative to the
-// project in a Bash command, and started an agent of the plugin; a subagent reads one more file and starts another agent.
 func pluginRun() []step {
 	return []step{
 		asStep(amsg("m1", opus, usage(1, 1, 1, 1),
@@ -93,8 +91,7 @@ func TestWithNoPluginAskedAboutBothAreEmptyObjectsAndNothingElseChanges(t *testi
 	}
 }
 
-// A project-relative directory alone does not say which plugin was asked about: without a root, plugin_files and agents
-// are both empty objects; with a root it only adds the project-relative spelling.
+// A project-relative directory alone does not say which plugin was asked about.
 func TestARelDirWithoutARootCountsNothingAndWithARootOnlyAddsItsSpelling(t *testing.T) {
 	steps := pluginRun()
 	relOnly := scopeOf(t, nil, []string{"idea-loop"})
@@ -163,8 +160,7 @@ func TestSpellingsThatCannotBeMatchedAreRefused(t *testing.T) {
 	}
 }
 
-// The skills a subagent loaded are listed apart (subagents.skills): the main session's `skills` holds only its own,
-// and "was the changed skill used" asks both.
+// "Was the changed skill used" asks both `skills` and `subagents.skills`, so neither may hold the other's loads.
 func TestTheSkillsASubagentLoadedAreInSubagentsSkillsAndNotInTheMainOnesInBothFormats(t *testing.T) {
 	steps := []step{
 		asStep(amsg("m1", opus, usage(1, 1, 1, 1), call("t1", "Skill", rec{"skill": "idea-loop:grill"}), call("t2", "Agent", rec{"subagent_type": "idea-loop:helper"})), ""),

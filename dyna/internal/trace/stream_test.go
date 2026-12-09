@@ -224,7 +224,7 @@ func outputOf(s Session) (main int64, sub string, from string) {
 func TestTheOutputTokensOfAStreamAreTheResultEventsSummedOverModelsAndSayWhereTheyCameFrom(t *testing.T) {
 	steps := theRun() // the replies' own outputs, as the stream shows them: 120 in the main session, 4 in the subagent
 
-	// The result event sums two models to 3,000; the replies add up to 40. The summary is the whole run, subagents included.
+	// The summary is the whole run, subagents included, so there is no subagent part left to tell.
 	summed := readStreamText(t, streamOf(steps, rec{"type": "result", "session_id": "s1", "total_cost_usd": 1, "duration_ms": 9000, "modelUsage": rec{
 		opus: rec{"outputTokens": 2500}, sonnet: rec{"outputTokens": 500},
 	}}))
@@ -238,7 +238,6 @@ func TestTheOutputTokensOfAStreamAreTheResultEventsSummedOverModelsAndSayWhereTh
 		t.Fatalf("without a result event: main %d, subagents %s, from %q", main, sub, from)
 	}
 
-	// A result event with no per-model summary (or one that counts no output) is no source either.
 	for name, final := range map[string]rec{
 		"no modelUsage":      {"type": "result", "session_id": "s1", "total_cost_usd": 1, "duration_ms": 9000},
 		"empty modelUsage":   {"type": "result", "session_id": "s1", "modelUsage": rec{}},
@@ -254,14 +253,11 @@ func TestTheOutputTokensOfAStreamAreTheResultEventsSummedOverModelsAndSayWhereTh
 		t.Fatalf("session log: main %d, subagents %s, from %q", main, sub, from)
 	}
 
-	// The input and cache counts stay the replies' own, whichever the output's source.
 	if summed.Tokens.Input != cut.Tokens.Input || summed.Tokens.CacheRead != cut.Tokens.CacheRead || summed.Tokens.CacheWrite != cut.Tokens.CacheWrite {
 		t.Fatalf("input and cache differ: %+v against %+v", summed.Tokens, cut.Tokens)
 	}
 }
 
-// Two models sum to 3,000 in the result event and the replies add up to 40: with the result event the output is
-// 3,000 from the result, without it 40 from the replies.
 func TestThreeThousandInTheSummaryAgainstFortyInTheReplies(t *testing.T) {
 	steps := []step{
 		asStep(amsg("m1", opus, usage(10, 100, 0, 30)), ""),

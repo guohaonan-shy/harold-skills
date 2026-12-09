@@ -502,7 +502,7 @@ func build(main analysis, subs []analysis, subCount int, versionTexts []string, 
 		WallMS:        main.wall,
 		AgentMS:       main.agent,
 		Tokens:        total,
-		// The replies of a session log are the source; an event stream says otherwise (readStream).
+		// readStream overwrites this for an event stream.
 		OutputTokensFrom: OutputFromTranscript,
 		PluginFiles:      main.pluginFiles,
 		Agents:           main.agents,

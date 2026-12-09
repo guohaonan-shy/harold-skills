@@ -567,7 +567,6 @@ func TestClaudeRunDigestsTheStreamAsItGoesAndKeepsTheRawStream(t *testing.T) {
 	}
 }
 
-// --max-turns goes to claude as it was given, after the model; without it claude gets no turn limit.
 func TestClaudeRunPassesMaxTurnsOnToClaudeAndRefusesAnythingBelowOne(t *testing.T) {
 	e := setup(t)
 	cwd := t.TempDir()
