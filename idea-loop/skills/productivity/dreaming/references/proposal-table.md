@@ -172,7 +172,7 @@
 | `候选` / `DESIGN.md 条目` | 照 [candidate-distillation.md](candidate-distillation.md) 与 [design-md-reconcile.md](design-md-reconcile.md) 的「执行段」落笔；lint 过了才算执行成 |
 | `缺陷` | 照 `idea-loop:issues` 的「开一个 issue」开成 backlog issue，开到**目标仓库**，标题和正文用表里起草的，查重时连状态 id 一起搜；「已有 #N」的不开。产品坏了的行只开 issue，档案不动，它的 `evidence/` 图随 tmp 目录一起丢 |
 | `retro 候选` | 照 [retro-candidates.md](retro-candidates.md) 的「执行段」：建议开 issue 的，开到落点所在的仓库，并把候选文件的状态改成 `已开 issue（<链接>）`；建议驳回的改成 `驳回（<理由>）`；留在池里的不动。dreaming 不改 skill |
-| `记忆` | 照 [memory-tidy.md](memory-tidy.md) 的「执行」在 home 里做、直接提交，不走下面第 3、4 步；其中 `机械化` 行照该文件「机械化」一节写任务书、标进行中并起 worker，逐个对账项目做完后收 PR 按四条合并条件处置；`转设计法候选` 写入该项目中间物目录的 `memory-design-candidates.md` 交给同一次 dreaming 的 `design-steward`；`待起名` 汇总进收尾周报「待你起名的术语」（不开 issue、不改 `GLOSSARY.md`） |
+| `记忆` | 照 [memory-tidy.md](memory-tidy.md) 的「执行」与「机械化」两节：在 home 里做、直接提交，不走下面第 3、4 步 |
 | `漏归档` | 照 [missed-archive.md](missed-archive.md) 的「执行段」：补归档是对它跑一次 ui-reviewer 归档模式、草稿过档案校验、归档命令并进 `prod/`；丢弃是删掉 `docs/design/tmp/<spec-slug>/`。都跟其余改动同一次 `commit` |
 | `暂缓设计` | 照 [pending-designs.md](pending-designs.md) 的「执行段」：`留着` 不动；`删除` 把那一个目录挪进 home 的 `.backup/dreaming/<日期>/`，不删。它不进 git，不在提交里，只在汇报里说挪到哪、怎么挪回 |
 | `候选` 的「起草通用原则 issue」 | 照建议开，开到 harold-skills 仓库，命令照 `idea-loop:design-modeling` 的「蒸馏」 |
