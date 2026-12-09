@@ -166,3 +166,20 @@ test('the README names the device-level task, the memory pass and `dyna home mem
   assert.match(readme, /memory-tidy/);
   assert.match(readme, /run only the memory pass/);
 });
+
+test('mechanization requires worker to use an isolated dyna worktree and dreaming to reclaim it, and pins runnable commands + pass criteria for merge conditions 1-3', () => {
+  const mech = section(memory, '机械化');
+  // S2: isolated worktree lifecycle
+  assert.match(mech, /dyna worktree add/);
+  assert.match(mech, /origin\/<基准分支>/);
+  assert.match(mech, /不在人登记的本地 clone 工作树里切分支/);
+  assert.match(mech, /dyna worktree remove/);
+  // S1: runnable commands + pass criteria for merge conditions 1-3
+  assert.match(mech, /dyna git merge origin\/<基准分支>/);
+  assert.match(mech, /dyna pr checks <owner\/repo> <PR 号>/);
+  assert.match(mech, /退出码 0/);
+  assert.match(mech, /退出码非 0/);
+  assert.match(mech, /dyna pr view <owner\/repo> <PR 号> --fields files/);
+  assert.match(mech, /files\[\]\.path/);
+  assert.match(mech, /CODING_STANDARDS\.md/);
+});
