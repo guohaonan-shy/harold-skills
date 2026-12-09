@@ -270,7 +270,6 @@ function setup({ cases = { 'grill-a-plan': {} }, plan = [{ skills: ['idea-loop:g
   chmodSync(bin, 0o755);
   const planFile = join(root, 'plan.json');
   writeFileSync(planFile, JSON.stringify(plan));
-  // a `dyna` that writes down what it was asked, then is the real one
   const dyna = join(root, 'dyna-spy');
   writeFileSync(dyna, `#!/bin/sh\necho "$@" >> "${join(root, 'dyna-args.log')}"\nexec "${dynaBinary()}" "$@"\n`);
   chmodSync(dyna, 0o755);
@@ -282,7 +281,6 @@ function setup({ cases = { 'grill-a-plan': {} }, plan = [{ skills: ['idea-loop:g
   return { root, repo, commit, bin, plan: planFile, log, dyna, homeDir, userHome, tmp: mkdtempSync(join(tmpdir(), 'sbx-')), out: join(root, 'out') };
 }
 
-/** Write the user-level settings of the run (`~/.claude/settings.json` under the run's own HOME). */
 const setUserSettings = (env, settings) => writeFileSync(join(env.userHome, '.claude', 'settings.json'), JSON.stringify(settings));
 
 const sessions = (env) => (existsSync(`${env.log}.json`) ? readFileSync(`${env.log}.json`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
@@ -301,7 +299,6 @@ function run(env, args, { skills = SKILL_LIST, vars = {} } = {}) {
   });
 }
 
-// the one result file the runner wrote (result files are named by the content's fingerprint: 64 hex)
 const stored = (env) => {
   const dir = join(env.repo, '.tmp', 'route');
   const files = readdirSync(dir).filter((f) => /^[0-9a-f]{64}\.json$/.test(f));
@@ -448,13 +445,11 @@ test('e2e: --changed: a reference of one skill runs only the cases that expect i
   const env = setup({ cases: { 'grill-a-plan': {}, 'retro-end': { prompt: '这场会话收尾了，提炼一下规则候选', expect_skills: ['idea-loop:retro'], forbid_skills: undefined } } });
   const sk = (s, rel = 'SKILL.md') => join(env.repo, 'idea-loop', 'skills', 'productivity', s, rel);
 
-  // nothing touched
   const none = run(env, ['--changed', 'with-cases']);
   assert.equal(none.status, 0, none.stdout + none.stderr);
   assert.match(none.stdout, /没有要跑的路由用例/);
   assert.equal(sessionCount(env), 0);
 
-  // only grill's reference
   writeFileSync(sk('grill', 'references/x.md'), 'changed\n');
   setPlan(env, [{ skills: ['idea-loop:grill'] }]);
   const ref = run(env, ['--changed', 'with-cases']);
@@ -464,7 +459,6 @@ test('e2e: --changed: a reference of one skill runs only the cases that expect i
   assert.match(ref.stdout, /grill-a-plan/);
   assert.doesNotMatch(ref.stdout, /retro-end/);
 
-  // another skill's description: everything
   writeFileSync(sk('to-spec'), skillMd('to-spec', '换了一个描述'));
   setPlan(env, [{ skills: ['idea-loop:grill'] }, { skills: ['idea-loop:retro'] }]);
   const desc = run(env, ['--changed', 'with-cases']);
@@ -506,7 +500,6 @@ test('e2e: --changed picks a case that was committed after the base the PR start
   assert.equal(both.status, 0, both.stdout + both.stderr);
   assert.match(both.stdout, /只跑新增或改动的用例 grill-a-plan、retro-end/);
   assert.equal(sessionCount(env), 2);
-  // only grill's case.json edited since: only it
   const edited = setup({ cases: { 'grill-a-plan': {}, 'retro-end': { prompt: '这场会话收尾了，提炼一下规则候选', expect_skills: ['idea-loop:retro'], forbid_skills: undefined } } });
   writeFileSync(caseJson(edited, 'grill-a-plan'), JSON.stringify({ ...goodCase(), commit: edited.commit, known_fail: 9 }, null, 2));
   const one = run(edited, ['--changed', 'with-cases']);
@@ -573,7 +566,6 @@ test('e2e: the same content runs once: a new commit that touches nothing under t
   assert.equal(sessionCount(env), 1, 'no new session');
   assert.match(second.stdout, /不再起会话，上次的结果/);
   assert.match(second.stdout, /✓ grill-a-plan：过/);
-  // a new head (an empty commit; then a commit that only changes a file outside the plugin dir) is the same content: still a hit
   g(env.repo, 'commit', '-q', '--allow-empty', '-m', 'next');
   const empty = run(env, ['--all']);
   assert.equal(empty.status, 0, empty.stdout + empty.stderr);
@@ -594,7 +586,6 @@ test('e2e: any file under the plugin dir changed, another model, or a changed ca
   const env = setup();
   assert.equal(run(env, ['--all']).status, 0);
   assert.equal(sessionCount(env), 1);
-  // one reference file of one skill, committed: the content is different
   writeFileSync(pluginFile(env, 'skills', 'productivity', 'grill', 'references', 'x.md'), 'changed\n');
   g(env.repo, 'add', '-A');
   g(env.repo, 'commit', '-q', '-m', 'edit a reference');
@@ -603,15 +594,12 @@ test('e2e: any file under the plugin dir changed, another model, or a changed ca
   const again = run(env, ['--all']);
   assert.match(again.stdout, /不再起会话，上次的结果/, 'the new content was cached');
   assert.equal(sessionCount(env), 2);
-  // the model is part of it
   assert.equal(run(env, ['--all', '--model', 'other']).status, 0);
   assert.equal(sessionCount(env), 3);
   assert.match(run(env, ['--all', '--model', 'other']).stdout, /不再起会话/);
   assert.equal(sessionCount(env), 3);
-  // the selected cases are part of it: another selection is another entry
   assert.equal(run(env, ['--case', 'grill-a-plan']).status, 0);
   assert.equal(sessionCount(env), 3, 'the same one case selected as --all did: the same entry');
-  // a case file edited is plugin content too
   writeFileSync(caseJson(env, 'grill-a-plan'), JSON.stringify({ ...goodCase(), commit: env.commit, known_fail: 9 }, null, 2));
   g(env.repo, 'add', '-A');
   g(env.repo, 'commit', '-q', '-m', 'edit the case');
@@ -624,7 +612,6 @@ test('e2e: a test file under the plugin dir (a name ending in .test.mjs) is not 
   assert.equal(run(env, ['--all']).status, 0);
   assert.equal(sessionCount(env), 1);
   const test1 = pluginFile(env, 'scripts', 'some-doc.test.mjs');
-  // added (uncommitted), then committed, edited, deleted: the same entry every time
   mkdirSync(dirname(test1), { recursive: true });
   writeFileSync(test1, "// a comment\n");
   const added = run(env, ['--all']);
@@ -639,7 +626,6 @@ test('e2e: a test file under the plugin dir (a name ending in .test.mjs) is not 
   assert.match(run(env, ['--all']).stdout, /不再起会话，上次的结果/);
   assert.equal(sessionCount(env), 1, 'a session can neither read nor run a test file, so it cannot change the route');
   assert.equal(cacheFiles(env).length, 1, 'one entry');
-  // a file that merely has "test" in its name is content; so is a script that is not a test file
   writeFileSync(pluginFile(env, 'scripts', 'helper.mjs'), 'export {};\n');
   assert.equal(run(env, ['--all']).status, 0);
   assert.equal(sessionCount(env), 2, 'a non-test file under the plugin dir runs again');
@@ -652,7 +638,6 @@ test('e2e: the selected cases are part of the fingerprint: running two of them i
   const env = setup({ cases: { 'case-a': {}, 'case-b': {} } });
   assert.equal(run(env, ['--all']).status, 0);
   assert.equal(sessionCount(env), 2);
-  // one of the two selected: another selection, so not the entry the two were stored in
   assert.equal(run(env, ['--case', 'case-a']).status, 0);
   assert.equal(sessionCount(env), 3, 'another selection is another entry');
   assert.match(run(env, ['--case', 'case-a']).stdout, /不再起会话/);
@@ -687,7 +672,6 @@ test('e2e: uncommitted changes under the plugin dir are the content: the fingerp
   writeFileSync(retro, skillMd('retro', 'retro 的描述', '又改了一次，还是没提交'));
   assert.equal(run(env, ['--all']).status, 0);
   assert.equal(sessionCount(env), 2, 'a further uncommitted edit runs again');
-  // a new untracked file in the plugin dir counts, and so does committing what was uncommitted (same content, same entry)
   writeFileSync(pluginFile(env, 'skills', 'productivity', 'grill', 'references', 'new.md'), 'new\n');
   assert.equal(run(env, ['--all']).status, 0);
   assert.equal(sessionCount(env), 3, 'an untracked file is content');
@@ -695,11 +679,9 @@ test('e2e: uncommitted changes under the plugin dir are the content: the fingerp
   g(env.repo, 'commit', '-q', '-m', 'commit what was uncommitted');
   assert.match(run(env, ['--all']).stdout, /不再起会话，上次的结果/);
   assert.equal(sessionCount(env), 3, 'committing it changes the head, not the content');
-  // a file deleted in the working tree is content too
   rmSync(pluginFile(env, 'skills', 'productivity', 'grill', 'references', 'x.md'));
   assert.equal(run(env, ['--all']).status, 0);
   assert.equal(sessionCount(env), 4);
-  // a change under an ignored path (the repository's own `.tmp/`, or any file git ignores) is not content
   writeFileSync(join(env.repo, '.gitignore'), 'ignored.txt\n');
   g(env.repo, 'add', '-A');
   g(env.repo, 'commit', '-q', '-m', 'ignore');
@@ -746,7 +728,6 @@ test('e2e: without --model the model is the settings\' (user level): changing it
   setUserSettings(env, { theme: 'dark' });
   assert.equal(run(env, ['--all']).status, 0);
   assert.equal(sessionCount(env), 3);
-  // other keys of the settings are not part of it
   setUserSettings(env, { theme: 'light', permissions: {} });
   assert.match(run(env, ['--all']).stdout, /不再起会话/);
   assert.equal(sessionCount(env), 3);
@@ -762,7 +743,6 @@ test('e2e: --model, then ANTHROPIC_MODEL, decide before the settings do: the set
   assert.equal(sessionCount(env), 1);
   assert.equal(run(env, ['--all', '--model', 'sonnet']).status, 0);
   assert.equal(sessionCount(env), 2, 'another flag is another model');
-  // the environment variable, no flag
   assert.equal(run(env, ['--all'], { vars: { ANTHROPIC_MODEL: 'opus' } }).status, 0);
   assert.equal(sessionCount(env), 3);
   setUserSettings(env, { model: 'haiku' });
@@ -795,7 +775,6 @@ test('e2e: the project\'s settings (as of the case\'s commit) beat the user\'s: 
   setUserSettings(env, { model: 'haiku' });
   assert.match(run(env, ['--all']).stdout, /不再起会话/, 'the project\'s model is the one the session runs on');
   assert.equal(sessionCount(env), 1);
-  // the project's file is not the working tree's: it is what the case's commit has, which is what the session's copy has
   writeFileSync(join(env.repo, '.claude', 'settings.json'), JSON.stringify({ model: 'opus' }));
   assert.match(run(env, ['--all']).stdout, /不再起会话/, 'the working tree\'s .claude/settings.json is not the session\'s');
   assert.equal(sessionCount(env), 1);
@@ -833,7 +812,6 @@ test('modelKey: nothing set anywhere is null; the organisation\'s settings beat 
   assert.match(key({ flag: 'haiku' }), /haiku/);
   assert.doesNotMatch(key({ env: { HOME: root, ANTHROPIC_MODEL: 'opus' } }), /sonnet/);
   assert.notEqual(key({ flag: 'haiku' }), key({ flag: 'opus' }));
-  // a settings file that is not JSON says nothing
   writeFileSync(managed, 'not json');
   assert.equal(key(), userOnly);
   assert.ok(MODEL_ENV.includes('ANTHROPIC_MODEL'));
@@ -867,7 +845,6 @@ test('e2e: a session is given at most 6 turns and 3 minutes and ends when it sta
   assert.match(asked, /--stop-on-escalation/);
   assert.match(asked, /--max-turns 6/);
   assert.match(r.stdout, /起了 agent 或开了浏览器（Agent）/, 'says why it stopped');
-  // a case may ask for fewer turns
   const few = setup({ cases: { 'grill-a-plan': { max_turns: 2 } } });
   run(few, ['--case', 'grill-a-plan']);
   assert.match(readFileSync(join(few.root, 'dyna-args.log'), 'utf8'), /--max-turns 2/);

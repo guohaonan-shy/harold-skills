@@ -171,7 +171,6 @@ export function validateRouteCase(c) {
     else if (!expect && c.forbid_skills.some((s) => c.expect_skills.includes(s))) need('forbid_skills', 'forbid_skills 里的 skill 同时在 expect_skills 里：一个 skill 不能既必须又不许加载');
   }
 
-  // where the sentence came from: real words (source) or the description it was written from (synthetic_basis), one of the two
   const hasSource = filled(c.source);
   const hasBasis = filled(c.synthetic_basis);
   if (hasSource && hasBasis) need('synthetic_basis', 'source 和 synthetic_basis 冲突：只填一个。原话出自哪个会话哪天填 source；没有真实原话填 synthetic_basis');
@@ -751,7 +750,6 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
     return 2;
   }
 
-  // which cases
   const all = entries.map((e) => e.c);
   let selected;
   if (opts.case != null) {
@@ -787,7 +785,7 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
     return 0;
   }
 
-  // the environment each selected case needs, before anything is spent
+  // before the first session: a missing clone or home commit found halfway through would already have paid for the cases before it
   const homeDir = homeDirOf(env);
   const clones = new Map();
   const missing = [];
@@ -805,7 +803,6 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
   }
   t.homeRepo ??= homeDir;
 
-  // the same content, the same selection, the same model: print what was found last time
   let fingerprint = null;
   try {
     fingerprint = contentFingerprint({ pluginDir: t.afterPlugin, cases: selected, model: modelKey({ flag: opts.model, env: process.env, cases: selected, cloneOf: (name) => clones.get(name) }) });
