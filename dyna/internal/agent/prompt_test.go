@@ -180,3 +180,55 @@ func TestAValueMayCarryDollarSignsAndBracesLiterally(t *testing.T) {
 		t.Errorf("got %q, %v", got, err)
 	}
 }
+
+func TestResolveUserRulesPrefersHomeAgentsMdThenClaudeThenGemini(t *testing.T) {
+	uHome := t.TempDir()
+	customHome := t.TempDir()
+
+	writeRule := func(p string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("# rules\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	envOf := func(m map[string]string) func(string) string {
+		return func(k string) string { return m[k] }
+	}
+
+	// Nothing exists -> "无"
+	if got := ResolveUserRules(envOf(map[string]string{"HOME": uHome})); got != "无" {
+		t.Fatalf("empty home: got %q, want 无", got)
+	}
+
+	// Only ~/.gemini/GEMINI.md -> picks it
+	gemini := filepath.Join(uHome, ".gemini", "GEMINI.md")
+	writeRule(gemini)
+	if got := ResolveUserRules(envOf(map[string]string{"HOME": uHome})); got != gemini {
+		t.Fatalf("gemini fallback: got %q, want %q", got, gemini)
+	}
+
+	// ~/.claude/CLAUDE.md beats ~/.gemini/GEMINI.md
+	claude := filepath.Join(uHome, ".claude", "CLAUDE.md")
+	writeRule(claude)
+	if got := ResolveUserRules(envOf(map[string]string{"HOME": uHome})); got != claude {
+		t.Fatalf("claude fallback: got %q, want %q", got, claude)
+	}
+
+	// ~/home/AGENTS.md beats ~/.claude/CLAUDE.md
+	homeAgents := filepath.Join(uHome, "home", "AGENTS.md")
+	writeRule(homeAgents)
+	if got := ResolveUserRules(envOf(map[string]string{"HOME": uHome})); got != homeAgents {
+		t.Fatalf("home AGENTS.md: got %q, want %q", got, homeAgents)
+	}
+
+	// IDEA_LOOP_HOME/AGENTS.md beats ~/home/AGENTS.md
+	customAgents := filepath.Join(customHome, "AGENTS.md")
+	writeRule(customAgents)
+	if got := ResolveUserRules(envOf(map[string]string{"HOME": uHome, "IDEA_LOOP_HOME": customHome})); got != customAgents {
+		t.Fatalf("IDEA_LOOP_HOME AGENTS.md: got %q, want %q", got, customAgents)
+	}
+}

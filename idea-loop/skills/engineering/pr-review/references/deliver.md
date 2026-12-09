@@ -12,7 +12,7 @@
 
 ## 3. 写审核报告
 
-用 `dyna pr body set` 写进 PR 描述（用 Skill 工具调 `idea-loop:pr`，看它的「PR 描述」，节名、顺序、每节怎么写都照它；每节的视图照 `idea-loop:evidence` 的「视图菜单」挑）：`problem`（补上视图）、`outline`、`evidence`、`risk`、`your-todo` 各节，`live-check` 核一遍。读者是没跟过这件事的人，按节从上往下一份讲完：
+用 `dyna pr body set` 写进 PR 描述（调 `idea-loop:pr`，看它的「PR 描述」，节名、顺序、每节怎么写都照它；每节的视图照 `idea-loop:evidence` 的「视图菜单」挑）：`problem`（补上视图）、`outline`、`evidence`、`risk`、`your-todo` 各节，`live-check` 核一遍。读者是没跟过这件事的人，按节从上往下一份讲完：
 
 - **问题、概要**取自 spec 的「问题陈述」和「方案」，工单（标题、端到端行为），review loop 文件里每份汇报的「已按规则处理」「做了什么」。人在 review 里定的事本身不写，它让方案多做的一块画进概要。
 - **证据**取自执行方交回里的复现：问题的每一件，在基准分支和本分支各做一遍同一个操作，之前看到问题、之后问题没了。没复现的件写进「没验成」那一行，不拿线上的统计数跟合并后比；没有对应问题的改动写「行为没变」一行。review 跑了几轮、每条检查的结果不放（合并时随 review loop 的归档评论整份贴进 PR）。

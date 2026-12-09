@@ -60,7 +60,7 @@ test('issue-triage and issue-triager only point at issues\' Linear way; the comm
   for (const text of [body(read('skills', 'engineering', 'issue-triage', 'SKILL.md')), body(read('agents', 'issue-triager.md'))]) {
     const para = text.split('\n').find((l) => l.includes('ISSUE_TRACKER.md` 第一个标题写 Linear')) ?? '';
     assert.ok(para, 'the Linear paragraph is there');
-    assert.match(para, /`idea-loop:issues` 的 Linear 做法（用 Skill 工具调它）/);
+    assert.match(para, /`idea-loop:issues` 的 Linear 做法（调它）/);
     assert.doesNotMatch(para, /dyna issues (backlog|read|note|set|priority|type)|check <docs>/, 'the command names live in linear.md');
   }
   const linear = read('skills', 'engineering', 'issues', 'references', 'linear.md');

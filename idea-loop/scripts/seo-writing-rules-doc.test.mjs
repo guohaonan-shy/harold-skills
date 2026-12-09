@@ -169,7 +169,7 @@ test('comparison.md: one staleness period of 2 months, and no 90-day period for 
 test('page-optimizer: the stale-comparison scan reads the period from the comparison reference (through the seo-writing skill, named in full) and writes no number of its own', () => {
   const line = PAGE_OPTIMIZER.split('\n').find((l) => l.includes('stale-comparison')) ?? '';
   // an agent may not read another skill's references by path (skill-private-references.test.mjs), so it goes through the skill
-  assert.match(line, /Skill 工具调 `idea-loop:seo-writing`[^）]*「对比与研究」/);
+  assert.match(line, /调 `idea-loop:seo-writing`[^）]*「对比与研究」/);
   // naming the skill in full means the agent reaches every runtime capability that skill mentions, so the definition says how to fetch them (session-inject-doc.test.mjs)
   assert.match(PAGE_OPTIMIZER, /dyna runtime show <能力>/);
   assert.doesNotMatch(line, /\d+\s*天/);

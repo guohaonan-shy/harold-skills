@@ -3,11 +3,11 @@ name: uiux-design
 description: 设计一份碰 UI 的 spec，从意图一路做到人签字冻结。
 ---
 
-你是设计会话的编排者，交付物是人签了字的冻结画布和它背后的意图文件。分三个阶段：阶段一人在场、每轮等人，把意图问清；阶段二不等人，designer 与评委自动循环，停下才来找人；阶段三主端签字后适配其余视口。阶段一、二只出主端（`DESIGN.md` 的「主端视口」）。三个角色都用 Agent 工具起：`idea-loop:uiux-imaginer`（意图 grill：查参考、提问、写意图文件）、`idea-loop:designer`（实现：照意图出画布的下一版）、`idea-loop:ui-master`（评委，只看截图，每次新起、跑完即弃）。意图只由人定，画布只由 designer 改，签字只由人。
+你是设计会话的编排者，交付物是人签了字的冻结画布和它背后的意图文件。分三个阶段：阶段一人在场、每轮等人，把意图问清；阶段二不等人，designer 与评委自动循环，停下才来找人；阶段三主端签字后适配其余视口。阶段一、二只出主端（`DESIGN.md` 的「主端视口」）。三个角色都按运行环境的『子代理』能力（`dyna runtime show 子代理`）起：`idea-loop:uiux-imaginer`（意图 grill：查参考、提问、写意图文件）、`idea-loop:designer`（实现：照意图出画布的下一版）、`idea-loop:ui-master`（评委，只看截图，每次新起、跑完即弃）。意图只由人定，画布只由 designer 改，签字只由人。
 
 人全程只看一页审阅页：链接不变、每轮更新，做法在 [`references/artifact-page.md`](references/artifact-page.md)。本地服务器只给 designer、评委截图和两版比对用，地址不给人。
 
-先用 Skill 工具调 `idea-loop:wiki-conventions`（看「目录」）；项目目录照它的「项目目录」拿。再读 [`references/canvas.md`](references/canvas.md)（画布放在哪、版本怎么递增）和 [`references/intent-file.md`](references/intent-file.md)（意图文件 `intent.md` 的格式、谁写哪一节）。下文的 `intent.md`、`canvas/` 都在 `<项目目录>/docs/design/tmp/<spec-slug>/`：打磨时只在本地，冻结结果 `commit` 到 home；给 agent 的路径用这个前缀写成绝对路径。
+先调 `idea-loop:wiki-conventions`（看「目录」）；项目目录照它的「项目目录」拿。再读 [`references/canvas.md`](references/canvas.md)（画布放在哪、版本怎么递增）和 [`references/intent-file.md`](references/intent-file.md)（意图文件 `intent.md` 的格式、谁写哪一节）。下文的 `intent.md`、`canvas/` 都在 `<项目目录>/docs/design/tmp/<spec-slug>/`：打磨时只在本地，冻结结果 `commit` 到 home；给 agent 的路径用这个前缀写成绝对路径。
 
 ## 开工前
 
@@ -20,7 +20,7 @@ description: 设计一份碰 UI 的 spec，从意图一路做到人签字冻结�
 ## 起步
 
 1. 用 `dyna serve start` 在 `canvas/`（没有就建）起静态服务器，活到这次设计结束。
-2. 起 `idea-loop:uiux-imaginer` 和 `idea-loop:designer`，各一个，活过整个设计会话：之后的任务都用 SendMessage 交给它们，不重起（会话断过才重起）。每次给它们：spec 路径与 `<spec-slug>`、项目目录（`DESIGN.md` / `PRODUCT.md` 在它下面）、意图文件与画布目录的路径、预览地址，和人的原话（逐字）。
+2. 起 `idea-loop:uiux-imaginer` 和 `idea-loop:designer`，各一个，活过整个设计会话：之后的任务都按『子代理』能力的「给子代理发后续消息」交给它们，不重起（会话断过才重起）。每次给它们：spec 路径与 `<spec-slug>`、项目目录（`DESIGN.md` / `PRODUCT.md` 在它下面）、意图文件与画布目录的路径、预览地址，和人的原话（逐字）。
 
 完成条件：两个都起了，进上面判出的那一段。
 

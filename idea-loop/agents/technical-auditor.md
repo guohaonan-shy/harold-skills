@@ -18,7 +18,7 @@ disallowedTools: Edit, NotebookEdit, Agent
 ## 做
 
 1. **记下上一次审计**：调 `list_site_audits`，记下最新一次已完成审计的 id，叫它「上一次」。一次都没有就记「无」。
-2. **审计**：用 Skill 工具调 `idea-loop:seo-audit`，`args` 照 findings.md 的「调方法 skill」填。照它的步骤做完，拿到它交回的发现。
+2. **审计**：调 `idea-loop:seo-audit`，`args` 照 findings.md 的「调方法 skill」填。照它的步骤做完，拿到它交回的发现。
 3. **重点页面的回退**：再调一次 `list_site_audits`。
    - 最新一次已完成审计的 id 和「上一次」不同（这次跑出了新审计），且「上一次」不是「无」：分别对两次调 `get_audit_pages`（`auditId`、`limit: 1000`），原始返回原样写到 `<运行目录>/technical-audit-pages-previous.json` 和 `<运行目录>/technical-audit-pages-current.json`，再跑
      `dyna seo compare-audits <SEO.md> <previous 文件> <current 文件>`，

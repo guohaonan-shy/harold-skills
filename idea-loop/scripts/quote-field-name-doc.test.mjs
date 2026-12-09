@@ -52,5 +52,5 @@ test('the field names that hold the human\'s words say 原话', () => {
 
 test('原文 stays where it means a quoted text, not the human\'s words', () => {
   assert.match(read('skills/design/design-archive/references/review-walkthrough.md'), /\*\*冻结下来的原文\*\*/);
-  assert.match(read('skills/design/design-change-sync/SKILL.md'), /把这几条原文用 SendMessage 交回同一个 designer/);
+  assert.match(read('skills/design/design-change-sync/SKILL.md'), /把这几条原文按『子代理』能力的「给子代理发后续消息」交回同一个 designer/);
 });

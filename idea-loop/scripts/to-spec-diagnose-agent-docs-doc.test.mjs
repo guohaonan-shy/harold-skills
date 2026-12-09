@@ -30,8 +30,8 @@ test('step 3 points at agent-docs.md for the case where the spec changes a docum
   assert.match(step3, /references\/agent-docs\.md/);
 });
 
-test('agent-docs.md says: call writing-for-agents with the Skill tool and diagnose against its levers', () => {
-  assert.match(branch, /用 Skill 工具调 `idea-loop:writing-for-agents`/);
+test('agent-docs.md says: call writing-for-agents and diagnose against its levers', () => {
+  assert.match(branch, /调 `idea-loop:writing-for-agents`/);
   assert.match(branch, /诊断/);
   assert.match(branch, /杠杆/);
 });

@@ -115,70 +115,18 @@ func codexRun(d Deps, cmd *cobra.Command) error {
 		return err
 	}
 	out, _ := cmd.Flags().GetString("out")
-	if out == "" {
-		f, err := os.CreateTemp("", "dyna-codex-*.md")
-		if err != nil {
-			return err
-		}
-		out = f.Name()
-		f.Close()
-	}
-	if out, err = filepath.Abs(out); err != nil {
-		return err
-	}
-	logPath := out + ".log"
-	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
-		return err
-	}
-	_ = os.Remove(out) // whatever is there is from an earlier run; "written" must mean written by this one
-	logFile, err := os.Create(logPath)
-	if err != nil {
-		return err
-	}
-	defer logFile.Close()
-
-	args := []string{"exec", "--sandbox", sandbox, "--skip-git-repo-check", "--color", "never", "-C", cwd}
-	if model, _ := cmd.Flags().GetString("model"); model != "" {
-		args = append(args, "-m", model)
-	}
-	if effort != "" {
-		args = append(args, "-c", fmt.Sprintf("model_reasoning_effort=%q", effort))
-	}
-	args = append(args, "-o", out)
-	o := proctree.Options{Dir: cwd, Stdout: logFile, Stderr: logFile, Timeout: timeout}
-	if len(prompt) <= maxArgPrompt {
-		if strings.HasPrefix(prompt, "-") {
-			args = append(args, "--")
-		}
-		args = append(args, prompt)
-	} else {
-		args = append(args, "-")
-		o.Stdin = []byte(prompt) // written and closed: the end of the input is what lets codex go on
-	}
-
-	res, err := proctree.Run(bin, args, o)
-	if err != nil {
-		return fmt.Errorf("起不来 %s：%v", bin, err)
-	}
-	partial := fmt.Sprintf("已写出的部分输出：%s", logPath)
-	if st, err := os.Stat(out); err == nil && st.Size() > 0 {
-		partial += fmt.Sprintf("；最终消息 %s", out)
-	} else {
-		partial += fmt.Sprintf("（最终消息 %s 没有写出）", out)
-	}
-	if e := endingError("codex", res, timeout, partial); e != nil {
-		return e
-	}
-	if res.ExitCode != 0 {
-		log, _ := os.ReadFile(logPath)
-		return failedExit("codex", res.ExitCode, partial, string(log))
-	}
-	final, err := os.ReadFile(out)
-	if err != nil || len(bytes.TrimSpace(final)) == 0 {
-		return nexterr.Plain("codex 退出码 0，但没有写出最终消息（%s）。%s", out, partial)
-	}
-	_, err = d.out().Write(final)
-	return err
+	model, _ := cmd.Flags().GetString("model")
+	return runReviewProvider(d, reviewExecConfig{
+		Provider: "codex",
+		Bin:      bin,
+		Prompt:   prompt,
+		Cwd:      cwd,
+		Model:    model,
+		Effort:   effort,
+		Sandbox:  sandbox,
+		Out:      out,
+		Timeout:  timeout,
+	})
 }
 
 func codexImageCommand(d Deps) *cobra.Command {

@@ -73,7 +73,7 @@ test('seo-writing step 5: once the loop has ended (clean, or three rounds and no
   assert.ok(IMAGES, 'a line of step 5 calls idea-loop:cover');
   assert.match(IMAGES, /干净，或三轮到顶/);
   assert.match(IMAGES, /没有 `premise`/);
-  assert.match(IMAGES, /用 Skill 工具调 `idea-loop:cover`、`idea-loop:og`/);
+  assert.match(IMAGES, /调 `idea-loop:cover`、`idea-loop:og`/);
   assert.match(IMAGES, /标题和论点用终稿的/);
   const lines = STEP5.split('\n');
   assert.ok(lines.indexOf(IMAGES) > lines.findIndex((l) => /`premise`（改它要动论点/.test(l)), 'the images come after the premise paragraph, i.e. after the loop');

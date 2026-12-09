@@ -680,7 +680,14 @@ func TestEveryAgentCommandIsInTheRegistryForSessions(t *testing.T) {
 			got[c.Command] = c.Caller
 		}
 	}
-	want := map[string]string{"agent codex prompt": "session", "agent codex run": "session", "agent codex image": "session", "agent claude run": "session"}
+	want := map[string]string{
+		"agent review prompt": "session",
+		"agent review run":    "session",
+		"agent codex prompt":  "session",
+		"agent codex run":     "session",
+		"agent codex image":   "session",
+		"agent claude run":    "session",
+	}
 	if len(got) != len(want) {
 		t.Fatalf("agent commands = %v, want %v", got, want)
 	}

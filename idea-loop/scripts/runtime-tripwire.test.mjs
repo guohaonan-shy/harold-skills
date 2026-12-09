@@ -36,7 +36,21 @@ const RULES = [
   ['mcp install command', /claude mcp add/],
   ['settings path', /~\/\.claude\/settings/],
   ['desktop app wording', /桌面 ?app/],
+  // Stage 2 (#573): provider-coupled hardcoding locked out across all 34 skills and 15 agents.
+  ['plugin root env var', /\$\{?CLAUDE_PLUGIN_ROOT\}?|CLAUDE_PLUGIN_ROOT/],
+  ['skill tool wording', /Skill 工具/],
+  ['agent tool wording', /Agent 工具/],
+  ['subagent message tool', /\bSendMessage\b/],
+  ['hardcoded review model', /gpt-5\.6-sol/],
+  ['hardcoded claude agent flag', /--agent claude/],
+  ['claude user rules path', /~\/\.claude\/CLAUDE\.md/],
 ];
+
+// Documented rule-level exceptions where a setup doc legitimately describes a provider-specific compatibility path.
+const EXCEPTIONS = new Map([
+  // setup/references/home.md documents `dyna home config apply --only claude-md` symlinking ~/.claude/CLAUDE.md -> ~/home/AGENTS.md.
+  ['skills/engineering/setup/references/home.md', new Set(['claude user rules path'])],
+]);
 
 function files(path) {
   if (!statSync(path).isDirectory()) return [path];
@@ -55,6 +69,7 @@ function scan(root) {
     try { list = files(join(root, entry)); } catch { continue; }
     for (const file of list) {
       const rel = relative(root, file);
+      const allowed = EXCEPTIONS.get(rel);
       let inFront = false;
       readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
         if (/^---\s*$/.test(line)) {
@@ -63,8 +78,13 @@ function scan(root) {
           return;
         }
         if (inFront && /^(allowed-tools|tools):/.test(line)) return;
-        const rule = RULES.find(([, re]) => re.test(line));
-        if (rule) hits.push(`${rel}:${i + 1}  ${rule[0]}  ${line.trim().slice(0, 100)}`);
+        for (const [name, re] of RULES) {
+          if (allowed?.has(name)) continue;
+          if (re.test(line)) {
+            hits.push(`${rel}:${i + 1}  ${name}  ${line.trim().slice(0, 100)}`);
+            break;
+          }
+        }
       });
     }
   }
@@ -78,7 +98,7 @@ function fixture() {
     writeFileSync(join(root, rel), text);
   };
   put('skills/engineering/hardcoded/SKILL.md',
-    '---\nname: hardcoded\nallowed-tools: AskUserQuestion, mcp__playwright__browser_click\n---\n\n先问人。\n用 create_scheduled_task 建任务。\n');
+    '---\nname: hardcoded\nallowed-tools: AskUserQuestion, mcp__playwright__browser_click\n---\n\n先问人。\n用 create_scheduled_task 建任务。\n用 Skill 工具调别的 skill，再用 Agent 工具起子代理，用 SendMessage 发消息。\n读 ${CLAUDE_PLUGIN_ROOT}/foo.md，跑 --model gpt-5.6-sol --agent claude，读 ~/.claude/CLAUDE.md。\n');
   put('agents/worker.md', '---\nname: worker\ntools: PushNotification\n---\n\n跑 `magi cron list`。\n');
   return root;
 }
@@ -87,7 +107,35 @@ test('fixture with hard-coded tool names goes red: every body hit is reported wi
   const hits = scan(fixture());
   assert.deepEqual(hits, [
     'skills/engineering/hardcoded/SKILL.md:7  scheduled-task tool  用 create_scheduled_task 建任务。',
+    'skills/engineering/hardcoded/SKILL.md:8  skill tool wording  用 Skill 工具调别的 skill，再用 Agent 工具起子代理，用 SendMessage 发消息。',
+    'skills/engineering/hardcoded/SKILL.md:9  plugin root env var  读 ${CLAUDE_PLUGIN_ROOT}/foo.md，跑 --model gpt-5.6-sol --agent claude，读 ~/.claude/CLAUDE.md。',
     'agents/worker.md:6  magi command  跑 `magi cron list`。',
+  ]);
+});
+
+test('provider-hardcoding rules fire individually on Agent 工具, SendMessage, gpt-5.6-sol, --agent claude, and ~/.claude/CLAUDE.md', () => {
+  const root = mkdtempSync(join(tmpdir(), 'runtime-tripwire-provider-'));
+  mkdirSync(join(root, 'skills', 'engineering', 'demo'), { recursive: true });
+  writeFileSync(
+    join(root, 'skills', 'engineering', 'demo', 'SKILL.md'),
+    [
+      '---',
+      'name: demo',
+      '---',
+      '用 Agent 工具起它。',
+      '用 SendMessage 叫回它。',
+      '跑 dyna agent codex run --model gpt-5.6-sol。',
+      '开会话带 --agent claude。',
+      '读 ~/.claude/CLAUDE.md。',
+    ].join('\n'),
+  );
+  const hits = scan(root);
+  assert.deepEqual(hits.map((h) => h.split('  ')[1]), [
+    'agent tool wording',
+    'subagent message tool',
+    'hardcoded review model',
+    'hardcoded claude agent flag',
+    'claude user rules path',
   ]);
 });
 
