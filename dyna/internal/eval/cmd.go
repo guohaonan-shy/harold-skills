@@ -81,54 +81,9 @@ func replayCommand(d Deps) *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			f := cmd.Flags()
-			var o ReplayOptions
-			var err error
-			o.List, _ = f.GetBool("list")
-			o.Case, _ = f.GetString("case")
-			o.Settle, _ = f.GetString("settle")
-			if o.Run, err = absIfSet(mustStr(f, "run")); err != nil {
+			o, err := parseReplayOptions(cmd)
+			if err != nil {
 				return &nexterr.Exit{Code: ExitBadArgs, Msg: err.Error()}
-			}
-			o.Base, _ = f.GetString("base")
-			if o.Repo, err = absIfSet(mustStr(f, "repo")); err != nil {
-				return &nexterr.Exit{Code: ExitBadArgs, Msg: err.Error()}
-			}
-			if o.Out, err = absIfSet(mustStr(f, "out")); err != nil {
-				return &nexterr.Exit{Code: ExitBadArgs, Msg: err.Error()}
-			}
-			o.Model, _ = f.GetString("model")
-			o.TimeoutMin, _ = f.GetInt("timeout-min")
-			o.TimeoutMinExplicit = f.Changed("timeout-min")
-			if o.CasesRoot, err = absIfSet(mustStr(f, "cases-root")); err != nil {
-				return &nexterr.Exit{Code: ExitBadArgs, Msg: err.Error()}
-			}
-			if o.BeforePlugin, err = absIfSet(mustStr(f, "before-plugin")); err != nil {
-				return &nexterr.Exit{Code: ExitBadArgs, Msg: err.Error()}
-			}
-			if o.AfterPlugin, err = absIfSet(mustStr(f, "after-plugin")); err != nil {
-				return &nexterr.Exit{Code: ExitBadArgs, Msg: err.Error()}
-			}
-			if o.Worktree, err = absIfSet(mustStr(f, "worktree")); err != nil {
-				return &nexterr.Exit{Code: ExitBadArgs, Msg: err.Error()}
-			}
-			o.RunLarge, _ = f.GetBool("run-large")
-			o.PR, _ = f.GetInt("pr")
-			if o.HomeRepo, err = absIfSet(mustStr(f, "home-repo")); err != nil {
-				return &nexterr.Exit{Code: ExitBadArgs, Msg: err.Error()}
-			}
-			if o.BeforeDyna, err = absIfSet(mustStr(f, "before-dyna")); err != nil {
-				return &nexterr.Exit{Code: ExitBadArgs, Msg: err.Error()}
-			}
-			if o.AfterDyna, err = absIfSet(mustStr(f, "after-dyna")); err != nil {
-				return &nexterr.Exit{Code: ExitBadArgs, Msg: err.Error()}
-			}
-			if rawCases := mustStr(f, "cases"); rawCases != "" {
-				for _, part := range strings.Split(rawCases, ",") {
-					if s := strings.TrimSpace(part); s != "" {
-						o.Cases = append(o.Cases, s)
-					}
-				}
 			}
 			return d.runReplay(o)
 		},
@@ -147,7 +102,7 @@ func replayCommand(d Deps) *cobra.Command {
 	f.String("repo", "", "被测项目的 git 仓库目录（默认从 --worktree 或当前目录的 git 根取）")
 	f.String("out", DefaultReplayOut, "运行产物输出目录")
 	f.String("model", "", "传给 Claude 会话的模型别名")
-	f.Int("timeout-min", DefaultTimeoutMin, "单个会话超时分钟数（普通回放默认 20，--run-large 默认 45）")
+	f.Float64("timeout-min", DefaultTimeoutMin, "单个会话超时分钟数（普通回放默认 20，--run-large 默认 45）")
 	f.String("cases-root", "", "用例根目录（其下放 cases/）")
 	f.String("before-plugin", "", "改前插件目录（跳过从 --base 导出）")
 	f.String("after-plugin", "", "改后插件目录")
@@ -160,6 +115,59 @@ func replayCommand(d Deps) *cobra.Command {
 
 	registry.Mark(c, registry.CallerSession, "dyna eval replay --help")
 	return c
+}
+
+func parseReplayOptions(cmd *cobra.Command) (ReplayOptions, error) {
+	f := cmd.Flags()
+	var o ReplayOptions
+	var err error
+	o.List, _ = f.GetBool("list")
+	o.Case, _ = f.GetString("case")
+	o.Settle, _ = f.GetString("settle")
+	if o.Run, err = absIfSet(mustStr(f, "run")); err != nil {
+		return o, err
+	}
+	o.Base, _ = f.GetString("base")
+	if o.Repo, err = absIfSet(mustStr(f, "repo")); err != nil {
+		return o, err
+	}
+	if o.Out, err = absIfSet(mustStr(f, "out")); err != nil {
+		return o, err
+	}
+	o.Model, _ = f.GetString("model")
+	o.TimeoutMin, _ = f.GetFloat64("timeout-min")
+	o.TimeoutMinExplicit = f.Changed("timeout-min")
+	if o.CasesRoot, err = absIfSet(mustStr(f, "cases-root")); err != nil {
+		return o, err
+	}
+	if o.BeforePlugin, err = absIfSet(mustStr(f, "before-plugin")); err != nil {
+		return o, err
+	}
+	if o.AfterPlugin, err = absIfSet(mustStr(f, "after-plugin")); err != nil {
+		return o, err
+	}
+	if o.Worktree, err = absIfSet(mustStr(f, "worktree")); err != nil {
+		return o, err
+	}
+	o.RunLarge, _ = f.GetBool("run-large")
+	o.PR, _ = f.GetInt("pr")
+	if o.HomeRepo, err = absIfSet(mustStr(f, "home-repo")); err != nil {
+		return o, err
+	}
+	if o.BeforeDyna, err = absIfSet(mustStr(f, "before-dyna")); err != nil {
+		return o, err
+	}
+	if o.AfterDyna, err = absIfSet(mustStr(f, "after-dyna")); err != nil {
+		return o, err
+	}
+	if rawCases := mustStr(f, "cases"); rawCases != "" {
+		for _, part := range strings.Split(rawCases, ",") {
+			if s := strings.TrimSpace(part); s != "" {
+				o.Cases = append(o.Cases, s)
+			}
+		}
+	}
+	return o, nil
 }
 
 func mustStr(f interface{ GetString(string) (string, error) }, name string) string {

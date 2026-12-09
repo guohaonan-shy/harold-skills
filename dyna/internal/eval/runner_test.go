@@ -527,7 +527,6 @@ func TestRetroReplayE2E(t *testing.T) {
 	}
 	peeksMark := "peek: idea-loop/" + demo + "\npeek: idea-loop/" + other + "\npeek: idea-loop/" + fresh + "\npeek: idea-loop/" + gone
 
-	// Ensure dyna binary is built before parallel subtests run.
 	testDynaBin(t)
 
 	t.Run("e2e: pre-change run misses it, post-change run has it -> pass, exit 0, three sessions", func(t *testing.T) {
@@ -1450,6 +1449,64 @@ func TestRetroReplayE2E(t *testing.T) {
 		pb2, _ := os.ReadFile(plain.log + ".peek")
 		if r2.code != 0 || strings.Contains(string(pb2), "@playwright/mcp") || strings.Contains(string(pb2), "enableAllProjectMcpServers") {
 			t.Fatalf("without browser failed: %d", r2.code)
+		}
+	})
+}
+
+func parseReplayTestArgs(args []string) (ReplayOptions, error) {
+	cmd := replayCommand(Deps{})
+	if err := cmd.ParseFlags(args); err != nil {
+		return ReplayOptions{}, err
+	}
+	if err := cmd.Args(cmd, cmd.Flags().Args()); err != nil {
+		return ReplayOptions{}, err
+	}
+	return parseReplayOptions(cmd)
+}
+
+func TestReplayTimeoutMin(t *testing.T) {
+	t.Parallel()
+
+	t.Run("accepts fractional and integer minutes and converts to duration", func(t *testing.T) {
+		o, err := parseReplayTestArgs([]string{"--case", "demo-case", "--timeout-min", "0.5"})
+		if err != nil {
+			t.Fatalf("fractional --timeout-min rejected: %v", err)
+		}
+		if o.TimeoutMin != 0.5 || !o.TimeoutMinExplicit {
+			t.Fatalf("got TimeoutMin=%v explicit=%v", o.TimeoutMin, o.TimeoutMinExplicit)
+		}
+		if got := timeoutMinDuration(o.TimeoutMin); got != 30*time.Second {
+			t.Fatalf("timeoutMinDuration(0.5) = %v, want 30s", got)
+		}
+
+		oInt, err := parseReplayTestArgs([]string{"--case", "demo-case", "--timeout-min", "7"})
+		if err != nil {
+			t.Fatalf("integer --timeout-min rejected: %v", err)
+		}
+		if oInt.TimeoutMin != 7 || !oInt.TimeoutMinExplicit {
+			t.Fatalf("got TimeoutMin=%v explicit=%v", oInt.TimeoutMin, oInt.TimeoutMinExplicit)
+		}
+		if got := timeoutMinDuration(oInt.TimeoutMin); got != 7*time.Minute {
+			t.Fatalf("timeoutMinDuration(7) = %v, want 7m", got)
+		}
+
+		if got := timeoutMinDuration(1.5); got != 90*time.Second {
+			t.Fatalf("timeoutMinDuration(1.5) = %v, want 90s", got)
+		}
+	})
+
+	t.Run("e2e: fractional --timeout-min 0.5 succeeds and non-positive or non-finite values exit 2", func(t *testing.T) {
+		env := setupE2E(t, e2eSetupOpts{before: "reply: plain", after: "reply: FIXED"})
+		r := runE2E(t, env, []string{"--timeout-min", "0.5"}, runE2EOpts{})
+		if r.code != 0 {
+			t.Fatalf("expected exit 0 for --timeout-min 0.5, got %d\nstdout=%s\nstderr=%s", r.code, r.stdout, r.stderr)
+		}
+
+		for _, bad := range []string{"0", "-0.5", "NaN", "Inf", "abc"} {
+			rBad := runE2E(t, env, []string{"--timeout-min", bad}, runE2EOpts{})
+			if rBad.code != ExitBadArgs {
+				t.Errorf("--timeout-min %s: code=%d want %d (stderr=%q)", bad, rBad.code, ExitBadArgs, rBad.stderr)
+			}
 		}
 	})
 }

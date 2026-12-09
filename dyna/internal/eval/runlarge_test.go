@@ -304,6 +304,9 @@ func TestRetroRunLarge(t *testing.T) {
 		if r := runLargeCLI(t, e, true, append(append([]string(nil), base...), "--run-large", "--pr", "12", "--timeout-min", "7")...); !strings.Contains(r.stdout, "超时 7 分钟") {
 			t.Fatalf("explicit 7: %s", r.stdout)
 		}
+		if r := runLargeCLI(t, e, true, append(append([]string(nil), base...), "--run-large", "--pr", "12", "--timeout-min", "0.5")...); r.code != 0 || !strings.Contains(r.stdout, "超时 0.5 分钟") || !strings.Contains(r.stdout, "3×0.5 分钟") {
+			t.Fatalf("explicit 0.5: code=%d stdout=%s stderr=%s", r.code, r.stdout, r.stderr)
+		}
 		if r := runLargeCLI(t, e, true, base...); strings.Contains(r.stdout, "超时 45 分钟") {
 			t.Fatalf("plain case should not mention 45: %s", r.stdout)
 		}

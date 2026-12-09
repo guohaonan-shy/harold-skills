@@ -124,8 +124,6 @@ func DescribeExercised(ex *Exercised) string {
 	return fmt.Sprintf("用上了（%s %s）", what, ex.Name)
 }
 
-// ---------- the efficiency line ----------
-
 func sumMap(m map[string]int) float64 {
 	total := 0
 	for _, v := range m {

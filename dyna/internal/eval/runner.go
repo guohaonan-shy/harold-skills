@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -48,7 +49,7 @@ type ReplayOptions struct {
 	Repo               string
 	Out                string
 	Model              string
-	TimeoutMin         int
+	TimeoutMin         float64
 	TimeoutMinExplicit bool
 	CasesRoot          string
 	BeforePlugin       string
@@ -350,7 +351,7 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 	products := map[string]string{}
 	var costs ReplayCosts
 	traces := &ReplayTraces{}
-	timeout := time.Duration(opts.TimeoutMin) * time.Minute
+	timeout := timeoutMinDuration(opts.TimeoutMin)
 	claudeBin := claudeBinFromEnv(env)
 
 	for _, s := range sides {
@@ -1027,8 +1028,8 @@ func (d Deps) runLarge(opts ReplayOptions, t resolvedTargets) error {
 		worktree = repo
 	}
 	est := EstimateCostUsd(len(names))
-	fmt.Fprintf(d.out(), "--run-large：%d 个用例（%s），大的也跑，起 agent、开浏览器都不中止。每个用例改前、改后、判定各一个会话，每个会话超时 %d 分钟，一个用例最长约 3×%d 分钟；预计花费约 %s–%s（起 agent 的会比这高；评委走 Codex 时判定不占 Claude 额度，估计仍按这个算）。\n",
-		len(names), strings.Join(names, "、"), opts.TimeoutMin, opts.TimeoutMin, formatUSDVal(est.Low), formatUSDVal(est.High))
+	fmt.Fprintf(d.out(), "--run-large：%d 个用例（%s），大的也跑，起 agent、开浏览器都不中止。每个用例改前、改后、判定各一个会话，每个会话超时 %s 分钟，一个用例最长约 3×%s 分钟；预计花费约 %s–%s（起 agent 的会比这高；评委走 Codex 时判定不占 Claude 额度，估计仍按这个算）。\n",
+		len(names), strings.Join(names, "、"), fmtFloat(opts.TimeoutMin), fmtFloat(opts.TimeoutMin), formatUSDVal(est.Low), formatUSDVal(est.High))
 
 	runOpts := opts
 	if runOpts.Base == "" {
@@ -1071,8 +1072,8 @@ func (d Deps) runReplay(opts ReplayOptions) error {
 		} else {
 			opts.TimeoutMin = DefaultTimeoutMin
 		}
-	} else if opts.TimeoutMin <= 0 {
-		return &nexterr.Exit{Code: ExitBadArgs, Msg: fmt.Sprintf("--timeout-min 必须大于 0（现在是 %d）", opts.TimeoutMin)}
+	} else if math.IsNaN(opts.TimeoutMin) || math.IsInf(opts.TimeoutMin, 0) || opts.TimeoutMin <= 0 {
+		return &nexterr.Exit{Code: ExitBadArgs, Msg: fmt.Sprintf("--timeout-min 必须大于 0（现在是 %v）", opts.TimeoutMin)}
 	}
 	if opts.Out == "" {
 		opts.Out = DefaultReplayOut
@@ -1098,4 +1099,12 @@ func (d Deps) runReplay(opts ReplayOptions) error {
 		return d.runSingleReplay(opts, t)
 	}
 	return &nexterr.Exit{Code: ExitBadArgs, Msg: "usage: dyna eval replay --list | --case <name> | --settle <name> --run <dir> | --run-large --pr <N> (--case <name> | --cases a,b)"}
+}
+
+func timeoutMinDuration(minutes float64) time.Duration {
+	d := time.Duration(math.Round(minutes * float64(time.Minute)))
+	if minutes > 0 && d <= 0 {
+		return time.Nanosecond
+	}
+	return d
 }
