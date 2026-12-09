@@ -56,8 +56,8 @@ func (d Deps) envSlice() []string {
 
 // Command is the `eval` module.
 func Command(d Deps) *cobra.Command {
-	root := registry.Group("eval", "skill 评测执行器：改前 / 改后回放（replay）、减法消融（ablate）")
-	root.AddCommand(replayCommand(d), ablateCommand(d))
+	root := registry.Group("eval", "skill 评测执行器：改前 / 改后回放（replay）、路由回归（route）、减法消融（ablate）")
+	root.AddCommand(replayCommand(d), routeCommand(d), ablateCommand(d))
 	return root
 }
 

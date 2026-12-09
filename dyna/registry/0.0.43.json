@@ -1408,6 +1408,107 @@
       ]
     },
     {
+      "command": "eval route",
+      "module": "eval",
+      "use": "route",
+      "summary": "跑路由回归：对一句人的原话只跑当前插件的前几轮，用代码核对必须加载的 skill 与 reference、不该加载的 skill（仅看第一个期望 skill 之前）；--changed 按 git diff 选用例，没碰 skill 时零花费退出 0；相同插件内容、用例和模型命中缓存不重跑。退出码：0 全过（含 known_fail） · 1 有不过或预算用完 · 2 参数/格式错或环境缺 · 5 会话无产出",
+      "caller": "session",
+      "next": "dyna eval route --help",
+      "args": [
+        {
+          "name": "after-plugin",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "改后插件目录"
+        },
+        {
+          "name": "all",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "跑全部路由用例"
+        },
+        {
+          "name": "budget",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "整轮花费上限（美元，默认 25）"
+        },
+        {
+          "name": "case",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "要跑的单个路由用例名"
+        },
+        {
+          "name": "cases-root",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "路由用例根目录（其下放 cases/）"
+        },
+        {
+          "name": "changed",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "按 git diff 选路由用例（相对指定基准，如 origin/main）"
+        },
+        {
+          "name": "dyna",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "会话使用的 dyna 路径（覆盖 IDEA_LOOP_DYNA_BIN）"
+        },
+        {
+          "name": "home-repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "home 仓库目录（用例带 home_commit 时使用，默认 home 目录）"
+        },
+        {
+          "name": "list",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "列出全部路由用例并检查格式问题"
+        },
+        {
+          "name": "model",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "传给 Claude 会话的模型别名（默认本机设置里的模型）"
+        },
+        {
+          "name": "out",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "运行产物输出目录"
+        },
+        {
+          "name": "repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "被测项目的 git 仓库目录（默认从 --worktree 或插件所在 git 根取）"
+        },
+        {
+          "name": "worktree",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "工作树目录，等价于 --repo <dir> --after-plugin <dir>/idea-loop --cases-root <dir>/idea-loop/evals/route"
+        }
+      ]
+    },
+    {
       "command": "git commit",
       "module": "git",
       "use": "commit [文件]...",
