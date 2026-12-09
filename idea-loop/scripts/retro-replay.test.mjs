@@ -184,6 +184,20 @@ test('replayChildEnv: the four gh token variables are gone, GH_CONFIG_DIR is the
   assert.deepEqual(parent, snapshot, 'the object passed in was not changed');
 });
 
+test('replayChildEnv: a GitHub token under any name (a GH or GITHUB part and a TOKEN or PAT part) is gone; PATH, GITHUB_ACTIONS, GH_HOST and other tokens pass on', () => {
+  const tokens = {
+    GITHUB_PERSONAL_ACCESS_TOKEN: 'p1', GITHUB_PAT: 'p2', GH_PAT: 'p3', COPILOT_GITHUB_TOKEN: 'p4',
+    GH_TOKEN: 't1', GITHUB_TOKEN: 't2', GH_ENTERPRISE_TOKEN: 't3', GITHUB_ENTERPRISE_TOKEN: 't4',
+  };
+  const kept = { PATH: '/usr/bin', GITHUB_ACTIONS: 'true', GH_HOST: 'github.com', SOME_TOKEN: 's' };
+  const parent = { ...tokens, ...kept, GH_CONFIG_DIR: '/home/me/.config/gh' };
+  const snapshot = structuredClone(parent);
+  const env = replayChildEnv(parent, '/run/dir/gh-config');
+  for (const k of Object.keys(tokens)) assert.ok(!(k in env), `${k} is removed`);
+  assert.deepEqual(env, { ...kept, GH_CONFIG_DIR: '/run/dir/gh-config' });
+  assert.deepEqual(parent, snapshot, 'the object passed in was not changed');
+});
+
 test('replayChildEnv: when the parent has no gh variables at all, GH_CONFIG_DIR is still set to the empty dir', () => {
   assert.deepEqual(replayChildEnv({ PATH: '/usr/bin' }, '/e'), { PATH: '/usr/bin', GH_CONFIG_DIR: '/e' });
 });

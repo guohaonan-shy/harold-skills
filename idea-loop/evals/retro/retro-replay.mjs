@@ -43,9 +43,9 @@
  * A goal case (`goal_from` in case.json instead of `quote`) is judged the same way; its pre-change "yes" reads "不过：改前就做得到".
  * A human can overrule a judgement: see --settle.
  *
- * No process the runner starts (the two runs, the judge, Codex) has a `gh` login: they get this process's environment without
- * `GH_TOKEN` / `GITHUB_TOKEN` / `GH_ENTERPRISE_TOKEN` / `GITHUB_ENTERPRISE_TOKEN`, and with `GH_CONFIG_DIR` pointing at an empty dir
- * under the run dir. The project copy stands at the case's commit, but a `gh` read would still answer from the machine's login with
+ * No process the runner starts (the two runs, the judge, Codex) has a `gh` login: they get this process's environment without any
+ * variable whose name, split on `_` (any case), has a `GH` or `GITHUB` part and a `TOKEN` or `PAT` part (`GH_TOKEN`, `GITHUB_TOKEN`,
+ * `GITHUB_PERSONAL_ACCESS_TOKEN`, `GH_PAT`, ...), and with `GH_CONFIG_DIR` pointing at an empty dir under the run dir. The project copy stands at the case's commit, but a `gh` read would still answer from the machine's login with
  * what happened after it (an issue closed since, a PR merged since); without a login every `gh` read fails. The environment is
  * made by `replayChildEnv` in replay.mjs; this process's own environment and the machine's login are untouched. Not stopped:
  * reading the public repository's web pages (WebFetch, `curl`).
