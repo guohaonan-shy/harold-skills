@@ -18,6 +18,7 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/designmd"
 	designmcp "github.com/guohaonan-shy/harold-skills/dyna/internal/design/mcp"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/dreaming"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/eval"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/git"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/issues"
@@ -116,6 +117,7 @@ func NewRoot(io IO) *cobra.Command {
 	root.AddCommand(rt.Command(rt.Deps{Env: io.Env, Stdin: io.Stdin, Stdout: io.Stdout, Stderr: io.Stderr, Now: io.Now, Cwd: io.Cwd}))
 	root.AddCommand(pluginroot.Command(pluginroot.Deps{Env: io.Env, Stdout: io.Stdout}))
 	root.AddCommand(trace.Command(trace.Deps{Stdout: io.Stdout, Env: io.Env, Now: io.Now, GH: io.GH}))
+	root.AddCommand(eval.Command(eval.Deps{Env: io.Env, Stdout: io.Stdout, Stderr: io.Stderr, Cwd: io.Cwd, Now: io.Now}))
 	root.AddCommand(registryCommand(io), versionCommand(io))
 	return root
 }
