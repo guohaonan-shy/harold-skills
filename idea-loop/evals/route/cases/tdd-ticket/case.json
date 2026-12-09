@@ -1,0 +1,8 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "要实现的是 slugify 函数的一个新行为：连续的空格合并成一个连字符。按 TDD 来，先写一个会红的测试，再让它变绿",
+  "expect_skills": [
+    "idea-loop:tdd"
+  ],
+  "synthetic_basis": "tdd 的 description：「red → green 循环怎么跑……按 TDD 实现工单或写测试时用」（第一次整套真跑里「按 TDD 来做这张工单」没有工单可做，模型去找工单，没加载 skill，所以改成自带要做的事）"
+}

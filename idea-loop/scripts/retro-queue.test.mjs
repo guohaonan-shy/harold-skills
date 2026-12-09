@@ -7,7 +7,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendReplayResults, buildReplayEntry, describeExercised, reviewLoopPath, summarizeResults } from '../evals/retro/queue.mjs';
+import { appendReplayResults, buildReplayEntry, describeExercised, efficiencyLine, reviewLoopPath, summarizeResults } from '../evals/retro/queue.mjs';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -185,4 +185,63 @@ test('the check line says which file, skill or agent was hit, or that it does no
   assert.equal(describeExercised(undefined), null);
   const text = buildReplayEntry({ round: 1, ...ENTRY_INPUT([pass('a')]) });
   assert.doesNotMatch(text, /改动核对/, 'a result with no check recorded says nothing about one');
+});
+
+// The efficiency line under a case. Only a run that answered "yes" is compared.
+
+/** The part of `dyna trace read --json` the line reads. */
+const health = (o = {}) => ({
+  turns: 10, agent_ms: 80_000, tokens: { output: 3_000 }, output_tokens_from: 'result', cost_usd: 0.5,
+  tool_errors: { Bash: 2, Read: 1 }, dyna: { errors: { 'issues set': 1, 'pr loop': 1 } }, bypass: { 'git push': 2 }, ...o,
+});
+const better = health({ turns: 7, agent_ms: 55_000, tokens: { output: 2_100 }, cost_usd: 0.4, tool_errors: {}, dyna: { errors: {} }, bypass: {} });
+
+test('efficiencyLine: both sides answered yes -> the two sides side by side with the difference, all seven numbers', () => {
+  const line = efficiencyLine({ trace: { before: health(), after: better }, judged: { before: 'yes', after: 'yes' } });
+  assert.equal(line, '效率（改前 → 改后）：轮数 10 → 7（-3）；AI 干活 1 分 20 秒 → 55 秒（-25 秒）；输出 token 3,000 → 2,100（-900）；费用 $0.50 → $0.40（-$0.10）；工具报错合计 3 → 0（-3）；dyna 报错合计 2 → 0（-2）；绕路合计 2 → 0（-2）');
+});
+
+test('efficiencyLine: a run that got dearer shows a plus; an unchanged number says so', () => {
+  const line = efficiencyLine({ trace: { before: better, after: health({ turns: 7 }) }, judged: { before: 'yes', after: 'yes' } });
+  assert.match(line, /轮数 7 → 7（不变）/);
+  assert.match(line, /AI 干活 55 秒 → 1 分 20 秒（\+25 秒）/);
+  assert.match(line, /费用 \$0\.40 → \$0\.50（\+\$0\.10）/);
+  assert.match(line, /工具报错合计 0 → 3（\+3）/);
+});
+
+test('efficiencyLine: the pre-change run answered no -> only the post-change numbers, and it says the pre-change run failed and is not compared', () => {
+  const line = efficiencyLine({ trace: { before: health(), after: better }, judged: { before: 'no', after: 'yes' } });
+  assert.match(line, /^效率：改前答否，是失败的运行，不比；改后：轮数 7；AI 干活 55 秒；输出 token 2,100；费用 \$0\.40；工具报错合计 0；dyna 报错合计 0；绕路合计 0$/);
+  assert.doesNotMatch(line, /→|（[-+]/);
+});
+
+test('efficiencyLine: the post-change run answered no -> its numbers are marked as a failed run and nothing is compared, whatever the pre-change answer', () => {
+  for (const before of ['yes', 'no']) {
+    const line = efficiencyLine({ trace: { before: health(), after: better }, judged: { before, after: 'no' } });
+    assert.match(line, /^效率：改后答否，是失败的运行，不比；改后（失败的运行）：轮数 7；/, before);
+    assert.doesNotMatch(line, /→|（[-+]/, before);
+  }
+});
+
+test('efficiencyLine: no health recorded (a result from before this existed), or no answer from the judge -> no line', () => {
+  assert.equal(efficiencyLine({ trace: undefined, judged: { before: 'yes', after: 'yes' } }), null);
+  assert.equal(efficiencyLine({ trace: { before: health() }, judged: { before: 'yes', after: 'yes' } }), null);
+  assert.equal(efficiencyLine({ trace: { before: health(), after: better }, judged: { before: undefined, after: undefined } }), null);
+  assert.equal(efficiencyLine({ trace: { before: health(), after: better }, judged: { before: 'yes', after: undefined } }), null);
+});
+
+test('efficiencyLine: a cost the log cannot price shows as ?, and an output count cut short (no summary) says it is too small', () => {
+  const line = efficiencyLine({ trace: { before: health(), after: health({ cost_usd: null, output_tokens_from: 'replies', tokens: { output: 40 } }) }, judged: { before: 'yes', after: 'yes' } });
+  assert.match(line, /费用 \$0\.50 → \?；/, 'no difference to a number that is missing');
+  assert.match(line, /输出 token 3,000 → 40（偏小，没有汇总）；/, 'and none to one that is too small');
+});
+
+test('the entry under a case carries the efficiency line when the result has the health and the judged answers; a result without them is as before', () => {
+  const traced = { ...pass('a'), trace: { before: health(), after: better }, judged: { before: 'no', after: 'yes' } };
+  const text = buildReplayEntry({ round: 1, ...ENTRY_INPUT([traced]) });
+  assert.match(text, /^  - 效率：改前答否，是失败的运行，不比；改后：轮数 7；/m);
+  assert.doesNotMatch(text, /效率：效率/);
+  assert.deepEqual(unsettled(text), [], 'the line does not change whether the entry is settled');
+  assert.match(buildReplayEntry({ round: 1, ...ENTRY_INPUT([{ ...traced, judged: { before: 'yes', after: 'yes' } }]) }), /^  - 效率（改前 → 改后）：轮数 10 → 7（-3）/m);
+  assert.doesNotMatch(buildReplayEntry({ round: 1, ...ENTRY_INPUT([pass('a')]) }), /效率/);
 });

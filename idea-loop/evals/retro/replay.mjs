@@ -3,7 +3,6 @@
  * everything it has to decide from what those sessions produced is here, so it can be tested without them.
  */
 
-import { normalize } from 'node:path';
 import { BOOTSTRAP_FILES, normalizeRemote, parseProjects } from './home-projects.mjs';
 
 const ANSWERS ={ 是: 'yes', yes: 'yes', y: 'yes', 否: 'no', no: 'no', n: 'no' };
@@ -60,75 +59,42 @@ export function injectedFiles(runtime) {
   return runtime ? ['runtime/capabilities.md', `runtime/${runtime}.md`] : [];
 }
 
-/** Does a shell command name `path` as a path relative to the working dir: at the start, or after a space, quote, `./` or a shell operator, not as the tail of a longer path. */
-function namesRelativePath(command, path) {
-  const escaped = path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(^|[\\s'"=(;|&<>]|\\./)${escaped}`).test(command);
-}
-
 /**
- * Did the post-change run use what the change touched? `events` is the post-change run's event stream (parsed events, main
- * session and sub-agents alike); `change` is `{files, skills, agents}` (see `changeSetOf` in the runner): the files added or
- * modified under the plugin's `skills/`, `agents/` and `runtime/`, relative to the plugin dir, the skills those files belong to
- * (`<plugin>:<skill dir>`) and the agents among them (`<plugin>:<file name without .md>`). `roots` are the spellings of the
- * dir the post-change plugin was loaded from, as a path in the stream would show it, and (when the runner swapped the changed files
- * into the project's own copy of the plugin) the spellings of that copy in the project; `projectRelDirs` are where that copy is,
- * relative to the project dir (`['idea-loop']`; `''` for a plugin at the project root), so a Bash command that reads a changed file
- * by a path relative to the project counts too. `prompt` is what the run was given.
+ * Did the post-change run use what the change touched? `trace` is the run's health, what `dyna trace read --json` says of its event
+ * stream (the runner passes the plugin spellings: the dir the post-change plugin was loaded from, and the project's own copy of it when the
+ * changed files were swapped in, so `plugin_files` holds the plugin files the run read, by path inside the plugin, whether it Read
+ * them or named them in a Bash command); this function reads no event stream. It uses `plugin_files`, `skills` and `agents` (main
+ * session) and `subagents.skills` (what sub-agents loaded). `change` is `{files, skills, agents}` (see `changeSetOf` in the runner): the
+ * files added or modified under the plugin's `skills/`, `agents/` and `runtime/`, relative to the plugin dir, the skills those files
+ * belong to (`<plugin>:<skill dir>`) and the agents among them (`<plugin>:<file name without .md>`). `prompt` is what the run was given.
  *
- * Used = any one of: a Read of a changed file (or a Bash command naming its full path), a Skill call for a skill that owns a
- * changed file, an Agent call for a changed agent definition, or a prompt that starts with such a skill's slash command (the
- * harness loads that skill itself, no tool call shows it), or a changed file the SessionStart hook injects (see `injectedFiles`;
- * `runtime` says which runtime's data that is, without it nothing counts): the session has it from the
- * start, so no tool call shows it either, and a read or call in the stream is reported in its place. `injected` lists more such files
+ * Used = any one of: a read of a changed file (a Read, or a Bash command naming its path), a Skill call for a skill that owns a
+ * changed file (main session or a sub-agent), an Agent call for a changed agent definition, or a prompt that starts with such a skill's
+ * slash command (the harness loads that skill itself, no tool call shows it), or a changed file the SessionStart hook injects (see
+ * `injectedFiles`; `runtime` says which runtime's data that is, without it nothing counts): the session has it from the
+ * start, so no tool call shows it either, and a read or call in the health is reported in its place. `injected` lists more such files
  * (relative to the plugin dir): the runner passes the fixed text (RULES_FILE) when the post-change home has it, since the session
- * has it in its memory from the start.
+ * has it in its memory from the start. The health holds neither of the last two: they come from `prompt`, `runtime` and `injected`.
+ * When more than one holds, the one reported is, in this order: the slash command, a read, a skill, an agent, an injected file.
  * Returns `{status: 'hit', via: 'read'|'skill'|'agent'|'injected', name, changed}`, `{status: 'miss', changed}`, or
  * `{status: 'na', changed: 0}` when the change set is empty (only scripts changed).
  */
-export function exercisedBy(events, change, { roots = [], projectRelDirs = [], prompt = '', runtime = null, injected: alsoInjected = [] } = {}) {
-  const files = new Set(change?.files ?? []);
-  if (!files.size) return { status: 'na', changed: 0 };
-  const skills = new Set(change.skills ?? []);
-  const agents = new Set(change.agents ?? []);
-  const changed = files.size;
+export function exercisedBy(trace, change, { prompt = '', runtime = null, injected: alsoInjected = [] } = {}) {
+  const files = [...new Set(change?.files ?? [])];
+  if (!files.length) return { status: 'na', changed: 0 };
+  const changed = files.length;
   const hit = (via, name) => ({ status: 'hit', via, name, changed });
+  const loaded = (counts, name) => (counts?.[name] ?? 0) > 0;
   const slash = /^\s*\/(\S+)/.exec(String(prompt))?.[1];
-  if (slash && skills.has(slash)) return hit('skill', slash);
-  const changedFileAt = (path) => {
-    for (const root of roots) {
-      if (!path.startsWith(`${root}/`)) continue;
-      const rel = path.slice(root.length + 1);
-      if (files.has(rel)) return rel;
-    }
-    return null;
-  };
-  for (const ev of events) {
-    if (ev?.type !== 'assistant') continue;
-    for (const block of ev.message?.content ?? []) {
-      if (block?.type !== 'tool_use') continue;
-      const input = block.input ?? {};
-      if (block.name === 'Read' && typeof input.file_path === 'string') {
-        const rel = changedFileAt(normalize(input.file_path));
-        if (rel) return hit('read', rel);
-      } else if (block.name === 'Skill') {
-        if (skills.has(input.skill)) return hit('skill', input.skill);
-      } else if (block.name === 'Agent' || block.name === 'Task') {
-        if (agents.has(input.subagent_type)) return hit('agent', input.subagent_type);
-      } else if (block.name === 'Bash' && typeof input.command === 'string') {
-        for (const root of roots) {
-          const rel = [...files].find((f) => input.command.includes(`${root}/${f}`));
-          if (rel) return hit('read', rel);
-        }
-        for (const dir of projectRelDirs) {
-          const rel = [...files].find((f) => namesRelativePath(input.command, dir ? `${dir}/${f}` : f));
-          if (rel) return hit('read', rel);
-        }
-      }
-    }
-  }
+  if (slash && (change.skills ?? []).includes(slash)) return hit('skill', slash);
+  const read = files.find((f) => loaded(trace?.plugin_files, f));
+  if (read) return hit('read', read);
+  const skill = (change.skills ?? []).find((n) => loaded(trace?.skills, n) || loaded(trace?.subagents?.skills, n));
+  if (skill) return hit('skill', skill);
+  const agent = (change.agents ?? []).find((n) => loaded(trace?.agents, n));
+  if (agent) return hit('agent', agent);
   const injectedSet = [...injectedFiles(runtime), ...alsoInjected];
-  const injected = [...files].find((f) => injectedSet.includes(f));
+  const injected = files.find((f) => injectedSet.includes(f));
   if (injected) return hit('injected', injected);
   return { status: 'miss', changed };
 }

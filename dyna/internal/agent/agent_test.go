@@ -567,6 +567,24 @@ func TestClaudeRunDigestsTheStreamAsItGoesAndKeepsTheRawStream(t *testing.T) {
 	}
 }
 
+func TestClaudeRunPassesMaxTurnsOnToClaudeAndRefusesAnythingBelowOne(t *testing.T) {
+	e := setup(t)
+	cwd := t.TempDir()
+	code, _, stderr := run("agent", "claude", "run", "--prompt", "做这件事", "--cwd", cwd, "--model", "opus", "--max-turns", "3")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	want := []string{"-p", "做这件事", "--output-format", "stream-json", "--verbose", "--model", "opus", "--max-turns", "3"}
+	if got := strings.Split(strings.TrimSpace(e.read("args.txt")), "\n"); strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("claude was started with %q, want %q", got, want)
+	}
+	for _, bad := range []string{"0", "-2"} {
+		if code, _, stderr := run("agent", "claude", "run", "--prompt", "x", "--cwd", cwd, "--max-turns", bad); code == 0 || !strings.Contains(stderr, "--max-turns") {
+			t.Errorf("--max-turns %s: exit %d, stderr %q", bad, code, stderr)
+		}
+	}
+}
+
 func TestClaudeRunWithoutJSONPrintsWhatTheSessionSaidLast(t *testing.T) {
 	setup(t)
 	code, stdout, stderr := run("agent", "claude", "run", "--prompt", "x")

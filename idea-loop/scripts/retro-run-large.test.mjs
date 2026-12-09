@@ -7,6 +7,7 @@
  *   "reply: X"        final text X, and a file docs/out.md containing X
  *   "agentreply: X"   the same, but the session starts an Agent tool call first (a large case)
  *   "skill: S"        the session also calls the Skill tool for S
+ *   "turns: N", "output: N", "cost: X", "duration: MS"   N replies with usage; what the result event says of output tokens, cost and time
  * With no --plugin-dir it is the judge: yes for a product containing FIXED, else no.
  */
 import { test } from 'node:test';
@@ -29,13 +30,17 @@ const args = process.argv.slice(2);
 const prompt = args[args.indexOf('-p') + 1];
 const pd = args.includes('--plugin-dir') ? args[args.indexOf('--plugin-dir') + 1] : null;
 fs.appendFileSync(process.env.FAKE_LOG, (pd ? 'worker' : 'judge') + '\\n');
-const emit = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
-const result = (text) => emit({ type: 'result', result: text, total_cost_usd: 0.25, num_turns: 1, duration_ms: 5, modelUsage: { fake: {} } });
+const emit = (o) => process.stdout.write(JSON.stringify({ session_id: 'fake-session', ...o }) + '\\n');
+const markOf = (mark, key, fallback) => { const m = new RegExp('^' + key + ': (.*)$', 'm').exec(mark); return m ? Number(m[1]) : fallback; };
+let opts = {};
+const result = (text) => emit({ type: 'result', result: text, total_cost_usd: opts.cost ?? 0.25, num_turns: 1, duration_ms: opts.duration ?? 5, modelUsage: { fake: opts.output == null ? {} : { outputTokens: opts.output } } });
 if (pd) {
   const mark = fs.readFileSync(path.join(pd, 'MARK'), 'utf8');
+  opts = { cost: markOf(mark, 'cost'), duration: markOf(mark, 'duration'), output: markOf(mark, 'output') };
+  for (let i = 0; i < markOf(mark, 'turns', 0); i++) emit({ type: 'assistant', parent_tool_use_id: null, message: { id: 'r' + i, model: 'fake', usage: { input_tokens: 10, output_tokens: 1 }, content: [] } });
   const m = /^(agent)?reply: (.*)$/m.exec(mark);
   const text = m ? m[2] : 'nothing';
-  for (const u of mark.matchAll(/^skill: (.*)$/gm)) emit({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'tool_use', id: 'u1', name: 'Skill', input: { skill: u[1] } }] } });
+  for (const u of mark.matchAll(/^skill: (.*)$/gm)) emit({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'tool_use', id: 'u' + u.index, name: 'Skill', input: { skill: u[1] } }] } });
   if (m && m[1]) emit({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'tool_use', id: 't0', name: 'Agent', input: {} }] } });
   fs.mkdirSync('docs', { recursive: true });
   fs.writeFileSync('docs/out.md', text);
@@ -80,12 +85,12 @@ const gitIn = (cwd, ...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.
  * A PR worktree: a git repo whose `idea-loop/` plugin was "plain" at the base (branch base-point) and is `after` now,
  * with replay cases under idea-loop/evals/retro/cases. Also the fake `claude` and its log.
  */
-function setup({ after = 'reply: FIXED', cases = { 'demo-case': {} }, afterFiles = {} } = {}) {
+function setup({ before = 'reply: plain', after = 'reply: FIXED', cases = { 'demo-case': {} }, afterFiles = {} } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'retro-run-large-'));
   const wt = join(root, 'wt');
   mkdirSync(join(wt, 'idea-loop'), { recursive: true });
   writeFileSync(join(wt, 'README.md'), 'project at the decision commit\n');
-  writeFileSync(join(wt, 'idea-loop', 'MARK'), 'reply: plain');
+  writeFileSync(join(wt, 'idea-loop', 'MARK'), before);
   gitIn(wt, 'init', '-q');
   gitIn(wt, 'add', '-A');
   gitIn(wt, 'commit', '-q', '-m', 'base');
@@ -314,4 +319,29 @@ test('a stand-in claude without RETRO_CODEX_BIN never reaches a Codex: the stand
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /没找到 Codex，评委用 Claude/);
   assert.match(readFileSync(reviewLoopPath(env.wt, 12), 'utf8'), /评委：Claude/);
+});
+
+// The entry carries the same efficiency line as the terminal.
+
+test('--run-large: the entry has the efficiency line: pre-change no -> only the post-change numbers and the note that the pre-change run failed', () => {
+  const env = setup({ before: 'reply: plain\nturns: 6\ncost: 0.50', after: 'reply: FIXED\nturns: 4\ncost: 0.30\nduration: 61000\noutput: 700' });
+  const r = runner(env, ['--case', 'demo-case', '--run-large', ...runLargeArgs(env, 12)]);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const entry = readFileSync(reviewLoopPath(env.wt, 12), 'utf8');
+  assert.match(entry, /^  - 效率：改前答否，是失败的运行，不比；改后：轮数 4；AI 干活 1 分 1 秒；输出 token 700；费用 \$0\.30；/m);
+  assert.deepEqual(loopCheck(env.wt, 12).unsettled, [], 'the line does not decide whether the entry is settled');
+});
+
+test('--run-large: both sides yes (a guard case): the entry has the two sides side by side with the difference', () => {
+  const env = setup({ before: 'reply: FIXED\nturns: 6\ncost: 0.50', after: 'reply: FIXED\nturns: 4\ncost: 0.30', cases: { 'guard-case': { guard: true } } });
+  const r = runner(env, ['--case', 'guard-case', '--run-large', ...runLargeArgs(env, 12)]);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(readFileSync(reviewLoopPath(env.wt, 12), 'utf8'), /^  - 效率（改前 → 改后）：轮数 6 → 4（-2）；.*费用 \$0\.50 → \$0\.30（-\$0\.20）/m);
+});
+
+test('--run-large: the post-change run answered no: the entry marks its numbers as a failed run, and the exit code is 1 as before', () => {
+  const env = setup({ after: 'reply: plain\nturns: 4' });
+  const r = runner(env, ['--case', 'demo-case', '--run-large', ...runLargeArgs(env, 12)]);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(readFileSync(reviewLoopPath(env.wt, 12), 'utf8'), /^  - 效率：改后答否，是失败的运行，不比；改后（失败的运行）：轮数 4；/m);
 });

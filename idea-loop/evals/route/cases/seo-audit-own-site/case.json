@@ -1,0 +1,11 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "帮我给站点做一次 SEO 体检：抓取页面，对着线上页面核实有什么问题",
+  "expect_skills": [
+    "idea-loop:seo-audit"
+  ],
+  "forbid_skills": [
+    "idea-loop:competitor-analysis"
+  ],
+  "synthetic_basis": "seo-audit 的 description：「抓取站点、对着线上页面核实问题。要审计、体检一个站点时用」；forbid 的 competitor-analysis 是分析别人的站点"
+}

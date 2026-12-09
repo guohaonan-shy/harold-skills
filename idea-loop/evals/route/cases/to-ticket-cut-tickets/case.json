@@ -1,0 +1,12 @@
+{
+  "repo": "tofelair",
+  "commit": "893c24b50b378b20d0d01821aa05e182430faf63",
+  "prompt": "开始切工单",
+  "expect_skills": [
+    "idea-loop:to-ticket"
+  ],
+  "forbid_skills": [
+    "idea-loop:to-spec"
+  ],
+  "source": "本机 Claude Code 会话 b3003013（Tofelair #688 的工作区），2026-11-11；模型紧接着用 Skill 工具加载了 idea-loop:to-ticket；提交取该会话分支 issue/688-ad-report-prompt-refactor 当时的最后一次提交"
+}

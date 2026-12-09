@@ -1,0 +1,11 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "这篇文章的标题改了，帮我给它重出一张列表封面和顶部大图",
+  "expect_skills": [
+    "idea-loop:cover"
+  ],
+  "forbid_skills": [
+    "idea-loop:og"
+  ],
+  "synthetic_basis": "cover 的 description：「文章的列表封面和顶部大图：……标题或论点变了要重出时用」；forbid 的 og 是分享卡"
+}

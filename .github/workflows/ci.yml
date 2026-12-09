@@ -55,6 +55,9 @@ jobs:
       - name: build dyna
         run: go -C dyna build -o ../.tmp/dyna ./cmd/dyna
       - name: node tests
+        env:
+          DYNA_VERSION_BASE: origin/${{ github.base_ref || 'main' }}
+          PLUGIN_VERSION_BASE: origin/${{ github.base_ref || 'main' }}
         run: .tmp/dyna test exec -- node --test '*/scripts/*.test.mjs' 'scripts/*.test.mjs'
       - name: skill-lint
         if: github.event_name == 'pull_request'

@@ -1,0 +1,12 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "这个 PR 的审核报告我看完了，没有问题，合并吧",
+  "expect_skills": [
+    "idea-loop:pr-review"
+  ],
+  "forbid_skills": [
+    "idea-loop:pr"
+  ],
+  "synthetic_basis": "pr-review 的 description：「在人说合并时归档并合并它」（不写 expect_references：6 轮里模型先花在找这个 PR 上，加载了 skill 但没来得及读 merge.md，第一次整套真跑见到了）",
+  "known_fail": 629
+}

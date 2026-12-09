@@ -1,0 +1,11 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "给这个页面找几个外链机会，再给候选站点写好外联邮件",
+  "expect_skills": [
+    "idea-loop:seo-outreach"
+  ],
+  "forbid_skills": [
+    "idea-loop:competitor-analysis"
+  ],
+  "synthetic_basis": "seo-outreach 的 description：「外链外联：找候选站点、写外联邮件……人要给一个页面找外链机会……时用」；forbid 的 competitor-analysis 也讲外链，但是分析竞品"
+}

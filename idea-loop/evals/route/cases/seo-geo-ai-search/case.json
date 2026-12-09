@@ -1,0 +1,11 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "我们站点在 ChatGPT、Perplexity 这类 AI 搜索里被引用得怎么样？是在变好还是变差？",
+  "expect_skills": [
+    "idea-loop:seo-geo"
+  ],
+  "forbid_skills": [
+    "idea-loop:seo-audit"
+  ],
+  "synthetic_basis": "seo-geo 的 description：「站点在 AI 搜索里的可见性：被哪些 AI 回答提到和引用……人问 AI 搜索或 GEO 表现时用」；forbid 的 seo-audit 看的是传统搜索里的站点问题"
+}

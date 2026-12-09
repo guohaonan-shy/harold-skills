@@ -67,13 +67,26 @@ func dynaKeyOf(command string) string {
 	return key
 }
 
+func (a *analysis) loadSkill(name string) {
+	a.skills[name]++
+	a.skillOrder = append(a.skillOrder, name)
+}
+
 // note records what one tool call of the main session shows. It returns the dyna key of the call, "" when it is not
 // a dyna call.
 func (a *analysis) note(name string, input map[string]any) (dynaKey string) {
+	for _, rel := range a.scope.filesOf(a.matchers, name, input) {
+		a.pluginFiles[rel]++
+	}
+	// agentOf knows nothing of plugins: with no plugin asked about, agents stays empty like plugin_files, as --plugin-root
+	// promises.
+	if agent := agentOf(name, input); agent != "" && !a.scope.empty() {
+		a.agents[agent]++
+	}
 	switch name {
 	case "Skill":
 		if s := str(input["skill"]); s != "" {
-			a.skills[s]++
+			a.loadSkill(s)
 		}
 	case "Read":
 		for _, ref := range referencesIn(str(input["file_path"])) {

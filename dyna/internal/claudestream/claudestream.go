@@ -271,6 +271,31 @@ func keysOf(raw json.RawMessage) []string {
 	return keys
 }
 
+// ModelOutputTokens is the output tokens the result event's per-model summary (`modelUsage`) gives, added up over the
+// models: the whole run, sub-agents included. The second value is false when the event has no such summary, or it names
+// no model with an `outputTokens` count; the per-reply usage of an event is a snapshot taken as the reply begins, with
+// the output still uncounted, so it cannot stand in for this sum.
+func (ev *Event) ModelOutputTokens() (int64, bool) {
+	if len(ev.ModelUsage) == 0 {
+		return 0, false
+	}
+	var byModel map[string]struct {
+		OutputTokens *float64 `json:"outputTokens"`
+	}
+	if json.Unmarshal(ev.ModelUsage, &byModel) != nil {
+		return 0, false
+	}
+	var sum int64
+	found := false
+	for _, u := range byModel {
+		if u.OutputTokens != nil {
+			sum += int64(*u.OutputTokens)
+			found = true
+		}
+	}
+	return sum, found
+}
+
 // Escalation is a session starting a plugin agent or opening a browser.
 type Escalation struct {
 	Kind string `json:"kind"` // agent | browser

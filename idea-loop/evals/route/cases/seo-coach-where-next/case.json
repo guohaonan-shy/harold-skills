@@ -1,0 +1,11 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "我想学 SEO，但不知道下一步该做什么，也不知道该选哪个 SEO 流程",
+  "expect_skills": [
+    "idea-loop:seo-coach"
+  ],
+  "forbid_skills": [
+    "idea-loop:seo-audit"
+  ],
+  "synthetic_basis": "seo-coach 的 description：「人想学 SEO、不知道下一步做什么、要选哪个 SEO 流程时用」；forbid 的 seo-audit 是直接动手体检"
+}

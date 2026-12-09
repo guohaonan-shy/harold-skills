@@ -1,0 +1,11 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "我要给站点写一篇博客，先帮我写这篇文章的内容 brief",
+  "expect_skills": [
+    "idea-loop:seo-writing"
+  ],
+  "forbid_skills": [
+    "idea-loop:keyword-research"
+  ],
+  "synthetic_basis": "seo-writing 的 description：「站点文章的写法：写 brief、按 brief 写新文……」；forbid 的 keyword-research 是找词，不是写文章"
+}

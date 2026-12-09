@@ -1,0 +1,11 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "这个需求的设计已经冻结了，实现出来之后我觉得结果页的主按钮放右边更顺手，我接受这处跟画布不一样的做法，把它改进画布里",
+  "expect_skills": [
+    "idea-loop:design-change-sync"
+  ],
+  "forbid_skills": [
+    "idea-loop:uiux-design"
+  ],
+  "synthetic_basis": "design-change-sync 的 description：「设计已冻结的需求里，人接受了一处跟画布不同的设计，要把这处改进画布」；forbid 的 uiux-design 是从头做设计的 skill"
+}

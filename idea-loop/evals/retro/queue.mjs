@@ -40,10 +40,60 @@ export function describeExercised(ex) {
   return `用上了（${what} ${ex.name}）`;
 }
 
+// ---------- the efficiency line ----------
+//
+// Each side's health (`dyna trace read --json` of its run, kept in the result as `trace.before` / `trace.after`) gives seven numbers. A run
+// that did not give the right answer is a failed run, and a failed run's numbers are not the cost of doing the job (it may have stopped early,
+// or given up), so two sides are put side by side only when both answered "yes". It informs; it never decides pass / fail or the exit code.
+
+const sumOf = (m) => Object.values(m ?? {}).reduce((a, n) => a + (Number(n) || 0), 0);
+const int = (n) => (n == null ? '?' : Math.round(n).toLocaleString('en-US'));
+const duration = (ms) => {
+  if (ms == null) return '?';
+  const s = Math.round(ms / 1000);
+  return s >= 60 ? `${Math.floor(s / 60)} 分 ${s % 60} 秒` : `${s} 秒`;
+};
+const money = (n) => (n == null ? '?' : `$${Math.abs(n).toFixed(2)}`);
+
+/** The seven numbers of one side's health: what each is called, how to read it off the health, how to write it, and how to write a difference. */
+const EFFICIENCY = [
+  { name: '轮数', of: (t) => t.turns, show: int, diff: (d) => int(Math.abs(d)) },
+  { name: 'AI 干活', of: (t) => t.agent_ms, show: duration, diff: (d) => duration(Math.abs(d)) },
+  { name: '输出 token', of: (t) => t.tokens?.output, show: int, diff: (d) => int(Math.abs(d)), note: (t) => (t.output_tokens_from === 'replies' ? '（偏小，没有汇总）' : '') },
+  { name: '费用', of: (t) => t.cost_usd, show: money, diff: (d) => money(d) },
+  { name: '工具报错合计', of: (t) => sumOf(t.tool_errors), show: int, diff: (d) => int(Math.abs(d)) },
+  { name: 'dyna 报错合计', of: (t) => sumOf(t.dyna?.errors), show: int, diff: (d) => int(Math.abs(d)) },
+  { name: '绕路合计', of: (t) => sumOf(t.bypass), show: int, diff: (d) => int(Math.abs(d)) },
+];
+const signed = (d, text) => (d === 0 || Math.abs(d) < 0.005 ? '不变' : `${d > 0 ? '+' : '-'}${text(d)}`);
+
+/**
+ * The line under a case that says what each run cost to get there. `trace` is `{before, after}` (the health of each side), `judged` the
+ * answers `{before, after}` (`'yes'` / `'no'`, after any human override). Both "yes": the two sides and the difference. Pre-change "no":
+ * the post-change numbers alone, with the note that the pre-change run failed. Post-change "no": its numbers, marked as a failed run, and
+ * nothing compared. null when a side's health or an answer is missing (a result that kept no health, a judge that gave no answer).
+ */
+export function efficiencyLine({ trace, judged } = {}) {
+  const { before, after } = trace ?? {};
+  if (!before || !after || !judged?.before || !judged?.after) return null;
+  const alone = (side) => EFFICIENCY.map((f) => `${f.name} ${f.show(f.of(side))}${f.note?.(side) ?? ''}`).join('；');
+  if (judged.after !== 'yes') return `效率：改后答否，是失败的运行，不比；改后（失败的运行）：${alone(after)}`;
+  if (judged.before !== 'yes') return `效率：改前答否，是失败的运行，不比；改后：${alone(after)}`;
+  const parts = EFFICIENCY.map((f) => {
+    const [b, a] = [f.of(before), f.of(after)];
+    const notes = [f.note?.(before) ?? '', f.note?.(after) ?? ''];
+    const change = b == null || a == null || notes.some(Boolean) ? '' : `（${signed(a - b, f.diff)}）`;
+    return `${f.name} ${f.show(b)}${notes[0]} → ${f.show(a)}${notes[1]}${change}`;
+  });
+  return `效率（改前 → 改后）：${parts.join('；')}`;
+}
+
 function describeCase(r) {
   const lines = [`- \`${r.case}\`：${LABEL[r.outcome] ?? r.outcome}`, `  - ${r.reason}`];
   if (r.judge) lines.push(`  - 评委：${JUDGE[r.judge] ?? r.judge}`);
   if (r.exercised) lines.push(`  - 改动核对：${describeExercised(r.exercised)}`);
+  const efficiency = efficiencyLine(r);
+  if (efficiency) lines.push(`  - ${efficiency}`);
   for (const v of r.verdicts ?? []) lines.push(`  - ${v.side === 'before' ? '改前' : '改后'}：${YESNO[v.answer] ?? v.answer}　出处：${v.cite}`);
   if (r.runDir) lines.push(`  - 产物（改前、改后各一份）：\`${r.runDir}/{before,after}/artifact.md\`；花费 ${usd(r.cost)}`);
   lines.push(`  - 不同意判定？在用例旁的 \`annotations.md\` 里记「- 推翻 <run-id> 改前=是|否 ｜ 理由」，再跑 \`--settle ${r.case} --run <run 目录>\``);

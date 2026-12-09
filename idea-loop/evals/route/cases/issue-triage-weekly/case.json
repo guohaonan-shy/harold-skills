@@ -1,0 +1,11 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "backlog 里攒了一堆没分拣的 issue，做一次每周分拣",
+  "expect_skills": [
+    "idea-loop:issue-triage"
+  ],
+  "forbid_skills": [
+    "idea-loop:issue-session"
+  ],
+  "synthetic_basis": "issue-triage 的 description 里的触发词「分拣 backlog」；forbid 的 issue-session 是接手一个 issue 的那个"
+}

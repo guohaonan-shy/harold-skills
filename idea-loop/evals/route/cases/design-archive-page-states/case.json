@@ -1,0 +1,12 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "帮我查一下设计档案里「结果页」现在有哪几个状态，每个状态对应哪张画布",
+  "expect_skills": [
+    "idea-loop:design-archive"
+  ],
+  "forbid_skills": [
+    "idea-loop:design-modeling"
+  ],
+  "synthetic_basis": "design-archive 的 description 里的触发词「查某个页面或状态的现状」；forbid 的 design-modeling 也管设计文档（DESIGN.md），容易混",
+  "known_fail": 624
+}

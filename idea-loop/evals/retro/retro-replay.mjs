@@ -22,14 +22,26 @@
  * this happens before the project's initial commit, so what the run wrote does not list the swapped files. Without it, a run that reads the
  * plugin's files straight out of the project would read the same old rule on both sides.
  *
- * Before the judge, the runner checks that the post-change run used the change: the change set is the files added or modified
- * under the plugin's `skills/` and `agents/` between the pre-change and the post-change plugin; the run used it when its event
- * stream (main session and sub-agents) reads one of them (a Read, or a Bash command naming its full path or its path relative to the project; the project's own copy of the plugin counts as a place the post-change plugin sits), calls a skill one of them
- * belongs to (Skill tool, or a prompt that starts with that skill's slash command), or starts an agent one of them defines (Agent
+ * Each side's run is read once, by `dyna trace read <its stream> --json` (the command line is the one place that reads the event stream;
+ * this runner reads none): the plugin spellings it is given are the copy this side's `--plugin-dir` points at and, when the changed files
+ * were swapped into the project's own copy of the plugin, that copy and its dir relative to the project. The whole output is kept in
+ * `result.json` as `trace.before` / `trace.after`, and a run whose stream it cannot read is not a result (exit 5).
+ *
+ * Before the judge, the runner checks that the post-change run used the change, from that health (`exercisedBy` in replay.mjs): the change
+ * set is the files added or modified under the plugin's `skills/` and `agents/` between the pre-change and the post-change plugin; the
+ * run used it when it read one of them (a Read, or a Bash command naming its full path or its path relative to the project; the project's
+ * own copy of the plugin counts as a place the post-change plugin sits), loaded a skill one of them belongs to (Skill tool, in the main
+ * session or a sub-agent, or a prompt that starts with that skill's slash command), or started an agent one of them defines (Agent
  * tool), or when one of them is a file the plugin's SessionStart hook injects (runtime, its reference: the session has
- * them from the start, nothing shows it; a read or call in the stream is reported first). Used: the judge's answer decides as before, and `result.json` records what was hit (`exercised`). Not used: the judge still
+ * them from the start, nothing shows it; a read or call is reported first). Used: the judge's answer decides, and `result.json` records what was hit (`exercised`). Not used: the judge still
  * runs (its answers stay in the result for the human) but the outcome is `not-exercised` ("用例没测到改动"), exit 1, not a pass.
  * An empty change set (only scripts changed) is recorded as "不适用" and the judge decides.
+ *
+ * The report and the `--run-large` entry carry one more line from the two healths, the efficiency line (`efficiencyLine` in queue.mjs):
+ * turns, the time the AI worked, output tokens, cost, tool errors, dyna errors and detours (hand-written gh / git). Only when both sides
+ * answered "yes" are the two put side by side, with the difference; a side that answered "no" is a failed run and is not compared (a failed
+ * run may be cheap only because it gave up). The line is information: it changes neither the outcome nor the exit code. `--settle` leaves the
+ * health as it is and writes the line again from the settled answers.
  *
  * The input is only the human's words: the two runs get exactly the case's `prompt` (a case whose prompt says it is a
  * test is refused), and each runs in `<tmp dir>/<random>/<project name>`, a path with nothing about retro, replay, before
@@ -120,14 +132,14 @@
  * `claude` means a test, and the stand-in judges), and `RETRO_JUDGE_ORDER` (`after-first` / `before-first`) fixes the A/B order: the tests use these.
  */
 
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, readSync, openSync, closeSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { randomBytes, randomInt } from 'node:crypto';
 import { homedir, tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 import { checkCasesDir, loadCases, revealingWordsIn, validateCase } from './cases.mjs';
-import { appendReplayResults, describeExercised, reviewLoopPath, summarizeResults } from './queue.mjs';
+import { appendReplayResults, describeExercised, efficiencyLine, reviewLoopPath, summarizeResults } from './queue.mjs';
 import {
   applyExercised, buildArtifact, buildJudgePrompt, buildWorkerPrompt, decideOutcome, estimateCostUsd, exercisedBy, fileBody, homeAgentsMd, homeCopyEntries,
   homeProjectName, homeRemote, homeSourceOf, parseOverrides, parseVerdict, productsInOrder, projectMapMd, registerProject, relabelLarge, replayChildEnv,
@@ -142,7 +154,7 @@ const CLAUDE = process.env.RETRO_CLAUDE_BIN || 'claude';
 const CODEX_ARGS = ['--model', 'gpt-5.6-sol', '--effort', 'high'];
 
 /** The `dyna` that starts the sessions: `IDEA_LOOP_DYNA_BIN`, else the installed one, else the one on PATH. */
-function dynaBin() {
+export function dynaBin() {
   if (process.env.IDEA_LOOP_DYNA_BIN) return process.env.IDEA_LOOP_DYNA_BIN;
   const installed = join(homedir(), '.idea-loop', 'bin', 'dyna');
   return existsSync(installed) ? installed : 'dyna';
@@ -157,7 +169,7 @@ function onPath(name) {
 }
 
 /** Run `dyna <args>` to the end; resolves `{ status, stdout, stderr }` (status null when dyna could not be started). */
-function runDyna(args, { cwd, env }) {
+export function runDyna(args, { cwd, env }) {
   return new Promise((resolvePromise) => {
     const child = spawn(dynaBin(), args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '';
@@ -172,6 +184,21 @@ function runDyna(args, { cwd, env }) {
 async function sessionRuntime() {
   const r = await runDyna(['runtime', 'name'], { env: process.env });
   return r.status === 0 && r.stdout.trim() ? r.stdout.trim() : null;
+}
+
+/**
+ * The health of one run: `dyna trace read <stream> --json`, told where the plugin was loaded from (`roots`, absolute dirs) and where it
+ * sits in the project (`relDirs`), so the plugin files the run read are counted. Resolves `{ok: true, trace}` or `{ok: false, why}`.
+ */
+export async function readTrace({ streamPath, roots = [], relDirs = [], env }) {
+  const args = ['trace', 'read', streamPath, '--json', ...roots.flatMap((r) => ['--plugin-root', r]), ...relDirs.flatMap((d) => ['--plugin-rel-dir', d])];
+  const r = await runDyna(args, { cwd: dirname(streamPath), env });
+  if (r.status !== 0) return { ok: false, why: (r.stderr || r.stdout || `退出码 ${r.status}`).trim() };
+  try {
+    return { ok: true, trace: JSON.parse(r.stdout) };
+  } catch (e) {
+    return { ok: false, why: `输出不是 JSON：${e.message}` };
+  }
 }
 
 /** A session's timeout in minutes: 20 for a small case, 45 for `--run-large` (large cases take longer). */
@@ -237,16 +264,16 @@ function resolveTargets(o, { needPlugin = true, needCases = true } = {}) {
   return t;
 }
 
-function sh(cwd, cmd, args, input) {
+export function sh(cwd, cmd, args, input) {
   const r = spawnSync(cmd, args, { cwd, input, maxBuffer: 1 << 30 });
   if (r.status !== 0) throw new Error(`${cmd} ${args.join(' ')} failed: ${r.stderr?.toString()}`);
   return r.stdout;
 }
 
-const git = (cwd, ...args) => sh(cwd, 'git', ['-c', 'user.name=retro', '-c', 'user.email=retro@example.invalid', ...args]);
+export const git = (cwd, ...args) => sh(cwd, 'git', ['-c', 'user.name=retro', '-c', 'user.email=retro@example.invalid', ...args]);
 
 /** Unpack `git archive <treeish>` of `repo` into a fresh `dest`. */
-function extractArchive(repo, treeish, dest) {
+export function extractArchive(repo, treeish, dest) {
   rmSync(dest, { recursive: true, force: true });
   mkdirSync(dest, { recursive: true });
   sh(dest, 'tar', ['-x', '-C', dest], git(repo, 'archive', treeish));
@@ -257,7 +284,7 @@ function extractArchive(repo, treeish, dest) {
  * on the unpacked files, before the initial commit: what it changes is part of the project's starting state, not something the
  * run wrote.
  */
-function prepareProject(repo, commit, dest, beforeCommit) {
+export function prepareProject(repo, commit, dest, beforeCommit) {
   extractArchive(repo, commit, dest);
   beforeCommit?.(dest);
   git(dest, 'init', '-q');
@@ -269,13 +296,13 @@ function prepareProject(repo, commit, dest, beforeCommit) {
 const NO_PUSH_URL = 'file:///nonexistent/no-push';
 
 /** The remote of `repo` (its `origin`), or null. */
-function originOf(repo) {
+export function originOf(repo) {
   const r = spawnSync('git', ['remote', 'get-url', 'origin'], { cwd: repo, encoding: 'utf8' });
   return r.status === 0 ? r.stdout.trim() : null;
 }
 
 /** Give the project copy an `origin` (what `dyna home` matches against home's project list) that cannot be pushed to. */
-function connectOrigin(project, remote) {
+export function connectOrigin(project, remote) {
   git(project, 'remote', 'add', 'origin', remote);
   git(project, 'remote', 'set-url', '--push', 'origin', NO_PUSH_URL);
 }
@@ -434,7 +461,7 @@ const isPlainName = (n) => /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(n ?? '') && !reve
  */
 const madeTmp = new Set();
 /** Run as the command (not imported by a test): on an interrupt, remove what this process made, then end as the signal would. */
-function cleanUpOnInterrupt() {
+export function cleanUpOnInterrupt() {
   for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
     process.once(sig, () => {
       for (const d of madeTmp) rmSync(d, { recursive: true, force: true });
@@ -444,7 +471,7 @@ function cleanUpOnInterrupt() {
 }
 
 /** A fresh `<tmp dir>/<random>/<name>` for a run to work in; the random part keeps the two runs of a case apart. */
-function workDirFor(name) {
+export function workDirFor(name) {
   const dir = join(tmpdir(), randomBytes(8).toString('hex'), name);
   mkdirSync(dir, { recursive: true });
   madeTmp.add(dirname(dir));
@@ -456,7 +483,7 @@ function workDirFor(name) {
  * "Base directory" shows it. Both sides get the same dir name (the plugin's own, `project`-style fallback when it would give the
  * test away) under their own random dir, so nothing in the path says retro, replay, before, after or eval. `remove()` deletes the copy.
  */
-function stagePlugin(src, afterPlugin) {
+export function stagePlugin(src, afterPlugin) {
   const own = basename(afterPlugin);
   const dir = workDirFor(isPlainName(own) ? own : 'plugin');
   cpSync(src, dir, { recursive: true });
@@ -607,39 +634,6 @@ export function changeSetOf(beforeDir, afterDir, pluginName) {
   return { files, skills: [...skills].sort(), agents: [...agents].sort() };
 }
 
-/** The parsed events of a stream file, one at a time (the file can be huge: it holds screenshots, so it is read in chunks). */
-function* eventsOf(path) {
-  const fd = openSync(path, 'r');
-  const chunk = Buffer.alloc(1 << 20);
-  let pending = Buffer.alloc(0);
-  const parse = (buf) => {
-    try {
-      return JSON.parse(buf.toString('utf8'));
-    } catch {
-      return null; // a blank line, or the last line cut off by a timeout
-    }
-  };
-  try {
-    for (;;) {
-      const n = readSync(fd, chunk, 0, chunk.length, null);
-      if (n === 0) break;
-      pending = Buffer.concat([pending, chunk.subarray(0, n)]);
-      let nl;
-      while ((nl = pending.indexOf(10)) >= 0) {
-        const ev = parse(pending.subarray(0, nl));
-        pending = pending.subarray(nl + 1);
-        if (ev) yield ev;
-      }
-    }
-    if (pending.length) {
-      const ev = parse(pending);
-      if (ev) yield ev;
-    }
-  } finally {
-    closeSync(fd);
-  }
-}
-
 /** The facts about a session that produced no stream at all. */
 const NO_DIGEST = { session: { tools: {}, referoCalls: 0 }, subagents: { tools: {}, referoCalls: 0 }, result: null };
 
@@ -647,9 +641,10 @@ const NO_DIGEST = { session: { tools: {}, referoCalls: 0 }, subagents: { tools: 
  * Run one `claude -p` to the end, through `dyna agent claude run`: the event stream is kept at `streamPath`, and the
  * command reads it as it comes. With `watch`, the first plugin-agent or browser tool call in the stream ends the session
  * at once and is returned as `escalation`. `plugin` (a plugin dir) also means the unattended run: permissions are skipped.
+ * `maxTurns` ends the session after that many turns (route.mjs; the replay runs have no limit).
  * Resolves `{ status, stderr, escalation, timedOut, digest }`: `status` is claude's own exit code, `digest` what the session did.
  */
-async function runClaude({ prompt, plugin, cwd, streamPath, timeoutMs, watch, env, model }) {
+export async function runClaude({ prompt, plugin, cwd, streamPath, timeoutMs, watch, env, model, maxTurns }) {
   const promptFile = `${streamPath}.prompt.md`;
   writeFileSync(promptFile, prompt);
   const args = ['agent', 'claude', 'run', '--json', '--bin', CLAUDE, '--prompt-file', promptFile, '--cwd', cwd, '--stream', streamPath,
@@ -657,6 +652,7 @@ async function runClaude({ prompt, plugin, cwd, streamPath, timeoutMs, watch, en
   if (plugin) args.push('--plugin-dir', plugin, '--skip-permissions');
   if (watch) args.push('--stop-on-escalation');
   if (model) args.push('--model', model);
+  if (maxTurns) args.push('--max-turns', String(maxTurns));
   const r = await runDyna(args, { cwd, env });
   let summary = null;
   try {
@@ -737,6 +733,7 @@ async function executeReplay(opts, t, c, { runLarge = false } = {}) {
   let exercised = null;
   const products = {};
   const costs = {};
+  const traces = {};
   for (const s of sides) {
     const dir = join(runDir, s.side);
     const project = workDirFor(projectName(t.repo));
@@ -792,12 +789,18 @@ async function executeReplay(opts, t, c, { runLarge = false } = {}) {
       writeFileSync(join(dir, 'digest.json'), JSON.stringify({ session: digest.session, subagents: digest.subagents, result: { ...digest.result, text: undefined } }, null, 2));
       writeFileSync(join(dir, 'artifact.md'), products[s.side]);
       console.log(` 完成，${usd(digest.result.cost)}`);
+      // the paths in the stream are the staged copy's; the project's own copy of the plugin, when the changed files were swapped into
+      // it, is a place this side's plugin sits too
+      const inProject = swapped ? [join(project, pluginRelDir), join(realpathSync(project), pluginRelDir)].map((p) => p.replace(/\/+$/, '')) : [];
+      const roots = [...new Set([staged.dir, realpathSync(staged.dir), ...inProject])];
+      const health = await readTrace({ streamPath, roots, relDirs: swapped && pluginRelDir ? [pluginRelDir] : [], env: childEnv });
+      if (!health.ok) {
+        console.log(` 体检读不了：${health.why}`);
+        return { code: 5, runDir, message: `${s.side === 'before' ? '改前' : '改后'}那一遍的体检（dyna trace read）读不了：${health.why}；现场在 ${dir}` };
+      }
+      traces[s.side] = health.trace;
       if (s.side === 'after') {
-        // before the judge: did this run use what the change touched? (the paths in its stream are the staged copy's)
-        // the project's own copy of the plugin, when the changed files were swapped into it, is a place the post-change plugin sits too
-        const inProject = swapped ? [join(project, pluginRelDir), join(realpathSync(project), pluginRelDir)].map((p) => p.replace(/\/+$/, '')) : [];
-        const roots = [...new Set([staged.dir, realpathSync(staged.dir), ...inProject])];
-        exercised = exercisedBy(eventsOf(streamPath), change, { roots, projectRelDirs: swapped ? [pluginRelDir] : [], prompt: buildWorkerPrompt(c), runtime: await sessionRuntime(),
+        exercised = exercisedBy(traces.after, change, { prompt: buildWorkerPrompt(c), runtime: await sessionRuntime(),
           injected: home.rules ? [RULES_FILE] : [] }); // the fixed text sits in the session's memory from the start, like the SessionStart files
         console.log(`改动核对：${describeExercised(exercised)}`);
       }
@@ -850,7 +853,7 @@ async function executeReplay(opts, t, c, { runLarge = false } = {}) {
   const judged = { before: verdicts?.[0].answer, after: verdicts?.[1].answer };
   const decision = applyExercised(decideOutcome({ ...judged, guard: Boolean(c.guard), goal: Boolean(c.goal_from) }), exercised);
   const cost = Object.values(costs).reduce((a, b) => a + (b ?? 0), 0);
-  const result = { case: c.name, runId, commit: c.commit, question: c.question, judge, afterIs, verdicts, judged, exercised, ...decision, guard: Boolean(c.guard), goal: Boolean(c.goal_from), costs, cost, settled: false };
+  const result = { case: c.name, runId, commit: c.commit, question: c.question, judge, afterIs, verdicts, judged, exercised, trace: traces, ...decision, guard: Boolean(c.guard), goal: Boolean(c.goal_from), costs, cost, settled: false };
   writeFileSync(join(runDir, 'result.json'), JSON.stringify(result, null, 2));
   return { code: report(result, runDir, c.name, t.casesRoot), result, runDir };
 }
@@ -887,6 +890,8 @@ function report(result, runDir, name, casesRoot) {
   if (result.judge) console.log(`  评委：${result.judge === 'codex' ? 'Codex' : 'Claude'}`);
   if (result.exercised) console.log(`  改动核对：${describeExercised(result.exercised)}`);
   for (const v of result.verdicts ?? []) console.log(`  ${v.side === 'before' ? '改前' : '改后'}：${v.answer === 'yes' ? '是' : '否'}  出处：${v.cite}`);
+  const efficiency = efficiencyLine(result);
+  if (efficiency) console.log(`  ${efficiency}`);
   const judgeCost = result.judge === 'codex' ? 'Codex，不占 Claude 额度' : usd(result.costs.judge);
   console.log(`  实际花费：${usd(result.cost)}（改前 ${usd(result.costs.before)}，改后 ${usd(result.costs.after)}，判定 ${judgeCost}）`);
   console.log(`  产物：${runDir}/{before,after}/artifact.md`);
@@ -929,7 +934,7 @@ async function replayLarge(t, name, opts) {
   try {
     const r = await executeReplay(opts, t, c, { runLarge: true });
     if (r.result) {
-      return { case: name, outcome: r.result.outcome, reason: r.result.reason, judge: r.result.judge, exercised: r.result.exercised, verdicts: r.result.verdicts ?? undefined, cost: r.result.cost, runDir: r.runDir };
+      return { case: name, outcome: r.result.outcome, reason: r.result.reason, judge: r.result.judge, exercised: r.result.exercised, verdicts: r.result.verdicts ?? undefined, judged: r.result.judged, trace: r.result.trace, cost: r.result.cost, runDir: r.runDir };
     }
     return { case: name, outcome: 'no-result', reason: r.message ?? '没有产出结果', runDir: r.runDir };
   } catch (e) {
