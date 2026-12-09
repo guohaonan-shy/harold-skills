@@ -108,19 +108,20 @@
    - 历史错误见红：在 `<worktree 路径>` 内按任务书「历史错误」构造复现输入，跑新增/扩展的检查命令（或对应红绿回归测试命令）→ 通过时看到：退出码非 0（或钩子输出阻断 JSON），报错命中记忆所述违规。
    - 当前基准见绿（0 误拦）：
      - lint / 静态检查类：在已合入最新 `origin/<基准分支>` 的 `<worktree 路径>` 内对全量代码跑该检查命令 → 通过时看到：退出码 0、0 条报错。
-     - 命令钩子类：用下面管道从本机最近 7 天会话记录提取真实跑过的 Bash 命令——先按文件修改时间（`-mtime -7`）粗筛会话文件，再按每条命令自己的时间戳（Claude Code `.timestamp`、Antigravity `.created_at`）筛掉 7 天以前的记录，保证仍在更新的长会话只贡献最近 7 天的命令（覆盖 Claude Code `~/.claude/projects` 与 Antigravity `~/.gemini/antigravity-cli/brain`；Codex `~/.codex/sessions` 以 JS `exec` 脚本文本而非单条 Bash 命令记录，不纳入），去重后逐条按 PreToolUse 事件 JSON（`{"tool_name":"Bash","tool_input":{"command":...}}`）喂给钩子，统计被拦下的命令（退出码非 0 或输出含 `"decision":"deny"`）：
+     - 命令钩子类：从 `origin/<基准分支>` 只读 worktree 取基准版钩子（没有现成只读 worktree 时先跑 `dyna worktree add mechanize-base-<PR 号> --detach --repo <本地 clone 路径> --base <基准分支>`，跑完 `dyna worktree remove` 收回，不在人登记的本地 clone 工作树里切分支；新增钩子在基准分支尚不存在时 `BASE_HOOK='true'`），用下面管道从本机最近 7 天会话记录提取真实跑过的 Bash 命令——先按文件修改时间（`-mtime -7`）粗筛会话文件，再按每条命令自己的时间戳（Claude Code `.timestamp`、Antigravity `.created_at`）筛掉 7 天以前的记录，保证仍在更新的长会话只贡献最近 7 天的命令（覆盖 Claude Code `~/.claude/projects` 与 Antigravity `~/.gemini/antigravity-cli/brain`；Codex `~/.codex/sessions` 以 JS `exec` 脚本文本而非单条 Bash 命令记录，不纳入），去重后把同一批命令逐条按 PreToolUse 事件 JSON（`{"tool_name":"Bash","tool_input":{"command":...}}`）分别喂给 `BASE_HOOK` 与 `PR_HOOK` 对照统计（退出码非 0 或输出含 `"decision":"deny"` / `"permissionDecision":"deny"` 均计拦下）：
 
        ```sh
-       HOOK='<钩子命令>'
+       BASE_HOOK='<基准分支上的钩子命令；新增钩子无基准版时填 true>'
+       PR_HOOK='<PR worktree 里的钩子命令>'
        {
          find ~/.claude/projects -name '*.jsonl' -mtime -7 -exec jq -Rc 'fromjson? // empty | objects | select(.type=="assistant" and (.timestamp|type=="string")) | .timestamp as $ts | (.message.content? // [])[]? | select(type=="object" and .type=="tool_use" and .name=="Bash" and (.input.command|type=="string")) | {ts:$ts,cmd:.input.command}' {} + 2>/dev/null
          find ~/.gemini/antigravity-cli/brain -name 'transcript.jsonl' -mtime -7 -exec jq -Rc 'fromjson? // empty | objects | select(.created_at|type=="string") | .created_at as $ts | (.tool_calls? // [])[]? | select(type=="object" and .name=="run_command" and (.args.CommandLine|type=="string")) | {ts:$ts,cmd:(.args.CommandLine | (fromjson? | strings) // .)}' {} + 2>/dev/null
-       } | HOOK="$HOOK" python3 -c '
+       } | BASE_HOOK="$BASE_HOOK" PR_HOOK="$PR_HOOK" python3 -c '
        import json, os, re, subprocess, sys
        from concurrent.futures import ThreadPoolExecutor
        from datetime import datetime, timedelta, timezone
 
-       hook = os.environ["HOOK"]
+       base_hook, pr_hook = os.environ["BASE_HOOK"], os.environ["PR_HOOK"]
        cutoff = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(days=7)
        seen, events, earliest = set(), [], None
        for line in sys.stdin:
@@ -141,25 +142,39 @@
            cmd = rec["cmd"]
            if cmd not in seen:
                seen.add(cmd)
-               events.append(json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}}, ensure_ascii=False))
+               events.append((cmd, json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}}, ensure_ascii=False)))
 
-       def run(ev):
+       deny_re = re.compile(r"\"(?:permissionDecision|decision)\"\s*:\s*\"deny\"")
+
+       def check(hook, ev):
            p = subprocess.run(hook, shell=True, input=ev, text=True, capture_output=True)
            out = (p.stdout + p.stderr).strip()
-           deny = p.returncode != 0 or "\"decision\":\"deny\"" in out or "\"decision\": \"deny\"" in out
-           if deny:
-               return (p.returncode, json.loads(ev)["tool_input"]["command"], out)
-           return None
+           return (p.returncode != 0 or bool(deny_re.search(out))), p.returncode, out
+
+       def run(item):
+           cmd, ev = item
+           b_deny, b_rc, b_out = check(base_hook, ev)
+           p_deny, p_rc, p_out = check(pr_hook, ev)
+           return (cmd, b_deny, b_rc, b_out, p_deny, p_rc, p_out)
 
        with ThreadPoolExecutor(max_workers=8) as ex:
-           hits = [r for r in ex.map(run, events) if r]
-       for rc, cmd, out in hits:
-           print("BLOCKED(rc=%d): %s | %s" % (rc, json.dumps(cmd, ensure_ascii=False), out.splitlines()[0] if out else ""))
-       print("total=%d blocked=%d earliest=%s" % (len(events), len(hits), earliest.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if earliest else "none"))
+           rows = list(ex.map(run, events))
+
+       base_blocked = [r for r in rows if r[1]]
+       pr_blocked = [r for r in rows if r[4]]
+       added = [r for r in rows if not r[1] and r[4]]
+       dropped = [r for r in rows if r[1] and not r[4]]
+       for cmd, _, _, _, _, rc, out in added:
+           print("ADDED_BLOCK(rc=%d): %s | %s" % (rc, json.dumps(cmd, ensure_ascii=False), out.splitlines()[0] if out else ""))
+       for cmd, _, rc, out, _, _, _ in dropped:
+           print("DROPPED_BLOCK(base_rc=%d): %s | %s" % (rc, json.dumps(cmd, ensure_ascii=False), out.splitlines()[0] if out else ""))
+       print("total=%d base_blocked=%d pr_blocked=%d added=%d dropped=%d earliest=%s" % (
+           len(rows), len(base_blocked), len(pr_blocked), len(added), len(dropped),
+           earliest.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ") if earliest else "none"))
        '
        ```
 
-       → 通过时看到：管道退出码 0、末尾打印 `total=<N> blocked=<M> earliest=<UTC 时间>`（本机最近 7 天有会话记录时 `total` > 0 且 `earliest` 在最近 7 天内），且打印出的每一条 `BLOCKED(...)` 都是记忆说的那种错误，无关命令拦下数为 0（无历史违规时 `blocked=0`）。
+       → 通过时看到：管道退出码 0、末尾打印 `total=<N> base_blocked=<B> pr_blocked=<P> added=<A> dropped=<D> earliest=<UTC 时间>`（本机最近 7 天有会话记录时 `total` > 0 且 `earliest` 在最近 7 天内），`dropped=0`（原基准拦下的命令 PR 仍全部拦下，未削弱原有保护），且打印出的每一条 `ADDED_BLOCK(...)` 都属于记忆说的那种错误、无关命令新增拦下数为 0（无历史违规时 `added=0`；基准与 PR 均拦下的 `base_blocked` 属钩子原有规则的正常拦截，不算误拦）。
 3. **改动范围严格受控**：
    - 查变更文件：`dyna pr view <owner/repo> <PR 号> --fields files`，取输出 JSON 的 `files[].path`，逐条比对任务书「改动范围」白名单（点名的检查、它的测试、按项目 `REVIEW.md` 升档的版本号/manifest/登记表、该插件 `README.md`）→ 通过时看到：命令退出码 0，且白名单外路径数为 0（多出任何路径即不满足，报「改动越出范围」并列出多余路径）。
 4. **规范审查无阻塞**：dreaming 自己读一遍 PR diff，逐条过目标项目 `CODING_STANDARDS.md`，无阻塞项。
@@ -182,7 +197,7 @@
 
 ### 4. 误拦回滚
 
-后续 dreaming 量到已合并的新检查出现误拦（本机会话记录里被它拦下、记忆没说的命令，或 CI 在无关 PR 上被它变红）→ 开一条 revert PR，过上面同样四条合并条件后由 dreaming 合并，把对应记忆末尾改为 `机械化：已回滚（<PR 链接>）`，不再自动重做，并记入「没执行成的行」推送给人。
+后续 dreaming 量到已合并的新检查出现误拦 → 开一条 revert PR，过上面同样四条合并条件后由 dreaming 合并，把对应记忆末尾改为 `机械化：已回滚（<PR 链接>）`，不再自动重做，并记入「没执行成的行」推送给人。误拦判定与上方合并条件第 2 条同口径：命令钩子类用同一条 7 天对照回放管道（`BASE_HOOK` 取该 PR 合并前的基准版钩子，新增钩子填 `true`；`PR_HOOK` 取当前已合并版钩子），只看 `ADDED_BLOCK` 里是否出现记忆没说的命令，钩子原有规则的正常拦截（`base_blocked`）不算误拦；lint / 静态检查类为 CI 在无关 PR 上被该新检查变红。
 
 完成条件：本轮所有机械化 PR 与已有 `（待人）` PR 都按四条合并条件处置完毕，对应记忆的 `机械化：` 行已提交进 home，失败与回滚项已进「没执行成的行」并推送。
 

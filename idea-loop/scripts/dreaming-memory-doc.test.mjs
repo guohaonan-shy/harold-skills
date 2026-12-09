@@ -187,11 +187,25 @@ test('mechanization requires worker to use an isolated dyna worktree and dreamin
   assert.match(mech, /\.timestamp/);
   assert.match(mech, /\.created_at/);
   assert.match(mech, /"tool_name":"Bash"/);
-  assert.match(mech, /total=%d blocked=%d earliest=%s/);
-  assert.match(mech, /无关命令拦下数为 0/);
+  assert.match(mech, /BASE_HOOK/);
+  assert.match(mech, /PR_HOOK/);
+  assert.match(mech, /total=%d base_blocked=%d pr_blocked=%d added=%d dropped=%d earliest=%s/);
+  assert.match(mech, /ADDED_BLOCK/);
+  assert.match(mech, /DROPPED_BLOCK/);
+  assert.match(mech, /dropped=0/);
+  assert.match(mech, /无关命令新增拦下数为 0/);
+  assert.match(mech, /钩子原有规则的正常拦截[^。\n]*不算误拦/);
+
+  const rollback = mech.split('### 4. 误拦回滚')[1] ?? '';
+  assert.ok(rollback, 'no ### 4. 误拦回滚 subsection');
+  assert.match(rollback, /同口径/);
+  assert.match(rollback, /BASE_HOOK/);
+  assert.match(rollback, /PR_HOOK/);
+  assert.match(rollback, /ADDED_BLOCK/);
+  assert.match(rollback, /原有规则的正常拦截[^。\n]*不算误拦/);
 });
 
-test('command-hook 7-day replay pipeline filters out commands older than 7 days inside recently-modified sessions', () => {
+test('command-hook 7-day replay pipeline filters old commands and compares base vs PR hooks for added and dropped blocks', () => {
   const mech = section(memory, '机械化');
   const block = mech.match(/([ \t]*)```sh\n([\s\S]*?)\n\1```/);
   assert.ok(block, 'no ```sh replay pipeline block in 机械化 section');
@@ -200,6 +214,16 @@ test('command-hook 7-day replay pipeline filters out commands older than 7 days 
     .split('\n')
     .map((line) => (line.startsWith(indent) ? line.slice(indent.length) : line))
     .join('\n');
+
+  const runPipeline = (fakeHome, baseHook, prHook) => {
+    const script = rawScript
+      .replace(/BASE_HOOK='[^']*'/, `BASE_HOOK=${JSON.stringify(baseHook)}`)
+      .replace(/PR_HOOK='[^']*'/, `PR_HOOK=${JSON.stringify(prHook)}`);
+    return execFileSync('sh', ['-c', script], {
+      env: { ...process.env, HOME: fakeHome },
+      encoding: 'utf8',
+    });
+  };
 
   const fakeHome = mkdtempSync(join(tmpdir(), 'dreaming-replay-'));
   try {
@@ -220,7 +244,7 @@ test('command-hook 7-day replay pipeline filters out commands older than 7 days 
     writeFileSync(join(ccDir, 'session.jsonl'), [
       ccAssistant(iso(-10 * day), 'echo claude-old'),
       ccAssistant(iso(-10 * day), 'echo claude-dup'),
-      ccAssistant(iso(-1 * day), 'echo claude-recent'),
+      ccAssistant(iso(-1 * day), 'echo claude-existing-block'),
       ccAssistant(recent2dNanos, 'echo claude-nanos'),
       ccAssistant(iso(-1 * hour), 'echo claude-dup'),
     ].join('\n') + '\n');
@@ -234,27 +258,49 @@ test('command-hook 7-day replay pipeline filters out commands older than 7 days 
     writeFileSync(join(agDir, 'transcript.jsonl'), [
       agTurn(iso(-10 * day), 'echo ag-old'),
       agTurn(recent3d, 'echo ag-recent'),
-      agTurn(iso(-2 * hour), 'echo ag-bad-recent'),
+      agTurn(iso(-2 * hour), 'echo ag-new-bad'),
     ].join('\n') + '\n');
 
-    const hookCmd = `python3 -c 'import json,sys; cmd=json.load(sys.stdin)["tool_input"]["command"]; sys.exit(2) if ("old" in cmd or "bad" in cmd) else sys.exit(0)'`;
-    const script = rawScript.replace("HOOK='<钩子命令>'", `HOOK=${JSON.stringify(hookCmd)}`);
-    const out = execFileSync('sh', ['-c', script], {
-      env: { ...process.env, HOME: fakeHome },
-      encoding: 'utf8',
-    });
+    const baseHook = `python3 -c 'import json,sys; cmd=json.load(sys.stdin)["tool_input"]["command"]; sys.exit(2) if ("old" in cmd or "existing-block" in cmd) else sys.exit(0)'`;
+    const prHook = `python3 -c 'import json,sys; cmd=json.load(sys.stdin)["tool_input"]["command"]; sys.exit(2) if ("old" in cmd or "existing-block" in cmd or "new-bad" in cmd) else sys.exit(0)'`;
 
-    assert.doesNotMatch(out, /claude-old/);
-    assert.doesNotMatch(out, /ag-old/);
-    assert.match(out, /BLOCKED\(rc=2\): "echo ag-bad-recent"/);
-    const summary = out.match(/total=(\d+) blocked=(\d+) earliest=(\S+)/);
-    assert.ok(summary, `expected summary line with earliest, got:\n${out}`);
-    assert.equal(Number(summary[1]), 5);
-    assert.equal(Number(summary[2]), 1);
-    const earliestMs = Date.parse(summary[3]);
-    assert.ok(!Number.isNaN(earliestMs), `invalid earliest timestamp: ${summary[3]}`);
-    assert.ok(earliestMs >= now - 7 * day, `earliest ${summary[3]} must be within 7 days`);
-    assert.equal(summary[3], recent3d.replace(/\.\d+Z$/, 'Z'));
+    // PR extends base hook: existing block is ignored in diff, only new block is reported, dropped=0.
+    const outDiff = runPipeline(fakeHome, baseHook, prHook);
+    assert.doesNotMatch(outDiff, /claude-old/);
+    assert.doesNotMatch(outDiff, /ag-old/);
+    assert.doesNotMatch(outDiff, /ADDED_BLOCK[^\n]*claude-existing-block/);
+    assert.doesNotMatch(outDiff, /DROPPED_BLOCK/);
+    assert.match(outDiff, /ADDED_BLOCK\(rc=2\): "echo ag-new-bad"/);
+    const diffSummary = outDiff.match(/total=(\d+) base_blocked=(\d+) pr_blocked=(\d+) added=(\d+) dropped=(\d+) earliest=(\S+)/);
+    assert.ok(diffSummary, `expected dual-hook summary line, got:\n${outDiff}`);
+    assert.equal(Number(diffSummary[1]), 5);
+    assert.equal(Number(diffSummary[2]), 1);
+    assert.equal(Number(diffSummary[3]), 2);
+    assert.equal(Number(diffSummary[4]), 1);
+    assert.equal(Number(diffSummary[5]), 0);
+    const earliestMs = Date.parse(diffSummary[6]);
+    assert.ok(!Number.isNaN(earliestMs), `invalid earliest timestamp: ${diffSummary[6]}`);
+    assert.ok(earliestMs >= now - 7 * day, `earliest ${diffSummary[6]} must be within 7 days`);
+    assert.equal(diffSummary[6], recent3d.replace(/\.\d+Z$/, 'Z'));
+
+    // Same hook on both sides yields added=0 and dropped=0 even when the hook blocks existing commands.
+    const outSame = runPipeline(fakeHome, baseHook, baseHook);
+    assert.doesNotMatch(outSame, /ADDED_BLOCK/);
+    assert.doesNotMatch(outSame, /DROPPED_BLOCK/);
+    assert.match(outSame, /total=5 base_blocked=1 pr_blocked=1 added=0 dropped=0 earliest=/);
+
+    // PR weakens an existing rule: dropped > 0 and DROPPED_BLOCK names the missed command.
+    const weakenedPrHook = `python3 -c 'import json,sys; cmd=json.load(sys.stdin)["tool_input"]["command"]; sys.exit(2) if "new-bad" in cmd else sys.exit(0)'`;
+    const outWeakened = runPipeline(fakeHome, baseHook, weakenedPrHook);
+    assert.match(outWeakened, /ADDED_BLOCK\(rc=2\): "echo ag-new-bad"/);
+    assert.match(outWeakened, /DROPPED_BLOCK\(base_rc=2\): "echo claude-existing-block"/);
+    assert.match(outWeakened, /total=5 base_blocked=1 pr_blocked=1 added=1 dropped=1 earliest=/);
+
+    // Brand-new hook with BASE_HOOK='true': all PR blocks show up as added, dropped=0.
+    const outBrandNew = runPipeline(fakeHome, 'true', weakenedPrHook);
+    assert.match(outBrandNew, /ADDED_BLOCK\(rc=2\): "echo ag-new-bad"/);
+    assert.doesNotMatch(outBrandNew, /DROPPED_BLOCK/);
+    assert.match(outBrandNew, /total=5 base_blocked=0 pr_blocked=1 added=1 dropped=0 earliest=/);
   } finally {
     rmSync(fakeHome, { recursive: true, force: true });
   }
