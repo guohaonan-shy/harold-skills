@@ -122,26 +122,21 @@ func TestFlipsInTheTablePassOthersAreRefusedWithTheChoices(t *testing.T) {
 }
 
 func TestTransitionErrorFinishesHalfFlipAndRefusesUnrelatedOrThreeLabels(t *testing.T) {
-	// Two status labels where target is one of them: treat the other as from, keep all state-machine gates.
 	if why := TransitionError("todo + in-progress", "in-progress", Transition{}); why != "" {
 		t.Errorf("todo + in-progress → in-progress: %s", why)
 	}
 	if why := TransitionError("in-progress + todo", "in-progress", Transition{}); why != "" {
 		t.Errorf("in-progress + todo → in-progress: %s", why)
 	}
-	// Gate preserved: triage → todo still requires spec.
 	mustMatch(t, `没有 spec`, TransitionError("triage + todo", "todo", Transition{}))
 	if why := TransitionError("triage + todo", "todo", Transition{Spec: mdp(specOpts{})}); why != "" {
 		t.Errorf("triage + todo → todo with spec: %s", why)
 	}
-	// Parent issue half-flip triage → in-progress allowed with spec, non-parent refused.
 	if why := TransitionError("triage + in-progress", "in-progress", Transition{Parent: true, Spec: mdp(specOpts{})}); why != "" {
 		t.Errorf("parent triage + in-progress → in-progress: %s", why)
 	}
 	mustMatch(t, `「triage」不能翻成「in-progress」`, TransitionError("triage + in-progress", "in-progress", Transition{}))
-	// Reverse direction of an illegal flip stays refused by the state machine.
 	mustMatch(t, `「in-progress」不能翻成「todo」`, TransitionError("todo + in-progress", "todo", Transition{}))
-	// Target not in the two labels: refused, names both labels and points to dyna issues set (not migrate).
 	why := TransitionError("todo + in-progress", "in-review", Transition{})
 	mustMatch(t, `status:todo`, why)
 	mustMatch(t, `status:in-progress`, why)
@@ -149,13 +144,11 @@ func TestTransitionErrorFinishesHalfFlipAndRefusesUnrelatedOrThreeLabels(t *test
 	if strings.Contains(why, "migrate") {
 		t.Errorf("unexpected migrate hint in %q", why)
 	}
-	// Three or more status labels: refused even when target is among them, names all labels.
 	why3 := TransitionError("triage + todo + in-progress", "in-progress", Transition{})
 	mustMatch(t, `status:triage`, why3)
 	mustMatch(t, `status:todo`, why3)
 	mustMatch(t, `status:in-progress`, why3)
 	mustMatch(t, `dyna issues set`, why3)
-	// Invalid target state is still reported as not a state.
 	mustMatch(t, `不是 issue 的状态`, TransitionError("todo + in-progress", "待验证", Transition{}))
 }
 

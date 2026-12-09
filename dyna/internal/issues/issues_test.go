@@ -368,7 +368,6 @@ func TestSetRemoveFailureHintsAndRerunFinishesHalfFlip(t *testing.T) {
 	f := newFake(open(1, "status:todo"))
 	f.labels = []string{"status:todo", "status:in-progress"}
 	f.strict = true
-	// Adding the new label succeeds, removing the old label fails (dropped connection).
 	f.fails = func(args []string) bool {
 		return args[0] == "issue" && args[1] == "edit" && contains(args, "--remove-label")
 	}
@@ -377,7 +376,6 @@ func TestSetRemoveFailureHintsAndRerunFinishesHalfFlip(t *testing.T) {
 	eq(t, sorted(f.issues[1].Labels), []string{"status:in-progress", "status:todo"})
 	eq(t, len(commentsOn(f.calls, 1)), 0)
 
-	// Network recovers: re-running the exact same command finishes the flip.
 	f.fails = nil
 	r = run(p, f, "set", p.docs, "in-progress", "1", "--comment=开工")
 	eq(t, r.code, 0, r.err)
@@ -400,7 +398,6 @@ func TestSetCommentFailureHintsNoteAndBacklogRemoveFailureDoesNotClaimNewLabel(t
 	refused(t, r, `状态已翻好.*dyna issues note`)
 	eq(t, len(f.issues[2].Labels), 0)
 
-	// Removing status label when moving to backlog has no new label added: error must not claim one was added.
 	f.fails = func(args []string) bool {
 		return args[0] == "issue" && args[1] == "edit" && contains(args, "--remove-label")
 	}
@@ -420,26 +417,21 @@ func TestHalfFlipCheckSetRefusalsAndReconcileHint(t *testing.T) {
 		open(3, "status:triage", "status:todo", "status:in-progress"),
 	)
 
-	// Target not among the two labels: refused with both labels and set fix, no writes.
 	r := run(p, f, "set", p.docs, "in-review", "1")
 	refused(t, r, `status:todo.*status:in-progress.*dyna issues set`)
 	r = run(p, f, "check", p.docs, "in-review", "1")
 	refused(t, r, `status:todo.*status:in-progress.*dyna issues set`)
 
-	// Target among the two labels: check agrees it can flip and shows resolved from → to, no writes.
 	r = run(p, f, "check", p.docs, "in-progress", "1")
 	eq(t, r.code, 0, r.err)
 	eq(t, r.lines(), []string{"#1: todo → in-progress 可以翻"})
 
-	// State-machine gate preserved: triage + todo with no spec is refused by both set and check.
 	refused(t, run(p, f, "set", p.docs, "todo", "2"), `#2：没有 spec`)
 	refused(t, run(p, f, "check", p.docs, "todo", "2"), `#2：没有 spec`)
 
-	// Three status labels: refused by both set and check, lists all three labels.
 	refused(t, run(p, f, "set", p.docs, "in-progress", "3"), `status:triage.*status:todo.*status:in-progress`)
 	refused(t, run(p, f, "check", p.docs, "in-progress", "3"), `status:triage.*status:todo.*status:in-progress`)
 
-	// Reconcile reports actionable set fix for two-label issues and does not auto-edit.
 	r = run(p, f, "reconcile", p.docs)
 	eq(t, r.code, 0, r.err)
 	mustMatch(t, `问题：#1 有两个 status:\* label（todo \+ in-progress）：重跑 dyna issues set <docs> <要留的状态> 1`, r.out)
