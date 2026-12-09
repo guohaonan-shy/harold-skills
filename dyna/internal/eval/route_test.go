@@ -2,7 +2,6 @@ package eval
 
 import (
 	"bytes"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -599,6 +598,3 @@ func TestRouteCLIHelp(t *testing.T) {
 		}
 	}
 }
-
-// suppress unused import if any
-var _ = json.Marshal
