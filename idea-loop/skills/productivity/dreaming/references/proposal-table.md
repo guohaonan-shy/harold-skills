@@ -56,7 +56,7 @@
 | `候选` | 一条待蒸馏的设计法候选 | 改写已有规则 · 追加新规则 · 已覆盖不加 · 留在原处 · 起草通用原则 issue · 起草缺陷 issue · 驳回 |
 | `漏归档` | 基准分支上 `docs/design/tmp/<spec-slug>/` 里还留着设计产物、而 spec 已完成或已没有 spec 目录的一个需求（绕过合并步骤合进去的），见 [missed-archive.md](missed-archive.md) | 补归档 · 丢弃 |
 | `retro 候选` | 候选池（`docs/records/retro-candidates/`）里出现 ≥ 3 次、还在池里的一条候选，见 [retro-candidates.md](retro-candidates.md) | 开 issue：机械检查 · 开 issue：改 skill · 留在池里 · 驳回 |
-| `记忆` | 设备记忆（`<home>/memory/`）里一条有话要说的记忆文件或索引行，见 [memory-tidy.md](memory-tidy.md) | 挪进项目 · 合并 · 订正 · 毕业 · 删除 · 缩短索引行 |
+| `记忆` | 设备记忆（`<home>/memory/`）里一条有话要说的记忆文件或索引行，见 [memory-tidy.md](memory-tidy.md) | 挪进项目 · 合并 · 订正 · 毕业 · 删除 · 缩短索引行 · 机械化 |
 | `DESIGN.md 条目` | `DESIGN.md` 里对账出问题的一处 | 改法 · 移出 · 删除 · 改写为全局规则 · 合并为一条 · 新建 DESIGN.md · 处理 lint 警告 |
 | `暂缓设计` | 项目目录的 `docs/design/pending/` 里暂缓的一份设计，和它的 spec 是否已了结，见 [pending-designs.md](pending-designs.md) | 删除（挪进备份）· 留着 |
 | `缺陷` | 一条要开到目标仓库的 issue 草稿 | 开 issue · 已有 #N（N 是已开着的那条的编号） |
@@ -166,13 +166,13 @@
 
 | 行类型 | 怎么执行 |
 |---|---|
-| `文档` | 照 [docs-reconcile.md](docs-reconcile.md) 的「几种情况怎么处置」：先写 ADR（提议段把草稿放在 `adr-drafts/`），再删掉整个 spec 目录；写 ADR、删 spec 时，顺带把设计档案里「决定」的来源链接 `[[<spec-slug>]]` 改指新 ADR（编号不复用、原地改写）。迁移布局照 `idea-loop:wiki-conventions` 的「从平铺布局迁移」 |
+| `文档` | 照 [docs-reconcile.md](docs-reconcile.md) 的「几种情况怎么处置」：先写 ADR（提议段把草稿放在 `adr-drafts/`），再删掉整个 spec 目录；写 ADR、删 spec 时，顺带把设计档案里「决定」的来源链接 `[[<spec-slug>]]` 改指新 ADR（编号不复用、原地改写）。知识库还是旧平铺布局时，提议表先提议 `迁移布局`，执行照 `idea-loop:wiki-conventions` 的「从平铺布局迁移」 |
 | `文档` 的「报警」 | 照下面 `缺陷` 一行的做法查重后开成 backlog issue，开到目标仓库（若是 spec 与代码不符，正文写两边各是什么，spec 不动，文档也不动；若是 `dyna spec skill-lint` 检出的 `AGENTS.md` / `SKILL.md` 超标或相对路径断链，正文贴原始输出，绝不直接改业务仓库代码或 `AGENTS.md`） |
 | `文档` 的「提名消融」 | 只把该路径、体积与手跑 `retro-replay.mjs --ablate <路径>` 提示记入本次 dreaming 汇报的「减法消融候选」清单；不改任何文件，绝不在每周 dreaming 里直接跑付费消融回放 |
 | `候选` / `DESIGN.md 条目` | 照 [candidate-distillation.md](candidate-distillation.md) 与 [design-md-reconcile.md](design-md-reconcile.md) 的「执行段」落笔；lint 过了才算执行成 |
 | `缺陷` | 照 `idea-loop:issues` 的「开一个 issue」开成 backlog issue，开到**目标仓库**，标题和正文用表里起草的，查重时连状态 id 一起搜；「已有 #N」的不开。产品坏了的行只开 issue，档案不动，它的 `evidence/` 图随 tmp 目录一起丢 |
 | `retro 候选` | 照 [retro-candidates.md](retro-candidates.md) 的「执行段」：建议开 issue 的，开到落点所在的仓库，并把候选文件的状态改成 `已开 issue（<链接>）`；建议驳回的改成 `驳回（<理由>）`；留在池里的不动。dreaming 不改 skill |
-| `记忆` | 照 [memory-tidy.md](memory-tidy.md) 的「执行」：在 home 里做、直接提交，不走下面第 3、4 步 |
+| `记忆` | 照 [memory-tidy.md](memory-tidy.md) 的「执行」在 home 里做、直接提交，不走下面第 3、4 步；其中 `机械化` 行照该文件「机械化」一节写任务书、标进行中并起 worker，逐个对账项目做完后收 PR 按四条合并条件处置 |
 | `漏归档` | 照 [missed-archive.md](missed-archive.md) 的「执行段」：补归档是对它跑一次 ui-reviewer 归档模式、草稿过档案校验、归档命令并进 `prod/`；丢弃是删掉 `docs/design/tmp/<spec-slug>/`。都跟其余改动同一次 `commit` |
 | `暂缓设计` | 照 [pending-designs.md](pending-designs.md) 的「执行段」：`留着` 不动；`删除` 把那一个目录挪进 home 的 `.backup/dreaming/<日期>/`，不删。它不进 git，不在提交里，只在汇报里说挪到哪、怎么挪回 |
 | `候选` 的「起草通用原则 issue」 | 照建议开，开到 harold-skills 仓库，命令照 `idea-loop:design-modeling` 的「蒸馏」 |
@@ -186,7 +186,7 @@
 4. **提交前检查**：不等人看。依次：
    - 在代码 worktree 里跑 `<项目目录>/REVIEW.md` 的验证命令（那张表里的每一条）、`dyna spec check <docs>`（它报的结构问题只管这次写的 spec，dreaming 不写 spec，所以照旧列出、不处理、不挡提交；别的报告算没过）、删除后查死链；有设计档案时跑 `dyna design archive check`。
    - 全过就第 3 步的 `commit`。有一条没过：不提交，改动留在工作区，用『推送』说哪一条没过。`commit` 报「home 没推上去」不算没过，在汇报里带上这一句，流程照走。
-5. 最后报告：每个项目提交了几行、提交号；没执行成的小表；没提交成、没跑成的部分；以及只读巡检产出的「待清理噪音提示」与「减法消融候选」（有才有）。
+5. 最后报告：每个项目提交了几行、提交号；没执行成的小表；没提交成、没跑成的部分；机械化 PR 的合并/待人结果与 `待发版：dyna <版本>` 提示；以及只读巡检产出的「待清理噪音提示」与「减法消融候选」（有才有）。
 
 ## 收尾
 

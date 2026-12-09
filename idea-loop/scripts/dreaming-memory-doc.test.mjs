@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 // The dispositions a 记忆 row may carry, as `dyna dreaming table submit` accepts them (`RowTypes` in dyna/internal/dreaming/table.go).
-const MEMORY_DISPOSITIONS = ['挪进项目', '合并', '订正', '毕业', '删除', '缩短索引行'];
+const MEMORY_DISPOSITIONS = ['挪进项目', '合并', '订正', '毕业', '删除', '缩短索引行', '机械化'];
 const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 const body = (md) => md.split(/^---\s*$/m).slice(2).join('---');
 const section = (md, title) => {
@@ -55,14 +55,16 @@ test('the memory reference writes the steps in order: measure, judge, execute', 
   assert.match(memory, /判不准留在根里/);
 });
 
-test('judging reads a body only to merge, to correct, or to place an entry that has a project origin; an entry without one stays in the root unread', () => {
+test('judging reads a body only to merge, to correct, to place an entry with a project origin, or to judge mechanizability; an entry without a project origin stays in the root unread for placement', () => {
   const judge = section(memory, '2\\. 判每一条');
   assert.doesNotMatch(memory, /只在要合并、要订正时读正文/, 'the old rule contradicts reading content to judge ownership');
-  assert.match(judge, /正文只在三种情形读/);
+  assert.match(judge, /正文只在需要时读/);
   assert.match(judge, /要合并/);
   assert.match(judge, /要订正/);
   assert.match(judge, /要判一条有项目出处（项目前缀、`originSessionId` 对得上某个项目）的条目归不归那个项目/);
+  assert.match(judge, /判一条 `feedback` 记忆能不能机械化/);
   assert.match(judge, /没有项目出处的条目不为判归属读正文，留在根里/);
+  assert.match(judge, /完成条件：每条 feedback 记忆都答了能不能机械化/);
 });
 
 test('the memory reference lists exactly the dispositions `dyna dreaming table submit` accepts, each with what to do', () => {
