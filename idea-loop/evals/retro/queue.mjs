@@ -81,7 +81,6 @@ export function efficiencyLine({ trace, judged } = {}) {
   if (judged.before !== 'yes') return `效率：改前答否，是失败的运行，不比；改后：${alone(after)}`;
   const parts = EFFICIENCY.map((f) => {
     const [b, a] = [f.of(before), f.of(after)];
-    // a number that is missing, or that a note says is too small, is not subtracted
     const notes = [f.note?.(before) ?? '', f.note?.(after) ?? ''];
     const change = b == null || a == null || notes.some(Boolean) ? '' : `（${signed(a - b, f.diff)}）`;
     return `${f.name} ${f.show(b)}${notes[0]} → ${f.show(a)}${notes[1]}${change}`;

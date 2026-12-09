@@ -789,8 +789,8 @@ async function executeReplay(opts, t, c, { runLarge = false } = {}) {
       writeFileSync(join(dir, 'digest.json'), JSON.stringify({ session: digest.session, subagents: digest.subagents, result: { ...digest.result, text: undefined } }, null, 2));
       writeFileSync(join(dir, 'artifact.md'), products[s.side]);
       console.log(` 完成，${usd(digest.result.cost)}`);
-      // the run's health (the paths in its stream are the staged copy's); the project's own copy of the plugin, when the changed files
-      // were swapped into it, is a place this side's plugin sits too
+      // the paths in the stream are the staged copy's; the project's own copy of the plugin, when the changed files were swapped into
+      // it, is a place this side's plugin sits too
       const inProject = swapped ? [join(project, pluginRelDir), join(realpathSync(project), pluginRelDir)].map((p) => p.replace(/\/+$/, '')) : [];
       const roots = [...new Set([staged.dir, realpathSync(staged.dir), ...inProject])];
       const health = await readTrace({ streamPath, roots, relDirs: swapped && pluginRelDir ? [pluginRelDir] : [], env: childEnv });
@@ -800,7 +800,6 @@ async function executeReplay(opts, t, c, { runLarge = false } = {}) {
       }
       traces[s.side] = health.trace;
       if (s.side === 'after') {
-        // before the judge: did this run use what the change touched?
         exercised = exercisedBy(traces.after, change, { prompt: buildWorkerPrompt(c), runtime: await sessionRuntime(),
           injected: home.rules ? [RULES_FILE] : [] }); // the fixed text sits in the session's memory from the start, like the SessionStart files
         console.log(`改动核对：${describeExercised(exercised)}`);

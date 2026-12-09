@@ -74,7 +74,7 @@ export function injectedFiles(runtime) {
  * `injectedFiles`; `runtime` says which runtime's data that is, without it nothing counts): the session has it from the
  * start, so no tool call shows it either, and a read or call in the health is reported in its place. `injected` lists more such files
  * (relative to the plugin dir): the runner passes the fixed text (RULES_FILE) when the post-change home has it, since the session
- * has it in its memory from the start. The last two need no event stream and stay here.
+ * has it in its memory from the start. The health holds neither of the last two: they come from `prompt`, `runtime` and `injected`.
  * When more than one holds, the one reported is, in this order: the slash command, a read, a skill, an agent, an injected file.
  * Returns `{status: 'hit', via: 'read'|'skill'|'agent'|'injected', name, changed}`, `{status: 'miss', changed}`, or
  * `{status: 'na', changed: 0}` when the change set is empty (only scripts changed).

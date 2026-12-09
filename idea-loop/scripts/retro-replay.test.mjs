@@ -261,7 +261,8 @@ if (pd) {
   const mark = fs.readFileSync(path.join(pd, 'MARK'), 'utf8');
   resultOpts = { cost: markOf(mark, 'cost'), duration: markOf(mark, 'duration'), output: markOf(mark, 'output') };
   if (/^nosession$/m.test(mark)) sessionId = undefined; // a stream the command line cannot tell is one
-  // "turns: N": N replies with usage; "toolerror": a Bash call whose result is an error; "subskill: S": a sub-agent loads skill S
+  // "turns: N": N replies with usage; "output: N", "cost: X", "duration: MS": what the result event says of output tokens, cost and
+  // time; "toolerror": a Bash call whose result is an error; "subskill: S": a sub-agent loads skill S
   for (let i = 0; i < markOf(mark, 'turns', 0); i++) emit({ type: 'assistant', parent_tool_use_id: null, message: { id: nextId(), model: 'fake', usage: { input_tokens: 10, output_tokens: 1 }, content: [] } });
   if (/^toolerror$/m.test(mark)) {
     const id = nextId();
@@ -756,8 +757,8 @@ const CHANGE = {
 const ROOTS = ['/tmp/ab12/idea-loop', '/private/tmp/ab12/idea-loop'];
 
 /**
- * The check reads the run's health (`dyna trace read`), not its event stream: these tests make the stream the way a run would leave
- * it, have the real `dyna` read it (with the plugin spellings the runner passes), and hand the result to `exercisedBy`.
+ * The check reads the run's health, not its event stream, so these tests get the health from the real `dyna trace read` (with the plugin
+ * spellings the runner passes) rather than writing one by hand.
  */
 function traceOf(events, { roots = ROOTS, relDirs = [] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'trace-of-'));
@@ -772,7 +773,6 @@ function traceOf(events, { roots = ROOTS, relDirs = [] } = {}) {
     rmSync(dir, { recursive: true, force: true });
   }
 }
-/** `exercisedBy` over the health of a run that made these tool calls. */
 const exercised = (events, change, opts = {}, scope = {}) => exercisedBy(traceOf(events, scope), change, opts);
 
 test('exercisedBy: a Read of a changed file under the post-change plugin dir counts, and says which file', () => {
@@ -1010,7 +1010,7 @@ test('e2e: --settle keeps "not-exercised" even when the human overrules the judg
 // Each side's health in the result, and the efficiency line
 // ---------------------------------------------------------------------------------------------
 
-const SLOW = 'turns: 6\noutput: 900\ncost: 0.50\nduration: 90000\ntoolerror'; // 6 replies, 900 output tokens, $0.50, 90 s, one tool error
+const SLOW = 'turns: 6\noutput: 900\ncost: 0.50\nduration: 90000\ntoolerror';
 const FAST = 'turns: 4\noutput: 700\ncost: 0.30\nduration: 61000';
 const effLine = (stdout) => /^ {2}(效率.*)$/m.exec(stdout)?.[1];
 
