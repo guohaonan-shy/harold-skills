@@ -71,7 +71,7 @@ const signed = (d, text) => (d === 0 || Math.abs(d) < 0.005 ? '不变' : `${d > 
  * The line under a case that says what each run cost to get there. `trace` is `{before, after}` (the health of each side), `judged` the
  * answers `{before, after}` (`'yes'` / `'no'`, after any human override). Both "yes": the two sides and the difference. Pre-change "no":
  * the post-change numbers alone, with the note that the pre-change run failed. Post-change "no": its numbers, marked as a failed run, and
- * nothing compared. null when a side's health or an answer is missing (a result from before this existed, a judge that gave no answer).
+ * nothing compared. null when a side's health or an answer is missing (a result that kept no health, a judge that gave no answer).
  */
 export function efficiencyLine({ trace, judged } = {}) {
   const { before, after } = trace ?? {};

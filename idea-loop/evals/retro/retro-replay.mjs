@@ -33,7 +33,7 @@
  * own copy of the plugin counts as a place the post-change plugin sits), loaded a skill one of them belongs to (Skill tool, in the main
  * session or a sub-agent, or a prompt that starts with that skill's slash command), or started an agent one of them defines (Agent
  * tool), or when one of them is a file the plugin's SessionStart hook injects (runtime, its reference: the session has
- * them from the start, nothing shows it; a read or call is reported first). Used: the judge's answer decides as before, and `result.json` records what was hit (`exercised`). Not used: the judge still
+ * them from the start, nothing shows it; a read or call is reported first). Used: the judge's answer decides, and `result.json` records what was hit (`exercised`). Not used: the judge still
  * runs (its answers stay in the result for the human) but the outcome is `not-exercised` ("用例没测到改动"), exit 1, not a pass.
  * An empty change set (only scripts changed) is recorded as "不适用" and the judge decides.
  *

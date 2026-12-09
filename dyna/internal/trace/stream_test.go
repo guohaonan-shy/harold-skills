@@ -260,7 +260,8 @@ func TestTheOutputTokensOfAStreamAreTheResultEventsSummedOverModelsAndSayWhereTh
 	}
 }
 
-// The ticket's example: two models sum to 3,000 in the result event, the replies add up to 40.
+// Two models sum to 3,000 in the result event and the replies add up to 40: with the result event the output is
+// 3,000 from the result, without it 40 from the replies.
 func TestThreeThousandInTheSummaryAgainstFortyInTheReplies(t *testing.T) {
 	steps := []step{
 		asStep(amsg("m1", opus, usage(10, 100, 0, 30)), ""),

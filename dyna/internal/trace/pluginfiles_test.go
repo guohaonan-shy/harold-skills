@@ -93,8 +93,8 @@ func TestWithNoPluginAskedAboutBothAreEmptyObjectsAndNothingElseChanges(t *testi
 	}
 }
 
-// A project-relative directory alone does not say which plugin was asked about: without a root both are empty objects
-// (the spec's "不给 --plugin-root 时这两项是空对象"); with a root it only adds the project-relative spelling.
+// A project-relative directory alone does not say which plugin was asked about: without a root, plugin_files and agents
+// are both empty objects; with a root it only adds the project-relative spelling.
 func TestARelDirWithoutARootCountsNothingAndWithARootOnlyAddsItsSpelling(t *testing.T) {
 	steps := pluginRun()
 	relOnly := scopeOf(t, nil, []string{"idea-loop"})
