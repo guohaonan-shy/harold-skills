@@ -436,3 +436,138 @@ func TestMergeAgentsPutsTheTextBeforeTheFirstIdeaLoopSectionOnce(t *testing.T) {
 		t.Fatal("empty text")
 	}
 }
+
+func TestConfigAntigravityInstallWithoutClaudeDirPlansAndAppliesRulesCleanly(t *testing.T) {
+	root := realDir(t)
+	user := filepath.Join(root, "user")
+	hDir := filepath.Join(user, "home")
+	agyPlugin := filepath.Join(user, ".gemini", "config", "plugins", "idea-loop")
+	write(t, agyPlugin, ".antigravity-plugin/plugin.json", `{"name":"idea-loop"}`)
+	write(t, agyPlugin, home.RulesFile, rulesV1)
+	write(t, hDir, "AGENTS.md", homeAgent)
+
+	w := world{root: root, home: hDir, code: root}
+	vars := map[string]string{"HOME": user, "IDEA_LOOP_HOME": hDir, "IDEA_LOOP_PLUGIN_ROOT": agyPlugin}
+
+	planRes := w.runWith(root, "", vars, "home", "config", "plan", "--json").ok(t)
+	var items []home.ConfigItem
+	if err := json.Unmarshal([]byte(planRes.out), &items); err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 4 {
+		t.Fatalf("expected 4 items, got %+v", items)
+	}
+	if items[0].Status != "skip" || items[1].Status != "skip" || items[2].Status != "skip" || items[3].Status != "todo" {
+		t.Fatalf("unexpected statuses for pure Antigravity install: %+v", items)
+	}
+
+	table := w.runWith(root, "", vars, "home", "config", "plan").ok(t).out
+	if !strings.Contains(table, "跳过") || !strings.Contains(table, "待改") {
+		t.Fatalf("expected clean table with 跳过 and 待改:\n%s", table)
+	}
+
+	applyRes := w.runWith(root, "", vars, "home", "config", "apply").ok(t)
+	if !strings.Contains(applyRes.out, "rules") {
+		t.Fatalf("expected rules applied:\n%s", applyRes.out)
+	}
+	if got := readFile(t, filepath.Join(hDir, "AGENTS.md")); got != homeWithRules(rulesV1) {
+		t.Fatalf("rules not written:\n%s", got)
+	}
+	if _, err := os.Stat(filepath.Join(user, ".claude")); err == nil {
+		t.Fatal("apply should not create ~/.claude on a pure Antigravity machine")
+	}
+
+	again := w.runWith(root, "", vars, "home", "config", "apply").ok(t)
+	if !strings.Contains(again.out, "没有要改的项") {
+		t.Fatalf("second apply should be a no-op:\n%s", again.out)
+	}
+}
+
+func TestConfigAntigravityInstallWithCoexistingClaudeInspectsClaudeWhenInstalled(t *testing.T) {
+	r := newRig(t, rigOpts{})
+	agyPlugin := filepath.Join(r.HOME, ".gemini", "config", "plugins", "idea-loop")
+	write(t, agyPlugin, ".antigravity-plugin/plugin.json", `{"name":"idea-loop"}`)
+	write(t, agyPlugin, home.RulesFile, rulesV1)
+
+	// Without Claude installed_plugins.json or enabledPlugins entry: plugin item skips cleanly, others still plan
+	var items []home.ConfigItem
+	out := r.cfgWith(map[string]string{"IDEA_LOOP_PLUGIN_ROOT": agyPlugin}, "plan", "--json").ok(t).out
+	if err := json.Unmarshal([]byte(out), &items); err != nil {
+		t.Fatal(err)
+	}
+	if items[0].Status != "skip" || items[1].Status != "todo" || items[2].Status != "todo" || items[3].Status != "todo" {
+		t.Fatalf("unexpected statuses without Claude plugin installed: %+v", items)
+	}
+
+	// With Claude installed_plugins.json naming idea-loop@harold-skills: plugin item resolves and applies cleanly
+	write(t, r.claude, "plugins/installed_plugins.json", `{"version":2,"plugins":{"idea-loop@harold-skills":[{"installPath":"/tmp/fake"}]}}`)
+	out = r.cfgWith(map[string]string{"IDEA_LOOP_PLUGIN_ROOT": agyPlugin}, "plan", "--json").ok(t).out
+	items = nil
+	if err := json.Unmarshal([]byte(out), &items); err != nil {
+		t.Fatal(err)
+	}
+	if items[0].Status != "todo" || !strings.Contains(items[0].Label, "idea-loop@harold-skills") {
+		t.Fatalf("expected Claude plugin key resolved from installed_plugins.json: %+v", items[0])
+	}
+	r.cfgWith(map[string]string{"IDEA_LOOP_PLUGIN_ROOT": agyPlugin}, "apply").ok(t)
+	if settingsOf(t, r)["enabledPlugins"].(map[string]any)["idea-loop@harold-skills"] != true {
+		t.Fatalf("enabledPlugins not updated: %+v", settingsOf(t, r))
+	}
+}
+
+func TestConfigCodexInstallAndRulesOnlyNeverBlockedByClaudeSettingsOrMarketplace(t *testing.T) {
+	r := newRig(t, rigOpts{})
+	// Corrupt ~/.claude/settings.json — --only rules must still succeed!
+	write(t, r.claude, "settings.json", "{ broken json")
+
+	for _, codexPlugin := range []string{
+		filepath.Join(r.HOME, ".codex", "plugins", "cache", "harold-skills", "idea-loop", "0.2.0-beta.33"),
+		filepath.Join(r.HOME, ".agents", "plugins", "idea-loop"),
+	} {
+		write(t, codexPlugin, ".codex-plugin/plugin.json", `{"name":"idea-loop"}`)
+		write(t, codexPlugin, home.RulesFile, rulesV1)
+		write(t, r.home, "AGENTS.md", homeAgent)
+
+		plan := r.cfgWith(map[string]string{"IDEA_LOOP_PLUGIN_ROOT": codexPlugin}, "plan", "--only", "rules").ok(t)
+		if !strings.Contains(plan.out, "待改") {
+			t.Fatalf("%s: expected rules 待改:\n%s", codexPlugin, plan.out)
+		}
+		r.cfgWith(map[string]string{"IDEA_LOOP_PLUGIN_ROOT": codexPlugin}, "apply", "--only", "rules").ok(t)
+		if got := readFile(t, filepath.Join(r.home, "AGENTS.md")); got != homeWithRules(rulesV1) {
+			t.Fatalf("%s: rules not applied:\n%s", codexPlugin, got)
+		}
+	}
+}
+
+func TestConfigGeminiMdAndCodexMdOptionalSymlinkItems(t *testing.T) {
+	r := newRig(t, rigOpts{})
+	geminiMd := filepath.Join(r.HOME, ".gemini", "GEMINI.md")
+	codexMd := filepath.Join(r.HOME, ".codex", "AGENTS.md")
+	write(t, filepath.Join(r.HOME, ".gemini"), "GEMINI.md", "# Gemini 规矩\n\n简明回答。\n")
+	write(t, filepath.Join(r.HOME, ".codex"), "AGENTS.md", "")
+
+	plan := r.cfg("plan", "--only", "gemini-md,codex-md", "--json").ok(t).out
+	var items []home.ConfigItem
+	if err := json.Unmarshal([]byte(plan), &items); err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 2 || items[0].ID != "gemini-md" || items[0].Status != "todo" || items[1].ID != "codex-md" || items[1].Status != "todo" {
+		t.Fatalf("unexpected plan: %+v", items)
+	}
+
+	r.cfg("apply", "--only", "gemini-md,codex-md").ok(t)
+	if !isLink(geminiMd) || !isLink(codexMd) {
+		t.Fatalf("expected both symlinks created")
+	}
+	agents := readFile(t, filepath.Join(r.home, "AGENTS.md"))
+	if !strings.Contains(agents, "# Gemini 规矩\n\n简明回答。") || strings.Index(agents, "# Gemini 规矩") > strings.Index(agents, "## 设备地图") {
+		t.Fatalf("GEMINI.md content not merged before owned sections:\n%s", agents)
+	}
+	if readFile(t, filepath.Join(r.home, ".backup", backups(t, r)[0], "GEMINI.md")) != "# Gemini 规矩\n\n简明回答。\n" {
+		t.Fatal("GEMINI.md not backed up")
+	}
+	again := r.cfg("apply", "--only", "gemini-md,codex-md").ok(t)
+	if !strings.Contains(again.out, "没有要改的项") {
+		t.Fatalf("second run should be a no-op: %s", again.out)
+	}
+}

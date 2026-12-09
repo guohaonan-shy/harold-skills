@@ -22,11 +22,16 @@ const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 const frontmatter = (doc) => doc.split(/^---\s*$/m)[1] ?? '';
 const tmp = (what) => realpathSync(mkdtempSync(join(tmpdir(), `stage1-${what}-`)));
 
-test('Antigravity manifests match Claude manifests and share one skills/ + agents/ source of truth', () => {
+test('Antigravity and Codex manifests match Claude manifests and share one skills/ + agents/ source of truth', () => {
   const claudeManifest = JSON.parse(read('.claude-plugin', 'plugin.json'));
   const agyManifest = JSON.parse(read('.antigravity-plugin', 'plugin.json'));
+  const codexManifest = JSON.parse(read('.codex-plugin', 'plugin.json'));
   assert.equal(agyManifest.name, claudeManifest.name);
   assert.equal(agyManifest.version, claudeManifest.version);
+  assert.equal(codexManifest.name, claudeManifest.name);
+  assert.equal(codexManifest.version, claudeManifest.version);
+  assert.equal(codexManifest.skills, './skills/');
+  assert.equal(codexManifest.mcpServers, './mcp_config.json');
 
   const skillsJson = JSON.parse(read('skills.json'));
   assert.deepEqual(

@@ -14,24 +14,39 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/jsstr"
 )
 
-// Squeeze one Claude Code session transcript down to the conversation itself, for retro.
+// Squeeze one session transcript (Claude Code, Antigravity, or Codex) down to the conversation itself, for retro.
 //
-// A session transcript (~/.claude/projects/<project>/<session>.jsonl) is megabytes of tool calls and tool output
+// A session transcript (Claude Code `~/.claude/projects/<project>/<session>.jsonl`, Antigravity
+// `~/.gemini/antigravity-cli/brain/<conversation-id>/.system_generated/logs/transcript.jsonl`, or Codex
+// `~/.codex/sessions/YYYY/MM/DD/rollout-<timestamp>-<session-id>.jsonl`) is megabytes of tool calls and tool output
 // around a few dozen human sentences. The file keeps everything from the first turn on, even after the session was
-// compacted (the compaction writes a `compact_boundary` record and a summary, it does not remove what came before),
-// so it is the one place that still holds the opening turns once the context has lost them.
+// compacted, so it is the one place that still holds the opening turns once the context has lost them.
 //
 // The digest is: every human utterance, each with the conclusion of the AI reply right before it, the text the AI
 // said after its last tool call, i.e. what the human was actually answering. An answer given in an AskUserQuestion
 // card is a human utterance too (marked Card, with the questions and option labels it answered). Nothing else: no
-// tool calls, no other tool output, no thinking, no compaction summary, no harness-injected messages (task
-// notifications, skill bodies, local command echoes, `!` shell input).
+// tool calls, no other tool output, no thinking/reasoning, no compaction summary, no harness-injected messages (task
+// notifications, skill bodies, local command echoes, `!` shell input, AGENTS.md / environment_context wrappers).
 
 // AIMaxDefault is how many characters of the AI's conclusion a digest keeps.
 const AIMaxDefault = 1500
 
-// notHumanPrefixes start the user-role records that a human did not type.
-var notHumanPrefixes = []string{"<task-notification>", "<local-command-", "<bash-input>", "<bash-stdout>", "<bash-stderr>", "Another Claude session sent a message"}
+// notHumanPrefixes start the user-role records that a human did not type (Claude Code & Codex harness wrappers).
+var notHumanPrefixes = []string{
+	"<task-notification>",
+	"<local-command-",
+	"<bash-input>",
+	"<bash-stdout>",
+	"<bash-stderr>",
+	"Another Claude session sent a message",
+	"# AGENTS.md instructions for ",
+	"<environment_context>",
+	"<INSTRUCTIONS>",
+	"<collaboration_mode>",
+	"<user_instructions>",
+	"<permissions instructions>",
+	"<turn_aborted>",
+}
 
 var (
 	reminderRe    = regexp.MustCompile(`(?s)<system-reminder>.*?</system-reminder>`)
@@ -92,9 +107,9 @@ func humanText(content any) string {
 		for _, b := range c {
 			block := asMap(b)
 			switch {
-			case block["type"] == "text" && isString(block["text"]):
+			case (block["type"] == "text" || block["type"] == "input_text") && isString(block["text"]):
 				parts = append(parts, str(block["text"]))
-			case block["type"] == "image":
+			case block["type"] == "image" || block["type"] == "input_image":
 				parts = append(parts, "[图片]")
 			}
 		}
@@ -135,11 +150,77 @@ func humanText(content any) string {
 func isString(v any) bool { _, ok := v.(string); return ok }
 
 // humanUtterance is the text a human typed in this record, or "" when the record is not a human utterance.
+// Supports Claude Code (`type: "user"`), Antigravity (`type: "USER_INPUT"`), and Codex (`type: "response_item"`,
+// `payload.type: "message"`, `payload.role: "user"`).
 func humanUtterance(r Record) string {
-	if r == nil || truthy(r["isSidechain"]) || r["type"] != "user" || truthy(r["isMeta"]) || truthy(r["isCompactSummary"]) {
+	if r == nil || truthy(r["isSidechain"]) {
 		return ""
 	}
-	return humanText(asMap(r["message"])["content"])
+	switch r["type"] {
+	case "user":
+		if truthy(r["isMeta"]) || truthy(r["isCompactSummary"]) {
+			return ""
+		}
+		return humanText(asMap(r["message"])["content"])
+	case "USER_INPUT":
+		src := str(r["source"])
+		if src != "" && src != "USER_EXPLICIT" && !strings.HasPrefix(src, "USER") {
+			return ""
+		}
+		return humanText(r["content"])
+	case "response_item":
+		p := asMap(r["payload"])
+		if p["type"] == "message" && p["role"] == "user" {
+			return humanText(p["content"])
+		}
+	}
+	return ""
+}
+
+func recordTimestamp(r Record) string {
+	if ts := str(r["timestamp"]); ts != "" {
+		return ts
+	}
+	return str(r["created_at"])
+}
+
+func agyPreTokens(r Record) string {
+	in, _ := r["input_tokens"].(float64)
+	cache, _ := r["cache_read_tokens"].(float64)
+	total := int64(in + cache)
+	if total <= 0 {
+		return ""
+	}
+	return strconv.FormatInt(total, 10)
+}
+
+func codexAssistantText(content any) []string {
+	switch c := content.(type) {
+	case string:
+		if jsstr.Trim(c) != "" {
+			return []string{c}
+		}
+	case []any:
+		var out []string
+		for _, b := range c {
+			block := asMap(b)
+			if (block["type"] == "output_text" || block["type"] == "text") && isString(block["text"]) {
+				if s := str(block["text"]); jsstr.Trim(s) != "" {
+					out = append(out, s)
+				}
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+func isCodexToolCallType(t string) bool {
+	switch t {
+	case "custom_tool_call", "function_call", "local_shell_call", "web_search_call", "mcp_tool_call":
+		return true
+	}
+	return false
 }
 
 func clip(text string, max int) string {
@@ -309,6 +390,7 @@ func Squeeze(records []Record, aiMax int) Digest {
 		if r == nil || truthy(r["isSidechain"]) {
 			continue
 		}
+		// Claude Code compaction
 		if r["type"] == "system" && r["subtype"] == "compact_boundary" {
 			d.Compactions++
 			meta := asMap(r["compactMetadata"])
@@ -322,6 +404,22 @@ func Squeeze(records []Record, aiMax int) Digest {
 			d.Events = append(d.Events, ev)
 			continue
 		}
+		// Antigravity checkpoint (compaction)
+		if r["type"] == "CHECKPOINT" {
+			d.Compactions++
+			ev := Event{Compact: true, Trigger: "checkpoint", HasTrigger: true, PreTokens: agyPreTokens(r)}
+			d.Events = append(d.Events, ev)
+			continue
+		}
+		// Codex compaction
+		if r["type"] == "compacted" || (r["type"] == "event_msg" && asMap(r["payload"])["type"] == "context_compacted") {
+			if len(d.Events) == 0 || !d.Events[len(d.Events)-1].Compact {
+				d.Compactions++
+				d.Events = append(d.Events, Event{Compact: true, Trigger: "compacted", HasTrigger: true})
+			}
+			continue
+		}
+		// Claude Code assistant message
 		if r["type"] == "assistant" {
 			msg := asMap(r["message"])
 			if msg["model"] == "<synthetic>" {
@@ -347,6 +445,37 @@ func Squeeze(records []Record, aiMax int) Digest {
 			}
 			continue
 		}
+		// Antigravity planner response (content + optional tool_calls; thinking is dropped)
+		if r["type"] == "PLANNER_RESPONSE" {
+			if s, ok := r["content"].(string); ok && jsstr.Trim(s) != "" {
+				current = append(current, s)
+			}
+			if tools, _ := r["tool_calls"].([]any); len(tools) > 0 {
+				if len(current) > 0 {
+					fallback = strings.Join(current, "\n")
+				}
+				current = nil
+			}
+			continue
+		}
+		// Codex response_item (assistant text, tool calls, reasoning, tool outputs, developer/system messages)
+		if r["type"] == "response_item" {
+			p := asMap(r["payload"])
+			pt := str(p["type"])
+			switch {
+			case pt == "message" && p["role"] == "assistant":
+				current = append(current, codexAssistantText(p["content"])...)
+				continue
+			case isCodexToolCallType(pt):
+				if len(current) > 0 {
+					fallback = strings.Join(current, "\n")
+				}
+				current = nil
+				continue
+			case pt != "message" || p["role"] != "user":
+				continue
+			}
+		}
 		text, isCard := humanUtterance(r), false
 		if answer := cardAnswer(r, asked); answer != "" {
 			if text != "" {
@@ -357,7 +486,7 @@ func Squeeze(records []Record, aiMax int) Digest {
 		if text == "" {
 			continue
 		}
-		turn := Turn{Index: len(d.Turns) + 1, Timestamp: str(r["timestamp"]), Human: text, AI: clip(conclusion(), aiMax), Card: isCard}
+		turn := Turn{Index: len(d.Turns) + 1, Timestamp: recordTimestamp(r), Human: text, AI: clip(conclusion(), aiMax), Card: isCard}
 		current, fallback = nil, ""
 		d.Turns = append(d.Turns, turn)
 		d.Events = append(d.Events, Event{Turn: turn})
@@ -458,9 +587,10 @@ func FirstHumanUtterance(path string) string {
 // LocateQuery is what `retro locate` was asked.
 type LocateQuery struct {
 	Home      string
-	SessionID string // --session, else CLAUDE_CODE_SESSION_ID
+	SessionID string // --session, else CLAUDE_CODE_SESSION_ID / ANTIGRAVITY_CONVERSATION_ID / CODEX_THREAD_ID
 	Marker    string
 	Dir       string // --dir: limits both searches to this one directory
+	AgyAppDir string // optional: ANTIGRAVITY_APP_DATA_DIR (for Orca-hosted agy sessions)
 }
 
 // Located is the answer of Locate: the Pick, what was looked for, and where.
@@ -484,61 +614,178 @@ func subdirectories(root string) []string {
 	return out
 }
 
-// Locate names this session's own transcript, never "the newest one that looks right". By session id first: it
-// looks for `<ID>.jsonl` in every project directory under ~/.claude/projects, wherever the current directory is.
-// With no id, or no such file, it falls back to the marker: the files in every project directory whose first human
-// utterance contains it (only the head of each file is read, up to that utterance; a marker that only sits in an AI
-// tool call, as in the dispatcher session that wrote a card task, does not count).
+func agyBrainRoots(q LocateQuery) []string {
+	seen := map[string]bool{}
+	var roots []string
+	add := func(p string) {
+		if p == "" {
+			return
+		}
+		c := filepath.Clean(p)
+		if seen[c] {
+			return
+		}
+		seen[c] = true
+		roots = append(roots, c)
+	}
+	if q.AgyAppDir != "" {
+		add(filepath.Join(q.AgyAppDir, "brain"))
+	}
+	if q.Home != "" {
+		add(filepath.Join(q.Home, ".gemini", "antigravity-cli", "brain"))
+		add(filepath.Join(q.Home, ".gemini", "antigravity", "brain"))
+	}
+	return roots
+}
+
+func dedupeSorted(paths []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, p := range paths {
+		c := filepath.Clean(p)
+		if !seen[c] {
+			seen[c] = true
+			out = append(out, c)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func isTranscriptFileName(name string) bool {
+	return strings.HasSuffix(name, ".jsonl") && name != "transcript_full.jsonl"
+}
+
+func matchesSessionFileName(base, sessionID string) bool {
+	return base == sessionID+".jsonl" || strings.HasSuffix(base, "-"+sessionID+".jsonl")
+}
+
+func walkTranscripts(root string, match func(path string) bool) []string {
+	var out []string
+	_ = filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		if isTranscriptFileName(d.Name()) && (match == nil || match(p)) {
+			out = append(out, p)
+		}
+		return nil
+	})
+	return out
+}
+
+// Locate names this session's own transcript across Claude Code, Antigravity, and Codex, never "the newest one that
+// looks right". By session id first:
+//   - Claude Code: `~/.claude/projects/*/<ID>.jsonl`
+//   - Antigravity: `~/.gemini/antigravity-cli/brain/<ID>/.system_generated/logs/transcript.jsonl` (and
+//     `$ANTIGRAVITY_APP_DATA_DIR/brain/<ID>/...` / `~/.gemini/antigravity/brain/<ID>/...`)
+//   - Codex: `~/.codex/sessions/**/rollout-...-<ID>.jsonl` (or `<ID>.jsonl`)
+//
+// With no id, or no such file, it falls back to the marker: the files whose first human utterance contains it (only
+// the head of each file is read, up to that utterance; a marker that only sits in an AI tool call or harness wrapper
+// does not count).
 func Locate(q LocateQuery) Located {
-	root := filepath.Join(q.Home, ".claude", "projects")
-	var dirs []string
+	claudeRoot := filepath.Join(q.Home, ".claude", "projects")
+	codexRoot := filepath.Join(q.Home, ".codex", "sessions")
+	brainRoots := agyBrainRoots(q)
+
+	var claudeDirs []string
 	var where string
 	if q.Dir != "" {
-		dirs = []string{q.Dir}
 		where = q.Dir
 	} else {
-		dirs = subdirectories(root)
-		where = fmt.Sprintf("%d project directories under %s", len(dirs), root)
+		claudeDirs = subdirectories(claudeRoot)
+		parts := []string{fmt.Sprintf("%d project directories under %s", len(claudeDirs), claudeRoot)}
+		for _, br := range brainRoots {
+			if st, err := os.Stat(br); err == nil && st.IsDir() {
+				parts = append(parts, br)
+			}
+		}
+		if st, err := os.Stat(codexRoot); err == nil && st.IsDir() {
+			parts = append(parts, codexRoot)
+		}
+		where = strings.Join(parts, ", ")
 	}
+
 	var looked []string
 	if q.SessionID != "" {
 		looked = append(looked, "session id "+q.SessionID)
 		var byID []string
-		for _, d := range dirs {
-			p := filepath.Join(d, q.SessionID+".jsonl")
-			if _, err := os.Stat(p); err == nil {
+		if q.Dir != "" {
+			// Direct Claude-style file, Antigravity brain subdir, or nested Codex rollout file under --dir.
+			if p := filepath.Join(q.Dir, q.SessionID+".jsonl"); fileExists(p) {
 				byID = append(byID, p)
 			}
+			if p := filepath.Join(q.Dir, q.SessionID, ".system_generated", "logs", "transcript.jsonl"); fileExists(p) {
+				byID = append(byID, p)
+			}
+			byID = append(byID, walkTranscripts(q.Dir, func(p string) bool {
+				return matchesSessionFileName(filepath.Base(p), q.SessionID)
+			})...)
+		} else {
+			for _, d := range claudeDirs {
+				p := filepath.Join(d, q.SessionID+".jsonl")
+				if fileExists(p) {
+					byID = append(byID, p)
+				}
+			}
+			for _, br := range brainRoots {
+				p := filepath.Join(br, q.SessionID, ".system_generated", "logs", "transcript.jsonl")
+				if fileExists(p) {
+					byID = append(byID, p)
+				}
+			}
+			byID = append(byID, walkTranscripts(codexRoot, func(p string) bool {
+				return matchesSessionFileName(filepath.Base(p), q.SessionID)
+			})...)
 		}
+		byID = dedupeSorted(byID)
 		if len(byID) > 0 || q.Marker == "" {
 			return Located{Pick: PickSession(byID), Looked: looked, Where: where}
 		}
 	}
 	if q.Marker != "" {
 		looked = append(looked, fmt.Sprintf(`marker "%s" in the first human utterance`, q.Marker))
+		var candidates []string
+		if q.Dir != "" {
+			candidates = walkTranscripts(q.Dir, nil)
+		} else {
+			for _, d := range claudeDirs {
+				names, err := os.ReadDir(d)
+				if err != nil {
+					continue
+				}
+				for _, n := range names {
+					if !n.IsDir() && isTranscriptFileName(n.Name()) {
+						candidates = append(candidates, filepath.Join(d, n.Name()))
+					}
+				}
+			}
+			for _, br := range brainRoots {
+				for _, convDir := range subdirectories(br) {
+					p := filepath.Join(convDir, ".system_generated", "logs", "transcript.jsonl")
+					if fileExists(p) {
+						candidates = append(candidates, p)
+					}
+				}
+			}
+			candidates = append(candidates, walkTranscripts(codexRoot, nil)...)
+		}
+		candidates = dedupeSorted(candidates)
 		var byMarker []string
-		for _, d := range dirs {
-			names, err := os.ReadDir(d)
-			if err != nil {
-				continue
-			}
-			var files []string
-			for _, n := range names {
-				if strings.HasSuffix(n.Name(), ".jsonl") {
-					files = append(files, n.Name())
-				}
-			}
-			sort.Strings(files)
-			for _, n := range files {
-				p := filepath.Join(d, n)
-				if strings.Contains(FirstHumanUtterance(p), q.Marker) {
-					byMarker = append(byMarker, p)
-				}
+		for _, p := range candidates {
+			if strings.Contains(FirstHumanUtterance(p), q.Marker) {
+				byMarker = append(byMarker, p)
 			}
 		}
 		return Located{Pick: PickSession(byMarker), Looked: looked, Where: where}
 	}
-	return Located{Pick: Pick{Reason: "none"}, Looked: []string{"nothing (no session id in CLAUDE_CODE_SESSION_ID or --session, no --marker)"}, Where: where}
+	return Located{Pick: Pick{Reason: "none"}, Looked: []string{"nothing (no session id in CLAUDE_CODE_SESSION_ID / ANTIGRAVITY_CONVERSATION_ID / CODEX_THREAD_ID or --session, no --marker)"}, Where: where}
+}
+
+func fileExists(p string) bool {
+	st, err := os.Stat(p)
+	return err == nil && !st.IsDir()
 }
 
 // Why is the sentence `retro locate` stops with when there is no single answer.

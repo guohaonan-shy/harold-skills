@@ -162,3 +162,18 @@ func TestCommandRootAndSet(t *testing.T) {
 		t.Fatalf("got %q, want %q", out.String(), pDir)
 	}
 }
+
+func TestResolveRecognizesCodexPluginInstall(t *testing.T) {
+	homeDir := t.TempDir()
+	pCodex := makePlugin(t, filepath.Join(homeDir, ".codex", "plugins", "cache", "harold-skills", "idea-loop", "0.2.0-beta.33"), ".codex-plugin/plugin.json")
+	if got := pluginroot.Resolve(envMap(map[string]string{"HOME": homeDir})); got != pCodex {
+		t.Fatalf("got %q, want %q", got, pCodex)
+	}
+	if err := os.RemoveAll(filepath.Join(homeDir, ".codex")); err != nil {
+		t.Fatal(err)
+	}
+	pAgents := makePlugin(t, filepath.Join(homeDir, ".agents", "plugins", "idea-loop"), ".codex-plugin/plugin.json")
+	if got := pluginroot.Resolve(envMap(map[string]string{"HOME": homeDir})); got != pAgents {
+		t.Fatalf("got %q, want %q", got, pAgents)
+	}
+}
