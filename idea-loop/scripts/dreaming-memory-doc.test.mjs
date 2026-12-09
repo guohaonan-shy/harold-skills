@@ -259,3 +259,12 @@ test('command-hook 7-day replay pipeline filters out commands older than 7 days 
     rmSync(fakeHome, { recursive: true, force: true });
   }
 });
+
+test('memory-tidy names idea-loop:design-modeling and its 「设计法候选的形态」 section at every candidate-format instruction', () => {
+  const lines = memory.split('\n').filter((line) => line.includes('设计法候选的形态'));
+  assert.ok(lines.length >= 2, `expected at least 2 lines referencing 设计法候选的形态, got ${lines.length}`);
+  for (const line of lines) {
+    assert.match(line, /调 `idea-loop:design-modeling`[^。\n]*「设计法候选的形态」/, `missing skill call + section name on line: ${line}`);
+    assert.doesNotMatch(line, /candidate\.md/, `should call skill instead of linking reference file: ${line}`);
+  }
+});
