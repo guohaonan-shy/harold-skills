@@ -2,6 +2,7 @@ package issues
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"regexp"
@@ -214,8 +215,10 @@ func ReconcilePlan(issues []Row, prs map[int][]PR) (actions []Action, problems [
 					n++
 				}
 			}
-			if n > 1 {
-				problems = append(problems, fmt.Sprintf("#%d 有两个 status:* label（%s）：留一个，其余去掉", it.Number, cur))
+			if n == 2 {
+				problems = append(problems, fmt.Sprintf("#%d 有两个 status:* label（%s）：重跑 dyna issues set <docs> <要留的状态> %d 补完", it.Number, cur, it.Number))
+			} else if n > 2 {
+				problems = append(problems, fmt.Sprintf("#%d 有 %d 个 status:* label（%s）：请由人判断留哪一个，去掉多余的 status:* label", it.Number, n, cur))
 			} else {
 				problems = append(problems, fmt.Sprintf("#%d 的 label「%s」不是 issue 的状态（旧状态机留下的先跑 dyna issues migrate）", it.Number, cur))
 			}
@@ -395,6 +398,12 @@ func relabel(gh GH, n int, labels []string, state string) error {
 	return editLabels(gh, n, add, remove)
 }
 
+// commentError marks a failure posting the flip comment after the status labels already switched.
+type commentError struct{ err error }
+
+func (e *commentError) Error() string { return e.err.Error() }
+func (e *commentError) Unwrap() error { return e.err }
+
 // move moves #n to state. done / canceled close first (the comment goes with the close) and drop the label only
 // once the close went through: a gh call that fails then leaves the issue as it was, not open with no label,
 // which reads as backlog. The open states relabel, then comment.
@@ -418,7 +427,7 @@ func move(gh GH, it Issue, state, comment string) error {
 	}
 	if body != "" {
 		if _, err := gh([]string{"issue", "comment", fmt.Sprint(it.Number), "--body", body}); err != nil {
-			return err
+			return &commentError{err: err}
 		}
 	}
 	return nil
@@ -1188,6 +1197,9 @@ func checkFlip(gh GH, docs, state string, ref spec.IssueRef, o FlipOpts) (flip, 
 	if _, md, ok := SpecFor(docs, ref); ok {
 		t.Spec = &md
 	}
+	if resolved, why := ResolveFrom(f.cur, state); why == "" {
+		f.cur = resolved
+	}
 	if why := TransitionError(f.cur, state, t); why != "" {
 		return f, fmt.Errorf("%s：%s", ref.Label(), why)
 	}
@@ -1231,6 +1243,14 @@ func SetState(gh GH, docs, state string, numbers []int, o FlipOpts) ([]string, e
 			}
 		}
 		if err := move(gh, *f.it, state, prefix+o.Comment); err != nil {
+			var rem *labelRemoveError
+			if errors.As(err, &rem) && contains(Labeled, state) {
+				return lines, fmt.Errorf("%w；新 label 已加上，旧的没去掉：网络恢复后重跑同一条命令补完", err)
+			}
+			var cmt *commentError
+			if errors.As(err, &cmt) {
+				return lines, fmt.Errorf("%w；状态已翻好，评论没发出：用 dyna issues note 补", err)
+			}
 			return lines, err
 		}
 		suffix := ""
