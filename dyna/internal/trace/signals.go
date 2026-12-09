@@ -67,6 +67,12 @@ func dynaKeyOf(command string) string {
 	return key
 }
 
+// loadSkill records one load of a skill: counted, and put after the loads before it.
+func (a *analysis) loadSkill(name string) {
+	a.skills[name]++
+	a.skillOrder = append(a.skillOrder, name)
+}
+
 // note records what one tool call of the main session shows. It returns the dyna key of the call, "" when it is not
 // a dyna call.
 func (a *analysis) note(name string, input map[string]any) (dynaKey string) {
@@ -80,7 +86,7 @@ func (a *analysis) note(name string, input map[string]any) (dynaKey string) {
 	switch name {
 	case "Skill":
 		if s := str(input["skill"]); s != "" {
-			a.skills[s]++
+			a.loadSkill(s)
 		}
 	case "Read":
 		for _, ref := range referencesIn(str(input["file_path"])) {

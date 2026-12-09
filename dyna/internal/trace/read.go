@@ -94,8 +94,11 @@ type Session struct {
 	Dyna             DynaUse        `json:"dyna"`
 	// Bypass counts the hand-written gh / git commands that dyna has a command for (internal/bypass), only in a
 	// session that loaded idea-loop; any other session has none.
-	Bypass     map[string]int `json:"bypass"`
-	Skills     map[string]int `json:"skills"`
+	Bypass map[string]int `json:"bypass"`
+	Skills map[string]int `json:"skills"`
+	// SkillOrder is the main session's skill loads (Skill calls and slash commands, the same ones Skills counts) in the
+	// order they happened, one entry per load, names as the log spells them: what was loaded before what.
+	SkillOrder []string       `json:"skill_order"`
 	References map[string]int `json:"references"`
 	// PluginFiles is the files of a plugin the run read (a Read of a path under a plugin root, or a Bash command naming
 	// one), by path inside the plugin, and Agents the agent types it started (Agent / Task calls), sub-agents' calls
@@ -195,6 +198,7 @@ type analysis struct {
 	scope                 PluginScope
 	matchers              []*regexp.Regexp
 	skills, references    map[string]int
+	skillOrder            []string
 	dynaCalls, dynaErrors map[string]int
 	bypass                map[string]int
 }
@@ -367,7 +371,7 @@ func analyze(records []retro.Record, all bool, scope PluginScope) analysis {
 			rep.merge(usageOf(usage))
 		case "user":
 			if name := retro.SlashCommand(r); name != "" {
-				a.skills[name]++
+				a.loadSkill(name)
 			}
 			if human {
 				if !openerDropped {
@@ -509,6 +513,7 @@ func build(main analysis, subs []analysis, subCount int, versionTexts []string, 
 		Dyna:             DynaUse{Calls: main.dynaCalls, Errors: main.dynaErrors, Source: "transcript"},
 		Bypass:           map[string]int{},
 		Skills:           main.skills,
+		SkillOrder:       append([]string{}, main.skillOrder...),
 		References:       main.references,
 		Models:           []string{},
 		UnpricedModels:   []string{},

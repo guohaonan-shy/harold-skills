@@ -22,7 +22,8 @@
  *                     with a slash command (a slash command is not routed, the harness loads that skill itself)
  *   expect_skills     at least one: the skills that must be loaded (`idea-loop:grill`, the name as the session's skill list has it)
  *   expect_references optional: plugin files that must be read, relative to the plugin root (`skills/<category>/<skill>/references/x.md`)
- *   forbid_skills     optional: skills that must not be loaded; write the ones easily confused with the expected (grill and to-spec)
+ *   forbid_skills     optional: skills that must not be loaded before the expected one; write the ones easily confused with the expected
+ *                     (grill and to-spec). One the expected skill goes on to call (grill's next step is to-spec) can still be listed
  *   source            where the sentence came from (which session, which day), or
  *   synthetic_basis   when there are no real words: which trigger in which description it was written from. Exactly one of the two
  *   known_fail        optional: an issue number. A case that already did not pass when it was added: it still runs and is still
@@ -32,11 +33,13 @@
  * ## What counts as a pass
  *
  * Every `expect_skills` was loaded (a Skill call, or a slash command), every `expect_references` was read (a Read, or a path in a Bash
- * command), no `forbid_skills` was loaded; all read off `dyna trace read` (`skills`, `plugin_files`), which is the one reader of the
+ * command), and no `forbid_skills` was loaded before the first load of any expected skill (one loaded after it is the expected skill's
+ * own doing and does not count; when no expected skill was loaded at all, a forbidden one anywhere counts); all read off `dyna trace
+ * read` (`skills`, `skill_order`: the main session's loads in the order they happened, `plugin_files`), which is the one reader of the
  * stream. The only thing read here is the session's `init` event, for the skill list and the plugin list. A name in `expect_skills` /
  * `forbid_skills` that is not in that list is a format error of the case (exit 2), not a failure. A case that does not pass is run
  * once more from a fresh copy; only two failures in a row are a failure ("重跑过一次" is printed when the second run passed). A
- * failure prints the sentence, what was missing, what was there that should not be, and every skill actually loaded.
+ * failure prints the sentence, what was missing, what was there that should not be, every skill actually loaded, and the order of the loads.
  * Which skills are available depends on the machine: the `init` event's plugin list is kept in the result, so a result from another
  * machine can be told apart.
  *
@@ -214,28 +217,35 @@ export const routeProblems = (entries) => entries.flatMap((e) => e.problems.map(
  * The skill names a stream loaded, as the session's skill list spells them. The Skill tool takes a bare name when only one plugin
  * has it (`grill` for `idea-loop:grill`): a name that is not in the list but is the tail of exactly one listed name is that one.
  */
-export function loadedSkills(names, available = []) {
-  const out = new Set();
-  for (const n of names) {
-    if (available.includes(n) || n.includes(':')) out.add(n);
-    else {
-      const hits = available.filter((a) => a.endsWith(`:${n}`));
-      out.add(hits.length === 1 ? hits[0] : n);
-    }
-  }
-  return [...out].sort();
+export const loadedSkills = (names, available = []) => [...new Set(loadOrder(names, available))].sort();
+
+/** The same reading of each name, kept in the order given, repeats included: the trace's `skill_order` as the skill list spells it. */
+export function loadOrder(names, available = []) {
+  return names.map((n) => {
+    if (available.includes(n) || n.includes(':')) return n;
+    const hits = available.filter((a) => a.endsWith(`:${n}`));
+    return hits.length === 1 ? hits[0] : n;
+  });
 }
 
 /**
- * The verdict for one session: `loaded` (skill names) and `pluginFiles` (the trace's `plugin_files`, path → reads) against the case.
- * Pass = every expected skill and reference there, no forbidden skill there.
+ * The verdict for one session: `loaded` (skill names), `order` (the trace's `skill_order`: the main session's loads in the order they
+ * happened) and `pluginFiles` (the trace's `plugin_files`, path → reads) against the case.
+ * Pass = every expected skill and reference there, and no forbidden skill loaded before the first load of any expected skill: what an
+ * expected skill goes on to call itself is its own business. With no expected skill loaded at all, a forbidden one anywhere counts.
+ * Without `order` (a trace from a `dyna` that does not give it) a forbidden one anywhere counts.
  */
-export function judgeRoute(c, { loaded, pluginFiles = {} }) {
+export function judgeRoute(c, { loaded, order, pluginFiles = {} }) {
   const has = new Set(loaded);
   const missingSkills = c.expect_skills.filter((s) => !has.has(s));
-  const extraSkills = (c.forbid_skills ?? []).filter((s) => has.has(s));
+  const firstExpected = order ? order.findIndex((s) => c.expect_skills.includes(s)) : -1;
+  const before = new Set(order ? (firstExpected < 0 ? order : order.slice(0, firstExpected)) : loaded);
+  const extraSkills = (c.forbid_skills ?? []).filter((s) => before.has(s));
   const missingReferences = (c.expect_references ?? []).filter((r) => !(pluginFiles[r] > 0));
-  return { pass: !missingSkills.length && !extraSkills.length && !missingReferences.length, missingSkills, extraSkills, missingReferences, loaded: [...loaded] };
+  return {
+    pass: !missingSkills.length && !extraSkills.length && !missingReferences.length, missingSkills, extraSkills, missingReferences,
+    loaded: [...loaded], order: order ? [...order] : null, expectedLoaded: firstExpected >= 0,
+  };
 }
 
 /** The names a case asks for that the session's skill list does not have (a format error of the case, not a failure). */
@@ -245,9 +255,10 @@ export const unknownSkills = (c, available) => [...new Set([...c.expect_skills, 
 export function failureLines(c, j) {
   const lines = [`原话：${c.prompt.replace(/\s+/g, ' ').trim()}`];
   if (j.missingSkills.length) lines.push(`缺了：${j.missingSkills.join('、')}（该加载，没加载）`);
-  if (j.extraSkills.length) lines.push(`多了：${j.extraSkills.join('、')}（不该加载，加载了）`);
+  if (j.extraSkills.length) lines.push(`多了：${j.extraSkills.join('、')}（不该加载，${j.expectedLoaded ? '在期望的 skill 之前' : ''}加载了）`);
   if (j.missingReferences.length) lines.push(`缺读：${j.missingReferences.join('、')}（该读到，没读到）`);
   lines.push(`实际加载了：${j.loaded.length ? j.loaded.join('、') : '（没有加载任何 skill）'}`);
+  if (j.order?.length) lines.push(`加载的先后：${j.order.join(' → ')}`);
   return lines;
 }
 
@@ -280,49 +291,6 @@ export const uncoveredSkills = (skills, cases) => {
   const covered = new Set(cases.flatMap((c) => c?.expect_skills ?? []));
   return skills.filter((s) => !covered.has(s));
 };
-
-/**
- * The skills a SKILL.md tells its reader to call by name, as `<plugin>:<name>`: a back-quoted name right after 调 or 调用
- * ("用 Skill 工具调 `idea-loop:pr`"); 指调 does not count, it only says which session is meant ("指调 `x` 的会话"). Sorted, without repeats.
- */
-export function calledSkills(skillMd) {
-  const out = new Set();
-  for (const m of String(skillMd ?? '').matchAll(/(?<!指)调(?:用)?\s*`([a-z0-9-]+:[a-z0-9-]+)`/g)) out.add(m[1]);
-  return [...out].sort();
-}
-
-/**
- * The forbidden skills that an expected skill's own SKILL.md tells to call: a session that follows the skill loads them, so the case
- * can never pass. `{case, expect, forbid}` each; `[]` when there is none. `textOf(skill)` gives a skill's SKILL.md text (null when unknown).
- */
-export function forbiddenButCalled(cases, textOf) {
-  const out = [];
-  for (const c of cases) {
-    for (const expect of c?.expect_skills ?? []) {
-      const called = calledSkills(textOf(expect));
-      for (const forbid of c.forbid_skills ?? []) if (called.includes(forbid)) out.push({ case: c.name, expect, forbid });
-    }
-  }
-  return out;
-}
-
-/** A function from `<plugin>:<name>` to that skill's SKILL.md text under `pluginRoot` (null when there is no such skill). */
-export function skillTextReader(pluginRoot = PLUGIN_ROOT) {
-  const plugin = pluginNameOf(pluginRoot);
-  const texts = new Map();
-  const skillsDir = join(pluginRoot, 'skills');
-  if (existsSync(skillsDir)) {
-    for (const cat of readdirSync(skillsDir, { withFileTypes: true }).filter((e) => e.isDirectory())) {
-      for (const sk of readdirSync(join(skillsDir, cat.name), { withFileTypes: true }).filter((e) => e.isDirectory())) {
-        const file = join(skillsDir, cat.name, sk.name, 'SKILL.md');
-        if (!existsSync(file)) continue;
-        const text = readFileSync(file, 'utf8');
-        texts.set(`${plugin}:${nameOf(text) ?? sk.name}`, text);
-      }
-    }
-  }
-  return (skill) => texts.get(skill) ?? null;
-}
 
 // ---------- which cases a diff selects ----------
 
@@ -537,7 +505,8 @@ async function runAttempt({ c, t, clone, opts, runDir, n, childEnv }) {
     writeFileSync(join(dir, 'trace.json'), JSON.stringify(trace, null, 2));
     const cost = r.digest?.result?.cost ?? trace.cost_usd ?? 0;
     const loaded = loadedSkills(Object.keys(trace.skills ?? {}), init.skills);
-    return { ...base, status: 'ok', cost, init: { plugins: init.plugins }, unknown: unknownSkills(c, init.skills), trace, judged: judgeRoute(c, { loaded, pluginFiles: trace.plugin_files ?? {} }) };
+    const order = Array.isArray(trace.skill_order) ? loadOrder(trace.skill_order, init.skills) : undefined;
+    return { ...base, status: 'ok', cost, init: { plugins: init.plugins }, unknown: unknownSkills(c, init.skills), trace, judged: judgeRoute(c, { loaded, order, pluginFiles: trace.plugin_files ?? {} }) };
   } finally {
     staged.remove();
     rmSync(dirname(project), { recursive: true, force: true });
@@ -564,7 +533,7 @@ async function runCase({ c, t, clone, opts, runDir, childEnv }) {
   const known = c.known_fail ?? null;
   const record = {
     case: c.name, outcome, ok: outcome === 'pass' || (outcome === 'fail' && known != null), known_fail: known, rerun, cost,
-    plugins: last.init?.plugins ?? null, attempts: attempts.map(({ status, reason, stopped, cost: ac, wallS, init, unknown, trace, judged, runDir: rd }) => ({ status, reason, stopped, cost: ac, wall_s: wallS, plugins: init?.plugins, unknown_names: unknown, loaded: judged?.loaded, missing_skills: judged?.missingSkills, extra_skills: judged?.extraSkills, missing_references: judged?.missingReferences, trace, run_dir: rd })),
+    plugins: last.init?.plugins ?? null, attempts: attempts.map(({ status, reason, stopped, cost: ac, wallS, init, unknown, trace, judged, runDir: rd }) => ({ status, reason, stopped, cost: ac, wall_s: wallS, plugins: init?.plugins, unknown_names: unknown, loaded: judged?.loaded, load_order: judged?.order, missing_skills: judged?.missingSkills, extra_skills: judged?.extraSkills, missing_references: judged?.missingReferences, trace, run_dir: rd })),
   };
   record.lines = describeResult(c, record, attempts);
   return record;

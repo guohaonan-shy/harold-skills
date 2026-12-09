@@ -403,12 +403,12 @@ func TestEveryFieldOfTheContractIsThereEvenForAnEmptySession(t *testing.T) {
 	}
 	for _, k := range []string{"session_id", "project", "issue", "plugin_version", "model", "models", "client_version", "turns",
 		"human_messages", "wall_ms", "agent_ms", "tokens", "context", "cost_usd", "unpriced_models", "subagents", "compactions",
-		"tool_calls", "tool_errors", "tool_rejected"} {
+		"tool_calls", "tool_errors", "tool_rejected", "skill_order"} {
 		if _, ok := got[k]; !ok {
 			t.Errorf("no %s in %s", k, b)
 		}
 	}
-	for _, k := range []string{"models", "unpriced_models", "tool_calls", "tool_errors"} {
+	for _, k := range []string{"models", "unpriced_models", "tool_calls", "tool_errors", "skill_order"} {
 		if got[k] == nil {
 			t.Errorf("%s is null, want empty", k)
 		}

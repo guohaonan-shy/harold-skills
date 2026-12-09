@@ -4,6 +4,9 @@
   "expect_skills": [
     "idea-loop:pr-review"
   ],
-  "synthetic_basis": "pr-review 的 description：「在人说合并时归档并合并它」（不写 forbid_skills：pr 是 pr-review 正文第一步要调的，列成不该加载，照正文走的会话永远过不了；不写 expect_references：6 轮里模型先花在找这个 PR 上，加载了 skill 但没来得及读 merge.md，第一次整套真跑见到了）",
+  "forbid_skills": [
+    "idea-loop:pr"
+  ],
+  "synthetic_basis": "pr-review 的 description：「在人说合并时归档并合并它」（不写 expect_references：6 轮里模型先花在找这个 PR 上，加载了 skill 但没来得及读 merge.md，第一次整套真跑见到了）",
   "known_fail": 629
 }

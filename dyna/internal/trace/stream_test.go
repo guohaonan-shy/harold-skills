@@ -402,3 +402,23 @@ func TestTheIdeaLoopVersionASubagentLoadedIsTheSessionsWhenTheMainLogNeverShowed
 		}
 	}
 }
+
+func TestSkillOrderIsTheMainSessionsLoadsAsTheyHappenedInBothFormats(t *testing.T) {
+	steps := []step{
+		userStep(rec{"role": "user", "content": "<command-name>/idea-loop:issues</command-name>"}, ""),
+		asStep(amsg("m1", opus, usage(1, 0, 0, 1),
+			call("t1", "Skill", rec{"skill": "idea-loop:to-spec"}),
+			call("t2", "Skill", rec{"skill": "grill"})), ""),
+		userStep(rmsg(res("t1", "ok", false), res("t2", "ok", false)), ""),
+		asStep(amsg("a1", opus, usage(1, 0, 0, 1), call("y1", "Skill", rec{"skill": "idea-loop:pr"})), "toolu_A"),
+		asStep(amsg("m2", opus, usage(1, 0, 0, 1), call("t3", "Skill", rec{"skill": "idea-loop:to-spec"})), ""),
+	}
+	want := []string{"idea-loop:issues", "idea-loop:to-spec", "grill", "idea-loop:to-spec"}
+	fromLog := readTranscriptOf(t, steps)
+	fromStream := readStreamText(t, streamOf(steps, nil))
+	for name, s := range map[string]Session{"session log": fromLog, "stream": fromStream} {
+		if !reflect.DeepEqual(s.SkillOrder, want) {
+			t.Errorf("%s: skill_order = %q, want %q (a subagent's load is not in it)", name, s.SkillOrder, want)
+		}
+	}
+}

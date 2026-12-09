@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { dynaBinary } from './dyna-test-bin.mjs';
 import {
-  MAX_TURNS, MODEL_ENV, changeOfSkills, changedCaseNames, descriptionOf, failureLines, judgeRoute, loadedSkills, managedSettingsFile, modelKey, modelsRan, readRouteCases, routeProblems, selectByChange, unknownSkills, validateRouteCase,
+  MAX_TURNS, MODEL_ENV, changeOfSkills, changedCaseNames, descriptionOf, failureLines, judgeRoute, loadOrder, loadedSkills, managedSettingsFile, modelKey, modelsRan, readRouteCases, routeProblems, selectByChange, unknownSkills, validateRouteCase,
 } from '../evals/route/route.mjs';
 
 const ROUTE = join(dirname(fileURLToPath(import.meta.url)), '..', 'evals', 'route', 'route.mjs');
@@ -100,10 +100,34 @@ test('a failure says what was missing, what was too much and everything that was
   assert.match(failureLines(goodCase(), judgeRoute(goodCase(), { loaded: [] })).join('\n'), /没有加载任何 skill/);
 });
 
+test('a forbidden skill counts only when it was loaded before the first expected one; with no expected one loaded, anywhere', () => {
+  const judge = (order) => judgeRoute(goodCase(), { loaded: [...new Set(order)].sort(), order });
+  const before = judge(['idea-loop:to-spec', 'idea-loop:grill']);
+  assert.equal(before.pass, false);
+  assert.deepEqual(before.extraSkills, ['idea-loop:to-spec']);
+  assert.match(failureLines(goodCase(), before).join('\n'), /多了：idea-loop:to-spec（不该加载，在期望的 skill 之前加载了）/);
+  assert.match(failureLines(goodCase(), before).join('\n'), /加载的先后：idea-loop:to-spec → idea-loop:grill/);
+
+  const after = judge(['idea-loop:grill', 'idea-loop:to-spec', 'idea-loop:grill']);
+  assert.equal(after.pass, true, 'the expected skill calling the forbidden one afterwards is no failure');
+  assert.deepEqual(after.extraSkills, []);
+
+  const none = judge(['idea-loop:issues', 'idea-loop:to-spec']);
+  assert.equal(none.pass, false);
+  assert.deepEqual(none.missingSkills, ['idea-loop:grill']);
+  assert.deepEqual(none.extraSkills, ['idea-loop:to-spec']);
+  assert.match(failureLines(goodCase(), none).join('\n'), /多了：idea-loop:to-spec（不该加载，加载了）/);
+
+  const twoExpected = { ...goodCase(), expect_skills: ['idea-loop:grill', 'idea-loop:retro'] };
+  const secondFirst = judgeRoute(twoExpected, { loaded: ['idea-loop:grill', 'idea-loop:retro', 'idea-loop:to-spec'], order: ['idea-loop:retro', 'idea-loop:to-spec', 'idea-loop:grill'] });
+  assert.equal(secondFirst.pass, true, 'the first of any expected skill is the line, not the first one listed');
+});
+
 test('a bare skill name the session used is read as the one listed skill that ends with it; an ambiguous one stays as it is', () => {
   const available = ['idea-loop:grill', 'idea-loop:retro', 'other:retro'];
   assert.deepEqual(loadedSkills(['grill', 'idea-loop:retro'], available), ['idea-loop:grill', 'idea-loop:retro']);
   assert.deepEqual(loadedSkills(['retro'], available), ['retro']);
+  assert.deepEqual(loadOrder(['retro', 'grill', 'idea-loop:retro', 'grill'], available), ['retro', 'idea-loop:grill', 'idea-loop:retro', 'idea-loop:grill']);
 });
 
 test('a name the case asks for that the skill list does not have is reported', () => {
@@ -302,6 +326,26 @@ test('e2e: both runs load a skill that must not be loaded: exit 1, the output sa
   assert.match(k.stdout, /已知不过 #77/);
   assert.match(k.stdout, /缺了：idea-loop:grill/, 'still lists what is wrong');
   assert.match(k.stdout, /多了：idea-loop:to-spec/);
+});
+
+test('e2e: the forbidden skill loaded first and the expected one after it, in both runs: exit 1, it is named as too much', () => {
+  const env = setup({ plan: [{ skills: ['idea-loop:to-spec', 'idea-loop:grill'] }] });
+  const r = run(env, ['--case', 'grill-a-plan']);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.equal(sessionCount(env), 2, 'one rerun');
+  assert.match(r.stdout, /多了：idea-loop:to-spec（不该加载，在期望的 skill 之前加载了）/);
+  assert.doesNotMatch(r.stdout, /缺了：/);
+  assert.match(r.stdout, /加载的先后：idea-loop:to-spec → idea-loop:grill/);
+});
+
+test('e2e: the expected skill loaded first, then the forbidden one (the expected skill calling it): a pass in one session', () => {
+  const env = setup({ plan: [{ skills: ['idea-loop:grill', 'idea-loop:to-spec'] }] });
+  const r = run(env, ['--case', 'grill-a-plan']);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(sessionCount(env), 1);
+  const attempt = stored(env).results['grill-a-plan'].attempts[0];
+  assert.deepEqual(attempt.load_order, ['idea-loop:grill', 'idea-loop:to-spec']);
+  assert.deepEqual(attempt.trace.skill_order, ['idea-loop:grill', 'idea-loop:to-spec']);
 });
 
 test('e2e: the first run loads wrong and the second right: a pass that says it was rerun once', () => {
