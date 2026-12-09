@@ -35,7 +35,7 @@
 
 **判归属**（要不要挪进项目），先看出处，再看内容：
 
-1. **出处**：条目名字开头的项目前缀（复制旧记忆进 home 时加的）；frontmatter 的 `originSessionId`——在 `~/.claude/projects/*/` 下找同名转录，取它的工作目录，对那个目录的 git 远端，再去 `~/home/AGENTS.md` 的「## 项目」里按 `host/owner/repo` 找项目（`dyna home where` 比较远端的写法）。找不到转录是常事（旧转录会被清理），那就只看前缀。
+1. **出处**：条目名字开头的项目前缀（复制旧记忆进 home 时加的）；frontmatter 的 `originSessionId`——用 `dyna retro locate --session <originSessionId>`（覆盖 Claude Code `~/.claude/projects/*/`、Antigravity `~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl` 与 Codex `~/.codex/sessions/`）找到对应转录，取它的工作目录，对那个目录的 git 远端，再去 `~/home/AGENTS.md` 的「## 项目」里按 `host/owner/repo` 找项目（`dyna home where` 比较远端的写法）。找不到转录是常事（旧转录会被清理），那就只看前缀。
 2. **内容**：出处只说明「在哪个项目里记下的」。正文点名了这个项目自己的东西（它的表、页面、脚本、产品术语），或者写明「在 X 项目里」，换到别的项目做法不变，才算只属于它。
 3. **判不准留在根里**：多占一行索引，比让别的项目的会话看不到一条规矩便宜。
 

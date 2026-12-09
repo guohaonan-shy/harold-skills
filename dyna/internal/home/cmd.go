@@ -316,7 +316,7 @@ func Command(d Deps) *cobra.Command {
 		fmt.Fprint(d.out(), KnowledgeTables(k))
 		return nil
 	})
-	plan.Flags().String("only", "", "只看这几项：1,2,3,4 或 plugin,memory,claude-md,rules；knowledge（只能按名字点，带 --project）、skills、memories（只能按名字点）是另外的项，默认不含；三者不能同时点")
+	plan.Flags().String("only", "", "只看这几项：1,2,3,4 或 plugin,memory,claude-md,rules；另有按名字点的 gemini-md、codex-md、knowledge（带 --project）、skills、memories（默认不含；knowledge/skills/memories 三者不能同时点）")
 	plan.Flags().String("project", "", "knowledge 项用：项目名（不带就取当前目录所在的项目）")
 	plan.Flags().Bool("json", false, "输出 JSON；带 knowledge 时是 {items, project, inventory, hardcoded, prs}，存成文件填完「去哪」就是 apply --plan 要的")
 	apply := leaf("apply", "先备份，再做还没做的改动；都已做就什么都不写；--only knowledge --plan <文件> 把这个项目的引导文件和 docs/ 复制进 home 并提交；--only skills --plan <文件> 备份后按每行去留搬或删，全定了就换成软链并提交", sess, "", func(cmd *cobra.Command, args []string) error {
@@ -371,7 +371,7 @@ func Command(d Deps) *cobra.Command {
 		}
 		return nil
 	})
-	apply.Flags().String("only", "", "只做这几项：1,2,3,4 或 plugin,memory,claude-md,rules；knowledge（只能按名字点，带 --project 和 --plan）、skills（只能按名字点，带 --plan）、memories（只能按名字点，不要 plan 文件）是另外的项，默认不含；三者不能同时点")
+	apply.Flags().String("only", "", "只做这几项：1,2,3,4 或 plugin,memory,claude-md,rules；另有按名字点的 gemini-md、codex-md、knowledge（带 --project 和 --plan）、skills（带 --plan）、memories（不要 plan 文件）（默认不含；knowledge/skills/memories 三者不能同时点）")
 	apply.Flags().String("project", "", "knowledge 项用：项目名（不带就取当前目录所在的项目）")
 	apply.Flags().String("plan", "", "knowledge 项用 plan --only knowledge --json 的输出，「去哪」填完；skills 项用 plan --only skills --json 的输出，每行 decision 填「留」或「删」")
 	config.AddCommand(plan, apply)

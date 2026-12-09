@@ -54,7 +54,8 @@ func (d Deps) out() io.Writer {
 //  3. CLAUDE_PLUGIN_ROOT
 //  4. <HOME>/.idea-loop/plugin-root (when the recorded path exists on disk)
 //  5. <HOME>/.gemini/config/plugins/idea-loop (when it is a valid plugin directory)
-//  6. <HOME>/.claude/plugins/installed_plugins.json (newest existing idea-loop@* installPath)
+//  6. <HOME>/.codex/plugins/cache/*/idea-loop/* or <HOME>/.agents/plugins/idea-loop (when valid)
+//  7. <HOME>/.claude/plugins/installed_plugins.json (newest existing idea-loop@* installPath)
 //
 // Home-based probes only run when env("HOME") is non-empty so tests with isolated Env maps never read the host user's files.
 func Resolve(env Env) string {
@@ -74,6 +75,9 @@ func Resolve(env Env) string {
 		return p
 	}
 	if p := filepath.Join(homeDir, ".gemini", "config", "plugins", "idea-loop"); isPluginDir(p) {
+		return p
+	}
+	if p := readCodexPlugin(homeDir); p != "" {
 		return p
 	}
 	if p := readInstalledPlugins(filepath.Join(homeDir, ".claude", "plugins", "installed_plugins.json")); p != "" {
@@ -97,7 +101,7 @@ func Save(homeDir, dir string) (string, error) {
 		return "", nexterr.Plain("解析路径 %s 失败：%v", dir, err)
 	}
 	if !isPluginDir(abs) {
-		return "", nexterr.Plain("「%s」不是插件目录（缺少 .claude-plugin/plugin.json、.antigravity-plugin/plugin.json 或 plugin.json）", abs)
+		return "", nexterr.Plain("「%s」不是插件目录（缺少 .claude-plugin/plugin.json、.antigravity-plugin/plugin.json、.codex-plugin/plugin.json 或 plugin.json）", abs)
 	}
 	target := RecordPath(homeDir)
 	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
@@ -182,6 +186,24 @@ func isFile(p string) bool {
 	return err == nil && !st.IsDir()
 }
 
+func readCodexPlugin(homeDir string) string {
+	matches, _ := filepath.Glob(filepath.Join(homeDir, ".codex", "plugins", "cache", "*", "idea-loop", "*"))
+	var valid []string
+	for _, m := range matches {
+		if isPluginDir(m) {
+			valid = append(valid, m)
+		}
+	}
+	if len(valid) > 0 {
+		sort.Strings(valid)
+		return valid[len(valid)-1]
+	}
+	if p := filepath.Join(homeDir, ".agents", "plugins", "idea-loop"); isPluginDir(p) {
+		return p
+	}
+	return ""
+}
+
 func isPluginDir(p string) bool {
 	if !isDir(p) {
 		return false
@@ -189,6 +211,7 @@ func isPluginDir(p string) bool {
 	for _, rel := range []string{
 		filepath.Join(".claude-plugin", "plugin.json"),
 		filepath.Join(".antigravity-plugin", "plugin.json"),
+		filepath.Join(".codex-plugin", "plugin.json"),
 		"plugin.json",
 	} {
 		if isFile(filepath.Join(p, rel)) {
