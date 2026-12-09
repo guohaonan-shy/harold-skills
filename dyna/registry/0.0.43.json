@@ -1152,6 +1152,119 @@
       ]
     },
     {
+      "command": "eval ablate",
+      "module": "eval",
+      "use": "ablate <插件内路径>",
+      "summary": "跑减法消融：把插件复制到隔离临时目录并删去指定文件、目录或 Markdown 章节（--section），每个用例跑 --runs 次（默认 3）基线 vs 消融成对盲测，由判官 0–10 打分、通过 trace 审计基线对目标文件的实际读取次数并按 --threshold（默认 0.5）裁决保留或删减，写 ablation-result.json 与 ablation-report.md。退出码：0 完成（keep/prune） · 2 参数、目标或用例格式错 · 4 判定无结论 · 5 会话无产出",
+      "caller": "session",
+      "next": "dyna eval ablate --help",
+      "args": [
+        {
+          "name": "插件内路径",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "after-dyna",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "会话使用的 dyna 路径（覆盖 IDEA_LOOP_DYNA_BIN）"
+        },
+        {
+          "name": "after-plugin",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "要消融的插件目录"
+        },
+        {
+          "name": "case",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "要跑的单个用例名"
+        },
+        {
+          "name": "cases",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "要跑的多个用例名，逗号分隔"
+        },
+        {
+          "name": "cases-root",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "用例根目录（其下放 cases/）"
+        },
+        {
+          "name": "home-repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "home 仓库目录（用例带 home_commit 时必填）"
+        },
+        {
+          "name": "model",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "传给 Claude 会话的模型别名"
+        },
+        {
+          "name": "out",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "运行产物输出目录（结果落在 <out>/ablation/<runId>）"
+        },
+        {
+          "name": "repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "被测项目的 git 仓库目录（默认从 --worktree 或当前目录的 git 根取）"
+        },
+        {
+          "name": "runs",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "每个用例跑的独立对照副本数"
+        },
+        {
+          "name": "section",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "只删去指定 Markdown 文件中的这一章节（标题可带或不带 # 号）"
+        },
+        {
+          "name": "threshold",
+          "kind": "flag",
+          "required": false,
+          "value": "float64",
+          "description": "预注册淘汰线：基线中位数至少需高出消融版的分差"
+        },
+        {
+          "name": "timeout-min",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "单个会话超时分钟数（小用例默认 20，含大用例默认 45）"
+        },
+        {
+          "name": "worktree",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "工作树目录，等价于 --repo <dir> --after-plugin <dir>/idea-loop --cases-root <dir>/idea-loop/evals/retro"
+        }
+      ]
+    },
+    {
       "command": "eval replay",
       "module": "eval",
       "use": "replay",
