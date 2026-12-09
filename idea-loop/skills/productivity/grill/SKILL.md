@@ -43,7 +43,7 @@ description: 拷问式访谈：把一个想法、计划或决策一轮一轮问�
 
 ## 术语
 
-先用 Skill 工具调 `idea-loop:wiki-conventions`，读它的「术语表」。目标项目有术语表，就在每轮开问前读一遍。
+先调 `idea-loop:wiki-conventions`，读它的「术语表」。目标项目有术语表，就在每轮开问前读一遍。
 
 定一个叫法是决策。下面三种情况各出一道术语题，放进同一轮，附推荐叫法：
 
@@ -61,4 +61,4 @@ description: 拷问式访谈：把一个想法、计划或决策一轮一轮问�
 
 ## 收工
 
-人确认后，用 Skill 工具调 `idea-loop:to-spec`，它写 raw transcript 和 spec。grill 自己只写两样：`GLOSSARY.md`（人答过的术语题）和证据图（raw 目录的 `assets/`）。证据落定后，删掉 `.tmp/grill/<YYYY-MM-DD>-<topic>/`。
+人确认后，调 `idea-loop:to-spec`，它写 raw transcript 和 spec。grill 自己只写两样：`GLOSSARY.md`（人答过的术语题）和证据图（raw 目录的 `assets/`）。证据落定后，删掉 `.tmp/grill/<YYYY-MM-DD>-<topic>/`。

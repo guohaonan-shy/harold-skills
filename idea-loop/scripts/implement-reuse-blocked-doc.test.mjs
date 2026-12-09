@@ -39,7 +39,7 @@ test('the pending ledger records the original implementer\'s agent id', () => {
   const line = implement.split('\n').find((l) => l.includes('pending.md') && l.startsWith('- **等决定**'));
   assert.ok(line, '账本缺「等决定」那一条');
   assert.match(line, /agent id/, '「等决定」每条要多记原执行方的 agent id');
-  assert.match(line, /Agent 工具/, '要写明 agent id 是起它时 Agent 工具返回的那个');
+  assert.match(line, /『子代理』能力/, '要写明 agent id 是起它时『子代理』能力返回的那个');
 });
 
 test('a stopped ticket\'s agent id is written into pending when it stops', () => {
@@ -49,15 +49,15 @@ test('a stopped ticket\'s agent id is written into pending when it stops', () =>
 
 test('人回复后 calls the original implementer back first, and starts a new one only as the fallback', () => {
   const after = from(stopRef, '**人回复后**', 'implement/references/stop-and-resume.md');
-  const call = after.indexOf('SendMessage');
-  assert.ok(call >= 0, '「人回复后」缺：先用 SendMessage 叫回原执行方');
+  const call = after.indexOf('给子代理发后续消息');
+  assert.ok(call >= 0, '「人回复后」缺：先按『子代理』能力的「给子代理发后续消息」叫回原执行方');
   assert.match(after, /agent id/, '「人回复后」要说明靠 pending 里的 agent id 找回它');
   assert.match(after, /worktree 还在/, '叫回的前提：它的 worktree 还在');
   assert.match(after, /人的决定已写进工单[^。\n]*提交/, '消息只给指针：决定已写进工单 <路径>，提交 <SHA>');
   assert.match(after, /集成分支最新提交|集成分支的最新提交/, '消息里要带集成分支最新提交，让它先合进来');
   const fallback = after.search(/新起/);
-  assert.ok(fallback > call, '新起是兜底，要写在 SendMessage 叫回之后');
-  assert.match(after, /报错|没记 id|没有 id/, '兜底的条件：SendMessage 报错，或没记 id');
+  assert.ok(fallback > call, '新起是兜底，要写在叫回原执行方之后');
+  assert.match(after, /报错|没记 id|没有 id/, '兜底的条件：后续消息报错，或没记 id');
 });
 
 test('a landed ticket is still redone by a new implementer', () => {
@@ -84,7 +84,7 @@ test('the implementer\'s definition points at 「接着做」, which says it may
   const again = from(stopDefer, '## 接着做', 'stop-and-defer.md');
   const line = again.split('\n').find((l) => l.includes('不是第一次做'));
   assert.ok(line, '「接着做」缺「这张工单不是第一次做」那一条');
-  assert.match(line, /SendMessage 叫回来/, '要写明可能是同一个你被 SendMessage 叫回来');
+  assert.match(line, /发后续消息叫回来/, '要写明可能是同一个你被发后续消息叫回来');
   assert.match(line, /集成分支的最新提交合进来/, '被叫回时先把集成分支的最新提交合进来');
   assert.ok(line.indexOf('合进来') < line.indexOf('只做没勾'), '先合进来，再只做没勾的格');
   assert.match(line, /已勾的格重跑/, '已勾的格重跑当初的测试');
@@ -94,7 +94,7 @@ test('README describes the redispatch the same way', () => {
   const row = readme.split('\n').find((l) => l.startsWith('| `/idea-loop:implement`'));
   assert.ok(row, 'README 缺 implement 那一行');
   assert.doesNotMatch(row, /dispatching fresh `idea-loop:implementer`s/, 'README 还写着只会派新的 implementer');
-  assert.match(row, /SendMessage/, 'README 的 implement 行要说卡住的工单用 SendMessage 叫回原 implementer');
+  assert.match(row, /subagent follow-up messaging/, 'README 的 implement 行要说卡住的工单通过子代理后续消息叫回原 implementer');
   assert.match(row, /agent id/, 'README 的 implement 行要说 pending 记 agent id');
   assert.match(row, /already landed[^.;|]*fresh|fresh[^.;|]*already landed|landed[^.;|]*new one/i, 'README 要说已落地的工单照旧新起');
 });

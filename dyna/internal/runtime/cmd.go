@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/hookio"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 )
@@ -17,6 +18,7 @@ import (
 // Deps is what the commands reach outside the process through.
 type Deps struct {
 	Env    home.Env
+	Stdin  io.Reader
 	Stdout io.Writer
 	Stderr io.Writer
 	// Now is the clock `record` stamps entries with; nil means time.Now.
@@ -70,9 +72,9 @@ const moduleLong = `运行环境：认环境、开场注入、按能力取这个
   capabilities.md           能力清单、退路和能力模板（show 不带能力时打印清单和退路；inject runtime 注入清单和退路，不带「能力模板」一节）
   <环境名>.md               这个环境的说明（放在上面三处）：开头一行标记，然后每个能力一节（## <能力名>，名字与能力清单第一列一致）
 
-认环境：认识的运行环境，是三处里带标记行的 <名>.md，同名的取顺序在前那一处。标记行写在说明开头、第一个 ## 小节之前：「标记：」后面跟用反引号包住的环境变量名，或写「没有」（没有标记）。没有标记行的文件不是说明。按顺序认：
+认环境：认识的运行环境，是三处里带标记行的 <名>.md，同名的取顺序在前那一处。标记行写在说明开头、第一个 ## 小节之前：「标记：」后面跟用反引号包住的环境变量名（多个变量用 + 连接，全部有值才算命中），或写「没有」（没有标记）。没有标记行的文件不是说明。说明开头还可以可选写一行「基于：<基础环境名>」，只覆写子文件里写出的 ## 小节，其余小节继承基础环境。按顺序认：
   1. IDEA_LOOP_RUNTIME 有值：是认识的名字就用它；不认识就报错退出 1，不猜，报错里列出认识的名字。
-  2. 按名字排序扫认识的说明，哪份的标记在环境里有值就是它。不止一份有值时取第一份，inject reference 最前面多一行说哪几份同时有值、用了哪份。
+  2. 扫认识的说明，按命中的标记变量个数取最具体的（数量最多者胜）；数量相同时按名字排序取第一份，inject reference 最前面多一行说哪几份同时有值、用了哪份。
   3. 都没有：用人选的环境，记在三处里第一份有内容的 runtime/selected（纯文本，内容是一个环境名，首尾空白不算）。写的名字三处都没有说明时当作没选，inject reference 最前面多一行提示。
   4. 人也没选：认不出，不猜一个名字。inject runtime 头一行写「当前运行环境：没有（跑 /idea-loop:setup）」，inject reference 只写一行「没有运行环境说明」；两者退出 0（钩子不能失败）。name 和 show <能力> 报「认不出运行环境」退出 1，能力走退路。
 
@@ -104,9 +106,25 @@ func Command(d Deps) *cobra.Command {
 		if len(args) != 1 {
 			return fmt.Errorf("usage: dyna runtime inject <%s>", strings.Join(Sections, "|"))
 		}
-		text, err := Inject(args[0], d.env(), d.cwd())
+		hook, _ := cmd.Flags().GetBool("hook")
+		var ev hookio.Event
+		cwd := d.cwd()
+		if hook {
+			in := d.Stdin
+			if in == nil {
+				in = cmd.InOrStdin()
+			}
+			ev = hookio.Read(in)
+			if d.Cwd == "" && ev.Cwd != "" {
+				cwd = ev.Cwd
+			}
+		}
+		text, err := Inject(args[0], d.env(), cwd)
 		if err != nil {
 			return err
+		}
+		if hook {
+			return ev.WriteSessionStart(d.out(), text)
 		}
 		_, err = io.WriteString(d.out(), text)
 		return err

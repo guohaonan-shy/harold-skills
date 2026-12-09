@@ -609,3 +609,11 @@ func TestAShelvedDesignRowTakesDeleteOrKeepAndNothingElse(t *testing.T) {
 	mustMatch(t, `暂缓设计`, r.out())
 	mustMatch(t, `删除 / 留着`, r.out())
 }
+
+func TestADocRowAcceptsAblationNominationAndSkillLintAlarm(t *testing.T) {
+	tbl := "# 提议表 2026-12-08\n\n" + section("文档",
+		rowT{"AGENTS.md", "skill-lint 报超 8 KB 上限", "dyna spec skill-lint 输出：AGENTS.md 体积 9420 字节（9.2 KB），上限 8192 字节（8 KB）", "报警（开 backlog issue）", "维持现状"},
+		rowT{"skills/design/uiux-design/references/design/", "参考目录总体积 102 KB（超 50 KB 静态阈值）", "目录共 6 份文件合计 104,500 字节；建议按需手跑 retro-replay.mjs --ablate", "提名消融", "留在原地"},
+	)
+	code(t, 0, run(t, tbl))
+}

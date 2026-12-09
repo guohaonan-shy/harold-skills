@@ -1,8 +1,11 @@
 package issues
 
 // A group is a parent issue and its sub-issues (GitHub sub-issues): the issues that change the same thing, or
-// whose plans would overturn one another, discussed and specced together in the parent's session. The parent's
-// body gathers each sub-issue's problem (ParentSections); its priority is the highest of its open sub-issues.
+// whose plans would overturn one another, discussed together in the parent's triage session. The parent is a
+// one-off batch: once the group is discussed it goes in-progress (ParentNext), takes no new sub-issue (AddSub),
+// is never dispatched, and its sub-issues are dispatched like any issue; `reconcile` flips it to done when they
+// are all closed. The parent's body gathers each sub-issue's problem (ParentSections); its priority is the
+// highest of its open sub-issues.
 
 import (
 	"fmt"
@@ -21,14 +24,37 @@ type SubIssue struct {
 	Priority *string `json:"priority"`
 }
 
-// AddSub hangs #child under #parent, moving it off any parent it had.
+// AddSub hangs #child under #parent, moving it off any parent it had. A parent already in-progress takes no new
+// sub-issue: its group was settled when it went there, what turns up later is an issue of its own.
 func AddSub(gh GH, parent, child int) error {
+	p, err := ReadIssue(gh, parent)
+	if err != nil {
+		return err
+	}
+	if p.State == "in-progress" {
+		return fmt.Errorf("#%d 已经是 in-progress：这一组的范围已定，不再挂进新的子 issue；新发现的问题单独开 issue（摘出已有的子 issue 用 dyna issues sub remove）", parent)
+	}
 	c, err := ReadIssue(gh, child)
 	if err != nil {
 		return err
 	}
-	_, err = gh([]string{"api", "-X", "POST", fmt.Sprintf("repos/{owner}/{repo}/issues/%d/sub_issues", parent), "-F", fmt.Sprintf("sub_issue_id=%d", c.ID), "-F", "replace_parent=true"})
-	return err
+	if _, err = gh([]string{"api", "-X", "POST", fmt.Sprintf("repos/{owner}/{repo}/issues/%d/sub_issues", parent), "-F", fmt.Sprintf("sub_issue_id=%d", c.ID), "-F", "replace_parent=true"}); err != nil {
+		return err
+	}
+	if IsRollout(p) && c.BlockedBy > 0 {
+		// a step of a rollout is not held back by the rollout itself: the block it got while it was an issue of the
+		// Project (before it was hung here) would never lift, the parent being open until the steps are done
+		blockers, err := ListBlockers(gh, child)
+		if err != nil {
+			return err
+		}
+		for _, b := range blockers {
+			if b.Number == parent {
+				return RemoveBlocker(gh, child, parent)
+			}
+		}
+	}
+	return nil
 }
 
 // RemoveSub takes #child off #parent.
@@ -39,6 +65,35 @@ func RemoveSub(gh GH, parent, child int) error {
 	}
 	_, err = gh([]string{"api", "-X", "DELETE", fmt.Sprintf("repos/{owner}/{repo}/issues/%d/sub_issue", parent), "-F", fmt.Sprintf("sub_issue_id=%d", c.ID)})
 	return err
+}
+
+// CheckRemoveSubs refuses, before anything is written, taking every sub-issue off a parent that is in-progress:
+// without sub-issues it is no parent, and an in-progress issue with none has no way to done.
+func CheckRemoveSubs(gh GH, parent int, kids []int) error {
+	p, err := ReadIssue(gh, parent)
+	if err != nil {
+		return err
+	}
+	if p.State != "in-progress" {
+		return nil
+	}
+	subs, err := SubIssues(gh, parent)
+	if err != nil {
+		return err
+	}
+	gone := map[int]bool{}
+	for _, k := range kids {
+		gone[k] = true
+	}
+	for _, s := range subs {
+		if !gone[s.Number] {
+			return nil
+		}
+	}
+	if len(subs) == 0 {
+		return nil
+	}
+	return fmt.Errorf("#%d 是 in-progress，这次要摘的包括它最后一个子 issue：摘光后它不再是父 issue，却卡在 in-progress 没有出口，没摘；先把 #%d 关成 done 或 canceled（dyna issues set <docs> done|canceled %d）", parent, parent, parent)
 }
 
 // ListSubs are the sub-issues of #parent, open and closed.
@@ -85,6 +140,11 @@ func SyncParentPriority(gh GH, parent int) (string, error) {
 // no open issue has the same title. It opens in triage (or backlog), hangs the sub-issues under it and gives it
 // their highest priority. Nothing is created unless every check passed.
 func NewParent(gh GH, title, body, state string, subs []int) (int, error) {
+	return newParent(gh, title, body, state, subs, "")
+}
+
+// newParent is NewParent that also gives the parent a `kind:` label when kind is not empty (a rollout parent).
+func newParent(gh GH, title, body, state string, subs []int, kind string) (int, error) {
 	if strings.TrimSpace(title) == "" {
 		return 0, fmt.Errorf("没给标题")
 	}
@@ -116,6 +176,9 @@ func NewParent(gh GH, title, body, state string, subs []int) (int, error) {
 	args := []string{"issue", "create", "--title", strings.TrimSpace(title), "--body", body}
 	if state == "triage" {
 		args = append(args, "--label", Label("triage"))
+	}
+	if kind != "" {
+		args = append(args, "--label", KindPrefix+kind)
 	}
 	out, err := gh(args)
 	if err != nil {
@@ -162,11 +225,16 @@ func subCommand(d Deps) *cobra.Command {
 		}
 		return s, p, kids, nil
 	}
-	run := func(name, verb string, op func(GH, int, int) error) func(*cobra.Command, []string) error {
+	run := func(name, verb string, op func(GH, int, int) error, check func(GH, int, []int) error) func(*cobra.Command, []string) error {
 		return func(cmd *cobra.Command, args []string) error {
 			s, p, kids, err := many(name, args)
 			if err != nil {
 				return err
+			}
+			if check != nil {
+				if err := check(s.gh, p, kids); err != nil {
+					return err
+				}
 			}
 			for _, k := range kids {
 				if err := op(s.gh, p, k); err != nil {
@@ -182,10 +250,10 @@ func subCommand(d Deps) *cobra.Command {
 			return nil
 		}
 	}
-	add := leaf("add <docs> <parent> <child>...", "挂：子 issue 挂到父 issue 下（原来挂在别处的移过来），再同步父 issue 的优先级", registry.CallerSession, "dyna issues sub list <docs> <parent>",
-		run("add", "挂到", AddSub))
-	remove := leaf("remove <docs> <parent> <child>...", "摘：子 issue 从父 issue 下摘掉，再同步父 issue 的优先级", registry.CallerSession, "dyna issues sub list <docs> <parent>",
-		run("remove", "摘离", RemoveSub))
+	add := leaf("add <docs> <parent> <child>...", "挂：子 issue 挂到父 issue 下（原来挂在别处的移过来），再同步父 issue 的优先级；父 issue 已是 in-progress 的拒绝（范围已定，新问题单独开 issue）", registry.CallerSession, "dyna issues sub list <docs> <parent>",
+		run("add", "挂到", AddSub, nil))
+	remove := leaf("remove <docs> <parent> <child>...", "摘：子 issue 从父 issue 下摘掉，再同步父 issue 的优先级；父 issue 已是 in-progress 时，摘光它的子 issue 会被拒绝（先把父 issue 关成 done 或 canceled），还有别的子 issue 时照旧", registry.CallerSession, "dyna issues sub list <docs> <parent>",
+		run("remove", "摘离", RemoveSub, CheckRemoveSubs))
 	list := leaf("list <docs> <parent>", "列：JSON，父 issue 下的子 issue（开着的和关了的）", registry.CallerSession, "dyna issues show <docs> <n>",
 		func(cmd *cobra.Command, args []string) error {
 			s, err := d.open("sub", arg(args, 0), "")

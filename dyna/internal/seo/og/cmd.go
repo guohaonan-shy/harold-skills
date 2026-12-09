@@ -20,6 +20,7 @@ import (
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/jsx"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/pluginroot"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/ui"
 )
@@ -113,7 +114,7 @@ func (d Deps) assets(cmd *cobra.Command) (string, error) {
 	if a, _ := cmd.Flags().GetString("assets"); a != "" {
 		return a, nil
 	}
-	root := d.env(EnvPluginRoot)
+	root := pluginroot.Resolve(d.env)
 	if root == "" {
 		return "", fail(1, "不知道版式模板在哪：%s 没设（经插件的 bin/dyna 调用会自己设），也没给 --assets <目录>", EnvPluginRoot)
 	}

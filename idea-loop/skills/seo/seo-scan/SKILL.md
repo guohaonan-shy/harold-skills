@@ -2,7 +2,7 @@
 name: seo-scan
 description: 跑一次 SEO 扫描。每天的定时任务触发时用；人要手动扫一次站点、或按方向跑几个时用。
 argument-hint: "[<方向>...]（不给：按节奏挑；给了只跑这几个：technical pages keywords backlinks geo results）"
-allowed-tools: Read, Write, Edit, Agent, PushNotification, Bash(git rev-parse:*), Bash(git check-ignore:*), Bash(mkdir:*), Bash(date:*), Bash(wc:*), Bash(dyna seo:*), Bash(dyna issues:*), Bash(git fetch:*), Bash(dyna worktree:*), Bash(dyna home commit:*), Bash(cp:*), Bash(node -e:*), mcp__openseo__whoami, mcp__openseo__get_project_context, mcp__openseo__update_project_context, mcp__openseo__find_serp_competitors
+allowed-tools: Read, Write, Edit, Bash(git rev-parse:*), Bash(git check-ignore:*), Bash(mkdir:*), Bash(date:*), Bash(wc:*), Bash(dyna seo:*), Bash(dyna issues:*), Bash(git fetch:*), Bash(dyna worktree:*), Bash(dyna home commit:*), Bash(cp:*), Bash(node -e:*), mcp__openseo__whoami, mcp__openseo__get_project_context, mcp__openseo__update_project_context, mcp__openseo__find_serp_competitors
 ---
 
 一次扫描：挑方向，每个方向起一个 agent 并行查，发现开成 issue 并当场分流，最后写研究日志。产出是 issue、评论、研究日志、外联跟进和每 3 天一份的效果报告；外联跟进表、效果报告和关卡里人确认过的 `SEO.md` 改动提交到 home。
@@ -58,7 +58,7 @@ allowed-tools: Read, Write, Edit, Agent, PushNotification, Bash(git rev-parse:*)
 | `geo` | `idea-loop:geo-analyst` |
 | `results` | `idea-loop:results-analyst` |
 
-在**同一条消息里**用 Agent 工具把 `allow` 里的方向全部起好，并行跑。提示照 [references/findings.md](references/findings.md) 的「提示模板」填，不加别的。
+按运行环境的『子代理』能力（`dyna runtime show 子代理`）把 `allow` 里的方向全部并行起好。提示照 [references/findings.md](references/findings.md) 的「提示模板」填，不加别的。
 
 每个 agent 交回一行（格式见 findings.md 的「交回」）。逐个核对 `<运行目录>/<方向>.json`：没有合法文件的，你照 findings.md 的「未采集」替它写。
 
@@ -88,7 +88,7 @@ allowed-tools: Read, Write, Edit, Agent, PushNotification, Bash(git rev-parse:*)
 
 ## 外联跟进
 
-`<项目目录>/docs/records/outreach/` 下有跟进表时，用 Skill 工具调 `idea-loop:seo-outreach`，走它的「跟进」分支，不论这次跑了哪些方向；没有跟进表就跳过。
+`<项目目录>/docs/records/outreach/` 下有跟进表时，调 `idea-loop:seo-outreach`，走它的「跟进」分支，不论这次跑了哪些方向；没有跟进表就跳过。
 
 ## 效果报告
 

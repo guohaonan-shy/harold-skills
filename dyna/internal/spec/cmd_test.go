@@ -272,9 +272,6 @@ func TestRegistryJSONHasEverySpecCommandWithItsArgumentsAndCaller(t *testing.T) 
 			names = append(names, a.Name)
 		}
 		caller := "session"
-		if c.Command == "spec skill-lint" {
-			caller = "hook"
-		}
 		if strings.Join(names, ",") != args || c.Caller != caller || c.Summary == "" {
 			t.Errorf("%s: %+v", c.Command, c)
 		}

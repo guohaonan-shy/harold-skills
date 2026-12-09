@@ -387,7 +387,7 @@ test('阶段三 stopped by a direction opinion: the page carries the opinion fro
   assert.match(send, /不是方向[^\n]*分数最低/, 'not a direction stop: the lowest-score viewport as before');
 });
 
-test('where the session uses another skill on the spot, it says 用 Skill 工具调 and names the section', () => {
+test('where the session uses another skill on the spot, it says 调 `<插件>:<名字>` and names the section', () => {
   const needs = [
     ['phase-two.md', 'idea-loop:ui-measure', '「两版画布对比」'],
     ['phase-one.md', 'idea-loop:design-modeling', '「新建」'],
@@ -397,7 +397,7 @@ test('where the session uses another skill on the spot, it says 用 Skill 工具
     const hits = [...text.matchAll(new RegExp(skillName.replace(/[:.-]/g, '\\$&'), 'g'))];
     assert.ok(hits.length > 0, `${file}: no ${skillName}`);
     for (const m of hits) {
-      assert.match(text.slice(Math.max(0, m.index - 16), m.index), /用 Skill 工具调 `$/, `${file}: ${skillName} is not introduced by 「用 Skill 工具调」`);
+      assert.match(text.slice(Math.max(0, m.index - 8), m.index), /调 `$/, `${file}: ${skillName} is not introduced by 「调」`);
       assert.ok(text.slice(m.index, m.index + 60).includes(section), `${file}: ${skillName} does not name ${section} right after it`);
     }
   }

@@ -12,7 +12,9 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/hookio"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/pluginroot"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 )
 
@@ -160,8 +162,25 @@ func Command(d Deps) *cobra.Command {
 
 	mapCmd := leaf("map", "开场注入当前项目的项目目录和项目地图（出任何岔子都什么也不打印）", registry.CallerHook, "", func(cmd *cobra.Command, args []string) error {
 		defer func() { _ = recover() }()
-		fmt.Fprint(d.out(), ProjectMap(d.cwd(), d.env()))
-		fmt.Fprint(d.out(), RulesLagLine(d.env()))
+		hook, _ := cmd.Flags().GetBool("hook")
+		var ev hookio.Event
+		cwd := d.cwd()
+		if hook {
+			in := d.Stdin
+			if in == nil {
+				in = cmd.InOrStdin()
+			}
+			ev = hookio.Read(in)
+			if d.Cwd == "" && ev.Cwd != "" {
+				cwd = ev.Cwd
+			}
+		}
+		text := ProjectMap(cwd, d.env()) + RulesLagLine(d.env())
+		if hook {
+			_ = ev.WriteSessionStart(d.out(), text)
+			return nil
+		}
+		fmt.Fprint(d.out(), text)
 		return nil
 	})
 	mapCmd.Flags().Bool("hook", false, "由 SessionStart hook 调：命令行版本不对或没装时只在 stderr 留一行、退出 0，不拦会话")
@@ -202,7 +221,7 @@ func Command(d Deps) *cobra.Command {
 
 	config := registry.Group("config", "setup 的四处用户级配置：启用插件、记忆目录、CLAUDE.md 软链到 home 的 AGENTS.md、home 的 AGENTS.md 里的固定文案三节；另有第五项 knowledge、skills、memories（只在 --only 点名时做）：knowledge 把一个项目的引导文件和 docs/ 搬进 home；skills 把 ~/.claude/skills/ 逐个定去留、留的搬进 home 的 skills/ 并换成软链；memories 把各项目的记忆合并进 home 的 memory/")
 	pluginRoot := func() (string, error) {
-		root := d.env()(EnvPluginRoot)
+		root := pluginroot.Resolve(d.env())
 		if root == "" {
 			return "", nexterr.Plain("不知道插件装在哪：%s 没设（经插件的 bin/dyna 调用会自己设）", EnvPluginRoot)
 		}
@@ -297,7 +316,7 @@ func Command(d Deps) *cobra.Command {
 		fmt.Fprint(d.out(), KnowledgeTables(k))
 		return nil
 	})
-	plan.Flags().String("only", "", "只看这几项：1,2,3,4 或 plugin,memory,claude-md,rules；knowledge（只能按名字点，带 --project）、skills、memories（只能按名字点）是另外的项，默认不含；三者不能同时点")
+	plan.Flags().String("only", "", "只看这几项：1,2,3,4 或 plugin,memory,claude-md,rules；另有按名字点的 gemini-md、codex-md、knowledge（带 --project）、skills、memories（默认不含；knowledge/skills/memories 三者不能同时点）")
 	plan.Flags().String("project", "", "knowledge 项用：项目名（不带就取当前目录所在的项目）")
 	plan.Flags().Bool("json", false, "输出 JSON；带 knowledge 时是 {items, project, inventory, hardcoded, prs}，存成文件填完「去哪」就是 apply --plan 要的")
 	apply := leaf("apply", "先备份，再做还没做的改动；都已做就什么都不写；--only knowledge --plan <文件> 把这个项目的引导文件和 docs/ 复制进 home 并提交；--only skills --plan <文件> 备份后按每行去留搬或删，全定了就换成软链并提交", sess, "", func(cmd *cobra.Command, args []string) error {
@@ -339,7 +358,7 @@ func Command(d Deps) *cobra.Command {
 		}
 		if knowledge {
 			planFile, _ := cmd.Flags().GetString("plan")
-			done, err := ApplyKnowledge(d.env(), d.cwd(), project(cmd), planFile, d.env()(EnvPluginRoot), d.now())
+			done, err := ApplyKnowledge(d.env(), d.cwd(), project(cmd), planFile, pluginroot.Resolve(d.env()), d.now())
 			d.println(done.Lines...)
 			if err != nil {
 				return err
@@ -352,13 +371,13 @@ func Command(d Deps) *cobra.Command {
 		}
 		return nil
 	})
-	apply.Flags().String("only", "", "只做这几项：1,2,3,4 或 plugin,memory,claude-md,rules；knowledge（只能按名字点，带 --project 和 --plan）、skills（只能按名字点，带 --plan）、memories（只能按名字点，不要 plan 文件）是另外的项，默认不含；三者不能同时点")
+	apply.Flags().String("only", "", "只做这几项：1,2,3,4 或 plugin,memory,claude-md,rules；另有按名字点的 gemini-md、codex-md、knowledge（带 --project 和 --plan）、skills（带 --plan）、memories（不要 plan 文件）（默认不含；knowledge/skills/memories 三者不能同时点）")
 	apply.Flags().String("project", "", "knowledge 项用：项目名（不带就取当前目录所在的项目）")
 	apply.Flags().String("plan", "", "knowledge 项用 plan --only knowledge --json 的输出，「去哪」填完；skills 项用 plan --only skills --json 的输出，每行 decision 填「留」或「删」")
 	config.AddCommand(plan, apply)
 
 	memory := registry.Group("memory", "设备记忆的检查")
-	memCheck := leaf("check [dir]", "量记忆根索引：不超 140 行和 25,000 字节，链接都在，条目都进了索引；有问题退出 2", sess,
+	memCheck := leaf("check [dir]", "量记忆根索引与项目记忆索引：根索引不超 140 行和 25,000 字节，根与各项目索引链接都在、条目都进了索引（有问题退出 2）；项目索引超 80 行或 12 KB（或未在根索引登记）输出告警", sess,
 		"", func(cmd *cobra.Command, args []string) error {
 			dir := filepath.Join(Dir(d.env()), "memory")
 			if a := arg(args, 0); a != "" {
@@ -372,12 +391,23 @@ func Command(d Deps) *cobra.Command {
 				return err
 			}
 			if rep.OK() {
-				d.println(fmt.Sprintf("memory-check: green ✓ (%s) —— 根索引 %d 行 / %d 字节，在 %d 行、25,000 字节以内", dir, rep.Lines, rep.Bytes, MemoryMaxLines))
+				if len(rep.Warnings) == 0 {
+					d.println(fmt.Sprintf("memory-check: green ✓ (%s) —— 根索引 %d 行 / %d 字节，在 %d 行、25,000 字节以内", dir, rep.Lines, rep.Bytes, MemoryMaxLines))
+					return nil
+				}
+				out := []string{fmt.Sprintf("memory-check: green ✓ (%s) —— 根索引 %d 行 / %d 字节，在 %d 行、25,000 字节以内（%d 条告警）", dir, rep.Lines, rep.Bytes, MemoryMaxLines, len(rep.Warnings))}
+				for _, w := range rep.Warnings {
+					out = append(out, "  - "+w)
+				}
+				d.println(strings.Join(out, "\n"))
 				return nil
 			}
 			out := []string{fmt.Sprintf("memory-check: 有问题 (%s) ——", dir)}
 			for _, p := range rep.Problems {
 				out = append(out, "  - "+p)
+			}
+			for _, w := range rep.Warnings {
+				out = append(out, "  - "+w)
 			}
 			d.println(strings.Join(out, "\n"))
 			return &nexterr.Exit{Code: 2}
@@ -425,32 +455,24 @@ func nonEmpty(args []string, from int) []string {
 }
 
 // glossaryHook is the PostToolUse hook: every Write or Edit that lands on a file named GLOSSARY.md is linted, and
-// violations are fed back to the model (stderr, exit 2) so it fixes them in the same turn. Silent for every other
+// violations are fed back to the model so it fixes them in the same turn. Silent for every other
 // file: this must never slow down normal work.
 func (d Deps) glossaryHook() error {
-	if d.Stdin == nil {
+	ev, ok := hookio.Parse(d.Stdin)
+	if !ok {
 		return nil
 	}
-	raw, _ := io.ReadAll(d.Stdin)
-	var ev struct {
-		ToolInput struct {
-			FilePath string `json:"file_path"`
-		} `json:"tool_input"`
-	}
-	if json.Unmarshal(raw, &ev) != nil {
-		return nil
-	}
-	path := ev.ToolInput.FilePath
+	path := ev.FilePath
 	if filepath.Base(path) != "GLOSSARY.md" {
-		return nil
+		return ev.PostToolAllow(d.out())
 	}
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return nil
+		return ev.PostToolAllow(d.out())
 	}
 	res := CheckGlossary(string(b))
 	if res.Valid {
-		return nil
+		return ev.PostToolAllow(d.out())
 	}
-	return &nexterr.Exit{Code: 2, Msg: GlossaryHookReply(res, path)}
+	return ev.PostToolFeedback(d.out(), GlossaryHookReply(res, path))
 }

@@ -205,7 +205,7 @@ test('C2: setup\'s dispatch step points at issue-dispatch\'s 起调度 and does 
   assert.ok(!/start-dispatch/.test(setupDispatch), 'setup does not read the dispatch skill\'s own reference');
   const step = setupDispatch.slice(setupDispatch.indexOf('2. 没有'), setupDispatch.indexOf('3. 运行环境'));
   assert.ok(!/DISPATCH\.md|7,37 \* \* \* \*|dispatch-<仓库名>/.test(step), 'the three steps are not restated');
-  assert.match(setupDispatch, /用 Skill 工具调 `idea-loop:issue-dispatch`，照它的「起调度」做/);
+  assert.match(setupDispatch, /调 `idea-loop:issue-dispatch`，照它的「起调度」做/);
   assert.match(setupDispatch, /setup 这一步不做第一轮/);
 });
 

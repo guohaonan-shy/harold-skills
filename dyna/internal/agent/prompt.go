@@ -7,9 +7,11 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 )
 
-// The fixed Codex prompts of pr-review are text that changes with the skill, so they stay in the plugin and are
+// The fixed review prompts of pr-review are text that changes with the skill, so they stay in the plugin and are
 // read from there (IDEA_LOOP_PLUGIN_ROOT); the command only fills them in.
 const (
 	templateDir   = "skills/engineering/pr-review/references"
@@ -22,24 +24,61 @@ var Axes = []string{"spec", "standards"}
 
 var placeholder = regexp.MustCompile(`\{\{(\w+)\}\}`)
 
-// Builtin is the values the command fills in itself, from the plugin's own layout: the paths of review-standards
-// under pluginRoot (as `standards`, and again as `review_standards`, the one the disposition rules are read from),
-// and the user's own rules, <home>/.claude/CLAUDE.md, which every session of theirs loads: its path, or "无" when
-// there is no such file (no error: a device without it just has no user rules). Keys in the order they are listed
-// in messages.
-func Builtin(pluginRoot, home string) (keys []string, values map[string]string) {
-	userRules := noUserRules
-	if home != "" {
-		p := filepath.Join(home, ".claude", "CLAUDE.md")
-		if _, err := os.Stat(p); err == nil {
-			userRules = p
+func userRulesPath(homeDir, userHome string) string {
+	var candidates []string
+	if homeDir != "" {
+		candidates = append(candidates, filepath.Join(homeDir, "AGENTS.md"))
+	}
+	if userHome != "" {
+		if homeDir == "" {
+			candidates = append(candidates, filepath.Join(userHome, "home", "AGENTS.md"))
+		}
+		candidates = append(candidates,
+			filepath.Join(userHome, ".claude", "CLAUDE.md"),
+			filepath.Join(userHome, ".gemini", "GEMINI.md"),
+		)
+	}
+	for _, p := range candidates {
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return p
 		}
 	}
+	return noUserRules
+}
+
+// ResolveUserRules finds the active user rules file: first <home>/AGENTS.md (via IDEA_LOOP_HOME or <HOME>/home),
+// falling back to <HOME>/.claude/CLAUDE.md and <HOME>/.gemini/GEMINI.md, or "无" when none exists.
+func ResolveUserRules(env home.Env) string {
+	if env == nil {
+		return noUserRules
+	}
+	homeDir := env("IDEA_LOOP_HOME")
+	userHome := env("HOME")
+	if homeDir == "" && userHome != "" {
+		homeDir = filepath.Join(userHome, "home")
+	}
+	return userRulesPath(homeDir, userHome)
+}
+
+// BuiltinWithEnv returns the values filled in automatically from the plugin layout and active user rules resolved
+// through env: review-standards under pluginRoot (as `standards` and `review_standards`) and `user_rules`
+// (<home>/AGENTS.md, falling back to ~/.claude/CLAUDE.md / ~/.gemini/GEMINI.md, or "无").
+func BuiltinWithEnv(pluginRoot string, env home.Env) (keys []string, values map[string]string) {
 	return []string{"standards", "review_standards", "user_rules"}, map[string]string{
 		"standards":        filepath.Join(pluginRoot, standardsPath),
 		"review_standards": filepath.Join(pluginRoot, standardsPath),
-		"user_rules":       userRules,
+		"user_rules":       ResolveUserRules(env),
 	}
+}
+
+// Builtin is BuiltinWithEnv for callers that have only a user home directory (no IDEA_LOOP_HOME override).
+func Builtin(pluginRoot, userHome string) (keys []string, values map[string]string) {
+	return BuiltinWithEnv(pluginRoot, func(k string) string {
+		if k == "HOME" {
+			return userHome
+		}
+		return ""
+	})
 }
 
 // TemplatePath is where the template of one axis is.
@@ -90,17 +129,17 @@ func Render(template string, keys []string, values map[string]string, builtin []
 	}), nil
 }
 
-// FillPrompt reads the template of axis from the plugin, fills it from pairs (`key=value`) and the built-in
-// paths, and writes it to out.
-func FillPrompt(pluginRoot, home, axis, out string, pairs []string) error {
+// FillPromptWithEnv reads the template of axis from the plugin, fills it from pairs (`key=value`) and the built-in
+// paths resolved via env, and writes it to out.
+func FillPromptWithEnv(pluginRoot string, env home.Env, axis, out string, pairs []string) error {
 	ok := false
 	for _, a := range Axes {
 		ok = ok || a == axis
 	}
 	if !ok || out == "" {
-		return fmt.Errorf("用法：dyna agent codex prompt <spec|standards> <out-file> key=value...")
+		return fmt.Errorf("用法：dyna agent review prompt <spec|standards> <out-file> key=value...")
 	}
-	keys, values := Builtin(pluginRoot, home)
+	keys, values := BuiltinWithEnv(pluginRoot, env)
 	builtin := append([]string{}, keys...)
 	for _, p := range pairs {
 		i := strings.Index(p, "=")
@@ -122,4 +161,15 @@ func FillPrompt(pluginRoot, home, axis, out string, pairs []string) error {
 		return err
 	}
 	return os.WriteFile(out, []byte(text), 0o644)
+}
+
+// FillPrompt reads the template of axis from the plugin, fills it from pairs (`key=value`) and the built-in
+// paths for userHome, and writes it to out.
+func FillPrompt(pluginRoot, userHome, axis, out string, pairs []string) error {
+	return FillPromptWithEnv(pluginRoot, func(k string) string {
+		if k == "HOME" {
+			return userHome
+		}
+		return ""
+	}, axis, out, pairs)
 }

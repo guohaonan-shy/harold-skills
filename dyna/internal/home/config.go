@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -24,18 +25,69 @@ import (
 // `plan` shows each item's before and after and writes nothing. `apply` backs up first, then does the items that
 // are still to do; items already in place are left alone, and when none is left nothing is written at all.
 
-// ConfigItems are the four items, in order.
+// ConfigItems are the four default items, in order.
 var ConfigItems = []string{"plugin", "memory", "claude-md", "rules"}
+
+// Optional named rules-symlink items for non-Claude providers (only run when explicitly named via --only).
+const (
+	GeminiMdItem = "gemini-md"
+	CodexMdItem  = "codex-md"
+)
 
 // the sections idea-loop owns in <home>/AGENTS.md; moved text goes before the first of them
 var ownedSections = []string{"## 思考与决策", "## 沟通", "## 证据", "## 设备地图", "## 项目"}
 
 func claudeDir(env Env) string { return filepath.Join(userHome(env), ".claude") }
+func geminiDir(env Env) string { return filepath.Join(userHome(env), ".gemini") }
+func codexDir(env Env) string  { return filepath.Join(userHome(env), ".codex") }
 
 var (
 	cacheRe  = regexp.MustCompile(`[\\/]plugins[\\/]cache[\\/]([^\\/]+)[\\/][^\\/]+[\\/][^\\/]+$`)
 	listedRe = regexp.MustCompile(`[\\/]plugins[\\/]marketplaces[\\/]([^\\/]+)[\\/]`)
 )
+
+// pluginName reads the plugin's name from whichever provider manifest exists under pluginRoot.
+func pluginName(pluginRoot string) (string, error) {
+	candidates := []string{
+		filepath.Join(".claude-plugin", "plugin.json"),
+		filepath.Join(".antigravity-plugin", "plugin.json"),
+		filepath.Join(".codex-plugin", "plugin.json"),
+		"plugin.json",
+	}
+	for _, rel := range candidates {
+		manifest := filepath.Join(pluginRoot, rel)
+		b, err := os.ReadFile(manifest)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		var m struct {
+			Name string `json:"name"`
+		}
+		if err := json.Unmarshal(b, &m); err != nil {
+			return "", fmt.Errorf("%s is not valid JSON: %v", manifest, err)
+		}
+		if strings.TrimSpace(m.Name) == "" {
+			return "", fmt.Errorf("%s has no plugin name", manifest)
+		}
+		return m.Name, nil
+	}
+	return "", fmt.Errorf("no plugin manifest (.claude-plugin/plugin.json, .antigravity-plugin/plugin.json, or .codex-plugin/plugin.json) under %s: cannot tell the plugin's name", pluginRoot)
+}
+
+// isNonClaudePluginInstall reports whether pluginRoot belongs to a non-Claude provider install (Antigravity or Codex).
+func isNonClaudePluginInstall(pluginRoot string) (bool, string) {
+	p := "/" + strings.TrimPrefix(filepath.ToSlash(filepath.Clean(pluginRoot)), "/")
+	switch {
+	case strings.Contains(p, "/.gemini/"):
+		return true, "Antigravity"
+	case strings.Contains(p, "/.codex/"), strings.Contains(p, "/.agents/plugins/"):
+		return true, "Codex"
+	}
+	return false, ""
+}
 
 // PluginKey is `<plugin>@<marketplace>`, read off the path the plugin is installed at.
 func PluginKey(pluginRoot string) (string, error) {
@@ -66,6 +118,73 @@ func PluginKey(pluginRoot string) (string, error) {
 		return m.Name + "@" + c.Name, nil
 	}
 	return "", fmt.Errorf("cannot tell which marketplace %s was installed from (not under plugins/cache or plugins/marketplaces, no marketplace.json beside it)", pluginRoot)
+}
+
+// claudeInstalledPluginKey looks up an already-installed `<name>@<marketplace>` key in Claude Code's
+// installed_plugins.json or settings.json enabledPlugins, so non-Claude sessions (Antigravity / Codex) can still
+// inspect or enable Claude Code's copy when it is installed on the same machine.
+func claudeInstalledPluginKey(env Env, name string, settings settingsFile) string {
+	prefix := name + "@"
+	installedPath := filepath.Join(claudeDir(env), "plugins", "installed_plugins.json")
+	if b, err := os.ReadFile(installedPath); err == nil {
+		var parsed struct {
+			Plugins map[string][]any `json:"plugins"`
+		}
+		if json.Unmarshal(b, &parsed) == nil {
+			var keys []string
+			for k, entries := range parsed.Plugins {
+				if strings.HasPrefix(k, prefix) && len(entries) > 0 {
+					keys = append(keys, k)
+				}
+			}
+			if len(keys) > 0 {
+				sort.Strings(keys)
+				return keys[0]
+			}
+		}
+	}
+	if ep := settings.data.get("enabledPlugins"); ep != nil && ep.isObject() {
+		for _, k := range ep.keys {
+			if strings.HasPrefix(k, prefix) {
+				return k
+			}
+		}
+	}
+	return ""
+}
+
+// resolveClaudePluginKey resolves the Claude Code `<plugin>@<marketplace>` key for the `plugin` config item.
+// When pluginRoot is a non-Claude install (Antigravity / Codex) or a loose checkout without a Claude marketplace,
+// it checks whether Claude Code has the plugin installed on this machine; if not, it returns a skipReason instead
+// of hard-failing so multi-provider sessions can still plan and sync `rules` and other items cleanly.
+func resolveClaudePluginKey(env Env, pluginRoot string, settings settingsFile) (key, skipReason string, err error) {
+	if nonClaude, provider := isNonClaudePluginInstall(pluginRoot); nonClaude {
+		name, err := pluginName(pluginRoot)
+		if err != nil {
+			return "", "", err
+		}
+		if !isDir(claudeDir(env)) {
+			return "", fmt.Sprintf("当前从 %s 安装加载，未检测到 ~/.claude", provider), nil
+		}
+		if k := claudeInstalledPluginKey(env, name, settings); k != "" {
+			return k, "", nil
+		}
+		return "", fmt.Sprintf("当前从 %s 安装加载，Claude Code 未安装 %s", provider, name), nil
+	}
+	if k, err := PluginKey(pluginRoot); err == nil {
+		return k, "", nil
+	} else {
+		name, nameErr := pluginName(pluginRoot)
+		if nameErr != nil {
+			return "", "", err
+		}
+		if isDir(claudeDir(env)) {
+			if k := claudeInstalledPluginKey(env, name, settings); k != "" {
+				return k, "", nil
+			}
+		}
+		return "", "当前插件目录不是 Claude marketplace 安装路径，未检测到 Claude Code 插件安装", nil
+	}
 }
 
 // MergeAgents is <home>/AGENTS.md with text added before the first idea-loop section (at the end when there is
@@ -154,62 +273,20 @@ func claudeMdState(path string) (state, link string) {
 	return "link", filepath.Clean(target)
 }
 
-// ConfigItem is one of the four changes: what it is, whether it is done, and how it reads before and after.
+// ConfigItem is one of the config changes: what it is, whether it is done, and how it reads before and after.
 type ConfigItem struct {
 	ID     string `json:"id"`
 	Label  string `json:"label"`
-	Status string `json:"status"` // todo | already | manual
+	Status string `json:"status"` // todo | already | manual | skip
 	Before string `json:"before"`
 	After  string `json:"after"`
 }
 
 func jsLen(s string) int { return len(utf16.Encode([]rune(s))) }
 
-// PlanConfig is the state of the selected items, in item order.
-func PlanConfig(env Env, pluginRoot string, only []string) ([]ConfigItem, error) {
-	h := Dir(env)
-	settings, err := readSettings(filepath.Join(claudeDir(env), "settings.json"))
-	if err != nil {
-		return nil, err
-	}
-	key, err := PluginKey(pluginRoot)
-	if err != nil {
-		return nil, err
-	}
-	memory := filepath.Join(h, "memory")
-	agents := filepath.Join(h, "AGENTS.md")
-	claudeMd := filepath.Join(claudeDir(env), "CLAUDE.md")
-
-	all := map[string]ConfigItem{}
-	var enabled *jnode
-	if ep := settings.data.get("enabledPlugins"); ep != nil {
-		enabled = ep.get(key)
-	}
-	item := ConfigItem{Label: "settings.json 的 enabledPlugins 启用 " + key, Status: "todo", After: `"` + key + `": true`}
-	if enabled != nil && enabled.kind == jScalar && enabled.scalar == "true" {
-		item.Status = "already"
-	}
-	if enabled == nil {
-		item.Before = "没有这一项"
-	} else {
-		item.Before = `"` + key + `": ` + enabled.String("")
-	}
-	all["plugin"] = item
-
-	mem := settings.data.get("autoMemoryDirectory")
-	item = ConfigItem{Label: "settings.json 的 autoMemoryDirectory", Status: "todo", After: marshalString(memory)}
-	if mem != nil && mem.kind == jScalar && mem.scalar == marshalString(memory) {
-		item.Status = "already"
-	}
-	if mem != nil {
-		item.Before = mem.String("")
-	} else {
-		item.Before = "没设"
-	}
-	all["memory"] = item
-
-	state, link := claudeMdState(claudeMd)
-	item = ConfigItem{Label: claudeMd + " 软链到 home 的 AGENTS.md", Status: "todo", After: "软链 → " + agents}
+func planRulesLinkItem(linkPath, agents string) ConfigItem {
+	state, link := claudeMdState(linkPath)
+	item := ConfigItem{Label: linkPath + " 软链到 home 的 AGENTS.md", Status: "todo", After: "软链 → " + agents}
 	switch state {
 	case "link":
 		item.Before = "软链 → " + link
@@ -219,19 +296,119 @@ func PlanConfig(env Env, pluginRoot string, only []string) ([]ConfigItem, error)
 			item.Status = "manual"
 		}
 	case "file":
-		b, _ := os.ReadFile(claudeMd)
+		b, _ := os.ReadFile(linkPath)
 		item.Before = fmt.Sprintf("普通文件（%d 字）", jsLen(string(b)))
 		item.After += "；原文件全文搬进 AGENTS.md（idea-loop 的两节之前）"
 	default:
 		item.Before = "不存在"
 	}
-	all["claude-md"] = item
+	return item
+}
+
+// PlanConfig is the state of the selected items, in item order.
+func PlanConfig(env Env, pluginRoot string, only []string) ([]ConfigItem, error) {
+	h := Dir(env)
+	want := map[string]bool{}
+	for _, id := range only {
+		want[id] = true
+	}
+
+	nonClaude, provider := isNonClaudePluginInstall(pluginRoot)
+	hasClaude := isDir(claudeDir(env))
+	skipClaude := nonClaude && !hasClaude
+
+	var settings settingsFile
+	if (want["plugin"] || want["memory"]) && !skipClaude {
+		var err error
+		settings, err = readSettings(filepath.Join(claudeDir(env), "settings.json"))
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	memory := filepath.Join(h, "memory")
+	agents := filepath.Join(h, "AGENTS.md")
+	claudeMd := filepath.Join(claudeDir(env), "CLAUDE.md")
+	geminiMd := filepath.Join(geminiDir(env), "GEMINI.md")
+	codexMd := filepath.Join(codexDir(env), "AGENTS.md")
+
+	all := map[string]ConfigItem{}
+
+	if want["plugin"] {
+		key, skipReason, err := resolveClaudePluginKey(env, pluginRoot, settings)
+		if err != nil {
+			return nil, err
+		}
+		if skipReason != "" {
+			all["plugin"] = ConfigItem{
+				Label:  "settings.json 的 enabledPlugins（Claude Code）",
+				Status: "skip",
+				Before: skipReason,
+				After:  "无需修改",
+			}
+		} else {
+			var enabled *jnode
+			if ep := settings.data.get("enabledPlugins"); ep != nil {
+				enabled = ep.get(key)
+			}
+			item := ConfigItem{Label: "settings.json 的 enabledPlugins 启用 " + key, Status: "todo", After: `"` + key + `": true`}
+			if enabled != nil && enabled.kind == jScalar && enabled.scalar == "true" {
+				item.Status = "already"
+			}
+			if enabled == nil {
+				item.Before = "没有这一项"
+			} else {
+				item.Before = `"` + key + `": ` + enabled.String("")
+			}
+			all["plugin"] = item
+		}
+	}
+
+	if want["memory"] {
+		if skipClaude {
+			all["memory"] = ConfigItem{
+				Label:  "settings.json 的 autoMemoryDirectory",
+				Status: "skip",
+				Before: fmt.Sprintf("未检测到 ~/.claude（当前为 %s 安装）", provider),
+				After:  "无需修改",
+			}
+		} else {
+			mem := settings.data.get("autoMemoryDirectory")
+			item := ConfigItem{Label: "settings.json 的 autoMemoryDirectory", Status: "todo", After: marshalString(memory)}
+			if mem != nil && mem.kind == jScalar && mem.scalar == marshalString(memory) {
+				item.Status = "already"
+			}
+			if mem != nil {
+				item.Before = mem.String("")
+			} else {
+				item.Before = "没设"
+			}
+			all["memory"] = item
+		}
+	}
+
+	if want["claude-md"] {
+		if skipClaude {
+			all["claude-md"] = ConfigItem{
+				Label:  claudeMd + " 软链到 home 的 AGENTS.md",
+				Status: "skip",
+				Before: fmt.Sprintf("未检测到 ~/.claude（当前为 %s 安装）", provider),
+				After:  "无需修改",
+			}
+		} else {
+			all["claude-md"] = planRulesLinkItem(claudeMd, agents)
+		}
+	}
+
+	if want[GeminiMdItem] {
+		all[GeminiMdItem] = planRulesLinkItem(geminiMd, agents)
+	}
+	if want[CodexMdItem] {
+		all[CodexMdItem] = planRulesLinkItem(codexMd, agents)
+	}
 
 	// the plugin's text is read only when the item is asked for: --only plugin works without it
-	for _, id := range only {
-		if id != "rules" {
-			continue
-		}
+	if want["rules"] {
 		rules, err := readRules(pluginRoot)
 		if err != nil {
 			return nil, err
@@ -248,7 +425,7 @@ func PlanConfig(env Env, pluginRoot string, only []string) ([]ConfigItem, error)
 		for _, n := range RuleSections {
 			headings = append(headings, "## "+n)
 		}
-		item = ConfigItem{Label: agents + " 里 idea-loop 管的三节固定文案", Status: "todo", After: strings.Join(headings, "、") + "（插件里那一份，逐字）"}
+		item := ConfigItem{Label: agents + " 里 idea-loop 管的三节固定文案", Status: "todo", After: strings.Join(headings, "、") + "（插件里那一份，逐字）"}
 		switch {
 		case len(missing)+len(differs) == 0:
 			item.Status = "already"
@@ -277,7 +454,7 @@ func PlanConfig(env Env, pluginRoot string, only []string) ([]ConfigItem, error)
 	return out, nil
 }
 
-var statusText = map[string]string{"todo": "待改", "already": "已是", "manual": "已是别处的软链，要人处理"}
+var statusText = map[string]string{"todo": "待改", "already": "已是", "manual": "已是别处的软链，要人处理", "skip": "跳过"}
 
 // ConfigTable is the plan as a Markdown table.
 func ConfigTable(items []ConfigItem) string {
@@ -329,12 +506,14 @@ func ParseOnly(value string, given bool) ([]string, error) {
 		}
 		ids = append(ids, s)
 	}
-	knowledge, skills, memories := false, false, false
+	knowledge, skills, memories, geminiMd, codexMd := false, false, false, false, false
 	for _, id := range ids {
-		known := id == KnowledgeItem || id == SkillsItem || id == MemoriesItem
+		known := id == KnowledgeItem || id == SkillsItem || id == MemoriesItem || id == GeminiMdItem || id == CodexMdItem
 		knowledge = knowledge || id == KnowledgeItem
 		skills = skills || id == SkillsItem
 		memories = memories || id == MemoriesItem
+		geminiMd = geminiMd || id == GeminiMdItem
+		codexMd = codexMd || id == CodexMdItem
 		for _, k := range ConfigItems {
 			known = known || k == id
 		}
@@ -347,7 +526,7 @@ func ParseOnly(value string, given bool) ([]string, error) {
 		if got == "" {
 			got = "nothing"
 		}
-		return nil, fmt.Errorf("--only takes items from 1 plugin, 2 memory, 3 claude-md, 4 rules (numbers or names, comma-separated), or knowledge (by name, with --project) or skills (by name) or memories (by name); got %s", got)
+		return nil, fmt.Errorf("--only takes items from 1 plugin, 2 memory, 3 claude-md, 4 rules (numbers or names, comma-separated), or gemini-md, codex-md, knowledge (by name, with --project), skills (by name), memories (by name); got %s", got)
 	}
 	var out []string
 	for _, k := range ConfigItems {
@@ -357,6 +536,12 @@ func ParseOnly(value string, given bool) ([]string, error) {
 				break
 			}
 		}
+	}
+	if geminiMd {
+		out = append(out, GeminiMdItem)
+	}
+	if codexMd {
+		out = append(out, CodexMdItem)
 	}
 	if knowledge {
 		out = append(out, KnowledgeItem)
@@ -440,13 +625,32 @@ func ApplyConfig(env Env, pluginRoot string, only []string, now time.Time) (Conf
 
 	settingsPath := filepath.Join(claudeDir(env), "settings.json")
 	claudeMd := filepath.Join(claudeDir(env), "CLAUDE.md")
-	settings, err := readSettings(settingsPath)
-	if err != nil {
-		return ConfigDone{}, err
+	geminiMd := filepath.Join(geminiDir(env), "GEMINI.md")
+	codexMd := filepath.Join(codexDir(env), "AGENTS.md")
+
+	var settings settingsFile
+	if has("plugin") || has("memory") {
+		settings, err = readSettings(settingsPath)
+		if err != nil {
+			return ConfigDone{}, err
+		}
 	}
-	var original []byte
-	if st, _ := claudeMdState(claudeMd); st == "file" {
-		original, _ = os.ReadFile(claudeMd)
+	readPlainFile := func(p string) []byte {
+		if st, _ := claudeMdState(p); st == "file" {
+			b, _ := os.ReadFile(p)
+			return b
+		}
+		return nil
+	}
+	var origClaude, origGemini, origCodex []byte
+	if has("claude-md") {
+		origClaude = readPlainFile(claudeMd)
+	}
+	if has(GeminiMdItem) {
+		origGemini = readPlainFile(geminiMd)
+	}
+	if has(CodexMdItem) {
+		origCodex = readPlainFile(codexMd)
 	}
 
 	// the backup comes first, and .backup/ must never reach git: settings.json can hold secrets in env
@@ -454,13 +658,25 @@ func ApplyConfig(env Env, pluginRoot string, only []string, now time.Time) (Conf
 	if err != nil {
 		return ConfigDone{}, err
 	}
-	if b, err := os.ReadFile(settingsPath); err == nil {
-		if err := os.WriteFile(filepath.Join(backup, "settings.json"), b, 0o644); err != nil {
+	if has("plugin") || has("memory") {
+		if b, err := os.ReadFile(settingsPath); err == nil {
+			if err := os.WriteFile(filepath.Join(backup, "settings.json"), b, 0o644); err != nil {
+				return ConfigDone{}, err
+			}
+		}
+	}
+	if origClaude != nil {
+		if err := os.WriteFile(filepath.Join(backup, "CLAUDE.md"), origClaude, 0o644); err != nil {
 			return ConfigDone{}, err
 		}
 	}
-	if original != nil {
-		if err := os.WriteFile(filepath.Join(backup, "CLAUDE.md"), original, 0o644); err != nil {
+	if origGemini != nil {
+		if err := os.WriteFile(filepath.Join(backup, "GEMINI.md"), origGemini, 0o644); err != nil {
+			return ConfigDone{}, err
+		}
+	}
+	if origCodex != nil {
+		if err := os.WriteFile(filepath.Join(backup, "codex-AGENTS.md"), origCodex, 0o644); err != nil {
 			return ConfigDone{}, err
 		}
 	}
@@ -470,16 +686,18 @@ func ApplyConfig(env Env, pluginRoot string, only []string, now time.Time) (Conf
 
 	if has("plugin") || has("memory") {
 		if has("plugin") {
-			key, err := PluginKey(pluginRoot)
+			key, skipReason, err := resolveClaudePluginKey(env, pluginRoot, settings)
 			if err != nil {
 				return ConfigDone{}, err
 			}
-			ep := settings.data.get("enabledPlugins")
-			if ep == nil {
-				ep = newObject()
+			if skipReason == "" {
+				ep := settings.data.get("enabledPlugins")
+				if ep == nil {
+					ep = newObject()
+				}
+				ep.set(key, jtrue)
+				settings.data.set("enabledPlugins", ep)
 			}
-			ep.set(key, jtrue)
-			settings.data.set("enabledPlugins", ep)
 		}
 		if has("memory") {
 			settings.data.set("autoMemoryDirectory", jstring(filepath.Join(h, "memory")))
@@ -496,26 +714,39 @@ func ApplyConfig(env Env, pluginRoot string, only []string, now time.Time) (Conf
 		}
 	}
 
-	if has("claude-md") {
+	applyRulesLink := func(linkPath string, original []byte) error {
 		if original != nil {
 			cur, err := os.ReadFile(agentsPath)
 			if err != nil {
-				return ConfigDone{}, err
+				return err
 			}
 			if err := os.WriteFile(agentsPath, []byte(MergeAgents(string(cur), string(original))), 0o644); err != nil {
-				return ConfigDone{}, err
+				return err
 			}
 		}
-		// link beside the file and rename over it, so CLAUDE.md is never missing half-way
-		if err := os.MkdirAll(claudeDir(env), 0o755); err != nil {
-			return ConfigDone{}, err
+		// link beside the file and rename over it, so the rules file is never missing half-way
+		if err := os.MkdirAll(filepath.Dir(linkPath), 0o755); err != nil {
+			return err
 		}
-		tmp := claudeMd + ".tmp-" + strconv.Itoa(os.Getpid())
+		tmp := linkPath + ".tmp-" + strconv.Itoa(os.Getpid())
 		_ = os.Remove(tmp)
 		if err := os.Symlink(agentsPath, tmp); err != nil {
+			return err
+		}
+		return os.Rename(tmp, linkPath)
+	}
+	if has("claude-md") {
+		if err := applyRulesLink(claudeMd, origClaude); err != nil {
 			return ConfigDone{}, err
 		}
-		if err := os.Rename(tmp, claudeMd); err != nil {
+	}
+	if has(GeminiMdItem) {
+		if err := applyRulesLink(geminiMd, origGemini); err != nil {
+			return ConfigDone{}, err
+		}
+	}
+	if has(CodexMdItem) {
+		if err := applyRulesLink(codexMd, origCodex); err != nil {
 			return ConfigDone{}, err
 		}
 	}

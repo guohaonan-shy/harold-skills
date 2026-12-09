@@ -141,7 +141,7 @@ func prsFor(gh GH, ref spec.IssueRef, issueRepo, repo string) ([]PR, error) {
 type Row struct {
 	Number   int
 	Labels   []string
-	SubTotal int
+	SubTotal int // its sub-issues, open and closed
 	SubOpen  int // its sub-issues still open
 	Parent   int // its parent issue; 0 when it has none
 	Body     string
@@ -164,10 +164,13 @@ func prList(prs []PR) string {
 
 // ReconcilePlan is the flips that need no one's judgement. An issue in in-progress or in-review whose PRs (closed
 // ones aside) are all merged goes to done; one in in-progress whose PRs are all ready or merged goes to in-review.
-// A sub-issue goes to done from any open state but backlog once a PR names it and every PR naming it merged (a
-// parent's PR closes the sub-issues its spec covers). A parent whose PRs all merged with sub-issues still open
-// after this plan goes back to triage instead of done. An issue with a label outside the states, or two status:*
-// labels, is a problem.
+// A sub-issue goes to done from any open state but backlog once a PR names it and every PR naming it merged.
+// A parent (an issue with sub-issues) is a one-off batch with no PR of its own: in in-progress with every
+// sub-issue closed (counting the ones this plan closes) it goes to done; in in-design, todo or in-review it is a
+// problem, to be flipped to in-progress the new way. A parent that does have a PR of its own is a group of the old
+// way (one integration branch, the parent's PR closing the sub-issues its spec covers) and goes on as before: a
+// parent whose PRs all merged with sub-issues still open after this plan goes back to triage instead of done.
+// An issue with a label outside the states, or two status:* labels, is a problem.
 func ReconcilePlan(issues []Row, prs map[int][]PR) (actions []Action, problems []string) {
 	allMergedOf := func(n int) (bool, []PR) {
 		var live []PR
@@ -194,7 +197,7 @@ func ReconcilePlan(issues []Row, prs map[int][]PR) (actions []Action, problems [
 			continue
 		}
 		if ok, live := allMergedOf(it.Number); ok {
-			actions = append(actions, Action{N: it.Number, From: cur, To: "done", Why: "PR " + prList(live) + " 都已合并（父 issue #" + fmt.Sprint(it.Parent) + " 的 PR 写了它）"})
+			actions = append(actions, Action{N: it.Number, From: cur, To: "done", Why: "PR " + prList(live) + " 都已合并"})
 			closing[it.Parent]++
 			subDone[it.Number] = true
 		}
@@ -218,14 +221,25 @@ func ReconcilePlan(issues []Row, prs map[int][]PR) (actions []Action, problems [
 			}
 			continue
 		}
-		if cur != "in-progress" && cur != "in-review" {
-			continue
-		}
 		var live []PR
 		for _, p := range prs[it.Number] {
 			if p.State != "closed" {
 				live = append(live, p)
 			}
+		}
+		if it.SubTotal > 0 && len(live) == 0 {
+			switch cur {
+			case "in-progress":
+				if it.SubOpen-closing[it.Number] == 0 {
+					actions = append(actions, Action{N: it.Number, From: cur, To: "done", Why: "子 issue 全关了"})
+				}
+			case "in-design", "todo", "in-review":
+				problems = append(problems, fmt.Sprintf("#%d 是父 issue，却在 %s：父 issue 只走 triage → in-progress，讨论完照 idea-loop:issues 的「一组」翻 in-progress（dyna issues set <docs> in-progress %d）", it.Number, cur, it.Number))
+			}
+			continue
+		}
+		if cur != "in-progress" && cur != "in-review" {
+			continue
 		}
 		if len(live) == 0 {
 			continue
@@ -562,8 +576,11 @@ type Candidate struct {
 }
 
 // Candidates are the issues of one state (`todo` by default, or `triage`, `in-design`) a dispatch round may hand out, in the
-// order to take them: none an open issue still blocks, and none that is another issue's sub-issue (a sub-issue
-// goes with its parent, not in a session of its own). Whose it is decides first. Those assigned to me (the login
+// order to take them: none an open issue still blocks, a parent (an issue with sub-issues, a one-off batch) only
+// while it is in triage (its triage session discusses the whole group; once in-progress it is never handed out
+// again), and a sub-issue only while its parent is in-progress (the group is discussed first) and has
+// no PR of its own open (a group of the old way, whose integration branch its own session opens the sub-issues
+// from). Whose it is decides first. Those assigned to me (the login
 // gh runs as) come alone, P0 → P1 → P2 → none, the lower number first within a priority; someone else's are never
 // handed out. Only when none of mine can go do the unassigned ones, by priority first as well and, within a
 // priority, the longest in the state first (since its `status:<state>` was last added; the creation time when the
@@ -577,11 +594,41 @@ func Candidates(gh GH, limit int, state string) ([]Candidate, error) {
 	if err != nil {
 		return nil, err
 	}
+	byNumber := map[int]Issue{}
+	for _, i := range all {
+		byNumber[i.Number] = i
+	}
+	parentHeld := map[int]bool{} // parent → whether its own open PR holds its sub-issues back
 	var free []Issue
 	for _, i := range all {
-		if i.State == state && !(i.BlockedBy > 0) && i.Parent == 0 {
-			free = append(free, i)
+		if i.State != state || i.BlockedBy > 0 || (i.SubTotal > 0 && state != "triage") {
+			continue
 		}
+		if i.Parent != 0 {
+			par, ok := byNumber[i.Parent]
+			if !ok || par.State != "in-progress" {
+				continue
+			}
+			held, seen := parentHeld[par.Number]
+			if !seen {
+				if par.Repo != "" {
+					prs, err := PRsOf(gh, par.Number, par.Repo)
+					if err != nil {
+						return nil, err
+					}
+					for _, p := range prs {
+						if p.State == "draft" || p.State == "ready" {
+							held = true
+						}
+					}
+				}
+				parentHeld[par.Number] = held
+			}
+			if held {
+				continue
+			}
+		}
+		free = append(free, i)
 	}
 	me := ""
 	anyAssigned := false
@@ -784,6 +831,9 @@ func NewIssue(gh GH, types *Types, o NewIssueOpts) (int, error) {
 	if o.Kind != "" && !contains(Kinds, o.Kind) {
 		return 0, fmt.Errorf("--kind 只能是 %s（给的是「%s」）", strings.Join(Kinds, " / "), o.Kind)
 	}
+	if o.Kind == RolloutKind {
+		return 0, fmt.Errorf("--kind=%s 只给放量父 issue：带 --project=<号>… 和 --sub=<号>… 开（一个普通 issue 不带这个 kind）", RolloutKind)
+	}
 	if state == "todo" && o.Priority == "" {
 		return 0, fmt.Errorf("开成 todo 要带 --priority（P0 / P1 / P2）")
 	}
@@ -872,6 +922,15 @@ func SetPriority(gh GH, n int, p string) ([]string, error) {
 func SetKind(gh GH, n int, k string) ([]string, error) {
 	if !contains(Kinds, k) {
 		return nil, fmt.Errorf("类型只能是 %s（给的是「%s」）", strings.Join(Kinds, " / "), k)
+	}
+	if k == RolloutKind {
+		i, err := ReadIssue(gh, n)
+		if err != nil {
+			return nil, err
+		}
+		if i.SubTotal == 0 {
+			return nil, fmt.Errorf("#%d 没有子 issue，没改：%s 只给放量父 issue（先用 dyna issues sub add 挂上各步，或用 new --kind=%s 开）", n, KindPrefix+k, k)
+		}
 	}
 	have, err := labelsOf(gh, n)
 	if err != nil {
@@ -1066,6 +1125,7 @@ type FlipOpts struct {
 	Comment    string
 	SkipDesign bool
 	From       *string // the state the caller says the issue is in; the issue is then not read
+	Parent     bool    // the caller says the issue has sub-issues; counts only when the issue is not read
 	Repo       string  // the project's repository
 }
 
@@ -1076,8 +1136,8 @@ type flip struct {
 }
 
 // checkFlip is everything that can refuse the flip of #n to state, nothing written. With From the issue is not
-// read: From is the state the caller says it is in, and ref may be a Linear key; the PRs are then looked for in
-// the project's repository.
+// read: From is the state the caller says it is in, Parent whether it has sub-issues, and ref may be a Linear key;
+// the PRs are then looked for in the project's repository.
 func checkFlip(gh GH, docs, state string, ref spec.IssueRef, o FlipOpts) (flip, error) {
 	var f flip
 	f.cur = ""
@@ -1108,7 +1168,9 @@ func checkFlip(gh GH, docs, state string, ref spec.IssueRef, o FlipOpts) (flip, 
 	}
 	t := Transition{PRs: f.prs, Comment: o.Comment, SkipDesign: o.SkipDesign, SkipTriage: SkipsTriage(tracker)}
 	if f.it != nil {
-		t.Sub, t.OpenSubs = f.it.Parent != 0, f.it.SubOpen
+		t.Sub, t.OpenSubs, t.Parent = f.it.Parent != 0, f.it.SubOpen, f.it.SubTotal > 0
+	} else {
+		t.Parent = o.Parent
 	}
 	if _, md, ok := SpecFor(docs, ref); ok {
 		t.Spec = &md
@@ -1167,7 +1229,8 @@ func SetState(gh GH, docs, state string, numbers []int, o FlipOpts) ([]string, e
 	return lines, nil
 }
 
-// Reconcile flips what needs no judgement: every PR merged → done; every PR ready → in-review.
+// Reconcile flips what needs no judgement: every PR merged → done; every PR ready → in-review. Then, for every open
+// rollout parent, it blocks the issues that joined its Projects since (BlockForRollouts), and says which.
 func Reconcile(gh GH) (done, problems []string, err error) {
 	open, err := OpenIssues(gh, "")
 	if err != nil {
@@ -1182,7 +1245,7 @@ func Reconcile(gh GH) (done, problems []string, err error) {
 		}
 	}
 	for _, it := range open {
-		rows = append(rows, Row{Number: it.Number, Labels: it.Labels, SubOpen: it.SubOpen, Parent: it.Parent})
+		rows = append(rows, Row{Number: it.Number, Labels: it.Labels, SubTotal: it.SubTotal, SubOpen: it.SubOpen, Parent: it.Parent})
 		if (active[it.Number] || (it.Parent != 0 && active[it.Parent])) && it.Repo != "" {
 			p, err := PRsOf(gh, it.Number, it.Repo)
 			if err != nil {
@@ -1196,13 +1259,20 @@ func Reconcile(gh GH) (done, problems []string, err error) {
 	for _, i := range open {
 		byNumber[i.Number] = i
 	}
+	gone, moved := map[int]bool{}, map[int]string{}
 	for _, a := range actions {
 		if err := move(gh, byNumber[a.N], a.To, fmt.Sprintf("%s，翻成 %s。", a.Why, a.To)); err != nil {
 			return done, problems, err
 		}
 		done = append(done, fmt.Sprintf("#%d: %s → %s（%s）", a.N, a.From, a.To, a.Why))
+		moved[a.N] = a.To
+		if _, closes := Closed[a.To]; closes {
+			gone[a.N] = true
+		}
 	}
-	return done, problems, nil
+	blocks, err := BlockForRollouts(gh, open, gone, moved)
+	done = append(done, blocks...)
+	return done, problems, err
 }
 
 const consolidationMark = "由整合定时任务开出"

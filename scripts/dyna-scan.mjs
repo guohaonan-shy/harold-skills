@@ -125,7 +125,8 @@ function mcpMentions(text) {
 export function scanText({ name, text, registry }) {
   const out = [];
   const isHooks = basename(name) === 'hooks.json';
-  const found = basename(name) === '.mcp.json'
+  const isMcp = basename(name) === '.mcp.json' || basename(name) === 'mcp_config.json';
+  const found = isMcp
     ? mcpMentions(text)
     : codeOf(name, text).flatMap(({ line, code }) => mentions(code).map((words) => ({ line, words })));
   for (const { line, words } of found) {
@@ -168,7 +169,7 @@ export function pluginFiles(pluginRoot) {
   return [
     ...walk(join(pluginRoot, 'skills'), (n) => n.endsWith('.md')),
     ...walk(join(pluginRoot, 'agents'), (n) => n.endsWith('.md')),
-    ...['README.md', join('hooks', 'hooks.json'), '.mcp.json'].map((f) => join(pluginRoot, f)).filter(existsSync),
+    ...['README.md', join('hooks', 'hooks.json'), 'hooks.json', '.mcp.json', 'mcp_config.json'].map((f) => join(pluginRoot, f)).filter(existsSync),
   ];
 }
 

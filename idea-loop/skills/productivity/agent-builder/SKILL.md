@@ -4,7 +4,7 @@ description: 新建或改写一个 subagent 定义（agents/*.md），连同调�
 disable-model-invocation: true
 ---
 
-写之前用 Skill 工具调 `idea-loop:writing-for-agents`，每一步都按它的写法落字；改写已有的 agent 定义，也按它给的重写核对表过一遍。交付是一份 agent 定义，加上改好的调用方一侧。
+写之前调 `idea-loop:writing-for-agents`，每一步都按它的写法落字；改写已有的 agent 定义，也按它给的重写核对表过一遍。交付是一份 agent 定义，加上改好的调用方一侧。
 
 ## 先判断它该不该是 agent
 

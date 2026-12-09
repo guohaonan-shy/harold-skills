@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/pluginroot"
 )
 
 // The fixed text: three sections of <home>/AGENTS.md that idea-loop writes, the same on every device. The plugin
@@ -212,7 +214,7 @@ func readRules(pluginRoot string) (string, error) {
 // from the plugin's; "" when they match, and also when there is nothing to compare (no plugin directory, no plugin
 // text, no AGENTS.md in home): a session must not be bothered by what it cannot check.
 func RulesLagLine(env Env) string {
-	root := env("IDEA_LOOP_PLUGIN_ROOT")
+	root := pluginroot.Resolve(env)
 	if root == "" {
 		return ""
 	}

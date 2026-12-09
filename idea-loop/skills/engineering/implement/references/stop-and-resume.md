@@ -21,13 +21,13 @@
 
 **重派**（决定、设计变更、推翻写进工单并提交之后，工单要重新做时）：
 
-- **先叫回原执行方。** 这张工单卡住时 pending 记了 agent id、它的 worktree 还在，就用 SendMessage 叫它回来，占一个执行方的位置。消息只给指针：「人的决定已写进工单 `<路径>`，提交 `<SHA>`」，加上要它先合进来的集成分支最新提交。它照常交回，核对、落地、回收照上面做。
-- **叫不回就新起。** SendMessage 报错（id 找不到、会话重启过）或没记 id：照「派工」新起一个，带上半成品分支。
+- **先叫回原执行方。** 这张工单卡住时 pending 记了 agent id、它的 worktree 还在，就按『子代理』能力的「给子代理发后续消息」叫它回来，占一个执行方的位置。消息只给指针：「人的决定已写进工单 `<路径>`，提交 `<SHA>`」，加上要它先合进来的集成分支最新提交。它照常交回，核对、落地、回收照上面做。
+- **叫不回就新起。** 后续消息报错（id 找不到、会话重启过）或没记 id：照「派工」新起一个，带上半成品分支。
 - **已经落地的工单照旧新起。** 人验反馈、review 里的修、推翻已落地的工单，那时执行方的 worktree 已经回收（「回收」的时机不改），不叫回，新起。
 
 回到「派工」。下次停下追加新条目，不改旧的。
 
-**全部落地、pending 清空、`dyna pr loop check` 没有未处理的条目、没有在跑或未处理的回放**（有就 PR 留在 draft，不进 review）：照 `idea-loop:pr` 的「PR 描述」给这个 PR 写齐描述（带 `type:seo/*` 的 issue 另写「上线自查的网址」一节；证据节取执行方交回的两边结果，缺的才补拍：另起一份基准分支的检出 `.tmp/implement/<spec-slug>/base`（`dyna worktree add base --detach --base <基准分支> --path .tmp/implement/<spec-slug>/base`），拍完用 `dyna worktree remove` 删），`dyna pr ready <owner/repo> <PR 号>`，然后 `dyna issues set <docs> in-review <号>`（Linear 上集成推），再**等 CI**，再用 Skill 工具调 `idea-loop:pr-review` 跑第一轮。提一句交付验收还有几项没勾。
+**全部落地、pending 清空、`dyna pr loop check` 没有未处理的条目、没有在跑或未处理的回放**（有就 PR 留在 draft，不进 review）：照 `idea-loop:pr` 的「PR 描述」给这个 PR 写齐描述（带 `type:seo/*` 的 issue 另写「上线自查的网址」一节；证据节取执行方交回的两边结果，缺的才补拍：另起一份基准分支的检出 `.tmp/implement/<spec-slug>/base`（`dyna worktree add base --detach --base <基准分支> --path .tmp/implement/<spec-slug>/base`），拍完用 `dyna worktree remove` 删），`dyna pr ready <owner/repo> <PR 号>`，然后 `dyna issues set <docs> in-review <号>`（Linear 上集成推），再**等 CI**，再调 `idea-loop:pr-review` 跑第一轮。提一句交付验收还有几项没勾。
 
 **等 CI**：全量测试在这里跑一遍，同一个 head 之后不再跑。`dyna pr checks <owner/repo> <PR 号>` 等这个 head 的检查跑完，第一行是结论：
 

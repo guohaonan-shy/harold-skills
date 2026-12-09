@@ -2,142 +2,65 @@
 
 在这个仓库里工作的 agent 先读这份。`CLAUDE.md` 只有一行 `@AGENTS.md`。
 
-## Repository Purpose
+## 仓库定位与发布约定
 
-这个仓库是 Harold 的 Claude Code skills 集合，按 **Claude Code marketplace plugin** 规范维护。
+顶层是 [marketplace.json](.claude-plugin/marketplace.json)，各插件目录独立分发，功能清单见各自 `README.md`。
 
-- **顶层 = marketplace**（`.claude-plugin/marketplace.json`）
-- **每个顶层目录 = marketplace 下的一个 plugin**
-- **每个 plugin 下 `skills/` = 该 plugin 包含的多个 skill**
-- plugin 之间相互独立、可单独安装分发
+- `dyna/` **不是插件**（不进 `marketplace.json`），是 `idea-loop` 的 Go 命令行，单独发 GitHub Releases（见 `~/home/projects/harold-skills/DEVELOPMENT.md`）。
+- 改了某 plugin 的 skill、agent、hook、脚本或产物位置，同步改它自己的 `README.md`。
+- 交审核报告或宣告 plugin PR 可合并时，写明 `plugin.json` 升到了哪一版、哪一档（见 `~/home/projects/harold-skills/REVIEW.md`「额外要求」）；没碰插件写「不碰插件，不升版本」。
+- 结构红线由 `dyna spec skill-lint` 机械检查（`SKILL.md` / agent 正文 ≤ 4500 字、`AGENTS.md` 6 KB 告警 / 8 KB 上限、相对链接无断链）。
 
-当前 plugins（每个做什么、有哪些 skill、怎么用、文件放哪，以各自的 `README.md` 为准，这里不复述）：
-- `excalidrawer/` — code-first 的 Excalidraw 图表生成
-- `content-creator/` — 短视频 / 社交 feed 内容创作
-- `idea-loop/` — 从 idea 到工程落地的闭环：grill → spec → 设计 → 工单 → 实现 → review
-- `interview-coach/` — AI 工程方向的面试陪练
-- `happy-life/` — 个人生活小仪式
-- `ai-eval/` — AI 流水线改动的评测：样本、基线、判官、准出标准
+### `idea-loop` 的约定与刻意例外
 
-另外一个顶层目录 `dyna/` **不是插件**，`marketplace.json` 不列它：它是 idea-loop 的命令行 `dyna`（Go 写的，用 goreleaser 单独发布到 GitHub Releases，装在 `~/.idea-loop/bin/dyna`）。skill 和 agent 里写 `dyna <模块> <命令>`，插件根目录的 `dyna-version` 写它要的命令行版本范围，插件的 `bin/dyna` 是调它的小脚本。开发和发版的做法在 `~/home/projects/harold-skills/DEVELOPMENT.md` 的「命令行 dyna」一节。改了 `dyna/` 下的代码就升 `dyna/internal/version/version.go` 的版本（`scripts/dyna-version.test.mjs` 守着）。
+知识库在 `~/home/projects/harold-skills/docs/`：issue 状态只走 `dyna issues`，spec 无状态字段（frontmatter 只留 `issues:`）。插件与 `dyna/` 保持项目无关。
 
-改了某个 plugin 的 skill、agent、hook、脚本或产物位置，同步改的是它自己的 `README.md`，不是这里。
+以下五处是有意决定：
 
-说一个 plugin 的 PR 可以合并、或交它的审核报告时，一并说它把 `plugin.json` 的 `version` 升到了哪一版、哪一档（档位规则见 `~/home/projects/harold-skills/REVIEW.md`「额外要求」）；没碰插件的，说「不碰插件，不升版本」。
+1. **调用方式按出口定**：`setup` / `agent-builder` 设 `disable-model-invocation: true`。`seo-scan` 可被模型调用：由 `setup` 的 SEO 模块建的每天定时任务起，出口为扫描后当场分流的 issue（当场翻成 done / canceled / triage / todo）与每 3 天一份的效果报告 PR；**SEO 自动合并是用户规则（「只由我做」合并改了代码的 PR）的一条例外**：`type:seo/*` 的 PR 在检查与 `dyna seo check` 全过、两轴无阻塞项、改动仅落 `SEO.md`「内容路径」内三条都满足时由 Claude 合并（上线自查失败开的 revert PR 同样），缺一条退回人工。其余可被模型调用以支持上下游串调。`dreaming` 也可被模型调：每一行按建议处置自己执行并合并，仅失败项摆给人。
+2. **PR 发言**：仅在合并时贴归档评论（有 GitHub App 用 bot，否则用 `gh` 当前账号，不加署名）。
+3. **专属扩展**：唯一带 `hooks/`、`.mcp.json`（含 Mobbin）与 `agents/`（模型与思考强度钉在定义里）；OpenSEO 不随插件，由运行环境配 `openseo` MCP（缺失只影响 `seo` 分类）。
+4. **唯一带 `evals/`**：见 §5。
+5. **按分类放 skill、无 plugin 级 `references/`**：见 [idea-loop/AGENTS.md](idea-loop/AGENTS.md)。
 
-### idea-loop 的约定与刻意例外
+## 插件布局与运行时产物
 
-idea-loop 是从一个真实项目（Toeflair）里通用化出来的，也是这个仓库自己用的开发流程。在它上面工作时：
-
-- **本仓库的知识库在 `~/home/projects/harold-skills/docs/`，也按 idea-loop 管**：issue 的状态（`status:*` label）只走 `dyna issues`，不手改 label；spec 没有自己的状态，frontmatter 只留 `issues:`。
-- **插件里不出现任何项目的信息**：写进插件的规则读目标仓库自己的 `CLAUDE.md` / AGENTS.md 与配置；举例用任何项目都读得懂的通用例子，不用真实项目的名字和场景（`idea-loop/scripts/no-project-leak.test.mjs` 守着）。
-- 下面五处跟本仓库其它 plugin 的约定不同，都是决定，不是遗漏：
-  1. **调用方式按出口定**：`setup` / `agent-builder` 设 `disable-model-invocation: true`——它们每个出口都停在人身上，不该在无关对话里被触发。`seo-scan` 可被模型调用：它由 `setup` 的 SEO 模块建的每天定时任务起，有的运行环境（如 magi）的定时任务只能写「用 Skill 工具调」，起不了只能由人调用的 skill；它有两个出口：一是扫描后当场分流的 issue（每个新开的 issue 起一个 `issue-triager`，当场翻成 done / canceled / triage / todo，不再进 backlog 等每周分拣；只有要 UI 设计的进 triage，人补的是 triage 的评估）；二是每 3 天一份的效果报告 PR（只改 `docs/`，检查过了合并，推送链接）。**SEO 自动合并是用户规则（home 固定文案「思考与决策」）里「只由我做」合并改了代码的 PR 的一条例外**：`type:seo/*` 的 PR 在检查与 `dyna seo check` 全过、两轴没有阻塞项、改动只落在 `SEO.md`「内容路径」内三条都满足时由 Claude 合并（上线自查失败开的 revert PR 同样），缺一条回到只由人合并；它只放开合并，「只由我做」里别的几样不动。其余可被模型调用，是为了让上游能调起下游（`grill` 收工调 `to-spec`、调度自己排的定时 job 调 `issue-dispatch`、调度出的会话卡片调 `issue-session`、一张工单一路做到已 review 的 PR）；解锁的是「谁能调」，不是各自的前置。`uiux-design` 也可被模型调：调度开出的设计会话由 `issue-session` 调它，从意图 grill 做到冻结，人在普通对话里调它走同一个流程。`grill` 和 `writing-for-agents` 也可被模型调：普通对话里人说要拷问一个想法、要写一份给 agent 的文档，就该起它们；`retro` 同理：`issue-session` 的「收尾」要调它，人在普通对话里说「retro 一下」也该起它，但候选批不批、开不开 issue 都由人定，它自己不改任何规则；`agent-builder` 也靠它调到 `writing-for-agents`。`dreaming` 也可被模型调：普通对话里人说要对账、文档过期了就该起它，每周的定时任务照旧以斜杠命令触发；它从不问人：每一行都按建议处置自己执行并合并，只有执行失败的行才摆给人。
-  2. **唯一在目标仓库 PR 上发言**：只在合并时贴归档评论；配了 GitHub App 由 bot 账号发，没配就用 gh 当前账号发，不加署名（人 2026-11-18 在 #296 定）。
-  3. **唯一带 `hooks/`、`.mcp.json` 与 `agents/`**：agent 的模型与思考强度钉在定义里。`.mcp.json` 里的 Mobbin 是远程 MCP，装了 idea-loop 的项目都会多这个连接；OpenSEO 不随插件，由运行环境配一份名叫 `openseo` 的服务（接法写在运行环境说明「装与设置」的「OpenSEO MCP」）。OpenSEO 没连上时只有 seo 分类受影响，Mobbin 没连上时只有意图 grill 找参考受影响。
-  4. **唯一带 `evals/`**：理由见下面 §5。
-  5. **skill 按分类目录放、没有 plugin 级 `references/`**：`skills/{engineering,design,productivity,seo}/<slug>/`，每份参考资料归一个 skill；规则在 `idea-loop/AGENTS.md`。
-
-## 标准 plugin 目录结构
-
-```
-<plugin-name>/
-├── .claude-plugin/
-│   └── plugin.json                 # name / version / description / author
-├── README.md                        # plugin 介绍 + 安装 + skill 用法示例
-├── references/                      # plugin 级共享内容（按需）
-│   ├── conventions.md              #   跨 skill 行为约定（提问方式 / 覆盖策略 / 语言切换）
-│   └── *.md                         #   其他共享参考（如 cli-usage / colors / palette）
-├── evals/                           # 可选 —— 钉住的 baseline、回放与目标用例、标注样本（只有 idea-loop 有，见 §5）
-├── hooks/hooks.json                 # 可选 —— 事件钩子，如 idea-loop 的 design-lint（只有 idea-loop 有）
-├── .mcp.json                        # 可选 —— plugin 自带的 MCP server，如 idea-loop 的 headless Playwright
-├── agents/                          # 可选 —— plugin 自带的 subagent 定义（<plugin>:<name>），如 idea-loop 的 designer / implementer
-└── skills/
-    └── <skill-name>/
-        ├── SKILL.md                 # 主体线 4500 字，`dyna spec skill-lint` 在写文件时和 review 时核（量法见下面「要点」第一条）
-        ├── references/              # skill 自己的深度参考（按需，如 cases.md）
-        └── scripts/                 # 可执行模板（按需，如 R/Python）
-```
-
-**`references/` 灵活布局**：
-- 只 plugin 级（如 `excalidrawer/` —— 4 个 skill 共享同一组 references，每个 skill 自己没 references/ 子目录）
-- 两级都有（plugin 级 conventions.md + 每个 skill 自己的 cases.md）
-- 只 skill 级（如 `idea-loop/` —— 每份参考资料归一个 skill，见 `idea-loop/AGENTS.md`）
-- 看内容是否需要 skill 特异性
-
-要点：
-- SKILL.md 主体保持精简（线 4500 字，`dyna spec skill-lint` 在写文件时和 review 时核），把长篇领域知识、真实案例放 `skills/<name>/references/`
-  - 主体 = 去掉文件开头 frontmatter（两条 `---` 之间）之后的部分；「字」= UTF-8 字符数，一个汉字、一个字母、一个空格各算 1
-  - 量法：`awk 'f>=2; /^---$/{f++}' SKILL.md | LC_ALL=en_US.UTF-8 wc -m`
-  - 不带 `LC_ALL` 的 `wc -m` 在 C locale（Claude Code 的 shell 默认）下数的是字节，一个汉字算 3
-- 跨 skill 共享约定（提问方式、文件覆盖、语言切换、文件名约定等）写到 plugin 级 `references/conventions.md`，每个 SKILL.md 在 §0 必读约定 段引用
-- skill 运行时产物分两类，按性质选位置：
-  - **任务产物（per-project）** → 用户当前工作目录的固定语义文件名（gstack 风格，下游 skill 通过文件名 Read 衔接，**不用** `outputs/<timestamp>/` 子目录）
-    - 文本：`./design-brief.md` / `./paper-results.md`
-    - 二进制：`./flowchart-<name>.png` / `./timeline-<name>.svg`
-    - 中间数据：可走 `/tmp/`（如 excalidrawer 的中间 JSON），不污染 cwd
-  - **跨会话持久的用户数据（不绑定 cwd）** → `~/.<plugin-name>/`（如 `~/.idea-loop/github-apps.json`）
-    - plugin 目录是只读的（marketplace 升级会换路径），所以 runtime-mutable 状态必须落用户主目录
-    - 适用场景：用户画像 / 长期档案 / 跨会话的原始数据缓存——不属于"某个项目"的产物
+- `references/` 按复用范围放 plugin 级、skill 级或两级共存；跨 skill 约定放 plugin 级 `references/conventions.md` 并在 `SKILL.md` 开头引用；长篇领域知识、模板与案例外置到 `references/`。
+- **plugin 目录只读**（升级会换路径），运行时产物分两类：
+  - **任务产物（per-project）**：用户 cwd 固定语义文件名（如 `./design-brief.md`、`./cover-<name>.png`），不用 `outputs/<timestamp>/`；中间产物放 `/tmp/`。
+  - **跨会话用户数据**：放 `~/.<plugin-name>/`（如 `~/.idea-loop/github-apps.json`）。
 
 ## SKILL.md 编写约定（跨所有 plugin）
 
 ### 1. Frontmatter description 只做路由
 
-description 常驻在每一轮的上下文里，只写触发它需要的东西。写法见 `idea-loop/skills/productivity/writing-for-agents/`（`SKILL-MECHANICS.md` 的「调用方式」）：
-- 模型可调用：写它是什么，每个分支一个触发词（同义词合并），必要时加一句「X 的情况用 Y」。流程、产物格式、模型名不写。
-- 只能由人调用（`disable-model-invocation: true`）：一行给人看的摘要。
-- agent：写它的职业身份和交付，不写谁起它（调用方按名字起它）。
+description 常驻每轮上下文，只写触发路由所需信息（细则见 [writing-for-agents](idea-loop/skills/productivity/writing-for-agents/SKILL.md)）：
+- 模型可调用：写它是什么 + 每分支触发词，必要时加「X 情况用 Y」；不写流程、格式、模型名。
+- 仅人调用（`disable-model-invocation: true`）：一行给人看的摘要。
+- agent：写职业身份与交付，不写谁起它。
 
-### 2. 必填没拿到不要猜不要默认
+### 2. 必填没拿到不要猜
 
-按 plugin 的 `references/conventions.md` 规定的"AskUserQuestion vs 自然语言模板"标准追问。规则要点：
-- AQ 适用于：单一离散选择 / 2-4 个选项 / 短 label / 不需要复合信息
-- 自然语言模板适用于：粘贴 / 复合信息 / 自由描述 / 文件路径 / 选项 > 4
+按 plugin 的 `references/conventions.md` 区分提问方式：单一离散选择（2–4 短选项）用 AskUserQuestion；粘贴/复合/自由描述/路径/选项 > 4 用自然语言模板并保留「自定义」通道。一次最多 3 问。
 
-一次最多 3 个问题；自然语言模板始终保留"自定义"逃逸通道。
+### 3. 数据输入与输出语言
 
-### 3. 数据输入三种形态
+支持文件路径、粘贴文本、项目内已有文件三种输入形态；输出语言按各 plugin 的 `conventions.md` 定义一次，顶层不一刀切。
 
-文件路径 / 粘贴文本 / 项目内已有文件——三种都要支持。具体怎么处理（结构化数据要不要先看列名、图表要不要 clarify 节点结构、对话型要不要先 confirm 意图）按各 plugin 的 `conventions.md` 自己定，顶层不一刀切。
+### 4. allowed-tools 收窄到具体命令模式
 
-### 4. 输出语言
-
-按用户场景定。具体规则在各 plugin 的 `conventions.md` 写一次：
-- excalidrawer：跟随用户输入语言，不强制切换（图表里 label 短，混语言风险低）
+用具体模式（如 `Bash(npx excalidrawer:*)`、`Write(*.json)`）代替宽泛 `Bash`，既减少无谓确认又充当文档。
 
 ### 5. Eval 策略
 
-**改 skill 的每处改动都要写明怎么验**：spec 的杠杆诊断里每处末尾一行「验证：」，五选一，各自写什么见 `idea-loop/skills/engineering/to-spec/references/agent-docs.md`：检查（先在历史错误上见红）、回放、目标用例、不改行为、判不了（写卡在哪）。回放和目标用例是 skill 改动的验收手段：用例和 runner 在 `idea-loop/evals/retro/`。
-一个用例记下一个决策点（当时的提交、让 skill 产出东西的那句 prompt、停在哪、一道是/否题）：题从历史上人当时的原话写出（回放，`quote`），或从 spec 里一条 User Story / 期望行为写出（目标用例，`goal_from`，给新能力用）。
-改规则时，用改前、改后的插件在那个输入上各跑一遍，由判定会话回答是/否题并引出处：改前「否」、改后「是」才算这条规则真的让 skill 变了；改前就「是」的，不算过，由人判断换用例，还是这段规则本来不用加。人可以推翻判定，推翻记在用例旁的 `annotations.md`。
-它不打分，不是质量基线，只判一条规则对应的那一个点。能机械判定的规则不走这里，做成检查并先在历史错误上看到它失败。
-主观输出（研究方案、文本、图表风格）的定量 baseline 对比不做；目标项目的 AI 流水线评测归 `ai-eval` plugin，不在这一节。
+**改 skill 的每处改动都要写明怎么验**：spec 杠杆诊断每处末尾一行「验证：」（检查 / 回放 / 目标用例 / 不改行为 / 判不了，定义见 [agent-docs.md](idea-loop/skills/engineering/to-spec/references/agent-docs.md)）。回放和目标用例是 skill 改动的验收手段（runner 在 `idea-loop/evals/retro/`）：在改前、改后各跑一遍，改前「否」改后「是」才算生效；能机械判定的规则直接写检查，不走这里。不做主观输出的定量 baseline 对比；目标项目的 AI 流水线评测归 `ai-eval`。
 
 **路由用例**：一句人的原话，加必须加载、不该加载的 skill（可加必须读到的 reference），只跑改后插件的前几轮，由代码判，没有判官。回放问产出好不好，路由用例只问对的 skill 有没有被加载。用例在 `idea-loop/evals/route/cases/<用例>/case.json`；新加模型可调的 skill，同一个改动带一个路由用例。**路由回归**：`node idea-loop/evals/route/route.mjs --changed origin/<基准分支>`，退出 1 就挡；改了 description 或增删 skill 跑整套，只改正文或 `references/` 的只跑期望含它的用例，没碰 skill 的零花费退出 0。格式、判定、上限、退出码：`route.mjs` 的文件头。
 
-**有意例外：`idea-loop` 的「标注样本」**（一个 skill 一组，放 `idea-loop/evals/<skill>/cases/`；第一组是 evidence，在 `idea-loop/evals/evidence/cases/`）。
-理由：交付物（给人看的 spec、PR 描述、汇报、要人定的题）写得好不好，没法先写成断言，只能拿人当时追问的真实现场，改前、改后各跑一遍，让人在旁边标注。
-所以它**不打分**；它也不是单条规则的验收（那是上面的回放和目标用例），而是一组跟着某个 skill 的常驻样本，这个 skill 改了就重跑，看人当时追问的那几处现在是不是写好了。
-- **样本**：一个现场一个文件夹，格式就是 retro 回放用例（`case.json`：当时的提交、让 skill 产出那段的 prompt、停在哪、从人当时原话写的是/否题、原话、规模与依据），加两个文件：`sample.md`（给人看：当时产出的原文、人指出的问题、好的长什么样、换过现场的写明换了哪个、为什么）和 `annotations.md`。取不到当时输入的，换一个同类现场，写进 `sample.md`。
-- **runner**：复用 `idea-loop/evals/retro/retro-replay.mjs`，用 `--cases-root idea-loop/evals/<skill>` 指到这一组，不另写；改前用基准分支的插件，改后用本分支的插件，判定会话回答是/否题并引出处。
-- **人怎么推翻**：判定不对，或样本本身要改，记在样本旁的 `annotations.md`（推翻的写法跟回放一样），再 `--settle` 重判；人可以在那里写对这次产出的看法。
-- **什么时候跑**：改了这个 skill（正文、参考、调用它的地方讲它的那部分）就当场跑一遍；小用例当场跑，大用例在 PR 开出来之后照 `--run-large` 跑。
-- **第一组 evidence**：五个现场——`option-current-state-shown`、`spec-option-goal-figure`、`example-from-real-material`、`review-term-defined`、`review-current-state-verified`。#451（to-spec）、#452（pr）各在下面加自己的一组，不另写例外。
-- **第二组 to-spec**（#451，`idea-loop/evals/to-spec/cases/`）：四个现场，分两类。样式组看新起草的 spec 合不合 #451 的新定义（七节、没有给人看的配图和判词、该有「杠杆诊断」的有），题从 spec 的 User Stories 写出（`goal_from`）：`skill-change-has-diagnosis`、`ui-spec-shape`、`bugfix-spec-shape`。好用组看新 spec 还会不会让下游返工，现场取自 review 发现 spec 前后不一致或有漏的 PR #382，题从人当时的原话写出：`one-stop-point`。改了 to-spec 就对着这四个跑，命令是 `retro-replay.mjs --cases-root idea-loop/evals/to-spec`。
-- **pr 组**（#452，`idea-loop/evals/pr/cases/`）：五个现场，各取自一个已合并 PR，输入是那个 PR 合并前一刻的基准分支加合并时的材料（旧描述、文件清单、review 归档评论）：`tofelair-1072-frequency`（改提示词）、`tofelair-1137-ui`（UI）、`tofelair-1136-reproduce`（本机服务）、`harold-skills-387-decision-risk`（命令行）、`harold-skills-432-length`（skill 改写）。前三个的提交在目标项目的仓库里，回放时 `--repo` 指到那个仓库；五个都是大用例。
-
-### 6. allowed-tools 收窄到具体命令模式
-
-避免每次新文件名都重新触发 permission prompt。例如：
-- excalidrawer：`Bash(npx excalidrawer:*), Bash(ls:*), Read, Write(*.json), AskUserQuestion`——CLI 调用零 prompt，custom 脚本（`node *.mjs`）保留摩擦
-- 收窄到具体模式（`Bash(<cmd>:*)`）比纯 `Bash` 更清晰，也起文档作用——告诉读者这个 skill 该跑什么
+**有意例外：`idea-loop` 的「标注样本」**（放 `idea-loop/evals/<skill>/cases/`，**不打分**）：面向人的交付物（spec、PR 描述、汇报、决策题）难用静态断言衡量，改对应 skill 时复用 `retro-replay.mjs --cases-root idea-loop/evals/<skill>` 在真实历史现场对比改前改后，人工推翻记在 `annotations.md` 再 `--settle`。现有三组：`evidence`、`to-spec`（#451）、`pr`（#452，跨仓样本需 `--repo` 指到目标仓库），各组具体样本清单以目录及对应测试为准。
 
 ## 构建新 skill 的工作流
 
-1. 写设计稿（用途、触发场景、必收集信息、工作流程、输出格式、领域要点）
-2. 用 `skill-creator` skill 来构建 SKILL.md，跳过正式 eval / baseline 对比
-3. 一次只构建一个 skill；先让用户审 SKILL.md 草稿，确认后再写下一个 —— **不要一次性吐多个**
-4. 有依赖关系的 skill 按上游 → 下游顺序构建
-5. 全部 skill 完成后再生成 plugin 的 `README.md`
-6. plugin 级共享参考统一放 `<plugin>/references/`；如有原始对话 / 真实案例可蒸馏到 `skills/<name>/references/cases.md`，没案例可跳过该步（excalidrawer 模式）
+1. 先写设计稿（用途、触发、必收信息、流程、输出、领域要点）。
+2. 一次只写一个 `SKILL.md` 草稿，经人确认后再写下一个；有依赖按上游 → 下游推进。
+3. 全部 skill 定稿后再写 plugin `README.md`。

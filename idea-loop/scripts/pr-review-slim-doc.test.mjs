@@ -75,7 +75,7 @@ test('the auto-started next round runs the whole 前提 first (merge in the late
 });
 
 test('what the user rules own are pointers, not restated lists', () => {
-  assert.match(body, /~\/\.claude\/CLAUDE\.md/);
+  assert.match(body, /~\/home\/AGENTS\.md/);
   assert.match(body, /依据：只认四种/);
   assert.doesNotMatch(body, /仍然停/);
 });
@@ -87,9 +87,9 @@ test('the round itself lives in references/run-a-round.md behind one pointer; th
   assert.doesNotMatch(body, /pr-reviewer/);
   assert.ok(!existsSync(join(pluginRoot, 'agents', 'pr-reviewer.md')), 'agents/pr-reviewer.md is back');
   const ref = readFileSync(join(dir, 'references', 'run-a-round.md'), 'utf8');
-  assert.match(ref, /dyna agent codex prompt spec/);
-  assert.match(ref, /dyna agent codex prompt standards/);
-  assert.match(ref, /dyna agent codex run/);
+  assert.match(ref, /dyna agent review prompt spec/);
+  assert.match(ref, /dyna agent review prompt standards/);
+  assert.match(ref, /dyna agent review run/);
   assert.match(ref, /dyna pr candidates submit/);
   assert.match(ref, /dyna pr diagnostics filter/);
   assert.doesNotMatch(ref, /companion|--write/);

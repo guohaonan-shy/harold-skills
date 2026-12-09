@@ -136,11 +136,12 @@ test('seo-scan: four stop cases, a stop-and-wait return shape, and SEO.md change
   assert.match(SCAN, /- SEO\.md：这次改了/);
 });
 
-test('seo-scan: allowed-tools has what the gate uses', () => {
+test('seo-scan: allowed-tools has what the gate uses without Claude-only tool names', () => {
   const tools = frontmatterField(SCAN, 'allowed-tools');
-  for (const t of ['PushNotification', 'Edit', 'Bash(dyna seo:*)', 'mcp__openseo__find_serp_competitors']) {
+  for (const t of ['Edit', 'Bash(dyna seo:*)', 'mcp__openseo__find_serp_competitors']) {
     assert.ok(tools.includes(t), `allowed-tools lacks ${t}`);
   }
+  assert.ok(!tools.includes('Agent') && !tools.includes('PushNotification'), 'allowed-tools omits Claude-only Agent / PushNotification');
   assert.ok(!tools.includes('mcp__plugin_idea-loop_openseo'), 'allowed-tools names no plugin-named OpenSEO tool');
 });
 

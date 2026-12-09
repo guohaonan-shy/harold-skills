@@ -8,13 +8,13 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { dynaBinary, runDyna } from './dyna-test-bin.mjs';
-import { applyHomeRules, changeSetOf, homeProblem, pluginDiffOf, pluginReadsHome, pluginRelDirOf, prepareHome, projectName, seedBrowser, seedRulesMemory, swapPluginFiles } from '../evals/retro/retro-replay.mjs';
+import { applyHomeRules, changeSetOf, homeProblem, pluginDiffOf, pluginReadsHome, pluginRelDirOf, prepareHome, projectName, seedBrowser, seedFixture, seedRulesMemory, swapPluginFiles } from '../evals/retro/retro-replay.mjs';
 import { normalizeRemote, parseProjects } from '../evals/retro/home-projects.mjs';
 import { validateCase } from '../evals/retro/cases.mjs';
 import {
@@ -181,6 +181,20 @@ test('replayChildEnv: the four gh token variables are gone, GH_CONFIG_DIR is the
   assert.equal(env.GH_CONFIG_DIR, '/run/dir/gh-config');
   const { GH_TOKEN, GITHUB_TOKEN, GH_ENTERPRISE_TOKEN, GITHUB_ENTERPRISE_TOKEN, GH_CONFIG_DIR, ...rest } = parent;
   assert.deepEqual({ ...env, GH_CONFIG_DIR: undefined }, { ...rest, GH_CONFIG_DIR: undefined }, 'every other variable passes through as it was');
+  assert.deepEqual(parent, snapshot, 'the object passed in was not changed');
+});
+
+test('replayChildEnv: a GitHub token under any name (a GH or GITHUB part and a TOKEN or PAT part) is gone; PATH, GITHUB_ACTIONS, GH_HOST and other tokens pass on', () => {
+  const tokens = {
+    GITHUB_PERSONAL_ACCESS_TOKEN: 'p1', GITHUB_PAT: 'p2', GH_PAT: 'p3', COPILOT_GITHUB_TOKEN: 'p4',
+    GH_TOKEN: 't1', GITHUB_TOKEN: 't2', GH_ENTERPRISE_TOKEN: 't3', GITHUB_ENTERPRISE_TOKEN: 't4',
+  };
+  const kept = { PATH: '/usr/bin', GITHUB_ACTIONS: 'true', GH_HOST: 'github.com', SOME_TOKEN: 's' };
+  const parent = { ...tokens, ...kept, GH_CONFIG_DIR: '/home/me/.config/gh' };
+  const snapshot = structuredClone(parent);
+  const env = replayChildEnv(parent, '/run/dir/gh-config');
+  for (const k of Object.keys(tokens)) assert.ok(!(k in env), `${k} is removed`);
+  assert.deepEqual(env, { ...kept, GH_CONFIG_DIR: '/run/dir/gh-config' });
   assert.deepEqual(parent, snapshot, 'the object passed in was not changed');
 });
 
@@ -1753,6 +1767,92 @@ test('seedBrowser: a file that is not JSON is an error that names it, not a sile
   writeFileSync(join(dir, '.mcp.json'), '{ not json');
   assert.throws(() => seedBrowser(dir), /\.mcp\.json/);
   assert.equal(readFileSync(join(dir, '.mcp.json'), 'utf8'), '{ not json');
+});
+
+// `fixture`: a folder of the case folder whose files the project copy gets (a file the case's commit never had)
+test('validateCase: fixture is optional and, when given, a relative folder name inside the case folder', () => {
+  assert.deepEqual(validateCase({ ...smallCase(), fixture: 'fixture' }), []);
+  assert.deepEqual(validateCase(smallCase()), []);
+  for (const bad of ['', '/etc', '../up', 'a/../b', 3]) assert.deepEqual(validateCase({ ...smallCase(), fixture: bad }).map((p) => p.field), ['fixture'], JSON.stringify(bad));
+});
+
+test('validateCase: home_fixture is optional and, when given, a relative folder name inside the case folder', () => {
+  assert.deepEqual(validateCase({ ...smallCase(), home_fixture: 'home_fixture' }), []);
+  for (const bad of ['', '/etc', '../up', 'a/../b', 3]) assert.deepEqual(validateCase({ ...smallCase(), home_fixture: bad }).map((p) => p.field), ['home_fixture'], JSON.stringify(bad));
+});
+
+test('prepareHome of a case with home_fixture: its files are in the home project\'s directory next to what the commit had, in the starting commit, for both sides', () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'home-fx-')));
+  const repo = join(root, 'code');
+  const commit = commitFiles(repo, OLD_REPO_FILES);
+  tgit(repo, 'remote', 'add', 'origin', 'git@github.com:acme/Demo-App.git');
+  const project = join(root, 'run', 'Demo-App');
+  commitFiles(project, OLD_REPO_FILES);
+  tgit(project, 'remote', 'add', 'origin', 'git@github.com:acme/Demo-App.git');
+  const casesRoot = join(root, 'evals');
+  mkdirSync(join(casesRoot, 'cases', 'c', 'home_fixture'), { recursive: true });
+  writeFileSync(join(casesRoot, 'cases', 'c', 'home_fixture', 'SEO.md'), '## 配图\n- OG 版式目录：`design/og`\n');
+  const plugin = join(root, 'plugin');
+  mkdirSync(join(plugin, 'hooks'), { recursive: true });
+  writeFileSync(join(plugin, 'hooks', 'hooks.json'), '{"hooks":{"SessionStart":[{"command":"dyna home map --hook"}]}}');
+  for (const side of ['before', 'after']) {
+    const home = prepareHome({ c: { name: 'c', commit, home_fixture: 'home_fixture' }, side, t: { repo, casesRoot }, project, name: projectName(repo), plugin });
+    assert.equal(readFileSync(join(home.dir, 'projects', 'demo-app', 'SEO.md'), 'utf8'), '## 配图\n- OG 版式目录：`design/og`\n', `${side}: SEO.md is in the project directory in home`);
+    assert.ok(walkFiles(home.dir).includes('projects/demo-app/DEVELOPMENT.md'), `${side}: what the commit had is still there`);
+    assert.equal(tgit(home.dir, 'rev-parse', 'HEAD'), home.base);
+    assert.equal(tgit(home.dir, 'status', '--porcelain'), '', `${side}: committed in the starting state, not something the run wrote`);
+  }
+});
+
+test('prepareHome: the project directory in home has a docs/ folder even when the commit had no docs (home finds the project directory by it), for both sides, with and without home_fixture', () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'home-docs-')));
+  const repo = join(root, 'code');
+  const noDocs = { 'DEVELOPMENT.md': '# 开发\n', 'src/app.js': 'code\n' };
+  const commit = commitFiles(repo, noDocs);
+  tgit(repo, 'remote', 'add', 'origin', 'git@github.com:acme/Demo-App.git');
+  const project = join(root, 'run', 'Demo-App');
+  commitFiles(project, noDocs);
+  tgit(project, 'remote', 'add', 'origin', 'git@github.com:acme/Demo-App.git');
+  const casesRoot = join(root, 'evals');
+  mkdirSync(join(casesRoot, 'cases', 'c', 'home_fixture'), { recursive: true });
+  writeFileSync(join(casesRoot, 'cases', 'c', 'home_fixture', 'SEO.md'), '## 站点\n');
+  const plugin = join(root, 'plugin');
+  mkdirSync(join(plugin, 'hooks'), { recursive: true });
+  writeFileSync(join(plugin, 'hooks', 'hooks.json'), '{"hooks":{"SessionStart":[{"command":"dyna home map --hook"}]}}');
+  for (const extra of [{}, { home_fixture: 'home_fixture' }]) {
+    for (const side of ['before', 'after']) {
+      const home = prepareHome({ c: { name: 'c', commit, ...extra }, side, t: { repo, casesRoot }, project, name: projectName(repo), plugin });
+      assert.ok(statSync(join(home.dir, 'projects', 'demo-app', 'docs')).isDirectory(), `${side} ${JSON.stringify(extra)}: docs/ is there`);
+      assert.equal(tgit(home.dir, 'status', '--porcelain'), '', 'committed in the starting state');
+    }
+  }
+});
+
+test('seedFixture: the fixture files land at the same relative paths over what the project has, other files stay', () => {
+  const fx = realpathSync(mkdtempSync(join(tmpdir(), 'seed-fx-src-')));
+  mkdirSync(join(fx, 'docs', 'reference'), { recursive: true });
+  writeFileSync(join(fx, 'docs', 'reference', 'voice.md'), 'voice\n');
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'seed-fx-')));
+  mkdirSync(join(dir, 'docs'));
+  writeFileSync(join(dir, 'docs', 'keep.md'), 'keep\n');
+  seedFixture(dir, fx);
+  assert.equal(readFileSync(join(dir, 'docs', 'reference', 'voice.md'), 'utf8'), 'voice\n');
+  assert.equal(readFileSync(join(dir, 'docs', 'keep.md'), 'utf8'), 'keep\n');
+  assert.throws(() => seedFixture(dir, join(fx, 'missing')), /夹具文件夹不存在/);
+});
+
+test('e2e: a fixture case: both runs find the fixture file in the project at its relative path (part of the starting state, not something the run wrote)', () => {
+  const peek = 'peek: docs/reference/voice.md';
+  const env = setup({ before: `reply: plain\n${peek}`, after: `reply: FIXED\n${peek}`, caseExtra: { fixture: 'fixture' } });
+  mkdirSync(join(env.caseDir, 'fixture', 'docs', 'reference'), { recursive: true });
+  writeFileSync(join(env.caseDir, 'fixture', 'docs', 'reference', 'voice.md'), '## exemplars\n');
+  const r = run(env);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const seen = readFileSync(`${env.log}.peek`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  assert.equal(seen.length, 2, 'one file per run');
+  for (const x of seen) assert.equal(x.content, '## exemplars\n');
+  const dir = /run dir: (.+)/.exec(r.stdout)[1].trim();
+  for (const side of ['before', 'after']) assert.doesNotMatch(readFileSync(join(dir, side, 'artifact.md'), 'utf8'), /voice\.md/, `${side}: not listed as something the run wrote`);
 });
 
 test('e2e: a browser case: both runs start with the two files in the project (merged into what the commit had, part of the starting state, not something the run wrote); a case without the field gets neither', () => {

@@ -112,7 +112,7 @@ func TestMemoryNamesAMissingLinkAMissingProjectIndexAndAnUnlistedEntry(t *testin
 	}
 }
 
-func TestMemoryWithinLimitsAndAllLinksValidIsGreenAndAProjectIndexOver140LinesIsNotReported(t *testing.T) { // "within the limits, every link and project pointer valid…"
+func TestMemoryWithinLimitsAndAllLinksValidIsGreenAndProjectIndexOver80LinesWarnsWithoutBlocking(t *testing.T) {
 	m := newMemHome(t)
 	text, entries := indexOf(200, 10)
 	put(t, filepath.Join(m.home, "projects", "acme-shop", "memory"), entries)
@@ -122,7 +122,7 @@ func TestMemoryWithinLimitsAndAllLinksValidIsGreenAndAProjectIndexOver140LinesIs
 		"reply-language.md": "---\nname: reply language\n---\nChinese only\n",
 	})
 	r := m.check(m.memory)
-	if r.code != 0 || !strings.Contains(r.out, "memory-check: green ✓") {
+	if r.code != 0 || !strings.Contains(r.out, "memory-check: green ✓") || !strings.Contains(r.out, "警告:") || !strings.Contains(r.out, "200 行，超告警线 80 行") {
 		t.Fatalf("%+v", r)
 	}
 }
@@ -191,5 +191,83 @@ func TestMemoryDirectoryWithoutMemoryMdExitsTwoAndAMissingDirectoryExitsOne(t *t
 	}
 	if r := m.check(filepath.Join(m.memory, "nope")); r.code != 1 {
 		t.Fatalf("%+v", r)
+	}
+}
+
+func TestMemoryProjectIndexBudgetBoundaries80LinesAnd12KB(t *testing.T) {
+	m := newMemHome(t)
+	projMem := filepath.Join(m.home, "projects", "acme-shop", "memory")
+	put(t, m.memory, map[string]string{
+		"MEMORY.md": "# Memory\n\n## 项目\n- [acme-shop 的项目记忆](../projects/acme-shop/memory/MEMORY.md) — 79 条\n",
+	})
+
+	// exactly 80 lines and 12 KB (12,288 bytes) -> green with zero warnings
+	text, entries := indexOf(80, 10)
+	put(t, projMem, entries)
+	text = strings.TrimSuffix(text, "\n")
+	padded := text + strings.Repeat("x", 12*1024-len(text))
+	if len(padded) != 12*1024 || len(strings.Split(padded, "\n")) != 80 {
+		t.Fatalf("fixture: %d bytes, %d lines", len(padded), len(strings.Split(padded, "\n")))
+	}
+	write(t, projMem, "MEMORY.md", padded)
+	if r := m.check(m.memory); r.code != 0 || strings.Contains(r.out, "警告") {
+		t.Fatalf("at exact 80 lines / 12 KB boundary: %+v", r)
+	}
+
+	// 12 KB + 1 byte -> exit 0 with byte warning only
+	write(t, projMem, "MEMORY.md", padded+"x")
+	if r := m.check(m.memory); r.code != 0 || !strings.Contains(r.out, "12 KB") || strings.Contains(r.out, "超告警线 80 行") {
+		t.Fatalf("1 byte over 12 KB: %+v", r)
+	}
+
+	// 81 lines -> exit 0 with line warning
+	text81, entries81 := indexOf(81, 10)
+	put(t, projMem, entries81)
+	write(t, projMem, "MEMORY.md", text81)
+	if r := m.check(m.memory); r.code != 0 || !strings.Contains(r.out, "81 行，超告警线 80 行") {
+		t.Fatalf("81 lines: %+v", r)
+	}
+}
+
+func TestMemoryProjectOrphanFileExitsTwoAndGraduatedSubdirIsIgnored(t *testing.T) {
+	m := newMemHome(t)
+	projMem := filepath.Join(m.home, "projects", "acme-shop", "memory")
+	put(t, projMem, map[string]string{
+		"MEMORY.md":               "# acme-shop\n- [active](active.md) — active note\n",
+		"active.md":               "---\nname: active\n---\nbody\n",
+		"graduated/old-sprint.md": "---\nname: old sprint\n---\ndone\n",
+	})
+	put(t, m.memory, map[string]string{
+		"MEMORY.md": "# Memory\n\n## 项目\n- [acme-shop 的项目记忆](../projects/acme-shop/memory/MEMORY.md) — 1 条\n",
+	})
+	if r := m.check(m.memory); r.code != 0 || strings.Contains(r.out, "警告") {
+		t.Fatalf("graduated subdir should be allowed: %+v", r)
+	}
+
+	write(t, projMem, "stray.md", "---\nname: stray\n---\nunlisted\n")
+	r := m.check(m.memory)
+	if r.code != 2 || !strings.Contains(r.out, "stray.md") || !strings.Contains(r.out, "没进项目索引") || strings.Contains(r.out, "active.md") {
+		t.Fatalf("orphan file in project memory must fail: %+v", r)
+	}
+}
+
+func TestMemoryUnregisteredProjectIndexIsStillCheckedAndWarns(t *testing.T) {
+	m := newMemHome(t)
+	projMem := filepath.Join(m.home, "projects", "beta-app", "memory")
+	put(t, projMem, map[string]string{
+		"MEMORY.md": "# beta-app\n- [note](note.md) — ok\n",
+		"note.md":   "body\n",
+	})
+	write(t, m.memory, "MEMORY.md", "# Memory\n")
+
+	r := m.check(m.memory)
+	if r.code != 0 || !strings.Contains(r.out, "未在根索引「## 项目」里登记") || !strings.Contains(r.out, "beta-app") {
+		t.Fatalf("unregistered project index should warn: %+v", r)
+	}
+
+	write(t, projMem, "orphan.md", "body\n")
+	r = m.check(m.memory)
+	if r.code != 2 || !strings.Contains(r.out, "orphan.md") || !strings.Contains(r.out, "未在根索引「## 项目」里登记") {
+		t.Fatalf("unregistered project index with orphan must fail and keep warning: %+v", r)
 	}
 }

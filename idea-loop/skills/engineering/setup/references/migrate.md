@@ -36,7 +36,7 @@
 
 1. `dyna home config plan --only memories` 给人看（每个有记忆的目录、项目前缀、文件数、索引行数），人说了再 `dyna home config apply --only memories`：记忆文件复制进 `<home>/memory/`，文件名带项目前缀，各份索引合成一份 `MEMORY.md`，提交到 home。旧目录不动，同名文件已在就停下报出来、不覆盖。
 2. `dyna home config apply --only memory`：只切 `autoMemoryDirectory` 这一项，改前的 `settings.json` 备份进 `<home>/.backup/<时间>/`。`memory` 项已是（早先跑过四项配置）就跳过这小步。
-3. 用 Skill 工具调 `idea-loop:dreaming`，说只跑记忆那一段，压到 `dyna home memory check` 退出码 0（140 行内）。
+3. 调 `idea-loop:dreaming`，说只跑记忆那一段，压到 `dyna home memory check` 退出码 0（140 行内）。
 
 压不下去：把 `autoMemoryDirectory` 改回备份里 `settings.json` 的原值，告诉人原件还在旧目录、压缩没成。
 

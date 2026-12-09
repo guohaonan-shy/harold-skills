@@ -37,7 +37,7 @@ test('no skill is a must-call at start-up; skills are picked from the ticket; st
   assert.doesNotMatch(opening, /开工先用 Skill 工具调/, '开头不该有必调的 skill：全部看工单挑');
   const stopLine = opening.split('\n').find((l) => l.includes('停不停下'));
   assert.ok(stopLine, '开头缺「停不停下、依据够不够」那一句');
-  assert.match(stopLine, /~\/\.claude\/CLAUDE\.md/, '停不停下要指向会话已加载的用户规则');
+  assert.match(stopLine, /~\/home\/AGENTS\.md/, '停不停下要指向会话已加载的用户规则');
   assert.match(opening, /看工单|按工单|工单的内容/, '开头缺「怎么挑」：skill 看工单内容自己挑');
 });
 
@@ -51,15 +51,15 @@ test('the pick sentence gives examples, including a skill-doc ticket following t
   assert.match(pick, /不是清单|只是例子|例子/, '要说明这些是例子，不是清单');
 });
 
-test('every skill example in the pick sentence is written as "用 Skill 工具调 `<插件>:<名字>`"', () => {
+test('every skill example in the pick sentence is written as "调 `<插件>:<名字>`"', () => {
   const pick = opening.split('\n').find((l) => /看工单|按工单|工单的内容/.test(l));
   assert.ok(pick, '找不到「怎么挑」那一段');
   const names = [...pick.matchAll(/`(idea-loop:[a-z-]+)`/g)].map((m) => m[1]);
   assert.ok(names.length >= 3, '例子里的 skill 名找不到');
   for (const name of names) {
     assert.ok(
-      pick.includes(`用 Skill 工具调 \`${name}\``),
-      `例子里的 ${name} 要写成「用 Skill 工具调 \`${name}\`」（writing-for-agents 的 SKILL-MECHANICS.md：要 agent 当场用上另一个 skill 的写法）`,
+      pick.includes(`调 \`${name}\``),
+      `例子里的 ${name} 要写成「调 \`${name}\`」（writing-for-agents 的 SKILL-MECHANICS.md：要 agent 当场用上另一个 skill 的写法）`,
     );
   }
 });

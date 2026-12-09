@@ -1,6 +1,6 @@
 # `DESIGN.md` 对账：dreaming 特有的部分
 
-候选蒸馏是把候选往 `DESIGN.md` 里收；对账方向相反：拿 `DESIGN.md` 现有的内容去量代码，再按写入标准体检。判据、对账表、写入流程都在 design-modeling：用 Skill 工具调 `idea-loop:design-modeling`，看它的「五条写法规则」「各章写什么」「准入分层表」「明确不进 DESIGN.md 的内容」「对账」「一次写入怎么走」「新建」。对账表的每一行怎么判，只按「对账」。这份只写 dreaming 特有的：只出提议、怎么落进提议表。
+候选蒸馏是把候选往 `DESIGN.md` 里收；对账方向相反：拿 `DESIGN.md` 现有的内容去量代码，再按写入标准体检。判据、对账表、写入流程都在 design-modeling：按 `idea-loop:design-modeling` 执行，看它的「五条写法规则」「各章写什么」「准入分层表」「明确不进 DESIGN.md 的内容」「对账」「一次写入怎么走」「新建」。对账表的每一行怎么判，只按「对账」。这份只写 dreaming 特有的：只出提议、怎么落进提议表。
 
 ## 先找文件
 

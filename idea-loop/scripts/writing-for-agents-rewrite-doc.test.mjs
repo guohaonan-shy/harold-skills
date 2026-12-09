@@ -109,7 +109,7 @@ test('规矩的归属: seventeen rules, each owned by one place (seven from the 
 test('SKILL-MECHANICS: an injected skill points at its own references by the full plugin-root path, because the injected body has no base directory', () => {
   const m = readFileSync(join(dir, 'SKILL-MECHANICS.md'), 'utf8');
   const part = m.slice(m.indexOf('## 引用另一个 skill'), m.indexOf('## 按调用方式拆'));
-  assert.match(part, /开场注入的 skill[^\n]*插件根下的完整路径[^\n]*没有 base directory/);
+  assert.match(part, /开场注入的 skill[^\n]*dyna plugin root[^\n]*<插件根目录>\/skills\/[^\n]*没有 base directory/);
 });
 
 test('SKILL-MECHANICS: 「别的 skill 不读它的 references」记了 pr-review 审查标准的例外，带理由（#280 工单 02，review 第 1 轮 C2）', () => {

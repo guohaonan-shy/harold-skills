@@ -81,6 +81,7 @@ func InRepo(gh GH, repo string) GH {
 type Issue struct {
 	Number    int
 	ID        int64
+	NodeID    string // GraphQL id, what a Project item is added by
 	Title     string
 	Body      string
 	Open      bool
@@ -101,6 +102,7 @@ type Issue struct {
 type restIssue struct {
 	Number      int               `json:"number"`
 	ID          int64             `json:"id"`
+	NodeID      string            `json:"node_id"`
 	Title       string            `json:"title"`
 	Body        *string           `json:"body"`
 	State       string            `json:"state"`
@@ -153,7 +155,7 @@ func rowOf(i restIssue) Issue {
 		reason = *i.StateReason
 	}
 	it := Issue{
-		Number: i.Number, ID: i.ID, Title: i.Title, Open: open, Reason: reason, Labels: labels,
+		Number: i.Number, ID: i.ID, NodeID: i.NodeID, Title: i.Title, Open: open, Reason: reason, Labels: labels,
 		CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt, Assignees: []string{},
 		State:  StateOf(labels, open, reason),
 		IsPull: len(i.PullRequest) > 0 && string(i.PullRequest) != "null",

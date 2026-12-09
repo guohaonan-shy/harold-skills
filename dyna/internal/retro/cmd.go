@@ -16,6 +16,7 @@ import (
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/pluginroot"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 )
 
@@ -152,8 +153,15 @@ func Command(d Deps) *cobra.Command {
 	})
 	digest.Flags().String("ai-max", "", fmt.Sprintf("每条保留 AI 结论的最后多少字（默认 %d）", AIMaxDefault))
 
-	locate := leaf("locate", "找出这场会话自己的记录文件：先按会话 id，再按开场第一句人话里的标记；只认唯一的一份，零份或多份退出 2", func(cmd *cobra.Command, args []string) error {
-		q := LocateQuery{Home: d.homeDir(), Marker: "", SessionID: d.env("CLAUDE_CODE_SESSION_ID")}
+	locate := leaf("locate", "找出这场会话自己的记录文件（支持 Claude Code / Antigravity / Codex）：先按会话 id，再按开场第一句人话里的标记；只认唯一的一份，零份或多份退出 2", func(cmd *cobra.Command, args []string) error {
+		sessionID := d.env("CLAUDE_CODE_SESSION_ID")
+		if sessionID == "" {
+			sessionID = d.env("ANTIGRAVITY_CONVERSATION_ID")
+		}
+		if sessionID == "" {
+			sessionID = d.env("CODEX_THREAD_ID")
+		}
+		q := LocateQuery{Home: d.homeDir(), Marker: "", SessionID: sessionID, AgyAppDir: d.env("ANTIGRAVITY_APP_DATA_DIR")}
 		if cmd.Flags().Changed("session") {
 			q.SessionID, _ = cmd.Flags().GetString("session")
 		}
@@ -166,9 +174,9 @@ func Command(d Deps) *cobra.Command {
 		}
 		return &nexterr.Exit{Code: 2, Msg: found.Why()}
 	})
-	locate.Flags().String("session", "", "会话 id（记录文件名去掉 .jsonl）；不给就用环境变量 CLAUDE_CODE_SESSION_ID")
+	locate.Flags().String("session", "", "会话 id；不给就依次读环境变量 CLAUDE_CODE_SESSION_ID、ANTIGRAVITY_CONVERSATION_ID、CODEX_THREAD_ID")
 	locate.Flags().String("marker", "", "开场第一句人话里的一段话；没有 id 或按 id 找不到时用")
-	locate.Flags().String("dir", "", "只在这一个目录里找（不给就找 ~/.claude/projects 下所有项目目录）")
+	locate.Flags().String("dir", "", "只在这一个目录里找（不给就找 ~/.claude/projects、~/.gemini/antigravity-cli/brain、~/.codex/sessions）")
 
 	root.AddCommand(digest, locate)
 	return root
@@ -184,7 +192,7 @@ func (d Deps) installCommand() *cobra.Command {
 		} else if abs, err := filepath.Abs(dest); err == nil {
 			dest = abs
 		}
-		root := d.env(EnvPluginRoot)
+		root := pluginroot.Resolve(d.env)
 		if root == "" {
 			return fmt.Errorf("retro install 要从插件目录取 runner，环境变量 %s 没设：经插件自带的 dyna 调用，或把它设成插件目录", EnvPluginRoot)
 		}
