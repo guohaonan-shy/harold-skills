@@ -122,7 +122,6 @@ func parseAblateTestArgs(argv []string) (AblateOptions, error) {
 	return parseAblateOptions(cmd, pos)
 }
 
-// TestRetroAblationUnit mirrors all 14 unit/helper tests from idea-loop/scripts/retro-ablation.test.mjs 1-to-1.
 func TestRetroAblationUnit(t *testing.T) {
 	t.Run("parseArgs parses subtraction ablation flags cleanly and keeps defaults when omitted", func(t *testing.T) {
 		o, err := parseAblateTestArgs([]string{
@@ -259,13 +258,11 @@ func TestRetroAblationUnit(t *testing.T) {
 			t.Fatalf("unexpected stripped content:\n%s", res.Content)
 		}
 
-		// works without leading ## as well
 		plain, err := RemoveMarkdownSection(md, "要消融的规则")
 		if err != nil || !plain.Removed || plain.Content != res.Content {
 			t.Fatalf("plain mismatch: %+v err=%v", plain, err)
 		}
 
-		// missing heading returns removed: false without mutating text
 		miss, err := RemoveMarkdownSection(md, "不存在的标题")
 		if err != nil || miss.Removed || miss.Content != md {
 			t.Fatalf("miss mismatch: %+v err=%v", miss, err)
@@ -504,7 +501,6 @@ func TestRetroAblationUnit(t *testing.T) {
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("got=%+v want=%+v", got, want)
 		}
-		// score-only JSON (without answer) is still accepted
 		wantScoreOnly := &AblationVerdict{
 			A: AblationVerdictItem{Score: 0, Answer: nil, Cite: "c1"},
 			B: AblationVerdictItem{Score: 10, Answer: nil, Cite: "c2"},
@@ -550,19 +546,16 @@ func TestRetroAblationUnit(t *testing.T) {
 			t.Fatalf("summarizeScores: %+v", s)
 		}
 
-		// beats threshold exactly (8.0 - 7.5 = 0.5 >= 0.5) -> keep
 		keep := DecideAblationVerdict([]float64{8, 8, 9}, []float64{7.5, 7, 8}, 0.5, &AggregatedReadAudit{ZeroRead: false})
 		if keep.Recommendation != "keep" || *keep.Comparison.MedianDelta != 0.5 || keep.DeadDocWarning {
 			t.Fatalf("keep: %+v", keep)
 		}
 
-		// below threshold (7.4 - 7.0 = 0.4 < 0.5) -> prune
 		prune := DecideAblationVerdict([]float64{7.4, 7, 8}, []float64{7, 7, 7}, 0.5, &AggregatedReadAudit{ZeroRead: true})
 		if prune.Recommendation != "prune" || *prune.Comparison.MedianDelta != 0.4 || !strings.Contains(prune.Reason, "死文档候选") {
 			t.Fatalf("prune: %+v", prune)
 		}
 
-		// threshold = 0: tie does not beat -> prune; positive delta -> keep
 		if got := DecideAblationVerdict([]float64{7, 7, 7}, []float64{7, 7, 7}, 0, nil).Recommendation; got != "prune" {
 			t.Fatalf("threshold 0 tie: %s", got)
 		}
@@ -570,13 +563,11 @@ func TestRetroAblationUnit(t *testing.T) {
 			t.Fatalf("threshold 0 positive: %s", got)
 		}
 
-		// keep despite 0 baseline reads raises deadDocWarning
 		noisyKeep := DecideAblationVerdict([]float64{9, 8, 9}, []float64{7, 7, 7}, 0.5, &AggregatedReadAudit{ZeroRead: true})
 		if noisyKeep.Recommendation != "keep" || !noisyKeep.DeadDocWarning || !strings.Contains(noisyKeep.Reason, "读取 0 次") {
 			t.Fatalf("noisyKeep: %+v", noisyKeep)
 		}
 
-		// empty scores -> inconclusive
 		if got := DecideAblationVerdict(nil, nil, 0.5, nil).Recommendation; got != "inconclusive" {
 			t.Fatalf("empty: %s", got)
 		}
@@ -639,10 +630,6 @@ func TestRetroAblationUnit(t *testing.T) {
 		}
 	})
 }
-
-// ---------------------------------------------------------------------------------------------
-// Fast offline end-to-end tests with fake claude + fake codex (zero paid API calls)
-// ---------------------------------------------------------------------------------------------
 
 const fakeAblateClaudeScript = `#!/usr/bin/env node
 const fs = require('node:fs');
@@ -876,7 +863,6 @@ func runAblationCli(t *testing.T, env ablationE2eEnv, subcmd string, args []stri
 	return ablationCliResult{code: code, stdout: stdout.String(), stderr: stderr.String(), calls: calls}
 }
 
-// TestRetroAblationE2E mirrors all 4 offline e2e tests from idea-loop/scripts/retro-ablation.test.mjs 1-to-1.
 func TestRetroAblationE2E(t *testing.T) {
 	t.Run("e2e ablation: file ablation runs 3 independent copies by default, counts baseline reads, recommends keep, and never mutates the repo", func(t *testing.T) {
 		env := setupAblationE2e(t, "small")
@@ -947,7 +933,6 @@ func TestRetroAblationE2E(t *testing.T) {
 			}
 		}
 
-		// Isolation: original plugin file untouched & all temp workdirs cleaned up
 		afterBytes, _ := os.ReadFile(filepath.Join(env.plugin, filepath.FromSlash(targetRel)))
 		if !bytes.Equal(afterBytes, beforeBytes) {
 			t.Fatal("original plugin file mutated")
@@ -1126,7 +1111,6 @@ func TestRetroAblationE2E(t *testing.T) {
 			t.Fatalf("badThreshold: code=%d stderr=%q", badThreshold.code, badThreshold.stderr)
 		}
 
-		// Replay-only flag (--list) passed to ablate -> rejected with exit 2
 		conflict := runAblationCli(t, env, "ablate", []string{
 			"skills/design/uiux-design/references/design/motion.md",
 			"--list",
@@ -1135,7 +1119,6 @@ func TestRetroAblationE2E(t *testing.T) {
 			t.Fatalf("conflict: code=%d stderr=%q", conflict.code, conflict.stderr)
 		}
 
-		// Ablate-only flag (--runs) passed to replay -> rejected with exit 2
 		orphan := runAblationCli(t, env, "replay", []string{
 			"--runs", "3",
 			"--case", "demo-case",
@@ -1152,7 +1135,6 @@ func TestRetroAblationE2E(t *testing.T) {
 			t.Fatalf("missing: code=%d stderr=%q calls=%v", missing.code, missing.stderr, missing.calls)
 		}
 
-		// unreadable judge output -> exit 4 (inconclusive)
 		badJudge := runAblationCli(t, env, "ablate", []string{
 			"skills/design/uiux-design/references/design/motion.md",
 			"--case", "demo-case",
@@ -1168,8 +1150,6 @@ func TestRetroAblationE2E(t *testing.T) {
 	})
 }
 
-// TestRealPluginSkillSectionRemovalMatchesNodeByteForByte verifies target normalization and markdown section
-// removal against real SKILL.md files under idea-loop/skills/, comparing Go and Node output byte-for-byte.
 func TestRealPluginSkillSectionRemovalMatchesNodeByteForByte(t *testing.T) {
 	repoRoot, err := filepath.Abs(filepath.Join("..", "..", ".."))
 	if err != nil {
