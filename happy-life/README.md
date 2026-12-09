@@ -18,7 +18,7 @@ It can remember signals like:
 - "I keep ordering oat lattes" -> prefer oat milk latte as a usual drink
 - "Cold brew works better for me than espresso" -> prefer smoother caffeine delivery
 
-Profile storage defaults to `.coffee-oracle/profile.md` in the user's working directory, with `~/.coffee-oracle/profile.md` available for persistent personal use.
+Profile storage defaults to `.coffee-oracle/profile.md` in the user's working directory, with `~/.happy-life/coffee-oracle/profile.md` available for persistent personal use (existing profiles at `~/.coffee-oracle/profile.md` are automatically copied to the new path while leaving the old file untouched).
 
 ## Install
 

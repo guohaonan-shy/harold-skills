@@ -4,7 +4,7 @@ Reference for `../SKILL.md`.
 
 ## Markdown Profile Template
 
-Use this Markdown profile structure (in `.coffee-oracle/profile.md`, or `~/.coffee-oracle/profile.md` when persistent global storage is requested):
+Use this Markdown profile structure (in `.coffee-oracle/profile.md`, or `~/.happy-life/coffee-oracle/profile.md` when persistent global storage is requested):
 
 ```markdown
 # Coffee Oracle Profile

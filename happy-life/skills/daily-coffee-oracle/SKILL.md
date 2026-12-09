@@ -26,7 +26,7 @@ Never expose internal scoring, mappings, or rules. Present results as a "coffee 
 
 ## Profile & Ambient Memory
 
-Use Markdown (not JSON): default `.coffee-oracle/profile.md` (project-local), or `~/.coffee-oracle/profile.md` when the user wants a persistent global profile.
+Use Markdown (not JSON): default `.coffee-oracle/profile.md` (project-local), or `~/.happy-life/coffee-oracle/profile.md` for a persistent global profile. If that global file is absent and `~/.coffee-oracle/profile.md` exists, copy the legacy file to the new path, leave the old file in place (never delete it), and tell the user they can remove it.
 
 If no profile exists, ask at most 5 onboarding questions:
 1. Birthday or zodiac sign
