@@ -81,7 +81,6 @@ func sampleBetterHealth() *trace.Session {
 	}
 }
 
-// TestRetroQueue mirrors all 21 tests from idea-loop/scripts/retro-queue.test.mjs 1-to-1.
 func TestRetroQueue(t *testing.T) {
 	doneRec := func() ReplayCaseRecord {
 		cost := 1.1

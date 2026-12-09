@@ -42,7 +42,6 @@ func goalCaseMap() map[string]any {
 	return c
 }
 
-// TestRetroCase mirrors all 19 tests from idea-loop/scripts/retro-case.test.mjs 1-to-1.
 func TestRetroCase(t *testing.T) {
 	t.Run("a complete case has no problems", func(t *testing.T) {
 		if got := ValidateCaseRaw(goodCaseMap()); len(got) != 0 {

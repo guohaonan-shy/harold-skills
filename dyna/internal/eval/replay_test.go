@@ -38,7 +38,6 @@ func smallCaseMap() map[string]any {
 	}
 }
 
-// TestRetroReplayUnit mirrors all 65 unit/helper tests from idea-loop/scripts/retro-replay.test.mjs 1-to-1.
 func TestRetroReplayUnit(t *testing.T) {
 	t.Run(`before "no" and after "yes": the rule change took effect, pass`, func(t *testing.T) {
 		if got := DecideOutcome("no", "yes", false, false); got.Outcome != "pass" {
@@ -307,7 +306,6 @@ func TestRetroReplayUnit(t *testing.T) {
 		}
 	})
 
-	// exercisedBy helpers (via internal/trace)
 	seq := 0
 	toolEv := func(name string, input map[string]any, parent any) map[string]any {
 		seq++

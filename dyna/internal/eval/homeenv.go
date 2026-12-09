@@ -59,7 +59,6 @@ func IsGithubTokenVar(name string) bool {
 	return hasGH && hasTok
 }
 
-// envPairsToMap converts KEY=VALUE slices into an ordered representation without mutating input.
 func setEnvVar(env []string, key, val string) []string {
 	out := make([]string, 0, len(env)+1)
 	replaced := false
@@ -463,7 +462,6 @@ func copyFile(src, dst string, perm os.FileMode) error {
 	return closeErr
 }
 
-// gitCmd runs git in cwd with retro author identity and returns stdout bytes.
 func gitCmd(cwd string, args ...string) ([]byte, error) {
 	full := append([]string{"-c", "user.name=retro", "-c", "user.email=retro@example.invalid", "-c", "commit.gpgsign=false"}, args...)
 	cmd := exec.Command("git", full...)

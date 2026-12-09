@@ -492,7 +492,6 @@ func makeRulesPlugin(t *testing.T, root, name string, withRules bool) string {
 	return dir
 }
 
-// TestRetroReplayE2E mirrors all 61 e2e and prepareHome/rules tests from idea-loop/scripts/retro-replay.test.mjs 1-to-1.
 func TestRetroReplayE2E(t *testing.T) {
 	t.Parallel()
 	skillFile := map[string]string{"skills/engineering/demo/SKILL.md": "# demo\n"}

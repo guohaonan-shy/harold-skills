@@ -165,7 +165,6 @@ func runLargeBaseArgs(env runLargeEnv, prNum int, extra ...string) []string {
 	return append(args, extra...)
 }
 
-// TestRetroRunLarge mirrors all 19 tests from idea-loop/scripts/retro-run-large.test.mjs 1-to-1.
 func TestRetroRunLarge(t *testing.T) {
 	t.Parallel()
 	bigCase := map[string]map[string]any{"big-case": {"size": "large", "size_basis": "起插件 agent"}}

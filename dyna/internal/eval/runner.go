@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -443,7 +442,6 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 				Timeout:          timeout,
 			})
 			if err != nil {
-				// Could not start claude: treat like no result with exit 5
 				sideLabel := "改后"
 				if s.side == "before" {
 					sideLabel = "改前"
@@ -538,7 +536,6 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 			_ = os.WriteFile(filepath.Join(dir, "artifact.md"), []byte(products[s.side]), 0o644)
 			fmt.Fprintf(out, " 完成，%s\n", formatUSD(sum.Digest.Result.Cost))
 
-			// Read health directly via internal/trace (no CLI subprocess).
 			roots := []string{stagedDir}
 			if realStaged, err := filepath.EvalSymlinks(stagedDir); err == nil {
 				roots = append(roots, realStaged)
@@ -1102,6 +1099,3 @@ func (d Deps) runReplay(opts ReplayOptions) error {
 	}
 	return &nexterr.Exit{Code: ExitBadArgs, Msg: "usage: dyna eval replay --list | --case <name> | --settle <name> --run <dir> | --run-large --pr <N> (--case <name> | --cases a,b)"}
 }
-
-// suppress unused import if any
-var _ = io.Discard

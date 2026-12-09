@@ -1,4 +1,4 @@
-// Package eval implements the `eval` module: skill evaluation runners (replay, and later route and ablate).
+// Package eval implements the `eval` module: skill evaluation runners (replay, route, and ablate).
 //
 // Replay cases live in `<cases-root>/cases/<case>/case.json`. Fields:
 //
