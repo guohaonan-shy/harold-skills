@@ -1252,7 +1252,7 @@
           "name": "timeout-min",
           "kind": "flag",
           "required": false,
-          "value": "int",
+          "value": "float64",
           "description": "单个会话超时分钟数（小用例默认 20，含大用例默认 45）"
         },
         {

@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -31,7 +30,7 @@ type AblateOptions struct {
 	Repo               string
 	Out                string
 	Model              string
-	TimeoutMin         int
+	TimeoutMin         float64
 	TimeoutMinExplicit bool
 	CasesRoot          string
 	AfterPlugin        string
@@ -76,7 +75,7 @@ func ablateCommand(d Deps) *cobra.Command {
 	f.String("repo", "", "被测项目的 git 仓库目录（默认从 --worktree 或当前目录的 git 根取）")
 	f.String("out", DefaultReplayOut, "运行产物输出目录（结果落在 <out>/ablation/<runId>）")
 	f.String("model", "", "传给 Claude 会话的模型别名")
-	f.Int("timeout-min", DefaultTimeoutMin, "单个会话超时分钟数（小用例默认 20，含大用例默认 45）")
+	f.Float64("timeout-min", DefaultTimeoutMin, "单个会话超时分钟数（小用例默认 20，含大用例默认 45）")
 	f.String("cases-root", "", "用例根目录（其下放 cases/）")
 	f.String("after-plugin", "", "要消融的插件目录")
 	f.String("worktree", "", "工作树目录，等价于 --repo <dir> --after-plugin <dir>/idea-loop --cases-root <dir>/idea-loop/evals/retro")
@@ -115,7 +114,7 @@ func parseAblateOptions(cmd *cobra.Command, args []string) (AblateOptions, error
 		return o, err
 	}
 	o.Model, _ = f.GetString("model")
-	o.TimeoutMin, _ = f.GetInt("timeout-min")
+	o.TimeoutMin, _ = f.GetFloat64("timeout-min")
 	o.TimeoutMinExplicit = f.Changed("timeout-min")
 	if o.CasesRoot, err = absIfSet(mustStr(f, "cases-root")); err != nil {
 		return o, err
@@ -159,7 +158,7 @@ type ablationTrialParams struct {
 	TrialDir     string
 	Codex        string
 	ChildEnv     []string
-	TimeoutMin   int
+	TimeoutMin   float64
 }
 
 type ablationTrialOutcome struct {
@@ -189,7 +188,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 	var costs AblationTrialCosts
 	traces := &AblationTrialTraces{}
 	var baselineReads *ReadAudit
-	timeout := time.Duration(p.TimeoutMin) * time.Minute
+	timeout := timeoutMinDuration(p.TimeoutMin)
 	claudeBin := claudeBinFromEnv(env)
 
 	for _, s := range sides {
@@ -531,8 +530,8 @@ func (d Deps) runAblate(opts AblateOptions) error {
 	if math.IsNaN(threshold) || math.IsInf(threshold, 0) || threshold < 0 {
 		return bad(fmt.Sprintf("--threshold 必须是大于等于 0 的数字（现在是 %v）", threshold))
 	}
-	if opts.TimeoutMinExplicit && opts.TimeoutMin <= 0 {
-		return bad(fmt.Sprintf("--timeout-min 必须大于 0（现在是 %d）", opts.TimeoutMin))
+	if opts.TimeoutMinExplicit && (math.IsNaN(opts.TimeoutMin) || math.IsInf(opts.TimeoutMin, 0) || opts.TimeoutMin <= 0) {
+		return bad(fmt.Sprintf("--timeout-min 必须大于 0（现在是 %v）", opts.TimeoutMin))
 	}
 	var sectionPtr *string
 	if opts.SectionExplicit || opts.Section != "" {

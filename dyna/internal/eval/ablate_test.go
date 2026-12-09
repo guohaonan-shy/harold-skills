@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/trace"
 )
@@ -823,13 +824,22 @@ func runAblationCli(t *testing.T, env ablationE2eEnv, subcmd string, args []stri
 	t.Helper()
 	dyna := testDynaBin(t)
 	fullArgs := append([]string{"eval", subcmd}, args...)
+	hasTimeout := false
+	for _, a := range args {
+		if a == "--timeout-min" || strings.HasPrefix(a, "--timeout-min=") {
+			hasTimeout = true
+			break
+		}
+	}
 	fullArgs = append(fullArgs,
 		"--repo", env.repo,
 		"--after-plugin", env.plugin,
 		"--cases-root", env.casesRoot,
 		"--out", filepath.Join(env.root, "out"),
-		"--timeout-min", "1",
 	)
+	if !hasTimeout {
+		fullArgs = append(fullArgs, "--timeout-min", "1")
+	}
 	cmd := exec.Command(dyna, fullArgs...)
 	cmdEnv := append([]string{}, os.Environ()...)
 	cmdEnv = setEnvVar(cmdEnv, "RETRO_CLAUDE_BIN", env.bin)
@@ -1213,4 +1223,66 @@ func TestRealPluginSkillSectionRemovalMatchesNodeByteForByte(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestAblateTimeoutMin(t *testing.T) {
+	t.Run("accepts fractional and integer minutes and converts to duration", func(t *testing.T) {
+		o, err := parseAblateTestArgs([]string{
+			"skills/design/uiux-design/references/design/motion.md",
+			"--case", "demo-case",
+			"--timeout-min", "0.5",
+		})
+		if err != nil {
+			t.Fatalf("fractional --timeout-min rejected: %v", err)
+		}
+		if o.TimeoutMin != 0.5 || !o.TimeoutMinExplicit {
+			t.Fatalf("got TimeoutMin=%v explicit=%v", o.TimeoutMin, o.TimeoutMinExplicit)
+		}
+		if got := timeoutMinDuration(o.TimeoutMin); got != 30*time.Second {
+			t.Fatalf("timeoutMinDuration(0.5) = %v, want 30s", got)
+		}
+
+		oInt, err := parseAblateTestArgs([]string{
+			"skills/design/uiux-design/references/design/motion.md",
+			"--case", "demo-case",
+			"--timeout-min", "12",
+		})
+		if err != nil {
+			t.Fatalf("integer --timeout-min rejected: %v", err)
+		}
+		if oInt.TimeoutMin != 12 || !oInt.TimeoutMinExplicit {
+			t.Fatalf("got TimeoutMin=%v explicit=%v", oInt.TimeoutMin, oInt.TimeoutMinExplicit)
+		}
+		if got := timeoutMinDuration(oInt.TimeoutMin); got != 12*time.Minute {
+			t.Fatalf("timeoutMinDuration(12) = %v, want 12m", got)
+		}
+	})
+
+	t.Run("e2e: fractional --timeout-min 0.5 succeeds and non-positive or non-finite values exit 2", func(t *testing.T) {
+		env := setupAblationE2e(t, "small")
+		res := runAblationCli(t, env, "ablate", []string{
+			"skills/design/uiux-design/references/design/motion.md",
+			"--case", "demo-case",
+			"--runs", "1",
+			"--timeout-min", "0.5",
+		}, map[string]string{
+			"FAKE_BEHAVIOR":   "read-and-boost",
+			"FAKE_TARGET_REL": "skills/design/uiux-design/references/design/motion.md",
+		})
+		if res.code != 0 {
+			t.Fatalf("expected exit 0 for --timeout-min 0.5, got %d\nstdout=%s\nstderr=%s", res.code, res.stdout, res.stderr)
+		}
+
+		for _, bad := range []string{"0", "-0.5", "NaN", "Inf", "abc"} {
+			rBad := runAblationCli(t, env, "ablate", []string{
+				"skills/design/uiux-design/references/design/motion.md",
+				"--case", "demo-case",
+				"--runs", "1",
+				"--timeout-min", bad,
+			}, nil)
+			if rBad.code != ExitBadArgs {
+				t.Errorf("--timeout-min %s: code=%d want %d (stderr=%q)", bad, rBad.code, ExitBadArgs, rBad.stderr)
+			}
+		}
+	})
 }
