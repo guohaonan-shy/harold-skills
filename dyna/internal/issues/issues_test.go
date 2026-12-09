@@ -454,11 +454,11 @@ func TestCandidatesAreTodoIssuesNoOpenIssueBlocks(t *testing.T) {
 	eq(t, nums(candidatesOf(t, f, "1")), []int{2})
 }
 
-func TestCandidatesLeaveOutSubIssues(t *testing.T) {
-	kid, triageKid := open(3, "status:todo"), open(6, "status:triage")
-	kid.SubOf, triageKid.SubOf = 2, 2
-	f := newFake(open(2, "status:todo"), kid, open(5, "status:todo"), triageKid, open(7, "status:triage"))
-	eq(t, nums(candidatesOf(t, f)), []int{2, 5})
+func TestCandidatesLeaveOutParentsAndTheSubIssuesOfAParentNotYetInProgress(t *testing.T) {
+	kid, triageKid, otherKid := open(3, "status:todo"), open(6, "status:triage"), open(8, "status:todo")
+	kid.SubOf, triageKid.SubOf, otherKid.SubOf = 2, 2, 9
+	f := newFake(open(2, "status:todo"), kid, open(5, "status:todo"), triageKid, open(7, "status:triage"), open(9, "status:in-progress"), otherKid)
+	eq(t, nums(candidatesOf(t, f)), []int{5, 8})
 	eq(t, nums(candidatesOf(t, f, "--state=triage")), []int{7})
 }
 
@@ -724,7 +724,7 @@ func TestLabelsCreatesTheMissingOnesAndListsTheRestWithTheirUse(t *testing.T) {
 		return out
 	}
 	eq(t, pick("status:"), []string{"status:triage", "status:in-design", "status:in-progress", "status:in-review"})
-	eq(t, pick("kind:"), []string{"kind:bug", "kind:feature", "kind:improvement"})
+	eq(t, pick("kind:"), []string{"kind:bug", "kind:feature", "kind:improvement", "kind:rollout"})
 	eq(t, pick("type:"), []string{"type:billing", "type:seo/backlink", "type:seo/blog", "type:uiux"})
 	eq(t, pick("priority:"), []string{"priority:P0", "priority:P1", "priority:P2"})
 	mustMatch(t, `  bug（2 个 open issue 在用）`, r.out)
@@ -735,7 +735,7 @@ func TestLabelsCreatesTheMissingOnesAndListsTheRestWithTheirUse(t *testing.T) {
 		}
 	}
 	kept := issues.KeptLabels(mustTypes(t))
-	if !kept["kind:improvement"] || kept["status:done"] || !kept["priority:P1"] {
+	if !kept["kind:improvement"] || !kept["kind:rollout"] || kept["status:done"] || !kept["priority:P1"] {
 		t.Fatal("kept set")
 	}
 }

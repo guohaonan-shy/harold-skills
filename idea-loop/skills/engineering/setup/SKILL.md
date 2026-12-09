@@ -52,7 +52,7 @@ idea-loop 从项目目录读这几份配置：
 - `<docs>` 骨架：`spec/`、`adr/`、`design/`、`raw/`、`domain/`、`index.md`，只建不存在的。
 - `.tmp/` 追加进代码仓库的本地排除文件（所有 worktree 共用的 `info/exclude`，不进 `.gitignore`）。
 - `ISSUE_TRACKER.md` 的「分类 label」一节：把人确认的分类和要保留的 label 写进去，格式命令要读，见模板里它那一节。
-- issue 追踪：GitHub 项目按 [references/tracker-write.md](references/tracker-write.md)（旧状态迁移、建 label 与迁分类、GitHub App）；**Linear 项目**（人选了 Linear）按 [references/linear-setup.md](references/linear-setup.md)（连 MCP、选团队、整理成表给人确认再写 `ISSUE_TRACKER.md`），不建 GitHub label。
+- issue 追踪：GitHub 项目按 [references/tracker-write.md](references/tracker-write.md)（旧状态迁移、建 label 与迁分类、GitHub App）；**Linear 项目**（人选了 Linear）按 [references/linear-setup.md](references/linear-setup.md)（连 MCP、选团队、核 Parent auto-close、整理成表给人确认再写 `ISSUE_TRACKER.md`），不建 GitHub label。
 - 提交：给人看写过的文件和差异，然后 `dyna home commit "chore: 接上 idea-loop（<名字>）" <文件>...`。
 
 完成条件：这几份文件都在 `<项目目录>`、模板里的小节一个不缺、已 `commit` 且差异给人看过，`dyna home where` 对这个项目成功；代码仓库里没有新增的 idea-loop 文件；GitHub 项目的 `dyna issues labels <docs>` 不再列出多余的 label；Linear 项目的 `ISSUE_TRACKER.md` 经人确认写好。
