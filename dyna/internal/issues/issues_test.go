@@ -698,7 +698,6 @@ func TestCandidatesStateTriageMineFirstAndTheUnassignedByTimeInTriage(t *testing
 	}
 	o3 := open(3, tr, "priority:P0")
 	o3.Assignees = []string{"other"}
-	// unassigned P1 issues are ordered by time in triage; unassigned P2/P3/none are filtered out and cost no events reads
 	f := newFake(at(open(1, tr, "priority:P1"), "20"), at(open(2, tr, "priority:P1"), "02"), o3, at(open(4, tr, "priority:P1"), "10"), at(open(5, tr, "priority:P2"), "01"), at(open(6, tr, "priority:P3"), "01"), at(open(7, tr), "01"))
 	rows := candidatesOf(t, f, "--state=triage")
 	var got [][]any
@@ -707,7 +706,6 @@ func TestCandidatesStateTriageMineFirstAndTheUnassignedByTimeInTriage(t *testing
 	}
 	eq(t, got, [][]any{{float64(2), nil}, {float64(4), nil}, {float64(1), nil}})
 	eq(t, reads(f), []string{"api user", "api repos/o/r/issues/1/events", "api repos/o/r/issues/2/events", "api repos/o/r/issues/4/events"})
-	// assigned-to-me triage issues are returned regardless of priority (including P2, P3 and no priority)
 	m2 := open(2, tr, "priority:P2")
 	m2.Assignees = []string{"me"}
 	m5 := open(5, tr, "priority:P3")
