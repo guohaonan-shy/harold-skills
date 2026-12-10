@@ -617,6 +617,7 @@ fs.appendFileSync(process.env.FAKE_LOG + '.json', JSON.stringify({ kind: pd ? 'w
 const emit = (o) => process.stdout.write(JSON.stringify({ session_id: 'fake-session', ...o }) + '\n');
 const done = (text) => emit({ type: 'result', result: text, total_cost_usd: 0.1, num_turns: 1, duration_ms: 2, modelUsage: { fake: {} } });
 
+const limited = () => { emit({ type: 'result', subtype: 'success', is_error: true, num_turns: 1, total_cost_usd: 0.07, api_error_status: 429, api_error: 'usage_limit_reached', result: "You've hit your weekly limit · resets 5am (Asia/Shanghai)" }); process.exitCode = 1; };
 if (pd) {
   const mode = process.env.FAKE_BEHAVIOR || 'read-and-boost';
   const targetRel = process.env.FAKE_TARGET_REL;
@@ -635,6 +636,10 @@ if (pd) {
     } else {
       done('LOW_QUALITY: missing ref');
     }
+  } else if (mode === 'limit-with' || (mode === 'limit-without' && !exists)) {
+    limited();
+  } else if (mode === 'limit-without') {
+    done('HIGH_QUALITY');
   } else if (mode === 'fail') {
     process.exit(1);
   } else if (mode === 'zero-read-tie') {
@@ -647,6 +652,8 @@ if (pd) {
       done('LOW_QUALITY: section stripped');
     }
   }
+} else if (process.env.FAKE_JUDGE_LIMIT) {
+  limited();
 } else {
   const a = /产物 A[\s\S]*?(?=产物 B)/.exec(prompt)?.[0] ?? '';
   const b = /产物 B[\s\S]*/.exec(prompt)?.[0] ?? '';
@@ -884,6 +891,31 @@ func TestRetroAblationE2E(t *testing.T) {
 		}
 		if fileExists(filepath.Join(strings.TrimSpace(m[1]), "ablation-result.json")) {
 			t.Fatal("single-target ablation should not write a result after a session with no result")
+		}
+	})
+
+	t.Run("either side or the Claude judge hit the usage limit: exit 5 naming which one, no result file, no session after it", func(t *testing.T) {
+		targetRel := "skills/design/uiux-design/references/design/motion.md"
+		for _, tc := range []struct {
+			behavior, judgeLimit, want string
+			calls                      []string
+		}{
+			{"limit-with", "", "第 1 次 baseline 没有产出", []string{"worker"}},
+			{"limit-without", "", "第 1 次 ablated 没有产出", []string{"worker", "worker"}},
+			{"zero-read-tie", "1", "第 1 次判定会话没有产出", []string{"worker", "worker", "judge"}},
+		} {
+			env := setupAblationE2e(t, "small")
+			r := runAblationCli(t, env, "ablate", []string{targetRel, "--case", "demo-case", "--runs", "1"}, map[string]string{
+				"FAKE_BEHAVIOR":    tc.behavior,
+				"FAKE_TARGET_REL":  targetRel,
+				"FAKE_JUDGE_LIMIT": tc.judgeLimit,
+				"RETRO_CODEX_BIN":  "",
+			})
+			if r.code != ExitNoResult || !strings.Contains(r.stderr, tc.want) ||
+				!strings.Contains(r.stderr, "撞了用量上限（You've hit your weekly limit · resets 5am (Asia/Shanghai)）") ||
+				!reflect.DeepEqual(r.calls, tc.calls) || fileExists(filepath.Join(extractRunDir(t, r.stdout), "ablation-result.json")) {
+				t.Errorf("%s: code=%d calls=%v\nstdout:\n%s\nstderr:\n%s", tc.behavior, r.code, r.calls, r.stdout, r.stderr)
+			}
 		}
 	})
 

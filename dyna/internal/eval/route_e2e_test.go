@@ -29,7 +29,10 @@ emit({ type: 'system', subtype: 'init', session_id: 's' + n, cwd: process.cwd(),
 const call = (name, input) => emit({ type: 'assistant', parent_tool_use_id: null, message: { id: 'm' + Math.random(), model: process.env.FAKE_MODEL || 'claude-opus-5-5', usage: { input_tokens: 10, output_tokens: 5 }, content: [{ type: 'tool_use', id: 'u' + Math.random(), name, input }] } });
 for (const s of plan.skills ?? []) call('Skill', { skill: s });
 for (const r of plan.reads ?? []) call('Read', { file_path: path.join(pd, r) });
-if (plan.agent) {
+const limited = () => { emit({ type: 'result', subtype: 'success', is_error: true, num_turns: 1, total_cost_usd: 0.07, api_error_status: 429, api_error: 'usage_limit_reached', result: "You've hit your weekly limit · resets 5am (Asia/Shanghai)" }); process.exitCode = 1; };
+if (plan.limit) {
+  limited();
+} else if (plan.agent) {
   call('Agent', { subagent_type: 'idea-loop:designer', prompt: 'x' });
   setInterval(() => {}, 1000);
 } else {
@@ -44,6 +47,7 @@ type routePlan struct {
 	Reads  []string `json:"reads,omitempty"`
 	Agent  bool     `json:"agent,omitempty"`
 	NoInit bool     `json:"noInit,omitempty"`
+	Limit  bool     `json:"limit,omitempty"`
 	Cost   *float64 `json:"cost,omitempty"`
 }
 
@@ -1103,6 +1107,31 @@ func TestRouteE2E(t *testing.T) {
 		}
 		if s.Prompt != goodRouteCase().Prompt {
 			t.Fatalf("prompt=%q, want %q", s.Prompt, goodRouteCase().Prompt)
+		}
+	})
+
+	t.Run(`e2e: a session that hit the usage limit, right away or after loading the right skill, is "没有产出": exit 5, no second run, not listed as 不过`, func(t *testing.T) {
+		t.Parallel()
+		for _, p := range []routePlan{{Limit: true}, {Limit: true, Skills: []string{"idea-loop:grill"}}} {
+			env := setupRouteE2E(t, routeE2ESetupOpts{plan: []routePlan{p}})
+			r := runRouteCLI(t, env, []string{"--case", "grill-a-plan"}, nil, nil)
+			if r.code != 5 || routeSessionCount(t, env) != 1 ||
+				!strings.Contains(r.stdout, "✗ grill-a-plan：没有产出：撞了用量上限（You've hit your weekly limit · resets 5am (Asia/Shanghai)）") ||
+				!strings.Contains(r.stdout, "\n没有产出：grill-a-plan\n") || strings.Contains(r.stdout, "不过：") {
+				t.Errorf("%+v: code=%d sessions=%d\n%s\n%s", p, r.code, routeSessionCount(t, env), r.stdout, r.stderr)
+			}
+		}
+	})
+
+	t.Run("e2e: a case with no result and a case that loads wrong are summed up on their own lines", func(t *testing.T) {
+		t.Parallel()
+		env := setupRouteE2E(t, routeE2ESetupOpts{
+			cases: map[string]map[string]any{"case-a": {}, "case-b": {}},
+			plan:  []routePlan{{Limit: true}, {Skills: []string{"idea-loop:to-spec"}}},
+		})
+		r := runRouteCLI(t, env, []string{"--all"}, nil, nil)
+		if r.code != 5 || routeSessionCount(t, env) != 3 || !strings.Contains(r.stdout, "\n没有产出：case-a\n") || !strings.Contains(r.stdout, "\n不过：case-b\n") {
+			t.Fatalf("code=%d sessions=%d\n%s\n%s", r.code, routeSessionCount(t, env), r.stdout, r.stderr)
 		}
 	})
 

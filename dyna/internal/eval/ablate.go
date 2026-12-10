@@ -514,9 +514,9 @@ type AblationTrialCosts struct {
 	Judge    *float64 `json:"judge,omitempty"`
 }
 
-func (c AblationTrialCosts) sessionsSum() float64 {
+func (c AblationTrialCosts) sum() float64 {
 	sum := 0.0
-	for _, v := range []*float64{c.Baseline, c.Ablated} {
+	for _, v := range []*float64{c.Baseline, c.Ablated, c.Judge} {
 		if v != nil {
 			sum += *v
 		}

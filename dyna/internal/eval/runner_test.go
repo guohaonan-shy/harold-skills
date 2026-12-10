@@ -80,6 +80,7 @@ const emit = (o) => process.stdout.write(JSON.stringify({ session_id: sessionId,
 const markOf = (mark, key, fallback) => { const m = new RegExp('^' + key + ': (.*)$', 'm').exec(mark); return m ? Number(m[1]) : fallback; };
 let resultOpts = {};
 const result = (text) => emit({ type: 'result', result: text, total_cost_usd: resultOpts.cost ?? 0.25, num_turns: 1, duration_ms: resultOpts.duration ?? 5, modelUsage: { fake: resultOpts.output == null ? {} : { outputTokens: resultOpts.output } } });
+const limited = () => { emit({ type: 'result', subtype: 'success', is_error: true, num_turns: 1, total_cost_usd: 0.07, api_error_status: 429, api_error: 'usage_limit_reached', result: "You've hit your weekly limit · resets 5am (Asia/Shanghai)" }); process.exitCode = 1; };
 if (pd) {
   const mark = fs.readFileSync(path.join(pd, 'MARK'), 'utf8');
   resultOpts = { cost: markOf(mark, 'cost'), duration: markOf(mark, 'duration'), output: markOf(mark, 'output') };
@@ -91,7 +92,9 @@ if (pd) {
     emit({ type: 'user', parent_tool_use_id: null, message: { content: [{ type: 'tool_result', tool_use_id: id, is_error: true, content: 'boom' }] } });
   }
   for (const u of mark.matchAll(/^subskill: (.*)$/gm)) emit({ type: 'assistant', parent_tool_use_id: 'toolu_parent', message: { content: [{ type: 'tool_use', id: nextId(), name: 'Skill', input: { skill: u[1] } }] } });
-  if (/^agent$/m.test(mark)) {
+  if (/^limit$/m.test(mark)) {
+    limited();
+  } else if (/^agent$/m.test(mark)) {
     emit({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'tool_use', id: nextId(), name: 'Agent', input: {} }] } });
     setInterval(() => {}, 1000);
   } else {
@@ -125,6 +128,8 @@ if (pd) {
     emit({ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'tool_use', id: nextId(), name: 'Write', input: {} }] } });
     result(text);
   }
+} else if (process.env.FAKE_JUDGE_LIMIT) {
+  limited();
 } else {
   const a = /产物 A[\s\S]*?(?=产物 B)/.exec(prompt)?.[0] ?? '';
   const b = /产物 B[\s\S]*/.exec(prompt)?.[0] ?? '';
@@ -813,6 +818,26 @@ func TestRetroReplayE2E(t *testing.T) {
 		r := runE2E(t, env, nil, runE2EOpts{})
 		if r.code != 3 || len(r.calls) != 0 || !strings.Contains(r.stdout, "编排者在 PR 开出后用 --run-large --pr") || fileExists(filepath.Join(env.root, "out")) {
 			t.Fatalf("%d %v %s", r.code, r.calls, r.stdout)
+		}
+	})
+
+	t.Run("e2e: the pre-change run, the post-change run or the Claude judge hit the usage limit: exit 5 naming which one, no verdict, no session after it", func(t *testing.T) {
+		t.Parallel()
+		for _, tc := range []struct {
+			name, before, after, judgeLimit, want string
+			calls                                 []string
+		}{
+			{"before", "limit", "reply: FIXED", "", "改前那一遍没有产出", []string{"worker"}},
+			{"after", "reply: plain", "limit", "", "改后那一遍没有产出", []string{"worker", "worker"}},
+			{"judge", "reply: plain", "reply: FIXED", "1", "判定会话没有产出", []string{"worker", "worker", "judge"}},
+		} {
+			env := setupE2E(t, e2eSetupOpts{before: tc.before, after: tc.after})
+			r := runE2E(t, env, nil, runE2EOpts{codex: "missing", parentEnv: map[string]string{"FAKE_JUDGE_LIMIT": tc.judgeLimit}})
+			if r.code != ExitNoResult || !strings.Contains(r.stderr, tc.want) ||
+				!strings.Contains(r.stderr, "撞了用量上限（You've hit your weekly limit · resets 5am (Asia/Shanghai)）") ||
+				!reflect.DeepEqual(r.calls, tc.calls) || fileExists(filepath.Join(extractRunDir(t, r.stdout), "result.json")) {
+				t.Errorf("%s: %d %v\n%s\n%s", tc.name, r.code, r.calls, r.stdout, r.stderr)
+			}
 		}
 	})
 

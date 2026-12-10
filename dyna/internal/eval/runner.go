@@ -271,6 +271,21 @@ type executeReplayOutcome struct {
 	Message string
 }
 
+// noResultReason is why a session that ran gives nothing to judge: it hit the usage limit, or it has no result event.
+// "" means it has a result to judge.
+func noResultReason(sum agent.ClaudeSummary) string {
+	r := sum.Digest.Result
+	switch {
+	case r.HitUsageLimit():
+		return fmt.Sprintf("撞了用量上限（%s）", strings.TrimSpace(r.Text))
+	case r != nil:
+		return ""
+	case sum.TimedOut:
+		return "超时"
+	}
+	return fmt.Sprintf("退出码 %d", sum.ExitCode)
+}
+
 func (d Deps) tmpBase(env []string) string {
 	if v, _ := envLookup(env, "TMPDIR"); v != "" {
 		return v
@@ -500,11 +515,7 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 			}
 			keepProject()
 
-			if sum.Digest.Result == nil {
-				why := fmt.Sprintf("退出码 %d", sum.ExitCode)
-				if sum.TimedOut {
-					why = "超时"
-				}
+			if why := noResultReason(sum); why != "" {
 				sideLabel := "改后"
 				if s.side == "before" {
 					sideLabel = "改前"
@@ -661,16 +672,16 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 			StreamPath: jStream,
 			Timeout:    timeout,
 		})
-		if err != nil || j.Digest.Result == nil {
-			codeStr := fmt.Sprintf("退出码 %d", j.ExitCode)
-			if err != nil {
-				codeStr = err.Error()
-			}
-			fmt.Fprintf(out, " 没有产出 result（%s），见 %s\n", codeStr, judgeDir)
+		why := noResultReason(j)
+		if err != nil {
+			why = err.Error()
+		}
+		if why != "" {
+			fmt.Fprintf(out, " 没有产出 result（%s），见 %s\n", why, judgeDir)
 			return executeReplayOutcome{
 				Code:    ExitNoResult,
 				RunDir:  runDir,
-				Message: fmt.Sprintf("判定会话没有产出 result（%s），现场在 %s", codeStr, judgeDir),
+				Message: fmt.Sprintf("判定会话没有产出 result（%s），现场在 %s", why, judgeDir),
 			}, nil
 		}
 		costs.Judge = j.Digest.Result.Cost
@@ -846,7 +857,7 @@ func (d Deps) runSingleReplay(opts ReplayOptions, t resolvedTargets) error {
 		return err
 	}
 	if res.Code != 0 {
-		return &nexterr.Exit{Code: res.Code}
+		return &nexterr.Exit{Code: res.Code, Msg: res.Message}
 	}
 	return nil
 }
