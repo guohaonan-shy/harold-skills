@@ -273,6 +273,12 @@ func labelsOf(gh GH, n int) ([]string, error) {
 	return out, nil
 }
 
+// labelRemoveError marks a failure in editLabels's remove call (after any add already went through).
+type labelRemoveError struct{ err error }
+
+func (e *labelRemoveError) Error() string { return e.err.Error() }
+func (e *labelRemoveError) Unwrap() error { return e.err }
+
 // editLabels adds, then removes, in two calls. One `gh issue edit` carrying both sends the removals first: when
 // the add then fails (a label the repo lacks, a dropped connection) the issue is left with neither label, which
 // reads as backlog.
@@ -292,7 +298,7 @@ func editLabels(gh GH, n int, add, remove []string) error {
 			args = append(args, "--remove-label", l)
 		}
 		if _, err := gh(args); err != nil {
-			return err
+			return &labelRemoveError{err: err}
 		}
 	}
 	return nil
