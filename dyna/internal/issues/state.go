@@ -61,11 +61,11 @@ const KindPrefix = "kind:"
 var kindColors = map[string]string{"bug": "d73a4a", "feature": "a2eeef", "improvement": "7057ff", RolloutKind: "bfd4f2"}
 
 // Priorities and their labels.
-var Priorities = []string{"P0", "P1", "P2"}
+var Priorities = []string{"P0", "P1", "P2", "P3"}
 
 const PriorityPrefix = "priority:"
 
-var priorityColors = map[string]string{"P0": "b60205", "P1": "d93f0b", "P2": "fbca04"}
+var priorityColors = map[string]string{"P0": "b60205", "P1": "d93f0b", "P2": "fbca04", "P3": "bfdadc"}
 
 func indexOf(list []string, s string) int {
 	for i, x := range list {

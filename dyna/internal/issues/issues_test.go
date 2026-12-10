@@ -455,9 +455,9 @@ func TestCandidatesAreTodoIssuesNoOpenIssueBlocks(t *testing.T) {
 }
 
 func TestCandidatesLeaveOutParentsAndTheSubIssuesOfAParentNotYetInProgress(t *testing.T) {
-	kid, triageKid, otherKid := open(3, "status:todo"), open(6, "status:triage"), open(8, "status:todo")
+	kid, triageKid, otherKid := open(3, "status:todo"), open(6, "status:triage", "priority:P1"), open(8, "status:todo")
 	kid.SubOf, triageKid.SubOf, otherKid.SubOf = 2, 2, 9
-	f := newFake(open(2, "status:todo"), kid, open(5, "status:todo"), triageKid, open(7, "status:triage"), open(9, "status:in-progress"), otherKid)
+	f := newFake(open(2, "status:todo"), kid, open(5, "status:todo"), triageKid, open(7, "status:triage", "priority:P1"), open(9, "status:in-progress"), otherKid)
 	eq(t, nums(candidatesOf(t, f)), []int{5, 8})
 	eq(t, nums(candidatesOf(t, f, "--state=triage")), []int{7})
 }
@@ -467,8 +467,8 @@ func TestCandidatesMineFirstByPriorityThenNumber(t *testing.T) {
 	i12 := mine(open(12, "status:todo", "priority:P0"))
 	i12.BlockedBy = []int{3}
 	f := newFake(mine(open(3, "status:todo")), mine(open(5, "status:todo", "priority:P2")), mine(open(9, "status:todo", "priority:P0")),
-		mine(open(4, "status:todo", "priority:P1")), mine(open(2, "status:todo", "priority:P1")), mine(open(11, "status:triage", "priority:P0")), i12)
-	eq(t, nums(candidatesOf(t, f)), []int{9, 2, 4, 5, 3})
+		mine(open(4, "status:todo", "priority:P1")), mine(open(2, "status:todo", "priority:P1")), mine(open(13, "status:todo", "priority:P3")), mine(open(11, "status:triage", "priority:P0")), i12)
+	eq(t, nums(candidatesOf(t, f)), []int{9, 2, 4, 5, 13, 3})
 	rows := candidatesOf(t, f, "2")
 	eq(t, [][]any{{rows[0]["number"], rows[0]["priority"], rows[0]["assignee"]}, {rows[1]["number"], rows[1]["priority"], rows[1]["assignee"]}}, [][]any{{float64(9), "P0", "me"}, {float64(2), "P1", "me"}})
 }
@@ -523,13 +523,13 @@ func TestCandidatesUnassignedGoByPriorityFirst(t *testing.T) {
 		i.Events = []event{labeled(t0, "2026-02-"+day+"T00:00:00Z")}
 		return i
 	}
-	f := newFake(at(open(1, t0, "priority:P2"), "01"), at(open(2, t0), "02"), at(open(3, t0, "priority:P0"), "20"), at(open(4, t0, "priority:P1"), "10"), at(open(5, t0, "priority:P1"), "05"), at(open(6, t0, "priority:P0"), "25"))
+	f := newFake(at(open(1, t0, "priority:P2"), "01"), at(open(2, t0), "02"), at(open(3, t0, "priority:P0"), "20"), at(open(4, t0, "priority:P1"), "10"), at(open(5, t0, "priority:P1"), "05"), at(open(6, t0, "priority:P0"), "25"), at(open(7, t0, "priority:P3"), "01"))
 	rows := candidatesOf(t, f)
 	var got [][]any
 	for _, r := range rows {
 		got = append(got, []any{r["number"], r["priority"]})
 	}
-	eq(t, got, [][]any{{float64(3), "P0"}, {float64(6), "P0"}, {float64(5), "P1"}, {float64(4), "P1"}, {float64(1), "P2"}, {float64(2), nil}})
+	eq(t, got, [][]any{{float64(3), "P0"}, {float64(6), "P0"}, {float64(5), "P1"}, {float64(4), "P1"}, {float64(1), "P2"}, {float64(7), "P3"}, {float64(2), nil}})
 	eq(t, nums(candidatesOf(t, f, "1")), []int{3})
 }
 
@@ -594,16 +594,17 @@ func TestReadingOpenIssuesPagesThroughTheRepoListAndSkipsPullRequests(t *testing
 
 func TestCandidatesStateTriageAndTheCommandLine(t *testing.T) {
 	tr := "status:triage"
-	i4 := open(4, tr)
+	i4 := open(4, tr, "priority:P1")
 	i4.BlockedBy = []int{5}
-	f := newFake(open(1, tr, "priority:P2"), open(2, tr), open(3, tr, "priority:P0"), i4, open(5, "status:in-progress"), open(6, "status:todo", "priority:P0"), open(7, tr, "priority:P1"), open(8))
+	f := newFake(open(1, tr, "priority:P2"), open(2, tr), open(3, tr, "priority:P0"), i4, open(5, "status:in-progress"), open(6, "status:todo", "priority:P0"), open(7, tr, "priority:P1"), open(8), open(9, tr, "priority:P3"))
 	rows := candidatesOf(t, f, "--state=triage")
 	var got [][]any
 	for _, r := range rows {
 		got = append(got, []any{r["number"], r["priority"]})
 	}
-	eq(t, got, [][]any{{float64(3), "P0"}, {float64(7), "P1"}, {float64(1), "P2"}, {float64(2), nil}})
-	eq(t, nums(candidatesOf(t, f, "2", "--state=triage")), []int{3, 7})
+	eq(t, got, [][]any{{float64(3), "P0"}, {float64(7), "P1"}}, "unassigned P2, P3 and no-priority triage issues are filtered out")
+	eq(t, len(reads(f)), 0, "filtered-out triage issues trigger no events API calls")
+	eq(t, nums(candidatesOf(t, f, "1", "--state=triage")), []int{3})
 	eq(t, nums(candidatesOf(t, f)), []int{6}, "no state: todo")
 	eq(t, nums(candidatesOf(t, f, "--state=todo")), []int{6})
 	p := docsWith(t, nil, nil, "")
@@ -620,20 +621,27 @@ func TestCandidatesStateTriageMineFirstAndTheUnassignedByTimeInTriage(t *testing
 	}
 	o3 := open(3, tr, "priority:P0")
 	o3.Assignees = []string{"other"}
-	f := newFake(at(open(1, tr), "20"), at(open(2, tr), "02"), o3, at(open(4, tr), "10"))
+	// unassigned P1 issues are ordered by time in triage; unassigned P2/P3/none are filtered out and cost no events reads
+	f := newFake(at(open(1, tr, "priority:P1"), "20"), at(open(2, tr, "priority:P1"), "02"), o3, at(open(4, tr, "priority:P1"), "10"), at(open(5, tr, "priority:P2"), "01"), at(open(6, tr, "priority:P3"), "01"), at(open(7, tr), "01"))
 	rows := candidatesOf(t, f, "--state=triage")
 	var got [][]any
 	for _, r := range rows {
 		got = append(got, []any{r["number"], r["assignee"]})
 	}
 	eq(t, got, [][]any{{float64(2), nil}, {float64(4), nil}, {float64(1), nil}})
+	eq(t, reads(f), []string{"api user", "api repos/o/r/issues/1/events", "api repos/o/r/issues/2/events", "api repos/o/r/issues/4/events"})
+	// assigned-to-me triage issues are returned regardless of priority (including P2, P3 and no priority)
 	m2 := open(2, tr, "priority:P2")
 	m2.Assignees = []string{"me"}
+	m5 := open(5, tr, "priority:P3")
+	m5.Assignees = []string{"me"}
+	m6 := open(6, tr)
+	m6.Assignees = []string{"me"}
 	o3b := open(3, tr, "priority:P0")
 	o3b.Assignees = []string{"other"}
-	g := newFake(at(open(1, tr), "20"), m2, o3b)
+	g := newFake(at(open(1, tr, "priority:P1"), "20"), m2, m5, m6, o3b)
 	rows = candidatesOf(t, g, "--state=triage")
-	eq(t, [][]any{{rows[0]["number"], rows[0]["assignee"]}}, [][]any{{float64(2), "me"}})
+	eq(t, [][]any{{rows[0]["number"], rows[0]["assignee"]}, {rows[1]["number"], rows[1]["assignee"]}, {rows[2]["number"], rows[2]["assignee"]}}, [][]any{{float64(2), "me"}, {float64(5), "me"}, {float64(6), "me"}})
 }
 
 // ---------- show ----------
@@ -726,7 +734,7 @@ func TestLabelsCreatesTheMissingOnesAndListsTheRestWithTheirUse(t *testing.T) {
 	eq(t, pick("status:"), []string{"status:triage", "status:in-design", "status:in-progress", "status:in-review"})
 	eq(t, pick("kind:"), []string{"kind:bug", "kind:feature", "kind:improvement", "kind:rollout"})
 	eq(t, pick("type:"), []string{"type:billing", "type:seo/backlink", "type:seo/blog", "type:uiux"})
-	eq(t, pick("priority:"), []string{"priority:P0", "priority:P1", "priority:P2"})
+	eq(t, pick("priority:"), []string{"priority:P0", "priority:P1", "priority:P2", "priority:P3"})
 	mustMatch(t, `  bug（2 个 open issue 在用）`, r.out)
 	mustMatch(t, `  status:实现中（0 个 open issue 在用）`, r.out)
 	for _, c := range f.calls {
@@ -735,7 +743,7 @@ func TestLabelsCreatesTheMissingOnesAndListsTheRestWithTheirUse(t *testing.T) {
 		}
 	}
 	kept := issues.KeptLabels(mustTypes(t))
-	if !kept["kind:improvement"] || !kept["kind:rollout"] || kept["status:done"] || !kept["priority:P1"] {
+	if !kept["kind:improvement"] || !kept["kind:rollout"] || kept["status:done"] || !kept["priority:P1"] || !kept["priority:P3"] {
 		t.Fatal("kept set")
 	}
 }
@@ -812,9 +820,9 @@ func TestNewStateTodoNeedsAPriorityAndBadValuesAreRefusedBeforeAnythingIsCreated
 	p := docsWith(t, nil, str(typesTracker), "")
 	f := newFake()
 	body := fileWith(t, goodBody)
-	refused(t, run(p, f, "new", p.docs, "t", body, "--state=todo"), `--priority`)
+	refused(t, run(p, f, "new", p.docs, "t", body, "--state=todo"), `P0 / P1 / P2 / P3`)
 	refused(t, run(p, f, "new", p.docs, "t", body, "--state=in-progress"), `backlog 或 todo`)
-	refused(t, run(p, f, "new", p.docs, "t", body, "--priority=P3"), `P0 / P1 / P2`)
+	refused(t, run(p, f, "new", p.docs, "t", body, "--priority=P4"), `P0 / P1 / P2 / P3`)
 	refused(t, run(p, f, "new", p.docs, "t", body, "--kind=chore"), `bug / feature / improvement`)
 	refused(t, run(p, f, "new", p.docs, "t", body, "--type=ai"), `不是这个项目的分类`)
 	refused(t, run(p, f, "new", p.docs, "  ", body), `标题`)
@@ -833,6 +841,9 @@ func TestNewLabelsFollowTheArgumentsAndTheNumberIsPrinted(t *testing.T) {
 	eq(t, len(f.issues[5].Labels), 0, r.lines())
 	run(p, f, "new", p.docs, "第三条", body, "--priority=P0")
 	eq(t, f.issues[6].Labels, []string{"priority:P0"})
+	r = run(p, f, "new", p.docs, "第四条", body, "--state=todo", "--priority=P3")
+	eq(t, r.lines(), []string{"7"})
+	eq(t, sorted(f.issues[7].Labels), []string{"priority:P3", "status:todo"})
 	r = run(p, f, "new", p.docs, "x", body, "--state")
 	refused(t, r, `--state 要带值`)
 }
@@ -960,7 +971,9 @@ func TestPriorityReplacesThePriorityLabelNoneOnlyRemovesNothingToChangeMeansNoEd
 	run(p, f, "priority", p.docs, "none", "3")
 	run(p, f, "priority", p.docs, "P0", "1")
 	eq(t, len(f.calls), before)
-	refused(t, run(p, f, "priority", p.docs, "P3", "1"), `P0 / P1 / P2 / none`)
+	refused(t, run(p, f, "priority", p.docs, "P4", "1"), `P0 / P1 / P2 / P3 / none`)
+	eq(t, run(p, f, "priority", p.docs, "P3", "3").lines(), []string{"#3: priority:P3"})
+	eq(t, f.issues[3].Labels, []string{"priority:P3"})
 	eq(t, run(p, f, "priority", p.docs, "P1", "1", "3").lines(), []string{"#1: priority:P1", "#3: priority:P1"})
 	eq(t, f.issues[3].Labels, []string{"priority:P1"})
 }
@@ -1448,17 +1461,17 @@ func TestTheCommandLineRefusesTheCommandsOfTheOldModel(t *testing.T) {
 
 func TestCandidatesStateFlagOnTheCommandLine(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
-	f := newFake(open(1, "status:todo"), open(2, "status:triage", "priority:P1"), open(3, "status:triage"))
-	eq(t, candidateNumbers(t, run(p, f, "candidates", p.docs, "--state=triage")), []int{2, 3})
-	eq(t, candidateNumbers(t, run(p, f, "candidates", p.docs, "1", "--state=triage")), []int{2})
+	f := newFake(open(1, "status:todo"), open(2, "status:triage", "priority:P1"), open(3, "status:triage", "priority:P0"), open(4, "status:triage", "priority:P2"), open(5, "status:triage"))
+	eq(t, candidateNumbers(t, run(p, f, "candidates", p.docs, "--state=triage")), []int{3, 2})
+	eq(t, candidateNumbers(t, run(p, f, "candidates", p.docs, "1", "--state=triage")), []int{3})
 	eq(t, candidateNumbers(t, run(p, f, "candidates", p.docs)), []int{1})
 	refused(t, run(p, f, "candidates", p.docs, "--state=done"), `state`)
 }
 
 func TestCandidatesTakesInDesignAsAState(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
-	f := newFake(open(1, "status:in-design"), open(2, "status:triage"), open(3, "status:in-design"), open(4, "status:todo"))
-	eq(t, candidateNumbers(t, run(p, f, "candidates", p.docs, "--state=in-design")), []int{1, 3})
+	f := newFake(open(1, "status:in-design", "priority:P3"), open(2, "status:triage", "priority:P1"), open(3, "status:in-design", "priority:P2"), open(4, "status:in-design"), open(5, "status:todo"))
+	eq(t, candidateNumbers(t, run(p, f, "candidates", p.docs, "--state=in-design")), []int{3, 1, 4})
 	eq(t, candidateNumbers(t, run(p, f, "candidates", p.docs, "--state=triage")), []int{2})
 }
 

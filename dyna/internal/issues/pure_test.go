@@ -408,7 +408,10 @@ func TestWithoutStatusDropsOnlyTheFrontmatterLine(t *testing.T) {
 }
 
 func TestPriorityOf(t *testing.T) {
-	if PriorityOf([]string{"priority:P2", "priority:P0"}) != "P0" || PriorityOf([]string{"priority:high", "bug"}) != "" {
+	if PriorityOf([]string{"priority:P2", "priority:P0"}) != "P0" ||
+		PriorityOf([]string{"priority:P3", "priority:P2"}) != "P2" ||
+		PriorityOf([]string{"priority:P3", "bug"}) != "P3" ||
+		PriorityOf([]string{"priority:high", "bug"}) != "" {
 		t.Fatal()
 	}
 }

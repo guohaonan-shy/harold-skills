@@ -594,11 +594,13 @@ type Candidate struct {
 // again), and a sub-issue only while its parent is in-progress (the group is discussed first) and has
 // no PR of its own open (a group of the old way, whose integration branch its own session opens the sub-issues
 // from). Whose it is decides first. Those assigned to me (the login
-// gh runs as) come alone, P0 → P1 → P2 → none, the lower number first within a priority; someone else's are never
+// gh runs as) come alone, P0 → P1 → P2 → P3 → none, the lower number first within a priority; someone else's are never
 // handed out. Only when none of mine can go do the unassigned ones, by priority first as well and, within a
 // priority, the longest in the state first (since its `status:<state>` was last added; the creation time when the
-// events never show it), the lower number on a tie. The login is read only when an issue has an assignee, and
-// the events only for the unassigned ones that share a priority with another unassigned one.
+// events never show it), the lower number on a tie. In `triage`, unassigned issues are narrowed to P0 / P1 so
+// unassigned P2 / P3 / unprioritized issues stay in the triage queue; `todo` and `in-design` keep every priority.
+// The login is read only when an issue has an assignee, and
+// the events only for the kept unassigned ones that share a priority with another kept unassigned one.
 func Candidates(gh GH, limit int, state string) ([]Candidate, error) {
 	if !contains(DispatchStates, state) {
 		return nil, fmt.Errorf("--state 只能是 %s，不是「%s」", strings.Join(DispatchStates, " / "), state)
@@ -680,9 +682,16 @@ func Candidates(gh GH, limit int, state string) ([]Candidate, error) {
 	if len(mine) == 0 {
 		var unassigned []Issue
 		for _, i := range free {
-			if len(i.Assignees) == 0 {
-				unassigned = append(unassigned, i)
+			if len(i.Assignees) != 0 {
+				continue
 			}
+			if state == "triage" {
+				p := PriorityOf(i.Labels)
+				if p != "P0" && p != "P1" {
+					continue
+				}
+			}
+			unassigned = append(unassigned, i)
 		}
 		since := map[int]string{}
 		for _, i := range unassigned {
@@ -848,7 +857,7 @@ func NewIssue(gh GH, types *Types, o NewIssueOpts) (int, error) {
 		return 0, fmt.Errorf("--kind=%s 只给放量父 issue：带 --project=<号>… 和 --sub=<号>… 开（一个普通 issue 不带这个 kind）", RolloutKind)
 	}
 	if state == "todo" && o.Priority == "" {
-		return 0, fmt.Errorf("开成 todo 要带 --priority（P0 / P1 / P2）")
+		return 0, fmt.Errorf("开成 todo 要带 --priority（%s）", strings.Join(Priorities, " / "))
 	}
 	if errs := BodyErrors(o.Body); len(errs) > 0 {
 		return 0, fmt.Errorf("正文不合格，没开：%s", strings.Join(errs, "；"))
