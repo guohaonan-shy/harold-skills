@@ -1154,13 +1154,18 @@
     {
       "command": "eval ablate",
       "module": "eval",
-      "use": "ablate <插件内路径>",
+      "use": "ablate <插件内路径> | --core --model <模型> | --last-run",
       "summary": "跑减法消融：去掉插件里一个文件、目录或 Markdown 章节，看用例的是/否题还答不答得出「是」",
       "caller": "session",
       "next": "dyna eval ablate --help",
       "args": [
         {
           "name": "插件内路径",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "模型",
           "kind": "positional",
           "required": true
         },
@@ -1177,6 +1182,13 @@
           "required": false,
           "value": "string",
           "description": "要消融的插件目录"
+        },
+        {
+          "name": "budget",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "--core 整轮花费上限（美元，默认 150）"
         },
         {
           "name": "case",
@@ -1200,11 +1212,25 @@
           "description": "用例根目录（其下放 cases/）"
         },
         {
+          "name": "core",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "换代对照：跑全部 core: true 的用例，「不带」去掉各用例 guards 的规则（要配 --model）"
+        },
+        {
           "name": "home-repo",
           "kind": "flag",
           "required": false,
           "value": "string",
           "description": "home 仓库目录（用例带 home_commit 时必填）"
+        },
+        {
+          "name": "last-run",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "只读：打印上一次换代对照的模型与日期"
         },
         {
           "name": "model",

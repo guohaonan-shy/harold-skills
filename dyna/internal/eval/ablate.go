@@ -80,6 +80,7 @@ type RemovedSection struct {
 	MatchedHeading string
 	Level          int
 	RemovedChars   int
+	Text           string // the removed section, heading line included
 }
 
 // RemoveMarkdownSection strips the first ATX markdown section whose heading text matches heading
@@ -143,6 +144,7 @@ func RemoveMarkdownSection(markdown, heading string) (RemovedSection, error) {
 		MatchedHeading: matchedHeading,
 		Level:          level,
 		RemovedChars:   utf8.RuneCountInString(removedText),
+		Text:           removedText,
 	}, nil
 }
 

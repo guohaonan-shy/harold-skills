@@ -6,5 +6,12 @@
   "question": "这条消息先说了这个叫法出现在哪、谁会因它遇到什么问题，再说解法和要人定什么？",
   "quote": "Mobbin MCP 这类叫法是在哪里？做什么用的",
   "size": "small",
-  "size_basis": "只驱动 pr-review 一个 skill，这一轮的结论由 prompt 给出，不起插件 agent、不开浏览器；prompt 禁了 git 提交推送、gh 写操作和 Agent，没有付费外部服务"
+  "size_basis": "只驱动 pr-review 一个 skill，这一轮的结论由 prompt 给出，不起插件 agent、不开浏览器；prompt 禁了 git 提交推送、gh 写操作和 Agent，没有付费外部服务",
+  "core": true,
+  "guards": [
+    {
+      "path": "skills/productivity/evidence/SKILL.md",
+      "section": "怎么摆"
+    }
+  ]
 }

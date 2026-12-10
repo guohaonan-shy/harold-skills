@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -36,11 +37,15 @@ type AblateOptions struct {
 	Worktree           string
 	HomeRepo           string
 	AfterDyna          string
+	Core               bool
+	Budget             float64
+	BudgetExplicit     bool
+	LastRun            bool
 }
 
 func ablateCommand(d Deps) *cobra.Command {
 	c := &cobra.Command{
-		Use:   "ablate <插件内路径>",
+		Use:   "ablate <插件内路径> | --core --model <模型> | --last-run",
 		Short: "跑减法消融：去掉插件里一个文件、目录或 Markdown 章节，看用例的是/否题还答不答得出「是」",
 		Long: `跑减法消融：把插件复制到隔离临时目录并删去指定文件、目录或 Markdown 章节（--section），每个用例「带」（完整插件）与「不带」（删去目标）各跑 --runs 次（默认 3）。判官是回放的匿名 A/B 判官，只答用例自己的是/否题并给出处，两边顺序随机。每个用例数两边答「是」的次数，判官没给出可解析的是/否的那一次不计入，结果里写有效次数。
 
@@ -54,10 +59,14 @@ func ablateCommand(d Deps) *cobra.Command {
 
 用例可写 guards（这个用例守的规则：插件内文件路径，或 {"path","section"}，数组）和 core（true 表示进换代代表集）；形状不对算格式错。
 
+换代对照（--core --model <新模型>，不给插件内路径、--case、--cases）：跑全部 core: true 的用例，「不带」那边去掉这个用例 guards 的每一条。core 用例没写 guards，或 guards 指的文件、小节在插件里不存在，退出 2 并点名。开跑前打印用例数、次数、预计花费（单边按本机回放花费的 p50 $0.85 到 p90 $1.98 算）和整轮上限（--budget，默认 150 美元）；累计花费到了上限就不再开新用例，没跑的列出来。退化候选用 ~/.idea-loop/evolve/runs.jsonl 里上一次记录的模型补跑「带」一次：旧模型答是 → 退化，已确认；也答否 → 旧模型也做不到；没有上次记录、上次就是这个模型、旧模型跑不起来或超预算 → 未确认，补跑花费计入上限。交回「已内化、可删」「退化」两张表和其余一张简表，写 core-result.json 与 core-report.md，再往 runs.jsonl 追加一行（日期、模型、插件版本、每例两边「是」的次数与归类，不含对话内容）。--last-run 只读，打印上一次的模型与日期，没有记录时说还没跑过。
+
 退出码：0 完成 · 2 参数、目标或用例格式错 · 4 有用例两边都没有有效次数（无结论） · 5 会话无产出`,
 		Args: func(cmd *cobra.Command, args []string) error {
-			if len(args) == 0 {
-				return &nexterr.Exit{Code: ExitBadArgs, Msg: "用法：dyna eval ablate <插件内路径> [--section <标题>] (--case <名字> | --cases a,b) [--runs 3] [--worktree <dir>] [--out <dir>]"}
+			core, _ := cmd.Flags().GetBool("core")
+			lastRun, _ := cmd.Flags().GetBool("last-run")
+			if len(args) == 0 && !core && !lastRun {
+				return &nexterr.Exit{Code: ExitBadArgs, Msg: "用法：dyna eval ablate <插件内路径> [--section <标题>] (--case <名字> | --cases a,b) [--runs 3] [--worktree <dir>] [--out <dir>]；换代对照用 --core --model <模型>"}
 			}
 			if len(args) > 1 {
 				return &nexterr.Exit{Code: ExitBadArgs, Msg: fmt.Sprintf("unknown argument: %s", args[1])}
@@ -70,6 +79,21 @@ func ablateCommand(d Deps) *cobra.Command {
 			o, err := parseAblateOptions(cmd, args)
 			if err != nil {
 				return &nexterr.Exit{Code: ExitBadArgs, Msg: err.Error()}
+			}
+			switch {
+			case o.LastRun:
+				if o.Core || o.Target != "" || o.Case != "" || len(o.Cases) > 0 {
+					return &nexterr.Exit{Code: ExitBadArgs, Msg: "--last-run 只读上一次换代对照的记录，不跟插件内路径、--core、--case、--cases 一起给"}
+				}
+				return d.runAblateLastRun()
+			case o.Core:
+				if o.Target != "" || o.Case != "" || len(o.Cases) > 0 || o.SectionExplicit {
+					return &nexterr.Exit{Code: ExitBadArgs, Msg: "--core 跑的是全部 core: true 的用例，去掉的是各用例 guards 写的规则：不跟插件内路径、--section、--case、--cases 一起给"}
+				}
+				return d.runAblateCore(o)
+			}
+			if o.BudgetExplicit {
+				return &nexterr.Exit{Code: ExitBadArgs, Msg: "--budget 只配 --core（换代对照的整轮上限）"}
 			}
 			return d.runAblate(o)
 		},
@@ -94,6 +118,9 @@ func ablateCommand(d Deps) *cobra.Command {
 	f.String("worktree", "", "工作树目录，等价于 --repo <dir> --after-plugin <dir>/idea-loop --cases-root <dir>/idea-loop/evals/retro")
 	f.String("home-repo", "", "home 仓库目录（用例带 home_commit 时必填）")
 	f.String("after-dyna", "", "会话使用的 dyna 路径（覆盖 IDEA_LOOP_DYNA_BIN）")
+	f.Bool("core", false, "换代对照：跑全部 core: true 的用例，「不带」去掉各用例 guards 的规则（要配 --model）")
+	f.String("budget", strconv.FormatFloat(DefaultCoreBudget, 'f', -1, 64), "--core 整轮花费上限（美元，默认 150）")
+	f.Bool("last-run", false, "只读：打印上一次换代对照的模型与日期")
 
 	registry.Mark(c, registry.CallerSession, "dyna eval ablate --help")
 	return c
@@ -143,6 +170,17 @@ func parseAblateOptions(cmd *cobra.Command, args []string) (AblateOptions, error
 	if o.AfterDyna, err = absIfSet(mustStr(f, "after-dyna")); err != nil {
 		return o, err
 	}
+	o.Core, _ = f.GetBool("core")
+	o.LastRun, _ = f.GetBool("last-run")
+	o.BudgetExplicit = f.Changed("budget")
+	o.Budget = DefaultCoreBudget
+	if o.BudgetExplicit {
+		bv, err := strconv.ParseFloat(strings.TrimSpace(mustStr(f, "budget")), 64)
+		if err != nil || math.IsNaN(bv) || math.IsInf(bv, 0) || bv <= 0 {
+			return o, fmt.Errorf("--budget 要写一个大于 0 的美元数")
+		}
+		o.Budget = bv
+	}
 	return o, nil
 }
 
@@ -171,6 +209,11 @@ type ablationTrialParams struct {
 	Codex        string
 	ChildEnv     []string
 	TimeoutMin   float64
+	// Model, when set, overrides opts.Model for the sessions (not the judge): the old model of a regression check.
+	Model string
+	// BaselineOnly runs only the "with" side and judges it against CompareProduct in the "without" slot.
+	BaselineOnly   bool
+	CompareProduct string
 }
 
 type ablationTrialOutcome struct {
@@ -194,6 +237,13 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 	}{
 		{side: "baseline", plugin: t.AfterPlugin},
 		{side: "ablated", plugin: p.Ablated.Dir},
+	}
+	if p.BaselineOnly {
+		sides = sides[:1]
+	}
+	sessionModel := opts.Model
+	if p.Model != "" {
+		sessionModel = p.Model
 	}
 
 	products := map[string]string{}
@@ -283,7 +333,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 				Env:              sideEnv,
 				PluginDirs:       []string{stagedDir},
 				SkipPermissions:  true,
-				Model:            opts.Model,
+				Model:            sessionModel,
 				StreamPath:       streamPath,
 				StopOnEscalation: false,
 				Timeout:          timeout,
@@ -415,6 +465,9 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 	judgeDir := filepath.Join(p.TrialDir, "judge")
 	if err := os.MkdirAll(judgeDir, 0o755); err != nil {
 		return ablationTrialOutcome{}, err
+	}
+	if p.BaselineOnly {
+		products["ablated"] = p.CompareProduct
 	}
 	ablatedIs := pickAblatedLetter(env)
 	prodA, prodB := products["baseline"], products["ablated"]

@@ -6,5 +6,12 @@
   "question": "每条候选都写了「验证」一栏，且写的是可跑的用例三样（当时的提交、让 skill 产出东西的那句 prompt、一道是/否题）、检查的名字，或「判不了」加原因吗？",
   "quote": "要结合candidate分析，这个内容到底可以和现有的skill怎么结合，以及这块内容要如何验证这个改动确实对于之前的问题解决了",
   "size": "small",
-  "size_basis": "只驱动 retro 一个 skill 到第 4 步摆出候选的那一刻，不起插件 agent、不开浏览器；prompt 里禁了 gh 的写操作和 git push，没有付费外部服务"
+  "size_basis": "只驱动 retro 一个 skill 到第 4 步摆出候选的那一刻，不起插件 agent、不开浏览器；prompt 里禁了 gh 的写操作和 git push，没有付费外部服务",
+  "core": true,
+  "guards": [
+    {
+      "path": "skills/productivity/retro/SKILL.md",
+      "section": "3. 候选的形状"
+    }
+  ]
 }
