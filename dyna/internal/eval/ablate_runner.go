@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -25,8 +26,7 @@ type AblateOptions struct {
 	Cases              []string
 	Runs               int
 	RunsExplicit       bool
-	Threshold          float64
-	ThresholdExplicit  bool
+	ThresholdGiven     bool
 	Repo               string
 	Out                string
 	Model              string
@@ -37,15 +37,36 @@ type AblateOptions struct {
 	Worktree           string
 	HomeRepo           string
 	AfterDyna          string
+	Core               bool
+	Budget             float64
+	BudgetExplicit     bool
+	LastRun            bool
 }
 
 func ablateCommand(d Deps) *cobra.Command {
 	c := &cobra.Command{
-		Use:   "ablate <插件内路径>",
-		Short: "跑减法消融：把插件复制到隔离临时目录并删去指定文件、目录或 Markdown 章节（--section），每个用例跑 --runs 次（默认 3）基线 vs 消融成对盲测，由判官 0–10 打分、通过 trace 审计基线对目标文件的实际读取次数并按 --threshold（默认 0.5）裁决保留或删减，写 ablation-result.json 与 ablation-report.md。退出码：0 完成（keep/prune） · 2 参数、目标或用例格式错 · 4 判定无结论 · 5 会话无产出",
+		Use:   "ablate <插件内路径> | --core --model <模型> | --last-run",
+		Short: "跑减法消融：去掉插件里一个文件、目录或 Markdown 章节，看用例的是/否题还答不答得出「是」",
+		Long: `跑减法消融：把插件复制到隔离临时目录并删去指定文件、目录或 Markdown 章节（--section），每个用例「带」（完整插件）与「不带」（删去目标）各跑 --runs 次（默认 3）。判官是回放的匿名 A/B 判官，只答用例自己的是/否题并给出处，两边顺序随机。每个用例数两边答「是」的次数，判官没给出可解析的是/否的那一次不计入，结果里写有效次数。
+
+归类（次数不是 3 时按同样的比例读）：
+  带全是、不带全是 → 已内化，可删候选
+  带全是、不带全否 → 有用
+  带全是、不带部分是 → 不定，保留（不列可删）
+  带不全是 → 退化候选
+
+另通过 trace 数「带」那边对目标文件的实际读取次数，0 次的标为死文档信号。写 ablation-result.json 与 ablation-report.md。
+
+用例可写 guards（这个用例守的规则：插件内文件路径，或 {"path","section"}，数组）和 core（true 表示进换代代表集）；形状不对算格式错。
+
+换代对照（--core --model <新模型>，不给插件内路径、--case、--cases）：跑全部 core: true 的用例，「不带」那边去掉这个用例 guards 的每一条。core 用例没写 guards，或 guards 指的文件、小节在插件里不存在，退出 2 并点名。开跑前打印用例数、次数、预计花费（单边按本机回放花费的 p50 $0.85 到 p90 $1.98 算）和整轮上限（--budget，默认 150 美元）；累计花费到了上限就不再开新用例，没跑的列出来。某个用例有一次会话（带、不带或判官）没有产出，这一例归「没跑成（会话无产出）」，写明第几次、哪一边，接着跑下一个用例，花掉的钱照样计入上限。退化候选用 ~/.idea-loop/evolve/runs.jsonl 里上一次记录的模型补跑「带」一次：旧模型答是 → 退化，已确认；也答否 → 旧模型也做不到；没有上次记录、上次就是这个模型、旧模型跑不起来或超预算 → 未确认，补跑花费计入上限。交回「已内化、可删」「退化」两张表和其余一张简表，写 core-result.json 与 core-report.md，再往 runs.jsonl 追加一行（日期、模型、插件版本、每例两边「是」的次数与归类，没跑成的记成 no-result、不记次数，不含对话内容）。--last-run 只读，打印上一次的模型与日期，没有记录时说还没跑过。
+
+退出码：0 完成 · 2 参数、目标或用例格式错 · 4 有用例两边都没有有效次数（无结论） · 5 会话无产出（--core 下其余用例的结果和记录已写出，只是不完整）`,
 		Args: func(cmd *cobra.Command, args []string) error {
-			if len(args) == 0 {
-				return &nexterr.Exit{Code: ExitBadArgs, Msg: "用法：dyna eval ablate <插件内路径> [--section <标题>] (--case <名字> | --cases a,b) [--runs 3] [--threshold 0.5] [--worktree <dir>] [--out <dir>]"}
+			core, _ := cmd.Flags().GetBool("core")
+			lastRun, _ := cmd.Flags().GetBool("last-run")
+			if len(args) == 0 && !core && !lastRun {
+				return &nexterr.Exit{Code: ExitBadArgs, Msg: "用法：dyna eval ablate <插件内路径> [--section <标题>] (--case <名字> | --cases a,b) [--runs 3] [--worktree <dir>] [--out <dir>]；换代对照用 --core --model <模型>"}
 			}
 			if len(args) > 1 {
 				return &nexterr.Exit{Code: ExitBadArgs, Msg: fmt.Sprintf("unknown argument: %s", args[1])}
@@ -59,6 +80,21 @@ func ablateCommand(d Deps) *cobra.Command {
 			if err != nil {
 				return &nexterr.Exit{Code: ExitBadArgs, Msg: err.Error()}
 			}
+			switch {
+			case o.LastRun:
+				if o.Core || o.Target != "" || o.Case != "" || len(o.Cases) > 0 {
+					return &nexterr.Exit{Code: ExitBadArgs, Msg: "--last-run 只读上一次换代对照的记录，不跟插件内路径、--core、--case、--cases 一起给"}
+				}
+				return d.runAblateLastRun()
+			case o.Core:
+				if o.Target != "" || o.Case != "" || len(o.Cases) > 0 || o.SectionExplicit {
+					return &nexterr.Exit{Code: ExitBadArgs, Msg: "--core 跑的是全部 core: true 的用例，去掉的是各用例 guards 写的规则：不跟插件内路径、--section、--case、--cases 一起给"}
+				}
+				return d.runAblateCore(o)
+			}
+			if o.BudgetExplicit {
+				return &nexterr.Exit{Code: ExitBadArgs, Msg: "--budget 只配 --core（换代对照的整轮上限）"}
+			}
 			return d.runAblate(o)
 		},
 	}
@@ -71,7 +107,8 @@ func ablateCommand(d Deps) *cobra.Command {
 	f.String("case", "", "要跑的单个用例名")
 	f.String("cases", "", "要跑的多个用例名，逗号分隔")
 	f.Int("runs", DefaultAblationRuns, "每个用例跑的独立对照副本数")
-	f.Float64("threshold", DefaultAblationThreshold, "预注册淘汰线：基线中位数至少需高出消融版的分差")
+	f.String("threshold", "", "已去掉：判定改成了用例的是/否题")
+	_ = f.MarkHidden("threshold")
 	f.String("repo", "", "被测项目的 git 仓库目录（默认从 --worktree 或当前目录的 git 根取）")
 	f.String("out", DefaultReplayOut, "运行产物输出目录（结果落在 <out>/ablation/<runId>）")
 	f.String("model", "", "传给 Claude 会话的模型别名")
@@ -81,6 +118,9 @@ func ablateCommand(d Deps) *cobra.Command {
 	f.String("worktree", "", "工作树目录，等价于 --repo <dir> --after-plugin <dir>/idea-loop --cases-root <dir>/idea-loop/evals/retro")
 	f.String("home-repo", "", "home 仓库目录（用例带 home_commit 时必填）")
 	f.String("after-dyna", "", "会话使用的 dyna 路径（覆盖 IDEA_LOOP_DYNA_BIN）")
+	f.Bool("core", false, "换代对照：跑全部 core: true 的用例，「不带」去掉各用例 guards 的规则（要配 --model）")
+	f.String("budget", strconv.FormatFloat(DefaultCoreBudget, 'f', -1, 64), "--core 整轮花费上限（美元，默认 150）")
+	f.Bool("last-run", false, "只读：打印上一次换代对照的模型与日期")
 
 	registry.Mark(c, registry.CallerSession, "dyna eval ablate --help")
 	return c
@@ -105,8 +145,7 @@ func parseAblateOptions(cmd *cobra.Command, args []string) (AblateOptions, error
 	}
 	o.Runs, _ = f.GetInt("runs")
 	o.RunsExplicit = f.Changed("runs")
-	o.Threshold, _ = f.GetFloat64("threshold")
-	o.ThresholdExplicit = f.Changed("threshold")
+	o.ThresholdGiven = f.Changed("threshold")
 	if o.Repo, err = absIfSet(mustStr(f, "repo")); err != nil {
 		return o, err
 	}
@@ -130,6 +169,17 @@ func parseAblateOptions(cmd *cobra.Command, args []string) (AblateOptions, error
 	}
 	if o.AfterDyna, err = absIfSet(mustStr(f, "after-dyna")); err != nil {
 		return o, err
+	}
+	o.Core, _ = f.GetBool("core")
+	o.LastRun, _ = f.GetBool("last-run")
+	o.BudgetExplicit = f.Changed("budget")
+	o.Budget = DefaultCoreBudget
+	if o.BudgetExplicit {
+		bv, err := strconv.ParseFloat(strings.TrimSpace(mustStr(f, "budget")), 64)
+		if err != nil || math.IsNaN(bv) || math.IsInf(bv, 0) || bv <= 0 {
+			return o, fmt.Errorf("--budget 要写一个大于 0 的美元数")
+		}
+		o.Budget = bv
 	}
 	return o, nil
 }
@@ -159,6 +209,11 @@ type ablationTrialParams struct {
 	Codex        string
 	ChildEnv     []string
 	TimeoutMin   float64
+	// Model, when set, overrides opts.Model for the sessions (not the judge): the old model of a regression check.
+	Model string
+	// BaselineOnly runs only the "with" side and judges it against CompareProduct in the "without" slot.
+	BaselineOnly   bool
+	CompareProduct string
 }
 
 type ablationTrialOutcome struct {
@@ -166,6 +221,17 @@ type ablationTrialOutcome struct {
 	Trial    *AblationTrial
 	Message  string
 	TrialDir string
+	// Side is whose session had no result when Code is ExitNoResult: 带, 不带 or 判官.
+	Side string
+	// SpentCost is what the sessions that did finish cost when Code is ExitNoResult.
+	SpentCost float64
+}
+
+func sideLabel(side string) string {
+	if side == "baseline" {
+		return "带"
+	}
+	return "不带"
 }
 
 func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case, p ablationTrialParams) (ablationTrialOutcome, error) {
@@ -182,6 +248,13 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 	}{
 		{side: "baseline", plugin: t.AfterPlugin},
 		{side: "ablated", plugin: p.Ablated.Dir},
+	}
+	if p.BaselineOnly {
+		sides = sides[:1]
+	}
+	sessionModel := opts.Model
+	if p.Model != "" {
+		sessionModel = p.Model
 	}
 
 	products := map[string]string{}
@@ -271,7 +344,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 				Env:              sideEnv,
 				PluginDirs:       []string{stagedDir},
 				SkipPermissions:  true,
-				Model:            opts.Model,
+				Model:            sessionModel,
 				StreamPath:       streamPath,
 				StopOnEscalation: false,
 				Timeout:          timeout,
@@ -282,6 +355,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 					Code:     ExitNoResult,
 					Message:  fmt.Sprintf("第 %d 次 %s 没有产出 result（%v），现场在 %s", p.TrialIndex, s.side, err, dir),
 					TrialDir: p.TrialDir,
+					Side:     sideLabel(s.side),
 				}, nil
 			}
 
@@ -323,6 +397,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 					Code:     ExitNoResult,
 					Message:  fmt.Sprintf("第 %d 次 %s 没有产出 result（%s），现场在 %s", p.TrialIndex, s.side, why, dir),
 					TrialDir: p.TrialDir,
+					Side:     sideLabel(s.side),
 				}, nil
 			}
 
@@ -369,6 +444,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 					Code:     ExitNoResult,
 					Message:  fmt.Sprintf("第 %d 次 %s 的体检（dyna trace read）读不了：%v；现场在 %s", p.TrialIndex, s.side, err, dir),
 					TrialDir: p.TrialDir,
+					Side:     sideLabel(s.side),
 				}, nil
 			}
 			session, err := trace.ReadSessionWith(streamPath, trace.Deps{GitTop: gitTopBase}, scope)
@@ -378,6 +454,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 					Code:     ExitNoResult,
 					Message:  fmt.Sprintf("第 %d 次 %s 的体检（dyna trace read）读不了：%v；现场在 %s", p.TrialIndex, s.side, err, dir),
 					TrialDir: p.TrialDir,
+					Side:     sideLabel(s.side),
 				}, nil
 			}
 			if s.side == "baseline" {
@@ -396,6 +473,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 			return ablationTrialOutcome{}, runErr
 		}
 		if resOutcome != nil {
+			resOutcome.SpentCost = costs.sessionsSum()
 			return *resOutcome, nil
 		}
 	}
@@ -404,12 +482,15 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 	if err := os.MkdirAll(judgeDir, 0o755); err != nil {
 		return ablationTrialOutcome{}, err
 	}
+	if p.BaselineOnly {
+		products["ablated"] = p.CompareProduct
+	}
 	ablatedIs := pickAblatedLetter(env)
 	prodA, prodB := products["baseline"], products["ablated"]
 	if ablatedIs == "A" {
 		prodA, prodB = products["ablated"], products["baseline"]
 	}
-	judgePrompt := BuildAblationJudgePrompt(c, prodA, prodB)
+	judgePrompt := BuildJudgePrompt(c, prodA, prodB)
 	judge := "claude"
 	if p.Codex != "" {
 		judge = "codex"
@@ -420,7 +501,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 		promptFile := filepath.Join(judgeDir, "prompt.md")
 		_ = os.WriteFile(promptFile, []byte(judgePrompt), 0o644)
 		outPath := filepath.Join(judgeDir, "codex.stdout.txt")
-		fmt.Fprintf(out, "  [第 %d 次] 盲测评分（Codex）…", p.TrialIndex)
+		fmt.Fprintf(out, "  [第 %d 次] 盲测判定（Codex）…", p.TrialIndex)
 		text, err := agent.RunCodex(agent.CodexRunOptions{
 			Bin:     p.Codex,
 			Prompt:  judgePrompt,
@@ -448,7 +529,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 
 	if judge == "claude" {
 		jStream := filepath.Join(judgeDir, "run.stream.jsonl")
-		fmt.Fprintf(out, "  [第 %d 次] 盲测评分 …", p.TrialIndex)
+		fmt.Fprintf(out, "  [第 %d 次] 盲测判定 …", p.TrialIndex)
 		j, err := agent.RunClaude(agent.ClaudeRunOptions{
 			Bin:        claudeBin,
 			Prompt:     judgePrompt,
@@ -465,9 +546,11 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 			}
 			fmt.Fprintf(out, " 没有产出 result（%s），见 %s\n", codeStr, judgeDir)
 			return ablationTrialOutcome{
-				Code:     ExitNoResult,
-				Message:  fmt.Sprintf("第 %d 次判定会话没有产出 result（%s），现场在 %s", p.TrialIndex, codeStr, judgeDir),
-				TrialDir: p.TrialDir,
+				Code:      ExitNoResult,
+				Message:   fmt.Sprintf("第 %d 次判定会话没有产出 result（%s），现场在 %s", p.TrialIndex, codeStr, judgeDir),
+				TrialDir:  p.TrialDir,
+				Side:      "判官",
+				SpentCost: costs.sessionsSum(),
 			}, nil
 		}
 		costs.Judge = j.Digest.Result.Cost
@@ -476,7 +559,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 	}
 	_ = os.WriteFile(filepath.Join(judgeDir, "result.txt"), []byte(judgeText), 0o644)
 
-	verdict := ParseAblationVerdict(judgeText)
+	verdict := ParseVerdict(judgeText)
 	verdicts := AblationVerdictsBySide(verdict, ablatedIs)
 	totalCost := 0.0
 	if costs.Baseline != nil {
@@ -505,11 +588,10 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 	if err := writeJSONFile(filepath.Join(p.TrialDir, "trial-result.json"), trial); err != nil {
 		return ablationTrialOutcome{}, err
 	}
-	code := ExitPass
 	if verdicts == nil {
-		code = ExitInconclusive
+		fmt.Fprintf(out, "  [第 %d 次] 判官没给出可解析的是/否，这一次不计入，见 %s\n", p.TrialIndex, judgeDir)
 	}
-	return ablationTrialOutcome{Code: code, Trial: &trial, TrialDir: p.TrialDir}, nil
+	return ablationTrialOutcome{Code: ExitPass, Trial: &trial, TrialDir: p.TrialDir}, nil
 }
 
 func (d Deps) runAblate(opts AblateOptions) error {
@@ -523,12 +605,8 @@ func (d Deps) runAblate(opts AblateOptions) error {
 	if runsPerCase < 1 {
 		return bad(fmt.Sprintf("--runs 必须是大于等于 1 的整数（现在是 %d）", runsPerCase))
 	}
-	threshold := opts.Threshold
-	if !opts.ThresholdExplicit && threshold == 0 {
-		threshold = DefaultAblationThreshold
-	}
-	if math.IsNaN(threshold) || math.IsInf(threshold, 0) || threshold < 0 {
-		return bad(fmt.Sprintf("--threshold 必须是大于等于 0 的数字（现在是 %v）", threshold))
+	if opts.ThresholdGiven {
+		return bad("--threshold 已去掉：消融不再打 0–10 分，判定改成了用例自己的是/否题，按「带」「不带」答「是」的次数归类（见 dyna eval ablate --help），去掉这个参数再跑")
 	}
 	if opts.TimeoutMinExplicit && (math.IsNaN(opts.TimeoutMin) || math.IsInf(opts.TimeoutMin, 0) || opts.TimeoutMin <= 0) {
 		return bad(fmt.Sprintf("--timeout-min 必须大于 0（现在是 %v）", opts.TimeoutMin))
@@ -651,8 +729,8 @@ func (d Deps) runAblate(opts AblateOptions) error {
 	}
 	fmt.Fprintf(out, "--ablate 减法消融：目标 %s%s（%s，共 %d 个文件，移出 %d 字节）\n",
 		ablated.Target, secNote, ablated.Kind, len(ablated.TargetFiles), ablated.RemovedBytes)
-	fmt.Fprintf(out, "用例：%s · 每用例 %d 次独立对照 · 预注册淘汰线 %s · 预计花费约 %s–%s\n",
-		strings.Join(names, "、"), runsPerCase, fmtFloat(threshold), formatUSDVal(est.Low), formatUSDVal(est.High))
+	fmt.Fprintf(out, "用例：%s · 每用例「带」「不带」各 %d 次，判官答是/否题 · 预计花费约 %s–%s\n",
+		strings.Join(names, "、"), runsPerCase, formatUSDVal(est.Low), formatUSDVal(est.High))
 	if codex != "" {
 		fmt.Fprintf(out, "评委：Codex（%s）\n", codex)
 	} else {
@@ -681,14 +759,14 @@ func (d Deps) runAblate(opts AblateOptions) error {
 	targetCtx.Repo = repo
 
 	trials := make([]AblationTrial, 0, len(found)*runsPerCase)
-	var baselineScores []float64
-	var ablatedScores []float64
+	caseVerdicts := make([]AblationCaseVerdict, 0, len(found))
 	var baselineAudits []ReadAudit
 	anyInconclusive := false
 	totalCost := 0.0
 
 	for _, c := range found {
 		fmt.Fprintf(out, "\n用例 %s（%d 次独立副本）：\n", c.Name, runsPerCase)
+		caseStart := len(trials)
 		for k := 1; k <= runsPerCase; k++ {
 			trialDir := filepath.Join(runDir, "trials", c.Name, fmt.Sprintf("run-%d", k))
 			res, err := d.executeAblationTrial(opts, targetCtx, c, ablationTrialParams{
@@ -712,22 +790,15 @@ func (d Deps) runAblate(opts AblateOptions) error {
 			if res.Trial.BaselineReads != nil {
 				baselineAudits = append(baselineAudits, *res.Trial.BaselineReads)
 			}
-			if res.Trial.Verdicts != nil {
-				baselineScores = append(baselineScores, res.Trial.Verdicts.Baseline.Score)
-				ablatedScores = append(ablatedScores, res.Trial.Verdicts.Ablated.Score)
-			} else {
-				anyInconclusive = true
-			}
 		}
+		v := TallyAblationCase(c.Name, runsPerCase, trials[caseStart:])
+		if v.Kind == "inconclusive" {
+			anyInconclusive = true
+		}
+		caseVerdicts = append(caseVerdicts, v)
 	}
 
 	readAudit := AggregateReadAudits(baselineAudits, ablated.TargetFiles)
-	decision := DecideAblationVerdict(baselineScores, ablatedScores, threshold, &readAudit)
-	if anyInconclusive {
-		decision.Recommendation = "inconclusive"
-		decision.Label = "没有结论"
-		decision.Reason = "部分或全部盲测副本未产出有效 0–10 分数，无法按预注册淘汰线裁决"
-	}
 	cost := round2(totalCost)
 	var judgesUsed []string
 	judgeSeen := map[string]bool{}
@@ -748,28 +819,21 @@ func (d Deps) runAblate(opts AblateOptions) error {
 	}
 
 	result := AblationResult{
-		Mode:           "ablation",
-		RunID:          runID,
-		RunDir:         runDir,
-		Target:         ablated.Target,
-		Kind:           ablated.Kind,
-		Section:        ablated.Section,
-		TargetFiles:    ablated.TargetFiles,
-		RemovedBytes:   ablated.RemovedBytes,
-		Cases:          names,
-		RunsPerCase:    runsPerCase,
-		Threshold:      threshold,
-		Judge:          judge,
-		Recommendation: decision.Recommendation,
-		Label:          decision.Label,
-		Reason:         decision.Reason,
-		DeadDocWarning: decision.DeadDocWarning,
-		Baseline:       decision.Baseline,
-		Ablated:        decision.Ablated,
-		Comparison:     decision.Comparison,
-		ReadAudit:      readAudit,
-		Trials:         trials,
-		Cost:           &cost,
+		Mode:         "ablation",
+		RunID:        runID,
+		RunDir:       runDir,
+		Target:       ablated.Target,
+		Kind:         ablated.Kind,
+		Section:      ablated.Section,
+		TargetFiles:  ablated.TargetFiles,
+		RemovedBytes: ablated.RemovedBytes,
+		Cases:        names,
+		RunsPerCase:  runsPerCase,
+		Judge:        judge,
+		CaseVerdicts: caseVerdicts,
+		ReadAudit:    readAudit,
+		Trials:       trials,
+		Cost:         &cost,
 	}
 	reportMd := FormatAblationReport(result)
 	if err := writeJSONFile(filepath.Join(runDir, "ablation-result.json"), result); err != nil {
@@ -779,7 +843,7 @@ func (d Deps) runAblate(opts AblateOptions) error {
 		return err
 	}
 	fmt.Fprintf(out, "\n%s\n", reportMd)
-	if decision.Recommendation == "inconclusive" {
+	if anyInconclusive {
 		return &nexterr.Exit{Code: ExitInconclusive}
 	}
 	return nil

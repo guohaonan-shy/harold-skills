@@ -57,6 +57,8 @@ description 常驻每轮上下文，只写触发路由所需信息（细则见 [
 
 **路由用例**：一句原话加必载/禁载 skill（可选 reference），只跑改后插件前几轮、代码判，放 `idea-loop/evals/route/cases/<用例>/case.json`；新加模型可调 skill 须同改动带用例。**路由回归**：`dyna eval route --changed origin/<基准分支>`，退出 1 即挡（改 description 或增删 skill 跑整套，只改正文或 `references/` 跑期望含它的，没碰 skill 零花费退出 0；细则见 `dyna eval route --help`）。
 
+**换代对照**：底座模型换代时人敲 `/idea-loop:evolve`，跑 `dyna eval ablate --core`，按代表用例「带 / 不带」它守的规则答是/否题，找出已内化可删的规则和退化的用例。回放用例的 `guards` 写它守的规则（插件内文件，可带小节），`core: true` 进代表集、必须有 `guards`；细则见 `dyna eval ablate --help`。
+
 **有意例外：`idea-loop` 的「标注样本」**（`idea-loop/evals/<skill>/cases/`，**不打分**）：面向人的交付物改对应 skill 时跑 `dyna eval replay --cases-root idea-loop/evals/<skill>` 对比改前改后，人工推翻记 `annotations.md` 再 `--settle`。三组：`evidence`、`to-spec`（#451）、`pr`（#452，跨仓需 `--repo`），清单见目录及测试。
 
 ## 构建新 skill 的工作流

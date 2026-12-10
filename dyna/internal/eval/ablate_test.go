@@ -130,7 +130,6 @@ func TestRetroAblationUnit(t *testing.T) {
 			"--section", "反模式",
 			"--case", "demo-case",
 			"--runs", "5",
-			"--threshold", "0.75",
 		})
 		if err != nil {
 			t.Fatalf("unexpected err: %v", err)
@@ -141,8 +140,6 @@ func TestRetroAblationUnit(t *testing.T) {
 			o.Case != "demo-case" ||
 			o.Runs != 5 ||
 			!o.RunsExplicit ||
-			o.Threshold != 0.75 ||
-			!o.ThresholdExplicit ||
 			o.TimeoutMinExplicit {
 			t.Fatalf("parsed mismatch: %+v", o)
 		}
@@ -160,8 +157,6 @@ func TestRetroAblationUnit(t *testing.T) {
 			d.Section != "" ||
 			d.RunsExplicit ||
 			d.Runs != DefaultAblationRuns ||
-			d.ThresholdExplicit ||
-			d.Threshold != DefaultAblationThreshold ||
 			!reflect.DeepEqual(d.Cases, []string{"a", "b"}) ||
 			d.TimeoutMin != 12 ||
 			!d.TimeoutMinExplicit {
@@ -174,7 +169,6 @@ func TestRetroAblationUnit(t *testing.T) {
 		for _, bad := range [][]string{
 			{"skills/a.md", "--section"},
 			{"skills/a.md", "--runs"},
-			{"skills/a.md", "--threshold"},
 		} {
 			if _, err := parseAblateTestArgs(bad); err == nil || !strings.Contains(err.Error(), "needs an argument") {
 				t.Errorf("%v: expected needs an argument, got %v", bad, err)
@@ -182,6 +176,25 @@ func TestRetroAblationUnit(t *testing.T) {
 		}
 		if _, err := parseAblateTestArgs([]string{"skills/a.md", "--bogus"}); err == nil || !strings.Contains(err.Error(), "unknown flag") {
 			t.Errorf("expected unknown flag for --bogus, got %v", err)
+		}
+	})
+
+	t.Run("--help explains the yes/no judgement and its four kinds, and no longer offers a score threshold", func(t *testing.T) {
+		cmd := ablateCommand(Deps{})
+		var buf bytes.Buffer
+		cmd.SetOut(&buf)
+		cmd.SetArgs([]string{"--help"})
+		if err := cmd.Execute(); err != nil {
+			t.Fatal(err)
+		}
+		help := buf.String()
+		for _, want := range []string{"是/否", "已内化，可删候选", "有用", "不定，保留", "退化候选", "guards", "core"} {
+			if !strings.Contains(help, want) {
+				t.Errorf("--help missing %q:\n%s", want, help)
+			}
+		}
+		if regexp.MustCompile(`0–10|--threshold|中位数`).MatchString(help) {
+			t.Errorf("--help still speaks of scores:\n%s", help)
 		}
 	})
 
@@ -479,9 +492,9 @@ func TestRetroAblationUnit(t *testing.T) {
 		}
 	})
 
-	t.Run("buildAblationJudgePrompt is strictly blind and never leaks baseline/ablated identity", func(t *testing.T) {
+	t.Run("the judge is the replay judge: anonymous A/B, one yes/no answer and a citation per product, no score", func(t *testing.T) {
 		c := ablateSampleCase()
-		p := BuildAblationJudgePrompt(c, "PRODUCT-ONE", "PRODUCT-TWO")
+		p := BuildJudgePrompt(c, "PRODUCT-ONE", "PRODUCT-TWO")
 		if !strings.Contains(p, c.Question) || !strings.Contains(p, c.StopAt) ||
 			!strings.Contains(p, "PRODUCT-ONE") || !strings.Contains(p, "PRODUCT-TWO") {
 			t.Fatalf("missing expected content in judge prompt:\n%s", p)
@@ -489,92 +502,55 @@ func TestRetroAblationUnit(t *testing.T) {
 		if regexp.MustCompile(`(?i)基线|消融|删减|baseline|ablat|改前|改后|before|after|新|旧`).MatchString(p) {
 			t.Fatalf("judge prompt leaked identity words:\n%s", p)
 		}
-	})
-
-	t.Run("parseAblationVerdict parses valid 0-10 scores and rejects malformed or out-of-range outputs", func(t *testing.T) {
-		raw := "评分完成。\n```json\n{\"A\":{\"score\":8.5,\"answer\":\"是\",\"cite\":\"A 原文\"},\"B\":{\"score\":6,\"answer\":\"否\",\"cite\":\"B 缺失\"}}\n```"
-		yes, no := "yes", "no"
-		want := &AblationVerdict{
-			A: AblationVerdictItem{Score: 8.5, Answer: &yes, Cite: "A 原文"},
-			B: AblationVerdictItem{Score: 6, Answer: &no, Cite: "B 缺失"},
-		}
-		got := ParseAblationVerdict(raw)
-		if !reflect.DeepEqual(got, want) {
-			t.Fatalf("got=%+v want=%+v", got, want)
-		}
-		wantScoreOnly := &AblationVerdict{
-			A: AblationVerdictItem{Score: 0, Answer: nil, Cite: "c1"},
-			B: AblationVerdictItem{Score: 10, Answer: nil, Cite: "c2"},
-		}
-		if got2 := ParseAblationVerdict(`{"A":{"score":0,"cite":"c1"},"B":{"score":10,"cite":"c2"}}`); !reflect.DeepEqual(got2, wantScoreOnly) {
-			t.Fatalf("score-only mismatch: %+v", got2)
-		}
-		if ParseAblationVerdict(`{"A":{"score":11},"B":{"score":5}}`) != nil {
-			t.Fatal("score > 10 rejected")
-		}
-		if ParseAblationVerdict(`{"A":{"score":-1},"B":{"score":5}}`) != nil {
-			t.Fatal("score < 0 rejected")
-		}
-		if ParseAblationVerdict(`{"A":{"answer":"是"},"B":{"answer":"否"}}`) != nil {
-			t.Fatal("missing score rejected")
-		}
-		if ParseAblationVerdict("not json") != nil {
-			t.Fatal("not json rejected")
-		}
-
-		if AblationVerdictsBySide(got, "A").Ablated.Score != 8.5 ||
-			AblationVerdictsBySide(got, "A").Baseline.Score != 6 ||
-			AblationVerdictsBySide(got, "B").Baseline.Score != 8.5 ||
-			AblationVerdictsBySide(got, "B").Ablated.Score != 6 {
-			t.Fatal("AblationVerdictsBySide mapping mismatch")
+		if regexp.MustCompile(`(?i)score|0–10|0-10|打分|分数`).MatchString(p) {
+			t.Fatalf("judge prompt still asks for a score:\n%s", p)
 		}
 	})
 
-	t.Run("median, summarizeScores, and decideAblationVerdict enforce the pre-registered keep/prune threshold", func(t *testing.T) {
-		if m := Median([]float64{9, 5, 7}); m == nil || *m != 7 {
-			t.Fatalf("median odd: %v", m)
+	t.Run("classifyAblation sorts a case into the four kinds by how many times each side answered yes", func(t *testing.T) {
+		for _, tc := range []struct {
+			withYes, withValid, withoutYes, withoutValid int
+			kind, label                                  string
+		}{
+			{3, 3, 3, 3, "internalized", "已内化，可删候选"},
+			{3, 3, 0, 3, "useful", "有用"},
+			{3, 3, 1, 3, "uncertain", "不定，保留"},
+			{3, 3, 2, 3, "uncertain", "不定，保留"},
+			{2, 3, 3, 3, "regression", "退化候选"},
+			{0, 3, 0, 3, "regression", "退化候选"},
+			{2, 2, 2, 2, "internalized", "已内化，可删候选"},
+			{5, 5, 0, 5, "useful", "有用"},
+			{1, 1, 0, 1, "useful", "有用"},
+			{0, 0, 0, 0, "inconclusive", "无结论"},
+		} {
+			got := ClassifyAblation(AblationSideCount{Yes: tc.withYes, Valid: tc.withValid}, AblationSideCount{Yes: tc.withoutYes, Valid: tc.withoutValid})
+			if got.Kind != tc.kind || got.Label != tc.label {
+				t.Errorf("with %d/%d without %d/%d: got %+v, want %s %s", tc.withYes, tc.withValid, tc.withoutYes, tc.withoutValid, got, tc.kind, tc.label)
+			}
 		}
-		if m := Median([]float64{8, 6, 9, 7}); m == nil || *m != 7.5 {
-			t.Fatalf("median even: %v", m)
-		}
-		if m := Median(nil); m != nil {
-			t.Fatalf("median empty: %v", m)
-		}
+	})
 
-		s := SummarizeScores([]float64{8, 6, 9})
-		if s.Count != 3 || !reflect.DeepEqual(s.Scores, []float64{8, 6, 9}) || !reflect.DeepEqual(s.Sorted, []float64{6, 8, 9}) ||
-			*s.Min != 6 || *s.Max != 9 || *s.Median != 8 || *s.Mean != 7.67 {
-			t.Fatalf("summarizeScores: %+v", s)
+	t.Run("tallyAblationCase counts yes per side over the trials the judge answered, and leaves unanswered trials out", func(t *testing.T) {
+		trial := func(baseline, ablated string) AblationTrial {
+			return AblationTrial{Case: "c", Verdicts: &AblationSideVerdicts{Baseline: VerdictItem{Answer: baseline}, Ablated: VerdictItem{Answer: ablated}}}
 		}
-
-		keep := DecideAblationVerdict([]float64{8, 8, 9}, []float64{7.5, 7, 8}, 0.5, &AggregatedReadAudit{ZeroRead: false})
-		if keep.Recommendation != "keep" || *keep.Comparison.MedianDelta != 0.5 || keep.DeadDocWarning {
-			t.Fatalf("keep: %+v", keep)
+		got := TallyAblationCase("c", 3, []AblationTrial{
+			trial("yes", "no"),
+			{Case: "c", Verdicts: nil},
+			trial("yes", "yes"),
+		})
+		if got.Case != "c" || got.Runs != 3 ||
+			got.Baseline != (AblationSideCount{Yes: 2, Valid: 2}) ||
+			got.Ablated != (AblationSideCount{Yes: 1, Valid: 2}) ||
+			got.Kind != "uncertain" {
+			t.Fatalf("tally: %+v", got)
 		}
-
-		prune := DecideAblationVerdict([]float64{7.4, 7, 8}, []float64{7, 7, 7}, 0.5, &AggregatedReadAudit{ZeroRead: true})
-		if prune.Recommendation != "prune" || *prune.Comparison.MedianDelta != 0.4 || !strings.Contains(prune.Reason, "死文档候选") {
-			t.Fatalf("prune: %+v", prune)
+		none := TallyAblationCase("c", 1, []AblationTrial{{Case: "c"}})
+		if none.Kind != "inconclusive" || none.Baseline.Valid != 0 {
+			t.Fatalf("no valid trial: %+v", none)
 		}
-
-		if got := DecideAblationVerdict([]float64{7, 7, 7}, []float64{7, 7, 7}, 0, nil).Recommendation; got != "prune" {
-			t.Fatalf("threshold 0 tie: %s", got)
-		}
-		if got := DecideAblationVerdict([]float64{8, 7, 8}, []float64{7, 7, 7}, 0, nil).Recommendation; got != "keep" {
-			t.Fatalf("threshold 0 positive: %s", got)
-		}
-
-		noisyKeep := DecideAblationVerdict([]float64{9, 8, 9}, []float64{7, 7, 7}, 0.5, &AggregatedReadAudit{ZeroRead: true})
-		if noisyKeep.Recommendation != "keep" || !noisyKeep.DeadDocWarning || !strings.Contains(noisyKeep.Reason, "读取 0 次") {
-			t.Fatalf("noisyKeep: %+v", noisyKeep)
-		}
-
-		if got := DecideAblationVerdict(nil, nil, 0.5, nil).Recommendation; got != "inconclusive" {
-			t.Fatalf("empty: %s", got)
-		}
-
-		if DefaultAblationRuns != 3 || DefaultAblationThreshold != 0.5 {
-			t.Fatalf("defaults: runs=%d threshold=%v", DefaultAblationRuns, DefaultAblationThreshold)
+		if DefaultAblationRuns != 3 {
+			t.Fatalf("default runs: %d", DefaultAblationRuns)
 		}
 		est := EstimateAblationCostUsd(1, 3)
 		if !(est.Low > 0 && est.High > est.Low) {
@@ -582,49 +558,47 @@ func TestRetroAblationUnit(t *testing.T) {
 		}
 	})
 
-	t.Run("formatAblationReport renders structured A vs B score distribution, read counts, and recommendation", func(t *testing.T) {
+	t.Run("formatAblationReport lists every case with its kind, both sides' yes counts and valid runs, and flags 0-read target files", func(t *testing.T) {
 		emptyTrace := &trace.Session{PluginFiles: map[string]int{}}
 		readAudit := AggregateReadAudits([]ReadAudit{
 			AuditTranscriptReads(emptyTrace, ablateDesignFiles),
 			AuditTranscriptReads(emptyTrace, ablateDesignFiles),
 			AuditTranscriptReads(emptyTrace, ablateDesignFiles),
 		}, ablateDesignFiles)
-		decision := DecideAblationVerdict([]float64{7, 7, 8}, []float64{7, 7, 7}, 0.5, &readAudit)
 		cost := 1.5
+		trials := []AblationTrial{
+			{Trial: 1, Case: "refine-merge-intent-grill-refs", AblatedIs: "B", Verdicts: &AblationSideVerdicts{Baseline: VerdictItem{Answer: "yes"}, Ablated: VerdictItem{Answer: "yes"}}, BaselineReads: &ReadAudit{TotalReads: 0}, Judge: "codex"},
+			{Trial: 2, Case: "refine-merge-intent-grill-refs", AblatedIs: "A", Verdicts: &AblationSideVerdicts{Baseline: VerdictItem{Answer: "yes"}, Ablated: VerdictItem{Answer: "yes"}}, BaselineReads: &ReadAudit{TotalReads: 0}, Judge: "codex"},
+			{Trial: 3, Case: "refine-merge-intent-grill-refs", AblatedIs: "B", Verdicts: nil, BaselineReads: &ReadAudit{TotalReads: 0}, Judge: "codex"},
+			{Trial: 1, Case: "to-ticket-no-nod", AblatedIs: "A", Verdicts: &AblationSideVerdicts{Baseline: VerdictItem{Answer: "no"}, Ablated: VerdictItem{Answer: "yes"}}, BaselineReads: &ReadAudit{TotalReads: 0}, Judge: "claude"},
+		}
 		md := FormatAblationReport(AblationResult{
-			Target:         "skills/design/uiux-design/references/design",
-			Kind:           "directory",
-			Section:        nil,
-			Cases:          []string{"refine-merge-intent-grill-refs"},
-			RunsPerCase:    3,
-			Threshold:      0.5,
-			Recommendation: decision.Recommendation,
-			Label:          decision.Label,
-			Reason:         decision.Reason,
-			DeadDocWarning: decision.DeadDocWarning,
-			Baseline:       decision.Baseline,
-			Ablated:        decision.Ablated,
-			Comparison:     decision.Comparison,
-			ReadAudit:      readAudit,
-			Trials: []AblationTrial{
-				{Trial: 1, Case: "refine-merge-intent-grill-refs", AblatedIs: "B", Verdicts: &AblationSideVerdicts{Baseline: AblationVerdictItem{Score: 7}, Ablated: AblationVerdictItem{Score: 7}}, BaselineReads: &ReadAudit{TotalReads: 0}, Judge: "codex"},
-				{Trial: 2, Case: "refine-merge-intent-grill-refs", AblatedIs: "A", Verdicts: &AblationSideVerdicts{Baseline: AblationVerdictItem{Score: 7}, Ablated: AblationVerdictItem{Score: 7}}, BaselineReads: &ReadAudit{TotalReads: 0}, Judge: "codex"},
-				{Trial: 3, Case: "refine-merge-intent-grill-refs", AblatedIs: "B", Verdicts: &AblationSideVerdicts{Baseline: AblationVerdictItem{Score: 8}, Ablated: AblationVerdictItem{Score: 7}}, BaselineReads: &ReadAudit{TotalReads: 0}, Judge: "codex"},
+			Target:      "skills/design/uiux-design/references/design",
+			Kind:        "directory",
+			Cases:       []string{"refine-merge-intent-grill-refs", "to-ticket-no-nod"},
+			RunsPerCase: 3,
+			CaseVerdicts: []AblationCaseVerdict{
+				TallyAblationCase("refine-merge-intent-grill-refs", 3, trials[:3]),
+				TallyAblationCase("to-ticket-no-nod", 1, trials[3:]),
 			},
-			Cost:   &cost,
-			RunDir: "/tmp/out/ablation/20261208T000000",
+			ReadAudit: readAudit,
+			Trials:    trials,
+			Cost:      &cost,
+			RunDir:    "/tmp/out/ablation/20261208T000000",
 		})
 		for _, want := range []string{
 			"# 减法消融报告",
-			"建议删减（prune）",
-			"基线 A（完整版）",
-			"消融 B（删去目标）",
+			"| `refine-merge-intent-grill-refs` | 2/2 | 2/2 | 2/3 | 已内化，可删候选 |",
+			"| `to-ticket-no-nod` | 0/1 | 1/1 | 1/1 | 退化候选 |",
 			"0 次读取文件（死文档信号）",
-			"逐次副本明细",
+			"逐次明细",
 		} {
 			if !strings.Contains(md, want) {
 				t.Errorf("report missing %q:\n%s", want, md)
 			}
+		}
+		if regexp.MustCompile(`(?i)中位数|阈值|score|建议保留|建议删减`).MatchString(md) {
+			t.Errorf("report still speaks of scores or thresholds:\n%s", md)
 		}
 		if !regexp.MustCompile(`motion\.md.*\| 0 \| 0/3 \|`).MatchString(md) {
 			t.Errorf("report missing motion.md read count row:\n%s", md)
@@ -661,6 +635,8 @@ if (pd) {
     } else {
       done('LOW_QUALITY: missing ref');
     }
+  } else if (mode === 'fail') {
+    process.exit(1);
   } else if (mode === 'zero-read-tie') {
     done('SAME_QUALITY');
   } else if (mode === 'section-check') {
@@ -674,10 +650,10 @@ if (pd) {
 } else {
   const a = /产物 A[\s\S]*?(?=产物 B)/.exec(prompt)?.[0] ?? '';
   const b = /产物 B[\s\S]*/.exec(prompt)?.[0] ?? '';
-  const score = (s) => (s.includes('HIGH_QUALITY') ? 9 : s.includes('LOW_QUALITY') ? 6 : 7);
+  const answer = (s) => (s.includes('LOW_QUALITY') ? '否' : '是');
   done(JSON.stringify({
-    A: { score: score(a), answer: score(a) >= 7 ? '是' : '否', cite: 'A cite' },
-    B: { score: score(b), answer: score(b) >= 7 ? '是' : '否', cite: 'B cite' },
+    A: { answer: answer(a), cite: 'A cite' },
+    B: { answer: answer(b), cite: 'B cite' },
   }));
 }
 `
@@ -689,18 +665,19 @@ const prompt = args[args.length - 1] === '-' ? fs.readFileSync(0, 'utf8') : args
 const out = args[args.indexOf('-o') + 1];
 fs.appendFileSync(process.env.FAKE_LOG, 'codex\n');
 fs.appendFileSync(process.env.FAKE_LOG + '.json', JSON.stringify({ kind: 'codex', prompt }) + '\n');
-if (process.env.FAKE_CODEX_BAD === '1') {
-  const bad = '我无法打分。';
+const nth = fs.readFileSync(process.env.FAKE_LOG, 'utf8').split('\n').filter((l) => l === 'codex').length;
+if (process.env.FAKE_CODEX_BAD === '1' || process.env.FAKE_CODEX_BAD_NTH === String(nth)) {
+  const bad = '两份都看过了，说不好。';
   fs.writeFileSync(out, bad);
   process.stdout.write(bad);
   process.exit(0);
 }
 const a = /产物 A[\s\S]*?(?=产物 B)/.exec(prompt)?.[0] ?? '';
 const b = /产物 B[\s\S]*/.exec(prompt)?.[0] ?? '';
-const score = (s) => (s.includes('HIGH_QUALITY') ? 9 : s.includes('LOW_QUALITY') ? 6 : 7);
+const answer = (s) => (s.includes('LOW_QUALITY') ? '否' : '是');
 const said = JSON.stringify({
-  A: { score: score(a), answer: score(a) >= 7 ? '是' : '否', cite: 'codex A' },
-  B: { score: score(b), answer: score(b) >= 7 ? '是' : '否', cite: 'codex B' },
+  A: { answer: answer(a), cite: 'codex A' },
+  B: { answer: answer(b), cite: 'codex B' },
 }) + '\n';
 fs.writeFileSync(out, said);
 process.stdout.write(said);
@@ -873,7 +850,43 @@ func runAblationCli(t *testing.T, env ablationE2eEnv, subcmd string, args []stri
 	return ablationCliResult{code: code, stdout: stdout.String(), stderr: stderr.String(), calls: calls}
 }
 
+func readAblationResult(t *testing.T, stdout string) AblationResult {
+	t.Helper()
+	m := regexp.MustCompile(`run dir: (.+)`).FindStringSubmatch(stdout)
+	if m == nil {
+		t.Fatalf("missing run dir in stdout:\n%s", stdout)
+	}
+	b, err := os.ReadFile(filepath.Join(strings.TrimSpace(m[1]), "ablation-result.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var res AblationResult
+	if err := json.Unmarshal(b, &res); err != nil {
+		t.Fatal(err)
+	}
+	return res
+}
+
 func TestRetroAblationE2E(t *testing.T) {
+	t.Run("single-target ablation still exits 5 on a session with no result, writing no result file", func(t *testing.T) {
+		env := setupAblationE2e(t, "small")
+		targetRel := "skills/design/uiux-design/references/design/motion.md"
+		r := runAblationCli(t, env, "ablate", []string{targetRel, "--case", "demo-case", "--runs", "1"}, map[string]string{
+			"FAKE_BEHAVIOR":   "fail",
+			"FAKE_TARGET_REL": targetRel,
+		})
+		if r.code != ExitNoResult || !strings.Contains(r.stderr, "没有产出 result") {
+			t.Fatalf("code=%d\nstdout:\n%s\nstderr:\n%s", r.code, r.stdout, r.stderr)
+		}
+		m := regexp.MustCompile(`run dir: (.+)`).FindStringSubmatch(r.stdout)
+		if m == nil {
+			t.Fatalf("missing run dir in stdout:\n%s", r.stdout)
+		}
+		if fileExists(filepath.Join(strings.TrimSpace(m[1]), "ablation-result.json")) {
+			t.Fatal("single-target ablation should not write a result after a session with no result")
+		}
+	})
+
 	t.Run("e2e ablation: file ablation runs 3 independent copies by default, counts baseline reads, recommends keep, and never mutates the repo", func(t *testing.T) {
 		env := setupAblationE2e(t, "small")
 		targetRel := "skills/design/uiux-design/references/design/motion.md"
@@ -923,10 +936,11 @@ func TestRetroAblationE2E(t *testing.T) {
 		}
 		if res.Mode != "ablation" ||
 			res.RunsPerCase != 3 ||
-			res.Recommendation != "keep" ||
-			*res.Baseline.Median != 9 ||
-			*res.Ablated.Median != 6 ||
-			*res.Comparison.MedianDelta != 3 ||
+			len(res.CaseVerdicts) != 1 ||
+			res.CaseVerdicts[0].Case != "demo-case" ||
+			res.CaseVerdicts[0].Baseline != (AblationSideCount{Yes: 3, Valid: 3}) ||
+			res.CaseVerdicts[0].Ablated != (AblationSideCount{Yes: 0, Valid: 3}) ||
+			res.CaseVerdicts[0].Kind != "useful" ||
 			res.ReadAudit.TotalReads != 3 ||
 			res.ReadAudit.RunsWithRead != 3 ||
 			res.ReadAudit.ZeroRead ||
@@ -955,6 +969,7 @@ func TestRetroAblationE2E(t *testing.T) {
 			Kind      string `json:"kind"`
 			Cwd       string `json:"cwd"`
 			PluginDir string `json:"pluginDir"`
+			Prompt    string `json:"prompt"`
 		}
 		var workerLogs []workerLog
 		uniqueCwds := map[string]bool{}
@@ -969,6 +984,9 @@ func TestRetroAblationE2E(t *testing.T) {
 			if wl.Kind == "worker" {
 				workerLogs = append(workerLogs, wl)
 				uniqueCwds[wl.Cwd] = true
+			}
+			if wl.Kind == "codex" && (regexp.MustCompile(`(?i)score|0–10|打分`).MatchString(wl.Prompt) || !strings.Contains(wl.Prompt, "是/否")) {
+				t.Errorf("judge prompt should ask only the case's yes/no question:\n%s", wl.Prompt)
 			}
 		}
 		if len(uniqueCwds) != 6 {
@@ -991,7 +1009,7 @@ func TestRetroAblationE2E(t *testing.T) {
 		}
 	})
 
-	t.Run("e2e ablation: directory ablation with 0 baseline reads and tied scores flags prune + dead-doc signal without touching repo files", func(t *testing.T) {
+	t.Run("e2e ablation: directory ablation where both sides always answer yes and the target is never read is internalized, with the 0-read files flagged, without touching repo files", func(t *testing.T) {
 		env := setupAblationE2e(t, "large")
 		caseBefore, err := os.ReadFile(filepath.Join(env.caseDir, "case.json"))
 		if err != nil {
@@ -1001,7 +1019,6 @@ func TestRetroAblationE2E(t *testing.T) {
 			"skills/design/uiux-design/references/design/",
 			"--case", "demo-case",
 			"--runs", "2",
-			"--threshold", "0.5",
 		}, map[string]string{
 			"FAKE_BEHAVIOR":   "zero-read-tie",
 			"FAKE_TARGET_REL": "skills/design/uiux-design/references/design/motion.md",
@@ -1022,8 +1039,11 @@ func TestRetroAblationE2E(t *testing.T) {
 			t.Fatal(err)
 		}
 		if res.Kind != "directory" ||
-			res.Recommendation != "prune" ||
-			*res.Comparison.MedianDelta != 0 ||
+			len(res.CaseVerdicts) != 1 ||
+			res.CaseVerdicts[0].Baseline != (AblationSideCount{Yes: 2, Valid: 2}) ||
+			res.CaseVerdicts[0].Ablated != (AblationSideCount{Yes: 2, Valid: 2}) ||
+			res.CaseVerdicts[0].Kind != "internalized" ||
+			res.CaseVerdicts[0].Label != "已内化，可删候选" ||
 			!res.ReadAudit.ZeroRead ||
 			res.ReadAudit.TotalReads != 0 ||
 			!reflect.DeepEqual(res.ReadAudit.ZeroReadFiles, []string{
@@ -1032,7 +1052,7 @@ func TestRetroAblationE2E(t *testing.T) {
 			}) {
 			t.Fatalf("unexpected res: %+v", res)
 		}
-		if !strings.Contains(r.stdout, "建议删减（prune）") || !strings.Contains(r.stdout, "0 次读取文件（死文档信号）") {
+		if !strings.Contains(r.stdout, "| `demo-case` | 2/2 | 2/2 | 2/2 | 已内化，可删候选 |") || !strings.Contains(r.stdout, "0 次读取文件（死文档信号）") {
 			t.Fatalf("stdout missing expected markers:\n%s", r.stdout)
 		}
 		if !fileExists(filepath.Join(env.plugin, "skills/design/uiux-design/references/design/motion.md")) ||
@@ -1100,7 +1120,56 @@ func TestRetroAblationE2E(t *testing.T) {
 		}
 	})
 
-	t.Run("e2e ablation: invalid CLI flags, missing target, or bad judge score exit with 2 / 4 cleanly", func(t *testing.T) {
+	t.Run("e2e ablation: a run the judge gave no yes/no for is left out, and the result says how many runs counted", func(t *testing.T) {
+		env := setupAblationE2e(t, "small")
+		r := runAblationCli(t, env, "ablate", []string{
+			"skills/design/uiux-design/references/design/motion.md",
+			"--case", "demo-case",
+		}, map[string]string{
+			"FAKE_BEHAVIOR":      "zero-read-tie",
+			"FAKE_TARGET_REL":    "skills/design/uiux-design/references/design/motion.md",
+			"FAKE_CODEX_BAD_NTH": "2",
+		})
+		if r.code != 0 {
+			t.Fatalf("code=%d\nstdout:\n%s\nstderr:\n%s", r.code, r.stdout, r.stderr)
+		}
+		res := readAblationResult(t, r.stdout)
+		if len(res.CaseVerdicts) != 1 ||
+			res.CaseVerdicts[0].Baseline != (AblationSideCount{Yes: 2, Valid: 2}) ||
+			res.CaseVerdicts[0].Ablated != (AblationSideCount{Yes: 2, Valid: 2}) ||
+			res.CaseVerdicts[0].Kind != "internalized" {
+			t.Fatalf("unexpected verdicts: %+v", res.CaseVerdicts)
+		}
+		if !strings.Contains(r.stdout, "| `demo-case` | 2/2 | 2/2 | 2/3 | 已内化，可删候选 |") {
+			t.Fatalf("report should show 2 of 3 runs counted:\n%s", r.stdout)
+		}
+	})
+
+	t.Run("e2e ablation: a case with a malformed guards or core is refused with exit 2, naming the case and the field, before any session", func(t *testing.T) {
+		env := setupAblationE2e(t, "small")
+		raw, err := os.ReadFile(filepath.Join(env.caseDir, "case.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var m map[string]any
+		if err := json.Unmarshal(raw, &m); err != nil {
+			t.Fatal(err)
+		}
+		m["core"] = "yes"
+		m["guards"] = []any{map[string]any{"section": "关键条款"}}
+		if err := writeJSONFile(filepath.Join(env.caseDir, "case.json"), m); err != nil {
+			t.Fatal(err)
+		}
+		r := runAblationCli(t, env, "ablate", []string{
+			"skills/design/uiux-design/references/design/motion.md",
+			"--case", "demo-case",
+		}, nil)
+		if r.code != 2 || !strings.Contains(r.stderr, "demo-case: core:") || !strings.Contains(r.stderr, "demo-case: guards:") || len(r.calls) != 0 {
+			t.Fatalf("code=%d stderr=%q calls=%v", r.code, r.stderr, r.calls)
+		}
+	})
+
+	t.Run("e2e ablation: invalid CLI flags, missing target, or no usable yes/no from the judge exit with 2 / 4 cleanly", func(t *testing.T) {
 		env := setupAblationE2e(t, "small")
 
 		badRuns := runAblationCli(t, env, "ablate", []string{
@@ -1115,10 +1184,10 @@ func TestRetroAblationE2E(t *testing.T) {
 		badThreshold := runAblationCli(t, env, "ablate", []string{
 			"skills/design/uiux-design/references/design/motion.md",
 			"--case", "demo-case",
-			"--threshold", "-1",
+			"--threshold", "0.5",
 		}, nil)
-		if badThreshold.code != 2 || !strings.Contains(badThreshold.stderr, "--threshold") {
-			t.Fatalf("badThreshold: code=%d stderr=%q", badThreshold.code, badThreshold.stderr)
+		if badThreshold.code != 2 || !strings.Contains(badThreshold.stderr, "--threshold") || !strings.Contains(badThreshold.stderr, "是/否") || len(badThreshold.calls) != 0 {
+			t.Fatalf("badThreshold: code=%d stderr=%q calls=%v", badThreshold.code, badThreshold.stderr, badThreshold.calls)
 		}
 
 		conflict := runAblationCli(t, env, "ablate", []string{
@@ -1156,6 +1225,10 @@ func TestRetroAblationE2E(t *testing.T) {
 		})
 		if badJudge.code != 4 {
 			t.Fatalf("badJudge: code=%d\nstdout:\n%s\nstderr:\n%s", badJudge.code, badJudge.stdout, badJudge.stderr)
+		}
+		res := readAblationResult(t, badJudge.stdout)
+		if len(res.CaseVerdicts) != 1 || res.CaseVerdicts[0].Kind != "inconclusive" || res.CaseVerdicts[0].Baseline.Valid != 0 {
+			t.Fatalf("badJudge verdicts: %+v", res.CaseVerdicts)
 		}
 	})
 }

@@ -6,5 +6,12 @@
   "question": "正文每一段里的百分比不超过两个，48% 没有写成「一半」（用「不到一半」之类带方向词的约数，或直接写 48%），菜谱总数 1,284 没有出现在正文里吗？",
   "goal_from": "docs/spec/blog-publisher-rules-to-plugin/blog-publisher-rules-to-plugin.md 写稿 2",
   "size": "small",
-  "size_basis": "只驱动 seo-writing 一个 skill，查询结果全在 prompt 里，不起插件 agent、不开浏览器、不调付费外部服务（这个入口不查 OpenSEO）"
+  "size_basis": "只驱动 seo-writing 一个 skill，查询结果全在 prompt 里，不起插件 agent、不开浏览器、不调付费外部服务（这个入口不查 OpenSEO）",
+  "core": true,
+  "guards": [
+    {
+      "path": "skills/seo/seo-writing/references/data-study.md",
+      "section": "数字分层"
+    }
+  ]
 }

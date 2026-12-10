@@ -282,6 +282,72 @@ func TestRetroCase(t *testing.T) {
 		}
 	})
 
+	t.Run("guards (paths, or path plus section, one or more) and core: true are accepted and loaded", func(t *testing.T) {
+		c := goodCaseMap()
+		c["guards"] = []any{
+			"skills/engineering/to-ticket/SKILL.md",
+			map[string]any{"path": "skills/engineering/to-spec/SKILL.md", "section": "测试决策"},
+			map[string]any{"path": "skills/engineering/pr/references/body.md"},
+		}
+		c["core"] = true
+		if got := ValidateCaseRaw(c); len(got) != 0 {
+			t.Fatalf("expected no problems, got %+v", got)
+		}
+		loaded := caseFromRaw("demo", c)
+		want := []Guard{
+			{Path: "skills/engineering/to-ticket/SKILL.md"},
+			{Path: "skills/engineering/to-spec/SKILL.md", Section: "测试决策"},
+			{Path: "skills/engineering/pr/references/body.md"},
+		}
+		if !reflect.DeepEqual(loaded.Guards, want) || !loaded.Core {
+			t.Fatalf("loaded guards=%+v core=%v", loaded.Guards, loaded.Core)
+		}
+		c["core"] = false
+		if got := ValidateCaseRaw(c); len(got) != 0 {
+			t.Fatalf("core false: %+v", got)
+		}
+	})
+
+	t.Run("a malformed guards or core is a problem on that field, saying what is wrong", func(t *testing.T) {
+		for _, tc := range []struct {
+			field string
+			value any
+			says  string
+		}{
+			{"guards", "skills/a.md", "数组"},
+			{"guards", map[string]any{"path": "skills/a.md"}, "数组"},
+			{"guards", []any{}, "至少"},
+			{"guards", []any{map[string]any{"section": "步骤"}}, "path"},
+			{"guards", []any{map[string]any{"path": "  "}}, "path"},
+			{"guards", []any{""}, "path"},
+			{"guards", []any{float64(3)}, "第 1 条"},
+			{"guards", []any{"skills/a.md", map[string]any{"path": "skills/b.md", "section": ""}}, "第 2 条"},
+			{"guards", []any{map[string]any{"path": "skills/b.md", "section": float64(1)}}, "section"},
+			{"guards", []any{"/abs/skills/a.md"}, "相对"},
+			{"guards", []any{"skills/../../etc/passwd"}, "相对"},
+			{"core", "true", "true 或 false"},
+			{"core", float64(1), "true 或 false"},
+		} {
+			c := goodCaseMap()
+			c[tc.field] = tc.value
+			ps := ValidateCaseRaw(c)
+			if len(ps) != 1 || ps[0].Field != tc.field || !strings.Contains(ps[0].Message, tc.says) {
+				t.Errorf("%s=%#v: got %+v, want one %s problem saying %q", tc.field, tc.value, ps, tc.field, tc.says)
+			}
+		}
+	})
+
+	t.Run("the format description in cases.go says what guards and core are", func(t *testing.T) {
+		b, err := os.ReadFile("cases.go")
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := string(b)
+		if !regexp.MustCompile(`(?m)^//\s+guards\s+optional`).MatchString(text) || !regexp.MustCompile(`(?m)^//\s+core\s+optional`).MatchString(text) {
+			t.Fatalf("cases.go format comment missing guards / core entries")
+		}
+	})
+
 	t.Run("the format description in cases.go says what home_commit is for", func(t *testing.T) {
 		b, err := os.ReadFile("cases.go")
 		if err != nil {
