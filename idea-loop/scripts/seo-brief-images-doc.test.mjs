@@ -1,8 +1,8 @@
 /**
  * Pins the sentences that make "the cover and the share card are made after the revision loop, from the final title and
- * thesis, and the brief makes no images" true in the docs (spec blog-publisher-rules-to-plugin, ticket 05; before it,
- * spec split-blog-publisher ticket 06 had the brief's 「配图」 step make them): seo-writing's brief reference has no
- * image step and no 「配图」 section; step 5 of seo-writing calls `cover` and `og` once the loop has ended (clean, or
+ * thesis, and the brief makes no images" true in the docs (spec blog-publisher-rules-to-plugin, ticket 05):
+ * seo-writing's brief reference has no image step and no 「配图」 section;
+ * step 5 of seo-writing calls `cover` and `og` once the loop has ended (clean, or
  * three rounds and no `premise`) with the final title and thesis, the images go straight into the site's image directory
  * and the frontmatter, a human in the session sees the final draft and the images together; the loop reference has no
  * 「出图跟着变」 section any more; the article-fields reference points at that step and keeps the copy for an existing

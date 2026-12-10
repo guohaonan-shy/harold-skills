@@ -84,7 +84,7 @@ test('per-project.md says how: where, fetch, a detached worktree under .worktree
 });
 
 test('per-project.md rewrites the project map from the one shared template (called by skill name), not a copy, and the device map only inside its own section', () => {
-  assert.match(perProject, /按 `idea-loop:wiki-conventions` 执行，读它的「home 里的两份地图」里的项目地图模板/);
+  assert.match(perProject, /调 `idea-loop:wiki-conventions`，读它的「home 里的两份地图」里的项目地图模板/);
   assert.match(perProject, /「home 里的两份地图」里的设备地图模板/);
   assert.doesNotMatch(perProject, /skills\/[a-z]+\/setup\/references/, 'no path into setup\'s private references');
   assert.doesNotMatch(perProject, /# <名字> 项目地图|## 几层|## 什么问题去哪查/, 'no template of its own');

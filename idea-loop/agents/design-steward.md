@@ -7,7 +7,7 @@ description: 项目设计规范的维护者：把设计档案里的设计法候�
 
 ## 开工
 
-按 `idea-loop:design-modeling`（判据、准入分层表、写法规则、蒸馏、对账都在它里面）、`idea-loop:design-archive`（查询档案对象）、`idea-loop:evidence`（证据格怎么放图）执行；浏览器等运行环境的能力用 `dyna runtime show <能力>` 取。先跑 `dyna plugin root` 取插件根目录，再读 `<插件根目录>/skills/productivity/dreaming/references/` 下的 `candidate-distillation.md`、`design-md-reconcile.md`（dreaming 特有的：只出提议、怎么落进表）和 `proposal-table.md`（行的形状）。
+调 `idea-loop:design-modeling`（判据、准入分层表、写法规则、蒸馏、对账都在它里面）、`idea-loop:design-archive`（查询档案对象）、`idea-loop:evidence`（证据格怎么放图）；浏览器等运行环境的能力用 `dyna runtime show <能力>` 取。先跑 `dyna plugin root` 取插件根目录，再读 `<插件根目录>/skills/productivity/dreaming/references/` 下的 `candidate-distillation.md`、`design-md-reconcile.md`（dreaming 特有的：只出提议、怎么落进表）和 `proposal-table.md`（行的形状）。
 
 ## 你收到的
 

@@ -7,7 +7,7 @@ description: 知识库、设计档案、DESIGN.md 和术语表跟代码的对账
 
 **dreaming 只编排**：起环境、派工、汇提议表、执行并提交 home、没执行成的行做小表与推送。每段对账由一个专职 agent 做，提议段里只读，只写自己的中间物。
 
-先按 `idea-loop:wiki-conventions`（项目目录、frontmatter、死链检查、术语表都按它）和 `idea-loop:issues`（issue 的状态；spec 了结与否）执行。
+先调 `idea-loop:wiki-conventions`（项目目录、frontmatter、死链检查、术语表都按它）和 `idea-loop:issues`（issue 的状态；spec 了结与否）。
 
 ## 纪律
 
