@@ -252,8 +252,11 @@ the skill text and a launcher.
 - **`bin/dyna`** (this plugin) is a short `sh` launcher; Claude Code puts the plugin's `bin/` on the session's
   PATH, so a session just types `dyna …`. It hands the call to the installed binary, `~/.idea-loop/bin/dyna`,
   together with the plugin's directory (`IDEA_LOOP_PLUGIN_ROOT`) and the version range from **`dyna-version`**
-  (`IDEA_LOOP_CLI_RANGE`). The binary refuses to run outside that range and says what to run: `/idea-loop:setup`
-  to upgrade it when it is too old, `/plugin` to update the plugin when the binary is too new; with no binary
+  (`IDEA_LOOP_CLI_RANGE`). When the installed binary is below the range's lower bound (the plugin was updated,
+  the binary was not), the launcher first upgrades it once to the newest published version inside the range (what
+  `dyna self upgrade` does), with its progress on stderr, then runs the call; not for a binary set through
+  `IDEA_LOOP_DYNA_BIN`. The binary refuses to run outside that range and says what to run: `/idea-loop:setup`
+  to upgrade it when it is too old and that upgrade did not go through, `/plugin` to update the plugin when the binary is too new; with no binary
   installed the launcher says to run `/idea-loop:setup`. A call with `--hook` is never stopped by any of this:
   one line on stderr and exit 0.
 - **`dyna self install` / `dyna self upgrade`** are handled by the launcher itself, so they work before any binary
@@ -569,7 +572,7 @@ idea-loop/
     ├── runtime-tripwire.test.mjs        # tripwire — skills/ and agents/ carry no runtime-specific tool names, commands or paths (frontmatter tool declarations are the only thing let through; the runtime data lives outside skills/ and agents/); a hit prints file:line, rule and the line
     ├── runtime-data-doc.test.mjs        # tripwire — `runtime/` holds `capabilities.md` and nothing else; its capability list is the closed set of eleven; the capability template has one `###` per capability with every item saying what goes in, what comes back and what if not; `dyna runtime check` passes a description that answers every capability and goes red when one is missing or added; the human's own browser has its table row
     ├── dyna-test-bin.mjs                # the `dyna` the tests use, built from this repository's `dyna/` the first time a test file asks (`dynaBinary()`), and two helpers over it: `runDyna(args, …)` and `dynaCommands()` (not a test file)
-    ├── dyna-launcher.test.mjs           # the launcher `bin/dyna`: hands the call to the installed binary with the plugin's directory and version range, refuses outside the range and says what to run, `self install` / `self upgrade` against release directories read through `file://` URLs, a `--hook` call with a binary of the wrong version never stopping a session
+    ├── dyna-launcher.test.mjs           # the launcher `bin/dyna`: hands the call to the installed binary with the plugin's directory and version range, upgrades a binary below the lower bound before the call (not one set through `IDEA_LOOP_DYNA_BIN`, not one over the upper limit, no release list read inside the range), refuses outside the range and says what to run, `self install` / `self upgrade` against release directories read through `file://` URLs, a `--hook` call with a binary of the wrong version never stopping a session
     ├── hooks-config.test.mjs            # `hooks/hooks.json` and `.mcp.json` name no script of the plugin: every hook is the launcher with `--hook`, the events and their commands, a command line that is not installed is one line on stderr and exit 0, the two MCP servers the plugin ships (design-archive and mobbin; no openseo)
     └── home-map-hook.test.mjs           # the SessionStart command that injects the project map, run through a shell as the host does, against a fake home and a fake repository with an `origin` and a worktree of it: ssh vs https clone, home itself, an unregistered remote, no repository, no home, a 2,500-character map, a missing map file, the `项目目录` line and the migration sentence
 ```
