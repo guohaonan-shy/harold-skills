@@ -111,6 +111,6 @@ test('the reach rule finds a capability in the agent text, in a named skill, and
   assert.deepEqual(reachedBy('用 Skill 工具调 `idea-loop:issue-dispatch`。', ['推送'], dirs).map(([c]) => c), ['推送']);
   assert.deepEqual(reachedBy('读 skills/engineering/issue-dispatch/SKILL.md', ['推送'], dirs).map(([c]) => c), ['推送']);
   assert.deepEqual(reachedBy('什么也不碰。', caps, dirs), []);
-  assert.ok(capabilities().includes('浏览器') && capabilities().length === 11);
+  assert.ok(capabilities().includes('浏览器') && capabilities().includes('子代理') && capabilities().length === 12);
   assert.ok(fetchesCapabilities('用 `dyna runtime show <能力>` 取。') && !fetchesCapabilities('用 Skill 工具调 `idea-loop:runtime`。'));
 });

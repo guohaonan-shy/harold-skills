@@ -560,3 +560,205 @@ func TestLocateStillReadsOnlyTypedWordsNotCardAnswers(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// ---------- Antigravity & Codex multi-provider transcripts ----------
+
+func agyUser(text, ts string) rec {
+	return rec{"step_index": 0, "source": "USER_EXPLICIT", "type": "USER_INPUT", "status": "DONE", "created_at": ts, "content": text}
+}
+
+func agyPlanner(text, thinking string, toolCalls ...map[string]any) rec {
+	r := rec{"source": "MODEL", "type": "PLANNER_RESPONSE", "status": "DONE", "created_at": "2026-12-09T01:00:01Z"}
+	if text != "" {
+		r["content"] = text
+	}
+	if thinking != "" {
+		r["thinking"] = thinking
+	}
+	if len(toolCalls) > 0 {
+		arr := make([]any, len(toolCalls))
+		for i, tc := range toolCalls {
+			arr[i] = tc
+		}
+		r["tool_calls"] = arr
+	}
+	return r
+}
+
+func TestAntigravityDigestExtractsTurnsDropsThinkingToolsAndTracksCheckpoints(t *testing.T) {
+	records := []rec{
+		{"type": "SYSTEM_MESSAGE", "source": "SYSTEM", "content": "SYSTEM-HOOK-NOISE", "created_at": "2026-12-09T01:00:00Z"},
+		agyUser("先排查配置命令报错", "2026-12-09T01:00:00Z"),
+		agyPlanner("我先看代码。", "SECRET-THINKING-1", map[string]any{"name": "read_file", "args": map[string]any{"Path": "SECRET-TOOL-ARG"}}),
+		{"type": "GENERIC", "source": "MODEL", "content": "SECRET-TOOL-OUTPUT", "created_at": "2026-12-09T01:00:02Z"},
+		agyPlanner("找到原因了：PluginKey 写死了 Claude 路径。要不要同时支持 Codex？", "SECRET-THINKING-2"),
+		{"type": "CHECKPOINT", "source": "SYSTEM", "content": "SECRET-CHECKPOINT-SUMMARY", "input_tokens": float64(4000), "cache_read_tokens": float64(96000), "created_at": "2026-12-09T01:05:00Z"},
+		{"type": "ERROR_MESSAGE", "source": "SYSTEM", "error": "SECRET-ERROR-TRACE"},
+		agyUser("要，一起支持 Antigravity 和 Codex", "2026-12-09T01:06:00Z"),
+		agyPlanner("我会先改 config.go，再补单测。", "", map[string]any{"name": "edit_file", "args": map[string]any{}}),
+		agyUser("好，记得跑全量测试", "2026-12-09T01:10:00Z"),
+	}
+	d := squeeze(records)
+	if got := fmt.Sprint(humans(d)); got != "[先排查配置命令报错 要，一起支持 Antigravity 和 Codex 好，记得跑全量测试]" {
+		t.Fatalf("humans: %s", got)
+	}
+	if d.Turns[0].Timestamp != "2026-12-09T01:00:00Z" || d.Turns[1].AI != "找到原因了：PluginKey 写死了 Claude 路径。要不要同时支持 Codex？" || d.Turns[2].AI != "我会先改 config.go，再补单测。" {
+		t.Fatalf("turns: %+v", d.Turns)
+	}
+	if d.Compactions != 1 {
+		t.Fatalf("compactions: %d", d.Compactions)
+	}
+	text := retro.Render(d)
+	for _, want := range []string{"checkpoint", "100000", "先排查配置命令报错", "找到原因了：PluginKey 写死了 Claude 路径。要不要同时支持 Codex？"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("missing %q in:\n%s", want, text)
+		}
+	}
+	for _, leaked := range []string{"SYSTEM-HOOK-NOISE", "SECRET-THINKING-1", "SECRET-THINKING-2", "SECRET-TOOL-ARG", "SECRET-TOOL-OUTPUT", "SECRET-CHECKPOINT-SUMMARY", "SECRET-ERROR-TRACE"} {
+		if strings.Contains(text, leaked) {
+			t.Fatalf("leaked %q in:\n%s", leaked, text)
+		}
+	}
+}
+
+func TestAntigravityLocateByEnvSessionMarkerAndAppDirSkipsTranscriptFull(t *testing.T) {
+	h := newFakeHome(t)
+	convID := "11111111-2222-3333-4444-555555555555"
+	logDir := filepath.Join(h.home, ".gemini", "antigravity-cli", "brain", convID, ".system_generated", "logs")
+	tr := filepath.Join(logDir, "transcript.jsonl")
+	trFull := filepath.Join(logDir, "transcript_full.jsonl")
+	writeSession(t, tr,
+		rec{"type": "SYSTEM_MESSAGE", "source": "SYSTEM", "content": "hook injected"},
+		agyUser("issue-session，参数 573 — Antigravity 开场", "2026-12-09T01:00:00Z"),
+		agyPlanner("收到，开始排查。", ""),
+		agyUser("下一步做 Codex", "2026-12-09T01:05:00Z"),
+	)
+	// Sibling transcript_full.jsonl must never trigger ambiguity
+	writeSession(t, trFull, agyUser("issue-session，参数 573 — Antigravity 开场", "2026-12-09T01:00:00Z"))
+
+	byEnv := dyna(map[string]string{"HOME": h.home, "ANTIGRAVITY_CONVERSATION_ID": convID}, "retro", "locate")
+	if byEnv.code != 0 || strings.TrimSpace(byEnv.stdout) != tr {
+		t.Fatalf("byEnv: %+v", byEnv)
+	}
+	byFlag := dyna(map[string]string{"HOME": h.home}, "retro", "locate", "--session", convID)
+	if byFlag.code != 0 || strings.TrimSpace(byFlag.stdout) != tr {
+		t.Fatalf("byFlag: %+v", byFlag)
+	}
+	byMarker := dyna(map[string]string{"HOME": h.home}, "retro", "locate", "--marker", "参数 573")
+	if byMarker.code != 0 || strings.TrimSpace(byMarker.stdout) != tr {
+		t.Fatalf("byMarker: %+v", byMarker)
+	}
+	digested := dyna(map[string]string{"HOME": h.home}, "retro", "digest", tr)
+	if digested.code != 0 || !strings.Contains(digested.stdout, "下一步做 Codex") || !strings.Contains(digested.stdout, "收到，开始排查。") {
+		t.Fatalf("digest: %+v", digested)
+	}
+
+	// Orca-hosted agy session under ANTIGRAVITY_APP_DATA_DIR
+	appDir := filepath.Join(h.home, "orca-agy-app")
+	orcaConv := "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+	orcaTr := filepath.Join(appDir, "brain", orcaConv, ".system_generated", "logs", "transcript.jsonl")
+	writeSession(t, orcaTr, agyUser("Orca 宿主会话 MARKER-ORCA", "2026-12-09T02:00:00Z"))
+	byAppDir := dyna(map[string]string{"HOME": h.home, "ANTIGRAVITY_APP_DATA_DIR": appDir, "ANTIGRAVITY_CONVERSATION_ID": orcaConv}, "retro", "locate")
+	if byAppDir.code != 0 || strings.TrimSpace(byAppDir.stdout) != orcaTr {
+		t.Fatalf("byAppDir: %+v", byAppDir)
+	}
+}
+
+func codexMsg(role, blockType, text, ts string) rec {
+	return rec{
+		"timestamp": ts,
+		"type":      "response_item",
+		"payload": map[string]any{
+			"type": "message",
+			"role": role,
+			"content": []any{
+				map[string]any{"type": blockType, "text": text},
+			},
+		},
+	}
+}
+
+func TestCodexDigestExtractsTurnsFiltersHarnessWrappersDropsToolsAndTracksCompaction(t *testing.T) {
+	records := []rec{
+		{"timestamp": "2026-12-09T03:00:00Z", "type": "session_meta", "payload": map[string]any{"id": "01a258e3-0000-7000-8000-000000000001", "cwd": "/tmp/demo"}},
+		codexMsg("developer", "input_text", "DEVELOPER-SYSTEM-INSTRUCTIONS", "2026-12-09T03:00:00Z"),
+		codexMsg("user", "input_text", "# AGENTS.md instructions for /tmp/demo\n\n<INSTRUCTIONS>\nwrapper\n</INSTRUCTIONS>", "2026-12-09T03:00:00Z"),
+		codexMsg("user", "input_text", "<environment_context>\n  <cwd>/tmp/demo</cwd>\n</environment_context>", "2026-12-09T03:00:00Z"),
+		{
+			"timestamp": "2026-12-09T03:00:01Z",
+			"type":      "response_item",
+			"payload": map[string]any{
+				"type": "message",
+				"role": "user",
+				"content": []any{
+					map[string]any{"type": "input_text", "text": "帮我审查这个 PR"},
+					map[string]any{"type": "input_image", "image_url": "data:image/png;base64,AAA"},
+				},
+			},
+		},
+		{"timestamp": "2026-12-09T03:00:02Z", "type": "response_item", "payload": map[string]any{"type": "reasoning", "summary": []any{"SECRET-REASONING"}}},
+		codexMsg("assistant", "output_text", "我先跑测试检查一下。", "2026-12-09T03:00:03Z"),
+		{"timestamp": "2026-12-09T03:00:04Z", "type": "response_item", "payload": map[string]any{"type": "custom_tool_call", "name": "exec", "input": "SECRET-EXEC-CMD"}},
+		{"timestamp": "2026-12-09T03:00:05Z", "type": "response_item", "payload": map[string]any{"type": "custom_tool_call_output", "output": "SECRET-EXEC-OUT"}},
+		codexMsg("assistant", "output_text", "发现 1 处越界问题，要我直接修吗？", "2026-12-09T03:00:06Z"),
+		{"timestamp": "2026-12-09T03:01:00Z", "type": "compacted", "payload": map[string]any{"message": "SECRET-COMPACT-SUMMARY"}},
+		codexMsg("user", "input_text", "直接修并补单测", "2026-12-09T03:02:00Z"),
+		codexMsg("assistant", "output_text", "准备提交改动。", "2026-12-09T03:02:10Z"),
+		{"timestamp": "2026-12-09T03:02:11Z", "type": "response_item", "payload": map[string]any{"type": "function_call", "name": "shell", "arguments": "SECRET-SHELL"}},
+		codexMsg("user", "input_text", "收工", "2026-12-09T03:03:00Z"),
+	}
+	d := squeeze(records)
+	if got := fmt.Sprintf("%q", humans(d)); got != `["帮我审查这个 PR\n[图片]" "直接修并补单测" "收工"]` {
+		t.Fatalf("humans: %s", got)
+	}
+	if d.Turns[0].AI != "" || d.Turns[1].AI != "发现 1 处越界问题，要我直接修吗？" || d.Turns[2].AI != "准备提交改动。" {
+		t.Fatalf("turns: %+v", d.Turns)
+	}
+	if d.Compactions != 1 {
+		t.Fatalf("compactions: %d", d.Compactions)
+	}
+	text := retro.Render(d)
+	for _, leaked := range []string{"DEVELOPER-SYSTEM-INSTRUCTIONS", "AGENTS.md instructions", "environment_context", "SECRET-REASONING", "SECRET-EXEC-CMD", "SECRET-EXEC-OUT", "SECRET-COMPACT-SUMMARY", "SECRET-SHELL"} {
+		if strings.Contains(text, leaked) {
+			t.Fatalf("leaked %q in:\n%s", leaked, text)
+		}
+	}
+}
+
+func TestCodexLocateByThreadIDSessionMarkerAndDir(t *testing.T) {
+	h := newFakeHome(t)
+	threadID := "01a258e3-20c2-71d2-a64f-5896f57ff66e"
+	rollout := filepath.Join(h.home, ".codex", "sessions", "2026", "12", "09", "rollout-2026-12-09T11-40-09-"+threadID+".jsonl")
+	writeSession(t, rollout,
+		rec{"timestamp": "2026-12-09T03:40:09Z", "type": "session_meta", "payload": map[string]any{"id": threadID, "cwd": "/tmp/ws"}},
+		codexMsg("user", "input_text", "# AGENTS.md instructions for /tmp/ws\n", "2026-12-09T03:40:10Z"),
+		codexMsg("user", "input_text", "<environment_context>\n<cwd>/tmp/ws</cwd>\n</environment_context>", "2026-12-09T03:40:10Z"),
+		codexMsg("user", "input_text", "Codex 审查任务 CODEX-MARKER-99", "2026-12-09T03:40:11Z"),
+		codexMsg("assistant", "output_text", "已完成检查。", "2026-12-09T03:40:20Z"),
+		codexMsg("user", "input_text", "再看一下边界用例", "2026-12-09T03:41:00Z"),
+	)
+
+	if first := retro.FirstHumanUtterance(rollout); first != "Codex 审查任务 CODEX-MARKER-99" {
+		t.Fatalf("FirstHumanUtterance=%q", first)
+	}
+	byEnv := dyna(map[string]string{"HOME": h.home, "CODEX_THREAD_ID": threadID}, "retro", "locate")
+	if byEnv.code != 0 || strings.TrimSpace(byEnv.stdout) != rollout {
+		t.Fatalf("byEnv: %+v", byEnv)
+	}
+	bySession := dyna(map[string]string{"HOME": h.home}, "retro", "locate", "--session", threadID)
+	if bySession.code != 0 || strings.TrimSpace(bySession.stdout) != rollout {
+		t.Fatalf("bySession: %+v", bySession)
+	}
+	byMarker := dyna(map[string]string{"HOME": h.home}, "retro", "locate", "--marker", "CODEX-MARKER-99")
+	if byMarker.code != 0 || strings.TrimSpace(byMarker.stdout) != rollout {
+		t.Fatalf("byMarker: %+v", byMarker)
+	}
+	byDir := dyna(map[string]string{"HOME": h.home}, "retro", "locate", "--dir", filepath.Join(h.home, ".codex", "sessions"), "--session", threadID)
+	if byDir.code != 0 || strings.TrimSpace(byDir.stdout) != rollout {
+		t.Fatalf("byDir: %+v", byDir)
+	}
+	digested := dyna(map[string]string{"HOME": h.home}, "retro", "digest", rollout)
+	if digested.code != 0 || !strings.Contains(digested.stdout, "再看一下边界用例") || !strings.Contains(digested.stdout, "已完成检查。") {
+		t.Fatalf("digest: %+v", digested)
+	}
+}

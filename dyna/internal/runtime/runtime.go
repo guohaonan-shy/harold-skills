@@ -19,6 +19,7 @@ import (
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/pluginroot"
 )
 
 // Environment variables this module reads.
@@ -44,11 +45,11 @@ var frontmatter = regexp.MustCompile(`^---\n[\s\S]*?\n---\n`)
 // Plugin is a plugin directory the texts are read from.
 type Plugin struct{ Root string }
 
-// PluginFrom is the plugin directory the launcher told us about.
+// PluginFrom resolves the plugin directory from environment variables, recorded plugin-root, or installed plugin caches.
 func PluginFrom(env home.Env) (Plugin, error) {
-	root := env(EnvPluginRoot)
+	root := pluginroot.Resolve(env)
 	if root == "" {
-		return Plugin{}, nexterr.Plain("不知道插件装在哪：%s 没设（经插件的 bin/dyna 调用会自己设）", EnvPluginRoot)
+		return Plugin{}, nexterr.Plain("不知道插件装在哪：%s 没设（经插件的 bin/dyna 调用会自己设，或跑 dyna plugin root --set <目录>）", EnvPluginRoot)
 	}
 	return Plugin{Root: root}, nil
 }
@@ -70,6 +71,23 @@ func (p Plugin) readFile(path string) (string, error) {
 
 func (p Plugin) expand(text string) string {
 	return strings.ReplaceAll(text, "${CLAUDE_PLUGIN_ROOT}", p.Root)
+}
+
+func (p Plugin) readDescription(name, path string, env home.Env, cwd string) (string, error) {
+	docs := Known(env, cwd)
+	lookup := func(target string) (string, bool) {
+		for _, d := range docs {
+			if d.Name == target {
+				return d.Path, true
+			}
+		}
+		return "", false
+	}
+	text, err := ResolveText(name, path, lookup, p.readFile)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(text), nil
 }
 
 // Inject is one section of the SessionStart injection. The hook output is cut at 10,000 characters, so the two
@@ -111,7 +129,7 @@ func Inject(section string, env home.Env, cwd string) (string, error) {
 	if det.None() {
 		return notes + "没有运行环境说明，" + SetupHint + "\n", nil
 	}
-	body, err := p.readFile(det.Path)
+	body, err := p.readDescription(det.Name, det.Path, env, cwd)
 	if err != nil {
 		return "", err
 	}
@@ -213,7 +231,7 @@ func Show(capability string, env home.Env, cwd string) (string, error) {
 	if det.None() {
 		return "", det.Unknown()
 	}
-	text, err := p.readFile(det.Path)
+	text, err := p.readDescription(det.Name, det.Path, env, cwd)
 	if err != nil {
 		return "", err
 	}

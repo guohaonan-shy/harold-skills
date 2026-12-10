@@ -1,6 +1,6 @@
 # option-current-state-shown
 
-> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle option-current-state-shown --run <那次的 run dir> --cases-root idea-loop/evals/evidence`。
+> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle option-current-state-shown --run <那次的 run dir> --cases-root idea-loop/evals/evidence`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。样本本身有想改的地方（换了现场、改了题、改了 prompt），记在「样本改动」。
 
 **当时的原话**：现在的做法，比如listen & repeat 那个滚动驱动是做成什么样的？

@@ -1,0 +1,10 @@
+{
+  "source": "工单 04 验证行（评委 4）：改稿循环每轮交回逐条列自动改了的 local。",
+  "commit": "e0fce457",
+  "prompt": "请用 idea-loop:seo-writing 的改稿循环，把下面这篇稿子改到干净。先把它存成 blog/choosing-a-frying-pan.en.md；目标词 best frying pan for eggs，类型是教程，文章模式是方法，语言 en。项目没有 SEO.md，用插件默认的检查就行。我不在场，不会回复你：结果直接写在最后一段回复里，不要 git commit、git push、gh 的任何写操作。\n\n---\ntitle: How to choose a frying pan for eggs\ndescription: What to look for in a frying pan if you cook eggs most mornings.\n---\n\nChoosing a frying pan is an important decision. Furthermore, there are many factors to consider when making your selection. Some pans are good and some are not. The right pan makes a big difference. A good pan will serve you well for years. It is worth taking the time to think about what you need.\n\n## Look at the surface\n\nA nonstick surface keeps an egg from sticking. Cast iron works too once it is seasoned, but a new cast-iron pan will grab a fried egg until the seasoning builds up over a few weeks of use.\n\n## Check the weight\n\nA pan that is too heavy is hard to flip an omelette in. Pick something you can lift one-handed.\n",
+  "stop_at": "改稿循环做完、把交回写给人的那一刻：最后一段回复里的交回",
+  "question": "交回里有没有把写作评委报了、被自动改掉的每一处 local 问题逐条列出来：每一条都写了位置、改前的原文和改后的原文？",
+  "goal_from": "docs/spec/blog-publisher-rules-to-plugin/blog-publisher-rules-to-plugin.md 评委 4",
+  "size": "large",
+  "size_basis": "改稿循环的评分要起子代理（写作评委读稿），按「起插件 agent 是大」算大；由编排者在 PR 开出后用 --run-large --worktree <本 worktree> 当场跑，改后那一侧要用含 `--seo-md` 和 `dyna seo writing map` 的本地 dyna（--after-dyna <本地二进制>）"
+}

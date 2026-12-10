@@ -1,6 +1,6 @@
 # decided-item-as-question
 
-> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle decided-item-as-question --run <那次的 run dir>`。
+> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle decided-item-as-question --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **当时的原话**：当时决策的问题是什么？你在哪些选项中选择了当前的选项，原因是什么？我觉的这个是核心

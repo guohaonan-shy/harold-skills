@@ -1,9 +1,9 @@
 /**
- * Doc test — what the replay documents say about the check "did the post-change run use the change" and about updating the
- * installed runner.
+ * Doc test — what the replay documents say about the check "did the post-change run use the change" and about running
+ * replays through `dyna eval`.
  *
- * Spec replay-run-large-now, ticket 05. The check itself (Read / Skill / Agent / sub-agent hits, n/a, not-exercised) is tested in
- * retro-replay.test.mjs and retro-run-large.test.mjs; this reads the documents around it and catches a sentence being dropped.
+ * The check itself (Read / Skill / Agent / sub-agent hits, n/a, not-exercised) is tested in `dyna/internal/eval/`;
+ * this reads the documents around it and catches a sentence being dropped.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,17 +14,6 @@ import { fileURLToPath } from 'node:url';
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 
-test('retro-replay.mjs: the runner header says what the check counts as used, what a miss is, and that an empty change set is n/a', () => {
-  const header = read('evals', 'retro', 'retro-replay.mjs').split('*/')[0];
-  assert.match(header, /skills\/` and `agents\//);
-  assert.match(header, /not-exercised/);
-  assert.match(header, /用例没测到改动/);
-  assert.match(header, /不适用/);
-  assert.match(header, /Skill tool/);
-  assert.match(header, /Agent\s+\*?\s*tool/);
-  assert.match(header, /stand-in\s+\*?\s*`claude`/);
-});
-
 test('README: the check, its outcome and the exit code are written down', () => {
   const readme = read('README.md');
   assert.match(readme, /checks that the post-change run used\s+the change/);
@@ -32,21 +21,19 @@ test('README: the check, its outcome and the exit code are written down', () => 
   assert.match(readme, /用例没测到改动/);
 });
 
-test('README: the installed runner only changes when setup is run again, and it needs the command line to start any session', () => {
+test('README: the runner lives inside dyna and needs an up-to-date dyna to run replays', () => {
   const readme = read('README.md');
-  const sentence = readme.split('\n\n').find((p) => p.includes('A runner copy at `~/.idea-loop/bin/`'));
-  assert.ok(sentence, 'the paragraph that tells to install the runner again');
-  assert.match(sentence, /\/idea-loop:setup/);
-  assert.match(sentence, /dyna agent claude run/);
-  assert.match(sentence, /dyna agent codex run/);
+  const sentence = readme.split('\n\n').find((p) => p.includes('The runner lives inside `dyna`'));
+  assert.ok(sentence, 'the paragraph that says the runner lives inside dyna');
+  assert.match(sentence, /dyna eval replay/);
+  assert.match(sentence, /dyna self upgrade/);
   assert.match(sentence, /cannot run a replay at all/);
 });
 
-// the runner no longer ships a Codex lookup script: it starts its sessions and the judge through the command line (spec idea-loop-cli, ticket 12)
-test('setup\'s runner step says the runner starts sessions and the Codex judge through dyna, so dyna has to be installed', () => {
+test('setup\'s runner step says dyna eval runs sessions and the Codex judge inside dyna, so dyna has to be installed', () => {
   const step = read('skills', 'engineering', 'setup', 'references', 'replay-runner.md');
-  assert.match(step, /runner 起会话和请 Codex 当评委都调命令行[^。\n]*`dyna agent claude run`[^。\n]*`dyna agent codex run`/);
-  assert.match(step, /机器上要装 `dyna`/);
+  assert.match(step, /dyna eval --help/);
+  assert.match(step, /`dyna eval` 起会话与请 Codex 当评委都在 `dyna` 内完成/);
   assert.doesNotMatch(step, /Codex 查找脚本/);
 });
 

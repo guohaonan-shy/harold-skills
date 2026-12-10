@@ -1,7 +1,6 @@
 package spec
 
 import (
-	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -10,7 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/hookio"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 )
 
@@ -137,36 +136,28 @@ func IsSpecFile(path string) bool {
 // specCheckHook is the PostToolUse hook of `spec check`: the file a Write or Edit just wrote is checked when it
 // is a spec, and what is wrong with its shape goes back to the model (stderr, exit 2). Silent for any other
 // file, for a spec that is fine and for an event it cannot read: this hook must never slow normal work down.
-func specCheckHook(stdin io.Reader) error {
-	if stdin == nil {
+func specCheckHook(stdin io.Reader, stdout io.Writer) error {
+	ev, ok := hookio.Parse(stdin)
+	if !ok {
 		return nil
 	}
-	raw, _ := io.ReadAll(stdin)
-	var ev struct {
-		ToolInput struct {
-			FilePath any `json:"file_path"`
-		} `json:"tool_input"`
-	}
-	if json.Unmarshal(raw, &ev) != nil {
-		return nil
-	}
-	path, ok := ev.ToolInput.FilePath.(string)
-	if !ok || !IsSpecFile(path) {
-		return nil
+	path := ev.FilePath
+	if !IsSpecFile(path) {
+		return ev.PostToolAllow(stdout)
 	}
 	text, err := os.ReadFile(path)
 	if err != nil {
-		return nil
+		return ev.PostToolAllow(stdout)
 	}
 	problems := StructureProblems(string(text))
 	if len(problems) == 0 {
-		return nil
+		return ev.PostToolAllow(stdout)
 	}
 	lines := make([]string, len(problems))
 	for i, p := range problems {
 		lines[i] = path + " " + p
 	}
-	return &nexterr.Exit{Code: 2, Msg: strings.Join(lines, "\n")}
+	return ev.PostToolFeedback(stdout, strings.Join(lines, "\n"))
 }
 
 func checkCommand(d Deps) *cobra.Command {
@@ -181,7 +172,7 @@ func checkCommand(d Deps) *cobra.Command {
 	registry.Mark(c, registry.CallerSession, "")
 	c.RunE = func(cmd *cobra.Command, args []string) error {
 		if hook, _ := cmd.Flags().GetBool("hook"); hook {
-			return specCheckHook(cmd.InOrStdin())
+			return specCheckHook(cmd.InOrStdin(), d.out())
 		}
 		if len(args) < 1 || args[0] == "" {
 			return usage("check <docs>")

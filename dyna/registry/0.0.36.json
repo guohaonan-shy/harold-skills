@@ -31,13 +31,6 @@
           "description": "打印 JSON：退出码、是否超时、escalation、stderr、digest（session / subagents / result）；不带时只打印会话最后说的话"
         },
         {
-          "name": "max-turns",
-          "kind": "flag",
-          "required": false,
-          "value": "int",
-          "description": "会话最多跑几轮，原样传给 claude 的 --max-turns（不给：不限）；到了上限 claude 自己结束会话"
-        },
-        {
           "name": "model",
           "kind": "flag",
           "required": false,
@@ -3278,13 +3271,18 @@
     {
       "command": "seo writing lint",
       "module": "seo",
-      "use": "lint [--config=<file.json>] <file|dir>...",
+      "use": "lint [--config=<file.json>] [--seo-md=<SEO.md>] <file|dir>...",
       "summary": "文章的机械检查（句数、逗号、套话、图注、frontmatter、中英结构）：一条都没有退出 0，有发现退出 1，用法或配置不对退出 2",
       "caller": "session",
       "next": "",
       "args": [
         {
           "name": "--config=<file.json>",
+          "kind": "positional",
+          "required": false
+        },
+        {
+          "name": "--seo-md=<SEO.md>",
           "kind": "positional",
           "required": false
         },
@@ -3314,6 +3312,41 @@
           "required": false,
           "value": "string",
           "description": "强制语言：en 或 zh；不给就看文件名，再看正文"
+        },
+        {
+          "name": "seo-md",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "SEO.md 的路径：按「写作」的类型字段和类型映射判每篇文章的通用类型（correction-phrasing、按类型的句数线用它）"
+        }
+      ]
+    },
+    {
+      "command": "seo writing map",
+      "module": "seo",
+      "use": "map [--site=<domain>] <file|dir>...",
+      "summary": "写作评委的计数：每个 H2 的词数和站内链接数、加粗引号引用框的分布；只出数不判对错（判对错用 lint），退出 0 表示命令成功",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "--site=<domain>",
+          "kind": "positional",
+          "required": false
+        },
+        {
+          "name": "file|dir",
+          "kind": "positional",
+          "required": true,
+          "variadic": true
+        },
+        {
+          "name": "site",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "站点域名（如 example.com）：这个域名的绝对链接也算站内链接；不给就只数相对路径"
         }
       ]
     },
@@ -3561,89 +3594,6 @@
           "required": false,
           "value": "string",
           "description": "插件根目录；不给就从 skill 目录往上找带 .claude-plugin/plugin.json 的那层，再不行用 IDEA_LOOP_PLUGIN_ROOT"
-        }
-      ]
-    },
-    {
-      "command": "trace read",
-      "module": "trace",
-      "use": "read <日志文件>",
-      "summary": "把一份会话日志读成会话级指标（轮数、token、上下文、费用、耗时、压缩、工具报错、人的消息数，加载的 skill（子代理加载的另列在 subagents.skills；主会话加载的先后另列在 skill_order，一次加载一项）、读过的 reference、dyna 调用与报错、绕开 dyna 手写 gh/git 的次数，及项目、issue、idea-loop 版本等标签）；同名目录下的子代理日志一并读；也读 claude -p --output-format stream-json 的事件流（回放留下的），按记录形状认格式，字段同名（事件流的输出 token 取结尾 result 事件按模型的汇总，output_tokens_from 说取自哪里）；给 --plugin-root 时另数读过的插件文件（plugin_files）和起过的 agent（agents）；--json 出 JSON",
-      "caller": "session",
-      "next": "",
-      "args": [
-        {
-          "name": "日志文件",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "json",
-          "kind": "flag",
-          "required": false,
-          "value": "bool",
-          "description": "输出一个 JSON 对象，不打印摘要"
-        },
-        {
-          "name": "plugin-rel-dir",
-          "kind": "flag",
-          "required": false,
-          "value": "stringArray",
-          "repeatable": true,
-          "description": "插件在项目里的相对目录，如 idea-loop（可多次），只在同时给了 --plugin-root 时作补充：Bash 命令里以项目相对路径点名的插件文件也算进 plugin_files；Read 的路径是绝对的，由 --plugin-root 认；单给它不统计，plugin_files 和 agents 仍是空对象"
-        },
-        {
-          "name": "plugin-root",
-          "kind": "flag",
-          "required": false,
-          "value": "stringArray",
-          "repeatable": true,
-          "description": "插件所在的绝对目录（可多次）：给了才统计 plugin_files（Read 的路径，或 Bash 命令里写出的路径，落在它下面的，按相对插件根的路径计数）；不给时 plugin_files 和 agents 都是空对象"
-        }
-      ]
-    },
-    {
-      "command": "trace scan",
-      "module": "trace",
-      "use": "scan",
-      "summary": "扫本机一个时间窗内的 Claude Code 会话日志，按「项目 × idea-loop 版本」出体检表（会话数、轮数、上下文、token、费用、AI 干活时间、工具报错率、dyna 报错、绕路、压缩占比），再列 dyna 报错最多的子命令、绕路最多的对照表行、零读取的 reference；对得上登记项目的 issue 还读它在 GitHub 上的结果、状态时间线和 PR 上的评论，算人工介入（纠正轮：实现阶段人打断、批示的次数，决策轮：评估、设计阶段人回答 grill 的次数），只读，--no-github 关掉；--json 出完整数据；不调模型、不写任何仓库",
-      "caller": "session",
-      "next": "",
-      "args": [
-        {
-          "name": "json",
-          "kind": "flag",
-          "required": false,
-          "value": "bool",
-          "description": "输出完整数据的 JSON，不打印摘要"
-        },
-        {
-          "name": "no-github",
-          "kind": "flag",
-          "required": false,
-          "value": "bool",
-          "description": "不读 GitHub：会话的 outcome 和 intervention 留空，汇总里没有 done 组和纠正轮、决策轮"
-        },
-        {
-          "name": "project",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "只看这个项目（仓库名，不分大小写）"
-        },
-        {
-          "name": "refs",
-          "kind": "flag",
-          "required": false,
-          "value": "bool",
-          "description": "终端摘要里列出每份 reference 的读取次数（按次数升序）"
-        },
-        {
-          "name": "since",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "窗口起点：7d、30d、12h、30m（从现在往回数）或 2026-12-01（日期，当天 0 点）；终点是现在"
         }
       ]
     },

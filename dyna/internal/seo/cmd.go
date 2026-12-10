@@ -139,7 +139,7 @@ func Command(d Deps) *cobra.Command {
 		d.parseCommand(), d.compareAuditsCommand(), d.allocateCommand(), d.checkCommand(), d.scopeCommand(),
 		d.syncContextCommand(), d.dueCommand(), d.gapsCommand(), d.fileIssuesCommand(), d.verifyLiveCommand(),
 		d.recordCommand(), d.provenanceCommand(), d.mergedVolumeCommand(),
-		og.Command(og.Deps{Env: d.env(), Stdout: d.out()}), writing.Command(writing.Deps{Stdout: d.out()}),
+		og.Command(og.Deps{Env: d.env(), Stdout: d.out()}), writing.Command(writing.Deps{Stdout: d.out(), ReadTypes: readWritingTypes}),
 	)
 	return root
 }
@@ -258,7 +258,7 @@ func (d Deps) allocateCommand() *cobra.Command {
 func (d Deps) checkCommand() *cobra.Command {
 	c := leaf("check [dist-dir]", "查构建产物里每个 index.html 的 SEO（Google 和 Bing 两个平台），按路由列出问题；有 error 退出 1，参数不对或目录不存在退出 2。--hook：读 PreToolUse、PostToolUse 事件，构建后跑检查，有 error 退出 2 并在 stderr 回话", "", func(cmd *cobra.Command, args []string) error {
 		if hook, _ := cmd.Flags().GetBool("hook"); hook {
-			return HookDeps{Env: d.env(), Stdin: d.in(), Now: d.Now}.Run()
+			return HookDeps{Env: d.env(), Stdin: d.in(), Stdout: d.out(), Now: d.Now}.Run()
 		}
 		argv := append([]string{}, args...)
 		flags := cmd.Flags()
@@ -670,4 +670,21 @@ func slicesHasEmpty(xs []string) bool {
 		}
 	}
 	return false
+}
+
+// readWritingTypes is what `dyna seo writing lint --seo-md` reads from SEO.md: the type field and the type mapping,
+// from the same parse as `dyna seo parse`.
+func readWritingTypes(file string) (writing.Types, error) {
+	seo, err := ReadSeoMd(file)
+	if err != nil {
+		return writing.Types{}, err
+	}
+	t := writing.Types{Map: map[string]string{}}
+	if seo.Writing.TypeField != nil {
+		t.Field = *seo.Writing.TypeField
+	}
+	if seo.Writing.TypeMap != nil {
+		t.Map = seo.Writing.TypeMap.Vals
+	}
+	return t, nil
 }

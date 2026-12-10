@@ -1,12 +1,10 @@
 package worktree
 
 import (
-	"encoding/json"
-	"io"
-
 	"github.com/spf13/cobra"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/bypass"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/hookio"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 )
@@ -28,27 +26,20 @@ func guardCommand(d Deps) *cobra.Command {
 				command = args[0]
 			}
 			if hook {
-				var stdin io.Reader = d.Stdin
-				if stdin == nil {
+				ev, ok := hookio.Parse(d.Stdin)
+				if !ok {
 					return nil
 				}
-				raw, _ := io.ReadAll(stdin)
-				var ev struct {
-					ToolName  string `json:"tool_name"`
-					ToolInput struct {
-						Command string `json:"command"`
-					} `json:"tool_input"`
+				if !ev.IsShellTool() {
+					return ev.PreToolAllow(d.out())
 				}
-				if json.Unmarshal(raw, &ev) != nil || (ev.ToolName != "" && ev.ToolName != "Bash") {
-					return nil // not something this guard reads: let it through
+				if !HandRemovesWorktree(ev.Command) {
+					return ev.PreToolAllow(d.out())
 				}
-				command = ev.ToolInput.Command
+				return ev.PreToolDeny(d.out(), GuardMessage)
 			}
 			if !HandRemovesWorktree(command) {
 				return nil
-			}
-			if hook {
-				return &nexterr.Exit{Code: 2, Msg: GuardMessage}
 			}
 			return nexterr.Plain("%s", GuardMessage)
 		})

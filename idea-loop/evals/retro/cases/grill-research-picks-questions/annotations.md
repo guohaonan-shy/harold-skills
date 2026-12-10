@@ -1,6 +1,6 @@
 # grill-research-picks-questions
 
-> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle grill-research-picks-questions --run <那次的 run dir>`（跨仓库：`--repo` 指 Tofelair 的 clone，`--home-repo` 指 home 仓库）。
+> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle grill-research-picks-questions --run <那次的 run dir>`（跨仓库：`--repo` 指 Tofelair 的 clone，`--home-repo` 指 home 仓库）。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。样本本身有想改的地方（换了现场、改了题、改了 prompt），记在「样本改动」。
 
 **当时的原话**：「针对研究中出现的问题，你挑出来，我们来进行grill」（人在 Tofelair#1039 的 grill 里说，2026-12-04，grill 记录 U10）

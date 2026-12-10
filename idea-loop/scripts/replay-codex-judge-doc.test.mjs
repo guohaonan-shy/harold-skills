@@ -1,9 +1,9 @@
 /**
  * Doc test — what the replay documents say about who judges and what a case's prompt may hold.
  *
- * Spec replay-run-large-now, ticket 04. The runner's behaviour (Codex as judge, the A/B order, the fall back to Claude, the
- * plugin path) is tested end to end in retro-replay.test.mjs; this reads the documents around it and catches a sentence being
- * dropped. It cannot tell whether an implementer then writes the case the way the text says.
+ * The runner's behaviour (Codex as judge, the A/B order, the fall back to Claude, the plugin path) is tested end to end
+ * in `dyna/internal/eval/`; this reads the documents around it and catches a sentence being dropped. It cannot tell whether
+ * an implementer then writes the case the way the text says.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,13 +32,4 @@ test('README: the judge is Codex, in a random A/B order, with a fall back to Cla
   assert.match(readme, /random order/);
   assert.match(readme, /没找到 Codex，评委用 Claude/);
   assert.match(readme, /judge: codex|`judge`/);
-});
-
-test('retro-replay.mjs: the runner header says who judges and how the order is turned back', () => {
-  const header = read('evals', 'retro', 'retro-replay.mjs').split('*/')[0];
-  assert.match(header, /Codex/);
-  assert.match(header, /afterIs/);
-  assert.match(header, /--plugin-dir/);
-  assert.match(header, /RETRO_CODEX_BIN/);
-  assert.match(header, /dyna agent codex run/);
 });

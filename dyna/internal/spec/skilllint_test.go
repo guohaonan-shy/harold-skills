@@ -129,12 +129,13 @@ func TestHookCoversTheProjectsInHomeAndAgentDefinitionsAndNothingElse(t *testing
 	}
 	for _, f := range []string{
 		filepath.Join(w.ideaLoop, "skills", "x", "references", "long.md"),
-		filepath.Join(w.ideaLoop, "AGENTS.md"),
+		filepath.Join(w.ideaLoop, "README.md"),
+		filepath.Join(w.ideaLoop, "CLAUDE.md"),
 		filepath.Join(w.ideaLoop, "agents", "sub", "deep.md"),
 	} {
 		writeFile(t, f, skillText(9000))
 		if errs, code := w.hook(t, f); code != 0 || errs != "" {
-			t.Errorf("%s is not a skill or an agent definition: %d %q", f, code, errs)
+			t.Errorf("%s is not a skill, agent definition or AGENTS.md: %d %q", f, code, errs)
 		}
 	}
 }
@@ -390,10 +391,172 @@ func TestTheRegistryHasSkillLintAsAHookCommand(t *testing.T) {
 		for _, a := range c.Args {
 			names = append(names, a.Kind+":"+a.Name)
 		}
-		if c.Caller != "hook" || strings.Join(names, ",") != "positional:file,flag:changed,flag:hook" {
+		if c.Caller != "session" || strings.Join(names, ",") != "positional:file,flag:changed,flag:hook" {
 			t.Fatalf("%+v", c)
 		}
 		return
 	}
 	t.Fatal("spec skill-lint is not in the registry")
+}
+
+func TestAgentsByteBudgetWarnsOver6KBAndFailsOver8KB(t *testing.T) {
+	w := newWorkspace(t)
+	rootAgents := filepath.Join(w.root, "AGENTS.md")
+	subAgents := filepath.Join(w.root, "services", "api", "AGENTS.md")
+
+	// at 6 KB boundary: clean
+	writeFile(t, rootAgents, strings.Repeat("a", 6*1024))
+	out, errs, code := runWith(t, "", w.env(), "spec", "skill-lint", rootAgents)
+	if code != 0 || errs != "" || !strings.HasPrefix(out, "ok: 查了 1 份") || strings.Contains(out, "警告") {
+		t.Fatalf("at 6 KB: %d %q %q", code, out, errs)
+	}
+	if herr, hcode := w.hook(t, rootAgents); hcode != 0 || herr != "" {
+		t.Fatalf("hook at 6 KB: %d %q", hcode, herr)
+	}
+
+	// between 6 KB and 8 KB: warns on CLI (exit 0), silent in hook
+	writeFile(t, rootAgents, strings.Repeat("a", 6*1024+1))
+	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", rootAgents)
+	if code != 0 || errs != "" {
+		t.Fatalf("over 6 KB warn: %d %q %q", code, out, errs)
+	}
+	for _, want := range []string{"警告:", rootAgents, "6145 字节", "1 条警告"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("warn output lacks %q: %q", want, out)
+		}
+	}
+	if herr, hcode := w.hook(t, rootAgents); hcode != 0 || herr != "" {
+		t.Fatalf("hook stays silent on warn: %d %q", hcode, herr)
+	}
+
+	// at 8 KB boundary: still warning, not error
+	writeFile(t, rootAgents, strings.Repeat("a", 8*1024))
+	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", rootAgents)
+	if code != 0 || errs != "" || !strings.Contains(out, "8192 字节") {
+		t.Fatalf("at 8 KB: %d %q %q", code, out, errs)
+	}
+
+	// over 8 KB in both root and subdirectory outside any plugin or home: fails CLI (exit 1) and hook (exit 2)
+	writeFile(t, rootAgents, strings.Repeat("a", 8*1024+1))
+	writeFile(t, subAgents, strings.Repeat("中", 3000)) // 9000 UTF-8 bytes
+	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", rootAgents, subAgents)
+	if code != 1 || errs != "" {
+		t.Fatalf("over 8 KB: %d %q %q", code, out, errs)
+	}
+	for _, want := range []string{rootAgents, "8193 字节", subAgents, "9000 字节", "8192 字节"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("fail output lacks %q: %q", want, out)
+		}
+	}
+	if herr, hcode := w.hook(t, subAgents); hcode != 2 || !strings.Contains(herr, subAgents) || !strings.Contains(herr, "9000 字节") {
+		t.Fatalf("hook over 8 KB: %d %q", hcode, herr)
+	}
+}
+
+func TestMarkdownRelativeLinksAreValidatedInSkillAndAgentsFiles(t *testing.T) {
+	w := newWorkspace(t)
+	skillDir := filepath.Join(w.ideaLoop, "skills", "x")
+	skillMD := filepath.Join(skillDir, "SKILL.md")
+	writeFile(t, filepath.Join(skillDir, "references", "ok.md"), "# ok\n")
+	writeFile(t, filepath.Join(skillDir, "references", "with space.md"), "# space\n")
+	writeFile(t, filepath.Join(skillDir, "img.png"), "png")
+	writeFile(t, filepath.Join(w.root, "docs", "guide.md"), "# guide\n")
+
+	validSkill := strings.Join([]string{
+		"---",
+		"name: x",
+		"description: valid links",
+		"---",
+		"Inline [ok](references/ok.md) and [`backticked`](references/ok.md#section \"title\").",
+		"Dot [dot](./references/ok.md?v=1) and dir [dir](references/).",
+		"Encoded [sp](references/with%20space.md) and angle [sp2](<references/with space.md>).",
+		"Nested [![img](img.png)](references/ok.md).",
+		"Skipped: [web](https://example.com/404) [mail](mailto:a@b.com) [anchor](#local) [abs](/app/foo) [home](~/home/x.md) [proto](//cdn.example.com/a) [tpl](references/<name>.md) [var](${SKILL_DIR}/x.py).",
+		"Inline code `[nope](references/missing.md)` is ignored.",
+		"```md",
+		"[fenced](references/missing-in-fence.md)",
+		"```",
+		"~~~",
+		"[tilde](references/missing-in-tilde.md)",
+		"~~~",
+		"[ref-ok]: references/ok.md",
+	}, "\n") + "\n"
+	writeFile(t, skillMD, validSkill)
+	out, errs, code := runWith(t, "", w.env(), "spec", "skill-lint", skillMD)
+	if code != 0 || errs != "" || !strings.HasPrefix(out, "ok: 查了 1 份") {
+		t.Fatalf("valid skill links failed: %d %q %q", code, out, errs)
+	}
+
+	// broken links in SKILL.md (check 1-based file line numbers past 4-line frontmatter)
+	brokenSkill := strings.Join([]string{
+		"---",
+		"name: x",
+		"description: broken links",
+		"---",
+		"Line 5 [`bad`](references/missing.md#top).",
+		"Line 6 ![img](missing.png) and [ok](references/ok.md).",
+		"[ref-bad]: ../nope.md",
+	}, "\n") + "\n"
+	writeFile(t, skillMD, brokenSkill)
+	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", skillMD)
+	if code != 1 || errs != "" {
+		t.Fatalf("broken skill links: %d %q %q", code, out, errs)
+	}
+	for _, want := range []string{
+		skillMD + ":5 断链 references/missing.md#top",
+		skillMD + ":6 断链 missing.png",
+		skillMD + ":7 断链 ../nope.md",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in %q", want, out)
+		}
+	}
+	if strings.Contains(out, "references/ok.md") {
+		t.Errorf("valid link reported: %q", out)
+	}
+	if herr, hcode := w.hook(t, skillMD); hcode != 2 || !strings.Contains(herr, "references/missing.md#top") {
+		t.Fatalf("hook broken skill link: %d %q", hcode, herr)
+	}
+
+	// broken and valid links in AGENTS.md
+	agentsMD := filepath.Join(w.root, "AGENTS.md")
+	writeFile(t, agentsMD, "# Root\n\nSee [guide](docs/guide.md) and [gone](docs/missing.md).\n")
+	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", agentsMD)
+	if code != 1 || errs != "" || !strings.Contains(out, agentsMD+":3 断链 docs/missing.md") || strings.Contains(out, "docs/guide.md") {
+		t.Fatalf("agents broken link: %d %q %q", code, out, errs)
+	}
+	if herr, hcode := w.hook(t, agentsMD); hcode != 2 || !strings.Contains(herr, agentsMD+":3 断链 docs/missing.md") {
+		t.Fatalf("hook agents broken link: %d %q", hcode, herr)
+	}
+}
+
+func TestChangedChecksRootAndSubdirAgentsBudgetAndBrokenLinks(t *testing.T) {
+	dir, _ := repo(t)
+	writeFile(t, filepath.Join(dir, "stale", "AGENTS.md"), strings.Repeat("x", 9000))
+	writeFile(t, filepath.Join(dir, "gone", "AGENTS.md"), strings.Repeat("x", 9000))
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-q", "-m", "base agents")
+	git(t, dir, "branch", "-f", "base", "HEAD")
+
+	writeFile(t, filepath.Join(dir, "AGENTS.md"), "# Root\n\nSee [missing](docs/nope.md).\n")
+	writeFile(t, filepath.Join(dir, "sub", "AGENTS.md"), strings.Repeat("b", 8*1024+10))
+	git(t, dir, "rm", "-q", "-r", "gone")
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-q", "-m", "change agents")
+	t.Chdir(dir)
+
+	out, errs, code := runWith(t, "", nil, "spec", "skill-lint", "--changed", "base")
+	if code != 1 || errs != "" {
+		t.Fatalf("%d %q %q", code, out, errs)
+	}
+	for _, want := range []string{"AGENTS.md:3 断链 docs/nope.md", "sub/AGENTS.md 体积 8202 字节"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in %q", want, out)
+		}
+	}
+	for _, not := range []string{"stale", "gone"} {
+		if strings.Contains(out, not) {
+			t.Errorf("%s should not be reported: %q", not, out)
+		}
+	}
 }

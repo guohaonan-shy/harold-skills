@@ -1,6 +1,6 @@
 # seo-brief-angle-vs-site-posts
 
-> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle seo-brief-angle-vs-site-posts --run <那次的 run dir>`。
+> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle seo-brief-angle-vs-site-posts --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **当时的原话**：现有的blog我记得之前貌似做过类似的事儿，你可以check下（2026-10-27 站点仓库为「toefl speaking topics」新开页的 brief 审核时；另一次 2026-10-25「toefl speaking practice」新开页，人说「同时我希望不要跟现在的blog内容重合」。两句都来自站点仓库的会话，原文不在本仓库，经 `docs/records/retro-candidates/retro-candidate-92.md` 与 `docs/spec/seo-brief-angle-vs-site-posts/` 转述）
@@ -12,7 +12,7 @@
 **怎么跑**：这个用例的提交在站点仓库，要加 `--repo`：
 
 ```
-node ~/.idea-loop/bin/retro-replay.mjs --run-large --pr <N> --worktree <本 worktree> --repo <站点仓库> --case seo-brief-angle-vs-site-posts
+dyna eval replay --run-large --pr <N> --worktree <本 worktree> --repo <站点仓库> --case seo-brief-angle-vs-site-posts
 ```
 
 用 OpenSEO（付费）：两次 SERP 查询的 credits 加两次 `claude -p`（约 1 到 3.5 美元）。OpenSEO 在无头会话里连不上时，brief 的第 3 步做不出来，这个用例跑不出结果：退到只做文字检查，并在 PR 里写明。

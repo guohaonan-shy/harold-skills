@@ -46,7 +46,7 @@ type RowType struct {
 // shelved design in the project directory's docs/design/pending/ (local only, never in git), saying whether its spec is
 // settled: 删除 (moved to a backup, not removed) for a settled one, 留着 for one still alive.
 var RowTypes = []RowType{
-	{"文档", []string{"写 ADR 删 spec", "写 ADR 未采纳删 spec", "报警", "订正", "标注被取代", "删漏网工单", "迁移布局", "删除"}},
+	{"文档", []string{"写 ADR 删 spec", "写 ADR 未采纳删 spec", "报警", "订正", "标注被取代", "删漏网工单", "迁移布局", "删除", "提名消融"}},
 	{"档案对象", []string{"改代码路径", "删对象", "补扫页面", "标进入方式过期"}},
 	{"档案状态", []string{"替换档案", "改进入方式", "补进不去说明"}},
 	{"初扫页面", []string{"新增页面"}},

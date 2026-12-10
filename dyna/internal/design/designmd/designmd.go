@@ -28,6 +28,7 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/jsx"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/frontmatter"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/hookio"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 )
@@ -150,7 +151,7 @@ func lintCommand(d Deps) *cobra.Command {
 	registry.Mark(c, registry.CallerSession, "")
 	c.RunE = func(cmd *cobra.Command, args []string) error {
 		if hook, _ := cmd.Flags().GetBool("hook"); hook {
-			return lintHook(d, cmd.InOrStdin(), cmd.ErrOrStderr())
+			return lintHook(d, cmd.InOrStdin(), cmd.OutOrStdout(), cmd.ErrOrStderr())
 		}
 		if len(args) != 1 {
 			return &nexterr.Exit{Code: 1, Msg: "用法：dyna design md lint <DESIGN.md>（hook 里用 dyna design md lint --hook）"}
@@ -181,21 +182,17 @@ func firstLine(s string) string {
 	return s
 }
 
-func lintHook(d Deps, stdin io.Reader, errw io.Writer) error {
-	if stdin == nil {
+func lintHook(d Deps, stdin io.Reader, outw, errw io.Writer) error {
+	ev, ok := hookio.Parse(stdin)
+	if !ok {
 		return nil
 	}
-	raw, _ := io.ReadAll(stdin)
-	event, err := jsx.ParseJSON(raw)
-	if err != nil {
-		return nil
-	}
-	path, _ := prop(prop(event, "tool_input"), "file_path").(string)
+	path := ev.FilePath
 	if !IsDesignMd(path) {
-		return nil
+		return ev.PostToolAllow(outw)
 	}
 	if st, err := os.Stat(path); err != nil || st == nil {
-		return nil
+		return ev.PostToolAllow(outw)
 	}
 	res := d.cli()("lint", path)
 	report, perr := jsx.ParseJSON([]byte(res.Stdout))
@@ -208,12 +205,12 @@ func lintHook(d Deps, stdin io.Reader, errw io.Writer) error {
 			why = "no JSON output"
 		}
 		fmt.Fprintln(errw, "design-md-hook: could not run @google/design.md lint ("+firstLine(why)+"); skipped.")
-		return nil
+		return ev.PostToolAllow(outw)
 	}
 	if msg := RenderErrors(report, path); msg != "" {
-		return &nexterr.Exit{Code: 2, Msg: msg}
+		return ev.PostToolFeedback(outw, msg)
 	}
-	return nil
+	return ev.PostToolAllow(outw)
 }
 
 func diffCommand(d Deps) *cobra.Command {

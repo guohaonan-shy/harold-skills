@@ -87,7 +87,7 @@ func TestAParentsMergedPRClosesTheSubIssuesItNamesAndSendsTheParentBackToTriageF
 	r := run(p, f, "reconcile", p.docs)
 	eq(t, r.code, 0, r.err)
 	eq(t, r.lines(), []string{
-		"#3: triage → done（PR o/r#10 都已合并（父 issue #2 的 PR 写了它））",
+		"#3: triage → done（PR o/r#10 都已合并）",
 		"#2: in-review → triage（PR o/r#10 都已合并，还有 1 个子 issue 开着）",
 	})
 	if f.issues[3].Open || !f.issues[4].Open || !f.issues[2].Open {

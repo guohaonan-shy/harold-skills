@@ -13,4 +13,4 @@ PR 从分支上有第一个提交起就挂着，不等工单做完：平台据�
 
 ## 第一次派工
 
-可派的有两张以上时，先用 Agent 工具起 `idea-loop:explorer`，给一句目的（验证命令、准备命令、测试写法、各工单现状在哪）、项目目录、这批工单和 spec 的路径、笔记目录 `.tmp/implement/<spec-slug>/notes/` 的绝对路径，等它交回，再派执行方。
+可派的有两张以上时，先按运行环境的『子代理』能力（`dyna runtime show 子代理`）起 `idea-loop:explorer`，给一句目的（验证命令、准备命令、测试写法、各工单现状在哪）、项目目录、这批工单和 spec 的路径、笔记目录 `.tmp/implement/<spec-slug>/notes/` 的绝对路径，等它交回，再派执行方。

@@ -10,7 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -223,6 +223,35 @@ test('IDEA_LOOP_DYNA_BIN runs that binary instead of the installed one, and is n
   const r = launch(root, tmp('home'), ['a', 'b'], { IDEA_LOOP_DYNA_BIN: stub });
   assert.equal(r.code, 0);
   assert.equal(r.out.trim(), 'local a b');
+});
+
+test('self install records ~/.idea-loop/plugin-root and symlinks ~/.local/bin/dyna when ~/.local/bin exists', () => {
+  const root = pluginWith('>=0.4.0 <1.0.0');
+  const home = tmp('home');
+  mkdirSync(join(home, '.local', 'bin'), { recursive: true });
+  const r = launch(root, home, ['self', 'install'], seams(releaseWith(['0.4.0'])));
+  assert.equal(r.code, 0, r.err);
+  assert.equal(readFileSync(join(home, '.idea-loop', 'plugin-root'), 'utf8').trim(), root);
+  const link = join(home, '.local', 'bin', 'dyna');
+  assert.ok(lstatSync(link).isSymbolicLink(), '~/.local/bin/dyna is a symlink');
+  assert.equal(readlinkSync(link), installed(home));
+  assert.equal(outputOf(link), 'dyna 0.4.0');
+});
+
+test('self install does not create ~/.local/bin when it does not exist, and never overwrites a non-symlink ~/.local/bin/dyna', () => {
+  const root = pluginWith('>=0.4.0 <1.0.0');
+  const homeNoLocal = tmp('home');
+  assert.equal(launch(root, homeNoLocal, ['self', 'install'], seams(releaseWith(['0.4.0']))).code, 0);
+  assert.equal(existsSync(join(homeNoLocal, '.local', 'bin')), false);
+
+  const homeRegular = tmp('home');
+  mkdirSync(join(homeRegular, '.local', 'bin'), { recursive: true });
+  const existing = join(homeRegular, '.local', 'bin', 'dyna');
+  writeFileSync(existing, '#!/bin/sh\necho custom\n');
+  chmodSync(existing, 0o755);
+  assert.equal(launch(root, homeRegular, ['self', 'install'], seams(releaseWith(['0.4.0']))).code, 0);
+  assert.equal(lstatSync(existing).isSymbolicLink(), false);
+  assert.equal(outputOf(existing), 'custom');
 });
 
 test('the range file of the plugin itself is a range the launcher can read', () => {

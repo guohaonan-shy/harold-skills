@@ -21,13 +21,13 @@ const deliver = readFileSync(join(dir, 'references', 'deliver.md'), 'utf8');
 test('deliver.md reaches the PR description format only through the pr skill section 「PR 描述」', () => {
   assert.doesNotMatch(deliver, /description\.md/, 'names a file inside the pr skill');
   assert.doesNotMatch(deliver, /review-round\.md/, 'names a file inside the pr skill');
-  assert.match(deliver, /用 Skill 工具调 `idea-loop:pr`[^\n]*「PR 描述」/);
+  assert.match(deliver, /调 `idea-loop:pr`[^\n]*「PR 描述」/);
 });
 
-test('the 开 issue row of the action table says to call the issues skill with the Skill tool and names the section', () => {
+test('the 开 issue row of the action table says to call the issues skill and names the section', () => {
   const row = skill.split('\n').find((l) => /^\| \*\*开 issue/.test(l));
   assert.ok(row, 'no 开 issue row');
-  assert.match(row, /用 Skill 工具调 `idea-loop:issues`/);
+  assert.match(row, /调 `idea-loop:issues`/);
   assert.match(row, /「开一个 issue」/);
   assert.doesNotMatch(row, /照 `idea-loop:issues`/);
 });

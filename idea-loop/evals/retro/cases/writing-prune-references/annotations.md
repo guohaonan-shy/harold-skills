@@ -1,6 +1,6 @@
 # writing-prune-references
 
-> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle writing-prune-references --run <那次的 run dir>`。
+> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle writing-prune-references --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **当时的原话**：section.md我觉得也应该简化（harold-skills#125 会话，决定记录 `docs/raw/decisions/125.md` 题 2；retro 候选 3 落成 #156。原话里的 `section.md` 指 `references/sections.md`）

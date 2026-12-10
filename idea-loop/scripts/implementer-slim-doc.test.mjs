@@ -35,7 +35,7 @@ test('a rule-changing ticket reads rule-tickets.md, a UI ticket reads ui-tickets
   const uiLine = body.split('\n').find((l) => l.includes('ui-tickets.md'));
   assert.ok(uiLine, 'no pointer to ui-tickets.md');
   assert.match(uiLine, /UI 工单/);
-  assert.doesNotMatch(body, /写一个回放用例|retro-replay\.mjs/, 'the replay steps belong in rule-tickets.md');
+  assert.doesNotMatch(body, /写一个回放用例|dyna eval replay/, 'the replay steps belong in rule-tickets.md');
   assert.doesNotMatch(body, /design-archive-check\.mjs|design-archive-query\.mjs|dyna design archive/, 'the archive commands belong in ui-tickets.md');
 });
 

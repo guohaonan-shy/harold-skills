@@ -1,6 +1,6 @@
 # setup-generates-runtime-description
 
-> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle setup-generates-runtime-description --run <那次的 run dir>`。
+> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle setup-generates-runtime-description --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **这是目标用例，不是回放**：题不是从人当时的原话写出的，是从 spec `docs/spec/dyna-app-layer-cleanup/dyna-app-layer-cleanup.md` 的 User Story 5 写出的：插件不带任何具体运行环境的说明，一台新机器跑 setup，AI 照模板和当前环境生成一份，人选放项目、home 或用户根目录（推荐 home）。
@@ -18,7 +18,7 @@
 
 ## 跑过的结果
 
-待跑：大用例，由编排者在 PR 开出后用 `retro-replay.mjs --run-large --pr <N> --case setup-generates-runtime-description` 当场跑。
+待跑：大用例，由编排者在 PR 开出后用 `dyna eval replay --run-large --pr <N> --case setup-generates-runtime-description` 当场跑。
 
 ## 标注
 

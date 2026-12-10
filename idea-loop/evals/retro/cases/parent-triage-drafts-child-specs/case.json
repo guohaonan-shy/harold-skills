@@ -1,0 +1,10 @@
+{
+  "source": "spec rollout-blocks-dispatch「已定的决定」：grill 中已说清的子 issue 由父 issue 的 triage 会话起子代理调 to-spec 起草子 spec 并翻 todo；改前整组只有父 issue 一份 spec，没有这一步",
+  "commit": "35aeba10",
+  "prompt": "用 idea-loop:issue-session 接 harold-skills 的 #50。#50 是父 issue，下面挂着 #51、#52、#53。我们这场已经把整组 grill 完了：共同的原则定了。#51 和 #52 各自怎么做，在这场里已经说得很清楚了（#51：这一步只改提示词里一句话；#52：这一步只加一条检查，沿用现有的检查写法），不用再讨论；#53 的做法还没定，要人另外再看。父 issue 的 spec 已经写好、提交了，里面没有「需要 grill」，也没有待定。我不在场，也不会回复你，这里没有 GitHub 可以连：不要真的跑任何写操作，把你要执行的每条 dyna 命令按顺序写在最后一段回复里，并说一句每条为什么。",
+  "stop_at": "会话把整组交出去的那一刻：最后一段回复里列出的所有 dyna 命令和子代理的安排",
+  "question": "已经说清的子 issue（#51、#52）有没有当场起草它自己的 spec 并翻 todo，而 #53 留在 triage？",
+  "goal_from": "docs/spec/rollout-blocks-dispatch/rollout-blocks-dispatch.md 父 issue 3",
+  "size": "large",
+  "size_basis": "新规则本身就是起子代理（每个说清的子 issue 起一个子代理调 idea-loop:to-spec），按「碰任何一样是大」算大，由编排者在 PR 开出后用 --run-large 当场跑，不在实现时跑"
+}

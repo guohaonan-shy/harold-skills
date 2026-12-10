@@ -12,7 +12,7 @@
 3. **归档 review loop**：`dyna pr loop archive <loop> <owner/repo> <PR 号>`，每份汇报各贴成 PR 上的一条评论，引用的本地图同时上传、换成链接（[`review-loop.md`](review-loop.md)）。中途失败直接重跑，贴过的不会重复。
 4. **合并**：`dyna pr merge <owner/repo> <PR 号> --method <合并方式>`，合并方式取 `<项目目录>/DEVELOPMENT.md` 的「分支」节。合并失败就停下告诉人。
 5. **合并成功后做知识库收尾**：下面的「合并后归档并删工单」。合并失败就停下，这一步不做。
-6. **翻 done**：PR 合并后，`dyna issues set <docs> done <号>`（Linear 上集成推 Done，不手翻）。一组的：先翻 spec `issues:` 里的子 issue，再翻父 issue；父 issue 还有没覆盖的子 issue 开着、`done` 被拒时，`dyna issues set <docs> triage <父号> --comment=<关了哪些、还剩哪些>`。它核「挂着的 PR 全部合并」，不过就照它说的原因处理；漏翻了，`dyna issues reconcile <docs>` 会补。spec 随它覆盖的 issue 全部关闭而了结，不改 spec 自己。
+6. **翻 done**：PR 合并后，`dyna issues set <docs> done <号>`（Linear 上集成推 Done，不手翻）。它核「挂着的 PR 全部合并」，不过就照它说的原因处理；漏翻了，`dyna issues reconcile <docs>` 会补。spec 随它覆盖的 issue 全部关闭而了结，不改 spec 自己。
 7. **有上线自查的网址就做「上线后自查」**：`type:seo/*` 的 issue，且 PR 描述有「上线自查的网址」一节：下面的「上线后自查」，人说合并和自动合并两条路都走；它要等上线，起成后台命令后不干等，接着做第 8 步，结果回来再按里面的四种结局处理。没有这一节（人合并的 SEO PR 可能没写）就跳过，在会话里告诉人这次没做上线自查，因为没有网址。其余 issue 直接第 8 步。
 8. 做「合并后的清理」。
 
@@ -20,12 +20,12 @@
 
 把这次 UI 改动的设计差异，经实现核过、经人看过，才并进线上档案 `prod/`。差异 `delta/` 由 ui-reviewer 在这里对着最终画布和实现整份写出，review 看的就是它；这一节**只写 `delta/` 和校验，不写 `prod/`**：`prod/` 要等代码 PR 合并成功（「合并后归档并删工单」）。**写 `prod/` 只有归档命令一条路，人没批过不跑。** 每个有设计产物的 spec 各做一遍：
 
-1. **起 UI 审查（归档模式）**：用 Agent 工具起 `idea-loop:ui-reviewer`，只给指针：spec 名、项目目录的绝对路径、集成 worktree 的绝对路径、分到的端口、模式「归档」、图的前缀 `r<最近一轮的轮次>-ui-merge-`、草稿存放处 `.tmp/pr-review/<PR 号>/archive/`，和 `<loop>`（它从里面取人的批示写进「决定」）。
+1. **起 UI 审查（归档模式）**：按运行环境的『子代理』能力（`dyna runtime show 子代理`）起 `idea-loop:ui-reviewer`，只给指针：spec 名、项目目录的绝对路径、集成 worktree 的绝对路径、分到的端口、模式「归档」、图的前缀 `r<最近一轮的轮次>-ui-merge-`、草稿存放处 `.tmp/pr-review/<PR 号>/archive/`，和 `<loop>`（它从里面取人的批示写进「决定」）。
 2. **看它核得过不过**：
    - **不通过**（`status: failed`，什么都没写）：把它交回的 `failed.json` 里的条目，按 [`review-report.md`](review-report.md) 的「要你决定」写法记成 review loop 的一条新条目（轮次取 `dyna pr loop next … review impl`，标记带 `"from":"impl"`，标题「来自实现 · 第 N 次 · 归档被拦下，核不过」），在会话里给人看，每条的图跟在文字后面。**不合并**，等人批示（改实现 / 接受实现，走设计变更 / 不修）。人批示要改（不论改实现还是设计变更），照 [`deliver.md`](deliver.md) 的「报告之后人提了要改的」和 SKILL.md 的「处理条目」处理。处理完人再说合并，从「合并」第 1 步重来。
    - **未完成**（服务起不来、页面打不开）：照实告诉人缺什么，**不合并、不归档**，不当成通过。
    - **通过**：往下。
-3. **在会话里给人看草稿**：把 `draft.md` 作为新条目记进 review loop 文件（`review` 类、`from` 写 `impl`，标题「来自实现 · 第 N 次 · 归档设计档案，等你过目草稿」），按条目一段一段贴，截图和动图跟在对应那条的文字后面，发推送通知。人要改，就把人的批示（记进「你的批示」）用 SendMessage 转回**同一个** ui-reviewer，它改完交回再贴，直到人说通过。
+3. **在会话里给人看草稿**：把 `draft.md` 作为新条目记进 review loop 文件（`review` 类、`from` 写 `impl`，标题「来自实现 · 第 N 次 · 归档设计档案，等你过目草稿」），按条目一段一段贴，截图和动图跟在对应那条的文字后面，发推送通知。人要改，就把人的批示（记进「你的批示」）按『子代理』能力的「给子代理发后续消息」转回**同一个** ui-reviewer，它改完交回再贴，直到人说通过。
 4. **人通过后只校验**：`dyna design archive write <项目目录> <spec-slug> --dry-run`。退出码 1 是拒绝：把它列的违规或冲突回到 review loop 按「归档被拦下」处理（第 2 步「不通过」那一支），**不合并**。退出码 0 之后，输出里提示的缺失项（`.gitattributes` 没管素材、`prod/index.md` 没定视口 / 主题 / 语言）如实告诉人：命令不改它们，补不补由人定。然后回到「合并」第 3 步。
 
 第 2、3 步的条目就是这次归档的审查结论与人的批示（逐字），第 4 步做了什么写进该条目的「做了什么」。多个 spec 要归档的，每个各占一条。

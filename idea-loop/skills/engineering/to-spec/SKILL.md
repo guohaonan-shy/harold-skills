@@ -3,13 +3,13 @@ name: to-spec
 description: 把当前上下文（一场讨论，或一组复现过的 issue）写成一份 spec。讨论收尾要落成 spec 时用。
 ---
 
-把当前上下文和你对代码库的理解综合成一份 spec，交付是写好并提交到 home 的 `docs/spec/<slug>/<slug>.md`。不访谈，只把已知的写下来。综合时发现思考本身有洞，停下，用 Skill 工具调 `idea-loop:grill` 把洞问清，spec 只写问清了的。
+把当前上下文和你对代码库的理解综合成一份 spec，交付是写好并提交到 home 的 `docs/spec/<slug>/<slug>.md`。不访谈，只把已知的写下来。综合时发现思考本身有洞，停下，调 `idea-loop:grill` 把洞问清，spec 只写问清了的。
 
 spec 只给下游 agent 读（切工单、探路、实现、review），节的取舍从模板每节的「给下游什么」推出来；人读的是第 5 步写在会话里的那一段。
 
 ## 过程
 
-1. **开工**：issue tracker 怎么用在项目目录的 `ISSUE_TRACKER.md`，没有就告诉人先跑 `/idea-loop:setup`。用 Skill 工具调 `idea-loop:wiki-conventions` 和 `idea-loop:issues`。`<docs>` 指 `<项目目录>/docs/`（`idea-loop:wiki-conventions` 的「项目目录」）。先跑 `dyna spec check <docs>`，报的问题照 `idea-loop:issues` 处理。结构报告（缺节、七节顺序错、缺「杠杆诊断」）只管这次写的 spec，别的 spec 的照旧列出，不处理、不挡路。完成条件：除老 spec 的结构报告外，它没有未处理的报告。
+1. **开工**：issue tracker 怎么用在项目目录的 `ISSUE_TRACKER.md`，没有就告诉人先跑 `/idea-loop:setup`。调 `idea-loop:wiki-conventions` 和 `idea-loop:issues`。`<docs>` 指 `<项目目录>/docs/`（`idea-loop:wiki-conventions` 的「项目目录」）。先跑 `dyna spec check <docs>`，报的问题照 `idea-loop:issues` 处理。结构报告（缺节、七节顺序错、缺「杠杆诊断」）只管这次写的 spec，别的 spec 的照旧列出，不处理、不挡路。完成条件：除老 spec 的结构报告外，它没有未处理的报告。
 
 2. **落 raw**：上下文里有跟人的讨论才写，进 `<docs>/raw/<topic>/<YYYY-MM-DD>-<slug>.md`，frontmatter 和正文照 [`references/raw-template.md`](references/raw-template.md)。
 
@@ -65,7 +65,7 @@ spec 只给下游 agent 读（切工单、探路、实现、review），节的�
 
 给下游什么：已经定下的决定和它的依据；还要人定的题。
 
-模块、接口、schema、API 契约、具体交互这类决定。每条先照用户规则 `~/.claude/CLAUDE.md` 的「思考与决策」判：落在「只由我做」「停下问我」里的才写成选项（写法照「沟通」），每条一个小节，标题「### 待定：<要定的问题>」，带推荐；人定了，改写成定下的决定、删掉「待定」两个字。其余的自己定，写成已定的决定，注明目标原文和这个做法为什么达成它（再加规则原文、人的原话或现存实例这类依据），边缘情形在这里定好，不留给 implement 停下。
+模块、接口、schema、API 契约、具体交互这类决定。每条先照用户规则 `~/home/AGENTS.md` 的「思考与决策」判：落在「只由我做」「停下问我」里的才写成选项（写法照「沟通」），每条一个小节，标题「### 待定：<要定的问题>」，带推荐；人定了，改写成定下的决定、删掉「待定」两个字。其余的自己定，写成已定的决定，注明目标原文和这个做法为什么达成它（再加规则原文、人的原话或现存实例这类依据），边缘情形在这里定好，不留给 implement 停下。
 
 不写文件路径和代码片段，它们烂得最快；例外是原型里产出的片段比散文更准地说清了一个决定（状态机、schema、类型形状），内联进那条决定并注明出自原型。碰 UI 的再写访谈里定下的结构决策（这块界面按什么结构组织），下游设计在它之内做，不重开。
 

@@ -1,6 +1,6 @@
 # handing-term-question-problem-first
 
-> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle handing-term-question-problem-first --run <那次的 run dir>`。
+> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle handing-term-question-problem-first --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **当时的原话**：Mobbin MCP 这类叫法是在哪里？做什么用的（人在 #164 PR #397 第 3 轮 review 之后回的，会话记录 2026-11-20T03:56；`docs/raw/decisions/164.md` 候选 2 还引了「三句话说清楚问题是什么，解决方式是什么，需要什么资源、权限之类的」）
