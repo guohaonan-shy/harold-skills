@@ -39,7 +39,7 @@
 ## 目录
 
 - `skills/`：7 个 skill。
-- `references/`：`reporting-rules.md`（报数口径：门槛对线上基线、pass¹ / pass³ 带定义、平台报错先重跑、差别看区间；eval-run、eval-baseline 比较前引它，eval-replay 报数时引它）、`judge-format.md`（判官用到的文件格式）、`judge-prompt.md`（判官的固定提示）。
+- `references/`：跨 skill 共享的插件级参考文件——`reporting-rules.md`（报数口径：门槛对线上基线、pass¹ / pass³ 带定义、平台报错先重跑、差别看区间；eval-run、eval-baseline 比较前引它，eval-replay 报数时引它）、`judge-format.md`（判官用到的文件格式）、`judge-prompt.md`（判官的固定提示）。各 skill 自己的 skill 级参考文件放在各自目录下的 `references/`（即 `skills/<skill>/references/`），目前有 `eval-run/references/diagnose-and-report.md`（术语、诊断分流与报告分析写法）和 `eval-metrics-review/references/audit-table-example.md`（审核表示例）。
 - `scripts/`：判官流水线（`judge-pack` / `judge-run` / `judge-validate` / `judge-settle` / `judge-launch` / `judge-agreement`）、配对统计 `paired-stats`、回放统计 `replay-stats`（读回放脚本写的结果文件，算 pass¹ / pass³ 和对基线的分组重抽区间；还有平台报错行就拒绝出数）、覆盖统计 `coverage`、`read-json`，每个脚本旁有同名的 `.test.mjs`；`no-project-leak.test.mjs` 守着插件里不出现任何项目的名字和领域词，`reporting-rules.test.mjs` 守着 skill 在该引报数口径的步骤引它、没有把规则重抄一遍，`eval-replay.test.mjs` 守着 eval-replay 的八条完成条件、结果文件的行形状和统计命令都在。
 
 跑测试：

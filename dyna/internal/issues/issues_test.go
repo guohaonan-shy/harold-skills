@@ -363,6 +363,83 @@ func TestALabelSwapAddsBeforeItRemoves(t *testing.T) {
 	eq(t, f.issues[2].Labels, []string{"status:todo"})
 }
 
+func TestSetRemoveFailureHintsAndRerunFinishesHalfFlip(t *testing.T) {
+	p := docsWith(t, map[string]string{"retry": specText(sp{Issues: "[1]"})}, nil, "")
+	f := newFake(open(1, "status:todo"))
+	f.labels = []string{"status:todo", "status:in-progress"}
+	f.strict = true
+	f.fails = func(args []string) bool {
+		return args[0] == "issue" && args[1] == "edit" && contains(args, "--remove-label")
+	}
+	r := run(p, f, "set", p.docs, "in-progress", "1", "--comment=开工")
+	refused(t, r, `新 label 已加上.*重跑同一条命令`)
+	eq(t, sorted(f.issues[1].Labels), []string{"status:in-progress", "status:todo"})
+	eq(t, len(commentsOn(f.calls, 1)), 0)
+
+	f.fails = nil
+	r = run(p, f, "set", p.docs, "in-progress", "1", "--comment=开工")
+	eq(t, r.code, 0, r.err)
+	eq(t, r.lines(), []string{"#1: todo → in-progress"})
+	eq(t, f.issues[1].Labels, []string{"status:in-progress"})
+	eq(t, commentsOn(f.calls, 1), []string{issues.AIMarker + "\n开工"})
+}
+
+func TestSetCommentFailureHintsNoteAndBacklogRemoveFailureDoesNotClaimNewLabel(t *testing.T) {
+	p := docsWith(t, nil, nil, "")
+	f := newFake(open(1, "status:todo"), open(2, "status:in-progress"), open(3, "status:in-progress"))
+	f.fails = func(args []string) bool {
+		return args[0] == "issue" && args[1] == "comment"
+	}
+	r := run(p, f, "set", p.docs, "in-progress", "1", "--comment=开工")
+	refused(t, r, `状态已翻好.*dyna issues note`)
+	eq(t, f.issues[1].Labels, []string{"status:in-progress"})
+
+	r = run(p, f, "set", p.docs, "backlog", "2", "--comment=先停这里")
+	refused(t, r, `状态已翻好.*dyna issues note`)
+	eq(t, len(f.issues[2].Labels), 0)
+
+	f.fails = func(args []string) bool {
+		return args[0] == "issue" && args[1] == "edit" && contains(args, "--remove-label")
+	}
+	r = run(p, f, "set", p.docs, "backlog", "3", "--comment=先停这里")
+	refused(t, r, `EOF`)
+	if strings.Contains(r.err, "新 label 已加上") {
+		t.Fatalf("unexpected new-label hint for backlog flip: %q", r.err)
+	}
+	eq(t, f.issues[3].Labels, []string{"status:in-progress"})
+}
+
+func TestHalfFlipCheckSetRefusalsAndReconcileHint(t *testing.T) {
+	p := docsWith(t, nil, nil, "")
+	f := newFake(
+		open(1, "status:todo", "status:in-progress"),
+		open(2, "status:triage", "status:todo"),
+		open(3, "status:triage", "status:todo", "status:in-progress"),
+	)
+
+	r := run(p, f, "set", p.docs, "in-review", "1")
+	refused(t, r, `status:todo.*status:in-progress.*dyna issues set`)
+	r = run(p, f, "check", p.docs, "in-review", "1")
+	refused(t, r, `status:todo.*status:in-progress.*dyna issues set`)
+
+	r = run(p, f, "check", p.docs, "in-progress", "1")
+	eq(t, r.code, 0, r.err)
+	eq(t, r.lines(), []string{"#1: todo → in-progress 可以翻"})
+
+	refused(t, run(p, f, "set", p.docs, "todo", "2"), `#2：没有 spec`)
+	refused(t, run(p, f, "check", p.docs, "todo", "2"), `#2：没有 spec`)
+
+	refused(t, run(p, f, "set", p.docs, "in-progress", "3"), `status:triage.*status:todo.*status:in-progress`)
+	refused(t, run(p, f, "check", p.docs, "in-progress", "3"), `status:triage.*status:todo.*status:in-progress`)
+
+	r = run(p, f, "reconcile", p.docs)
+	eq(t, r.code, 0, r.err)
+	mustMatch(t, `问题：#1 有两个 status:\* label（todo \+ in-progress）：重跑 dyna issues set <docs> <要留的状态> 1`, r.out)
+	mustMatch(t, `问题：#2 有两个 status:\* label（triage \+ todo）：重跑 dyna issues set <docs> <要留的状态> 2`, r.out)
+	mustMatch(t, `问题：#3 有 3 个 status:\* label`, r.out)
+	eq(t, len(writes(f.calls)), 0)
+}
+
 func TestMigrateOnlyUnlinksAndClosesRootsTheConsolidationTaskOpened(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
 	root := open(10)

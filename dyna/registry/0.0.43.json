@@ -1592,7 +1592,7 @@
       "command": "issues candidates",
       "module": "issues",
       "use": "candidates <docs> [limit]",
-      "summary": "JSON：没被挡路的 todo（或 triage、in-design）issue，按「我的优先、再按优先级（P0→P1→P2→P3→无）、再按等得久」排好；triage 只返指派给本人或未指派的 P0 / P1，todo 与 in-design 不过滤；父 issue（有子 issue）只在它 triage 时当 triage 候选取、别的状态不取，子 issue 只在父 issue 是 in-progress 时取（父 issue 自己有开着的 PR 的老做法除外，它的子 issue 不取）",
+      "summary": "JSON：没被挡路的 todo（或 triage、in-design）issue，按「我的优先、再按优先级、再按等得久」排好；父 issue（有子 issue）只在它 triage 时当 triage 候选取、别的状态不取，子 issue 只在父 issue 是 in-progress 时取（父 issue 自己有开着的 PR 的老做法除外，它的子 issue 不取）",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -1852,7 +1852,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "P0 / P1 / P2 / P3（开成 todo 必须带）"
+          "description": "P0 / P1 / P2（开成 todo 必须带）"
         },
         {
           "name": "project",
@@ -1920,7 +1920,7 @@
     {
       "command": "issues priority",
       "module": "issues",
-      "use": "priority <docs> <P0|P1|P2|P3|none> <n>...",
+      "use": "priority <docs> <P0|P1|P2|none> <n>...",
       "summary": "换 issue 的 priority:* label（none：只去掉）",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
@@ -1931,7 +1931,7 @@
           "required": true
         },
         {
-          "name": "P0|P1|P2|P3|none",
+          "name": "P0|P1|P2|none",
           "kind": "positional",
           "required": true
         },

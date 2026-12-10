@@ -205,10 +205,40 @@ type Transition struct {
 	OpenSubs   int  // the issue's own sub-issues still open
 }
 
+// ResolveFrom resolves the starting state when an open issue carries multiple status:* labels (joined by " + " in
+// StateOf). When there are exactly two and `to` is one of them, the other is treated as the state before an
+// interrupted flip so the normal state-machine gates still run; otherwise it refuses, naming the labels and how to
+// recover. Single states and invalid targets pass through untouched.
+func ResolveFrom(from, to string) (resolved, why string) {
+	if !contains(States, to) || !strings.Contains(from, " + ") {
+		return from, ""
+	}
+	parts := strings.Split(from, " + ")
+	if len(parts) == 2 {
+		if parts[0] == to {
+			return parts[1], ""
+		}
+		if parts[1] == to {
+			return parts[0], ""
+		}
+		return "", fmt.Sprintf("issue 现在同时挂着两个 status:* label（%s、%s），目标「%s」不在其中：先用 dyna issues set 指定其中之一（%s 或 %s）补完上次翻转", Label(parts[0]), Label(parts[1]), to, parts[0], parts[1])
+	}
+	labeled := make([]string, len(parts))
+	for i, p := range parts {
+		labeled[i] = Label(p)
+	}
+	return "", fmt.Sprintf("issue 现在同时挂着 %d 个 status:* label（%s），无法自动判断要留哪一个：请由人判断要留哪个状态，去掉多余的 status:* label 后再用 dyna issues set 补完", len(parts), strings.Join(labeled, "、"))
+}
+
 // TransitionError is why flipping an issue from `from` to `to` is refused; "" when it may be flipped.
 func TransitionError(from, to string, t Transition) string {
 	if !contains(States, to) {
 		return fmt.Sprintf("「%s」不是 issue 的状态（%s）", to, strings.Join(States, " / "))
+	}
+	if resolved, why := ResolveFrom(from, to); why != "" {
+		return why
+	} else {
+		from = resolved
 	}
 	if !contains(States, from) {
 		return fmt.Sprintf("issue 现在的状态「%s」不在状态机里（旧状态机留下的先跑 dyna issues migrate）", from)
