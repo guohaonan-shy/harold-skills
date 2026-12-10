@@ -203,9 +203,25 @@ test('mechanization requires worker to use an isolated dyna worktree and dreamin
   assert.match(rollback, /PR_HOOK/);
   assert.match(rollback, /ADDED_BLOCK/);
   assert.match(rollback, /原有规则的正常拦截[^。\n]*不算误拦/);
+  assert.doesNotMatch(rollback, /过上面同样四条合并条件/);
+  assert.match(rollback, /不套用上方新检查的四条/);
+  assert.match(rollback, /被误拦的正常命令在回滚后/);
+  assert.match(rollback, /新检查合并前/);
+  assert.match(rollback, /dropped=0/);
+  assert.match(rollback, /允许撤掉这次新检查带来的拦截/);
+  assert.match(rollback, /dyna pr view <owner\/repo> <PR 号> --fields files/);
+  assert.match(rollback, /dyna pr checks <owner\/repo> <PR 号>/);
+  assert.match(rollback, /三条全过/);
+  assert.match(rollback, /留给人/);
+
+  const rootAgents = readFileSync(join(pluginRoot, '..', 'AGENTS.md'), 'utf8');
+  assert.doesNotMatch(rootAgents, /误拦 revert 同）/);
+  assert.match(rootAgents, /误拦 revert[^。\n]*独立[^。\n]*回滚条件/);
+  assert.doesNotMatch(readme, /auto-reverted under the same gates/);
+  assert.match(readme, /auto-reverted under a dedicated three-item rollback gate/);
 });
 
-test('command-hook 7-day replay pipeline filters old commands and compares base vs PR hooks for added and dropped blocks', () => {
+const runReplayPipeline = (fakeHome, baseHook, prHook) => {
   const mech = section(memory, '机械化');
   const block = mech.match(/([ \t]*)```sh\n([\s\S]*?)\n\1```/);
   assert.ok(block, 'no ```sh replay pipeline block in 机械化 section');
@@ -214,17 +230,16 @@ test('command-hook 7-day replay pipeline filters old commands and compares base 
     .split('\n')
     .map((line) => (line.startsWith(indent) ? line.slice(indent.length) : line))
     .join('\n');
+  const script = rawScript
+    .replace(/BASE_HOOK='[^']*'/, `BASE_HOOK=${JSON.stringify(baseHook)}`)
+    .replace(/PR_HOOK='[^']*'/, `PR_HOOK=${JSON.stringify(prHook)}`);
+  return execFileSync('sh', ['-c', script], {
+    env: { ...process.env, HOME: fakeHome },
+    encoding: 'utf8',
+  });
+};
 
-  const runPipeline = (fakeHome, baseHook, prHook) => {
-    const script = rawScript
-      .replace(/BASE_HOOK='[^']*'/, `BASE_HOOK=${JSON.stringify(baseHook)}`)
-      .replace(/PR_HOOK='[^']*'/, `PR_HOOK=${JSON.stringify(prHook)}`);
-    return execFileSync('sh', ['-c', script], {
-      env: { ...process.env, HOME: fakeHome },
-      encoding: 'utf8',
-    });
-  };
-
+test('command-hook 7-day replay pipeline filters old commands and compares base vs PR hooks for added and dropped blocks', () => {
   const fakeHome = mkdtempSync(join(tmpdir(), 'dreaming-replay-'));
   try {
     const now = Date.now();
@@ -264,7 +279,7 @@ test('command-hook 7-day replay pipeline filters old commands and compares base 
     const baseHook = `python3 -c 'import json,sys; cmd=json.load(sys.stdin)["tool_input"]["command"]; sys.exit(2) if ("old" in cmd or "existing-block" in cmd) else sys.exit(0)'`;
     const prHook = `python3 -c 'import json,sys; cmd=json.load(sys.stdin)["tool_input"]["command"]; sys.exit(2) if ("old" in cmd or "existing-block" in cmd or "new-bad" in cmd) else sys.exit(0)'`;
 
-    const outDiff = runPipeline(fakeHome, baseHook, prHook);
+    const outDiff = runReplayPipeline(fakeHome, baseHook, prHook);
     assert.doesNotMatch(outDiff, /claude-old/);
     assert.doesNotMatch(outDiff, /ag-old/);
     assert.doesNotMatch(outDiff, /ADDED_BLOCK[^\n]*claude-existing-block/);
@@ -282,21 +297,76 @@ test('command-hook 7-day replay pipeline filters old commands and compares base 
     assert.ok(earliestMs >= now - 7 * day, `earliest ${diffSummary[6]} must be within 7 days`);
     assert.equal(diffSummary[6], recent3d.replace(/\.\d+Z$/, 'Z'));
 
-    const outSame = runPipeline(fakeHome, baseHook, baseHook);
+    const outSame = runReplayPipeline(fakeHome, baseHook, baseHook);
     assert.doesNotMatch(outSame, /ADDED_BLOCK/);
     assert.doesNotMatch(outSame, /DROPPED_BLOCK/);
     assert.match(outSame, /total=5 base_blocked=1 pr_blocked=1 added=0 dropped=0 earliest=/);
 
     const weakenedPrHook = `python3 -c 'import json,sys; cmd=json.load(sys.stdin)["tool_input"]["command"]; sys.exit(2) if "new-bad" in cmd else sys.exit(0)'`;
-    const outWeakened = runPipeline(fakeHome, baseHook, weakenedPrHook);
+    const outWeakened = runReplayPipeline(fakeHome, baseHook, weakenedPrHook);
     assert.match(outWeakened, /ADDED_BLOCK\(rc=2\): "echo ag-new-bad"/);
     assert.match(outWeakened, /DROPPED_BLOCK\(base_rc=2\): "echo claude-existing-block"/);
     assert.match(outWeakened, /total=5 base_blocked=1 pr_blocked=1 added=1 dropped=1 earliest=/);
 
-    const outBrandNew = runPipeline(fakeHome, 'true', weakenedPrHook);
+    const outBrandNew = runReplayPipeline(fakeHome, 'true', weakenedPrHook);
     assert.match(outBrandNew, /ADDED_BLOCK\(rc=2\): "echo ag-new-bad"/);
     assert.doesNotMatch(outBrandNew, /DROPPED_BLOCK/);
     assert.match(outBrandNew, /total=5 base_blocked=0 pr_blocked=1 added=1 dropped=0 earliest=/);
+  } finally {
+    rmSync(fakeHome, { recursive: true, force: true });
+  }
+});
+
+test('false-positive rollback replay approves revert when pre-merge protection stays blocked and both new-check and normal-command blocks clear', () => {
+  const fakeHome = mkdtempSync(join(tmpdir(), 'dreaming-rollback-'));
+  try {
+    const now = Date.now();
+    const iso = (msOffset) => new Date(now + msOffset).toISOString();
+    const hour = 60 * 60 * 1000;
+
+    const ccDir = join(fakeHome, '.claude', 'projects', 'rollback-session');
+    mkdirSync(ccDir, { recursive: true });
+    const ccAssistant = (ts, command) => JSON.stringify({
+      type: 'assistant',
+      timestamp: ts,
+      message: { content: [{ type: 'tool_use', name: 'Bash', input: { command } }] },
+    });
+    writeFileSync(join(ccDir, 'session.jsonl'), [
+      ccAssistant(iso(-3 * hour), 'echo orig-violation'),
+      ccAssistant(iso(-2 * hour), 'echo new-violation'),
+      ccAssistant(iso(-1 * hour), 'echo normal-command'),
+    ].join('\n') + '\n');
+
+    const preMergeHook = `python3 -c 'import json,sys; cmd=json.load(sys.stdin)["tool_input"]["command"]; sys.exit(2) if "orig-violation" in cmd else sys.exit(0)'`;
+    const postMergeBuggyHook = `python3 -c 'import json,sys; cmd=json.load(sys.stdin)["tool_input"]["command"]; sys.exit(2) if ("orig-violation" in cmd or "new-violation" in cmd or "normal-command" in cmd) else sys.exit(0)'`;
+    const rollbackHook = preMergeHook;
+
+    const beforeRollback = runReplayPipeline(fakeHome, preMergeHook, postMergeBuggyHook);
+    assert.match(beforeRollback, /ADDED_BLOCK\(rc=2\): "echo new-violation"/);
+    assert.match(beforeRollback, /ADDED_BLOCK\(rc=2\): "echo normal-command"/);
+    assert.doesNotMatch(beforeRollback, /ADDED_BLOCK[^\n]*orig-violation/);
+    assert.match(beforeRollback, /total=3 base_blocked=1 pr_blocked=3 added=2 dropped=0 earliest=/);
+
+    const afterRollback = runReplayPipeline(fakeHome, preMergeHook, rollbackHook);
+    assert.doesNotMatch(afterRollback, /ADDED_BLOCK/);
+    assert.doesNotMatch(afterRollback, /DROPPED_BLOCK/);
+    assert.match(afterRollback, /total=3 base_blocked=1 pr_blocked=1 added=0 dropped=0 earliest=/);
+
+    const normalAllowed = execFileSync('sh', ['-c', rollbackHook], {
+      input: JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'echo normal-command' } }),
+      encoding: 'utf8',
+    });
+    assert.doesNotMatch(normalAllowed, /"(?:permissionDecision|decision)"\s*:\s*"deny"/);
+
+    const overRevertedHook = 'true';
+    const outOverReverted = runReplayPipeline(fakeHome, preMergeHook, overRevertedHook);
+    assert.match(outOverReverted, /DROPPED_BLOCK\(base_rc=2\): "echo orig-violation"/);
+    assert.match(outOverReverted, /total=3 base_blocked=1 pr_blocked=0 added=0 dropped=1 earliest=/);
+
+    const stillBlocksNormalHook = `python3 -c 'import json,sys; cmd=json.load(sys.stdin)["tool_input"]["command"]; sys.exit(2) if ("orig-violation" in cmd or "normal-command" in cmd) else sys.exit(0)'`;
+    const outStillBlocking = runReplayPipeline(fakeHome, preMergeHook, stillBlocksNormalHook);
+    assert.match(outStillBlocking, /ADDED_BLOCK\(rc=2\): "echo normal-command"/);
+    assert.match(outStillBlocking, /total=3 base_blocked=1 pr_blocked=2 added=1 dropped=0 earliest=/);
   } finally {
     rmSync(fakeHome, { recursive: true, force: true });
   }

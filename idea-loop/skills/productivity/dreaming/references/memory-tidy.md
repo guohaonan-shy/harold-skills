@@ -98,7 +98,7 @@
 
 ### 2. 收 worker 与四条合并条件（在逐个对账项目全部做完后）
 
-等各 worker 交回（上限 2 小时）。对交回的每个 PR（及下周重过的 `（待人）` PR），先确认独立 worktree 就位（worker 未交回路径或下周重过时，跑 `dyna worktree add mechanize-check-<PR 号> --repo <本地 clone 路径> --base <基准分支> --branch <PR 分支>` 建独立 worktree，不动人登记的本地 clone），再逐条过以下四条合并条件，全部满足才由 dreaming 合并；缺任何一条就留给人：
+等各 worker 交回（上限 2 小时）。对交回的每个新检查 PR（及下周重过的 `（待人）` PR），先确认独立 worktree 就位（worker 未交回路径或下周重过时，跑 `dyna worktree add mechanize-check-<PR 号> --repo <本地 clone 路径> --base <基准分支> --branch <PR 分支>` 建独立 worktree，不动人登记的本地 clone），再逐条过以下四条合并条件，全部满足才由 dreaming 合并；缺任何一条就留给人（误拦回滚 PR 不套用这四条，改走下方「4. 误拦回滚」单列的回滚合并条件）：
 
 1. **最新基准 + 验证全绿**：
    - 更新基准：`dyna git merge origin/<基准分支> --repo <worktree 路径>`（有新合入再跑 `dyna git push --repo <worktree 路径>`）→ 通过时看到：退出码 0、无冲突输出。
@@ -197,9 +197,25 @@
 
 ### 4. 误拦回滚
 
-后续 dreaming 量到已合并的新检查出现误拦 → 开一条 revert PR，过上面同样四条合并条件后由 dreaming 合并，把对应记忆末尾改为 `机械化：已回滚（<PR 链接>）`，不再自动重做，并记入「没执行成的行」推送给人。误拦判定与上方合并条件第 2 条同口径：命令钩子类用同一条 7 天对照回放管道（`BASE_HOOK` 取该 PR 合并前的基准版钩子，新增钩子填 `true`；`PR_HOOK` 取当前已合并版钩子），只看 `ADDED_BLOCK` 里是否出现记忆没说的命令，钩子原有规则的正常拦截（`base_blocked`）不算误拦；lint / 静态检查类为 CI 在无关 PR 上被该新检查变红。
+后续 dreaming 量到已合并的新检查出现误拦 → 从最新 `origin/<基准分支>` 建独立 worktree 开一条 revert PR 撤掉该次新检查。误拦判定与上方合并条件第 2 条同口径：命令钩子类用同一条 7 天对照回放管道（`BASE_HOOK` 取新检查合并前的基准版钩子，新增钩子填 `true`；`PR_HOOK` 取当前已合并版钩子），只看 `ADDED_BLOCK` 里是否出现记忆没说的正常命令，钩子原有规则的正常拦截（`base_blocked`）不算误拦；lint / 静态检查类为 CI 在无关 PR 上被该新检查变红。
 
-完成条件：本轮所有机械化 PR 与已有 `（待人）` PR 都按四条合并条件处置完毕，对应记忆的 `机械化：` 行已提交进 home，失败与回滚项已进「没执行成的行」并推送。
+误拦回滚 PR **单列以下三条合并条件，不套用上方新检查的四条**（回滚意在撤掉本次新检查，不要求它在历史错误上继续见红，也不以合并后已含误拦的版本为参照）：
+
+1. **最新基准 + 验证全绿**：在 revert PR 的独立 worktree 内更新基准（`dyna git merge origin/<基准分支> --repo <worktree 路径>`，有新合入再 `dyna git push --repo <worktree 路径>`）、等 CI（`dyna pr checks <owner/repo> <PR 号>` 退出码 0 且第一行 `green` 或 `none`），并逐条跑 `<项目目录>/REVIEW.md`「验证命令」里的全量测试、typecheck、lint 与结构检查 → 通过时看到：每条命令退出码 0（lint 输出为空、结构检查打印 `ok:`）。
+2. **回滚效果证明**：
+   - 命令钩子类：复用上方同一条 7 天双钩子对照回放管道——`BASE_HOOK` 取**新检查合并前**的钩子（用 `dyna worktree add mechanize-pre-<PR 号> --detach --at <新检查合并提交的父提交> --repo <本地 clone 路径>` 切只读 worktree 取，跑完 `dyna worktree remove` 收回；被回滚的检查原本是新增钩子时填 `true`），`PR_HOOK` 取**回滚后** revert PR worktree 里的钩子（撤回新增钩子文件时填 `true`），并把触发本次回滚的被误拦正常命令按同一 PreToolUse 事件 JSON 喂给回滚后的 `PR_HOOK` 复核 → 通过时看到：
+     1. 被误拦的正常命令在回滚后全部放行（`PR_HOOK` 退出码 0 且无 `"deny"` 输出，对照回放的 `ADDED_BLOCK` 中不再出现这些命令）；
+     2. 新检查合并之前就有的保护照常拦下（对照管道退出码 0、`dropped=0`，相对新检查合并前的钩子少拦数为 0）；
+     3. 允许撤掉这次新检查带来的拦截（不要求新检查在历史错误上继续见红；相对回滚前少拦掉本次新检查的新增违规与误拦均属预期）。
+   - lint / 静态检查类：被误拦的无关 PR / 正常代码在回滚后跑该检查退出码 0（放行），最新 `origin/<基准分支>` 全量代码跑项目原有检查全部退出码 0（合并前保护不丢），允许撤掉这次新检查带来的拦截（不要求在历史错误上继续见红）。
+3. **改动范围严格受控**：`dyna pr view <owner/repo> <PR 号> --fields files` 取 `files[].path`，改动只落在被回滚的那个检查、它的测试、按项目 `REVIEW.md` 升档的版本号（含同步多端 manifest 或命令行登记表）和该插件 `README.md` → 通过时看到：命令退出码 0 且白名单外路径数为 0。
+
+按核验结果处置并收回独立 worktree：
+
+- **三条全过**：由 dreaming 跑 `dyna pr merge <owner/repo> <PR 号> --method <合并方式>` 合并该 revert PR，收回独立 worktree，把对应记忆末尾改为 `机械化：已回滚（<PR 链接>）`，不再自动重做，并记入「没执行成的行」推送给人。
+- **任一条不过**：保留 revert PR 不合并，跑 `dyna worktree remove <worktree 路径> --repo <本地 clone 路径> --force` 收回本地 worktree，记入「没执行成的行」并推送写明卡在哪一条，留给人处理。
+
+完成条件：本轮所有机械化 PR 与已有 `（待人）` PR 都按四条合并条件处置完毕、误拦回滚 PR 都按三条回滚合并条件处置完毕，对应记忆的 `机械化：` 行已提交进 home，失败与回滚项已进「没执行成的行」并推送。
 
 ## 为什么不调 `consolidate-memory`
 
