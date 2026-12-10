@@ -271,8 +271,6 @@ type executeReplayOutcome struct {
 	Message string
 }
 
-// noResultReason is why a session that ran gives nothing to judge: it hit the usage limit, or it has no result event.
-// "" means it has a result to judge.
 func noResultReason(sum agent.ClaudeSummary) string {
 	r := sum.Digest.Result
 	switch {
