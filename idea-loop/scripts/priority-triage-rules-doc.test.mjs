@@ -1,11 +1,4 @@
-/**
- * Tripwire — four-tier priority (P0/P1/P2/P3), daytime triage filtering, and narrowed triage / in-design gates.
- *
- * Spec priority-triage-rules (issue #640), ticket 02. Before: priority only had P0/P1/P2 (Linear Low collapsed into
- * no priority), issue-triager had no criteria for P1/P2/P3 and routed every UI or non-single-obvious-fix issue to
- * triage, daytime triage dispatch handed out unassigned P2 / unprioritized issues, and to-spec added `### 前端交互`
- * for any UI interaction.
- */
+// Tripwire: four-tier priority (P0–P3), daytime triage filtering, and narrowed triage / in-design gates.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
