@@ -21,13 +21,13 @@ func TestATriageParentIsATriageCandidateItsSubIssuesWaitUntilItIsInProgressThenO
 	p := docsWith(t, map[string]string{"batch": specText(sp{Issues: "[2]"})}, nil, "")
 	kid := open(3, "status:todo")
 	kid.SubOf = 2
-	f := newFake(open(2, "status:triage"), kid)
+	f := newFake(open(2, "status:triage", "priority:P1"), kid)
 	eq(t, batchCandidates(t, p, f, "--state=todo"), []int{})
 	eq(t, batchCandidates(t, p, f, "--state=triage"), []int{2})
 	r := run(p, f, "set", p.docs, "in-progress", "2")
 	eq(t, r.code, 0, r.err)
 	eq(t, r.lines(), []string{"#2: triage → in-progress"})
-	eq(t, f.issues[2].Labels, []string{"status:in-progress"})
+	eq(t, f.issues[2].Labels, []string{"priority:P1", "status:in-progress"})
 	eq(t, batchCandidates(t, p, f, "--state=todo"), []int{3})
 	eq(t, batchCandidates(t, p, f, "--state=triage"), []int{})
 	eq(t, batchCandidates(t, p, f, "--state=in-design"), []int{})
@@ -55,7 +55,7 @@ func TestATriageParentIsTakenLikeAnyTriageIssueARolloutOneTooParentsInOtherState
 
 func TestAParentInProgressDispatchesItsSubIssuesInTheirOwnStatesBlockedAndPrioritisedLikeAnyIssue(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
-	a, b, c, d := open(3, "status:todo", "priority:P2"), open(4, "status:todo", "priority:P0"), open(5, "status:todo"), open(6, "status:triage")
+	a, b, c, d := open(3, "status:todo", "priority:P2"), open(4, "status:todo", "priority:P0"), open(5, "status:todo"), open(6, "status:triage", "priority:P1")
 	for _, k := range []*fIssue{a, b, c, d} {
 		k.SubOf = 2
 	}

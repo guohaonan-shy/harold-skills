@@ -318,7 +318,7 @@ func Command(d Deps) *cobra.Command {
 				return err
 			}
 			if len(args) < 3 {
-				return fmt.Errorf("usage: dyna issues new <docs> <标题> <正文文件> [--state=backlog|todo] [--priority=P0|P1|P2] [--kind=bug|feature|improvement] [--type=<分类>]... [--repo=<owner/repo>]  |  --kind=rollout --project=<号>... --sub=<号>... [--state=backlog|triage]")
+				return fmt.Errorf("usage: dyna issues new <docs> <标题> <正文文件> [--state=backlog|todo] [--priority=P0|P1|P2|P3] [--kind=bug|feature|improvement] [--type=<分类>]... [--repo=<owner/repo>]  |  --kind=rollout --project=<号>... --sub=<号>... [--state=backlog|triage]")
 			}
 			body, err := bodyFile(args[2])
 			if err != nil {
@@ -375,7 +375,7 @@ func Command(d Deps) *cobra.Command {
 			return nil
 		})
 	newCmd.Flags().String("state", "", "普通 issue：backlog（默认）或 todo；父 issue 和放量父 issue：triage（默认）或 backlog")
-	newCmd.Flags().String("priority", "", "P0 / P1 / P2（开成 todo 必须带）")
+	newCmd.Flags().String("priority", "", "P0 / P1 / P2 / P3（开成 todo 必须带）")
 	newCmd.Flags().String("kind", "", "bug / feature / improvement / rollout（放量父 issue，必须带 --project 和 --sub）")
 	newCmd.Flags().IntSlice("project", nil, "放量父 issue 放进、并据此标挡的 GitHub Project 的号（属于仓库的所有者），可重复或逗号分隔；只和 --kind=rollout 一起用")
 	newCmd.Flags().StringArray("type", nil, "分类，如 seo/blog，可重复")
@@ -408,14 +408,14 @@ func Command(d Deps) *cobra.Command {
 
 	body.Flags().Bool("parent", false, "按父 issue 的四节核")
 
-	priority := leaf("priority <docs> <P0|P1|P2|none> <n>...", "换 issue 的 priority:* label（none：只去掉）", sess,
+	priority := leaf("priority <docs> <P0|P1|P2|P3|none> <n>...", "换 issue 的 priority:* label（none：只去掉）", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open("priority", arg(args, 0), "")
 			if err != nil {
 				return err
 			}
 			if len(args) < 3 {
-				return fmt.Errorf("usage: dyna issues priority <docs> <P0|P1|P2|none> <issue 号>...")
+				return fmt.Errorf("usage: dyna issues priority <docs> <P0|P1|P2|P3|none> <issue 号>...")
 			}
 			var lines []string
 			for _, x := range args[2:] {
@@ -535,7 +535,7 @@ func Command(d Deps) *cobra.Command {
 			return nil
 		})
 
-	candidates := leaf("candidates <docs> [limit]", "JSON：没被挡路的 todo（或 triage、in-design）issue，按「我的优先、再按优先级、再按等得久」排好；父 issue（有子 issue）只在它 triage 时当 triage 候选取、别的状态不取，子 issue 只在父 issue 是 in-progress 时取（父 issue 自己有开着的 PR 的老做法除外，它的子 issue 不取）", sess,
+	candidates := leaf("candidates <docs> [limit]", "JSON：没被挡路的 todo（或 triage、in-design）issue，按「我的优先、再按优先级（P0→P1→P2→P3→无）、再按等得久」排好；triage 只返指派给本人或未指派的 P0 / P1，todo 与 in-design 不过滤；父 issue（有子 issue）只在它 triage 时当 triage 候选取、别的状态不取，子 issue 只在父 issue 是 in-progress 时取（父 issue 自己有开着的 PR 的老做法除外，它的子 issue 不取）", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open("candidates", arg(args, 0), "")
 			if err != nil {

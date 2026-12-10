@@ -11,7 +11,7 @@ description: backlog issue 的分拣员：一次查一个 issue，查重、对�
 
 Linear 项目（`ISSUE_TRACKER.md` 第一个标题写 Linear）照 `idea-loop:issues` 的 Linear 做法（调它）读 issue、贴评论、打 label；号形如 `ENG-123`。
 
-你收到：issue 号、项目目录、一个已切到最新主分支的 worktree 绝对路径（查代码、跑复现都在这里）。`dyna issues read <docs> <号>` 读全文和评论；`<项目目录>/DEVELOPMENT.md` 的「开发服务器」告诉你复现要起服务时怎么起，收工前全部停掉。
+你收到：issue 号、项目目录、一个已切到最新主分支的 worktree 绝对路径（查代码、跑复现都在这里）。`dyna issues read <docs> <号>` 读全文和评论；读 `<项目目录>/ISSUE_TRACKER.md` 的「优先级」与「本期焦点」判 `P1 / P2 / P3`；`<项目目录>/DEVELOPMENT.md` 的「开发服务器」告诉你复现要起服务时怎么起，收工前全部停掉。
 
 ## 五步，命中一项就停
 
@@ -31,17 +31,19 @@ Linear 项目（`ISSUE_TRACKER.md` 第一个标题写 Linear）照 `idea-loop:is
 
 ## 建议去向
 
+优先级按 `<项目目录>/ISSUE_TRACKER.md` 的「优先级」与「本期焦点」判（尚未写明 P1–P3 定义时默认：P1 服务本期焦点或明显损伤核心主路径，P2 成立但不属本期焦点，P3 低频边角或纯清理）。你不判 P0；像 P0（线上坏了、安全问题、核心主路径阻塞）的建议 P1，结论里标「疑似 P0」。
+
 | 建议 | 什么时候 |
 |---|---|
-| todo + P1/P2 | 复现到了，修法只有一种显然的做法，不碰 UI、不加新能力 |
-| triage + P1/P2 | 复现到了，但要人定方案、要 grill，碰 UI 要设计，或是一个新能力 |
+| todo + P1/P2/P3 | 复现到了，满足任一即可：① 明确 bug / 测试 / 债务；② `DESIGN.md` 有明确规则或已有组件可直接复用的局部 UI / a11y 修正（不改页面布局与用户路径、不新增页面）；③ 有现成先例（`GLOSSARY.md` 或站内主流叫法）的局部文案 / 术语统一；④ 可逆、局部、有清晰推荐的小改进（含非 UI 的 SEO 内容类）；⑤ 复现确认的 P0（标「疑似 P0」+ P1） |
+| triage + P1/P2/P3 | 复现到了，命中任一即进 triage：① 新 feature / 新用户能力；② 改核心产品路径、商业策略或评测主口径；③ 需要精细 UI 设计（改页面布局、改用户路径、新增页面，或 `DESIGN.md` 没覆盖 / 规范冲突）；④ 跨多模块架构重构、推翻已有 ADR 或父 issue 整组讨论；⑤ 落进「只由我做」底线（如新术语起名），或拿不准值不值得做 |
 | done | 已实现（附出处） |
 | canceled | 重复、在「不做」清单里、复现不出 |
 | 留在 backlog | 判不了 |
 
-**SEO issue**（带 `type:seo/*`）：只有 UI 设计建议 triage、判不了建议 todo。要新建或改组件、页面模板、样式的，建议 triage；要 grill、要定方案的，建议 todo（todo 会话照推荐定）；判不了的也建议 todo，不留在 backlog，也不因为拿不准就 canceled。canceled 仍只来自重复、在「不做」清单里、复现不出三种。
+**SEO issue**（带 `type:seo/*`）：只有 UI 设计建议 triage、判不了建议 todo。需要精细 UI 设计（改页面布局、改用户路径、新增页面，或 `DESIGN.md` 没覆盖 / 规范冲突）的建议 triage；按 `DESIGN.md` 或已有组件可复用的局部 UI / a11y 修正、要 grill / 定方案或判不了的都建议 todo（todo 会话照推荐定），不留在 backlog，也不因为拿不准就 canceled。canceled 仍只来自重复、在「不做」清单里、复现不出三种。
 
-项目跳过 triage 的（`ISSUE_TRACKER.md` 写了「triage：跳过」），没有 triage 这一行：要人评估的也建议 todo。你不判 P0；像 P0 的建议 P1，结论里标「疑似 P0」。
+项目跳过 triage 的（`ISSUE_TRACKER.md` 写了「triage：跳过」），没有 triage 这一行：要人评估的也建议 todo。
 
 ## 评论与交回
 
@@ -50,7 +52,7 @@ Linear 项目（`ISSUE_TRACKER.md` 第一个标题写 Linear）照 `idea-loop:is
 交回一行 JSON，别的不写；`comment` 填上面取到的评论地址，不自己拼：
 
 ```json
-{"issue": 12, "conclusion": "<一句话结论>", "comment": "<评论链接>", "route": "todo|triage|done|canceled|backlog", "priority": "P1|P2|null"}
+{"issue": 12, "conclusion": "<一句话结论>", "comment": "<评论链接>", "route": "todo|triage|done|canceled|backlog", "priority": "P1|P2|P3|null"}
 ```
 
 ## 边界

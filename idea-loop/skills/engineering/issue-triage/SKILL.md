@@ -27,8 +27,8 @@ backlog 里的 issue 没人验证过。你把它们交给 `idea-loop:issue-triag
 
    | 建议 | 执行 |
    |---|---|
-   | todo + P1 或 P2 | `dyna issues set <docs> todo <号>`，`dyna issues priority <docs> <P1 或 P2> <号>` |
-   | triage + P1 或 P2 | `dyna issues set <docs> triage <号>`，`dyna issues priority <docs> <P1 或 P2> <号>`；白天的调度会直接给它开 triage 会话 |
+   | todo + P1 / P2 / P3 | `dyna issues set <docs> todo <号>`，`dyna issues priority <docs> <P1 / P2 / P3> <号>` |
+   | triage + P1 / P2 / P3 | `dyna issues set <docs> triage <号>`，`dyna issues priority <docs> <P1 / P2 / P3> <号>`；白天的调度只为指派给本人或 `P0 / P1` 自动开 triage 会话（未指派的 `P2 / P3` 留在 triage 队列） |
    | done | `dyna issues set <docs> done <号> --comment=<理由>` |
    | canceled | `dyna issues set <docs> canceled <号> --comment=<理由>` |
    | 留在 backlog | 什么都不做 |

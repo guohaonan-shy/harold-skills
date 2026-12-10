@@ -134,10 +134,10 @@ test('setup\'s dispatch steps check for the device\'s one task, create it every 
   assert.match(setupDispatch, /dispatch-home/);
 });
 
-test('the triage row of issue-triage\'s table says the daytime dispatch opens the session itself; issue-session says a triage session is opened by the human or the dispatcher', () => {
-  const row = triage.split('\n').find((l) => /^\s*\|\s*triage \+ P1 或 P2/.test(l));
-  assert.ok(row, 'issue-triage has no 「triage + P1 或 P2」 row');
-  assert.match(row, /白天的调度会直接给它开 triage 会话/);
+test('the triage row of issue-triage\'s table says the daytime dispatch opens the session itself for mine or P0/P1; issue-session says a triage session is opened by the human or the dispatcher', () => {
+  const row = triage.split('\n').find((l) => /^\s*\|\s*triage \+ P1 \/ P2 \/ P3/.test(l));
+  assert.ok(row, 'issue-triage has no 「triage + P1 / P2 / P3」 row');
+  assert.match(row, /白天的调度只为指派给本人或 `P0 \/ P1` 自动开 triage 会话/);
   assert.match(session, /\|\s*triage 会话\s*\|\s*人或调度\s*\|/);
 });
 

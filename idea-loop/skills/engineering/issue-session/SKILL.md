@@ -38,7 +38,7 @@ argument-hint: "<issue 号>"
 ## triage 会话
 
 1. **起草**：输入是第 2 步读到的 issue 全文和分拣贴的证据评论。调 `idea-loop:to-spec` 起草，再照 [references/draft-spec.md](references/draft-spec.md) 自校验、在这里跟人 grill、把 spec 提交到 home。起草时发现已被做掉、验证为不存在或人决定不做的，照 draft-spec 关掉；关了去「收尾」，先放着去「先放着」。
-2. **设计**：父 issue、不碰 UI、已有冻结摘要的 spec 跳过。碰 UI（有「前端交互」）、定稿而没有冻结摘要的：`dyna issues set <docs> in-design $ARGUMENTS --comment=<spec 已提交到 home <提交号>>`，去「收尾」，设计由设计会话做。
+2. **设计**：父 issue、不碰 UI、已有冻结摘要的 spec 跳过。碰 UI（有「前端交互」，需要精细 UI 设计）、定稿而没有冻结摘要的：`dyna issues set <docs> in-design $ARGUMENTS --comment=<spec 已提交到 home <提交号>>`，去「收尾」，设计由设计会话做。
 3. **交给调度**：父 issue 调 `idea-loop:issues`，看它的「一组」整理完翻 in-progress，去「收尾」；其余 `dyna issues set <docs> todo $ARGUMENTS --comment=<spec 已提交到 home <提交号>>`，去「收尾」。被拒时，照它说的还差什么回去补。
 
 ## 设计会话

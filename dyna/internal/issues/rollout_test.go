@@ -172,6 +172,9 @@ func TestAnIssueBlockedBySomethingElseIsStillBlockedByTheRollout(t *testing.T) {
 func TestWhenTheRolloutParentClosesTheyAreFreeAgainWithoutAnyBlockBeingRemoved(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
 	f, _ := rolloutWorld()
+	for _, n := range []int{3, 6, 8, 10} {
+		f.issues[n].Labels = append(f.issues[n].Labels, "priority:P1")
+	}
 	eq(t, newRollout(t, p, f, "--project=7", "--sub=10,11").code, 0)
 	triage := func() []int {
 		r := run(p, f, "candidates", p.docs, "--state=triage")

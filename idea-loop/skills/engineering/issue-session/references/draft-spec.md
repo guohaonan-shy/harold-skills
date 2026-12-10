@@ -40,7 +40,7 @@ issue 带 `type:seo/*`、spec 没有「前端交互」小节的：不推送、�
 - 「需要 grill」：照 spec 已有的结论和 `SEO.md`「内容原则」自己答完，删掉这一行。
 - 交 spec 的那段话（`idea-loop:to-spec` 第 5 步）里，这里替人定掉的每一条照 home 固定文案「替我定掉、交给我的」写成一道过去时的题；spec 里依据的写法不变。
 
-有「前端交互」小节的（要 UI 设计）不走这条：todo 会话照 [hand-back.md](hand-back.md) 翻回 triage，triage 会话照下面的流程跟人定。
+有「前端交互」小节的（需要精细 UI 设计）不走这条：todo 会话照 [hand-back.md](hand-back.md) 翻回 triage，triage 会话照下面的流程跟人定。
 
 其余的 issue，spec 里还有「需要 grill」或「待定」：用『推送』能力发一句话说要人定什么，然后停下等人。人开口后逐条处理：
 

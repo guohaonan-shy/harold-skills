@@ -24,7 +24,7 @@ test('linear.md names every MCP tool it relies on, with no connection prefix, an
   assert.match(linear, /issues check <docs> <要翻成的状态> <号> --from=/);
   assert.match(linear, /issues body/);
   assert.match(linear, /不手翻 in-review、done/);
-  for (const row of ['P0 | 1', 'P1 | 2', 'P2 | 3']) assert.ok(linear.includes(row), `priority map ${row}`);
+  for (const row of ['P0 | 1', 'P1 | 2', 'P2 | 3', 'P3 | 4']) assert.ok(linear.includes(row), `priority map ${row}`);
   assert.match(linear, /ISSUE_TRACKER\.md/);
 });
 
