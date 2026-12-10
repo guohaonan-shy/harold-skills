@@ -4,7 +4,9 @@
  *
  * dyna is released when something under dyna/ other than a Go test changed since the last `dyna-v*` tag; a plugin
  * when something in its directory changed since the last release (the `release` branch). The files the release
- * commit itself writes — versions, snapshots, the range — never count, so the release does not feed the next one.
+ * commit itself writes — versions, snapshots, the range, a manifest's `version` — never count, so the release does not
+ * feed the next one. Nothing is planned while the last `dyna-v*` tag lacks a public Release with every package: a
+ * plugin must not go out needing a dyna that was never published.
  * Releases are patch by default; a manual run may ask dyna for minor or major. A plugin still on a prerelease
  * (`0.2.0-beta.N`) goes to `beta.N+1`. When dyna and idea-loop both changed, idea-loop's floor moves to the new dyna.
  */
@@ -15,14 +17,34 @@ import { lowerBound } from './dyna-scan.mjs';
 /** The plugin whose `dyna-version` follows dyna. */
 export const RANGE_PLUGIN = RANGE_FILE.split('/')[0];
 export const BUMPS = ['patch', 'minor', 'major'];
+/** The platforms a dyna Release carries a package for (the launcher's `<os>_<arch>`). */
+export const PLATFORMS = ['darwin_amd64', 'darwin_arm64', 'linux_amd64', 'linux_arm64'];
 
-/** Whether the release commit writes this file (so a difference in it is not a change to release). */
+/** Whether the release commit writes this whole file (so a difference in it is not a change to release). */
 export const isReleaseOwned = (file) =>
-  file === VERSION_FILE ||
-  file === CURRENT_SNAPSHOT ||
-  file === RANGE_FILE ||
-  isArchivedSnapshot(file) ||
-  /^[^/]+\/\.(claude|antigravity|codex)-plugin\/plugin\.json$/.test(file);
+  file === VERSION_FILE || file === CURRENT_SNAPSHOT || file === RANGE_FILE || isArchivedSnapshot(file);
+
+export const isManifest = (file) => /^[^/]+\/\.(claude|antigravity|codex)-plugin\/plugin\.json$/.test(file);
+
+/** Whether two manifest texts differ only in `version` (a manifest missing on either side is a real change). */
+export function onlyVersionDiffers(before, after) {
+  if (before == null || after == null) return false;
+  const rest = (text) => {
+    const { version, ...others } = JSON.parse(text);
+    return JSON.stringify(others);
+  };
+  return rest(before) === rest(after);
+}
+
+/** The files a published dyna Release of `version` carries: a package per platform and the checksums. */
+export const releaseAssets = (version) => [...PLATFORMS.map((p) => `dyna_${version}_${p}.tar.gz`), `dyna_${version}_checksums.txt`];
+
+/** What the Release of `version` still lacks before it counts as published; empty when nothing. */
+export function releaseGaps(version, release) {
+  if (!release) return ['没有 Release'];
+  const gaps = release.draft ? ['Release 还是草稿'] : [];
+  return [...gaps, ...releaseAssets(version).filter((a) => !release.assets.includes(a)).map((a) => `缺 ${a}`)];
+}
 
 /**
  * The next version. patch: `x.y.z` → `x.y.(z+1)`, a prerelease `x.y.z-beta.N` → `x.y.z-beta.(N+1)`;
@@ -59,19 +81,27 @@ export function alignFloor(range, version) {
  * @param {string[]} input.pluginChanges  files changed since the last release (the `release` branch)
  * @param {string} input.dynaVersion      version in version.go
  * @param {string|null} input.lastDynaTag version of the last `dyna-v*` tag (null: none yet)
+ * @param {{draft:boolean,assets:string[]}|null} [input.lastDynaRelease]  that tag's Release (null: none)
+ * @param {Record<string,{before:string|null,after:string|null}>} [input.manifests]  texts of the changed manifests
+ *   at the plugin base and now; a changed manifest left out counts as a change
  * @param {string} input.range            range in idea-loop/dyna-version (comments dropped)
  * @param {Record<string,{version:string,manifests:string[]}>} input.plugins  this repository's plugins
  * @param {'patch'|'minor'|'major'} [input.bump]  for dyna; plugins always take the default step
  * @returns {{dyna: null|{from:string,to:string}, floor: null|{from:string,to:string}, plugins: {plugin:string,from:string,to:string,manifests:string[]}[]}}
  */
-export function planRelease({ dynaChanges, pluginChanges, dynaVersion, lastDynaTag = null, range, plugins, bump = 'patch' }) {
+export function planRelease({ dynaChanges, pluginChanges, dynaVersion, lastDynaTag = null, lastDynaRelease = null, manifests = {}, range, plugins, bump = 'patch' }) {
+  if (lastDynaTag) {
+    const gaps = releaseGaps(lastDynaTag, lastDynaRelease);
+    if (gaps.length) throw new Error(`上次发版 dyna-v${lastDynaTag} 没发完（${gaps.join('；')}）：补完那次 Release 或删掉这个标签后再发`);
+  }
   let dyna = null;
   if (dynaChanges.some((f) => isDynaChange(f) && !isReleaseOwned(f))) {
     // a tag ahead of version.go (a release whose commit never reached main) must not be released twice
     const base = lastDynaTag && compareVersions(lastDynaTag, dynaVersion) > 0 ? lastDynaTag : dynaVersion;
     dyna = { from: dynaVersion, to: nextVersion(base, bump) };
   }
-  const changed = (plugin) => pluginChanges.some((f) => f.startsWith(`${plugin}/`) && !isReleaseOwned(f));
+  const counts = (f) => !isReleaseOwned(f) && !(isManifest(f) && manifests[f] && onlyVersionDiffers(manifests[f].before, manifests[f].after));
+  const changed = (plugin) => pluginChanges.some((f) => f.startsWith(`${plugin}/`) && counts(f));
   const bumped = Object.keys(plugins)
     .filter(changed)
     .map((plugin) => ({ plugin, from: plugins[plugin].version, to: nextVersion(plugins[plugin].version), manifests: plugins[plugin].manifests }));

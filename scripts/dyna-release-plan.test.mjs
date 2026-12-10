@@ -4,12 +4,15 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { failureAlert, isEmpty, nextVersion, planRelease } from './dyna-release-plan.mjs';
+import { failureAlert, isEmpty, nextVersion, planRelease, releaseAssets } from './dyna-release-plan.mjs';
 
 const IDEA_LOOP = ['idea-loop/.claude-plugin/plugin.json', 'idea-loop/.antigravity-plugin/plugin.json', 'idea-loop/.codex-plugin/plugin.json'];
+const published = (version) => ({ draft: false, assets: releaseAssets(version) });
+const manifest = (fields) => JSON.stringify({ name: 'idea-loop', version: '0.2.0-beta.35', ...fields }, null, 2);
 const NOW = {
   dynaVersion: '0.0.45',
   lastDynaTag: '0.0.42',
+  lastDynaRelease: published('0.0.42'),
   range: '>=0.0.42 <1.0.0',
   plugins: {
     'idea-loop': { version: '0.2.0-beta.35', manifests: IDEA_LOOP },
@@ -59,8 +62,23 @@ test('only the files the last release commit wrote differ: the plan is empty', (
     ...IDEA_LOOP,
     'content-creator/.claude-plugin/plugin.json',
   ];
-  const plan = planRelease({ ...NOW, dynaChanges: releaseCommit, pluginChanges: releaseCommit });
+  const versionOnly = { before: manifest({}), after: manifest({ version: '0.2.0-beta.36' }) };
+  const manifests = Object.fromEntries([...IDEA_LOOP, 'content-creator/.claude-plugin/plugin.json'].map((f) => [f, versionOnly]));
+  const plan = planRelease({ ...NOW, dynaChanges: releaseCommit, pluginChanges: releaseCommit, manifests });
   assert.deepEqual(plan, { dyna: null, floor: null, plugins: [] });
+});
+
+test('a manifest whose only difference is its version: the plugin is not released', () => {
+  const file = IDEA_LOOP[0];
+  const manifests = { [file]: { before: manifest({ version: '0.2.0-beta.34' }), after: manifest({}) } };
+  assert.equal(isEmpty(planRelease({ ...NOW, dynaChanges: [file], pluginChanges: [file], manifests })), true);
+});
+
+test('a manifest field other than the version changed: the plugin is released', () => {
+  const file = IDEA_LOOP[0];
+  const manifests = { [file]: { before: manifest({ keywords: ['seo', 'spec'] }), after: manifest({ keywords: ['spec'] }) } };
+  const plan = planRelease({ ...NOW, dynaChanges: [file], pluginChanges: [file], manifests });
+  assert.deepEqual(plan.plugins.map((p) => [p.plugin, p.to]), [['idea-loop', '0.2.0-beta.36']]);
 });
 
 test('a manual run asking for minor: dyna goes up a minor, plugins still take their default step', () => {
@@ -81,8 +99,26 @@ test('a plugin on a prerelease goes to the next prerelease number, a plain versi
 });
 
 test('a tag ahead of version.go (an earlier release whose commit never reached main) is not released again', () => {
-  const plan = planRelease({ ...NOW, dynaVersion: '0.0.46', lastDynaTag: '0.0.47', dynaChanges: ['dyna/go.mod'], pluginChanges: [] });
+  const plan = planRelease({ ...NOW, dynaVersion: '0.0.46', lastDynaTag: '0.0.47', lastDynaRelease: published('0.0.47'), dynaChanges: ['dyna/go.mod'], pluginChanges: [] });
   assert.deepEqual(plan.dyna, { from: '0.0.46', to: '0.0.48' });
+});
+
+test('the day after a release whose packages never went up (tag pushed, Release a draft without packages): stops, no plugin moves', () => {
+  const second = { ...NOW, lastDynaTag: '0.0.46', lastDynaRelease: { draft: true, assets: [] } };
+  const changes = ['idea-loop/skills/engineering/tdd/SKILL.md'];
+  assert.throws(() => planRelease({ ...second, dynaChanges: changes, pluginChanges: changes }), /dyna-v0\.0\.46 没发完.*草稿.*dyna_0\.0\.46_linux_arm64\.tar\.gz/s);
+});
+
+test('the last tag has no Release at all, or a public one missing a package: stops', () => {
+  const changes = ['idea-loop/README.md'];
+  assert.throws(() => planRelease({ ...NOW, lastDynaRelease: null, dynaChanges: changes, pluginChanges: changes }), /dyna-v0\.0\.42 没发完.*没有 Release/s);
+  const partial = { draft: false, assets: releaseAssets('0.0.42').filter((a) => !a.includes('checksums')) };
+  assert.throws(() => planRelease({ ...NOW, lastDynaRelease: partial, dynaChanges: changes, pluginChanges: changes }), /dyna_0\.0\.42_checksums\.txt/);
+});
+
+test('no dyna tag yet: nothing to check', () => {
+  const plan = planRelease({ ...NOW, lastDynaTag: null, lastDynaRelease: null, dynaChanges: ['dyna/go.mod'], pluginChanges: [] });
+  assert.deepEqual(plan.dyna, { from: '0.0.45', to: '0.0.46' });
 });
 
 test('a release that would cross the ceiling of the range stops instead of writing a range that excludes itself', () => {

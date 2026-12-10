@@ -4,8 +4,8 @@
  * Run from the repository root:
  *
  *   node scripts/dyna-release.mjs plan [--bump patch|minor|major] --out <plan.json>
- *       read git and the version files, write the plan; prints it, and `release=true|false`, `dyna=<new version>`
- *       to $GITHUB_OUTPUT when set
+ *       read git, the version files and the last dyna Release (gh), write the plan; prints it, and
+ *       `release=true|false`, `dyna=<new version>` to $GITHUB_OUTPUT when set; fails when the last Release is incomplete
  *   node scripts/dyna-release.mjs apply --plan <plan.json>
  *       write the plan into the working tree (version.go, current snapshot and its archive, the floor, the plugin
  *       manifests), check the floor is archived, and make the one release commit; prints its summary
@@ -18,7 +18,7 @@
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { failureAlert, isEmpty, planRelease } from './dyna-release-plan.mjs';
+import { failureAlert, isEmpty, isManifest, planRelease } from './dyna-release-plan.mjs';
 import { CURRENT_SNAPSHOT, RANGE_FILE, VERSION_FILE, versionIn } from './dyna-version.mjs';
 import { floorArchived, readRange } from './dyna-scan.mjs';
 
@@ -49,7 +49,6 @@ function args(argv) {
   return out;
 }
 
-/** This repository's plugins: top-level directories with a `.claude-plugin/plugin.json`, and every manifest each has. */
 function plugins(root) {
   const out = {};
   for (const dir of readdirSync(root, { withFileTypes: true })) {
@@ -61,14 +60,41 @@ function plugins(root) {
   return out;
 }
 
+function release(tag) {
+  if (!tag) return null;
+  try {
+    const r = JSON.parse(sh('gh', ['release', 'view', tag, '--json', 'isDraft,assets'], { stdio: ['ignore', 'pipe', 'pipe'] }));
+    return { draft: r.isDraft, assets: r.assets.map((a) => a.name) };
+  } catch (e) {
+    if (/release not found/i.test(String(e.stderr))) return null;
+    throw new Error(`读不到 ${tag} 的 Release：${String(e.stderr || e.message).trim()}`);
+  }
+}
+
+function manifestTexts(root, base, files) {
+  const at = (file) => {
+    if (!base) return null;
+    try {
+      return sh('git', ['show', `${base}:${file}`], { stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch {
+      return null;
+    }
+  };
+  const now = (file) => (existsSync(join(root, file)) ? readFileSync(join(root, file), 'utf8') : null);
+  return Object.fromEntries(files.filter(isManifest).map((f) => [f, { before: at(f), after: now(f) }]));
+}
+
 function plan(root, opts) {
   const lastTag = lines(git('tag', '--list', `${TAG}*`, '--sort=-v:refname'))[0] ?? null;
   const pluginBase = refExists('origin/release') ? 'origin/release' : lastTag;
+  const pluginChanges = changedSince(pluginBase);
   const input = {
     dynaChanges: changedSince(lastTag),
-    pluginChanges: changedSince(pluginBase),
+    pluginChanges,
+    manifests: manifestTexts(root, pluginBase, pluginChanges),
     dynaVersion: versionIn(readFileSync(join(root, VERSION_FILE), 'utf8')),
     lastDynaTag: lastTag ? lastTag.slice(TAG.length) : null,
+    lastDynaRelease: release(lastTag),
     range: readRange(readFileSync(join(root, RANGE_FILE), 'utf8')),
     plugins: plugins(root),
     bump: opts.bump || 'patch',

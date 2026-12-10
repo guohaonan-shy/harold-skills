@@ -1,7 +1,8 @@
 name: release
 
 # 每日发版：每天北京时间 04:00（UTC 20:00）把 main 上 CI 通过的那个提交发出去，上次发版以来没有改动就什么都不做。
-# 要发什么由 scripts/dyna-release-plan.mjs 定（dyna 对比最高的 dyna-v* 标签，插件对比 release 分支），
+# 要发什么由 scripts/dyna-release-plan.mjs 定（dyna 对比最高的 dyna-v* 标签，插件对比 release 分支）；
+# 最高的 dyna-v* 标签还没有公开、4 个平台包和校验和齐全的 Release（上次发版没发完）就停下告警，什么都不升。
 # 这里只照计划做：dyna 有改动就升版本、归档当前快照、出 4 个平台的包和校验和、打 dyna-v<版本> 标签、发 latest Release；
 # 同一次里 dyna 和 idea-loop 都改了就把 idea-loop/dyna-version 的下限对齐到新版本；有改动的插件升版本；
 # 这些是一个发版提交，一次原子推送到 main 和 release（release 只 fast-forward）。
@@ -68,11 +69,11 @@ jobs:
         with:
           node-version: 22
 
-      - name: 算发版计划
+      - name: 核上次发版、算发版计划
         id: plan
         if: steps.ci.outputs.ok == 'true'
         run: |
-          echo "算发版计划" > "$STEP_FILE"
+          echo "核上次发版、算发版计划" > "$STEP_FILE"
           node scripts/dyna-release.mjs plan --bump "${{ inputs.bump || 'patch' }}" --out "$RUNNER_TEMP/plan.json"
 
       - name: 生成发版提交
@@ -114,7 +115,6 @@ jobs:
         if: steps.plan.outputs.release == 'true' && env.DRY_RUN != 'true'
         run: |
           echo "推送" > "$STEP_FILE"
-          # 一次原子推送：main 和 release 要么都到发版提交，要么都不动（不 force，release 只能 fast-forward）
           git push --atomic origin HEAD:refs/heads/main HEAD:refs/heads/release
 
       - name: 演练结果
