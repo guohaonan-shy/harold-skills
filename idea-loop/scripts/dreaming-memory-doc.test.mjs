@@ -264,7 +264,6 @@ test('command-hook 7-day replay pipeline filters old commands and compares base 
     const baseHook = `python3 -c 'import json,sys; cmd=json.load(sys.stdin)["tool_input"]["command"]; sys.exit(2) if ("old" in cmd or "existing-block" in cmd) else sys.exit(0)'`;
     const prHook = `python3 -c 'import json,sys; cmd=json.load(sys.stdin)["tool_input"]["command"]; sys.exit(2) if ("old" in cmd or "existing-block" in cmd or "new-bad" in cmd) else sys.exit(0)'`;
 
-    // PR extends base hook: existing block is ignored in diff, only new block is reported, dropped=0.
     const outDiff = runPipeline(fakeHome, baseHook, prHook);
     assert.doesNotMatch(outDiff, /claude-old/);
     assert.doesNotMatch(outDiff, /ag-old/);
@@ -283,20 +282,17 @@ test('command-hook 7-day replay pipeline filters old commands and compares base 
     assert.ok(earliestMs >= now - 7 * day, `earliest ${diffSummary[6]} must be within 7 days`);
     assert.equal(diffSummary[6], recent3d.replace(/\.\d+Z$/, 'Z'));
 
-    // Same hook on both sides yields added=0 and dropped=0 even when the hook blocks existing commands.
     const outSame = runPipeline(fakeHome, baseHook, baseHook);
     assert.doesNotMatch(outSame, /ADDED_BLOCK/);
     assert.doesNotMatch(outSame, /DROPPED_BLOCK/);
     assert.match(outSame, /total=5 base_blocked=1 pr_blocked=1 added=0 dropped=0 earliest=/);
 
-    // PR weakens an existing rule: dropped > 0 and DROPPED_BLOCK names the missed command.
     const weakenedPrHook = `python3 -c 'import json,sys; cmd=json.load(sys.stdin)["tool_input"]["command"]; sys.exit(2) if "new-bad" in cmd else sys.exit(0)'`;
     const outWeakened = runPipeline(fakeHome, baseHook, weakenedPrHook);
     assert.match(outWeakened, /ADDED_BLOCK\(rc=2\): "echo ag-new-bad"/);
     assert.match(outWeakened, /DROPPED_BLOCK\(base_rc=2\): "echo claude-existing-block"/);
     assert.match(outWeakened, /total=5 base_blocked=1 pr_blocked=1 added=1 dropped=1 earliest=/);
 
-    // Brand-new hook with BASE_HOOK='true': all PR blocks show up as added, dropped=0.
     const outBrandNew = runPipeline(fakeHome, 'true', weakenedPrHook);
     assert.match(outBrandNew, /ADDED_BLOCK\(rc=2\): "echo ag-new-bad"/);
     assert.doesNotMatch(outBrandNew, /DROPPED_BLOCK/);
