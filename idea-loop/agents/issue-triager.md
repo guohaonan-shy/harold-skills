@@ -47,7 +47,7 @@ Linear 项目（`ISSUE_TRACKER.md` 第一个标题写 Linear）照 `idea-loop:is
 | canceled | 重复、在「不做」清单里、复现不出 |
 | 留在 backlog | 判不了 |
 
-**SEO issue**（带 `type:seo/*`）：只有需要精细 UI 设计（改页面布局、改用户路径、新增页面，或 `DESIGN.md` 没覆盖 / 规范冲突）才建议 triage；按 `DESIGN.md` 或已有组件可复用的局部 UI / a11y 修正、要 grill / 定方案或判不了的都建议 todo（todo 会话照推荐定），不留在 backlog，也不因为拿不准就 canceled。canceled 仍只来自重复、在「不做」清单里、复现不出三种。
+**SEO issue**（带 `type:seo/*`）：只有 UI 设计建议 triage、判不了建议 todo。需要精细 UI 设计（改页面布局、改用户路径、新增页面，或 `DESIGN.md` 没覆盖 / 规范冲突）的建议 triage；按 `DESIGN.md` 或已有组件可复用的局部 UI / a11y 修正、要 grill / 定方案或判不了的都建议 todo（todo 会话照推荐定），不留在 backlog，也不因为拿不准就 canceled。canceled 仍只来自重复、在「不做」清单里、复现不出三种。
 
 项目跳过 triage 的（`ISSUE_TRACKER.md` 写了「triage：跳过」），没有 triage 这一行：要人评估的也建议 todo。
 
