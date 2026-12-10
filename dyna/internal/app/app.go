@@ -162,7 +162,7 @@ func registryCommand(io IO) *cobra.Command {
 		}
 		return nil
 	}
-	c.Flags().Bool("json", false, "输出 JSON（每版发布时存进 dyna/registry/<版本>.json）")
+	c.Flags().Bool("json", false, "输出 JSON（改了命令就存进 dyna/registry/current.json，发版时归档成 <版本>.json）")
 	registry.Mark(c, registry.CallerSession, "")
 	return c
 }

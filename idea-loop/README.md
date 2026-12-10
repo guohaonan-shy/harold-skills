@@ -262,11 +262,16 @@ the skill text and a launcher.
 - **`dyna self install` / `dyna self upgrade`** are handled by the launcher itself, so they work before any binary
   is installed: they download this machine's package, check its sha256 against the release's checksum file, and put
   the binary in `~/.idea-loop/bin/`.
-- **`dyna-version`** is raised only when a skill starts using a command or flag a newer dyna added, and only after
-  that dyna is released and its command registry is stored in `dyna/registry/`. `scripts/dyna-scan.test.mjs`
-  (repository root) reads every `dyna <module> <command>` written in the skills, agents, this README, `hooks/hooks.json`
-  and `.mcp.json` against the registry of the lowest accepted version and goes red on a command or flag that is not
-  there, on a hook-only command written outside `hooks.json`, and on a floor that is not released.
+- **Versions** are raised by the daily release, not by development PRs: a PR that changes dyna's version, an
+  archived command snapshot `dyna/registry/<version>.json`, the range in **`dyna-version`** or a plugin's `version`
+  goes red (`scripts/dyna-version.test.mjs`, `scripts/plugin-version.test.mjs`, repository root). A PR that changes
+  a command exports the current snapshot `dyna/registry/current.json` again (`go test` checks it against the command
+  tree). `scripts/dyna-scan.test.mjs` reads every `dyna <module> <command>` written in the skills, agents, this
+  README, `hooks/hooks.json` and `.mcp.json` against the current snapshot and goes red on a command or flag that is
+  not there and on a hook-only command written outside `hooks.json`. The lower bound of `dyna-version` is raised
+  only by the release, to a version it has published, so a binary below it is one the launcher can upgrade to (see
+  `bin/dyna` above); whether that version is released (has an archived snapshot) is checked by the release
+  (`floorArchived` in `scripts/dyna-scan.mjs`).
 - **`dyna registry --json`** prints the command registry: each command with its arguments, one-line summary, who
   may call it (a session, only a hook, only tests) and the next command to run when it fails.
 - **`runtime/`** (this plugin) is the data the `runtime` module reads, and holds `capabilities.md` only (the capability list, its fallbacks, and the capability template: per capability the items a flow asks of it, each with what goes in, what comes back and what to do when it cannot be done; `runtime inject` leaves the template out, `dyna runtime check [<file>]` checks a description against it). The descriptions themselves, one `<environment>.md` per runtime environment with one `## <capability>` section each, are the machine's own and live outside the plugin (project, home or `~/.idea-loop/`; `setup` generates them). `runtime show

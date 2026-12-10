@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } fro
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { lowerBound, mentions, readRange, scanPlugin, scanText } from './dyna-scan.mjs';
+import { floorArchived, lowerBound, mentions, readRange, scanPlugin, scanText } from './dyna-scan.mjs';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -86,9 +86,9 @@ test('the floor of a range, and the range of a file with comments', () => {
   assert.equal(readRange('# note\n>=0.4.0 <1.0.0\n'), '>=0.4.0 <1.0.0');
 });
 
-// ---------- a whole plugin directory against stored registries ----------
+// ---------- a whole plugin directory against the current snapshot ----------
 
-function plugin({ range, files = {}, registries = { '0.4.0': REGISTRY } }) {
+function plugin({ range, files = {}, registries = { current: REGISTRY, '0.4.0': REGISTRY } }) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'dyna-scan-')));
   const pluginRoot = join(root, 'idea-loop');
   const registryDir = join(root, 'dyna', 'registry');
@@ -103,7 +103,7 @@ function plugin({ range, files = {}, registries = { '0.4.0': REGISTRY } }) {
   return { pluginRoot, registryDir };
 }
 
-test('a plugin is scanned against the registry of its lowest version: skills, agents, README, hooks.json and .mcp.json', () => {
+test('a plugin is scanned against the current snapshot: skills, agents, README, hooks.json and .mcp.json', () => {
   const p = plugin({
     range: '>=0.4.0 <1.0.0',
     files: {
@@ -120,38 +120,52 @@ test('a plugin is scanned against the registry of its lowest version: skills, ag
   assert.ok(v.some((x) => x.startsWith('.mcp.json:1 ') && /zzz/.test(x)));
   assert.ok(v.some((x) => x.startsWith('skills/engineering/x/references/r.md:1 ')));
   assert.ok(v.some((x) => x.startsWith('agents/a.md:1 ')));
-  assert.ok(v.some((x) => x.startsWith('README.md:1 ') && /--bad/.test(x)));
+  assert.ok(v.some((x) => x.startsWith('README.md:1 ') && /--bad/.test(x) && /当前快照/.test(x)));
 });
 
-test('a lowest version with no stored registry is red: it is not released yet', () => {
-  const p = plugin({ range: '>=0.9.0 <1.0.0', registries: { '0.4.0': REGISTRY } });
-  const v = scanPlugin(p);
+test('a command in the current snapshot but not in the floor\'s archived snapshot is fine; one in neither is red', () => {
+  const older = { ...REGISTRY, version: '0.3.0', commands: REGISTRY.commands.filter((c) => c.command !== 'issues block add') };
+  const registries = { current: REGISTRY, '0.3.0': older };
+  assert.deepEqual(scanPlugin(plugin({ range: '>=0.3.0 <1.0.0', files: { 'skills/x/SKILL.md': '`dyna issues block add <docs> 1 2`\n' }, registries })), []);
+  const v = scanPlugin(plugin({ range: '>=0.3.0 <1.0.0', files: { 'skills/x/SKILL.md': '`dyna issues block nuke <docs>`\n' }, registries }));
+  assert.equal(v.length, 1);
+  assert.match(v[0], /「issues block」下没有命令「nuke」/);
+});
+
+test('no current snapshot is red and says how to export it', () => {
+  const v = scanPlugin(plugin({ range: '>=0.4.0 <1.0.0', registries: { '0.4.0': REGISTRY } }));
+  assert.equal(v.length, 1);
+  assert.match(v[0], /current\.json/);
+  assert.match(v[0], /registry --json/);
+});
+
+// ---------- the floor's archived snapshot: for the release, not for development PRs ----------
+
+test('a floor with an archived snapshot passes', () => {
+  assert.deepEqual(floorArchived(plugin({ range: '>=0.4.0 <1.0.0' })), []);
+});
+
+test('a floor with no archived snapshot gives the reason: that version is not released', () => {
+  const v = floorArchived(plugin({ range: '>=0.9.0 <1.0.0' }));
   assert.equal(v.length, 1);
   assert.match(v[0], /最低版本 0\.9\.0 还没发布/);
+  assert.match(v[0], /0\.9\.0\.json/);
 });
 
-test('no range file, or a range with no floor, is red', () => {
-  assert.match(scanPlugin(plugin({ range: null }))[0], /没有这个文件/);
-  assert.match(scanPlugin(plugin({ range: '<1.0.0' }))[0], /没有下限/);
-});
-
-test('a command added in a newer version is not accepted while the floor is older', () => {
-  const older = { ...REGISTRY, version: '0.3.0', commands: REGISTRY.commands.filter((c) => c.command !== 'issues block add') };
-  const p = plugin({ range: '>=0.3.0 <1.0.0', files: { 'skills/x/SKILL.md': '`dyna issues block add <docs> 1 2`\n' }, registries: { '0.3.0': older, '0.4.0': REGISTRY } });
-  assert.match(scanPlugin(p)[0], /issues block/);
+test('no range file, or a range with no floor, is a reason too', () => {
+  assert.match(floorArchived(plugin({ range: null }))[0], /没有这个文件/);
+  assert.match(floorArchived(plugin({ range: '<1.0.0' }))[0], /没有下限/);
 });
 
 // ---------- the real plugin ----------
 
-test('the real idea-loop plugin: everything it writes about dyna is in the registry of its lowest version, which is released', () => {
+test('the real idea-loop plugin: everything it writes about dyna is in the current snapshot', () => {
   const v = scanPlugin({ pluginRoot: join(repoRoot, 'idea-loop'), registryDir: join(repoRoot, 'dyna', 'registry') });
   assert.deepEqual(v, [], `\n${v.join('\n')}`);
 });
 
-test('the registry stored for the plugin\'s floor lists the issues module', () => {
-  const floor = lowerBound(readRange(readFileSync(join(repoRoot, 'idea-loop', 'dyna-version'), 'utf8')));
-  const reg = JSON.parse(readFileSync(join(repoRoot, 'dyna', 'registry', `${floor}.json`), 'utf8'));
-  assert.equal(reg.version, floor);
+test('the current snapshot lists the issues module', () => {
+  const reg = JSON.parse(readFileSync(join(repoRoot, 'dyna', 'registry', 'current.json'), 'utf8'));
   for (const c of ['issues show', 'issues set', 'issues guard', 'issues block add', 'issues block remove', 'issues block list']) {
     assert.ok(reg.commands.some((x) => x.command === c), c);
   }
