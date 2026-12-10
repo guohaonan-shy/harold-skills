@@ -21,13 +21,16 @@ func TestEvalAblateHelpAndRegistry(t *testing.T) {
 		t.Errorf("eval ablate --help missing positional <插件内路径>: %s", out)
 	}
 	for _, flag := range []string{
-		"--section", "--case", "--cases", "--runs", "--threshold",
+		"--section", "--case", "--cases", "--runs",
 		"--repo", "--out", "--model", "--timeout-min",
 		"--cases-root", "--after-plugin", "--worktree", "--home-repo", "--after-dyna",
 	} {
 		if !strings.Contains(out, flag) {
 			t.Errorf("eval ablate --help missing %s", flag)
 		}
+	}
+	if strings.Contains(out, "--threshold") {
+		t.Errorf("eval ablate --help still offers --threshold: %s", out)
 	}
 	reg := registry.Export(NewRoot(IO{}), version.Version)
 	cmd, ok := reg.Find("eval ablate")

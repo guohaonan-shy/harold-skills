@@ -18,6 +18,10 @@
 //	fixture      optional relative folder inside the case dir copied into the project copy
 //	home_fixture optional relative folder inside the case dir copied into the temporary home's project dir
 //	source       optional session provenance
+//	guards       optional array: the rules this case guards, each a plugin-relative file path, either a string
+//	             ("skills/<cat>/<skill>/SKILL.md") or {"path": "...", "section": "<Markdown heading>"} for one section;
+//	             `dyna eval ablate` removes them on its "without" side
+//	core         optional bool: the case is in the model-upgrade representative set
 //
 // This file reads and validates replay cases, and exposes revealing-word detection shared with route cases.
 package eval
@@ -87,7 +91,49 @@ type Case struct {
 	Fixture     string         `json:"fixture,omitempty"`
 	HomeFixture string         `json:"home_fixture,omitempty"`
 	Source      string         `json:"source,omitempty"`
+	Guards      []Guard        `json:"guards,omitempty"`
+	Core        bool           `json:"core,omitempty"`
 	Raw         map[string]any `json:"-"`
+}
+
+// Guard is one rule a case guards: a plugin-relative file, optionally narrowed to one Markdown section.
+type Guard struct {
+	Path    string `json:"path"`
+	Section string `json:"section,omitempty"`
+}
+
+func guardsProblem(v any) string {
+	list, ok := v.([]any)
+	if !ok {
+		return fmt.Sprintf("guards 要写成数组（现在是 %s），每条是插件内的文件路径，或 {\"path\": \"<路径>\", \"section\": \"<小节标题>\"}；不守哪段规则的用例就别写这个字段", jsonRepr(v))
+	}
+	if len(list) == 0 {
+		return "guards 至少写一条：这个用例守的规则（插件内的文件路径，可带小节标题）；不守哪段规则的用例就别写这个字段"
+	}
+	for i, item := range list {
+		path, section, hasSection := "", any(nil), false
+		switch x := item.(type) {
+		case string:
+			path = x
+		case map[string]any:
+			path, _ = x["path"].(string)
+			section, hasSection = x["section"]
+		default:
+			return fmt.Sprintf("guards 第 %d 条 %s 要写成文件路径字符串，或 {\"path\": …, \"section\": …}", i+1, jsonRepr(item))
+		}
+		if strings.TrimSpace(path) == "" {
+			return fmt.Sprintf("guards 第 %d 条 %s 缺 path：插件内的文件路径", i+1, jsonRepr(item))
+		}
+		if badRelPathRe.MatchString(strings.TrimSpace(path)) {
+			return fmt.Sprintf("guards 第 %d 条的 path %q 要写成插件目录里的相对路径（不以 / 开头，不含 ..）", i+1, path)
+		}
+		if hasSection {
+			if s, ok := section.(string); !ok || strings.TrimSpace(s) == "" {
+				return fmt.Sprintf("guards 第 %d 条的 section %s 要写成非空的 Markdown 小节标题；守整个文件就别写 section", i+1, jsonRepr(section))
+			}
+		}
+	}
+	return ""
 }
 
 func isFilled(v any) (string, bool) {
@@ -141,6 +187,18 @@ func ValidateCaseRaw(raw any) []CaseProblem {
 	if v, exists := m["guard"]; exists {
 		if _, ok := v.(bool); !ok {
 			need("guard", fmt.Sprintf("guard 要写 true 或 false（现在是 %s）；不是守边界的用例就别写这个字段", jsonRepr(v)))
+		}
+	}
+
+	if v, exists := m["guards"]; exists {
+		if msg := guardsProblem(v); msg != "" {
+			need("guards", msg)
+		}
+	}
+
+	if v, exists := m["core"]; exists {
+		if _, ok := v.(bool); !ok {
+			need("core", fmt.Sprintf("core 要写 true 或 false（现在是 %s）；不进换代代表集的用例就别写这个字段", jsonRepr(v)))
 		}
 	}
 
@@ -251,6 +309,19 @@ func caseFromRaw(name string, raw any) Case {
 	c.Fixture = strField("fixture")
 	c.HomeFixture = strField("home_fixture")
 	c.Source = strField("source")
+	c.Core = boolField("core")
+	if list, ok := m["guards"].([]any); ok {
+		for _, item := range list {
+			switch x := item.(type) {
+			case string:
+				c.Guards = append(c.Guards, Guard{Path: x})
+			case map[string]any:
+				path, _ := x["path"].(string)
+				section, _ := x["section"].(string)
+				c.Guards = append(c.Guards, Guard{Path: path, Section: section})
+			}
+		}
+	}
 	return c
 }
 
