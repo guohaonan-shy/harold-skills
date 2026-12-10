@@ -16,17 +16,32 @@
     },
     {
       "name": "content-creator",
-      "source": "./content-creator",
+      "source": {
+        "source": "git-subdir",
+        "url": "guohaonan-shy/harold-skills",
+        "path": "content-creator",
+        "ref": "release"
+      },
       "description": "Content creation toolkit for short-video / social-feed creators (Xiaohongshu, 视频号, YouTube). Currently ships thumbnail-gen — interactive HTML/CSS thumbnail generator with portrait-photo layout math, multi-platform spec presets (3:4 / 4:3 / 9:16 / 16:9), multi-ratio derivation, and Playwright screenshot rendering. Bundled Smiley Sans (得意黑) font. Roadmap: title-writer / post-writer / tag-gen / video-script."
     },
     {
       "name": "idea-loop",
-      "source": "./idea-loop",
+      "source": {
+        "source": "git-subdir",
+        "url": "guohaonan-shy/harold-skills",
+        "path": "idea-loop",
+        "ref": "release"
+      },
       "description": "Harold's idea-to-merge loop for real engineering: grilling, specs and tickets, UI design from exploration to freeze, ticket-by-ticket implementation, two-axis PR review, and a docs/ knowledge base that outlives each change. The human decides; agents do the rest."
     },
     {
       "name": "ai-eval",
-      "source": "./ai-eval",
+      "source": {
+        "source": "git-subdir",
+        "url": "guohaonan-shy/harold-skills",
+        "path": "ai-eval",
+        "ref": "release"
+      },
       "description": "Gate AI-pipeline changes by user task: run the candidate through the product's own pipeline on a fixed sample set, score it with deterministic asserts and Codex judges, compare against a stored baseline, and decide against the exit criteria in the project's own EVAL.md. Project facts live only in EVAL.md, which eval-setup generates. Depends on PostHog (samples and scorers) and Codex (judge)."
     }
   ]

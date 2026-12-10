@@ -1,5 +1,6 @@
 # The dyna (command line) versions this plugin works with. The plugin's `bin/dyna` hands this range to the
 # installed binary on every call; the binary refuses to run outside it. See the repository's dyna/ directory.
-# Raise the lower bound only when a skill starts using a command or flag a newer dyna added, and only after
-# that dyna version is released and its command registry is stored in dyna/registry/.
+# The lower bound is moved by the daily release (.github/workflows/release.yml): when one release changes both
+# dyna and this plugin, it is aligned to the dyna version that release publishes. Development PRs leave this file
+# alone (scripts/dyna-version.test.mjs turns red when one changes the range).
 >=0.0.42 <1.0.0

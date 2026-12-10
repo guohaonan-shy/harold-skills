@@ -28,7 +28,7 @@ Interactive HTML/CSS composer:
 
 ### Claude Code (CLI)
 1. Add this marketplace: `/plugin marketplace add guohaonan-shy/harold-skills`
-2. Install: `/plugin install content-creator@harold-skills`
+2. Install: `/plugin install content-creator@harold-skills` (installed from the `release` branch, moved forward by a daily release when `main` has changed; `/plugin update` picks up the new version)
 3. First time only: run `uv run --script <SKILL_DIR>/scripts/screenshot.py --install` to install Chromium for Playwright. The skill prompts when needed.
 
 ---

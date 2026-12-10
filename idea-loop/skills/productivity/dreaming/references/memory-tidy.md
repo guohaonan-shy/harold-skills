@@ -92,7 +92,7 @@
   1. 记忆原文与文件路径；
   2. 扩展哪个现有检查（点名目标仓库已有钩子、lint、测试或命令行检查，优先扩展已有检查）；
   3. 在哪条历史错误上要红（可复现的坏输入、坏命令或坏 diff，以及验证用的检查/测试命令）；
-  4. 独立 worktree 与改动范围：对每条检查先跑 `dyna worktree add mechanize-<检查短名> --repo <本地 clone 路径> --base <基准分支> --branch mechanize/<检查短名>` 从 `origin/<基准分支>` 建自己的 worktree，所有改动、测试、提交与开 PR 都在这个独立 worktree 里完成（不在人登记的本地 clone 工作树里切分支或改动文件）；改动只落在任务书点名的检查、它的测试、按项目 `REVIEW.md` 升档的版本号（含同步多端 manifest 或命令行登记表）和该插件 `README.md`；一条检查一个 worktree、一个分支、一个提交、一个 PR（`dyna pr open <owner/repo> --base <基准分支> --ready --title <标题> --body-file <正文文件>`），交回每条检查的 PR 链接、分支名与 worktree 绝对路径；worker 不自行合并，也保留 worktree 交由 dreaming 核验后收回。
+  4. 独立 worktree 与改动范围：对每条检查先跑 `dyna worktree add mechanize-<检查短名> --repo <本地 clone 路径> --base <基准分支> --branch mechanize/<检查短名>` 从 `origin/<基准分支>` 建自己的 worktree，所有改动、测试、提交与开 PR 都在这个独立 worktree 里完成（不在人登记的本地 clone 工作树里切分支或改动文件）；改动只落在任务书点名的检查、它的测试和该插件 `README.md`；一条检查一个 worktree、一个分支、一个提交、一个 PR（`dyna pr open <owner/repo> --base <基准分支> --ready --title <标题> --body-file <正文文件>`），交回每条检查的 PR 链接、分支名与 worktree 绝对路径；worker 不自行合并，也保留 worktree 交由 dreaming 核验后收回。
 - **标记进行中**：在每条选中记忆的正文末尾加一行 `机械化：进行中（<日期>）`，随本次记忆整理一并提交进 home。
 - **起 worker**：每个有任务的落点仓库起一个 worker 会话，照运行环境『子代理』能力（`dyna runtime show 子代理`）里 `memory-mechanizer` 角色的配置启动（该角色没有 agent 定义文件，任务书就是它的全部说明；传入目标仓库本地 clone 路径、基准分支与任务书绝对路径，明确要求 worker 每条检查先用 `dyna worktree add` 从 `origin/<基准分支>` 建独立 worktree、在里面一条检查一个分支，不在人登记的本地 clone 工作树里切分支，交回 PR 链接、分支名与 worktree 路径）。dreaming 不等它，立刻往下跑「逐个对账项目」。
 
@@ -176,7 +176,7 @@
 
        → 通过时看到：管道退出码 0、末尾打印 `total=<N> base_blocked=<B> pr_blocked=<P> added=<A> dropped=<D> earliest=<UTC 时间>`（本机最近 7 天有会话记录时 `total` > 0 且 `earliest` 在最近 7 天内），`dropped=0`（原基准拦下的命令 PR 仍全部拦下，未削弱原有保护），且打印出的每一条 `ADDED_BLOCK(...)` 都属于记忆说的那种错误、无关命令新增拦下数为 0（无历史违规时 `added=0`；基准与 PR 均拦下的 `base_blocked` 属钩子原有规则的正常拦截，不算误拦）。
 3. **改动范围严格受控**：
-   - 查变更文件：`dyna pr view <owner/repo> <PR 号> --fields files`，取输出 JSON 的 `files[].path`，逐条比对任务书「改动范围」白名单（点名的检查、它的测试、按项目 `REVIEW.md` 升档的版本号/manifest/登记表、该插件 `README.md`）→ 通过时看到：命令退出码 0，且白名单外路径数为 0（多出任何路径即不满足，报「改动越出范围」并列出多余路径）。
+   - 查变更文件：`dyna pr view <owner/repo> <PR 号> --fields files`，取输出 JSON 的 `files[].path`，逐条比对任务书「改动范围」白名单（点名的检查、它的测试、该插件 `README.md`）→ 通过时看到：命令退出码 0，且白名单外路径数为 0（多出任何路径即不满足，报「改动越出范围」并列出多余路径）。
 4. **规范审查无阻塞**：dreaming 自己读一遍 PR diff，逐条过目标项目 `CODING_STANDARDS.md`，无阻塞项。
 
 按核验结果处置，收回独立 worktree，并更新对应记忆末尾的 `机械化：` 行（只提交改动到的记忆路径进 home）：
@@ -208,7 +208,7 @@
      2. 新检查合并之前就有的保护照常拦下（对照管道退出码 0、`dropped=0`，相对新检查合并前的钩子少拦数为 0）；
      3. 允许撤掉这次新检查带来的拦截（不要求新检查在历史错误上继续见红；相对回滚前少拦掉本次新检查的新增违规与误拦均属预期）。
    - lint / 静态检查类：被误拦的无关 PR / 正常代码在回滚后跑该检查退出码 0（放行），最新 `origin/<基准分支>` 全量代码跑项目原有检查全部退出码 0（合并前保护不丢），允许撤掉这次新检查带来的拦截（不要求在历史错误上继续见红）。
-3. **改动范围严格受控**：`dyna pr view <owner/repo> <PR 号> --fields files` 取 `files[].path`，改动只落在被回滚的那个检查、它的测试、按项目 `REVIEW.md` 升档的版本号（含同步多端 manifest 或命令行登记表）和该插件 `README.md` → 通过时看到：命令退出码 0 且白名单外路径数为 0。
+3. **改动范围严格受控**：`dyna pr view <owner/repo> <PR 号> --fields files` 取 `files[].path`，改动只落在被回滚的那个检查、它的测试和该插件 `README.md` → 通过时看到：命令退出码 0 且白名单外路径数为 0。
 
 按核验结果处置并收回独立 worktree：
 

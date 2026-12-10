@@ -13,6 +13,8 @@
 
 然后在目标仓库里调 `ai-eval:eval-setup`，生成 `EVAL.md`。
 
+插件从本仓库的 `release` 分支安装：`main` 有改动时每日发版把它往前推并升插件版本，`/plugin update` 拿到新版。
+
 ## 报数口径
 
 报告里的数字按同一套口径写，规则只在 `references/reporting-rules.md` 里写一次：门槛对线上基线、pass¹ / pass³ 带定义、平台报错先重跑到零再算数、差别看区间。`EVAL.md` 的「跑基线」「两段式实验」两节各写一条「平台报错怎么重跑」的命令，eval-run 和 eval-baseline 在比较前用它；已有 `EVAL.md` 缺这两项时，`eval-setup` 会点名补。

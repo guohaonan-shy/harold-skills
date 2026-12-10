@@ -63,7 +63,7 @@ test('重写核对表: the mechanical checks name their method (word count, hist
   assert.match(s, /grep -nE '20\[0-9\]\{2\}-\[0-9\]\{2\}-\[0-9\]\{2\}\|人定\|原话\|依据：'/);
   assert.match(s, /\(gh\|git\) \[a-z\]/);
   assert.match(s, /Standards 轴/);
-  assert.match(s, /最低版本/);
+  assert.match(s, /当前快照/);
 });
 
 test('外部工具命令的归类: four classes, each with what to write', () => {

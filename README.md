@@ -32,6 +32,8 @@ Examples:
 /plugin install ai-eval@harold-skills
 ```
 
+The plugins built in this repository (content-creator, idea-loop, ai-eval) are installed from the `release` branch, not from `main`: a GitHub Actions run moves `release` forward once a day when `main` has changed and CI is green, bumping the plugin versions as it goes. A change merged to `main` reaches `/plugin update` with the next daily release. excalidrawer comes from its own repository.
+
 ## Repository Structure
 
 ```text
