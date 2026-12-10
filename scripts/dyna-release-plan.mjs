@@ -1,0 +1,117 @@
+/**
+ * The daily release plan (.github/workflows/release.yml carries it out; scripts/dyna-release.mjs gathers its input).
+ * Pure — no git, no filesystem — so scripts/dyna-release-plan.test.mjs can feed it constructed inputs.
+ *
+ * dyna is released when something under dyna/ other than a Go test changed since the last `dyna-v*` tag; a plugin
+ * when something in its directory changed since the last release (the `release` branch). The files the release
+ * commit itself writes — versions, snapshots, the range — never count, so the release does not feed the next one.
+ * Releases are patch by default; a manual run may ask dyna for minor or major. A plugin still on a prerelease
+ * (`0.2.0-beta.N`) goes to `beta.N+1`. When dyna and idea-loop both changed, idea-loop's floor moves to the new dyna.
+ */
+import { compareVersions } from './plugin-version.mjs';
+import { RANGE_FILE, VERSION_FILE, isArchivedSnapshot, isDynaChange, CURRENT_SNAPSHOT } from './dyna-version.mjs';
+import { lowerBound } from './dyna-scan.mjs';
+
+/** The plugin whose `dyna-version` follows dyna. */
+export const RANGE_PLUGIN = RANGE_FILE.split('/')[0];
+export const BUMPS = ['patch', 'minor', 'major'];
+
+/** Whether the release commit writes this file (so a difference in it is not a change to release). */
+export const isReleaseOwned = (file) =>
+  file === VERSION_FILE ||
+  file === CURRENT_SNAPSHOT ||
+  file === RANGE_FILE ||
+  isArchivedSnapshot(file) ||
+  /^[^/]+\/\.(claude|antigravity|codex)-plugin\/plugin\.json$/.test(file);
+
+/**
+ * The next version. patch: `x.y.z` → `x.y.(z+1)`, a prerelease `x.y.z-beta.N` → `x.y.z-beta.(N+1)`;
+ * minor → `x.(y+1).0`; major → `(x+1).0.0`.
+ */
+export function nextVersion(version, bump = 'patch') {
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:-(.+))?$/.exec(version);
+  if (!m) throw new Error(`not an x.y.z version: ${version}`);
+  const [x, y, z] = [1, 2, 3].map((i) => Number(m[i]));
+  if (bump === 'major') return `${x + 1}.0.0`;
+  if (bump === 'minor') return `${x}.${y + 1}.0`;
+  if (bump !== 'patch') throw new Error(`bump must be one of ${BUMPS.join(' / ')}: ${bump}`);
+  if (m[4] === undefined) return `${x}.${y}.${z + 1}`;
+  const pre = /^(.*\.)?(\d+)$/.exec(m[4]);
+  if (!pre) throw new Error(`prerelease ${version} does not end in a number to raise`);
+  return `${x}.${y}.${z}-${pre[1] ?? ''}${Number(pre[2]) + 1}`;
+}
+
+/** The range with its floor moved to `version`: `>=0.0.42 <1.0.0` → `>=0.0.46 <1.0.0`. Throws when the ceiling is in the way. */
+export function alignFloor(range, version) {
+  const floor = lowerBound(range);
+  if (!floor) throw new Error(`${RANGE_FILE}: 范围里没有下限：${range}`);
+  const parts = range.trim().split(/\s+/);
+  const ceiling = parts.map((p) => /^<v?(\d+\.\d+\.\d+)$/.exec(p)?.[1]).find(Boolean);
+  if (ceiling && compareVersions(version, ceiling) >= 0) {
+    throw new Error(`${RANGE_FILE}: 新版本 ${version} 不在上限 <${ceiling} 之内，下限对不齐；先由人改上限`);
+  }
+  return parts.map((p) => (lowerBound(p) === floor && !p.startsWith('<') ? `>=${version}` : p)).join(' ');
+}
+
+/**
+ * @param {object} input
+ * @param {string[]} input.dynaChanges    files changed since the last `dyna-v*` tag
+ * @param {string[]} input.pluginChanges  files changed since the last release (the `release` branch)
+ * @param {string} input.dynaVersion      version in version.go
+ * @param {string|null} input.lastDynaTag version of the last `dyna-v*` tag (null: none yet)
+ * @param {string} input.range            range in idea-loop/dyna-version (comments dropped)
+ * @param {Record<string,{version:string,manifests:string[]}>} input.plugins  this repository's plugins
+ * @param {'patch'|'minor'|'major'} [input.bump]  for dyna; plugins always take the default step
+ * @returns {{dyna: null|{from:string,to:string}, floor: null|{from:string,to:string}, plugins: {plugin:string,from:string,to:string,manifests:string[]}[]}}
+ */
+export function planRelease({ dynaChanges, pluginChanges, dynaVersion, lastDynaTag = null, range, plugins, bump = 'patch' }) {
+  let dyna = null;
+  if (dynaChanges.some((f) => isDynaChange(f) && !isReleaseOwned(f))) {
+    // a tag ahead of version.go (a release whose commit never reached main) must not be released twice
+    const base = lastDynaTag && compareVersions(lastDynaTag, dynaVersion) > 0 ? lastDynaTag : dynaVersion;
+    dyna = { from: dynaVersion, to: nextVersion(base, bump) };
+  }
+  const changed = (plugin) => pluginChanges.some((f) => f.startsWith(`${plugin}/`) && !isReleaseOwned(f));
+  const bumped = Object.keys(plugins)
+    .filter(changed)
+    .map((plugin) => ({ plugin, from: plugins[plugin].version, to: nextVersion(plugins[plugin].version), manifests: plugins[plugin].manifests }));
+  const floor = dyna && bumped.some((p) => p.plugin === RANGE_PLUGIN) ? { from: range, to: alignFloor(range, dyna.to) } : null;
+  return { dyna, floor, plugins: bumped };
+}
+
+/**
+ * What to post when a release step fails: a triage issue titled with the day and the step, or — when an issue with
+ * that title is already open — a comment on it. The body has the five sections an idea-loop issue needs.
+ * @param {object} input
+ * @param {string} input.date    YYYY-MM-DD of the run
+ * @param {string} input.step    the step that failed, as the workflow names it
+ * @param {string} input.runUrl  link to the workflow run
+ * @param {{number:number,title:string}[]} input.open  open issues (any title)
+ * @returns {{title:string, body:string, labels:string[], comment:number|null}}
+ */
+export function failureAlert({ date, step, runUrl, open }) {
+  const title = `每日发版失败：${date} ${step}`;
+  const same = open.find((i) => i.title === title);
+  const body = same
+    ? `又一次失败在「${step}」：${runUrl}`
+    : [
+        '## 背景',
+        '每天北京时间 04:00 的发版工作流（.github/workflows/release.yml）把 main 上 CI 通过的改动发成 dyna Release、升插件版本，再 fast-forward 推到 release 分支。任一步失败就停在那一步，不推 release。',
+        '',
+        '## 问题',
+        `${date} 的发版停在「${step}」：这一天的改动没有发出去。`,
+        '',
+        '## 证据',
+        `运行日志：${runUrl}`,
+        '',
+        '## 影响范围',
+        '用插件的机器拿不到上次发版以来的改动，直到下一次发版成功。',
+        '',
+        '## 从哪发现',
+        '每日发版工作流',
+      ].join('\n');
+  return { title, body, labels: ['status:triage'], comment: same ? same.number : null };
+}
+
+/** Whether the plan releases nothing. */
+export const isEmpty = (plan) => !plan.dyna && !plan.floor && plan.plugins.length === 0;

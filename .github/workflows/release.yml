@@ -1,0 +1,132 @@
+name: release
+
+# 每日发版：每天北京时间 04:00（UTC 20:00）把 main 上 CI 通过的那个提交发出去，上次发版以来没有改动就什么都不做。
+# 要发什么由 scripts/dyna-release-plan.mjs 定（dyna 对比最高的 dyna-v* 标签，插件对比 release 分支），
+# 这里只照计划做：dyna 有改动就升版本、归档当前快照、出 4 个平台的包和校验和、打 dyna-v<版本> 标签、发 latest Release；
+# 同一次里 dyna 和 idea-loop 都改了就把 idea-loop/dyna-version 的下限对齐到新版本；有改动的插件升版本；
+# 这些是一个发版提交，一次原子推送到 main 和 release（release 只 fast-forward）。
+# 任一步失败就停在那一步、不推 release，并在本仓库开一个 triage issue（同标题开着就追加评论）。
+# 手动触发（热修）可要 dyna 升 minor / major，可选「只演练」：照常算计划、生成发版提交、出包，不推送、不打标签、不发 Release。
+# 用 GITHUB_TOKEN 推的提交不会再触发 CI：发版提交只动版本文件。手动发版的四步留在 DEVELOPMENT.md 作退路。
+
+on:
+  schedule:
+    - cron: '0 20 * * *'
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: dyna 升哪一档（插件一律按默认一步：patch，预发布升 beta.N+1）
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      dry_run:
+        description: 只演练：算计划、生成发版提交、出包，不推送、不打标签、不发 Release
+        type: boolean
+        default: false
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+# 推 main / release 和标签、发 Release 要 contents: write；开失败告警 issue 要 issues: write；
+# 读 main 上那个提交的 CI 结论要 actions: read。
+permissions:
+  contents: write
+  issues: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+      # 每一步开头写下自己的名字，失败告警读它（放在工作区外，不进发版提交）
+      STEP_FILE: /tmp/release-step
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: main 上的 CI 通过了吗
+        id: ci
+        run: |
+          echo "确认 CI 通过" > "$STEP_FILE"
+          sha=$(git rev-parse HEAD)
+          state=$(gh run list --workflow ci.yml --commit "$sha" --event push --limit 1 --json status,conclusion --jq '.[0] | "\(.status)/\(.conclusion)"')
+          echo "main $sha 的 CI：${state:-没有}"
+          if [ "$state" = "completed/success" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; echo "CI 没过或还在跑：跳过这一次"; fi
+
+      - uses: actions/setup-go@v5
+        if: steps.ci.outputs.ok == 'true'
+        with:
+          go-version-file: dyna/go.mod
+          cache-dependency-path: dyna/go.sum
+      - uses: actions/setup-node@v4
+        if: steps.ci.outputs.ok == 'true'
+        with:
+          node-version: 22
+
+      - name: 算发版计划
+        id: plan
+        if: steps.ci.outputs.ok == 'true'
+        run: |
+          echo "算发版计划" > "$STEP_FILE"
+          node scripts/dyna-release.mjs plan --bump "${{ inputs.bump || 'patch' }}" --out "$RUNNER_TEMP/plan.json"
+
+      - name: 生成发版提交
+        if: steps.plan.outputs.release == 'true'
+        run: |
+          echo "生成发版提交" > "$STEP_FILE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node scripts/dyna-release.mjs apply --plan "$RUNNER_TEMP/plan.json"
+
+      - uses: goreleaser/goreleaser-action@v6
+        if: steps.plan.outputs.dyna != ''
+        with:
+          install-only: true
+      - name: 出 dyna 的包
+        if: steps.plan.outputs.dyna != ''
+        working-directory: dyna
+        env:
+          GORELEASER_CURRENT_TAG: v${{ steps.plan.outputs.dyna }}
+        run: |
+          echo "出 dyna 的包" > "$STEP_FILE"
+          goreleaser release --clean --skip=publish,validate,announce
+          ls -l dist/*.tar.gz dist/*_checksums.txt
+
+      - name: 打标签、发 Release
+        if: steps.plan.outputs.dyna != '' && env.DRY_RUN != 'true'
+        env:
+          V: ${{ steps.plan.outputs.dyna }}
+        run: |
+          echo "发 Release" > "$STEP_FILE"
+          git tag -a "dyna-v$V" -m "dyna $V"
+          git push origin "dyna-v$V"
+          git log -1 --format=%b > "$RUNNER_TEMP/notes.md"
+          gh release create "dyna-v$V" --verify-tag --draft --title "dyna $V" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release upload "dyna-v$V" dyna/dist/dyna_"$V"_*.tar.gz "dyna/dist/dyna_${V}_checksums.txt"
+          gh release edit "dyna-v$V" --draft=false --latest
+
+      - name: 推 main 和 release
+        if: steps.plan.outputs.release == 'true' && env.DRY_RUN != 'true'
+        run: |
+          echo "推送" > "$STEP_FILE"
+          # 一次原子推送：main 和 release 要么都到发版提交，要么都不动（不 force，release 只能 fast-forward）
+          git push --atomic origin HEAD:refs/heads/main HEAD:refs/heads/release
+
+      - name: 演练结果
+        if: steps.plan.outputs.release == 'true' && env.DRY_RUN == 'true'
+        run: |
+          echo "只演练：没有推送、没有打标签、没有发 Release。发版计划："
+          cat "$RUNNER_TEMP/plan.json"
+          echo "发版提交："
+          git show --stat --format='%s%n%n%b' HEAD
+
+      - name: 失败告警
+        if: failure() && env.DRY_RUN != 'true'
+        run: |
+          node scripts/dyna-release.mjs alert --step "$(cat "$STEP_FILE" 2>/dev/null || echo 准备)" \
+            --run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
