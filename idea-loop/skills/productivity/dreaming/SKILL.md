@@ -17,7 +17,7 @@ description: 知识库、设计档案、DESIGN.md 和术语表跟代码的对账
 
 ## 记忆一段（在提议段之前）
 
-设备上只有一份记忆（home 的 `memory/`）。全量调用时先整理它：量根索引、把项目事实挪进项目目录、直接提交到 home；步骤照 [references/memory-tidy.md](references/memory-tidy.md)。这一段开在 home 里也能跑，不需要 `DEVELOPMENT.md`；home 或它的 `memory/` 不存在就跳过。
+设备上只有一份记忆（home 的 `memory/`）。全量调用时先整理它：量根索引、把项目事实挪进项目目录、直接提交到 home；步骤照 [references/memory-tidy.md](references/memory-tidy.md)。判出能机械化的交给 worker，做法见 memory-tidy。这一段开在 home 里也能跑，不需要 `DEVELOPMENT.md`；home 或它的 `memory/` 不存在就跳过。
 
 ## 逐个对账项目（在记忆一段之后）
 
@@ -27,6 +27,7 @@ description: 知识库、设计档案、DESIGN.md 和术语表跟代码的对账
 2. **对账**：下面的「流程」。`<docs>` 指 `<项目目录>/docs/`，对的是这个 worktree 里的代码。完成条件：每一行都执行了或记为没执行成，提交已进 home；汇报写每个项目提交了几行和提交号。
 3. **重写项目地图** `projects/<名字>/AGENTS.md`，不超过 2000 字，`commit` 到 home（内容没变就没有提交）。
 4. **重写设备地图**：只改 `~/home/AGENTS.md` 的「## 设备地图」一节，不超过 2000 字；「## 项目」一节由 setup 维护，不改。随后做只读的 home 体检与 skill 噪音巡检（不自动删文件）。
+5. **收机械化 PR**：全部项目做完后收 worker 交回的 PR，照 memory-tidy。
 
 跑不了的项目（本地 clone 不在、fetch 失败、`where` 报「还没搬」）跳过，汇报里写一行原因，不挡后面的项目。有项目没对完，这次就不算成功，汇报里写明哪个。人手敲时（会话开在某个项目的代码 worktree 里）只对这一个项目做 1–3 步。开在 home 时项目自己的 hook、`.mcp.json`、`.claude/skills` 都不加载，对账只用 idea-loop 自己的工具。
 
@@ -34,7 +35,7 @@ description: 知识库、设计档案、DESIGN.md 和术语表跟代码的对账
 
 **提议段**，只读不写：
 
-1. **起环境**：上一节第 1 步的 worktree 就是环境；中间物放 home 的 `.tmp/dreaming/<YYYY-MM-DD>/<名字>/`。知识库还是旧平铺布局，提议表里先提议迁移（`idea-loop:wiki-conventions` 的「从平铺布局迁移」）。
+1. **起环境**：上一节第 1 步的 worktree 就是环境；中间物放 home 的 `.tmp/dreaming/<YYYY-MM-DD>/<名字>/`。
 2. **自己做、不起 agent**：
    - **漏归档**：照 [references/missed-archive.md](references/missed-archive.md)，查还留着设计产物的已完成需求。
    - **暂缓设计**：项目目录 `docs/design/pending/` 里每份暂缓的设计和它的 spec 了结没有，照 [references/pending-designs.md](references/pending-designs.md) 摆进提议表。
@@ -45,7 +46,7 @@ description: 知识库、设计档案、DESIGN.md 和术语表跟代码的对账
 
    | agent | 做什么 | 交回 |
    |---|---|---|
-   | `idea-loop:ui-reviewer`（对账模式） | UI 档案对账：源码波（不开浏览器）加实时波，照 [references/archive-reconcile.md](references/archive-reconcile.md)；状态清单按对账范围定；状态多要分批时，先起第一批（只有它跑源码波），后面的批等它交回 | 结果文件，进 `档案对象`、`档案状态` 与 `缺陷` |
+   | `idea-loop:ui-reviewer`（对账模式） | UI 档案对账：源码波（不开浏览器）加实时波，照 [references/archive-reconcile.md](references/archive-reconcile.md)；状态清单按对账范围定 | 结果文件，进 `档案对象`、`档案状态` 与 `缺陷` |
    | `idea-loop:adr-reconciler` | spec → ADR：判 spec 上线没有、起草 ADR、标被取代的 ADR 小节、找漏网的工单；次要查 `docs/domain/`、参考手册、`GLOSSARY.md`、`REVIEW.md` 的过期，方法在 [references/docs-reconcile.md](references/docs-reconcile.md) | `rows-docs.md`（`文档` 一节） |
    | `idea-loop:design-steward` | 候选蒸馏 + `DESIGN.md` 对账 + token；对 `DESIGN.md` 的一切修改出自它 | `rows-design.md`（`候选`、`DESIGN.md 条目` 与牵出的 `缺陷` 行） |
 
