@@ -514,7 +514,6 @@ type AblationTrialCosts struct {
 	Judge    *float64 `json:"judge,omitempty"`
 }
 
-// sessionsSum is what the "with" and "without" sessions that finished cost, the judge not counted.
 func (c AblationTrialCosts) sessionsSum() float64 {
 	sum := 0.0
 	for _, v := range []*float64{c.Baseline, c.Ablated} {

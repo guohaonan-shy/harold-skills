@@ -227,7 +227,6 @@ type ablationTrialOutcome struct {
 	SpentCost float64
 }
 
-// sideLabel is how a session side reads to the person: 带 for the full plugin, 不带 for the ablated copy.
 func sideLabel(side string) string {
 	if side == "baseline" {
 		return "带"
