@@ -139,16 +139,17 @@ func TestEveryCommandIsMarkedAndDescribed(t *testing.T) {
 	}
 }
 
-// The stored registry of the version in version.go must be what the command tree says now: a command or flag
-// changed without raising the version (or without storing the new registry) goes red here.
-func TestTheStoredRegistryOfThisVersionIsTheCommandTree(t *testing.T) {
-	stored, err := os.ReadFile(filepath.Join("..", "..", "registry", version.Version+".json"))
+// The current snapshot must be what the command tree says now: a command or flag changed without exporting the
+// snapshot again goes red here. The version is not raised for it; the daily release archives the snapshot.
+func TestTheCurrentSnapshotIsTheCommandTree(t *testing.T) {
+	const export = "in dyna/ run `go build -o ../.tmp/dyna ./cmd/dyna && ../.tmp/dyna registry --json > registry/current.json`"
+	stored, err := os.ReadFile(filepath.Join("..", "..", "registry", "current.json"))
 	if err != nil {
-		t.Fatalf("no stored registry for %s: run `dyna registry --json > dyna/registry/%s.json` (%v)", version.Version, version.Version, err)
+		t.Fatalf("no current snapshot dyna/registry/current.json: %s (%v)", export, err)
 	}
 	now := registry.Export(NewRoot(IO{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}}), version.Version).JSON()
 	if string(stored) != string(now) {
-		t.Fatalf("dyna/registry/%s.json is out of date: a command changed, so raise the version in internal/version/version.go and store the new registry", version.Version)
+		t.Fatalf("dyna/registry/current.json is out of date: a command or flag changed, so export the snapshot again: %s", export)
 	}
 }
 

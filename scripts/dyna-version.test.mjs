@@ -1,56 +1,90 @@
 /**
- * Guard — a change to the command line (dyna/) must raise dyna's version.
+ * Guard — a development PR does not touch dyna's version, the archived command snapshots or the plugin's floor.
  *
- * The plugin's `dyna-version` names the versions of dyna it works with, and a released dyna is fetched by version
- * (`dyna-v<version>` tag). An unchanged version means the change never reaches anyone. Same shape as
- * plugin-version.test.mjs; base ref defaults to `origin/main`, DYNA_VERSION_BASE picks another.
+ * Versions are raised by the daily release, not by the PR that changes the code: dyna's version in version.go,
+ * `dyna/registry/<version>.json` (written only when a version is released) and the range in `idea-loop/dyna-version`
+ * all stay as they were at the fork point. Same shape as plugin-version.test.mjs; base ref defaults to `origin/main`,
+ * DYNA_VERSION_BASE picks another.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { VERSION_FILE, findViolations, isDynaChange, versionIn } from './dyna-version.mjs';
+import { RANGE_FILE, VERSION_FILE, findViolations, isArchivedSnapshot, isDynaChange, versionIn } from './dyna-version.mjs';
+import { readRange } from './dyna-scan.mjs';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
+const SAME = { baseVersion: '0.0.45', currentVersion: '0.0.45', baseRange: '>=0.0.42 <1.0.0', currentRange: '>=0.0.42 <1.0.0' };
+const RULE = /版本由每日发版升，开发 PR 不改/;
 
 // ---------- pure function ----------
 
-test('code changed and the version not raised is a violation naming both versions and the file', () => {
-  const v = findViolations({ changedFiles: ['dyna/internal/issues/cmd.go'], baseVersion: '0.0.1', currentVersion: '0.0.1' });
+test('dyna code and the current snapshot changed, no version touched: fine', () => {
+  assert.deepEqual(findViolations({ ...SAME, changedFiles: ['dyna/internal/issues/cmd.go', 'dyna/registry/current.json', 'dyna/.goreleaser.yaml'] }), []);
+});
+
+test('a raised dyna version is red, naming the file, both versions and the rule', () => {
+  const v = findViolations({ ...SAME, changedFiles: [VERSION_FILE], currentVersion: '0.0.46' });
   assert.equal(v.length, 1);
-  assert.match(v[0], /0\.0\.1/);
   assert.match(v[0], /internal\/version\/version\.go/);
-  assert.match(v[0], /登记表/);
+  assert.match(v[0], /0\.0\.45/);
+  assert.match(v[0], /0\.0\.46/);
+  assert.match(v[0], RULE);
 });
 
-test('a raised version is fine, a lower one is not', () => {
-  for (const current of ['0.1.1', '0.2.0', '1.0.0']) {
-    assert.deepEqual(findViolations({ changedFiles: ['dyna/go.mod'], baseVersion: '0.0.1', currentVersion: current }), [], current);
-  }
-  assert.equal(findViolations({ changedFiles: ['dyna/go.mod'], baseVersion: '0.2.0', currentVersion: '0.1.9' }).length, 1);
+test('a lowered dyna version is red too', () => {
+  assert.equal(findViolations({ ...SAME, changedFiles: [VERSION_FILE], currentVersion: '0.0.44' }).length, 1);
 });
 
-test('the release config and a stored registry count as command line changes', () => {
-  for (const f of ['dyna/.goreleaser.yaml', 'dyna/registry/0.0.1.json', 'dyna/cmd/dyna/main.go']) {
-    assert.equal(findViolations({ changedFiles: [f], baseVersion: '0.0.1', currentVersion: '0.0.1' }).length, 1, f);
-  }
-});
-
-test('a Go test file alone, or changes outside dyna/, need no new version', () => {
-  assert.equal(isDynaChange('dyna/internal/issues/issues_test.go'), false);
-  assert.deepEqual(findViolations({ changedFiles: ['dyna/internal/issues/issues_test.go', 'idea-loop/README.md', 'docs/spec/x/x.md', 'dynamo/a.go'], baseVersion: '0.0.1', currentVersion: '0.0.1' }), []);
-});
-
-test('dyna/ not on the base yet (the first release) is not required to bump', () => {
-  assert.deepEqual(findViolations({ changedFiles: ['dyna/go.mod', 'dyna/internal/version/version.go'], baseVersion: null, currentVersion: '0.0.1' }), []);
+test('only a comment in version.go changed: the version is the same, so fine', () => {
+  assert.deepEqual(findViolations({ ...SAME, changedFiles: [VERSION_FILE] }), []);
 });
 
 test('a version.go that cannot be read is reported instead of silently passing', () => {
-  const v = findViolations({ changedFiles: ['dyna/go.mod'], baseVersion: '0.0.1', currentVersion: null });
+  const v = findViolations({ ...SAME, changedFiles: [VERSION_FILE], currentVersion: null });
   assert.equal(v.length, 1);
   assert.match(v[0], /读不出/);
+});
+
+test('an archived snapshot added, changed or removed is red, naming each file and the rule', () => {
+  const v = findViolations({ ...SAME, changedFiles: ['dyna/registry/0.0.46.json', 'dyna/registry/0.0.12.json'] });
+  assert.equal(v.length, 1);
+  assert.match(v[0], /dyna\/registry\/0\.0\.46\.json/);
+  assert.match(v[0], /dyna\/registry\/0\.0\.12\.json/);
+  assert.match(v[0], /current\.json/);
+  assert.match(v[0], RULE);
+});
+
+test('only <x.y.z>.json under dyna/registry/ is an archived snapshot', () => {
+  assert.equal(isArchivedSnapshot('dyna/registry/0.0.45.json'), true);
+  assert.equal(isArchivedSnapshot('dyna/registry/current.json'), false);
+  assert.equal(isArchivedSnapshot('dyna/registry/sub/0.0.1.json'), false);
+  assert.equal(isArchivedSnapshot('other/registry/0.0.1.json'), false);
+});
+
+test('the plugin floor raised (PR #536, 20979a65: >=0.0.21 -> >=0.0.22) is red, naming the file and the rule', () => {
+  const v = findViolations({ ...SAME, changedFiles: [RANGE_FILE], baseRange: '>=0.0.21 <1.0.0', currentRange: '>=0.0.22 <1.0.0' });
+  assert.equal(v.length, 1);
+  assert.match(v[0], /idea-loop\/dyna-version/);
+  assert.match(v[0], />=0\.0\.21 <1\.0\.0/);
+  assert.match(v[0], RULE);
+});
+
+test('a range file that is gone is red; only its comments changed is fine', () => {
+  assert.equal(findViolations({ ...SAME, changedFiles: [RANGE_FILE], currentRange: null }).length, 1);
+  assert.deepEqual(findViolations({ ...SAME, changedFiles: [RANGE_FILE] }), []);
+});
+
+test('dyna/ or the range not on the base yet (new) is not checked', () => {
+  assert.deepEqual(findViolations({ changedFiles: [VERSION_FILE, RANGE_FILE], baseVersion: null, currentVersion: '0.0.1', baseRange: null, currentRange: '>=0.0.1 <1.0.0' }), []);
+});
+
+test('a Go test file is not dyna code (the daily release reads this)', () => {
+  assert.equal(isDynaChange('dyna/internal/issues/issues_test.go'), false);
+  assert.equal(isDynaChange('dyna/internal/issues/issues.go'), true);
+  assert.equal(isDynaChange('dynamo/a.go'), false);
 });
 
 test('versionIn reads a var or a const', () => {
@@ -62,8 +96,15 @@ test('versionIn reads a var or a const', () => {
 // ---------- real repository state ----------
 
 const git = (...args) => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const atFork = (fork, file) => {
+  try {
+    return git('show', `${fork}:${file}`);
+  } catch {
+    return null; // not there at the fork point: new
+  }
+};
 
-test('dyna on this branch has a version above the base ref when its code changed', (t) => {
+test('this branch leaves dyna\'s version, the archived snapshots and the plugin floor as they were at the fork point', (t) => {
   const baseRef = process.env.DYNA_VERSION_BASE || 'origin/main';
   try {
     git('rev-parse', '--verify', '--quiet', `${baseRef}^{commit}`);
@@ -71,15 +112,19 @@ test('dyna on this branch has a version above the base ref when its code changed
     t.skip(`base ref ${baseRef} does not exist (no fetch yet?); cannot tell what changed, so the check is skipped`);
     return;
   }
+  // the fork point, not the tip of the base: a release merged into the base after this branch forked is not this branch's change
   const fork = git('merge-base', 'HEAD', baseRef).trim();
   const changedFiles = [...git('diff', '--name-only', fork).split('\n'), ...git('ls-files', '--others', '--exclude-standard').split('\n')].filter(Boolean);
-  let baseVersion = null;
-  try {
-    baseVersion = versionIn(git('show', `${baseRef}:${VERSION_FILE}`));
-  } catch {
-    // not on the base yet: the first release
-  }
-  const currentVersion = versionIn(readFileSync(join(repoRoot, VERSION_FILE), 'utf8'));
-  const violations = findViolations({ changedFiles, baseVersion, currentVersion, baseRef });
+  const baseVersionFile = atFork(fork, VERSION_FILE);
+  const baseRangeFile = atFork(fork, RANGE_FILE);
+  const rangePath = join(repoRoot, RANGE_FILE);
+  const violations = findViolations({
+    changedFiles,
+    baseVersion: baseVersionFile === null ? null : versionIn(baseVersionFile),
+    currentVersion: versionIn(readFileSync(join(repoRoot, VERSION_FILE), 'utf8')),
+    baseRange: baseRangeFile === null ? null : readRange(baseRangeFile),
+    currentRange: existsSync(rangePath) ? readRange(readFileSync(rangePath, 'utf8')) : null,
+    baseRef,
+  });
   assert.deepEqual(violations, [], `\n${violations.join('\n')}`);
 });

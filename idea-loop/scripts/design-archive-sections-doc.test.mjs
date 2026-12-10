@@ -1,8 +1,8 @@
 /**
  * Tripwire — every command line the docs show for the sections script is one the script accepts.
  *
- * `dyna design archive sections` has subcommands, each with its own options (the command registry of the dyna
- * version the plugin asks for lists them). The agents and references quote the commands; a renamed option or
+ * `dyna design archive sections` has subcommands, each with its own options (the current command snapshot
+ * `dyna/registry/current.json` lists them). The agents and references quote the commands; a renamed option or
  * a made-up subcommand would send an agent into a usage error in the middle of a long shot. This greps the
  * skills and agents for lines that run the command and checks the subcommand and every `--option`.
  */
@@ -11,14 +11,11 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { lowerBound, readRange } from '../../scripts/dyna-scan.mjs';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SCANNED = ['skills', 'agents'];
 
-// The subcommands of `design archive sections` and their options, from the registry stored for the plugin's floor version.
-const floor = lowerBound(readRange(readFileSync(join(pluginRoot, 'dyna-version'), 'utf8')));
-const registry = JSON.parse(readFileSync(join(pluginRoot, '..', 'dyna', 'registry', `${floor}.json`), 'utf8'));
+const registry = JSON.parse(readFileSync(join(pluginRoot, '..', 'dyna', 'registry', 'current.json'), 'utf8'));
 const PREFIX = 'design archive sections ';
 const COMMAND_FLAGS = Object.fromEntries(
   registry.commands.filter((c) => c.command.startsWith(PREFIX)).map((c) => [c.command.slice(PREFIX.length), c.args.filter((a) => a.kind === 'flag').map((a) => `--${a.name}`)]),

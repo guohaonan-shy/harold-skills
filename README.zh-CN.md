@@ -32,6 +32,8 @@ Default English version: [README.md](./README.md)
 /plugin install ai-eval@harold-skills
 ```
 
+本仓库里的插件（content-creator、idea-loop、ai-eval）从 `release` 分支安装，不从 `main`：GitHub Actions 每天跑一次，`main` 有改动且 CI 绿时把 `release` 往前推、顺带升插件版本。合进 `main` 的改动在下一次每日发版后才能被 `/plugin update` 拿到。excalidrawer 来自它自己的仓库。
+
 ## 仓库结构
 
 ```text

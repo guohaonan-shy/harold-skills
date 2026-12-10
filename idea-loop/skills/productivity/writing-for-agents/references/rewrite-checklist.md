@@ -12,7 +12,7 @@
 | 否定句只用在硬护栏上，后面跟着该做什么 | 照「引导词」末段 | 判断：Standards 轴 |
 | 反复出现的长句定义收成一个词 | 先找现成的词；新词只在这一份 skill 内定义，不进术语表；要进术语表的，停下问人 | 判断：Standards 轴 |
 | 共享的规矩只写一处 | 别处只留指针，不转述；规矩归谁照「规矩的归属」 | 判断：Standards 轴 |
-| 调命令行用 `dyna <模块> <命令>` | 命令名以插件最低版本那份命令登记表为准（`idea-loop/dyna-version` 的下限，对应 `dyna/registry/` 里的那份） | 机械：`scripts/dyna-scan.test.mjs` 绿 |
+| 调命令行用 `dyna <模块> <命令>` | 命令名以命令行的当前快照为准（`dyna/registry/current.json`，main 上的命令树） | 机械：`scripts/dyna-scan.test.mjs` 绿 |
 | 不写外部工具的具体命令和次序 | 照「外部工具命令的归类」 | 搜索，见下面「判法」 |
 
 判法（机械的两条；其余交给 review 的 Standards 轴）：
