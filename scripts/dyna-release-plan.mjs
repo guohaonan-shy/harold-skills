@@ -7,6 +7,8 @@
  * commit itself writes — versions, snapshots, the range, a manifest's `version` — never count, so the release does not
  * feed the next one. Nothing is planned while the last `dyna-v*` tag lacks a public Release with every package: a
  * plugin must not go out needing a dyna that was never published.
+ * A complete tag ahead of version.go is a Release whose commit never reached main (the push after it failed): main is
+ * brought up to that version without releasing it again, and a new dyna change goes out from there.
  * Releases are patch by default; a manual run may ask dyna for minor or major. A plugin still on a prerelease
  * (`0.2.0-beta.N`) goes to `beta.N+1`. When dyna and idea-loop both changed, idea-loop's floor moves to the new dyna.
  */
@@ -87,18 +89,21 @@ export function alignFloor(range, version) {
  * @param {string} input.range            range in idea-loop/dyna-version (comments dropped)
  * @param {Record<string,{version:string,manifests:string[]}>} input.plugins  this repository's plugins
  * @param {'patch'|'minor'|'major'} [input.bump]  for dyna; plugins always take the default step
- * @returns {{dyna: null|{from:string,to:string}, floor: null|{from:string,to:string}, plugins: {plugin:string,from:string,to:string,manifests:string[]}[]}}
+ * `dyna.publish` false: main only catches up to `dyna.to`, already published. `dyna.published`: the published version
+ * main is behind on (null when none), whose snapshot the release commit archives too.
+ * @returns {{dyna: null|{from:string,to:string,publish:boolean,published:string|null}, floor: null|{from:string,to:string}, plugins: {plugin:string,from:string,to:string,manifests:string[]}[]}}
  */
 export function planRelease({ dynaChanges, pluginChanges, dynaVersion, lastDynaTag = null, lastDynaRelease = null, manifests = {}, range, plugins, bump = 'patch' }) {
   if (lastDynaTag) {
     const gaps = releaseGaps(lastDynaTag, lastDynaRelease);
     if (gaps.length) throw new Error(`上次发版 dyna-v${lastDynaTag} 没发完（${gaps.join('；')}）：补完那次 Release 或删掉这个标签后再发`);
   }
+  const behind = lastDynaTag && compareVersions(lastDynaTag, dynaVersion) > 0 ? lastDynaTag : null;
   let dyna = null;
   if (dynaChanges.some((f) => isDynaChange(f) && !isReleaseOwned(f))) {
-    // a tag ahead of version.go (a release whose commit never reached main) must not be released twice
-    const base = lastDynaTag && compareVersions(lastDynaTag, dynaVersion) > 0 ? lastDynaTag : dynaVersion;
-    dyna = { from: dynaVersion, to: nextVersion(base, bump) };
+    dyna = { from: dynaVersion, to: nextVersion(behind ?? dynaVersion, bump), publish: true, published: behind };
+  } else if (behind) {
+    dyna = { from: dynaVersion, to: behind, publish: false, published: behind };
   }
   const counts = (f) => !isReleaseOwned(f) && !(isManifest(f) && manifests[f] && onlyVersionDiffers(manifests[f].before, manifests[f].after));
   const changed = (plugin) => pluginChanges.some((f) => f.startsWith(`${plugin}/`) && counts(f));

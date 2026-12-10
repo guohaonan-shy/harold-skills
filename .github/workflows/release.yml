@@ -3,6 +3,8 @@ name: release
 # 每日发版：每天北京时间 04:00（UTC 20:00）把 main 上 CI 通过的那个提交发出去，上次发版以来没有改动就什么都不做。
 # 要发什么由 scripts/dyna-release-plan.mjs 定（dyna 对比最高的 dyna-v* 标签，插件对比 release 分支）；
 # 最高的 dyna-v* 标签还没有公开、4 个平台包和校验和齐全的 Release（上次发版没发完）就停下告警，什么都不升。
+# 那个标签齐全、却比 main 的 version.go 新（上次 Release 发出去了、推 main 失败），这一次把 main 补到它、归档它的快照，
+# 不重发；这期间 dyna 又有改动就从它往上发新版。
 # 这里只照计划做：dyna 有改动就升版本、归档当前快照、出 4 个平台的包和校验和、打 dyna-v<版本> 标签、发 latest Release；
 # 同一次里 dyna 和 idea-loop 都改了就把 idea-loop/dyna-version 的下限对齐到新版本；有改动的插件升版本；
 # 这些是一个发版提交，一次原子推送到 main 和 release（release 只 fast-forward）。

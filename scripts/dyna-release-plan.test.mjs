@@ -31,14 +31,14 @@ test('only an idea-loop skill changed: idea-loop goes to the next beta in all th
 test('dyna and idea-loop both changed: dyna goes up a patch past the last tag, the floor moves to it, idea-loop goes up', () => {
   const both = ['dyna/internal/issues/cmd.go', 'idea-loop/skills/engineering/issues/SKILL.md'];
   const plan = planRelease({ ...NOW, dynaChanges: both, pluginChanges: both });
-  assert.deepEqual(plan.dyna, { from: '0.0.45', to: '0.0.46' });
+  assert.deepEqual(plan.dyna, { from: '0.0.45', to: '0.0.46', publish: true, published: null });
   assert.deepEqual(plan.floor, { from: '>=0.0.42 <1.0.0', to: '>=0.0.46 <1.0.0' });
   assert.deepEqual(plan.plugins.map((p) => [p.plugin, p.to]), [['idea-loop', '0.2.0-beta.36']]);
 });
 
 test('only dyna changed: dyna is released, the floor stays, no plugin moves', () => {
   const plan = planRelease({ ...NOW, dynaChanges: ['dyna/internal/pr/checks.go'], pluginChanges: ['dyna/internal/pr/checks.go'] });
-  assert.deepEqual(plan.dyna, { from: '0.0.45', to: '0.0.46' });
+  assert.deepEqual(plan.dyna, { from: '0.0.45', to: '0.0.46', publish: true, published: null });
   assert.equal(plan.floor, null);
   assert.deepEqual(plan.plugins, []);
 });
@@ -84,7 +84,7 @@ test('a manifest field other than the version changed: the plugin is released', 
 test('a manual run asking for minor: dyna goes up a minor, plugins still take their default step', () => {
   const both = ['dyna/cmd/dyna/main.go', 'ai-eval/skills/eval-run/SKILL.md'];
   const plan = planRelease({ ...NOW, bump: 'minor', dynaChanges: both, pluginChanges: both });
-  assert.deepEqual(plan.dyna, { from: '0.0.45', to: '0.1.0' });
+  assert.deepEqual(plan.dyna, { from: '0.0.45', to: '0.1.0', publish: true, published: null });
   assert.deepEqual(plan.plugins.map((p) => [p.plugin, p.to]), [['ai-eval', '0.0.5']]);
 });
 
@@ -98,9 +98,29 @@ test('a plugin on a prerelease goes to the next prerelease number, a plain versi
   assert.equal(nextVersion('0.0.3'), '0.0.4');
 });
 
-test('a tag ahead of version.go (an earlier release whose commit never reached main) is not released again', () => {
-  const plan = planRelease({ ...NOW, dynaVersion: '0.0.46', lastDynaTag: '0.0.47', lastDynaRelease: published('0.0.47'), dynaChanges: ['dyna/go.mod'], pluginChanges: [] });
-  assert.deepEqual(plan.dyna, { from: '0.0.46', to: '0.0.48' });
+// The run after one whose Release went out but whose push to main failed: main still says 0.0.46, dyna-v0.0.47 is public.
+const PUSH_FAILED = { ...NOW, dynaVersion: '0.0.46', lastDynaTag: '0.0.47', lastDynaRelease: published('0.0.47'), range: '>=0.0.46 <1.0.0' };
+
+test('rerun after the push failed, idea-loop changed: main catches up to the published dyna without releasing it again, the floor moves to it, idea-loop goes up', () => {
+  const skill = ['idea-loop/skills/engineering/issues/SKILL.md'];
+  const plan = planRelease({ ...PUSH_FAILED, dynaChanges: skill, pluginChanges: skill });
+  assert.deepEqual(plan.dyna, { from: '0.0.46', to: '0.0.47', publish: false, published: '0.0.47' });
+  assert.deepEqual(plan.floor, { from: '>=0.0.46 <1.0.0', to: '>=0.0.47 <1.0.0' });
+  assert.deepEqual(plan.plugins.map((p) => [p.plugin, p.to]), [['idea-loop', '0.2.0-beta.36']]);
+});
+
+test('rerun after the push failed, nothing else changed: main still catches up, nothing is published, the floor stays', () => {
+  const plan = planRelease({ ...PUSH_FAILED, dynaChanges: ['dyna/registry/0.0.47.json', 'dyna/internal/version/version.go'], pluginChanges: [] });
+  assert.deepEqual(plan.dyna, { from: '0.0.46', to: '0.0.47', publish: false, published: '0.0.47' });
+  assert.equal(plan.floor, null);
+  assert.equal(isEmpty(plan), false);
+});
+
+test('rerun after the push failed with a new dyna change too: the next version goes out past the published one, the floor moves to the new one', () => {
+  const both = ['dyna/go.mod', 'idea-loop/README.md'];
+  const plan = planRelease({ ...PUSH_FAILED, dynaChanges: both, pluginChanges: both });
+  assert.deepEqual(plan.dyna, { from: '0.0.46', to: '0.0.48', publish: true, published: '0.0.47' });
+  assert.deepEqual(plan.floor, { from: '>=0.0.46 <1.0.0', to: '>=0.0.48 <1.0.0' });
 });
 
 test('the day after a release whose packages never went up (tag pushed, Release a draft without packages): stops, no plugin moves', () => {
@@ -118,7 +138,7 @@ test('the last tag has no Release at all, or a public one missing a package: sto
 
 test('no dyna tag yet: nothing to check', () => {
   const plan = planRelease({ ...NOW, lastDynaTag: null, lastDynaRelease: null, dynaChanges: ['dyna/go.mod'], pluginChanges: [] });
-  assert.deepEqual(plan.dyna, { from: '0.0.45', to: '0.0.46' });
+  assert.deepEqual(plan.dyna, { from: '0.0.45', to: '0.0.46', publish: true, published: null });
 });
 
 test('a release that would cross the ceiling of the range stops instead of writing a range that excludes itself', () => {

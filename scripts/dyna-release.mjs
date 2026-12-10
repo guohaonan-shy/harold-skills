@@ -5,7 +5,7 @@
  *
  *   node scripts/dyna-release.mjs plan [--bump patch|minor|major] --out <plan.json>
  *       read git, the version files and the last dyna Release (gh), write the plan; prints it, and
- *       `release=true|false`, `dyna=<new version>` to $GITHUB_OUTPUT when set; fails when the last Release is incomplete
+ *       `release=true|false`, `dyna=<version to publish>` to $GITHUB_OUTPUT when set; fails when the last Release is incomplete
  *   node scripts/dyna-release.mjs apply --plan <plan.json>
  *       write the plan into the working tree (version.go, current snapshot and its archive, the floor, the plugin
  *       manifests), check the floor is archived, and make the one release commit; prints its summary
@@ -13,7 +13,8 @@
  *       open (or comment on) the triage issue for a failed step; --dry-run prints what it would post
  *
  * Bases: dyna is compared with the highest `dyna-v*` tag (by version); plugins with `origin/release`, or — before
- * that branch exists — with the same tag; with neither, every file counts as changed.
+ * that branch exists — with the highest tag main contains (a tag whose release commit never reached main delivered no
+ * plugin); with neither, every file counts as changed.
  */
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync, appendFileSync } from 'node:fs';
@@ -31,6 +32,14 @@ const lines = (s) => s.split('\n').filter(Boolean);
 const refExists = (ref) => {
   try {
     git('rev-parse', '--verify', '--quiet', `${ref}^{commit}`);
+    return true;
+  } catch {
+    return false;
+  }
+};
+const onMain = (ref) => {
+  try {
+    git('merge-base', '--is-ancestor', ref, 'HEAD');
     return true;
   } catch {
     return false;
@@ -85,8 +94,9 @@ function manifestTexts(root, base, files) {
 }
 
 function plan(root, opts) {
-  const lastTag = lines(git('tag', '--list', `${TAG}*`, '--sort=-v:refname'))[0] ?? null;
-  const pluginBase = refExists('origin/release') ? 'origin/release' : lastTag;
+  const tags = lines(git('tag', '--list', `${TAG}*`, '--sort=-v:refname'));
+  const lastTag = tags[0] ?? null;
+  const pluginBase = refExists('origin/release') ? 'origin/release' : (tags.find(onMain) ?? null);
   const pluginChanges = changedSince(pluginBase);
   const input = {
     dynaChanges: changedSince(lastTag),
@@ -102,7 +112,7 @@ function plan(root, opts) {
   const result = { head: git('rev-parse', 'HEAD'), bases: { dyna: lastTag ?? '（没有标签：全部算改动）', plugins: pluginBase ?? '（没有 release 也没有标签：全部算改动）' }, bump: input.bump, ...planRelease(input) };
   if (opts.out) writeFileSync(opts.out, JSON.stringify(result, null, 2) + '\n');
   console.log(JSON.stringify(result, null, 2));
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `release=${!isEmpty(result)}\ndyna=${result.dyna?.to ?? ''}\n`);
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `release=${!isEmpty(result)}\ndyna=${result.dyna?.publish ? result.dyna.to : ''}\n`);
 }
 
 function replaceOnce(text, from, to, file) {
@@ -124,6 +134,11 @@ function apply(root, opts) {
     if (existsSync(join(root, archive))) throw new Error(`${archive} 已经存在：这一版归档过了，不覆盖`);
     copyFileSync(join(root, CURRENT_SNAPSHOT), join(root, archive));
     written.push(VERSION_FILE, CURRENT_SNAPSHOT, archive);
+    const behind = p.dyna.published && p.dyna.published !== p.dyna.to ? `dyna/registry/${p.dyna.published}.json` : null;
+    if (behind && !existsSync(join(root, behind))) {
+      writeFileSync(join(root, behind), execFileSync('git', ['show', `${TAG}${p.dyna.published}:${behind}`], { cwd: root }));
+      written.push(behind);
+    }
   }
   if (p.floor) {
     edit(RANGE_FILE, (t) => replaceOnce(t, `\n${p.floor.from}`, `\n${p.floor.to}`, RANGE_FILE));
@@ -137,9 +152,13 @@ function apply(root, opts) {
       written.push(m);
     }
   }
-  const summary = [p.dyna && `dyna ${p.dyna.to}`, ...p.plugins.map((x) => `${x.plugin} ${x.to}`)].filter(Boolean).join('、');
+  const summary = [p.dyna && `dyna ${p.dyna.to}${p.dyna.publish ? '' : '（补到已发布版本）'}`, ...p.plugins.map((x) => `${x.plugin} ${x.to}`)].filter(Boolean).join('、');
   const body = [
-    p.dyna && `dyna ${p.dyna.from} → ${p.dyna.to}（${p.bump}），归档 dyna/registry/${p.dyna.to}.json`,
+    p.dyna &&
+      (p.dyna.publish
+        ? `dyna ${p.dyna.from} → ${p.dyna.to}（${p.bump}），归档 dyna/registry/${p.dyna.to}.json`
+        : `dyna ${p.dyna.from} → ${p.dyna.to}：main 补到已发布的 dyna-v${p.dyna.to}，不重发，归档 dyna/registry/${p.dyna.to}.json`),
+    p.dyna?.publish && p.dyna.published && `补归档已发布的 dyna/registry/${p.dyna.published}.json（取自 dyna-v${p.dyna.published}）`,
     p.floor && `idea-loop/dyna-version ${p.floor.from} → ${p.floor.to}`,
     ...p.plugins.map((x) => `${x.plugin} ${x.from} → ${x.to}`),
     '',
