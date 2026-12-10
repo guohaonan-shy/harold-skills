@@ -278,7 +278,13 @@ func (d Deps) runAblateCore(opts AblateOptions) error {
 			return err
 		}
 		if res.Code == ExitNoResult {
-			r.ConfirmReason = "旧模型跑不起来：" + res.Message
+			spent += res.SpentCost
+			r.Cost = round2(r.Cost + res.SpentCost)
+			if res.Side == "判官" {
+				r.ConfirmReason = "判官没有产出：" + res.Message
+			} else {
+				r.ConfirmReason = "旧模型跑不起来：" + res.Message
+			}
 			continue
 		}
 		spent += res.Trial.Cost

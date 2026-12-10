@@ -13,8 +13,9 @@ import (
 // fakeCoreClaudeScript plays the worker and the Claude judge for `--core` runs. The worker finds its case from
 // "CASE:<name>" in the prompt and its side from the plugin it was given: "with" when every marker in
 // FAKE_CORE_MARKERS is still in the plugin, "without" when none is, "old" when --model is FAKE_OLD_MODEL. It answers
-// from FAKE_CORE_PLAN ({case: {with: [...], without: [...], old: "yes"|"no"|"fail"}}), the n-th call of a side taking
-// the n-th answer (the last one repeats), and logs what it saw to FAKE_LOG.peek.
+// from FAKE_CORE_PLAN ({case: {with: [...], without: [...], old: "yes"|"no"|"fail"|"judgefail"}}), the n-th call of
+// a side taking the n-th answer (the last one repeats); "judgefail" makes the judge of that product exit with no
+// result. It logs what it saw to FAKE_LOG.peek.
 const fakeCoreClaudeScript = `#!/usr/bin/env node
 const fs = require('node:fs');
 const path = require('node:path');
@@ -42,8 +43,9 @@ if (pd) {
   let answer = plan[side] ?? 'yes';
   if (Array.isArray(answer)) answer = answer[Math.min(prior, answer.length - 1)];
   if (answer === 'fail') process.exit(1);
-  done(answer === 'no' ? 'LOW_QUALITY' : 'HIGH_QUALITY');
+  done(answer === 'no' ? 'LOW_QUALITY' : answer === 'judgefail' ? 'HIGH_QUALITY JUDGE_FAIL' : 'HIGH_QUALITY');
 } else {
+  if (prompt.includes('JUDGE_FAIL')) process.exit(1);
   const a = /产物 A[\s\S]*?(?=产物 B)/.exec(prompt)?.[0] ?? '';
   const b = /产物 B[\s\S]*/.exec(prompt)?.[0] ?? '';
   const answer = (s) => (s.includes('LOW_QUALITY') ? '否' : '是');
@@ -61,7 +63,6 @@ type coreE2eEnv struct {
 	home string
 }
 
-// setupCoreE2e is the ablation fixture plus core cases (each prompt carries CASE:<name>) and a fake HOME.
 func setupCoreE2e(t *testing.T, cases map[string][]any) coreE2eEnv {
 	t.Helper()
 	env := setupAblationE2e(t, "small")
@@ -493,6 +494,35 @@ func TestCoreE2E(t *testing.T) {
 					t.Fatalf("regression table missing:\n%s", r.stdout)
 				}
 			})
+		}
+	})
+
+	t.Run("a confirm rerun with no judge result still costs its session; past the cap the next is not rerun", func(t *testing.T) {
+		env := setupCoreE2e(t, map[string][]any{"alpha": bothGuards(), "beta": bothGuards()})
+		if err := AppendEvolveRun(env.runsFile(), EvolveRun{Date: "2026-06-01", Model: "old-m", PluginVersion: "0.1.0"}); err != nil {
+			t.Fatal(err)
+		}
+		r := env.run(t, []string{"--core", "--model", "new-m", "--runs", "3", "--budget", "1.85"}, map[string]string{
+			"FAKE_OLD_MODEL":  "old-m",
+			"RETRO_CODEX_BIN": "",
+			"FAKE_CORE_PLAN":  `{"alpha":{"with":["yes","no","yes"],"old":"judgefail"},"beta":{"with":["yes","no","yes"],"old":"yes"}}`,
+		})
+		if r.code != 0 {
+			t.Fatalf("code=%d\nstdout:\n%s\nstderr:\n%s", r.code, r.stdout, r.stderr)
+		}
+		res := readCoreResult(t, r.stdout)
+		if len(res.Cases) != 2 {
+			t.Fatalf("cases: %+v", res.Cases)
+		}
+		alpha, beta := res.Cases[0], res.Cases[1]
+		if alpha.Confirm != ConfirmUnconfirmed || !strings.Contains(alpha.ConfirmReason, "判官") || alpha.Cost != 1.0 {
+			t.Fatalf("alpha: %+v", alpha)
+		}
+		if beta.Confirm != ConfirmUnconfirmed || !strings.Contains(beta.ConfirmReason, "整轮上限") || beta.Cost != 0.9 {
+			t.Fatalf("beta: %+v", beta)
+		}
+		if res.Cost != 1.9 {
+			t.Fatalf("run cost=%v want 1.9", res.Cost)
 		}
 	})
 }

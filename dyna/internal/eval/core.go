@@ -12,7 +12,6 @@ import (
 )
 
 const (
-	// DefaultCoreBudget is the default spend cap in USD for one `--core` run.
 	DefaultCoreBudget = 150.0
 	// CoreSideCostMedian and CoreSideCostP90 are what one side of one run cost on this machine (80 single-side
 	// replays): the median and the 90th percentile, used for the estimate printed before a `--core` run.
@@ -20,20 +19,17 @@ const (
 	CoreSideCostP90    = 1.98
 )
 
-// EstimateCoreCostUsd is the estimate for nCases cases, each run `runs` times on both sides (judge not counted).
 func EstimateCoreCostUsd(nCases, runs int) CostRange {
 	sessions := float64(nCases * 2 * runs)
 	return CostRange{Low: round2(sessions * CoreSideCostMedian), High: round2(sessions * CoreSideCostP90)}
 }
 
-// RemovedRule is one guard taken out of the plugin for the "without" side, with the start of its text.
 type RemovedRule struct {
 	Path    string `json:"path"`
 	Section string `json:"section,omitempty"`
 	Excerpt string `json:"excerpt"`
 }
 
-// Label is how a removed rule reads in a table: the path, with the section after a §.
 func (r RemovedRule) Label() string {
 	if r.Section != "" {
 		return r.Path + " § " + r.Section
@@ -43,7 +39,6 @@ func (r RemovedRule) Label() string {
 
 var spaceRunRe = regexp.MustCompile(`\s+`)
 
-// ruleExcerpt is the first 60 characters of a rule's text, its heading line dropped and whitespace collapsed.
 func ruleExcerpt(text string) string {
 	lines := strings.Split(text, "\n")
 	if len(lines) > 0 && atxHeadingRe.MatchString(lines[0]) {
@@ -56,8 +51,6 @@ func ruleExcerpt(text string) string {
 	return flat
 }
 
-// GuardProblems lists what is wrong with a core case's guards against the plugin at pluginDir: no guards at all, a
-// path that is not in the plugin, or a section the file does not have. Empty means every guard can be taken out.
 func GuardProblems(pluginDir string, c Case) []string {
 	if len(c.Guards) == 0 {
 		return []string{"core: true 的用例要写 guards（这个用例守的规则：插件内文件路径，可带小节标题），换代对照要靠它知道「不带」那边去掉什么"}
@@ -95,7 +88,6 @@ func GuardProblems(pluginDir string, c Case) []string {
 	return out
 }
 
-// GuardsRemovedPlugin is a copy of the plugin with every guard of one case taken out.
 type GuardsRemovedPlugin struct {
 	Dir          string
 	TargetFiles  []string
@@ -103,8 +95,7 @@ type GuardsRemovedPlugin struct {
 	RemovedBytes int64
 }
 
-// PrepareGuardsRemovedPlugin copies baseline to dest and takes out every guard (a file, a directory, or one Markdown
-// section of a file). Never touches baseline. Run GuardProblems first: a guard that cannot be taken out is an error.
+// Run GuardProblems first: a guard that cannot be taken out is an error here.
 func PrepareGuardsRemovedPlugin(baseline string, guards []Guard, dest string) (GuardsRemovedPlugin, error) {
 	if len(guards) == 0 {
 		return GuardsRemovedPlugin{}, fmt.Errorf("没有要去掉的规则（guards 为空）")
@@ -178,7 +169,6 @@ func PrepareGuardsRemovedPlugin(baseline string, guards []Guard, dest string) (G
 	return out, nil
 }
 
-// EvolveRunCase is one case of a recorded model-upgrade run: yes counts on both sides and its kind.
 type EvolveRunCase struct {
 	Case    string            `json:"case"`
 	With    AblationSideCount `json:"with,omitzero"`
@@ -187,7 +177,7 @@ type EvolveRunCase struct {
 	Confirm string            `json:"confirm,omitempty"`
 }
 
-// EvolveRun is one line of ~/.idea-loop/evolve/runs.jsonl: aggregate counts only, never conversation content.
+// EvolveRun holds aggregate counts only, never conversation content: runs.jsonl outlives the run and other tools read it.
 type EvolveRun struct {
 	Date          string          `json:"date"`
 	Model         string          `json:"model"`
@@ -195,12 +185,10 @@ type EvolveRun struct {
 	Cases         []EvolveRunCase `json:"cases"`
 }
 
-// EvolveRunsPath is where model-upgrade runs are recorded, under the user's home.
 func EvolveRunsPath(userHome string) string {
 	return filepath.Join(userHome, ".idea-loop", "evolve", "runs.jsonl")
 }
 
-// ReadLastEvolveRun returns the last recorded run, or nil when nothing has been recorded.
 func ReadLastEvolveRun(path string) (*EvolveRun, error) {
 	f, err := os.Open(path)
 	if os.IsNotExist(err) {
@@ -232,7 +220,6 @@ func ReadLastEvolveRun(path string) (*EvolveRun, error) {
 	return last, nil
 }
 
-// AppendEvolveRun appends one run as a line of path, creating its directory.
 func AppendEvolveRun(path string, r EvolveRun) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
@@ -252,7 +239,6 @@ func AppendEvolveRun(path string, r EvolveRun) error {
 	return f.Close()
 }
 
-// FormatLastEvolveRun is what `--last-run` prints.
 func FormatLastEvolveRun(r *EvolveRun) string {
 	if r == nil {
 		return "还没跑过换代对照（~/.idea-loop/evolve/runs.jsonl 没有记录）"
@@ -260,7 +246,6 @@ func FormatLastEvolveRun(r *EvolveRun) string {
 	return fmt.Sprintf("上次换代对照：%s，模型 %s，插件 %s，%d 个用例", r.Date, r.Model, r.PluginVersion, len(r.Cases))
 }
 
-// PluginVersionOf reads the version from the plugin's .claude-plugin/plugin.json, or "" when it cannot.
 func PluginVersionOf(pluginDir string) string {
 	b, err := os.ReadFile(filepath.Join(pluginDir, ".claude-plugin", "plugin.json"))
 	if err != nil {
@@ -275,17 +260,14 @@ func PluginVersionOf(pluginDir string) string {
 	return m.Version
 }
 
-// Regression confirmation outcomes, after rerunning "with" once on the model of the previous run.
 const (
 	ConfirmConfirmed   = "退化，已确认"
 	ConfirmOldModelNo  = "旧模型也做不到"
 	ConfirmUnconfirmed = "未确认"
 )
 
-// KindNoResult is the kind recorded for a core case that a session with no result cut short.
 const KindNoResult = "no-result"
 
-// CoreNoResultCase is a core case skipped because one session of it had no result: which run, which side.
 type CoreNoResultCase struct {
 	Case    string `json:"case"`
 	Run     int    `json:"run"`
@@ -293,7 +275,6 @@ type CoreNoResultCase struct {
 	Message string `json:"message"`
 }
 
-// CoreCaseResult is one case of a `--core` run.
 type CoreCaseResult struct {
 	AblationCaseVerdict
 	Guards        []RemovedRule       `json:"guards"`
@@ -324,8 +305,6 @@ func cell(s string) string {
 	return strings.ReplaceAll(s, "|", "\\|")
 }
 
-// FormatCoreReport renders the two tables a model-upgrade run hands back (internalized and regressions), then the
-// rest, then the cases the budget cut off.
 func FormatCoreReport(res CoreResult) string {
 	var internalized, regressions, rest []CoreCaseResult
 	for _, c := range res.Cases {
