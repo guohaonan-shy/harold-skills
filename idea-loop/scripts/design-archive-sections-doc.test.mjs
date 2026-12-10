@@ -15,7 +15,6 @@ import { fileURLToPath } from 'node:url';
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SCANNED = ['skills', 'agents'];
 
-// The subcommands of `design archive sections` and their options, from the current command snapshot.
 const registry = JSON.parse(readFileSync(join(pluginRoot, '..', 'dyna', 'registry', 'current.json'), 'utf8'));
 const PREFIX = 'design archive sections ';
 const COMMAND_FLAGS = Object.fromEntries(
