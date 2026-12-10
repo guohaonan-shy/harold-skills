@@ -10,18 +10,41 @@ import { fileURLToPath } from 'node:url';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-/** Sentences of one line that name a skill after 按/照 and then say 执行. */
-function hits(line) {
-  // Asides go first: they carry their own 「；」 and would cut the sentence before its 执行.
-  let text = line;
-  for (let prev; prev !== text; ) {
-    prev = text;
-    text = text.replace(/（[^（）]*）/g, '');
-  }
-  return text
-    .split(/[。；！？]/)
-    // 执行方 / 执行段 / 执行者 are nouns, not the instruction.
-    .filter((s) => /[按照]\s*`idea-loop:[^`]+`.*执行(?![方段者])/.test(s));
+const oneLineBlock = /^\s*(?:#{1,6}\s|\||```|---)/;
+const blockStart = /^\s*(?:$|[-*+]\s|\d+[.)]\s)/;
+
+function blocks(markdown) {
+  const out = [];
+  let prev = '';
+  markdown.split('\n').forEach((raw, i) => {
+    const line = raw.replace(/^\s*>[\s>]*/, '');
+    if (i === 0 || oneLineBlock.test(prev) || oneLineBlock.test(line) || blockStart.test(line)) out.push({ line: i + 1, text: line });
+    else out.at(-1).text += `\n${line}`;
+    prev = line;
+  });
+  return out;
+}
+
+function hits(markdown) {
+  return blocks(markdown).flatMap((block) => {
+    // Asides go first: they carry their own 「；」 and would cut the sentence before its 执行.
+    // Blanked, not cut, so that offsets still point into block.text.
+    let bare = block.text;
+    for (let prev; prev !== bare; ) {
+      prev = bare;
+      bare = bare.replace(/（[^（）]*）/g, (aside) => ' '.repeat(aside.length));
+    }
+    return [...bare.matchAll(/[^。；！？]+/g)]
+      // 执行方 / 执行段 / 执行者 are nouns, not the instruction.
+      .filter(([s]) => /[按照]\s*`idea-loop:[^`]+`.*执\s*行(?!\s*[方段者])/s.test(s))
+      .map(({ 0: s, index }) => {
+        const start = index + s.length - s.trimStart().length;
+        return {
+          line: block.line + block.text.slice(0, start).split('\n').length - 1,
+          text: block.text.slice(start, index + s.length).replace(/\s*\n\s*/g, ' '),
+        };
+      });
+  });
 }
 
 test('no skill or agent definition says 「按 `idea-loop:<name>` … 执行」 instead of 「调」', () => {
@@ -31,9 +54,8 @@ test('no skill or agent definition says 「按 `idea-loop:<name>` … 执行」 
     for (const name of readdirSync(join(pluginRoot, dir), { recursive: true })) {
       if (!name.endsWith('.md')) continue;
       scanned += 1;
-      readFileSync(join(pluginRoot, dir, name), 'utf8').split('\n').forEach((line, i) => {
-        for (const s of hits(line)) found.push(`${join(dir, name)}:${i + 1}  ${s.trim()}`);
-      });
+      const markdown = readFileSync(join(pluginRoot, dir, name), 'utf8');
+      for (const { line, text } of hits(markdown)) found.push(`${join(dir, name)}:${line}  ${text}`);
     }
   }
   assert.ok(scanned > 0, 'nothing scanned');
@@ -58,4 +80,26 @@ test('nouns, pointers at one section, and the agreed wording are not reported', 
     '按建议处置执行，改动照 `idea-loop:wiki-conventions` 的「知识库落地」提交。',
     '先调 `idea-loop:wiki-conventions`，再执行第一步。',
   ]) assert.deepEqual(hits(line), [], line);
+});
+
+test('a sentence wrapped inside a paragraph is reported at the line it starts on', () => {
+  for (const [text, line] of [
+    ['先按 `idea-loop:a` 和\n`idea-loop:b` 执行。', 1],
+    ['# 标题\n\n前一句。\n这步按\n`idea-loop:a` 执行。', 4],
+    ['前一句；按 `idea-loop:a`（目录；\n术语表）执\n行。', 1],
+    ['- 一项\n- 按 `idea-loop:a`\n  执行。', 2],
+    ['> 前一句。\n> 按 `idea-loop:a`\n> 执行。', 2],
+  ]) assert.deepEqual(hits(text).map((h) => h.line), [line], text);
+});
+
+test('separate paragraphs, list items, headings and table rows are not one sentence', () => {
+  for (const text of [
+    '照 `idea-loop:a` 的「某节」\n\n执行下一步。',
+    '> 照 `idea-loop:a` 的「某节」\n>\n> 执行下一步。',
+    '- 照 `idea-loop:a` 的「某节」\n- 执行下一步',
+    '1. 照 `idea-loop:a` 的「某节」\n2. 执行下一步',
+    '## 照 `idea-loop:a` 的「某节」\n执行下一步。',
+    '| 照 `idea-loop:a` 的「某节」 |\n| 执行下一步 |',
+    '按 `idea-loop:dreaming` 的执\n行段交出去。',
+  ]) assert.deepEqual(hits(text), [], text);
 });
