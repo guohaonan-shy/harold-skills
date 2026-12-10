@@ -95,7 +95,7 @@ test('issue-dispatch: how many to open is min(per round, the state\'s cap − op
 test('issue-dispatch: candidates of all projects are one table in the current order; a project that cannot run is skipped and named in the report', () => {
   const step = dispatch.split('\n').find((l) => /^4\.\s+\*\*按整台设备交出\*\*/.test(l));
   assert.match(step, /所有项目的候选合成一张表/);
-  assert.match(step, /指派给本人的在前，P0 → P1 → P2 → 没有优先级/);
+  assert.match(step, /指派给本人的在前，P0 → P1 → P2 → P3 → 没有优先级/);
   assert.match(step, /在这一状态停留久的在前/);
   const skip = dispatch.split('\n').find((l) => /\*\*跑不了的跳过\*\*/.test(l));
   assert.ok(skip, 'a step 「跑不了的跳过」');

@@ -201,7 +201,7 @@ test('issue-triage：三种调用、同时最多 5 个 issue-triager、15 个一
   assert.match(md, /同时最多 5 个/);
   assert.match(md, /『推送』/);
   assert.match(md, /<docs>\/records\/out-of-scope\/<slug>\.md/);
-  for (const k of ['todo + P1 或 P2', 'triage + P1 或 P2', 'canceled', '留在 backlog']) assert.ok(md.includes(k), `缺去向 ${k}`);
+  for (const k of ['todo + P1 / P2 / P3', 'triage + P1 / P2 / P3', 'canceled', '留在 backlog']) assert.ok(md.includes(k), `缺去向 ${k}`);
   assert.match(md, /跳过 triage/);
 });
 

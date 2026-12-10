@@ -34,7 +34,7 @@ test('issue-triage says how each of the five routes is carried out', () => {
   assert.match(triage, /建议去向有五种/);
   assert.match(triage, /issues set <docs> todo <号>/);
   assert.match(triage, /issues set <docs> triage <号>/);
-  assert.match(triage, /issues priority <docs> <P1 或 P2> <号>/);
+  assert.match(triage, /issues priority <docs> <P1 \/ P2 \/ P3> <号>/);
   assert.match(triage, /issues set <docs> done <号> --comment=<理由>/);
   assert.match(triage, /issues set <docs> canceled <号> --comment=<理由>/);
   assert.match(triage, /留在 backlog[^\n]*什么都不做/);
