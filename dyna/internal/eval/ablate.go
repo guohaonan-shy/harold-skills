@@ -514,6 +514,17 @@ type AblationTrialCosts struct {
 	Judge    *float64 `json:"judge,omitempty"`
 }
 
+// sessionsSum is what the "with" and "without" sessions that finished cost, the judge not counted.
+func (c AblationTrialCosts) sessionsSum() float64 {
+	sum := 0.0
+	for _, v := range []*float64{c.Baseline, c.Ablated} {
+		if v != nil {
+			sum += *v
+		}
+	}
+	return sum
+}
+
 // AblationTrial is one paired baseline-vs-ablated trial written to `trial-result.json` and embedded in `ablation-result.json`.
 type AblationTrial struct {
 	Case          string                `json:"case"`

@@ -181,9 +181,9 @@ func PrepareGuardsRemovedPlugin(baseline string, guards []Guard, dest string) (G
 // EvolveRunCase is one case of a recorded model-upgrade run: yes counts on both sides and its kind.
 type EvolveRunCase struct {
 	Case    string            `json:"case"`
-	With    AblationSideCount `json:"with"`
-	Without AblationSideCount `json:"without"`
-	Kind    string            `json:"kind"`
+	With    AblationSideCount `json:"with,omitzero"`
+	Without AblationSideCount `json:"without,omitzero"`
+	Kind    string            `json:"kind"` // an AblationKind, or KindNoResult with no counts
 	Confirm string            `json:"confirm,omitempty"`
 }
 
@@ -282,6 +282,17 @@ const (
 	ConfirmUnconfirmed = "未确认"
 )
 
+// KindNoResult is the kind recorded for a core case that a session with no result cut short.
+const KindNoResult = "no-result"
+
+// CoreNoResultCase is a core case skipped because one session of it had no result: which run, which side.
+type CoreNoResultCase struct {
+	Case    string `json:"case"`
+	Run     int    `json:"run"`
+	Side    string `json:"side"` // 带 | 不带 | 判官
+	Message string `json:"message"`
+}
+
 // CoreCaseResult is one case of a `--core` run.
 type CoreCaseResult struct {
 	AblationCaseVerdict
@@ -295,17 +306,18 @@ type CoreCaseResult struct {
 
 // CoreResult is the JSON contract written to `<runDir>/core-result.json`.
 type CoreResult struct {
-	Mode          string           `json:"mode"`
-	RunID         string           `json:"runId"`
-	RunDir        string           `json:"runDir"`
-	Model         string           `json:"model"`
-	PluginVersion string           `json:"pluginVersion"`
-	PreviousModel string           `json:"previousModel,omitempty"`
-	RunsPerCase   int              `json:"runsPerCase"`
-	Budget        float64          `json:"budget"`
-	Cases         []CoreCaseResult `json:"cases"`
-	NotRun        []string         `json:"notRun"`
-	Cost          float64          `json:"cost"`
+	Mode          string             `json:"mode"`
+	RunID         string             `json:"runId"`
+	RunDir        string             `json:"runDir"`
+	Model         string             `json:"model"`
+	PluginVersion string             `json:"pluginVersion"`
+	PreviousModel string             `json:"previousModel,omitempty"`
+	RunsPerCase   int                `json:"runsPerCase"`
+	Budget        float64            `json:"budget"`
+	Cases         []CoreCaseResult   `json:"cases"`
+	NotRun        []string           `json:"notRun"`
+	NoResult      []CoreNoResultCase `json:"noResult,omitempty"`
+	Cost          float64            `json:"cost"`
 }
 
 func cell(s string) string {
@@ -382,6 +394,13 @@ func FormatCoreReport(res CoreResult) string {
 	}
 	if len(res.NotRun) > 0 {
 		lines = append(lines, "", fmt.Sprintf("没跑（超预算，上限 %s）：%s", formatUSDVal(res.Budget), strings.Join(res.NotRun, "、")))
+	}
+	if len(res.NoResult) > 0 {
+		var items []string
+		for _, n := range res.NoResult {
+			items = append(items, fmt.Sprintf("%s（第 %d 次「%s」：%s）", n.Case, n.Run, n.Side, n.Message))
+		}
+		lines = append(lines, "", "没跑成（会话无产出）："+strings.Join(items, "；"))
 	}
 	lines = append(lines, "", fmt.Sprintf("- **总花费**：%s（上限 %s）", formatUSDVal(res.Cost), formatUSDVal(res.Budget)))
 	if res.RunDir != "" {

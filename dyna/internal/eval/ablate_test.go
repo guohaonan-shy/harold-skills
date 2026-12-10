@@ -635,6 +635,8 @@ if (pd) {
     } else {
       done('LOW_QUALITY: missing ref');
     }
+  } else if (mode === 'fail') {
+    process.exit(1);
   } else if (mode === 'zero-read-tie') {
     done('SAME_QUALITY');
   } else if (mode === 'section-check') {
@@ -866,6 +868,25 @@ func readAblationResult(t *testing.T, stdout string) AblationResult {
 }
 
 func TestRetroAblationE2E(t *testing.T) {
+	t.Run("single-target ablation still exits 5 on a session with no result, writing no result file", func(t *testing.T) {
+		env := setupAblationE2e(t, "small")
+		targetRel := "skills/design/uiux-design/references/design/motion.md"
+		r := runAblationCli(t, env, "ablate", []string{targetRel, "--case", "demo-case", "--runs", "1"}, map[string]string{
+			"FAKE_BEHAVIOR":   "fail",
+			"FAKE_TARGET_REL": targetRel,
+		})
+		if r.code != ExitNoResult || !strings.Contains(r.stderr, "没有产出 result") {
+			t.Fatalf("code=%d\nstdout:\n%s\nstderr:\n%s", r.code, r.stdout, r.stderr)
+		}
+		m := regexp.MustCompile(`run dir: (.+)`).FindStringSubmatch(r.stdout)
+		if m == nil {
+			t.Fatalf("missing run dir in stdout:\n%s", r.stdout)
+		}
+		if fileExists(filepath.Join(strings.TrimSpace(m[1]), "ablation-result.json")) {
+			t.Fatal("single-target ablation should not write a result after a session with no result")
+		}
+	})
+
 	t.Run("e2e ablation: file ablation runs 3 independent copies by default, counts baseline reads, recommends keep, and never mutates the repo", func(t *testing.T) {
 		env := setupAblationE2e(t, "small")
 		targetRel := "skills/design/uiux-design/references/design/motion.md"

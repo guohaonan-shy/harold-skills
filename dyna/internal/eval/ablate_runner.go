@@ -59,9 +59,9 @@ func ablateCommand(d Deps) *cobra.Command {
 
 用例可写 guards（这个用例守的规则：插件内文件路径，或 {"path","section"}，数组）和 core（true 表示进换代代表集）；形状不对算格式错。
 
-换代对照（--core --model <新模型>，不给插件内路径、--case、--cases）：跑全部 core: true 的用例，「不带」那边去掉这个用例 guards 的每一条。core 用例没写 guards，或 guards 指的文件、小节在插件里不存在，退出 2 并点名。开跑前打印用例数、次数、预计花费（单边按本机回放花费的 p50 $0.85 到 p90 $1.98 算）和整轮上限（--budget，默认 150 美元）；累计花费到了上限就不再开新用例，没跑的列出来。退化候选用 ~/.idea-loop/evolve/runs.jsonl 里上一次记录的模型补跑「带」一次：旧模型答是 → 退化，已确认；也答否 → 旧模型也做不到；没有上次记录、上次就是这个模型、旧模型跑不起来或超预算 → 未确认，补跑花费计入上限。交回「已内化、可删」「退化」两张表和其余一张简表，写 core-result.json 与 core-report.md，再往 runs.jsonl 追加一行（日期、模型、插件版本、每例两边「是」的次数与归类，不含对话内容）。--last-run 只读，打印上一次的模型与日期，没有记录时说还没跑过。
+换代对照（--core --model <新模型>，不给插件内路径、--case、--cases）：跑全部 core: true 的用例，「不带」那边去掉这个用例 guards 的每一条。core 用例没写 guards，或 guards 指的文件、小节在插件里不存在，退出 2 并点名。开跑前打印用例数、次数、预计花费（单边按本机回放花费的 p50 $0.85 到 p90 $1.98 算）和整轮上限（--budget，默认 150 美元）；累计花费到了上限就不再开新用例，没跑的列出来。某个用例有一次会话（带、不带或判官）没有产出，这一例归「没跑成（会话无产出）」，写明第几次、哪一边，接着跑下一个用例，花掉的钱照样计入上限。退化候选用 ~/.idea-loop/evolve/runs.jsonl 里上一次记录的模型补跑「带」一次：旧模型答是 → 退化，已确认；也答否 → 旧模型也做不到；没有上次记录、上次就是这个模型、旧模型跑不起来或超预算 → 未确认，补跑花费计入上限。交回「已内化、可删」「退化」两张表和其余一张简表，写 core-result.json 与 core-report.md，再往 runs.jsonl 追加一行（日期、模型、插件版本、每例两边「是」的次数与归类，没跑成的记成 no-result、不记次数，不含对话内容）。--last-run 只读，打印上一次的模型与日期，没有记录时说还没跑过。
 
-退出码：0 完成 · 2 参数、目标或用例格式错 · 4 有用例两边都没有有效次数（无结论） · 5 会话无产出`,
+退出码：0 完成 · 2 参数、目标或用例格式错 · 4 有用例两边都没有有效次数（无结论） · 5 会话无产出（--core 下其余用例的结果和记录已写出，只是不完整）`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			core, _ := cmd.Flags().GetBool("core")
 			lastRun, _ := cmd.Flags().GetBool("last-run")
@@ -221,6 +221,18 @@ type ablationTrialOutcome struct {
 	Trial    *AblationTrial
 	Message  string
 	TrialDir string
+	// Side is whose session had no result when Code is ExitNoResult: 带, 不带 or 判官.
+	Side string
+	// SpentCost is what the sessions that did finish cost when Code is ExitNoResult.
+	SpentCost float64
+}
+
+// sideLabel is how a session side reads to the person: 带 for the full plugin, 不带 for the ablated copy.
+func sideLabel(side string) string {
+	if side == "baseline" {
+		return "带"
+	}
+	return "不带"
 }
 
 func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case, p ablationTrialParams) (ablationTrialOutcome, error) {
@@ -344,6 +356,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 					Code:     ExitNoResult,
 					Message:  fmt.Sprintf("第 %d 次 %s 没有产出 result（%v），现场在 %s", p.TrialIndex, s.side, err, dir),
 					TrialDir: p.TrialDir,
+					Side:     sideLabel(s.side),
 				}, nil
 			}
 
@@ -385,6 +398,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 					Code:     ExitNoResult,
 					Message:  fmt.Sprintf("第 %d 次 %s 没有产出 result（%s），现场在 %s", p.TrialIndex, s.side, why, dir),
 					TrialDir: p.TrialDir,
+					Side:     sideLabel(s.side),
 				}, nil
 			}
 
@@ -431,6 +445,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 					Code:     ExitNoResult,
 					Message:  fmt.Sprintf("第 %d 次 %s 的体检（dyna trace read）读不了：%v；现场在 %s", p.TrialIndex, s.side, err, dir),
 					TrialDir: p.TrialDir,
+					Side:     sideLabel(s.side),
 				}, nil
 			}
 			session, err := trace.ReadSessionWith(streamPath, trace.Deps{GitTop: gitTopBase}, scope)
@@ -440,6 +455,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 					Code:     ExitNoResult,
 					Message:  fmt.Sprintf("第 %d 次 %s 的体检（dyna trace read）读不了：%v；现场在 %s", p.TrialIndex, s.side, err, dir),
 					TrialDir: p.TrialDir,
+					Side:     sideLabel(s.side),
 				}, nil
 			}
 			if s.side == "baseline" {
@@ -458,6 +474,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 			return ablationTrialOutcome{}, runErr
 		}
 		if resOutcome != nil {
+			resOutcome.SpentCost = costs.sessionsSum()
 			return *resOutcome, nil
 		}
 	}
@@ -530,9 +547,11 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 			}
 			fmt.Fprintf(out, " 没有产出 result（%s），见 %s\n", codeStr, judgeDir)
 			return ablationTrialOutcome{
-				Code:     ExitNoResult,
-				Message:  fmt.Sprintf("第 %d 次判定会话没有产出 result（%s），现场在 %s", p.TrialIndex, codeStr, judgeDir),
-				TrialDir: p.TrialDir,
+				Code:      ExitNoResult,
+				Message:   fmt.Sprintf("第 %d 次判定会话没有产出 result（%s），现场在 %s", p.TrialIndex, codeStr, judgeDir),
+				TrialDir:  p.TrialDir,
+				Side:      "判官",
+				SpentCost: costs.sessionsSum(),
 			}, nil
 		}
 		costs.Judge = j.Digest.Result.Cost

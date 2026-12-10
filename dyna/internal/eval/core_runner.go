@@ -177,6 +177,9 @@ func (d Deps) runAblateCore(opts AblateOptions) error {
 	var results []CoreCaseResult
 	var runs []coreCaseRun
 	var notRun []string
+	var noResult []CoreNoResultCase
+	// recorded keeps every case that ran or had no result, in run order, for runs.jsonl.
+	var recorded []string
 	anyInconclusive := false
 	for _, c := range core {
 		if spent >= opts.Budget {
@@ -202,6 +205,7 @@ func (d Deps) runAblateCore(opts AblateOptions) error {
 		var audits []ReadAudit
 		caseCost := 0.0
 		lastWith := ""
+		var failed *CoreNoResultCase
 		for k := 1; k <= runsPerCase; k++ {
 			trialDir := filepath.Join(runDir, "trials", c.Name, fmt.Sprintf("run-%d", k))
 			res, err := d.executeAblationTrial(opts, targetCtx, c, trialParams(c, ablated, diff, trialDir, k))
@@ -210,8 +214,9 @@ func (d Deps) runAblateCore(opts AblateOptions) error {
 				return err
 			}
 			if res.Code == ExitNoResult {
-				RemoveWorkDir(workDir)
-				return &nexterr.Exit{Code: ExitNoResult, Msg: res.Message}
+				caseCost += res.SpentCost
+				failed = &CoreNoResultCase{Case: c.Name, Run: k, Side: res.Side, Message: res.Message}
+				break
 			}
 			trials = append(trials, *res.Trial)
 			caseCost += res.Trial.Cost
@@ -224,6 +229,12 @@ func (d Deps) runAblateCore(opts AblateOptions) error {
 		}
 		RemoveWorkDir(workDir)
 		spent += caseCost
+		recorded = append(recorded, c.Name)
+		if failed != nil {
+			fmt.Fprintf(out, "用例 %s 没跑成（第 %d 次「%s」没有产出），接着跑下一个\n", c.Name, failed.Run, failed.Side)
+			noResult = append(noResult, *failed)
+			continue
+		}
 		v := TallyAblationCase(c.Name, runsPerCase, trials)
 		if v.Kind == "inconclusive" {
 			anyInconclusive = true
@@ -292,6 +303,7 @@ func (d Deps) runAblateCore(opts AblateOptions) error {
 		Budget:        opts.Budget,
 		Cases:         results,
 		NotRun:        append([]string{}, notRun...),
+		NoResult:      noResult,
 		Cost:          round2(spent),
 	}
 	if prev != nil {
@@ -310,15 +322,29 @@ func (d Deps) runAblateCore(opts AblateOptions) error {
 		Date:          d.now().Format("2006-01-02"),
 		Model:         opts.Model,
 		PluginVersion: pluginVersion,
-		Cases:         make([]EvolveRunCase, 0, len(results)),
+		Cases:         make([]EvolveRunCase, 0, len(recorded)),
 	}
+	byName := map[string]EvolveRunCase{}
 	for _, r := range results {
-		record.Cases = append(record.Cases, EvolveRunCase{Case: r.Case, With: r.Baseline, Without: r.Ablated, Kind: r.Kind, Confirm: r.Confirm})
+		byName[r.Case] = EvolveRunCase{Case: r.Case, With: r.Baseline, Without: r.Ablated, Kind: r.Kind, Confirm: r.Confirm}
+	}
+	for _, n := range noResult {
+		byName[n.Case] = EvolveRunCase{Case: n.Case, Kind: KindNoResult}
+	}
+	for _, name := range recorded {
+		record.Cases = append(record.Cases, byName[name])
 	}
 	if err := AppendEvolveRun(runsPath, record); err != nil {
 		return err
 	}
 	fmt.Fprintf(out, "已记进 %s\n", runsPath)
+	if len(noResult) > 0 {
+		names := make([]string, len(noResult))
+		for i, n := range noResult {
+			names[i] = n.Case
+		}
+		return &nexterr.Exit{Code: ExitNoResult, Msg: fmt.Sprintf("%d 个用例有会话没有产出、没跑成（%s），结果不完整；其余已写出", len(noResult), strings.Join(names, "、"))}
+	}
 	if anyInconclusive {
 		return &nexterr.Exit{Code: ExitInconclusive}
 	}

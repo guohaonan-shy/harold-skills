@@ -405,6 +405,49 @@ func TestCoreE2E(t *testing.T) {
 		}
 	})
 
+	t.Run("a session with no result skips that case: the others are classified, the run still writes its result and record, and exits 5", func(t *testing.T) {
+		env := setupCoreE2e(t, map[string][]any{"alpha": bothGuards(), "beta": bothGuards(), "gamma": bothGuards()})
+		r := env.run(t, []string{"--core", "--model", "new-m", "--runs", "3"}, map[string]string{
+			"FAKE_CORE_PLAN": `{"beta":{"without":["yes","fail","yes"]},"gamma":{"without":"no"}}`,
+		})
+		if r.code != ExitNoResult {
+			t.Fatalf("code=%d\nstdout:\n%s\nstderr:\n%s", r.code, r.stdout, r.stderr)
+		}
+		res := readCoreResult(t, r.stdout)
+		if len(res.Cases) != 2 || res.Cases[0].Case != "alpha" || res.Cases[0].Kind != "internalized" || res.Cases[1].Case != "gamma" || res.Cases[1].Kind != "useful" {
+			t.Fatalf("cases: %+v", res.Cases)
+		}
+		if len(res.NoResult) != 1 || res.NoResult[0].Case != "beta" || res.NoResult[0].Run != 2 || res.NoResult[0].Side != "不带" {
+			t.Fatalf("noResult: %+v", res.NoResult)
+		}
+		if !strings.Contains(r.stdout, "没跑成（会话无产出）：beta（第 2 次「不带」") {
+			t.Fatalf("report should list the case with no result:\n%s", r.stdout)
+		}
+		b, err := os.ReadFile(env.runsFile())
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+		if len(lines) != 1 {
+			t.Fatalf("lines: %q", lines)
+		}
+		var rec struct {
+			Cases []map[string]any `json:"cases"`
+		}
+		if err := json.Unmarshal([]byte(lines[0]), &rec); err != nil {
+			t.Fatal(err)
+		}
+		if len(rec.Cases) != 3 || rec.Cases[1]["case"] != "beta" || rec.Cases[1]["kind"] != "no-result" {
+			t.Fatalf("record: %s", lines[0])
+		}
+		if _, ok := rec.Cases[1]["with"]; ok {
+			t.Fatalf("a case with no result records no counts: %s", lines[0])
+		}
+		if _, ok := rec.Cases[1]["without"]; ok {
+			t.Fatalf("a case with no result records no counts: %s", lines[0])
+		}
+	})
+
 	t.Run("a regression candidate is rerun once on the previous run's model: confirmed, old model also fails, or unconfirmed", func(t *testing.T) {
 		for _, tc := range []struct {
 			name, prevModel, old, wantConfirm, wantReason string
