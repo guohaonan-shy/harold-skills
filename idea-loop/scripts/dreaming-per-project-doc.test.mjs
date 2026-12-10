@@ -61,11 +61,11 @@ test('a project that cannot run is skipped with one line; a project not finished
   assert.match(s, /hook[^\n]*`\.mcp\.json`[^\n]*`\.claude\/skills`[^\n]*不加载/);
 });
 
-test('the memory pass paragraph is the one #332 pinned', () => {
+test('the memory pass paragraph keeps the #332 rules and adds the mechanization worker pointer', () => {
   const s = section(skill, '记忆一段');
   assert.equal(
     s.trim(),
-    '设备上只有一份记忆（home 的 `memory/`）。全量调用时先整理它：量根索引、把项目事实挪进项目目录、直接提交到 home；步骤照 [references/memory-tidy.md](references/memory-tidy.md)。这一段开在 home 里也能跑，不需要 `DEVELOPMENT.md`；home 或它的 `memory/` 不存在就跳过。',
+    '设备上只有一份记忆（home 的 `memory/`）。全量调用时先整理它：量根索引、把项目事实挪进项目目录、直接提交到 home；步骤照 [references/memory-tidy.md](references/memory-tidy.md)。判出能机械化的交给 worker，做法见 memory-tidy。这一段开在 home 里也能跑，不需要 `DEVELOPMENT.md`；home 或它的 `memory/` 不存在就跳过。',
   );
 });
 

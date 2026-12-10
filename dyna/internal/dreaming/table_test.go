@@ -527,7 +527,7 @@ func TestABatchThatDidNotRunNotedAtTheEndIsANoteAndNotARow(t *testing.T) {
 
 // ---------- 记忆：设备上那一份记忆的整理行 ----------
 
-var memoryDispositions = []string{"挪进项目", "合并", "订正", "毕业", "删除", "缩短索引行"}
+var memoryDispositions = []string{"挪进项目", "合并", "订正", "毕业", "删除", "缩短索引行", "机械化", "转设计法候选", "待起名"}
 
 func memoryRow(object, disposition string) rowT {
 	return rowT{object, "两条规矩对同一情形给出相反的做法", "feedback-a.md 第 3 行；feedback-b.md 第 5 行", disposition, opts}
@@ -536,7 +536,7 @@ func memoryRow(object, disposition string) rowT {
 func memoryTable(rs ...rowT) string { return "# 提议表 2026-10-19\n\n" + section("记忆", rs...) }
 
 func TestEveryLegalMemoryDispositionPassesANoteAfterItIsFine(t *testing.T) {
-	for _, d := range append(append([]string{}, memoryDispositions...), "挪进项目（acme-shop）") {
+	for _, d := range append(append([]string{}, memoryDispositions...), "挪进项目（acme-shop）", "机械化（acme-shop）", "转设计法候选（acme-shop）", "待起名（acme-shop）") {
 		code(t, 0, run(t, memoryTable(memoryRow("memory/a.md", d))))
 	}
 }
@@ -546,7 +546,7 @@ func TestAMemoryRowProposingArchiveIsOutsideTheClosedSet(t *testing.T) {
 	code(t, 2, r)
 	mustMatch(t, `记忆`, r.out())
 	mustMatch(t, `「归档」`, r.out())
-	mustMatch(t, `挪进项目 / 合并 / 订正 / 毕业 / 删除 / 缩短索引行`, r.out())
+	mustMatch(t, `挪进项目 / 合并 / 订正 / 毕业 / 删除 / 缩短索引行 / 机械化 / 转设计法候选 / 待起名`, r.out())
 }
 
 func TestADispositionOfAnotherRowTypeDoesNotCarryOverToMemory(t *testing.T) {

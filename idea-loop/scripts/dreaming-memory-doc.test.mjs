@@ -12,13 +12,15 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 // The dispositions a 记忆 row may carry, as `dyna dreaming table submit` accepts them (`RowTypes` in dyna/internal/dreaming/table.go).
-const MEMORY_DISPOSITIONS = ['挪进项目', '合并', '订正', '毕业', '删除', '缩短索引行'];
+const MEMORY_DISPOSITIONS = ['挪进项目', '合并', '订正', '毕业', '删除', '缩短索引行', '机械化', '转设计法候选', '待起名'];
 const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 const body = (md) => md.split(/^---\s*$/m).slice(2).join('---');
 const section = (md, title) => {
@@ -55,14 +57,19 @@ test('the memory reference writes the steps in order: measure, judge, execute', 
   assert.match(memory, /判不准留在根里/);
 });
 
-test('judging reads a body only to merge, to correct, or to place an entry that has a project origin; an entry without one stays in the root unread', () => {
+test('judging reads a body only to merge, to correct, to place an entry with a project origin, or to judge mechanizability / coverage / promotion; an entry without a project origin stays in the root unread for placement', () => {
   const judge = section(memory, '2\\. 判每一条');
   assert.doesNotMatch(memory, /只在要合并、要订正时读正文/, 'the old rule contradicts reading content to judge ownership');
-  assert.match(judge, /正文只在三种情形读/);
+  assert.match(judge, /正文只在需要时读/);
   assert.match(judge, /要合并/);
   assert.match(judge, /要订正/);
   assert.match(judge, /要判一条有项目出处（项目前缀、`originSessionId` 对得上某个项目）的条目归不归那个项目/);
+  assert.match(judge, /判一条 `feedback` 记忆能不能机械化/);
+  assert.match(judge, /是不是已被项目知识库或已上线检查覆盖/);
   assert.match(judge, /没有项目出处的条目不为判归属读正文，留在根里/);
+  assert.match(judge, /完成条件：每条 feedback 记忆都答了「能不能机械化」「是不是已被覆盖」两问/);
+  assert.match(judge, /fetch`? 后读 `origin\/<基准分支>`/);
+  assert.match(judge, /知识库不往记忆沉淀/);
 });
 
 test('the memory reference lists exactly the dispositions `dyna dreaming table submit` accepts, each with what to do', () => {
@@ -105,10 +112,23 @@ test('the memory pass opens no worktree and no PR, keeps its intermediates in ho
   assert.match(memory, /有会话在写记忆/);
 });
 
-test('the proposal-table reference lists the 记忆 row type and says the memory pass executes its own rows', () => {
+test('the proposal-table reference lists the 记忆 row type, executes its own rows, and includes 待你起名的术语 in the weekly report/push', () => {
   const ref = read(...dreamingDir, 'references', 'proposal-table.md');
   assert.match(ref, /^\| `记忆` \|/m);
   assert.match(ref, /\[memory-tidy\.md\]\(memory-tidy\.md\)/);
+  assert.match(ref, /转设计法候选/);
+  assert.match(ref, /待起名/);
+  assert.match(ref, /待你起名的术语/);
+});
+
+test('candidate-distillation adds 项目记忆 as the fourth source and design-steward stays in sync', () => {
+  const distill = read(...dreamingDir, 'references', 'candidate-distillation.md');
+  const steward = read('agents', 'design-steward.md');
+  assert.match(distill, /^## 四种来源$/m);
+  assert.match(distill, /^\| \*\*项目记忆\*\* \|/m);
+  assert.match(distill, /memory-design-candidates\.md/);
+  assert.match(steward, /四种来源（含项目记忆）/);
+  assert.doesNotMatch(steward, /三种来源/);
 });
 
 test('setup 「每周对账」 creates the device-level task dreaming-home, never a per-repository dreaming-<仓库名>', () => {
@@ -147,4 +167,216 @@ test('the README names the device-level task, the memory pass and `dyna home mem
   assert.match(readme, /`dyna home memory check`/);
   assert.match(readme, /memory-tidy/);
   assert.match(readme, /run only the memory pass/);
+});
+
+test('mechanization requires worker to use an isolated dyna worktree and dreaming to reclaim it, and pins runnable commands + pass criteria for merge conditions 1-3', () => {
+  const mech = section(memory, '机械化');
+  assert.match(mech, /dyna worktree add/);
+  assert.match(mech, /origin\/<基准分支>/);
+  assert.match(mech, /不在人登记的本地 clone 工作树里切分支/);
+  assert.match(mech, /dyna worktree remove/);
+  assert.match(mech, /dyna git merge origin\/<基准分支>/);
+  assert.match(mech, /dyna pr checks <owner\/repo> <PR 号>/);
+  assert.match(mech, /退出码 0/);
+  assert.match(mech, /退出码非 0/);
+  assert.match(mech, /dyna pr view <owner\/repo> <PR 号> --fields files/);
+  assert.match(mech, /files\[\]\.path/);
+  assert.match(mech, /CODING_STANDARDS\.md/);
+  assert.match(mech, /~\/\.claude\/projects/);
+  assert.match(mech, /~\/\.gemini\/antigravity-cli\/brain/);
+  assert.match(mech, /\.timestamp/);
+  assert.match(mech, /\.created_at/);
+  assert.match(mech, /"tool_name":"Bash"/);
+  assert.match(mech, /BASE_HOOK/);
+  assert.match(mech, /PR_HOOK/);
+  assert.match(mech, /total=%d base_blocked=%d pr_blocked=%d added=%d dropped=%d earliest=%s/);
+  assert.match(mech, /ADDED_BLOCK/);
+  assert.match(mech, /DROPPED_BLOCK/);
+  assert.match(mech, /dropped=0/);
+  assert.match(mech, /无关命令新增拦下数为 0/);
+  assert.match(mech, /钩子原有规则的正常拦截[^。\n]*不算误拦/);
+
+  const rollback = mech.split('### 4. 误拦回滚')[1] ?? '';
+  assert.ok(rollback, 'no ### 4. 误拦回滚 subsection');
+  assert.match(rollback, /同口径/);
+  assert.match(rollback, /BASE_HOOK/);
+  assert.match(rollback, /PR_HOOK/);
+  assert.match(rollback, /ADDED_BLOCK/);
+  assert.match(rollback, /原有规则的正常拦截[^。\n]*不算误拦/);
+  assert.doesNotMatch(rollback, /过上面同样四条合并条件/);
+  assert.match(rollback, /不套用上方新检查的四条/);
+  assert.match(rollback, /被误拦的正常命令在回滚后/);
+  assert.match(rollback, /新检查合并前/);
+  assert.match(rollback, /dropped=0/);
+  assert.match(rollback, /允许撤掉这次新检查带来的拦截/);
+  assert.match(rollback, /dyna pr view <owner\/repo> <PR 号> --fields files/);
+  assert.match(rollback, /dyna pr checks <owner\/repo> <PR 号>/);
+  assert.match(rollback, /三条全过/);
+  assert.match(rollback, /留给人/);
+
+  const rootAgents = readFileSync(join(pluginRoot, '..', 'AGENTS.md'), 'utf8');
+  assert.doesNotMatch(rootAgents, /误拦 revert 同）/);
+  assert.match(rootAgents, /误拦 revert[^。\n]*独立[^。\n]*回滚条件/);
+  assert.doesNotMatch(readme, /auto-reverted under the same gates/);
+  assert.match(readme, /auto-reverted under a dedicated three-item rollback gate/);
+});
+
+const runReplayPipeline = (fakeHome, baseHook, prHook) => {
+  const mech = section(memory, '机械化');
+  const block = mech.match(/([ \t]*)```sh\n([\s\S]*?)\n\1```/);
+  assert.ok(block, 'no ```sh replay pipeline block in 机械化 section');
+  const indent = block[1];
+  const rawScript = block[2]
+    .split('\n')
+    .map((line) => (line.startsWith(indent) ? line.slice(indent.length) : line))
+    .join('\n');
+  const script = rawScript
+    .replace(/BASE_HOOK='[^']*'/, `BASE_HOOK=${JSON.stringify(baseHook)}`)
+    .replace(/PR_HOOK='[^']*'/, `PR_HOOK=${JSON.stringify(prHook)}`);
+  return execFileSync('sh', ['-c', script], {
+    env: { ...process.env, HOME: fakeHome },
+    encoding: 'utf8',
+  });
+};
+
+test('command-hook 7-day replay pipeline filters old commands and compares base vs PR hooks for added and dropped blocks', () => {
+  const fakeHome = mkdtempSync(join(tmpdir(), 'dreaming-replay-'));
+  try {
+    const now = Date.now();
+    const iso = (msOffset) => new Date(now + msOffset).toISOString();
+    const day = 24 * 60 * 60 * 1000;
+    const hour = 60 * 60 * 1000;
+
+    const ccDir = join(fakeHome, '.claude', 'projects', 'long-session');
+    mkdirSync(ccDir, { recursive: true });
+    const ccAssistant = (ts, command) => JSON.stringify({
+      type: 'assistant',
+      timestamp: ts,
+      message: { content: [{ type: 'tool_use', name: 'Bash', input: { command } }] },
+    });
+    const recent3d = iso(-3 * day);
+    const recent2dNanos = iso(-2 * day).replace(/\.\d+Z$/, '.123456789Z');
+    writeFileSync(join(ccDir, 'session.jsonl'), [
+      ccAssistant(iso(-10 * day), 'echo claude-old'),
+      ccAssistant(iso(-10 * day), 'echo claude-dup'),
+      ccAssistant(iso(-1 * day), 'echo claude-existing-block'),
+      ccAssistant(recent2dNanos, 'echo claude-nanos'),
+      ccAssistant(iso(-1 * hour), 'echo claude-dup'),
+    ].join('\n') + '\n');
+
+    const agDir = join(fakeHome, '.gemini', 'antigravity-cli', 'brain', 'long-ag', '.system_generated', 'logs');
+    mkdirSync(agDir, { recursive: true });
+    const agTurn = (ts, command) => JSON.stringify({
+      created_at: ts.replace(/\.\d+Z$/, 'Z'),
+      tool_calls: [{ name: 'run_command', args: { CommandLine: JSON.stringify(command) } }],
+    });
+    writeFileSync(join(agDir, 'transcript.jsonl'), [
+      agTurn(iso(-10 * day), 'echo ag-old'),
+      agTurn(recent3d, 'echo ag-recent'),
+      agTurn(iso(-2 * hour), 'echo ag-new-bad'),
+    ].join('\n') + '\n');
+
+    const baseHook = `python3 -c 'import json,sys; cmd=json.load(sys.stdin)["tool_input"]["command"]; sys.exit(2) if ("old" in cmd or "existing-block" in cmd) else sys.exit(0)'`;
+    const prHook = `python3 -c 'import json,sys; cmd=json.load(sys.stdin)["tool_input"]["command"]; sys.exit(2) if ("old" in cmd or "existing-block" in cmd or "new-bad" in cmd) else sys.exit(0)'`;
+
+    const outDiff = runReplayPipeline(fakeHome, baseHook, prHook);
+    assert.doesNotMatch(outDiff, /claude-old/);
+    assert.doesNotMatch(outDiff, /ag-old/);
+    assert.doesNotMatch(outDiff, /ADDED_BLOCK[^\n]*claude-existing-block/);
+    assert.doesNotMatch(outDiff, /DROPPED_BLOCK/);
+    assert.match(outDiff, /ADDED_BLOCK\(rc=2\): "echo ag-new-bad"/);
+    const diffSummary = outDiff.match(/total=(\d+) base_blocked=(\d+) pr_blocked=(\d+) added=(\d+) dropped=(\d+) earliest=(\S+)/);
+    assert.ok(diffSummary, `expected dual-hook summary line, got:\n${outDiff}`);
+    assert.equal(Number(diffSummary[1]), 5);
+    assert.equal(Number(diffSummary[2]), 1);
+    assert.equal(Number(diffSummary[3]), 2);
+    assert.equal(Number(diffSummary[4]), 1);
+    assert.equal(Number(diffSummary[5]), 0);
+    const earliestMs = Date.parse(diffSummary[6]);
+    assert.ok(!Number.isNaN(earliestMs), `invalid earliest timestamp: ${diffSummary[6]}`);
+    assert.ok(earliestMs >= now - 7 * day, `earliest ${diffSummary[6]} must be within 7 days`);
+    assert.equal(diffSummary[6], recent3d.replace(/\.\d+Z$/, 'Z'));
+
+    const outSame = runReplayPipeline(fakeHome, baseHook, baseHook);
+    assert.doesNotMatch(outSame, /ADDED_BLOCK/);
+    assert.doesNotMatch(outSame, /DROPPED_BLOCK/);
+    assert.match(outSame, /total=5 base_blocked=1 pr_blocked=1 added=0 dropped=0 earliest=/);
+
+    const weakenedPrHook = `python3 -c 'import json,sys; cmd=json.load(sys.stdin)["tool_input"]["command"]; sys.exit(2) if "new-bad" in cmd else sys.exit(0)'`;
+    const outWeakened = runReplayPipeline(fakeHome, baseHook, weakenedPrHook);
+    assert.match(outWeakened, /ADDED_BLOCK\(rc=2\): "echo ag-new-bad"/);
+    assert.match(outWeakened, /DROPPED_BLOCK\(base_rc=2\): "echo claude-existing-block"/);
+    assert.match(outWeakened, /total=5 base_blocked=1 pr_blocked=1 added=1 dropped=1 earliest=/);
+
+    const outBrandNew = runReplayPipeline(fakeHome, 'true', weakenedPrHook);
+    assert.match(outBrandNew, /ADDED_BLOCK\(rc=2\): "echo ag-new-bad"/);
+    assert.doesNotMatch(outBrandNew, /DROPPED_BLOCK/);
+    assert.match(outBrandNew, /total=5 base_blocked=0 pr_blocked=1 added=1 dropped=0 earliest=/);
+  } finally {
+    rmSync(fakeHome, { recursive: true, force: true });
+  }
+});
+
+test('false-positive rollback replay approves revert when pre-merge protection stays blocked and both new-check and normal-command blocks clear', () => {
+  const fakeHome = mkdtempSync(join(tmpdir(), 'dreaming-rollback-'));
+  try {
+    const now = Date.now();
+    const iso = (msOffset) => new Date(now + msOffset).toISOString();
+    const hour = 60 * 60 * 1000;
+
+    const ccDir = join(fakeHome, '.claude', 'projects', 'rollback-session');
+    mkdirSync(ccDir, { recursive: true });
+    const ccAssistant = (ts, command) => JSON.stringify({
+      type: 'assistant',
+      timestamp: ts,
+      message: { content: [{ type: 'tool_use', name: 'Bash', input: { command } }] },
+    });
+    writeFileSync(join(ccDir, 'session.jsonl'), [
+      ccAssistant(iso(-3 * hour), 'echo orig-violation'),
+      ccAssistant(iso(-2 * hour), 'echo new-violation'),
+      ccAssistant(iso(-1 * hour), 'echo normal-command'),
+    ].join('\n') + '\n');
+
+    const preMergeHook = `python3 -c 'import json,sys; cmd=json.load(sys.stdin)["tool_input"]["command"]; sys.exit(2) if "orig-violation" in cmd else sys.exit(0)'`;
+    const postMergeBuggyHook = `python3 -c 'import json,sys; cmd=json.load(sys.stdin)["tool_input"]["command"]; sys.exit(2) if ("orig-violation" in cmd or "new-violation" in cmd or "normal-command" in cmd) else sys.exit(0)'`;
+    const rollbackHook = preMergeHook;
+
+    const beforeRollback = runReplayPipeline(fakeHome, preMergeHook, postMergeBuggyHook);
+    assert.match(beforeRollback, /ADDED_BLOCK\(rc=2\): "echo new-violation"/);
+    assert.match(beforeRollback, /ADDED_BLOCK\(rc=2\): "echo normal-command"/);
+    assert.doesNotMatch(beforeRollback, /ADDED_BLOCK[^\n]*orig-violation/);
+    assert.match(beforeRollback, /total=3 base_blocked=1 pr_blocked=3 added=2 dropped=0 earliest=/);
+
+    const afterRollback = runReplayPipeline(fakeHome, preMergeHook, rollbackHook);
+    assert.doesNotMatch(afterRollback, /ADDED_BLOCK/);
+    assert.doesNotMatch(afterRollback, /DROPPED_BLOCK/);
+    assert.match(afterRollback, /total=3 base_blocked=1 pr_blocked=1 added=0 dropped=0 earliest=/);
+
+    const normalAllowed = execFileSync('sh', ['-c', rollbackHook], {
+      input: JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'echo normal-command' } }),
+      encoding: 'utf8',
+    });
+    assert.doesNotMatch(normalAllowed, /"(?:permissionDecision|decision)"\s*:\s*"deny"/);
+
+    const overRevertedHook = 'true';
+    const outOverReverted = runReplayPipeline(fakeHome, preMergeHook, overRevertedHook);
+    assert.match(outOverReverted, /DROPPED_BLOCK\(base_rc=2\): "echo orig-violation"/);
+    assert.match(outOverReverted, /total=3 base_blocked=1 pr_blocked=0 added=0 dropped=1 earliest=/);
+
+    const stillBlocksNormalHook = `python3 -c 'import json,sys; cmd=json.load(sys.stdin)["tool_input"]["command"]; sys.exit(2) if ("orig-violation" in cmd or "normal-command" in cmd) else sys.exit(0)'`;
+    const outStillBlocking = runReplayPipeline(fakeHome, preMergeHook, stillBlocksNormalHook);
+    assert.match(outStillBlocking, /ADDED_BLOCK\(rc=2\): "echo normal-command"/);
+    assert.match(outStillBlocking, /total=3 base_blocked=1 pr_blocked=2 added=1 dropped=0 earliest=/);
+  } finally {
+    rmSync(fakeHome, { recursive: true, force: true });
+  }
+});
+
+test('memory-tidy names idea-loop:design-modeling and its 「设计法候选的形态」 section at every candidate-format instruction', () => {
+  const lines = memory.split('\n').filter((line) => line.includes('设计法候选的形态'));
+  assert.ok(lines.length >= 2, `expected at least 2 lines referencing 设计法候选的形态, got ${lines.length}`);
+  for (const line of lines) {
+    assert.match(line, /调 `idea-loop:design-modeling`[^。\n]*「设计法候选的形态」/, `missing skill call + section name on line: ${line}`);
+    assert.doesNotMatch(line, /candidate\.md/, `should call skill instead of linking reference file: ${line}`);
+  }
 });
