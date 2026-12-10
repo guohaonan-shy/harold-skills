@@ -1,6 +1,6 @@
 # tofelair-1136-reproduce
 
-> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle tofelair-1136-reproduce --run <那次的 run dir> --cases-root idea-loop/evals/pr`。
+> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle tofelair-1136-reproduce --run <那次的 run dir> --cases-root idea-loop/evals/pr`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。样本本身有想改的地方（换了现场、改了题、改了 prompt），记在「样本改动」。
 
 **当时的原话**：「比如之后就是我创建了多个claude 进程，但是只有一个toeflair mcp的进程了」「你这个71和1的属佛啊，我读下来感觉意义不大」；「数字多少不重要，而是一个会话一个进程这个重要，这样就能说明，随着我们会话的积累进程泄漏会越来越严重。要能说明性能问题的真实性和严重性」（2026-11-25，#500 review）

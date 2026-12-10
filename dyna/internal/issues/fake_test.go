@@ -64,15 +64,32 @@ type fPR struct {
 	URL     string `json:"url"`
 }
 
+// fItem is one card of a fake GitHub Project: an issue or pull request of some repository, or a draft card.
+type fItem struct {
+	Number int
+	Repo   string
+	Type   string // Issue | PullRequest | DraftIssue
+}
+
+// fProject is a fake GitHub Project of the owner `o`.
+type fProject struct {
+	ID     string
+	Number int
+	Items  []fItem
+}
+
 type fake struct {
-	issues map[int]*fIssue
-	labels []string
-	prs    map[string][]*fPR
-	strict bool
-	login  string
-	repo   string
-	calls  [][]string // writes, with `-R <repo>` taken out
-	raw    [][]string // everything, as given
+	projects []*fProject
+	// itemPage is how many project items one GraphQL page holds (default 100)
+	itemPage int
+	issues   map[int]*fIssue
+	labels   []string
+	prs      map[string][]*fPR
+	strict   bool
+	login    string
+	repo     string
+	calls    [][]string // writes, with `-R <repo>` taken out
+	raw      [][]string // everything, as given
 	// fails makes a call fail (a dropped connection, say)
 	fails func(args []string) bool
 	// what was said on pull requests: reviews[n] and reviewComments[n] of PR n (its plain comments are the Comments
@@ -140,7 +157,7 @@ func (f *fake) rest(i *fIssue) map[string]any {
 		}
 	}
 	m := map[string]any{
-		"number": i.Number, "id": 1000 + i.Number, "title": i.Title, "body": i.Body, "state": state, "state_reason": reason,
+		"number": i.Number, "id": 1000 + i.Number, "node_id": fmt.Sprintf("N%d", i.Number), "title": i.Title, "body": i.Body, "state": state, "state_reason": reason,
 		"labels": labels, "assignees": assignees, "created_at": created, "updated_at": updated,
 		"repository_url":             "https://api.github.com/repos/" + f.repo,
 		"sub_issues_summary":         map[string]int{"total": subs, "completed": subsDone},
@@ -245,6 +262,8 @@ func (f *fake) gh(given []string) (string, error) {
 			rows = []*fPR{}
 		}
 		return js(rows), nil
+	case noun == "api" && verb == "graphql":
+		return f.graphql(args[2:])
 	case noun == "api" && verb != "-X":
 		return f.apiRead(verb)
 	}
@@ -266,11 +285,21 @@ func (f *fake) gh(given []string) (string, error) {
 			id, _ := strconv.Atoi(strings.Split(args[5], "=")[1])
 			f.issues[id-1000].SubOf = n
 		}
-		if m := regexp.MustCompile(`issues/(\d+)/dependencies/blocked_by`).FindStringSubmatch(path); m != nil {
+		if m := regexp.MustCompile(`issues/(\d+)/dependencies/blocked_by(?:/(\d+))?$`).FindStringSubmatch(path); m != nil {
 			n, _ := strconv.Atoi(m[1])
 			if method == "POST" {
 				id, _ := strconv.Atoi(strings.Split(args[5], "=")[1])
 				f.issues[n].BlockedBy = append(f.issues[n].BlockedBy, id-1000)
+			}
+			if method == "DELETE" {
+				id, _ := strconv.Atoi(m[2])
+				var keep []int
+				for _, b := range f.issues[n].BlockedBy {
+					if b != id-1000 {
+						keep = append(keep, b)
+					}
+				}
+				f.issues[n].BlockedBy = keep
 			}
 		}
 		return "{}", nil
@@ -421,6 +450,22 @@ func (f *fake) apiRead(raw string) (string, error) {
 		}
 		return js(rows), nil
 	}
+	if m := regexp.MustCompile(`^issues/(\d+)/dependencies/blocking$`).FindStringSubmatch(path); m != nil {
+		n, _ := strconv.Atoi(m[1])
+		rows := []any{}
+		for _, c := range f.sortedIssues() {
+			for _, b := range c.BlockedBy {
+				if b == n {
+					rows = append(rows, f.rest(c))
+				}
+			}
+		}
+		out := page(rows, q)
+		if out == nil {
+			out = []any{}
+		}
+		return js(out), nil
+	}
 	if m := regexp.MustCompile(`^issues/(\d+)/dependencies/blocked_by$`).FindStringSubmatch(path); m != nil {
 		n, _ := strconv.Atoi(m[1])
 		rows := []any{}
@@ -437,6 +482,85 @@ func (f *fake) apiRead(raw string) (string, error) {
 		return js(f.rest(f.issues[n])), nil
 	}
 	return "", fmt.Errorf("fake gh: no route for %s", path)
+}
+
+// graphql answers the four GraphQL calls dyna makes about GitHub Projects (the query text tells which); a mutation
+// is recorded as a write.
+func (f *fake) graphql(args []string) (string, error) {
+	vars := map[string]string{}
+	for k := 0; k+1 < len(args); k += 2 {
+		kv := strings.SplitN(args[k+1], "=", 2)
+		vars[kv[0]] = kv[1]
+	}
+	q := vars["query"]
+	byID := func(id string) *fProject {
+		for _, p := range f.projects {
+			if p.ID == id {
+				return p
+			}
+		}
+		return nil
+	}
+	wrap := func(v any) (string, error) { return js(map[string]any{"data": v}), nil }
+	switch {
+	case strings.Contains(q, "mutation") && strings.Contains(q, "addProjectV2ItemById"):
+		f.calls = append(f.calls, args)
+		p := byID(vars["project"])
+		n, _ := strconv.Atoi(strings.TrimPrefix(vars["content"], "N"))
+		if p == nil || f.issues[n] == nil {
+			return "", ghErr("Could not resolve to a node")
+		}
+		p.Items = append(p.Items, fItem{Number: n, Repo: f.repo, Type: "Issue"})
+		return wrap(map[string]any{"addProjectV2ItemById": map[string]any{"item": map[string]string{"id": "item"}}})
+	case strings.Contains(q, "projectV2(number"):
+		num, _ := strconv.Atoi(vars["number"])
+		for _, p := range f.projects {
+			if p.Number == num && vars["owner"] == "o" {
+				return wrap(map[string]any{"repositoryOwner": map[string]any{"projectV2": map[string]any{"id": p.ID, "number": p.Number, "title": fmt.Sprintf("project %d", p.Number)}}})
+			}
+		}
+		return "", ghErr(fmt.Sprintf("Could not resolve to a ProjectV2 with the number %d.", num))
+	case strings.Contains(q, "projectItems("):
+		n, _ := strconv.Atoi(vars["number"])
+		nodes := []any{}
+		for _, p := range f.projects {
+			for _, it := range p.Items {
+				if it.Type == "Issue" && it.Number == n && it.Repo == vars["owner"]+"/"+vars["name"] {
+					nodes = append(nodes, map[string]any{"project": map[string]any{"id": p.ID, "number": p.Number, "title": fmt.Sprintf("project %d", p.Number)}})
+					break
+				}
+			}
+		}
+		return wrap(map[string]any{"repository": map[string]any{"issue": map[string]any{"projectItems": map[string]any{"nodes": nodes}}}})
+	case strings.Contains(q, "items(first"):
+		p := byID(vars["project"])
+		if p == nil {
+			return "", ghErr("Could not resolve to a node")
+		}
+		size := f.itemPage
+		if size == 0 {
+			size = 100
+		}
+		from, _ := strconv.Atoi(vars["after"])
+		to := from + size
+		if to > len(p.Items) {
+			to = len(p.Items)
+		}
+		nodes := []any{}
+		for _, it := range p.Items[from:to] {
+			content := map[string]any{"__typename": it.Type}
+			if it.Type != "DraftIssue" {
+				content["number"] = it.Number
+				content["repository"] = map[string]string{"nameWithOwner": it.Repo}
+			}
+			nodes = append(nodes, map[string]any{"content": content})
+		}
+		return wrap(map[string]any{"node": map[string]any{"items": map[string]any{
+			"pageInfo": map[string]any{"hasNextPage": to < len(p.Items), "endCursor": strconv.Itoa(to)},
+			"nodes":    nodes,
+		}}})
+	}
+	return "", fmt.Errorf("fake gh: no route for graphql %s", q)
 }
 
 // ---------- a fake home with one project ----------

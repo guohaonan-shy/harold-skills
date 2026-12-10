@@ -120,7 +120,7 @@ test('ui-tickets.md: before building a UI, look up DESIGN.md 共用实现 entrie
 
 test('ui-tickets.md: reaches the 共用实现 entries by calling the design-modeling skill, not by pointing at its references file', () => {
   const s = section(uiTickets, '建一块 UI 前查共用实现');
-  assert.match(s, /Skill 工具调 `idea-loop:design-modeling`/, 'missing: call the skill with the Skill tool');
+  assert.match(s, /调 `idea-loop:design-modeling`/, 'missing: call the design-modeling skill');
   assert.doesNotMatch(s, /chapters\.md/, "another skill's references/ file must not be named");
 });
 
@@ -140,8 +140,8 @@ for (const [name, doc] of [['design-modeling reconcile.md', reconcile], ['dreami
   });
 }
 
-test('design-modeling reconcile.md: the baseline commit is taken by calling idea-loop:dreaming with the Skill tool and reading its 对账范围', () => {
-  assert.match(reconcile, /用 Skill 工具调 `idea-loop:dreaming`/, 'missing: call the dreaming skill with the Skill tool');
+test('design-modeling reconcile.md: the baseline commit is taken by calling idea-loop:dreaming and reading its 对账范围', () => {
+  assert.match(reconcile, /调 `idea-loop:dreaming`/, 'missing: call the dreaming skill');
   assert.match(reconcile, /『对账范围』/, 'missing: the section name 对账范围');
   assert.doesNotMatch(reconcile, /`idea-loop:dreaming` 的增量范围/, 'the old bare pointer to dreaming is gone');
 });

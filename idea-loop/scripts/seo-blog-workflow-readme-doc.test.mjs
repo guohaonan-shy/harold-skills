@@ -37,11 +37,17 @@ function section(doc, hashes, headingStart) {
 const BLOG = section(README, '###', 'The blog workflow');
 const SEO_BLOG = section(SEO_README, '##', '博客 workflow');
 
-test('idea-loop/README.md has a blog workflow section with the three steps and the two image skills', () => {
+test('idea-loop/README.md has a blog workflow section with the four steps (the images come after the revision loop) and the two image skills', () => {
   assert.ok(BLOG, 'a "### The blog workflow" section exists');
-  assert.match(BLOG, /\*\*Brief, with images\*\*[\s\S]*`idea-loop:cover`[\s\S]*`idea-loop:og`/);
+  assert.match(BLOG, /four steps/);
+  assert.match(BLOG, /\*\*Brief\*\*[\s\S]*makes no images/);
   assert.match(BLOG, /\*\*Draft, then a revision loop\*\*[\s\S]*`dyna seo writing lint`/);
+  assert.match(BLOG, /\*\*Images, after the loop\*\*[\s\S]*`idea-loop:cover`[\s\S]*`idea-loop:og`[\s\S]*final title and thesis/);
   assert.match(BLOG, /\*\*Publish\*\*[\s\S]*`dyna seo check`/);
+  const order = ['**Brief**', '**Draft, then a revision loop**', '**Images, after the loop**', '**Publish**'].map((h) => BLOG.indexOf(h));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), 'in that order');
+  assert.ok(order.every((i) => i >= 0));
+  assert.doesNotMatch(BLOG, /re-runs `cover`/);
 });
 
 test("the README says a `premise` goes back to triage with the writing judge's words, in night mode too", () => {
@@ -71,8 +77,11 @@ test('the skills table lists cover and og, and the writing lint under seo-writin
 
 test('skills/seo/README.md has the same workflow, the project keys, and lists cover, og and the lint in the 解决 row', () => {
   assert.ok(SEO_BLOG, 'a "## 博客 workflow" section exists');
-  assert.match(SEO_BLOG, /1\. \*\*brief 出图\*\*[\s\S]*`cover`[\s\S]*`og`/);
+  assert.match(SEO_BLOG, /四步/);
+  assert.match(SEO_BLOG, /1\. \*\*brief\*\*[\s\S]*brief 不出图/);
   assert.match(SEO_BLOG, /2\. \*\*写作循环\*\*[\s\S]*`dyna seo writing lint`/);
+  assert.match(SEO_BLOG, /3\. \*\*出图\*\*[\s\S]*写作循环结束[\s\S]*`cover`[\s\S]*`og`[\s\S]*终稿/);
+  assert.doesNotMatch(SEO_BLOG, /重调 `cover`/);
   assert.match(SEO_BLOG, /评论放写作评委原话/);
   assert.match(SEO_BLOG, /night-mode\.md/);
   for (const k of ['lint 配置', '补充 lint', '第二评委', '「配图」', '`blog-cover`', '`og-card`']) {

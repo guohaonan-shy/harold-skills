@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "design-archive": {
+      "command": "./bin/dyna",
+      "args": [
+        "mcp",
+        "design-archive"
+      ]
+    },
+    "mobbin": {
+      "url": "https://api.mobbin.com/mcp"
+    }
+  }
+}

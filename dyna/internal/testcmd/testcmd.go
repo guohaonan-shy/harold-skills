@@ -22,6 +22,7 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/fixture"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/pluginroot"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/skilldoc"
 )
@@ -155,7 +156,7 @@ func skillDoc(d Deps) *cobra.Command {
 			root = pluginRootFrom(skillDir, true)
 		}
 		if root == "" {
-			root = d.env(envPluginRoot)
+			root = pluginroot.Resolve(d.env)
 		}
 		if root == "" {
 			return fmt.Errorf("找不到插件根目录：「%s」往上没有 .claude-plugin/plugin.json，也没设 %s；用 --plugin 指一个", args[0], envPluginRoot)
@@ -235,7 +236,7 @@ func runTests(d Deps) *cobra.Command {
 			root = pluginRootFrom(cwd, false)
 		}
 		if root == "" {
-			root = d.env(envPluginRoot)
+			root = pluginroot.Resolve(d.env)
 		}
 		if root == "" {
 			return fmt.Errorf("找不到插件根目录：当前目录往上没有 .claude-plugin/plugin.json，也没设 %s；用 --plugin 指一个", envPluginRoot)

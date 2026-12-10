@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/hookio"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/jsstr"
-	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 )
 
 // EnvHookDir is where the PreToolUse half leaves the time a command started, keyed by the tool call.
@@ -145,9 +145,10 @@ func ErrorsOnly(report string) string {
 
 // HookDeps is what the hook reaches outside the process through.
 type HookDeps struct {
-	Env   home.Env
-	Stdin io.Reader
-	Now   func() time.Time
+	Env    home.Env
+	Stdin  io.Reader
+	Stdout io.Writer
+	Now    func() time.Time
 }
 
 func (h HookDeps) env() home.Env {
@@ -253,43 +254,36 @@ func (h HookDeps) startedAt(payload *Obj, id string) (float64, bool) {
 // lines go back to the model as feedback. Warnings pass, the same bar CI uses without --strict. Anything it cannot
 // read passes.
 func (h HookDeps) Run() error {
-	if h.Stdin == nil {
-		return nil
-	}
-	raw, _ := io.ReadAll(h.Stdin)
-	v, err := ParseJSON(raw)
-	if err != nil {
-		return nil
-	}
-	payload, ok := v.(*Obj)
+	ev, ok := hookio.Parse(h.Stdin)
 	if !ok {
 		return nil
 	}
-	id, _ := payload.Get("tool_use_id").(string)
-	if id == "" {
-		return nil
-	}
-	cwd, _ := payload.Get("cwd").(string)
-	event, _ := payload.Get("hook_event_name").(string)
+	v, _ := ParseJSON(ev.Raw)
+	payload, _ := v.(*Obj)
+	id := ev.ToolID
+	cwd := ev.Cwd
+	event := ev.EventName
 	if event == "PreToolUse" {
-		if h.target(cwd) == nil {
-			return nil
+		if id != "" && h.target(cwd) != nil {
+			if os.MkdirAll(h.stampDir(), 0o755) == nil {
+				_ = os.WriteFile(h.stampFile(id), []byte(numText(h.nowMs())), 0o644)
+			}
 		}
-		if os.MkdirAll(h.stampDir(), 0o755) == nil {
-			_ = os.WriteFile(h.stampFile(id), []byte(numText(h.nowMs())), 0o644)
-		}
-		return nil
+		return ev.PreToolAllow(h.Stdout)
 	}
 	if event != "PostToolUse" {
 		return nil
 	}
+	if id == "" || payload == nil {
+		return ev.PostToolAllow(h.Stdout)
+	}
 	since, ok := h.startedAt(payload, id)
 	if !ok {
-		return nil
+		return ev.PostToolAllow(h.Stdout)
 	}
 	t := h.target(cwd)
 	if t == nil || !TouchedSince(t.dist, since) {
-		return nil
+		return ev.PostToolAllow(h.Stdout)
 	}
 	opts, err := ParseCheckArgs(append([]string{t.dist}, t.args...))
 	var stdout, stderr string
@@ -300,18 +294,18 @@ func (h HookDeps) Run() error {
 		stdout, stderr, code = RunCheck(opts)
 	}
 	if code == 0 {
-		return nil
+		return ev.PostToolAllow(h.Stdout)
 	}
 	if code != 1 {
 		reason := jsstr.Trim(stderr)
 		if reason == "" {
 			reason = jsstr.Trim(stdout)
 		}
-		return &nexterr.Exit{Code: 2, Msg: fmt.Sprintf("seo-check 没跑起来（退出码 %d）：%s", code, reason)}
+		return ev.PostToolFeedback(h.Stdout, fmt.Sprintf("seo-check 没跑起来（退出码 %d）：%s", code, reason))
 	}
-	return &nexterr.Exit{Code: 2, Msg: strings.Join([]string{
+	return ev.PostToolFeedback(h.Stdout, strings.Join([]string{
 		fmt.Sprintf("构建产物 %s 有 SEO error：", t.dist),
 		ErrorsOnly(stdout),
 		"改完重新构建；每条规则的理由见 idea-loop 插件的 skills/seo/seo-writing/references/checks.md。",
-	}, "\n")}
+	}, "\n"))
 }

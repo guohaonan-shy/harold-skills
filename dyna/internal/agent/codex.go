@@ -87,6 +87,68 @@ func codexRunCommand(d Deps) *cobra.Command {
 	return c
 }
 
+// CodexRunOptions configures a programmatic `codex exec` run.
+type CodexRunOptions struct {
+	Bin     string
+	Prompt  string
+	Cwd     string
+	Env     []string
+	Model   string
+	Effort  string
+	Sandbox string
+	Out     string
+	Timeout time.Duration
+}
+
+// RunCodex runs `codex exec` with stdin closed and returns its final message text.
+// On timeout or non-zero exit, err carries *nexterr.Exit with the exit code.
+func RunCodex(o CodexRunOptions) (string, error) {
+	sandbox := o.Sandbox
+	if sandbox == "" {
+		sandbox = "read-only"
+	}
+	if sandbox != "read-only" && sandbox != "workspace-write" {
+		return "", fmt.Errorf("--sandbox 只认 read-only 或 workspace-write；收到「%s」", sandbox)
+	}
+	if o.Effort != "" && !effortWord.MatchString(o.Effort) {
+		return "", fmt.Errorf("--effort 写成 low / medium / high 这样的词；收到「%s」", o.Effort)
+	}
+	timeout := o.Timeout
+	if timeout <= 0 {
+		timeout = DefaultCodexTimeout
+	}
+	binName := o.Bin
+	if binName == "" {
+		binName = "codex"
+	}
+	bin, err := lookPathWithEnv(binName, o.Env)
+	if err != nil {
+		return "", nexterr.New("装好 Codex 命令行（brew install codex，或 npm install -g @openai/codex）后重跑同一条命令",
+			"没找到 %s 命令（PATH 上没有）；不猜路径、不改 Codex 配置", binName)
+	}
+	cwd := o.Cwd
+	if cwd == "" {
+		cwd, err = os.Getwd()
+		if err != nil {
+			return "", err
+		}
+	}
+	var out bytes.Buffer
+	err = runReviewProvider(Deps{Stdout: &out}, reviewExecConfig{
+		Provider: "codex",
+		Bin:      bin,
+		Prompt:   o.Prompt,
+		Cwd:      cwd,
+		Env:      o.Env,
+		Model:    o.Model,
+		Effort:   o.Effort,
+		Sandbox:  sandbox,
+		Out:      o.Out,
+		Timeout:  timeout,
+	})
+	return out.String(), err
+}
+
 func codexRun(d Deps, cmd *cobra.Command) error {
 	prompt, err := promptOf(cmd)
 	if err != nil {
@@ -115,70 +177,18 @@ func codexRun(d Deps, cmd *cobra.Command) error {
 		return err
 	}
 	out, _ := cmd.Flags().GetString("out")
-	if out == "" {
-		f, err := os.CreateTemp("", "dyna-codex-*.md")
-		if err != nil {
-			return err
-		}
-		out = f.Name()
-		f.Close()
-	}
-	if out, err = filepath.Abs(out); err != nil {
-		return err
-	}
-	logPath := out + ".log"
-	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
-		return err
-	}
-	_ = os.Remove(out) // whatever is there is from an earlier run; "written" must mean written by this one
-	logFile, err := os.Create(logPath)
-	if err != nil {
-		return err
-	}
-	defer logFile.Close()
-
-	args := []string{"exec", "--sandbox", sandbox, "--skip-git-repo-check", "--color", "never", "-C", cwd}
-	if model, _ := cmd.Flags().GetString("model"); model != "" {
-		args = append(args, "-m", model)
-	}
-	if effort != "" {
-		args = append(args, "-c", fmt.Sprintf("model_reasoning_effort=%q", effort))
-	}
-	args = append(args, "-o", out)
-	o := proctree.Options{Dir: cwd, Stdout: logFile, Stderr: logFile, Timeout: timeout}
-	if len(prompt) <= maxArgPrompt {
-		if strings.HasPrefix(prompt, "-") {
-			args = append(args, "--")
-		}
-		args = append(args, prompt)
-	} else {
-		args = append(args, "-")
-		o.Stdin = []byte(prompt) // written and closed: the end of the input is what lets codex go on
-	}
-
-	res, err := proctree.Run(bin, args, o)
-	if err != nil {
-		return fmt.Errorf("起不来 %s：%v", bin, err)
-	}
-	partial := fmt.Sprintf("已写出的部分输出：%s", logPath)
-	if st, err := os.Stat(out); err == nil && st.Size() > 0 {
-		partial += fmt.Sprintf("；最终消息 %s", out)
-	} else {
-		partial += fmt.Sprintf("（最终消息 %s 没有写出）", out)
-	}
-	if e := endingError("codex", res, timeout, partial); e != nil {
-		return e
-	}
-	if res.ExitCode != 0 {
-		log, _ := os.ReadFile(logPath)
-		return failedExit("codex", res.ExitCode, partial, string(log))
-	}
-	final, err := os.ReadFile(out)
-	if err != nil || len(bytes.TrimSpace(final)) == 0 {
-		return nexterr.Plain("codex 退出码 0，但没有写出最终消息（%s）。%s", out, partial)
-	}
-	_, err = d.out().Write(final)
-	return err
+	model, _ := cmd.Flags().GetString("model")
+	return runReviewProvider(d, reviewExecConfig{
+		Provider: "codex",
+		Bin:      bin,
+		Prompt:   prompt,
+		Cwd:      cwd,
+		Model:    model,
+		Effort:   effort,
+		Sandbox:  sandbox,
+		Out:      out,
+		Timeout:  timeout,
+	})
 }
 
 func codexImageCommand(d Deps) *cobra.Command {

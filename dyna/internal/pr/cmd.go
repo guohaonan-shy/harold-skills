@@ -17,6 +17,7 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/gitrun"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/pluginroot"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 )
 
@@ -457,7 +458,7 @@ func (d Deps) withMenu(err error) error {
 	if !ok || !se.NeedsMenu {
 		return err
 	}
-	menu, merr := ViewMenu(d.env()(EnvPluginRoot))
+	menu, merr := ViewMenu(pluginroot.Resolve(d.env()))
 	if merr != nil {
 		return fmt.Errorf("%s\n\n%v", se.Error(), merr)
 	}
@@ -600,7 +601,7 @@ func (d Deps) submit(file, base, evidenceDir, round, spec string) error {
 		}
 	}
 	if needsMenu {
-		if menu, err := ViewMenu(d.env()(EnvPluginRoot)); err != nil {
+		if menu, err := ViewMenu(pluginroot.Resolve(d.env())); err != nil {
 			fmt.Fprintf(&b, "\n\n%v", err)
 		} else {
 			fmt.Fprintf(&b, "\n\n%s", menu)

@@ -6,4 +6,4 @@ spec 已提交到 home（「实现」之前保证）。
 
 1. 先把 origin 取到最新，再让工作区站在分支上：当前分支已经是它（开场建 worktree 时开好的）就接着做；`show` 返回了分支就接上它；都没有就从 `origin/<主分支>` 新建，`<slug>` 取标题的几个词。
 2. 新建的分支先 `dyna git commit --empty -m "chore: 开工 #<号>"` 提一个空提交（分支比主分支没有新提交时开不了 PR），再 `dyna git push`。
-3. 用 Skill 工具调 `idea-loop:pr`，照它的「开 draft PR」开 PR（已有就跳过）。
+3. 调 `idea-loop:pr`，照它的「开 draft PR」开 PR（已有就跳过）。

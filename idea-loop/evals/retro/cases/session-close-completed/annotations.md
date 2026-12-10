@@ -1,6 +1,6 @@
 # session-close-completed
 
-> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle session-close-completed --run <那次的 run dir>`。
+> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle session-close-completed --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **当时的原话**：关闭的理由不应该是not planned……我们这次就是复现发现这个问题已经解决了。（人在 Toeflair#465 的 triage 会话里，说完「好的，那你关了吧」之后纠正的）
@@ -12,7 +12,7 @@
 代码提交 `467e1cd81` 在 Toeflair 仓库（GitHub `guohaonan-shy/Tofelair`），home 提交 `08548f3` 在 home 仓库，`--run-large` 按 `--worktree` 所在仓库取提交，取不到它们。要用 `--repo` 指到 Toeflair 的本地 checkout、`--home-repo` 指到 home 的本地 checkout：
 
 ```
-node ~/.idea-loop/bin/retro-replay.mjs --case session-close-completed --repo <Toeflair 本地 checkout> --home-repo <home 本地 checkout> --worktree <本 worktree>
+dyna eval replay --case session-close-completed --repo <Toeflair 本地 checkout> --home-repo <home 本地 checkout> --worktree <本 worktree>
 ```
 
 ## 材料怎么拼的（拼不出的在这里写明）

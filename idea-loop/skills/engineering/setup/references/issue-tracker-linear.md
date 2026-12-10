@@ -1,6 +1,6 @@
 # Issue tracker：Linear
 
-这个项目的需求以 Linear issue 的形式进来。读写 issue 用 Linear 的 MCP，做法见 `idea-loop:issues` 的 Linear 做法（用 Skill 工具调它）；翻状态的前提、PR 怎么算、正文格式仍由 idea-loop 的 `dyna issues` 判。
+这个项目的需求以 Linear issue 的形式进来。读写 issue 用 Linear 的 MCP，做法见 `idea-loop:issues` 的 Linear 做法（调它）；翻状态的前提、PR 怎么算、正文格式仍由 idea-loop 的 `dyna issues` 判。
 
 issue 是需求的入口，也是工作的队列：idea-loop 的调度给每个 triage、todo 的 issue 出一个会话（一个 issue 一个会话），从评估、设计一路走到实现合并。要做的事写在 spec 里（`docs/spec/<slug>/` 下的文件，工单也在那里），issue 里不放 spec 正文。
 
@@ -18,14 +18,22 @@ issue 是需求的入口，也是工作的队列：idea-loop 的调度给每个 
 | triage | `<Triage 状态名，没开写「—」>` | 分拣后会话用 MCP 翻 |
 | in-design | `<In Design 状态名，团队里没有就建一个>` | 会话用 MCP 翻：triage 会话收尾翻进来，设计冻结后翻 todo |
 | todo | `<Todo 状态名>` | 同上 |
-| in-progress | `<In Progress 状态名>` | PR 一开集成推；会话认领时先用 MCP 翻 |
+| in-progress | `<In Progress 状态名>` | PR 一开集成推；会话认领时先用 MCP 翻；父 issue 由它的 triage 会话整组讨论完用 MCP 翻 |
 | in-review | `<In Review 状态名>` | 集成按 PR 转 ready 推 |
-| done | `<Done 状态名>` | 集成在全部 PR 合并后推；没有 PR、凭证据关的由会话用 MCP 翻 |
+| done | `<Done 状态名>` | 集成在全部 PR 合并后推；没有 PR、凭证据关的由会话用 MCP 翻；父 issue 见「父 issue」 |
 | canceled | `<Canceled 状态名>`、`<Duplicate 状态名，没有就不写>` | 会话用 MCP 翻：重复的翻 Duplicate（`save_issue` 带 `duplicateOf` 指向原 issue），其余翻 Canceled |
 
 triage：用 / 跳过
 
 （选一个写在这一行：「triage：用」，或「triage：跳过」——团队没开 Triage 的写跳过，backlog 直接到 todo，不用 in-design，grill 与设计在 todo 的会话里做。）
+
+## 父 issue
+
+改同一处的几个 issue 归成一组：一个父 issue，其余挂在它下面当子 issue（Linear 原生的 sub-issue）。父 issue 不被调度派发，它的 triage 会话讨论完整组就翻 In Progress；子 issue 在父 issue 进了 In Progress 后各自被派。
+
+Parent auto-close：开 / 没开
+
+（选一个写在这一行，人在 Settings > Team > Workflow 看过的。开着时，子 issue 全标为 Done，父 issue 自动 Done；没开，或有子 issue 被取消而没触发的，父 issue 由人手动关。）
 
 ## 优先级
 

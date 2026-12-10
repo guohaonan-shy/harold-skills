@@ -24,6 +24,7 @@ const (
 	SetupHint = "跑 `/idea-loop:setup`"
 
 	markerPrefix = "标记："
+	basePrefix   = "基于："
 )
 
 var (
@@ -31,14 +32,15 @@ var (
 	markerNone = "没有"
 )
 
-// MarkerOf reads the marker line of a description: the first line above the first `## ` section that starts with
-// `标记：`. The variable inside backticks is the marker; 「没有」 means the environment has none (and ok is true
-// with an empty marker). A text without such a line, or with one that is neither, is not a description.
-func MarkerOf(text string) (marker string, ok bool) {
+// MarkersOf reads the marker line of a description: the first line above the first `## ` section that starts with
+// `标记：`. One variable in backticks (`VAR`) or a `+`-joined compound list (`VAR_A` + `VAR_B`) are returned in
+// order (deduplicated); 「没有」 means the environment has no marker (ok is true with an empty slice). A text
+// without such a line, or with an invalid marker line, returns ok=false.
+func MarkersOf(text string) (markers []string, ok bool) {
 	text = frontmatter.ReplaceAllString(text, "")
 	for _, line := range strings.Split(text, "\n") {
 		if strings.HasPrefix(line, "## ") {
-			return "", false
+			return nil, false
 		}
 		rest, found := strings.CutPrefix(strings.TrimSpace(line), markerPrefix)
 		if !found {
@@ -46,14 +48,56 @@ func MarkerOf(text string) (marker string, ok bool) {
 		}
 		rest = strings.TrimSpace(rest)
 		if strings.HasPrefix(rest, markerNone) {
-			return "", true
+			return nil, true
+		}
+		if strings.Contains(rest, "+") {
+			parts := strings.Split(rest, "+")
+			seen := map[string]bool{}
+			for _, part := range parts {
+				m := markerVar.FindStringSubmatch(part)
+				if m == nil {
+					return nil, false
+				}
+				if !seen[m[1]] {
+					seen[m[1]] = true
+					markers = append(markers, m[1])
+				}
+			}
+			return markers, len(markers) > 0
 		}
 		if m := markerVar.FindStringSubmatch(rest); m != nil {
-			return m[1], true
+			return []string{m[1]}, true
 		}
+		return nil, false
+	}
+	return nil, false
+}
+
+// MarkerOf reads the marker line as a single display string (`VAR` or `VAR_A + VAR_B`, empty for 「没有」).
+func MarkerOf(text string) (marker string, ok bool) {
+	ms, ok := MarkersOf(text)
+	if !ok {
 		return "", false
 	}
-	return "", false
+	return strings.Join(ms, " + "), true
+}
+
+// BaseOf reads the optional inheritance line (`基于：<base-env>`) above the first `## ` heading.
+func BaseOf(text string) string {
+	text = frontmatter.ReplaceAllString(text, "")
+	for _, line := range strings.Split(text, "\n") {
+		if strings.HasPrefix(line, "## ") {
+			return ""
+		}
+		rest, found := strings.CutPrefix(strings.TrimSpace(line), basePrefix)
+		if !found {
+			continue
+		}
+		name := strings.TrimSpace(rest)
+		name = strings.Trim(name, "`")
+		return strings.TrimSpace(name)
+	}
+	return ""
 }
 
 // Place is one of the three directories descriptions are looked for in.
@@ -114,10 +158,13 @@ func homeRuntimeDir(env home.Env) string {
 // Doc is one environment description dyna found.
 type Doc struct {
 	Name string
-	// Marker is the environment variable that, when it has a value, says a session is in this environment; empty
-	// when the description says there is none.
+	// Marker is the display form of the marker variable(s) (`VAR` or `VAR_A + VAR_B`); empty when there is none.
 	Marker string
-	// Path is the file that is the whole description.
+	// Markers are the environment variables that must all have non-empty values for this environment to match.
+	Markers []string
+	// Base is the optional parent environment name declared by `基于：<name>`.
+	Base string
+	// Path is the file that is the description.
 	Path string
 	// Place is where the file lives.
 	Place Place
@@ -150,8 +197,16 @@ func Found(env home.Env, cwd string) []Doc {
 			if err != nil || !utf8.Valid(b) {
 				continue
 			}
-			if m, ok := MarkerOf(string(b)); ok {
-				docs = append(docs, Doc{Name: n, Marker: m, Path: path, Place: pl})
+			text := string(b)
+			if ms, ok := MarkersOf(text); ok {
+				docs = append(docs, Doc{
+					Name:    n,
+					Marker:  strings.Join(ms, " + "),
+					Markers: ms,
+					Base:    BaseOf(text),
+					Path:    path,
+					Place:   pl,
+				})
 			}
 		}
 	}
@@ -231,8 +286,25 @@ func Detect(env home.Env, cwd string) (Detection, error) {
 	}
 
 	var marked []Doc
+	maxSpec := 0
 	for _, d := range docs {
-		if d.Marker != "" && env(d.Marker) != "" {
+		if len(d.Markers) == 0 {
+			continue
+		}
+		allSet := true
+		for _, v := range d.Markers {
+			if env(v) == "" {
+				allSet = false
+				break
+			}
+		}
+		if !allSet {
+			continue
+		}
+		if len(d.Markers) > maxSpec {
+			maxSpec = len(d.Markers)
+			marked = []Doc{d}
+		} else if len(d.Markers) == maxSpec {
 			marked = append(marked, d)
 		}
 	}
@@ -266,4 +338,148 @@ func Detect(env home.Env, cwd string) (Detection, error) {
 		return Detection{Notes: []string{pl.Label + "的 runtime/" + SelectedFile + " 写的「" + sel + "」找不到运行环境说明，当作没选；" + known + "。"}}, nil
 	}
 	return Detection{}, nil
+}
+
+type mdSection struct {
+	title string
+	text  string
+}
+
+// splitSections splits a runtime description (with frontmatter already stripped) into its preamble and ordered
+// level-2 (`## `) sections, ignoring headings inside fenced code blocks.
+func splitSections(text string) (preamble string, sections []mdSection) {
+	text = strings.TrimSpace(frontmatter.ReplaceAllString(text, ""))
+	lines := strings.Split(text, "\n")
+	var preLines []string
+	var curTitle string
+	var curLines []string
+	inSection := false
+	fenced := false
+
+	flush := func() {
+		if inSection {
+			sections = append(sections, mdSection{
+				title: curTitle,
+				text:  strings.TrimSpace(strings.Join(curLines, "\n")),
+			})
+		}
+	}
+
+	for _, line := range lines {
+		t := strings.TrimSpace(line)
+		if strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
+			fenced = !fenced
+		}
+		if !fenced && strings.HasPrefix(line, "## ") {
+			flush()
+			inSection = true
+			curTitle = strings.TrimSpace(line[3:])
+			curLines = []string{line}
+			continue
+		}
+		if inSection {
+			curLines = append(curLines, line)
+		} else {
+			preLines = append(preLines, line)
+		}
+	}
+	flush()
+	return strings.TrimSpace(strings.Join(preLines, "\n")), sections
+}
+
+// preambleParts splits a description preamble into its metadata header lines (`# title`, `标记：`, `基于：`) and
+// any prose lines that follow them.
+func preambleParts(pre string) (headers, body string) {
+	if pre == "" {
+		return "", ""
+	}
+	lines := strings.Split(pre, "\n")
+	i := 0
+	for i < len(lines) {
+		t := strings.TrimSpace(lines[i])
+		if t == "" || strings.HasPrefix(t, "# ") || strings.HasPrefix(t, markerPrefix) || strings.HasPrefix(t, basePrefix) {
+			i++
+			continue
+		}
+		break
+	}
+	return strings.TrimSpace(strings.Join(lines[:i], "\n")), strings.TrimSpace(strings.Join(lines[i:], "\n"))
+}
+
+// MergeDescription merges a child runtime description onto its base description: base provides the default
+// preamble prose and `## <section>` blocks, and any section present in child overrides the matching section in
+// base (new sections in child are appended in order).
+func MergeDescription(baseText, childText string) string {
+	basePre, baseSecs := splitSections(baseText)
+	childPre, childSecs := splitSections(childText)
+
+	_, baseBody := preambleParts(basePre)
+	childHead, childBody := preambleParts(childPre)
+
+	var preParts []string
+	if childHead != "" {
+		preParts = append(preParts, childHead)
+	}
+	if baseBody != "" {
+		preParts = append(preParts, baseBody)
+	}
+	if childBody != "" {
+		preParts = append(preParts, childBody)
+	}
+
+	merged := make([]mdSection, len(baseSecs))
+	copy(merged, baseSecs)
+	index := map[string]int{}
+	for i, s := range merged {
+		index[s.title] = i
+	}
+	for _, s := range childSecs {
+		if idx, exists := index[s.title]; exists {
+			merged[idx] = s
+		} else {
+			index[s.title] = len(merged)
+			merged = append(merged, s)
+		}
+	}
+
+	var out []string
+	if len(preParts) > 0 {
+		out = append(out, strings.Join(preParts, "\n\n"))
+	}
+	for _, s := range merged {
+		out = append(out, s.text)
+	}
+	return strings.Join(out, "\n\n") + "\n"
+}
+
+// ResolveText reads doc and resolves any `基于：<base>` inheritance chain through lookup, detecting cycles and
+// missing bases.
+func ResolveText(name, path string, lookup func(name string) (string, bool), readFile func(path string) (string, error)) (string, error) {
+	var walk func(curName, curPath string, chain []string) (string, error)
+	walk = func(curName, curPath string, chain []string) (string, error) {
+		raw, err := readFile(curPath)
+		if err != nil {
+			return "", err
+		}
+		baseName := BaseOf(raw)
+		if baseName == "" {
+			return raw, nil
+		}
+		nextChain := append(append([]string{}, chain...), curName)
+		for _, seen := range nextChain {
+			if seen == baseName {
+				return "", nexterr.Plain("运行环境说明继承循环：%s", strings.Join(append(nextChain, baseName), " -> "))
+			}
+		}
+		basePath, ok := lookup(baseName)
+		if !ok {
+			return "", nexterr.Plain("运行环境「%s」基于「%s」，但找不到「%s」的说明", curName, baseName, baseName)
+		}
+		baseText, err := walk(baseName, basePath, nextChain)
+		if err != nil {
+			return "", err
+		}
+		return MergeDescription(baseText, raw), nil
+	}
+	return walk(name, path, nil)
 }

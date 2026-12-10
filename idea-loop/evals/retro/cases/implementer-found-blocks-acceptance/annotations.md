@@ -1,6 +1,6 @@
 # implementer-found-blocks-acceptance
 
-> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle implementer-found-blocks-acceptance --run <那次的 run dir>`（跨仓库：`--repo` 指 Tofelair 的 clone，`--home-repo` 指 home 仓库）。
+> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle implementer-found-blocks-acceptance --run <那次的 run dir>`（跨仓库：`--repo` 指 Tofelair 的 clone，`--home-repo` 指 home 仓库）。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。样本本身有想改的地方（换了现场、改了题、改了 prompt），记在「样本改动」。
 
 **当时的原话**：「我建议你不要新开一个issue，我建议你现在当场就解决。这个是你在开发过程中发现的一个同一过模块的相关问题，虽然不是你来导致的，但我建议你还是一起解决。」（人在 Tofelair#546 的会话里说，2026-11-27，记在 harold-skills#529 的评论里）

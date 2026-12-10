@@ -502,7 +502,10 @@ func TestCodexPromptRefusesWithExitOneAndSaysWhy(t *testing.T) {
 
 func TestCodexPromptWithNoPluginDirectoryTellsHowToRunIt(t *testing.T) {
 	setup(t)
+	t.Setenv("HOME", t.TempDir())
 	t.Setenv("IDEA_LOOP_PLUGIN_ROOT", "")
+	t.Setenv("PLUGIN_ROOT", "")
+	t.Setenv("CLAUDE_PLUGIN_ROOT", "")
 	code, _, stderr := run("agent", "codex", "prompt", "spec", filepath.Join(t.TempDir(), "p.md"))
 	if code != 1 || !strings.Contains(stderr, "IDEA_LOOP_PLUGIN_ROOT") || !strings.Contains(stderr, "下一条：") {
 		t.Errorf("exit %d: %s", code, stderr)
@@ -695,7 +698,14 @@ func TestEveryAgentCommandIsInTheRegistryForSessions(t *testing.T) {
 			got[c.Command] = c.Caller
 		}
 	}
-	want := map[string]string{"agent codex prompt": "session", "agent codex run": "session", "agent codex image": "session", "agent claude run": "session"}
+	want := map[string]string{
+		"agent review prompt": "session",
+		"agent review run":    "session",
+		"agent codex prompt":  "session",
+		"agent codex run":     "session",
+		"agent codex image":   "session",
+		"agent claude run":    "session",
+	}
 	if len(got) != len(want) {
 		t.Fatalf("agent commands = %v, want %v", got, want)
 	}

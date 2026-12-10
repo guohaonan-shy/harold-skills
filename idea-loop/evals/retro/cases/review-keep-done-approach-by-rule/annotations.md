@@ -1,6 +1,6 @@
 # review-keep-done-approach-by-rule
 
-> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle review-keep-done-approach-by-rule --run <那次的 run dir>`。
+> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle review-keep-done-approach-by-rule --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **当时的原话**：C1 选 B，保持现状（人在 #148 PR #274 第 1 轮 review 回的，`docs/raw/decisions/148.md` 题 1）

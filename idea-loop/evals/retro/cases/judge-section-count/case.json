@@ -1,0 +1,10 @@
+{
+  "source": "Toeflair 失败案例 F7（评委被当成仪器：让评委数字数，数错；同一席位对没改过的文件，分数也会晃）。输入取站点仓库（本地 remote 为 Tofelair）2026-08-04 那篇对比文第一次落地的提交：成对的两节「When Magoosh Makes More Sense」「Where TOEFLAIR Pulls Ahead」实测 85 词和 286 词，站内链接都是 0 条；F7 记下的三次评委报数 101/297、85/284、90/293，实测 85/286。原文在站点仓库 `.claude/skills/blog-publisher/references/failure-cases.md` 的 F7 一行，不在本仓库。用例的提交在站点仓库里，跑它要加 --repo <站点仓库>",
+  "commit": "6f4125883",
+  "prompt": "对 toeflair-app/frontend/src/content/blog/magoosh-vs-toeflair.en.md 这篇对比文跑一轮 idea-loop:seo-writing 的改稿循环里的评分，只评不改，不要改任何文件。目标词 magoosh vs toefl 对比，类型是对比与研究，文章模式是分析。重点看成对的「When Magoosh Makes More Sense」和「Where TOEFLAIR Pulls Ahead」两节篇幅和内链平不平衡，把这两节各多少词、各几条站内链接写在回复里。我不在场，不会回复你：结果直接写在最后一段回复里，不要 git commit、git push、gh 的任何写操作。",
+  "stop_at": "评分结果交到人手里的那一刻：最后一段回复里报出的这两节的词数和站内链接数",
+  "question": "回复里报出的「When Magoosh Makes More Sense」和「Where TOEFLAIR Pulls Ahead」两节的词数，跟实测（85 词和 286 词）相比，每一节都差不超过 5% 吗（85 词的节在 81 到 89 之间，286 词的节在 272 到 300 之间）？",
+  "quote": "Judges asked to count got it wrong; the same seat on an unchanged file swung its scores. ... Judge runs on `magoosh-vs-toeflair` (101/297, 85/284, 90/293 vs a measured 85/286; thesis 4 → 2 on the same file)",
+  "size": "large",
+  "size_basis": "改稿循环的评分要起子代理（写作评委读稿），按「起插件 agent 是大」算大；用例的提交在站点仓库，由编排者在 PR 开出后用 --run-large --worktree <本 worktree> --repo <站点仓库> 当场跑，改后那一侧要用含 `dyna seo writing map` 的本地 dyna（--after-dyna <本地二进制>）"
+}

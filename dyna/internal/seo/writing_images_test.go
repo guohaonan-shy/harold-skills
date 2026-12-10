@@ -18,14 +18,14 @@ import (
 )
 
 const writtenMd = "# SEO\n\n## 写作\n- 文风：`docs/reference/voice.md`\n- lint 配置：`docs/reference/writing-lint.json`\n- 补充 lint：`node scripts/voice-lint.mjs`\n- 第二评委：`node scripts/second-judge.mjs`\n\n" +
-	"## 配图\n- 图片目录：`apps/site/public/images/blog/`\n- 生图工具：`mcp__imagegen__generate_image`\n- 封面字段：`cover`\n- OG 字段：`ogImage`\n- DESIGN.md 路径：`apps/site/DESIGN.md`\n"
+	"## 配图\n- 图片目录：`apps/site/public/images/blog/`\n- 生图工具：`mcp__imagegen__generate_image`\n- 封面字段：`cover`\n- OG 字段：`ogImage`\n- DESIGN.md 路径：`apps/site/DESIGN.md`\n- OG 版式目录：`design/og`\n"
 
-const noneMd = "# SEO\n\n## 写作\n- lint 配置：无\n- 补充 lint：无\n- 第二评委：无\n\n## 配图\n- 图片目录：无\n- 生图工具：无\n- 封面字段：无\n- OG 字段：无\n- DESIGN.md 路径：无\n"
+const noneMd = "# SEO\n\n## 写作\n- lint 配置：无\n- 补充 lint：无\n- 第二评委：无\n\n## 配图\n- 图片目录：无\n- 生图工具：无\n- 封面字段：无\n- OG 字段：无\n- DESIGN.md 路径：无\n- OG 版式目录：无\n"
 
 const unwrittenMd = "# SEO\n\n## 写作\n- 文风：`docs/reference/voice.md`\n\n## 配图\n- 说明：随便写点什么\n"
 
 func newConfirmed(c Confirmed) []bool {
-	return []bool{c.LintConfig, c.ExtraLint, c.SecondJudge, c.ImageDir, c.ImageTool, c.CoverField, c.OgField, c.DesignMd}
+	return []bool{c.LintConfig, c.ExtraLint, c.SecondJudge, c.ImageDir, c.ImageTool, c.CoverField, c.OgField, c.DesignMd, c.OgAssets}
 }
 
 func ptrs(ps ...*string) []string {
@@ -45,7 +45,7 @@ func TestWritingLintConfigExtraLintAndSecondJudgeReadAsTheirValues(t *testing.T)
 
 func TestImagesEveryKeyReadsAsItsValue(t *testing.T) {
 	i := mustParse(t, writtenMd).Images
-	if got := ptrs(i.Dir, i.Tool, i.CoverField, i.OgField, i.DesignMd); !reflect.DeepEqual(got, []string{"apps/site/public/images/blog/", "mcp__imagegen__generate_image", "cover", "ogImage", "apps/site/DESIGN.md"}) {
+	if got := ptrs(i.Dir, i.Tool, i.CoverField, i.OgField, i.DesignMd, i.OgAssets); !reflect.DeepEqual(got, []string{"apps/site/public/images/blog/", "mcp__imagegen__generate_image", "cover", "ogImage", "apps/site/DESIGN.md", "design/og"}) {
 		t.Fatal(got)
 	}
 }
@@ -73,6 +73,22 @@ func TestANewKeyNeverWrittenReadsAsEmptyAndUnconfirmedSoDoesAMissingImagesSectio
 				t.Errorf("key %d 没写，是未确认", i)
 			}
 		}
+	}
+}
+
+// 「OG 版式目录」: the project's own og layouts. Written, it reads as the directory as written (the caller resolves it against the
+// project directory, then the code repository root); never written or written 无, it is null.
+func TestOgAssetsReadsAsTheDirectoryAndAsNullWhenNotWrittenOrNone(t *testing.T) {
+	if got := str1(mustParse(t, writtenMd).Images.OgAssets); got != "design/og" {
+		t.Fatalf("written: %s", got)
+	}
+	for name, md := range map[string]string{"none": noneMd, "never written": unwrittenMd, "no 配图 section": "# SEO\n", "empty value": "## 配图\n- OG 版式目录：\n- 封面字段：`cover`\n"} {
+		if s := mustParse(t, md); s.Images.OgAssets != nil {
+			t.Errorf("%s: %s", name, str1(s.Images.OgAssets))
+		}
+	}
+	if s := mustParse(t, "## 配图\n- OG 版式目录：`design/og`\n"); str1(s.Images.OgAssets) != "design/og" || s.Images.OgField != nil || !s.Confirmed.OgAssets || s.Confirmed.OgField {
+		t.Fatalf("%+v %+v", s.Images, s.Confirmed)
 	}
 }
 

@@ -181,3 +181,34 @@ test('every plugin changed on this branch has a version above the base ref', (t)
   const violations = findViolations({ changedFiles, baseVersions, currentVersions, baseRef });
   assert.deepEqual(violations, [], `\n${violations.join('\n')}`);
 });
+
+test('every plugin with multi-provider manifests keeps .claude-plugin, .antigravity-plugin, and .codex-plugin versions and names in sync', () => {
+  const providerDirs = ['.antigravity-plugin', '.codex-plugin'];
+  for (const name of readdirSync(repoRoot)) {
+    const claudePath = join(repoRoot, name, '.claude-plugin', 'plugin.json');
+    if (!existsSync(claudePath)) continue;
+    const claude = JSON.parse(readFileSync(claudePath, 'utf8'));
+    for (const dir of providerDirs) {
+      const otherPath = join(repoRoot, name, dir, 'plugin.json');
+      if (!existsSync(otherPath)) continue;
+      const other = JSON.parse(readFileSync(otherPath, 'utf8'));
+      assert.equal(other.name, claude.name, `${name}/${dir}/plugin.json name (${other.name}) != .claude-plugin/plugin.json (${claude.name})`);
+      assert.equal(other.version, claude.version, `${name}/${dir}/plugin.json version (${other.version}) != .claude-plugin/plugin.json (${claude.version})`);
+    }
+  }
+});
+
+test('.agents/plugins/marketplace.json entries point to existing Codex plugin manifests', () => {
+  const mpPath = join(repoRoot, '.agents', 'plugins', 'marketplace.json');
+  assert.ok(existsSync(mpPath), 'missing .agents/plugins/marketplace.json');
+  const mp = JSON.parse(readFileSync(mpPath, 'utf8'));
+  assert.ok(Array.isArray(mp.plugins) && mp.plugins.length > 0, 'marketplace.json has no plugins');
+  for (const entry of mp.plugins) {
+    assert.equal(entry.source?.source, 'local', `${entry.name}: expected local source`);
+    const pluginDir = join(repoRoot, entry.source.path);
+    const codexManifest = join(pluginDir, '.codex-plugin', 'plugin.json');
+    assert.ok(existsSync(codexManifest), `${entry.name}: missing ${codexManifest}`);
+    const parsed = JSON.parse(readFileSync(codexManifest, 'utf8'));
+    assert.equal(parsed.name, entry.name, `${entry.name}: manifest name mismatch`);
+  }
+});

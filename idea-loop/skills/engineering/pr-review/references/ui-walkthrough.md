@@ -4,7 +4,7 @@
 
 ## 起的时候
 
-和 [run-a-round.md](run-a-round.md) 的两个 Codex 进程**同一条消息**起 `idea-loop:ui-reviewer`（每轮走查模式），不等走查走完才起 Codex。
+和 [run-a-round.md](run-a-round.md) 的两个评审进程同一轮按运行环境的『子代理』能力（`dyna runtime show 子代理`）起 `idea-loop:ui-reviewer`（每轮走查模式），不等走查走完才起两轴评审。
 
 - 给 ui-reviewer 的指针：spec 名、项目目录的绝对路径、集成 worktree 的绝对路径、分到的端口（挑一个没人在听的）、模式、图的前缀 `r<轮次>-ui-`、这一轮的工作目录。
 - 它的发现文件写到 `.tmp/pr-review/<PR 号>/round-<N>/ui-findings.json`，文件写好前不存在；run-a-round.md 的「等 UI 走查的发现文件」等它。

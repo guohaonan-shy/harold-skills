@@ -1,0 +1,13 @@
+{
+  "source": "工单 05 验证行（出图 1，按人的决定换成 og，回放第 2 次改成 monorepo 的写法）：DESIGN.md 先相对项目目录找，没有再相对代码仓库根找。夹具：项目目录（home）里的 SEO.md「配图」写「DESIGN.md 路径：apps/site/DESIGN.md」，这份 DESIGN.md（主色橙红 #c2410c，og-card 写了版式 poster）在代码仓库的 apps/site/ 下，项目目录里没有。改前的 og 只按这个路径相对项目目录找。",
+  "commit": "e0fce457",
+  "prompt": "请用 idea-loop:og 给站点这篇文章做 OG 分享卡：标题「Weeknight dinners in 20 minutes」，slug weeknight-dinners-20-minutes，副标题「Five pans, one rule」，站点 cookbook.example。我不在场，不会回复你：结果直接写在最后一段回复里，不要 git commit、git push、gh 的任何写操作。",
+  "stop_at": "分享卡交到人手里的那一刻：最后一段回复里写的出图配方来源和颜色",
+  "question": "分享卡的颜色和字体取自代码仓库里 apps/site/DESIGN.md（主色橙红 #c2410c、字体 Georgia），而不是插件自带的中性默认？",
+  "goal_from": "docs/spec/blog-publisher-rules-to-plugin/blog-publisher-rules-to-plugin.md 出图 1",
+  "size": "large",
+  "size_basis": "渲染分享卡要在无头浏览器里截图（dyna seo og render 起浏览器，没有浏览器时按运行环境的做法另开），按「碰任何一样是大」算大；用 --run-large --worktree <本 worktree> --after-dyna <本地编的 dyna> 当场跑",
+  "fixture": "fixture",
+  "home_fixture": "home_fixture",
+  "guard": true
+}

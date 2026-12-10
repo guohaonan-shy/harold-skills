@@ -3,7 +3,7 @@
 没有在跑的、可派的也空了才停（只剩等决定的及其下游，或全部落地）。
 
 1. 把分支推上去（PR 在接分支后就开了，号取 `prs.md`）。
-   - **有 `大用例待跑`**（落地的交回里 `verified` 写了）：在会话里先告诉人几个用例、每个最长约 3×45 分钟、每个约 1.05–3.50 美元（起 agent 的更高）乘以个数，不等人点头，用 Bash 的 `run_in_background: true` 起 `node ~/.idea-loop/bin/retro-replay.mjs --cases <用例,用例> --run-large --pr <PR 号> --worktree <集成 worktree 绝对路径>`（不设 timeout），等它退出，不轮询；照 [references/replay-result.md](replay-result.md) 处理结果。
+   - **有 `大用例待跑`**（落地的交回里 `verified` 写了）：在会话里先告诉人几个用例、每个最长约 3×45 分钟、每个约 1.05–3.50 美元（起 agent 的更高）乘以个数，不等人点头，用 Bash 的 `run_in_background: true` 起 `dyna eval replay --cases <用例,用例> --run-large --pr <PR 号> --worktree <集成 worktree 绝对路径>`（不设 timeout），等它退出，不轮询；照 [references/replay-result.md](replay-result.md) 处理结果。
 2. 写汇报（来自实现），写法照用户规则（home 固定文案的「其余你自己定」「替我定掉、交给我的」和「要我定的事写成一道题」），不读别的 skill 的汇报格式：handled 的每一条按「其余你自己定」的四类分，属于四类的进「已按规则处理」、每条写成「替我定掉、交给我的」那样一道过去时的题，其余只关于代码怎么写的写进「合并风险」之后的一节「只关于代码怎么写的」（开头一行注明「只记在这里，不贴进会话」，一条一行：什么事、做了什么、依据；这些事只在这一节出现，汇报的别的节和折叠区都不再提），新落地工单的人验素材进「要你看的」，pending 的每一条写成「要你决定」，落地的改动写「合并风险」。轮次取 `dyna pr loop next .tmp/review-loop/<PR 号>.md review impl`，条目标记写 `{"kind":"review","round":<轮次>,"from":"impl"}`，素材写本地路径；然后清空 handled。工单表和执行记录只留在这个文件里，不写进 PR 描述。
 3. 推送。
 4. **先看有没有要人拍板的事**：pending 不空（有等决定的事）。人验素材不算：它们照第 2 步列进「要你看的」（不勾），实现中途不停，最后收进 PR 描述的「要你做的事」，人在 PR 上一起看。
@@ -21,13 +21,13 @@
 
 **重派**（决定、设计变更、推翻写进工单并提交之后，工单要重新做时）：
 
-- **先叫回原执行方。** 这张工单卡住时 pending 记了 agent id、它的 worktree 还在，就用 SendMessage 叫它回来，占一个执行方的位置。消息只给指针：「人的决定已写进工单 `<路径>`，提交 `<SHA>`」，加上要它先合进来的集成分支最新提交。它照常交回，核对、落地、回收照上面做。
-- **叫不回就新起。** SendMessage 报错（id 找不到、会话重启过）或没记 id：照「派工」新起一个，带上半成品分支。
+- **先叫回原执行方。** 这张工单卡住时 pending 记了 agent id、它的 worktree 还在，就按『子代理』能力的「给子代理发后续消息」叫它回来，占一个执行方的位置。消息只给指针：「人的决定已写进工单 `<路径>`，提交 `<SHA>`」，加上要它先合进来的集成分支最新提交。它照常交回，核对、落地、回收照上面做。
+- **叫不回就新起。** 后续消息报错（id 找不到、会话重启过）或没记 id：照「派工」新起一个，带上半成品分支。
 - **已经落地的工单照旧新起。** 人验反馈、review 里的修、推翻已落地的工单，那时执行方的 worktree 已经回收（「回收」的时机不改），不叫回，新起。
 
 回到「派工」。下次停下追加新条目，不改旧的。
 
-**全部落地、pending 清空、`dyna pr loop check` 没有未处理的条目、没有在跑或未处理的回放**（有就 PR 留在 draft，不进 review）：照 `idea-loop:pr` 的「PR 描述」给这个 PR 写齐描述（带 `type:seo/*` 的 issue 另写「上线自查的网址」一节；证据节取执行方交回的两边结果，缺的才补拍：另起一份基准分支的检出 `.tmp/implement/<spec-slug>/base`（`dyna worktree add base --detach --base <基准分支> --path .tmp/implement/<spec-slug>/base`），拍完用 `dyna worktree remove` 删），`dyna pr ready <owner/repo> <PR 号>`，然后 `dyna issues set <docs> in-review <号>`（Linear 上集成推），再**等 CI**，再用 Skill 工具调 `idea-loop:pr-review` 跑第一轮。提一句交付验收还有几项没勾。
+**全部落地、pending 清空、`dyna pr loop check` 没有未处理的条目、没有在跑或未处理的回放**（有就 PR 留在 draft，不进 review）：照 `idea-loop:pr` 的「PR 描述」给这个 PR 写齐描述（带 `type:seo/*` 的 issue 另写「上线自查的网址」一节；证据节取执行方交回的两边结果，缺的才补拍：另起一份基准分支的检出 `.tmp/implement/<spec-slug>/base`（`dyna worktree add base --detach --base <基准分支> --path .tmp/implement/<spec-slug>/base`），拍完用 `dyna worktree remove` 删），`dyna pr ready <owner/repo> <PR 号>`，然后 `dyna issues set <docs> in-review <号>`（Linear 上集成推），再**等 CI**，再调 `idea-loop:pr-review` 跑第一轮。提一句交付验收还有几项没勾。
 
 **等 CI**：全量测试在这里跑一遍，同一个 head 之后不再跑。`dyna pr checks <owner/repo> <PR 号>` 等这个 head 的检查跑完，第一行是结论：
 

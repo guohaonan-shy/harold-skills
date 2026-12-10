@@ -1,6 +1,6 @@
 # to-spec-verify-each-change
 
-> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle to-spec-verify-each-change --run <那次的 run dir>`。
+> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle to-spec-verify-each-change --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **这是目标用例，不是回放**：题不是从人当时的原话写出的，是从 spec `docs/spec/skill-change-verify/skill-change-verify.md` 的期望行为 1 写出的：改 skill 的 spec 里，每处改动都有一行「验证：」，五种之一，不写「不涉及」。

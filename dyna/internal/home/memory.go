@@ -12,11 +12,13 @@ import (
 
 // The measuring step of dreaming's memory pass. One device has one memory, <home>/memory/, whose root index
 // MEMORY.md Claude Code loads on every turn: past 140 lines a write is refused, past 25,000 bytes the tail is cut.
-// Entries that belong to one project live under <home>/projects/<name>/memory/, with an index of their own that
-// is not loaded every turn and has no size limit. This measures and never judges content.
+// Entries that belong to one project live under <home>/projects/<name>/memory/, with an index of their own whose
+// links, orphan files, and 80-line / 12 KB budget warnings are checked here too. This measures and never judges content.
 const (
-	MemoryMaxLines = 140
-	MemoryMaxBytes = 25000
+	MemoryMaxLines         = 140
+	MemoryMaxBytes         = 25000
+	ProjectMemoryWarnLines = 80
+	ProjectMemoryWarnBytes = 12 * 1024
 
 	projectSection    = "项目"
 	projectIndexShape = "projects/<名字>/memory/MEMORY.md"
@@ -92,6 +94,7 @@ func resolveFrom(dir, target string) string {
 // MemoryReport is what CheckMemory found.
 type MemoryReport struct {
 	Problems []string
+	Warnings []string
 	Lines    int
 	Bytes    int
 }
@@ -100,9 +103,10 @@ type MemoryReport struct {
 func (r MemoryReport) OK() bool { return len(r.Problems) == 0 }
 
 // CheckMemory checks a memory directory: the root index is within 140 lines and 25,000 bytes; every link of the
-// root index and of each project index points at a file that exists; every entry file of the root directory is
-// listed in the root index; every line of the root index's 项目 section points at an existing project memory index
-// that sits where such an index belongs.
+// root index and of each project index points at a file that exists; every entry file of the root directory and
+// of each project memory directory is listed in its index; every line of the root index's 项目 section points at
+// an existing project memory index that sits where such an index belongs; and each project index warns past
+// 80 lines or 12 KB (or if it exists on disk without being listed in the root index's 项目 section).
 func CheckMemory(dir string) (MemoryReport, error) {
 	root := filepath.Join(dir, "MEMORY.md")
 	if !isFile(root) {
@@ -116,6 +120,7 @@ func CheckMemory(dir string) (MemoryReport, error) {
 	lines, bytes := MeasureIndex(text)
 	rep := MemoryReport{Lines: lines, Bytes: bytes}
 	add := func(format string, a ...any) { rep.Problems = append(rep.Problems, fmt.Sprintf(format, a...)) }
+	addWarn := func(format string, a ...any) { rep.Warnings = append(rep.Warnings, fmt.Sprintf(format, a...)) }
 	if lines > MemoryMaxLines {
 		add("根索引 %s 有 %d 行，超 %d 行", root, lines, MemoryMaxLines)
 	}
@@ -133,6 +138,7 @@ func CheckMemory(dir string) (MemoryReport, error) {
 		}
 	}
 	rootLinked := map[string]bool{}
+	linkedProjectIndexes := map[string]bool{}
 	var projectIndexes []string
 
 	for _, line := range strings.Split(text, "\n") {
@@ -169,7 +175,24 @@ func CheckMemory(dir string) (MemoryReport, error) {
 			if err != nil || !projectIndexPath.MatchString(filepath.ToSlash(rel)) {
 				add("「## %s」的一行指到 %s，不在 %s 这个位置", projectSection, t, projectIndexShape)
 			} else {
-				projectIndexes = append(projectIndexes, p)
+				clean := filepath.Clean(p)
+				linkedProjectIndexes[clean] = true
+				projectIndexes = append(projectIndexes, clean)
+			}
+		}
+	}
+
+	// also discover any projects/*/memory/MEMORY.md on disk so unlinked project indexes are governed too
+	if discovered, err := filepath.Glob(filepath.Join(filepath.Dir(dir), "projects", "*", "memory", "MEMORY.md")); err == nil {
+		sort.Strings(discovered)
+		for _, p := range discovered {
+			clean := filepath.Clean(p)
+			if !isFile(clean) {
+				continue
+			}
+			if !linkedProjectIndexes[clean] {
+				addWarn("警告: 项目索引 %s 未在根索引「## %s」里登记", clean, projectSection)
+				projectIndexes = append(projectIndexes, clean)
 			}
 		}
 	}
@@ -184,9 +207,40 @@ func CheckMemory(dir string) (MemoryReport, error) {
 		if err != nil {
 			return rep, err
 		}
-		for _, t := range LocalLinks(string(ib)) {
-			if !isFile(resolveFrom(filepath.Dir(index), t)) {
+		itext := string(ib)
+		pLines, pBytes := MeasureIndex(itext)
+		if pLines > ProjectMemoryWarnLines {
+			addWarn("警告: 项目索引 %s 有 %d 行，超告警线 %d 行", index, pLines, ProjectMemoryWarnLines)
+		}
+		if pBytes > ProjectMemoryWarnBytes {
+			addWarn("警告: 项目索引 %s 有 %d 字节（%.1f KB），超告警线 %d 字节（12 KB）", index, pBytes, float64(pBytes)/1024, ProjectMemoryWarnBytes)
+		}
+		projDir := filepath.Dir(index)
+		projLinked := map[string]bool{}
+		for _, t := range LocalLinks(itext) {
+			p := filepath.Clean(resolveFrom(projDir, t))
+			if isFile(p) {
+				projLinked[p] = true
+			} else {
 				add("项目索引 %s 的链接 %s 指到的文件不存在", index, t)
+			}
+		}
+		pEntries, err := os.ReadDir(projDir)
+		if err != nil {
+			return rep, err
+		}
+		pNames := make([]string, 0, len(pEntries))
+		for _, e := range pEntries {
+			pNames = append(pNames, e.Name())
+		}
+		sort.Strings(pNames)
+		for _, name := range pNames {
+			p := filepath.Clean(filepath.Join(projDir, name))
+			if name == "MEMORY.md" || !strings.HasSuffix(name, ".md") || !isFile(p) {
+				continue
+			}
+			if !projLinked[p] {
+				add("项目目录 %s 的条目文件 %s 没进项目索引", projDir, name)
 			}
 		}
 	}
