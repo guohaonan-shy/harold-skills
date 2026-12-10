@@ -1,7 +1,6 @@
 /**
- * Tripwire — a doc that needs another skill right now says 「调 `idea-loop:<name>`」 (writing-for-agents,
- * SKILL-MECHANICS 「引用另一个 skill」), never 「按 `idea-loop:<name>` … 执行」, which does not say to load it.
- * Scans skills/ and agents/; a hit prints file:line and the sentence.
+ * The wording 「调 `idea-loop:<name>`」 is agreed in writing-for-agents, SKILL-MECHANICS 「引用另一个 skill」:
+ * 「按 … 执行」 does not tell the agent to load the skill.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
