@@ -27,8 +27,8 @@ In Codex, add the same repository as a marketplace and install `design-studio` f
 | Skill | What it does |
 |---|---|
 | `uiux-design` | The design entry: from the first intent to a frozen canvas, in three phases. The intent grill (references from a design library, questions, a prototype of the product's primary viewport), polishing (designer and critic take turns by themselves; it stops on a direction opinion, a high enough score, no progress, or eight rounds), and the other viewports once the primary one is signed. The human sees one page throughout, whose link never changes. Working files are in `docs/design/tmp/<name>/`; the result is `canvas/freeze.json` there (the signed canvas, the matrix, tolerances, the figures, the files written), which whoever asked takes from there: the skill edits no requirements file and commits nothing |
-| `design-archive` | The record of what is live, `docs/design/prod/`: a graph of page states, the edges between them, the components and motion they use, each with its code and its screenshots. Structure, writing, shooting, checking, looking up, merging a finished change in, reviewing an implementation, the pictures used as evidence |
-| `design-modeling` | What a project's `DESIGN.md` may hold and how it is written: new, distilled from candidates, reconciled with the code |
+| `design-archive` | The record of what is live, `docs/design/prod/`: a graph of page states, the edges between them, the components and motion they use, each with its code and its screenshots. Structure, writing, shooting, checking, looking up, merging a finished change in, reviewing an implementation, reconciling it with the running app (say "对账设计档案": the findings are put to the human, and only what the human agrees to is written), a first scan of a site that has none, the pictures used as evidence |
+| `design-modeling` | What a project's `DESIGN.md` may hold and how it is written: new, distilled from candidates ("蒸馏候选"), one rule on the spot ("记一条视觉规则"), reconciled with the code. The human agrees to every wording before it is written |
 | `design-change-sync` | A change accepted after the freeze, put back into the canvas: the designer edits only the affected cells, the critic gives opinions on them, the human decides; showing the human and committing are the caller's |
 
 ## Agents
@@ -39,7 +39,7 @@ In Codex, add the same repository as a marketplace and install `design-studio` f
 | `designer` | The only editor of the canvas |
 | `ui-master` | The critic: sees screenshots only, a fresh one each time. It is an advisor: it lists the biggest gaps, each `direction`, `pattern` or `craft`, assesses the human's reasoning and gives a score; whether to stop is never its call |
 | `ui-reviewer` | Walks an implementation against the frozen canvas and the archive: each round, for the archive, or to reconcile. Whoever starts it gives the inputs its definition lists (mode, design name, project, code and output directories, …) and reads `<output directory>/result.json`: `pass`, `fail`, `incomplete` or `skipped`, with the findings |
-| `design-steward` | Keeps `DESIGN.md`: every proposed change to it comes from this one |
+| `design-steward` | Keeps `DESIGN.md`: proposes the changes a distillation or a reconcile finds, with evidence; writes none of them |
 
 The definitions pin no model; whoever starts them picks one. Give the critic and the designer different models, so
 they do not share one blind spot.

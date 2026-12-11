@@ -4,7 +4,7 @@
  *
  * The body was 5485 characters when 「一次写入怎么走」 moved out (the length line is `dyna spec skill-lint`'s).
  * Runs that only write a design-law candidate or judge admission do not walk 「一次写入怎么走」, so it moved whole into
- * references/write.md; the title stayed because design-steward, dreaming and uiux-design cite it by name. This test
+ * references/write.md; the title stayed because design-steward and uiux-design cite it by name. This test
  * catches the title or the pointer disappearing, the steps being written twice, and the
  * reference losing a step. It cannot tell whether an agent reads the reference when it should.
  */
@@ -114,6 +114,29 @@ test('under ### 正文: the chapter table stays, the omitted: line and the "前�
 test('the chapter table follows the official order: Motion, Voice & Content Strategy, Components, Do\'s and Don\'ts, then the two extensions', () => {
   const names = section(skill, '结构').split('\n').filter((l) => /^\| [A-Z]/.test(l)).map((l) => l.split('|')[1].trim());
   assert.deepEqual(names, ['Overview', 'Colors', 'Typography', 'Layout', 'Elevation & Depth', 'Shapes', 'Motion', 'Voice & Content Strategy', 'Components', "Do's and Don'ts", 'Responsive Behavior（扩展）', 'Known Gaps（扩展）']);
+});
+
+test('one way in: nothing is written before the human agrees, and no caller is an exception', () => {
+  const read = (f) => readFileSync(join(skillDir, 'references', f), 'utf8');
+  assert.doesNotMatch(read('write.md'), /除外|例外|不等人确认/);
+  assert.match(read('reconcile.md'), /每一条都等人定/);
+  assert.match(read('new.md'), /\*\*不一致的\*\*[^\n]*由人定/);
+  assert.match(section(skill, '对账'), /design-studio:design-steward[^\n]*人逐条点头之后[^\n]*落笔/);
+});
+
+test('candidates come from the archive and the freeze record, never from a project\'s memory', () => {
+  const distill = readFileSync(join(skillDir, 'references', 'distill.md'), 'utf8');
+  const from = section(distill, '候选从哪找');
+  assert.equal(from.split('\n').filter((l) => l.startsWith('| **')).length, 3);
+  const steward = readFileSync(join(pluginRoot, 'agents', 'design-steward.md'), 'utf8');
+  for (const t of [distill, steward]) assert.doesNotMatch(t, /记忆/);
+});
+
+test('the cards a human decides on: a candidate\'s in distill.md, a repair\'s in reconcile.md, the page they sit on in write.md', () => {
+  const read = (f) => readFileSync(join(skillDir, 'references', f), 'utf8');
+  for (const k of ['规则原文', '为什么在这一层', '你的选择']) assert.ok(section(read('distill.md'), '候选卡').includes(k), k);
+  for (const k of ['改了什么', '依据', '你的选择']) assert.ok(section(read('reconcile.md'), '维护卡').includes(k), k);
+  assert.match(section(read('write.md'), '审核页'), /\[distill\.md\]\(distill\.md\)[^\n]*\[reconcile\.md\]\(reconcile\.md\)/);
 });
 
 test('every reference SKILL.md points at exists', () => {

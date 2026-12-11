@@ -31,10 +31,3 @@ test('README: the SEO auto-merge scope is 内容路径 only; docs/ and SEO.md ar
   assert.match(review, /`内容路径` of `SEO\.md` and nothing else; `docs\/` and `SEO\.md` live in the project directory, not in a code PR/);
   assert.doesNotMatch(review, /plus `docs\/` and the root `SEO\.md`/);
 });
-
-test('README: dreaming\'s missed-archive check reads the project directory as committed in home, and the spec\'s issues decide', () => {
-  const dreaming = row('/idea-loop:dreaming');
-  assert.ok(dreaming, 'a dreaming row');
-  assert.match(dreaming, /in the project directory \(read as committed in home\) still holds design output \(apart from `research\/`\) while every issue its spec lists is closed, or the spec is gone/);
-  assert.doesNotMatch(dreaming, /on `origin\/<base branch>` while its spec is 完成/);
-});

@@ -1,7 +1,7 @@
 /**
  * Tripwire — idea-loop's side of DESIGN.md's 「共用实现」 entries (what the entries are and how DESIGN.md is written is
- * design-studio's design-modeling, tested there): the implementer checks them before building a UI, dreaming's
- * reconcile checks them, and the kept history note lists the chapters in the official order.
+ * design-studio's design-modeling, tested there): the implementer checks them before building a UI, and the kept history
+ * note lists the chapters in the official order.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +12,6 @@ import { fileURLToPath } from 'node:url';
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 
-const dreamingReconcile = read('skills', 'productivity', 'dreaming', 'references', 'design-md-reconcile.md');
 const uiTickets = read('skills', 'engineering', 'implement', 'references', 'ui-tickets.md');
 const humanDoc = read('docs', 'design-modeling.md');
 
@@ -52,24 +51,6 @@ test('ui-tickets.md: reaches the 共用实现 entries by calling the design-mode
   const s = section(uiTickets, '建一块 UI 前查共用实现');
   assert.match(s, /调 `design-studio:design-modeling`/, 'missing: call the design-modeling skill');
   assert.doesNotMatch(s, /chapters\.md/, "another skill's references/ file must not be named");
-});
-
-test(`design-md-reconcile.md: has a 共用实现 kind with dead pointer, missing check, exemption count vs last time`, () => {
-  assert.match(dreamingReconcile, /共用实现/, 'no 共用实现 kind');
-  assert.match(dreamingReconcile, /`@`[^。\n]*(不在|失效)|(不在|失效)[^。\n]*`@`/, 'missing: dead @ pointer');
-  assert.match(dreamingReconcile, /共用实现缺检查/, 'missing: the issue 「共用实现缺检查」');
-  assert.match(dreamingReconcile, /豁免清单/, 'missing: exemption list');
-  assert.match(dreamingReconcile, /基准提交/, 'missing: compared with the exemption list at the baseline commit of the last scheduled run');
-  assert.match(dreamingReconcile, /只报当前条数/, 'missing: with no baseline commit only the current count is reported');
-  assert.doesNotMatch(dreamingReconcile, /提议表比|上一次 dreaming 的提议表/, 'the last proposal table is deleted after handling, so it cannot be the comparison source');
-  assert.match(dreamingReconcile, /变多/, 'missing: more exemptions than last time is raised');
-  assert.match(dreamingReconcile, /变少或持平只报不提|持平[^。\n]*只报不提/, 'missing: fewer or equal is only reported');
-});
-
-test('dreaming design-md-reconcile.md: a dead pointer is a 「DESIGN.md 条目」 row for the human; a missing check or more exemptions drafts a 缺陷 issue', () => {
-  assert.match(dreamingReconcile, /DESIGN\.md 条目/);
-  assert.match(dreamingReconcile, /改指针|删条目/, 'missing: the human chooses between re-pointing and deleting the entry');
-  assert.match(dreamingReconcile, /缺陷/, 'missing: the 缺陷 section drafts the issue');
 });
 
 test('docs/design-modeling.md lists the chapters in the official order', () => {

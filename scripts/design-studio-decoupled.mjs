@@ -55,12 +55,4 @@ export function badPointers({ file, text, names }) {
   );
 }
 
-/** Violations with the not-yet-decoupled files left out, and those of the listed files that no longer violate anything. */
-export function withoutExempt(violations, exempt) {
-  return {
-    left: violations.filter((v) => !exempt.includes(v.file)),
-    stale: exempt.filter((f) => !violations.some((v) => v.file === f)),
-  };
-}
-
 export const show = ({ file, line, rule, text }) => `${file}:${line}  规则 ${rule}  ${text}`;

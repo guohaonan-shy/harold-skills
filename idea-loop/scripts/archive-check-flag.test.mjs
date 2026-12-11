@@ -38,6 +38,6 @@ test('every doc line that runs the archive check (`dyna design archive check`) o
     }
   }
   // the floor only proves the scan still finds the commands
-  assert.ok(seen >= 2, `expected to find the check commands in the agent and skill docs, found ${seen}`);
+  assert.ok(seen >= 1, `expected to find the check commands in the agent and skill docs, found ${seen}`);
   assert.deepEqual(hits, [], `these check commands lack --no-used-by:\n${hits.join('\n')}`);
 });

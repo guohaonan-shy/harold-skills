@@ -1,11 +1,11 @@
 ---
 name: dreaming
-description: 知识库、设计档案、DESIGN.md 和术语表跟代码的对账：提议该订正、归档、删除的内容。人要对账、说文档过期了、或说 dreaming 时用。
+description: 知识库、记忆和术语表跟代码的对账：提议该订正、归档、删除的内容。人要对账、说文档过期了、或说 dreaming 时用。
 ---
 
 文档写下时是对的，代码往前走了，没人回头改。这个 skill 拿每份文档的自我陈述去撞真实的代码和 PR 状态，判处置。**每一行都按它自己的建议处置执行**，提交进 home，没有一行等人回：定时跑完终端就关，人的回话没人接。只有执行失败的行才摆给人。
 
-**dreaming 只编排**：起环境、派工、汇提议表、执行并提交 home、没执行成的行做小表与推送。每段对账由一个专职 agent 做，提议段里只读，只写自己的中间物。
+**dreaming 只编排**：起环境、派工、汇提议表、执行并提交 home、没执行成的行做小表与推送。文档对账由专职 agent 做，提议段里只读，只写自己的中间物。
 
 先调 `idea-loop:wiki-conventions`（项目目录、frontmatter、死链检查、术语表都按它）和 `idea-loop:issues`（issue 的状态；spec 了结与否）。
 
@@ -13,7 +13,7 @@ description: 知识库、设计档案、DESIGN.md 和术语表跟代码的对账
 
 - **代码的核实对 `origin/<基准分支>`**，不对本地工作树：本地会落后，在落后的树上判「未实现」就是误判；派给 agent 的是下面新切的 worktree。
 - **每个判定都靠这一次跑出来的证据**，不凭记忆、不凭文档自己的旧结论。存疑就留着不动。
-- **扫描范围**：项目目录的 `docs/`、`GLOSSARY.md`、`REVIEW.md`、`DESIGN.md`，代码仓库里各插件的 references；**绝不直接改业务仓库的代码或 `AGENTS.md` / `CLAUDE.md`**，但每项目对代码 worktree 跑只读 `dyna spec skill-lint`（超标/断链只开去重 issue），并只读巡检 home 地图与 skill 噪音（做法见 [references/per-project.md](references/per-project.md)）。
+- **扫描范围**：项目目录的 `docs/`、`GLOSSARY.md`、`REVIEW.md`，代码仓库里各插件的 references；`docs/design/` 与 `DESIGN.md` 不对账；**绝不直接改业务仓库的代码或 `AGENTS.md` / `CLAUDE.md`**，但每项目对代码 worktree 跑只读 `dyna spec skill-lint`（超标/断链只开去重 issue），并只读巡检 home 地图与 skill 噪音（做法见 [references/per-project.md](references/per-project.md)）。
 
 ## 记忆一段（在提议段之前）
 
@@ -36,26 +36,14 @@ description: 知识库、设计档案、DESIGN.md 和术语表跟代码的对账
 **提议段**，只读不写：
 
 1. **起环境**：上一节第 1 步的 worktree 就是环境；中间物放 home 的 `.tmp/dreaming/<YYYY-MM-DD>/<名字>/`。
-2. **自己做、不起 agent**：
-   - **漏归档**：照 [references/missed-archive.md](references/missed-archive.md)，查还留着设计产物的已完成需求。
-   - **暂缓设计**：项目目录 `docs/design/pending/` 里每份暂缓的设计和它的 spec 了结没有，照 [references/pending-designs.md](references/pending-designs.md) 摆进提议表。
-   - **retro 候选**：候选池里出现 ≥ 3 次的，照 [references/retro-candidates.md](references/retro-candidates.md) 摆进提议表；照建议处置开成 issue，不改 skill。
-   - **对账范围**（`prod/` 有对象时）：定时跑时截图对账只对上次成功执行以来代码动过的状态做；定基准、挑状态、写提议表开头那一行，照 [references/incremental-scope.md](references/incremental-scope.md)。人调用时说「全量」，或没有基准点，就全量。
-   - **全站初扫**（`prod/` 为空时）：照 [references/initial-scan.md](references/initial-scan.md)。`prod/` 有对象时不做，档案对账整个交给 ui-reviewer；项目没有设计档案目录也不打算建，就跳过。
-3. **派工**：照运行环境的『子代理』能力（`dyna runtime show 子代理`，由运行环境按角色选 provider、模型与思考强度）并行起以下三个互不依赖的角色，只给指针（项目目录和代码 worktree 的绝对路径、基准分支、中间物目录、范围；要开浏览器的再给各自的空闲端口与同一个浏览器锁目录，锁 owner 写各自的名字）。
+2. **retro 候选**（自己做，不起 agent）：候选池里出现 ≥ 3 次的，照 [references/retro-candidates.md](references/retro-candidates.md) 摆进提议表；照建议处置开成 issue，不改 skill。
+3. **派工**：照运行环境的『子代理』能力（`dyna runtime show 子代理`，由运行环境按角色选 provider、模型与思考强度）起 `idea-loop:adr-reconciler`，只给指针（项目目录和代码 worktree 的绝对路径、基准分支、中间物目录、范围）。它做 spec → ADR：判 spec 上线没有、起草 ADR、标被取代的 ADR 小节、找漏网的工单，顺带查 `docs/domain/`、参考手册、`GLOSSARY.md`、`REVIEW.md` 的过期，方法在 [references/docs-reconcile.md](references/docs-reconcile.md)；交回 `rows-docs.md`（`文档` 一节）。
+4. **汇提议表**：把它交回的行和 retro 候选的行并成一张表；开头的说明行、各类行的处置闭集、怎么摆给人，照 [references/proposal-table.md](references/proposal-table.md)。先过 `dyna dreaming table submit <表>`，退出码 0 才往下走。完整表是执行段的输入和提交消息正文的来源，不摆给人。完成条件：校验通过。
 
-   | agent | 做什么 | 交回 |
-   |---|---|---|
-   | `design-studio:ui-reviewer`（对账模式） | UI 档案对账：源码波（不开浏览器）加实时波，照 [references/archive-reconcile.md](references/archive-reconcile.md)；状态清单按对账范围定 | 结果文件，进 `档案对象`、`档案状态` 与 `缺陷` |
-   | `idea-loop:adr-reconciler` | spec → ADR：判 spec 上线没有、起草 ADR、标被取代的 ADR 小节、找漏网的工单；次要查 `docs/domain/`、参考手册、`GLOSSARY.md`、`REVIEW.md` 的过期，方法在 [references/docs-reconcile.md](references/docs-reconcile.md) | `rows-docs.md`（`文档` 一节） |
-   | `design-studio:design-steward` | 候选蒸馏 + `DESIGN.md` 对账 + token；对 `DESIGN.md` 的一切修改出自它 | `rows-design.md`（`候选`、`DESIGN.md 条目` 与牵出的 `缺陷` 行） |
-
-   没有设计档案目录时不起 ui-reviewer，不写档案那几节。
-4. **汇提议表**：把三个 agent 交回的行、漏归档与初扫的行并成一张表；ui-reviewer 交回的 `补扫页面` 行先照 [references/archive-reconcile.md](references/archive-reconcile.md) 的「源码波」处理。标题下先写对账范围那一行（上一张提议表还没处理时再加一行），形状、各类行的处置闭集、怎么摆给人，照 [references/proposal-table.md](references/proposal-table.md)。先过 `dyna dreaming table submit <表>`，退出码 0 才往下走。完整表是执行段的输入和提交消息正文的来源，不摆给人。完成条件：校验通过。
 **执行段**（汇提议表后立刻做）：照 [references/proposal-table.md](references/proposal-table.md) 的「执行段」，按完整表里每一行自己的建议处置执行，改动照 `idea-loop:wiki-conventions` 的「知识库落地」`commit` 到 home。执行段不拆给 agent。提交前照该 reference 的「提交前检查」过一遍；没过就不提交，改动留在工作区。
 
-**没执行成的行**（有才有）：那一行的改动从工作区撤掉，不进提交；在会话里按节摆成一张同提议表形状的小表，`候选` 与 `DESIGN.md 条目` 有行时另做一页审核页，照 [references/review-page.md](references/review-page.md)；用『推送』通知人。人不回，不挡什么，下次对账这些行会再出现。
+**没执行成的行**（有才有）：那一行的改动从工作区撤掉，不进提交；在会话里按节摆成一张同提议表形状的小表；用『推送』通知人。人不回，不挡什么，下次对账这些行会再出现。
 
 **收尾**（何时推送、回滚、中间物清理、重跑）：照 [references/proposal-table.md](references/proposal-table.md) 的「收尾」。
 
-人说只跑某一部分（只跑记忆、只跑 spec → ADR、只跑候选蒸馏或 `DESIGN.md` 对账、只跑设计档案），或口述一条视觉规则想当场落：照 [references/partial-runs.md](references/partial-runs.md)。
+人说只跑某一部分（只跑记忆、只跑 spec → ADR、只跑 retro 候选）：照 [references/partial-runs.md](references/partial-runs.md)。

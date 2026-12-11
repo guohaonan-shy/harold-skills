@@ -9,25 +9,9 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { badPointers, coupledLines, foreignNames, show, withoutExempt } from './design-studio-decoupled.mjs';
+import { badPointers, coupledLines, foreignNames, show } from './design-studio-decoupled.mjs';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
-
-/**
- * Files moved out of idea-loop whose text is not decoupled yet: rules 1 to 4 leave them out. A file that no longer
- * violates anything is red until it is taken off; when the list is empty, it and `withoutExempt` go.
- */
-const NOT_DECOUPLED_YET = [
-  // DESIGN.md: design-modeling and design-steward
-  'design-studio/agents/design-steward.md',
-  'design-studio/scripts/design-modeling-slim-doc.test.mjs',
-  'design-studio/scripts/design-shared-implementations-doc.test.mjs',
-  'design-studio/skills/design-modeling/SKILL.md',
-  'design-studio/skills/design-modeling/references/distill.md',
-  'design-studio/skills/design-modeling/references/new.md',
-  'design-studio/skills/design-modeling/references/reconcile.md',
-  'design-studio/skills/design-modeling/references/write.md',
-];
 
 // ---------- the rules, each seen red ----------
 
@@ -72,11 +56,6 @@ test('rule 5: a pointer at something design-studio does not have, and a moved na
   assert.deepEqual(of('`design-studio:designer`、`idea-loop:design-x`、`design-studio:<名>`'), []);
 });
 
-test('a listed file is left out, and a listed file that violates nothing is stale', () => {
-  const v = (file) => ({ file, line: 1, rule: 1, text: '' });
-  assert.deepEqual(withoutExempt([v('a'), v('b')], ['a', 'c']), { left: [v('b')], stale: ['c'] });
-});
-
 // ---------- the real plugins ----------
 
 const walk = (dir) => readdirSync(dir).flatMap((n) => {
@@ -97,9 +76,7 @@ const studio = namesOf('design-studio');
 test('design-studio names nothing of idea-loop (rules 1 to 4)', () => {
   const foreign = foreignNames(namesOf('idea-loop'), studio);
   const violations = filesOf('design-studio').flatMap((file) => coupledLines({ file, text: read(file), foreign }));
-  const { left, stale } = withoutExempt(violations, NOT_DECOUPLED_YET);
-  assert.deepEqual(left.map(show), [], `\n${left.map(show).join('\n')}`);
-  assert.deepEqual(stale, [], `这些文件已经断开了，从 NOT_DECOUPLED_YET 里移掉：\n${stale.join('\n')}`);
+  assert.deepEqual(violations.map(show), [], `\n${violations.map(show).join('\n')}`);
 });
 
 test('idea-loop points only at skills and agents design-studio has, and no longer under their old names (rule 5)', () => {

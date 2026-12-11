@@ -10,7 +10,7 @@
 
 ## 扫描范围
 
-知识库（`docs/`）、`GLOSSARY.md`、`REVIEW.md` 在项目目录，代码在代码 worktree：写进文档的代码物去 worktree 里查，文档的改动落在项目目录。主要：`docs/spec/` 的每份 spec 与它的 `tickets/`、`docs/adr/`。次要：`docs/domain/`、代码 worktree 里各插件的 references（参考手册）、`GLOSSARY.md`、`REVIEW.md`。`adr-reconciler` 与无人值守 dreaming **仍绝不直接修改业务仓库里的 `CLAUDE.md`、`AGENTS.md` 或代码**（业务仓库的 `AGENTS.md` 体积/断链与 `SKILL.md` 字数体检由 [per-project.md](per-project.md) 跑只读 `dyna spec skill-lint` 并在超标时开去重 backlog issue；代码存量注释清理归 `pr-review` diff 审查，不在 dreaming 范围内）。`docs/design/` 归档与 `DESIGN.md` 归别的 agent，这里不碰。
+知识库（`docs/`）、`GLOSSARY.md`、`REVIEW.md` 在项目目录，代码在代码 worktree：写进文档的代码物去 worktree 里查，文档的改动落在项目目录。主要：`docs/spec/` 的每份 spec 与它的 `tickets/`、`docs/adr/`。次要：`docs/domain/`、代码 worktree 里各插件的 references（参考手册）、`GLOSSARY.md`、`REVIEW.md`。`adr-reconciler` 与无人值守 dreaming **仍绝不直接修改业务仓库里的 `CLAUDE.md`、`AGENTS.md` 或代码**（业务仓库的 `AGENTS.md` 体积/断链与 `SKILL.md` 字数体检由 [per-project.md](per-project.md) 跑只读 `dyna spec skill-lint` 并在超标时开去重 backlog issue；代码存量注释清理归 `pr-review` diff 审查，不在 dreaming 范围内）。`docs/design/` 与 `DESIGN.md` 不对账。
 
 ## 判定可证伪
 
@@ -27,7 +27,7 @@
 | domain / reference 与现状不符 | 引用的表 / 字段 / 接口已改名；`REVIEW.md` 的命令已不存在 | 订正，不删 |
 | 已机械化规则可收拢 | `docs/domain/`、`REVIEW.md` 或参考手册里的某条文字约束，已被新合入的 CI / lint / AST 测试 100% 机械强制（在代码 worktree 核实对应检查脚本/测试存在） | `订正`：把大段文字规则收拢为一行检查命令或测试文件引用，避免文档只增不减；只保留自动化抓不到的边界与暗坑 |
 | 插件 `references/` 体积超标（#618 减法消融提名） | 代码 worktree 里某插件的 `references/` 目录总体积 > 50 KB，或单个参考文件 > 15 KB（零成本静态 `stat` 体积检查） | `提名消融`：仅在提议表/汇报里记一条 `#618` 减法消融候选（证据写路径、字节数与可供人按需手跑的 `retro-replay.mjs --ablate <路径>` 命令提示）；**绝不在每周 dreaming 里直接跑付费的 `retro-replay` 消融回放，也不直接删文件** |
-| `GLOSSARY.md` 与现状不符 | 词条的定义跟代码对不上；词条说的概念在代码里已经没了；`_Avoid_` 里的词出现在新代码或新文档里 | 定义对不上就订正定义（`订正`），概念已经没了就删词条（`删除`）；起名、改名、新增词条仍只由人，在 `idea-loop:grill` 里。`_Avoid_` 里的词出现在新文档里，订正的是那份文档，不是词条；出现在代码里，开一行 `缺陷` issue |
+| `GLOSSARY.md` 与现状不符 | 词条的定义跟代码对不上；词条说的概念在代码里已经没了；`_Avoid_` 里的词出现在新代码或新文档里 | 定义对不上就订正定义（`订正`），概念已经没了就删词条（`删除`）；起名、改名、新增词条仍只由人，在 `idea-loop:grill` 里。`_Avoid_` 里的词出现在新文档里，订正的是那份文档，不是词条；出现在代码里，`报警`：开一个 backlog issue，写哪个词、出现在哪、该用哪个 |
 | 新 ADR 推翻某个生效 ADR 的一节 | 写新 ADR 前搜 `docs/adr/` 的同话题旧决策 | 按小节标注取代（见 [adr.md](adr.md)） |
 | 漏网的工单 | `docs/spec/<spec-slug>/tickets/` 里还躺着、对应 PR 已合并（读 PR 状态，标题对得上） | 删除 |
 

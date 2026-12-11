@@ -30,7 +30,6 @@ const section = (md, title) => {
 const dreamingDir = ['skills', 'productivity', 'dreaming'];
 const skill = body(read(...dreamingDir, 'SKILL.md'));
 const perProject = read(...dreamingDir, 'references', 'per-project.md');
-const scope = read(...dreamingDir, 'references', 'incremental-scope.md');
 const homeRef = read('skills', 'engineering', 'setup', 'references', 'home.md');
 const mapsRef = read('skills', 'productivity', 'wiki-conventions', 'references', 'home-maps.md');
 
@@ -79,7 +78,6 @@ test('per-project.md says how: where, fetch, a detached worktree under .worktree
   assert.match(perProject, /项目目录、代码 worktree、中间物目录三个绝对路径/);
   assert.match(perProject, /整次成功/);
   assert.match(perProject, /这次不算成功/);
-  assert.match(perProject, /更早的一次成功执行/);
   assert.match(perProject, /设备地图照样重写/);
 });
 
@@ -107,13 +105,6 @@ test('the shared maps reference: the project-map template points at the memory i
   for (const p of ['.backup/', '.tmp/', '.worktrees/']) assert.ok(gitignore.includes(p), `${p}: ${gitignore}`);
 });
 
-test('the base-point reference keeps one baseline for all projects and says an unfinished project pushes its next run back', () => {
-  assert.match(scope, /基准点各项目共用/);
-  assert.match(scope, /per-project\.md\]\(per-project\.md\) 的「整次成功」/);
-  assert.match(scope, /\.tmp\/dreaming\/<日期>\/<名字>\/proposal\.md/);
-  assert.doesNotMatch(scope, /git worktree list/);
-});
-
 test('no dreaming reference reads the knowledge base through the code repository\'s base branch, or opens a docs-only PR', () => {
   const dir = join(pluginRoot, ...dreamingDir, 'references');
   const banned = [
@@ -134,6 +125,4 @@ test('no dreaming reference reads the knowledge base through the code repository
 
 test('the reconcile steps give a subagent the project directory and the code worktree together', () => {
   assert.match(skill, /只给指针（项目目录和代码 worktree 的绝对路径/);
-  assert.match(read(...dreamingDir, 'references', 'archive-reconcile.md'), /项目目录的绝对路径、代码 worktree（跑代码用）/);
-  assert.match(read(...dreamingDir, 'references', 'missed-archive.md'), /项目目录的绝对路径、代码 worktree/);
 });

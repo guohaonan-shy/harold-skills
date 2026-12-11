@@ -3,7 +3,7 @@
  * knowledge base is in the project directory in home, one per device, so there is no main checkout to pick).
  *
  * Spec refine-judge-advisor, ticket 08. The behaviour is skill text, so this reads the text: it
- * catches the row of wiki-conventions' directory map or the dreaming reconcile row being dropped. How a design
+ * catches the row of wiki-conventions' directory map being dropped. How a design
  * is shelved and found again is design-studio's, tested there; the pointer in the spec is issue-session's.
  */
 import { test } from 'node:test';
@@ -37,17 +37,4 @@ test('wiki-conventions: the local ignore covers docs/design/pending/ too', () =>
 test('issue-session: a shelved design leaves a pointer and the human\'s reason in the spec', () => {
   const line = read('skills', 'engineering', 'issue-session', 'references', 'design-session.md').split('\n').find((l) => l.includes('先不做'));
   assert.match(line, /spec 里写一句[^\n]*指针[^\n]*理由[^\n]*不列 `pending\/`/);
-});
-
-test('dreaming lists every pending design with whether its spec is settled, and proposes deleting the settled ones', () => {
-  const ref = read('skills', 'productivity', 'dreaming', 'references', 'pending-designs.md');
-  assert.match(ref, /项目目录/);
-  assert.doesNotMatch(ref, /主 checkout|git worktree list/);
-  assert.match(ref, /暂缓设计/);
-  assert.match(ref, /了结/);
-  assert.match(ref, /删除/);
-  const skill = read('skills', 'productivity', 'dreaming', 'SKILL.md');
-  assert.match(skill, /pending-designs\.md/);
-  const table = read('skills', 'productivity', 'dreaming', 'references', 'proposal-table.md');
-  assert.match(table, /`暂缓设计`/);
 });

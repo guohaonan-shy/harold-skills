@@ -105,16 +105,13 @@ for (const [name, doc] of [['design-modeling reconcile.md', reconcile]]) {
     assert.match(doc, /豁免清单/, 'missing: exemption list');
     assert.match(doc, /基准提交/, 'missing: compared with the exemption list at the baseline commit of the last scheduled run');
     assert.match(doc, /只报当前条数/, 'missing: with no baseline commit only the current count is reported');
-    assert.doesNotMatch(doc, /提议表比|上一次 dreaming 的提议表/, 'the last proposal table is deleted after handling, so it cannot be the comparison source');
     assert.match(doc, /变多/, 'missing: more exemptions than last time is raised');
     assert.match(doc, /变少或持平只报不提|持平[^。\n]*只报不提/, 'missing: fewer or equal is only reported');
   });
 }
 
-test('design-modeling reconcile.md: the baseline commit is taken by calling idea-loop:dreaming and reading its 对账范围', () => {
-  assert.match(reconcile, /调 `idea-loop:dreaming`/, 'missing: call the dreaming skill');
-  assert.match(reconcile, /『对账范围』/, 'missing: the section name 对账范围');
-  assert.doesNotMatch(reconcile, /`idea-loop:dreaming` 的增量范围/, 'the old bare pointer to dreaming is gone');
+test('design-modeling reconcile.md: the baseline commit is one the human gives', () => {
+  assert.match(reconcile, /人给了基准提交/);
 });
 
 test('reconcile.md: the official lint 0.4.0 does not report a missing @ target, so reconcile checks the file itself; broken-ref later', () => {
@@ -160,7 +157,7 @@ test('distill.md writes a 共用实现 candidate in the entry shape and drafts �
   assert.match(distill, /共用实现/);
   assert.match(distill, /条目形状|chapters\.md/, 'missing: written in the entry shape');
   assert.match(distill, /共用实现缺检查/, 'missing: the issue draft when there is no check');
-  assert.match(distill, /缺陷/, 'missing: the 缺陷 section');
+  assert.match(distill, /名单外自己画就红/, 'missing: what the check has to do');
 });
 
 // --- Nothing regresses --------------------------------------------------------------------------------------------

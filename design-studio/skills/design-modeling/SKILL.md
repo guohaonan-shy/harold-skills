@@ -1,6 +1,6 @@
 ---
 name: design-modeling
-description: 项目 DESIGN.md 的写法与准入规则。新建、改、对账 DESIGN.md，判断一条内容该不该进 DESIGN.md，或写设计法候选时用。
+description: 项目 DESIGN.md 的写法与准入规则。新建、改、对账 DESIGN.md，蒸馏设计法候选，记一条视觉规则，判断一条内容该不该进 DESIGN.md，或写设计法候选时用。
 ---
 
 ## 是什么
@@ -73,7 +73,7 @@ front matter 之后，正文用 `##` 二级标题，只用下面这些章，按�
 
 | 层 | 去处 | 判据 |
 |---|---|---|
-| 工作流 | idea-loop 插件本身（skill 与 agent） | 说的是环怎么跑 |
+| 工作流 | 这个插件本身（skill 与 agent） | 说的是环怎么跑 |
 | 通用设计原则 | `/design-studio:uiux-design` 的设计协议 | **换一个产品照样成立** |
 | 产品设计系统 | 项目 `DESIGN.md` | 只对这个产品成立，**而且跨页都要服从**，并且已经能写成全局规则（无日期、无页面名、可照做）。博客封面、OG 卡这类品牌对外图的出图配方算 Components 章的组件 |
 | 页面或组件的决定 | 设计档案里对应对象的「决定」（`design-studio:design-archive`） | 只对这一页、这个组件成立 |
@@ -114,6 +114,8 @@ front matter 之后，正文用 `##` 二级标题，只用下面这些章，按�
 
 拿 `DESIGN.md` 现有内容去量代码、按这份标准体检时：照 [references/reconcile.md](references/reconcile.md)。
 
+蒸馏一批候选、或整份对账：用会话里起子代理的工具起 `design-studio:design-steward`（没有这种工具，就在当前会话照它的定义做），给它项目目录、代码目录、输出目录、范围。它交回建议，你摆给人；人逐条点头之后，由你照「一次写入怎么走」落笔。
+
 ## 设计法候选的形态
 
 不在「谁写、谁读」那两处之内、又想改 `DESIGN.md` 的，写一条候选；写候选、或判断一条内容算不算候选时，读 [references/candidate.md](references/candidate.md)。
@@ -123,6 +125,6 @@ front matter 之后，正文用 `##` 二级标题，只用下面这些章，按�
 写 `DESIGN.md` 的只有两处，都按这份写、都把措辞交人确认：
 
 - `/design-studio:uiux-design`：**只新建**。开工时项目没有 `DESIGN.md`，阶段一把语言选定后在同一会话里写第一份（照「新建」）。项目已有 `DESIGN.md` 时，重探语言只产出候选。
-- `/idea-loop:dreaming`：新建（发现项目没有时）、蒸馏（含单条蒸馏）、对账。
+- 人直接要的新建（对账发现项目没有时）、蒸馏（含单条蒸馏）、对账。
 
-其余想改 `DESIGN.md` 的都写成候选，等 dreaming 处理：动效段签字后的新模式、静态设计签字时提炼出的规律、意图 grill 的修订提案、实现时冒出来的新 token。设计侧 skill、agent 和实现标准都把 `DESIGN.md` 当项目的设计法来读。
+其余想改 `DESIGN.md` 的都写成候选，等下一次蒸馏：动效段签字后的新模式、静态设计签字时提炼出的规律、意图 grill 的修订提案、实现时冒出来的新 token。设计侧 skill、agent 和实现标准都把 `DESIGN.md` 当项目的设计法来读。

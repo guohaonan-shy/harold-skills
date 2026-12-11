@@ -117,3 +117,37 @@ test('writing.md: the steps of a scroll-driven section are not repeated items �
   assert.ok(rule, 'the rule is there');
   assert.match(rule, /滚动驱动的段的步骤不算重复项/);
 });
+
+// ---------- the first scan of a site or a page without an archive ----------
+
+const scan = read('skills/design-archive/references/initial-scan.md');
+
+test('the initial scan shoots through the `screen` and `cover` subcommands, with no no-animation style of its own', () => {
+  assert.match(scan, runs('screen'));
+  assert.match(scan, runs('cover'));
+  assert.doesNotMatch(scan, /animation:\s*none/);
+  assert.doesNotMatch(scan, /照\s*`dyna ui measure --help`\s*的「三条环境约定」/);
+  const step7 = scan.split('\n').find((line) => line.startsWith('7. **只拍精简矩阵**')) ?? '';
+  assert.ok(step7.includes('比主视口高、不分段的状态'));
+});
+
+test('initial-scan.md: the sentence that points at the modelling trade-offs carries the same exception', () => {
+  const line = scan.split('\n').find((l) => l.includes('取舍照档案的「建模的取舍」'));
+  assert.ok(line, 'the sentence is there');
+  assert.match(line, /滚动驱动的段的步骤不算重复项/);
+});
+
+// ---------- reconciling the archive by hand ----------
+
+test('a reconcile shows its findings first: the list, then a stop, then only what the human agreed to goes into prod/', () => {
+  const text = read('skills/design-archive/references/reconcile.md');
+  const at = ['派 `design-studio:ui-reviewer` 去对', '把清单摆给人', '写人点过头的'].map((h) => text.indexOf(h + '\n'));
+  assert.ok(at.every((i, n) => i > 0 && (n === 0 || i > at[n - 1])), `${at}`);
+  assert.match(text, /结论先摆给人，人逐条点头才写 `prod\/`/);
+  assert.match(sectionOf(text, '3. 把清单摆给人'), /摆完就停/);
+  assert.match(sectionOf(text, '4. 写人点过头的'), /删掉没点头的产物/);
+  assert.match(sectionOf(scan, '写人点过头的页'), /整页删掉没点头的/);
+  const skill = read('skills/design-archive/SKILL.md');
+  assert.match(skill.match(/^description: (.*)$/m)[1], /对账设计档案/);
+  for (const f of ['reconcile.md', 'initial-scan.md']) assert.ok(skill.includes(`(references/${f})`), f);
+});

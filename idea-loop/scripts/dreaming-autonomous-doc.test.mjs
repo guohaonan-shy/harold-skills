@@ -4,8 +4,7 @@
  * did not run is pushed (spec dreaming-no-ask).
  *
  * Before (0.2.0-beta.7): `dyna dreaming table split` pulled a small table of rows out of the proposal table
- * (DESIGN.md 条目, 文档 rows marked 报警 / 问人, GLOSSARY.md, shelved designs to delete, 记忆 rows marked 问人, every
- * 候选 row) and put it to the human. The scheduled task runs in a terminal that closes when the run ends, so nobody
+ * and put it to the human. The scheduled task runs in a terminal that closes when the run ends, so nobody
  * received the human's answer: 45 rows were never executed. What stays: the full table is never shown, the
  * executed part is committed to home after the checks (no PR), the push has three cases, a run can be rolled back
  * with a revert commit.
@@ -31,23 +30,11 @@ const skillFull = read(...dir, 'SKILL.md');
 const skill = body(skillFull);
 const proposal = ref('proposal-table.md');
 const retro = ref('retro-candidates.md');
-const archiveReconcile = ref('archive-reconcile.md');
-const initialScan = ref('initial-scan.md');
-const missed = ref('missed-archive.md');
-const pending = ref('pending-designs.md');
 const docsReconcile = ref('docs-reconcile.md');
-const designMd = ref('design-md-reconcile.md');
-const distill = ref('candidate-distillation.md');
 const memory = ref('memory-tidy.md');
-const reviewPage = ref('review-page.md');
-const incremental = ref('incremental-scope.md');
 const perProject = ref('per-project.md');
 const partial = ref('partial-runs.md');
-const write = read('..', 'design-studio', 'skills', 'design-modeling', 'references', 'write.md');
-const modelingReconcile = read('..', 'design-studio', 'skills', 'design-modeling', 'references', 'reconcile.md');
-const modelingNew = read('..', 'design-studio', 'skills', 'design-modeling', 'references', 'new.md');
 const homeRules = read('skills', 'engineering', 'setup', 'references', 'home-rules.md');
-const homeMaps = read('skills', 'productivity', 'wiki-conventions', 'references', 'home-maps.md');
 const weekly = read('skills', 'engineering', 'setup', 'references', 'weekly-dreaming.md');
 const readme = read('README.md');
 const agents = readFileSync(join(repoRoot, 'AGENTS.md'), 'utf8');
@@ -56,14 +43,8 @@ const dreamingDocs = {
   'SKILL.md': skill,
   'proposal-table.md': proposal,
   'retro-candidates.md': retro,
-  'missed-archive.md': missed,
-  'pending-designs.md': pending,
   'docs-reconcile.md': docsReconcile,
-  'design-md-reconcile.md': designMd,
-  'candidate-distillation.md': distill,
   'memory-tidy.md': memory,
-  'review-page.md': reviewPage,
-  'incremental-scope.md': incremental,
   'per-project.md': perProject,
   'partial-runs.md': partial,
   'weekly-dreaming.md': weekly,
@@ -95,7 +76,6 @@ test('dreaming: no document of dreaming still names the split, the asked part or
       [/人批了/, '「人批了」'],
       [/小表等人逐行批/, '「小表等人逐行批」'],
     ]) {
-      if (name === 'partial-runs.md' || name === 'candidate-distillation.md') continue; // checked below: the one-rule distillation still waits for the human present
       assert.doesNotMatch(text, re, `${name} still says ${what}`);
     }
     assert.doesNotMatch(text, /交人裁决/, `${name} still has the 交人裁决 disposition`);
@@ -124,9 +104,8 @@ test('dreaming: the reconcile step completes when every row is executed or recor
 
 test('the partial-run branch lives in its own reference behind one pointer', () => {
   assert.match(skill, /\[references\/partial-runs\.md\]\(references\/partial-runs\.md\)/);
-  assert.doesNotMatch(skill, /## 只跑一部分|单条蒸馏/, 'the partial-run branch is moved out of SKILL.md');
+  assert.doesNotMatch(skill, /## 只跑一部分/, 'the partial-run branch is moved out of SKILL.md');
   assert.match(partial, /只跑记忆[^\n]*只出 `记忆` 一节/);
-  assert.match(partial, /## 单条蒸馏[\s\S]*candidate-distillation\.md/);
 });
 
 test('the proposal reference: the execution section runs once on every row, has a 报警 row and no approval step', () => {
@@ -153,7 +132,6 @@ test('the executed rows are committed to home on generic checks, with no project
   assert.match(merge, /REVIEW\.md` 的验证命令/);
   assert.match(merge, /dyna spec check/);
   assert.match(merge, /删除后查死链/);
-  assert.match(merge, /dyna design archive check/);
   assert.doesNotMatch(merge, /CI|gh pr/, 'no PR, so nothing to wait for or merge');
   assert.match(merge, /不提交，改动留在工作区/);
   assert.match(merge, /home 没推上去/);
@@ -179,12 +157,10 @@ test('the commit report says how many rows each project committed and the commit
   assert.match(proposal, /每个项目提交了几行[^\n]*提交号/);
 });
 
-test('no row waits for approval: retro candidates and missed archive run on their own suggestion', () => {
+test('no row waits for approval: retro candidates run on their own suggestion', () => {
   assert.match(retro, /按每一行的建议处置执行，不等人批/);
   assert.doesNotMatch(retro, /只执行人批了的行/);
   assert.match(retro, /驳回[^\n]*候选文件里记着人说过驳回/);
-  assert.doesNotMatch(missed, /摆给人看/);
-  assert.doesNotMatch(missed, /人通过后/);
 });
 
 test('a retro candidate whose issue could not be opened is a row that did not execute, not a part that did not run', () => {
@@ -194,45 +170,25 @@ test('a retro candidate whose issue could not be opened is a row that did not ex
 });
 
 test('a row that fails to execute is a row that did not execute in every dreaming doc, not a part that did not run', () => {
-  // missed archive: reviewer cannot verify / unfinished / archive command refuses
-  const missedExec = missed.split('## 执行段')[1];
-  const step3 = missedExec.split('\n').find((l) => l.startsWith('3. 核不过')) ?? '';
-  const step4 = missedExec.split('\n').find((l) => l.startsWith('4. 通过')) ?? '';
-  assert.match(step3, /这一行没执行成[^\n]*proposal-table\.md[^\n]*「没执行成的行」/);
-  assert.match(step4, /也是没执行成的行[^\n]*同样处理/);
-  // archive reconcile: removed object whose references cannot be changed / archive command refuses
-  const archExec = archiveReconcile.split('## 执行段')[1].split('## 边界')[0];
-  assert.match(archExec, /看不出该改指向谁[^\n]*没执行成[^\n]*proposal-table\.md[^\n]*「没执行成的行」/);
-  assert.match(archExec, /命令拒绝（退出码 1）[^\n]*没执行成的行/);
-  assert.match(proposal, /没执行成的行\*\*：[^\n]*ui-reviewer 核不过、归档命令拒绝、删档案对象时引用改不了/);
-  assert.match(distill, /没执行成的候选（记为没执行成的行[^\n]*「没执行成的行」/);
+  assert.match(proposal, /没执行成的行\*\*：[^\n]*旧文对不上、开 issue 失败/);
   // "这一行不执行" / "不执行这一行" / "这一部分没跑成" for a single row: gone from every dreaming doc
-  const docs = { ...dreamingDocs, 'archive-reconcile.md': archiveReconcile, 'initial-scan.md': initialScan };
+  const docs = dreamingDocs;
   for (const [name, doc] of Object.entries(docs)) {
     for (const line of doc.split('\n')) {
       assert.doesNotMatch(line, /这一行不执行|不执行这一行|这一行也不执行/, `${name}: ${line.slice(0, 60)}`);
       assert.doesNotMatch(line, /这一部分没跑成/, `${name}: ${line.slice(0, 60)}`);
     }
   }
-  // 没跑成 is for a whole batch that did not run: realtime wave incomplete, environment cannot start
+  // 没跑成 is for a whole part that did not run
   for (const [name, doc] of Object.entries(docs)) {
     for (const line of doc.split('\n').filter((l) => l.includes('没跑成'))) {
       assert.match(
         line,
-        /实时波|环境起不来|没跑成的批|某一波|[哪某]一部分没跑成|没提交成、没跑成|池目录[^\n]*没跑|没跑成的部分/,
+        /[哪某]一部分没跑成|没提交成、没跑成|池目录[^\n]*没跑|没跑成的部分/,
         `${name}: 「没跑成」只留给整批没跑的部分：${line.slice(0, 80)}`,
       );
     }
   }
-});
-
-test('shelved designs are moved to home\'s .backup/dreaming/, never removed', () => {
-  const exec = pending.split('## 执行段')[1];
-  assert.match(exec, /\.backup\/dreaming\/<日期>\/<名字>\/pending\/<名>\//);
-  assert.match(exec, /挪回/);
-  assert.doesNotMatch(pending, /rm -r|交给人|问人/);
-  assert.match(homeMaps, /`\.backup\/`[^\n]*setup 改配置前、dreaming 挪走暂缓设计时的备份/);
-  assert.doesNotMatch(homeMaps, /`\.backup\/`[^\n]*setup 改用户级配置前的备份/);
 });
 
 test('the cases without a unique recommendation have a default each', () => {
@@ -241,10 +197,6 @@ test('the cases without a unique recommendation have a default each', () => {
   // a document row that used to be 问人: the reconciler picks one; a spec whose issue was closed NOT_PLANNED defaults to 写 ADR 未采纳删 spec
   assert.match(docsReconcile, /NOT_PLANNED[^\n]*写 ADR 未采纳删 spec/);
   assert.match(docsReconcile, /拿不准的不出行/);
-  // DESIGN.md law vs code: DESIGN.md untouched, one 缺陷 row; broken @ pointer: 改法 or 删除; lint warning: pick one
-  assert.match(designMd, /法对代码错[^\n]*开 issue/);
-  assert.match(designMd, /找得到改名后的文件[^\n]*改法[^\n]*找不到[^\n]*删除/);
-  assert.match(designMd, /改 token[^\n]*补 `omitted` 说明[^\n]*挑一个/);
   // memory: two opposite rules are merged, the later-written one wins
   assert.match(memory, /合并[^\n]*较晚写下/);
   assert.doesNotMatch(memory, /## 4\. 问人/);
@@ -256,29 +208,11 @@ test('GLOSSARY.md: dreaming corrects a definition or deletes a dead term by itse
   assert.match(line, /删词条|删除/);
   assert.doesNotMatch(docsReconcile, /逐条问人/);
   assert.match(line, /idea-loop:grill/);
-  assert.match(line, /开 `缺陷` issue|缺陷/);
+  assert.match(line, /出现在代码里，`报警`/);
   const rule = homeRules.split('\n').find((l) => l.includes('术语的起名、改名、定稿')) ?? '';
   assert.ok(rule, 'home-rules.md lost the 术语 line');
   assert.match(homeRules, /dreaming[^\n]*订正[^\n]*删[^\n]*词条/);
   assert.match(homeRules, /起名、改名、新增仍只由我/);
-});
-
-test('DESIGN.md: dreaming writes it from the old/new text in the table, no confirmation, and a lint-red row is not committed', () => {
-  assert.match(write, /dreaming`? 的执行段[^\n]*不等人确认/);
-  assert.match(write, /旧新并排就是起草/);
-  assert.doesNotMatch(designMd, /人批了|(?<!不)等人确认|人确认措辞/);
-  assert.match(designMd.split('## 执行段')[1], /不等人确认/);
-  assert.doesNotMatch(distill.split('\n## 单条蒸馏')[0], /人批了|(?<!不)等人确认|人确认措辞/);
-  assert.match(distill.split('## 执行段')[1].split('## 单条蒸馏')[0], /不等人确认/);
-  assert.match(designMd, /lint[^\n]*(撤|不算执行成)/);
-  assert.match(distill, /lint[^\n]*(撤|不算执行成)/);
-  // the one-rule distillation (human present) still waits for the human
-  assert.match(distill, /## 单条蒸馏[\s\S]*等人确认/);
-});
-
-test('the review page covers only the 候选 and DESIGN.md 条目 rows that were not executed', () => {
-  assert.match(reviewPage, /没执行成的[^\n]*`候选`[^\n]*`DESIGN\.md 条目`|没执行成/);
-  assert.doesNotMatch(reviewPage, /人批了才|人在会话里按卡回「采纳/);
 });
 
 test('weekly setup text, the plugin README and the root AGENTS.md no longer say dreaming asks about some rows', () => {
@@ -293,25 +227,4 @@ test('weekly setup text, the plugin README and the root AGENTS.md no longer say 
   assert.match(dreamingRow, /every row is executed|Every row is executed/);
   const sentence = agents.match(/`dreaming` 也可被模型调用[^\n]*?[。]|`dreaming` 也可被模型调：[^\n]*/)?.[0] ?? '';
   assert.match(sentence, /每一行[^\n]*自己执行/);
-});
-
-test('design-modeling\'s own reconcile and new methods: inside dreaming no finding is left to a human; with the human present the human still decides', () => {
-  for (const [name, text] of [['reconcile.md', modelingReconcile], ['new.md', modelingNew]]) {
-    assert.doesNotMatch(text, /交人裁决/, `design-modeling ${name} still hands a finding to a human as a disposition`);
-    assert.match(text, /idea-loop:dreaming[^\n]*(默认处置|不摆给人|人不在场)|(默认处置|不摆给人|人不在场)[^\n]*idea-loop:dreaming/, `design-modeling ${name} has no dreaming exception`);
-    // a cross-skill pointer names the skill and the section, not the other skill's reference file
-    assert.match(text, /idea-loop:dreaming[^\n]*『流程：提议段，之后执行』/, `design-modeling ${name} does not point at dreaming's section with the default dispositions`);
-    assert.doesNotMatch(text, /design-md-reconcile\.md/, `design-modeling ${name} names dreaming's reference file instead of its skill and section`);
-    assert.match(text, /人在场[^\n]*(照旧|仍)[^\n]*由人定/, `design-modeling ${name} lost the human-present branch`);
-  }
-  // the two reconcile rows that used to say 交人裁决: broken @ pointer (改指针 / 删条目), official lint warning (改 token / 补 omitted)
-  const shared = modelingReconcile.split('\n').find((l) => l.startsWith('| **共用实现**')) ?? '';
-  assert.match(shared, /改指针[^\n|]*删条目/);
-  assert.match(shared, /找得到改名后的文件[^\n|]*改指针[^\n|]*找不到[^\n|]*删条目/);
-  const lint = modelingReconcile.split('\n').find((l) => l.includes('官方 `lint` 的 warning**')) ?? '';
-  assert.match(lint, /改 token[^\n]*补 `omitted` 说明[^\n]*挑一个/);
-  // new.md: values that do not agree are not written into the law inside dreaming, they stay an open question in the proposal's evidence
-  const inconsistent = modelingNew.split('\n').find((l) => l.startsWith('- **不一致的**')) ?? '';
-  assert.match(inconsistent, /开放问题/);
-  assert.match(inconsistent, /不入法[^\n]*证据/);
 });

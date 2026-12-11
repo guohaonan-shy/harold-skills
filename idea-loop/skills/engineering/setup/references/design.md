@@ -11,4 +11,4 @@
 
 - 三类素材按 git 的判定走没走 LFS；写了 `.gitattributes` 的，附提交号。
 - Mobbin：已连上，或没连上和修法（留给人）。
-- `DESIGN.md` 不在这里建：由 `/design-studio:uiux-design` 或 `/idea-loop:dreaming` 建。
+- `DESIGN.md` 不在这里建：由 `/design-studio:uiux-design` 建。

@@ -1,6 +1,6 @@
 ---
 name: design-archive
-description: 设计档案（docs/design/prod/）的结构、校验、查询与归档。写档案对象、查某个页面或状态的现状、跑档案校验或归档时用。
+description: 设计档案（docs/design/prod/）的结构、校验、查询、对账与归档。写档案对象、查某个页面或状态的现状、跑档案校验或归档、对账设计档案时用。
 ---
 
 项目目录（调用方给；没给就用当前仓库根）的 `docs/design/prod/` 是一张图，记录**线上现在的样子**：页面有哪些状态、状态之间怎么跳、用到哪些组件和动效、当初为什么这样定。
@@ -88,6 +88,8 @@ description: 设计档案（docs/design/prod/）的结构、校验、查询与�
 | 查档案 | MCP 工具 `design_*`（用法见工具的 description）；命令行与返回字段见 [references/query.md](references/query.md) |
 | 校验、读懂校验报错、判断 `delta/` 写完没有 | [references/check.md](references/check.md) |
 | 截图标注、UI 流程图、动图怎么做 | [references/visuals.md](references/visuals.md) |
+| 对账设计档案：拿 `prod/` 去对线上的界面 | [references/reconcile.md](references/reconcile.md) |
+| 初扫：`prod/` 是空的，或档案里没有某一页 | [references/initial-scan.md](references/initial-scan.md) |
 | 归档 | [references/archive-script.md](references/archive-script.md) |
 | UI 审查的每轮走查模式（`design-studio:ui-reviewer` 起成「每轮走查」） | [references/review-walkthrough.md](references/review-walkthrough.md) |
 | UI 审查：没有冻结画布的需求（只有最小差异，或 `delta/` 已按旧流程提交） | [references/review-no-canvas.md](references/review-no-canvas.md) |
