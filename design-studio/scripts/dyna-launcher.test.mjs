@@ -1,0 +1,245 @@
+/**
+ * The plugin's launcher, `libexec/dyna`: it finds a command line (~/.local/bin, then PATH), downloads one when there is
+ * none, upgrades one below the floor, and never stops a hook.
+ *
+ * Every binary is a real dyna built with the version linked in (`-X`): the launcher tells a binary from another
+ * plugin's launcher by the `#!`, so a stand-in script would be taken for a launcher. Releases are directories read
+ * through file:// URLs; HOME is always a temporary one.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
+const needsGo = { skip: spawnSync('go', ['version']).status !== 0 };
+const RANGE = '>=0.0.43 <1.0.0';
+
+const tmp = (what) => realpathSync(mkdtempSync(join(tmpdir(), `studio-dyna-${what}-`)));
+
+/** A plugin directory of its own: the real launcher, with the range file written as given. */
+function pluginWith(range = RANGE) {
+  const root = tmp('plugin');
+  mkdirSync(join(root, 'libexec'));
+  copyFileSync(join(pluginRoot, 'libexec', 'dyna'), join(root, 'libexec', 'dyna'));
+  chmodSync(join(root, 'libexec', 'dyna'), 0o755);
+  writeFileSync(join(root, 'dyna-version'), `# a comment line\n${range}\n`);
+  return root;
+}
+
+/** Runs the launcher with HOME at `home` and nothing of this machine's own dyna on PATH; `path` goes in front of it. */
+function launch(root, home, args, { path = '', env = {} } = {}) {
+  const PATH = [path, '/usr/bin', '/bin', '/usr/sbin', '/sbin'].filter(Boolean).join(':');
+  const r = spawnSync(join(root, 'libexec', 'dyna'), args, { encoding: 'utf8', env: { PATH, HOME: home, ...env } });
+  return { code: r.status, out: r.stdout, err: r.stderr };
+}
+
+const built = new Map();
+function dynaOf(version) {
+  if (!built.has(version)) {
+    const out = join(tmp('build'), 'dyna');
+    const r = spawnSync('go', ['build', '-ldflags', `-X github.com/guohaonan-shy/harold-skills/dyna/internal/version.Version=${version}`, '-o', out, './cmd/dyna'], { cwd: join(pluginRoot, '..', 'dyna'), encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    built.set(version, out);
+  }
+  return built.get(version);
+}
+
+const platform = () => {
+  const os = { Darwin: 'darwin', Linux: 'linux' }[spawnSync('uname', ['-s'], { encoding: 'utf8' }).stdout.trim()];
+  const arch = { arm64: 'arm64', aarch64: 'arm64', x86_64: 'amd64', amd64: 'amd64' }[spawnSync('uname', ['-m'], { encoding: 'utf8' }).stdout.trim()];
+  return `${os}_${arch}`;
+};
+
+/** The environment that points the launcher at a release directory holding these versions. */
+function releaseWith(versions, { lie = false } = {}) {
+  const dir = tmp('release');
+  for (const v of versions) {
+    const sub = join(dir, `dyna-v${v}`);
+    mkdirSync(sub);
+    const archive = `dyna_${v}_${platform()}.tar.gz`;
+    assert.equal(spawnSync('tar', ['-czf', join(sub, archive), '-C', dirname(dynaOf(v)), 'dyna']).status, 0);
+    const sum = lie ? '0'.repeat(64) : createHash('sha256').update(readFileSync(join(sub, archive))).digest('hex');
+    writeFileSync(join(sub, `dyna_${v}_checksums.txt`), `${sum}  ${archive}\n`);
+  }
+  writeFileSync(join(dir, 'releases.json'), JSON.stringify([...versions, '1.0.0'].map((v) => ({ tag_name: `dyna-v${v}` })).concat({ tag_name: 'v9.9.9' }), null, 2));
+  return { DESIGN_STUDIO_RELEASE_BASE: `file://${dir}`, DESIGN_STUDIO_RELEASE_API: `file://${join(dir, 'releases.json')}` };
+}
+const offline = () => ({ DESIGN_STUDIO_RELEASE_BASE: 'file:///nowhere', DESIGN_STUDIO_RELEASE_API: 'file:///nowhere/releases.json' });
+
+function put(file, dest) {
+  mkdirSync(dirname(dest), { recursive: true });
+  copyFileSync(file, dest);
+  chmodSync(dest, 0o755);
+  return dest;
+}
+const local = (home) => join(home, '.local', 'bin', 'dyna');
+const reported = (file) => spawnSync(file, ['version'], { encoding: 'utf8' }).stdout.trim();
+
+// ---------- none on the machine ----------
+
+test('no dyna anywhere: the newest release inside the range goes to ~/.local/bin/dyna and the call runs', needsGo, () => {
+  const home = tmp('home');
+  const r = launch(pluginWith(), home, ['version'], { env: releaseWith(['0.0.43', '0.0.50']) });
+  assert.equal(r.code, 0, r.err);
+  assert.equal(r.out, '0.0.50\n');
+  assert.equal(reported(local(home)), '0.0.50');
+});
+
+test('installing writes nothing but the binary under HOME', needsGo, () => {
+  const home = tmp('home');
+  assert.equal(launch(pluginWith(), home, ['version'], { env: releaseWith(['0.0.43']) }).code, 0);
+  assert.deepEqual(readdirSync(home), ['.local']);
+  assert.deepEqual(readdirSync(home, { recursive: true }).sort(), ['.local', join('.local', 'bin'), join('.local', 'bin', 'dyna')]);
+});
+
+test('a package whose checksum does not match is not installed', needsGo, () => {
+  const home = tmp('home');
+  const r = launch(pluginWith(), home, ['version'], { env: releaseWith(['0.0.43'], { lie: true }) });
+  assert.equal(r.code, 1);
+  assert.match(r.err, /校验和对不上/);
+  assert.equal(existsSync(local(home)), false);
+});
+
+test('nothing installed and nothing to download: a hook gets one line on stderr and exit 0, a call by hand exits 1 and says where to get it', () => {
+  const root = pluginWith();
+  const hook = launch(root, tmp('home'), ['design', 'lint', '--hook'], { env: offline() });
+  assert.equal(hook.code, 0);
+  assert.equal(hook.out, '');
+  assert.equal(hook.err.trim().split('\n').length, 1, hook.err);
+  const hand = launch(root, tmp('home'), ['mcp', 'design-archive'], { env: offline() });
+  assert.equal(hand.code, 1);
+  assert.equal(hand.out, '');
+  assert.match(hand.err, /读不到发布列表/);
+  assert.match(hand.err, /releases 下载 dyna 放到/);
+});
+
+test('--hook after -- is an argument of the call, not a hook', () => {
+  assert.equal(launch(pluginWith(), tmp('home'), ['x', '--', '--hook'], { env: offline() }).code, 1);
+});
+
+// ---------- which one ----------
+
+test('~/.local/bin/dyna goes before the one on PATH; without it the one on PATH runs; neither reads the release list', needsGo, () => {
+  const root = pluginWith();
+  const dir = tmp('path');
+  put(dynaOf('0.0.44'), join(dir, 'dyna'));
+  const home = tmp('home');
+  assert.equal(launch(root, home, ['version'], { path: dir, env: offline() }).out, '0.0.44\n');
+  assert.equal(existsSync(join(home, '.local')), false, 'nothing copied');
+  put(dynaOf('0.0.45'), local(home));
+  const r = launch(root, home, ['version'], { path: dir, env: offline() });
+  assert.deepEqual([r.out, r.err], ['0.0.45\n', '']);
+});
+
+test('the arguments, the standard input and the exit code pass through', needsGo, () => {
+  const home = tmp('home');
+  put(dynaOf('0.0.45'), local(home));
+  const r = launch(pluginWith(), home, ['design', 'no-such-command'], { env: offline() });
+  assert.notEqual(r.code, 0);
+  assert.match(r.err, /no-such-command/);
+});
+
+test('one over the ceiling is not run and says to update the plugin', needsGo, () => {
+  const home = tmp('home');
+  put(dynaOf('1.0.0'), local(home));
+  const r = launch(pluginWith(), home, ['version'], { env: offline() });
+  assert.equal(r.code, 1);
+  assert.equal(r.out, '');
+  assert.match(r.err, /更新插件/);
+});
+
+// ---------- too old ----------
+
+test('one below the floor is replaced, then the call runs; stdout is only the call\'s', needsGo, () => {
+  const home = tmp('home');
+  put(dynaOf('0.0.42'), local(home));
+  const r = launch(pluginWith(), home, ['version'], { env: releaseWith(['0.0.42', '0.0.44']) });
+  assert.equal(r.code, 0, r.err);
+  assert.equal(r.out, '0.0.44\n');
+  assert.equal(reported(local(home)), '0.0.44');
+});
+
+test('too old behind a link: the file the link ends at is replaced and the link stays a link', needsGo, () => {
+  const home = tmp('home');
+  const real = put(dynaOf('0.0.42'), join(home, 'elsewhere', 'dyna'));
+  mkdirSync(join(home, '.local', 'bin'), { recursive: true });
+  symlinkSync(join('..', '..', 'elsewhere', 'hop'), local(home));
+  symlinkSync(real, join(home, 'elsewhere', 'hop'));
+  const r = launch(pluginWith(), home, ['version'], { env: releaseWith(['0.0.44']) });
+  assert.equal(r.code, 0, r.err);
+  assert.ok(lstatSync(local(home)).isSymbolicLink());
+  assert.equal(readlinkSync(local(home)), join('..', '..', 'elsewhere', 'hop'));
+  assert.ok(lstatSync(join(home, 'elsewhere', 'hop')).isSymbolicLink());
+  assert.ok(!lstatSync(real).isSymbolicLink());
+  assert.equal(reported(real), '0.0.44');
+});
+
+test('too old and the upgrade fails: a hook is not stopped, a call by hand exits 1, the old binary stays', needsGo, () => {
+  const home = tmp('home');
+  put(dynaOf('0.0.42'), local(home));
+  const root = pluginWith();
+  const hook = launch(root, home, ['design', 'md', 'lint', '--hook'], { env: offline() });
+  assert.equal(hook.code, 0);
+  assert.equal(hook.out, '');
+  assert.equal(hook.err.trim().split('\n').length, 1, hook.err);
+  assert.equal(launch(root, home, ['version'], { env: offline() }).code, 1);
+  assert.equal(reported(local(home)), '0.0.42');
+});
+
+// ---------- another plugin's launcher on PATH ----------
+
+/** A launcher script in its own directory, around a binary it owns; `self upgrade` swaps that binary for `next`. */
+function otherLauncher(current, next) {
+  const dir = tmp('other');
+  const owned = put(current, join(dir, 'owned', 'dyna'));
+  const script = join(dir, 'bin', 'dyna');
+  mkdirSync(dirname(script));
+  writeFileSync(script, `#!/bin/sh\nif [ "$1 $2" = "self upgrade" ]; then ${next ? `cp "${next}" "${owned}"` : 'exit 1'}; exit; fi\nexec "${owned}" "$@"\n`);
+  chmodSync(script, 0o755);
+  return { path: dirname(script), script, owned, text: readFileSync(script, 'utf8') };
+}
+
+test('the dyna on PATH is another plugin\'s launcher and its binary is too old: it is asked to upgrade, and is not written over', needsGo, () => {
+  const other = otherLauncher(dynaOf('0.0.42'), dynaOf('0.0.44'));
+  const home = tmp('home');
+  const r = launch(pluginWith(), home, ['version'], { path: other.path, env: offline() });
+  assert.equal(r.code, 0, r.err);
+  assert.equal(r.out, '0.0.44\n');
+  assert.equal(readFileSync(other.script, 'utf8'), other.text);
+  assert.equal(existsSync(join(home, '.local')), false);
+});
+
+test('that launcher fails to upgrade: it is still not written over, a hook is not stopped', needsGo, () => {
+  const other = otherLauncher(dynaOf('0.0.42'), null);
+  const r = launch(pluginWith(), tmp('home'), ['design', 'lint', '--hook'], { path: other.path, env: releaseWith(['0.0.44']) });
+  assert.equal(r.code, 0);
+  assert.equal(r.err.trim().split('\n').length, 1, r.err);
+  assert.equal(readFileSync(other.script, 'utf8'), other.text);
+});
+
+// ---------- where it is, and who calls it ----------
+
+test('the launcher is not in bin/, the directory a plugin puts on PATH, and the hooks and MCP configs call it by path', () => {
+  assert.equal(existsSync(join(pluginRoot, 'bin')), false);
+  const commands = [];
+  const visit = (v, k) => {
+    if (k === 'command' && typeof v === 'string') commands.push(v);
+    else if (v && typeof v === 'object') for (const [key, child] of Object.entries(v)) visit(child, key);
+  };
+  for (const f of ['hooks/hooks.json', 'hooks.json', '.mcp.json', 'mcp_config.json']) {
+    const before = commands.length;
+    visit(JSON.parse(readFileSync(join(pluginRoot, f), 'utf8')));
+    assert.ok(commands.length > before, f);
+  }
+  for (const c of commands) assert.match(c, /^("\$\{CLAUDE_PLUGIN_ROOT\}\/libexec\/dyna"|\$\{CLAUDE_PLUGIN_ROOT\}\/libexec\/dyna|\.\/libexec\/dyna)( |$)/, c);
+});
+
+test('the range file of the plugin is one the launcher can read', () => {
+  const text = readFileSync(join(pluginRoot, 'dyna-version'), 'utf8').split('\n').filter((l) => !/^\s*#/.test(l) && l.trim()).join(' ').trim();
+  assert.match(text, /^>=\d+\.\d+\.\d+ <\d+\.\d+\.\d+$/);
+});

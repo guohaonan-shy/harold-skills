@@ -4,7 +4,7 @@
  * Spec ui-measure-matrix-gaps: colors are brought to 8-bit sRGB before the exact comparison, margin and gap are
  * no longer compared, a cell may carry `reducedMotion`, and the pixel layer looks one pixel around a pixel
  * that is not close. The behaviour itself is covered by ui-compare.test.mjs; this file keeps the words that
- * tell an implementer (and `uiux-design`'s freeze record) about it from drifting away.
+ * tell an implementer about it from drifting away.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,7 +14,6 @@ import { fileURLToPath } from 'node:url';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const skill = readFileSync(join(pluginRoot, 'skills', 'engineering', 'ui-measure', 'SKILL.md'), 'utf8');
-const freeze = readFileSync(join(pluginRoot, 'skills', 'design', 'uiux-design', 'references', 'freeze.md'), 'utf8');
 
 const row = (label) => skill.split('\n').find((l) => l.startsWith('|') && l.includes(label));
 
@@ -47,10 +46,4 @@ test('the pixel layer describes the 3×3 neighbourhood check, and still says it 
   assert.match(skill, /3×3/);
   assert.match(skill, /双向|两个方向/);
   assert.match(antialias, /它跟位置容差是两回事，各管各的/);
-});
-
-test('the freeze record lists reduced motion among the dimensions of a matrix cell', () => {
-  const line = freeze.split('\n').find((l) => l.startsWith('- **矩阵**'));
-  assert.ok(line, 'no 矩阵 line in the freeze summary');
-  assert.match(line, /减弱动效/);
 });

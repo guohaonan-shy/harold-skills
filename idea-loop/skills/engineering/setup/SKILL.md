@@ -76,7 +76,7 @@ idea-loop 从项目目录读这几份配置：
 
 | 段 | 出题看 | 推荐「接」的依据（探查） | 答「接」照 |
 |---|---|---|---|
-| **设计** | `idea-loop:uiux-design` | 代码仓库有前端界面（页面、组件目录） | [references/design.md](references/design.md) |
+| **设计** | `design-studio:uiux-design` | 代码仓库有前端界面（页面、组件目录） | [references/design.md](references/design.md) |
 | **SEO** | `idea-loop:seo-scan` | 有对外的营销站或博客 | [references/seo/steps.md](references/seo/steps.md) |
 | **评测** | `ai-eval:eval-setup` | 代码里有调模型的依赖（如 `@anthropic-ai/sdk`、`openai`） | [references/eval.md](references/eval.md) |
 

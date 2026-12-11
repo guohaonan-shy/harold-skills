@@ -12,7 +12,7 @@ const readme = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 
 const row = (cmd) => readme.split('\n').find((l) => l.startsWith(`| \`${cmd}\``)) ?? '';
 
 test('README: uiux-design keeps its files under the project directory, not the worktree root', () => {
-  const refine = row('idea-loop:uiux-design');
+  const refine = row('design-studio:uiux-design');
   assert.ok(refine, 'a uiux-design row');
   assert.match(refine, /under the project directory in home/);
   assert.match(refine, /<project directory>\/docs\/design\/tmp\/<spec-slug>\//);

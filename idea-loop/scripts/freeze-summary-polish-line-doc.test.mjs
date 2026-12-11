@@ -1,6 +1,6 @@
 /**
  * Tripwire — the freeze summary's fourth item is one name everywhere: the 「一行打磨摘要」 that uiux-design's freeze
- * writes into the spec (references/freeze.md). to-ticket copies it into a ticket's 「设计冻结」 field and the
+ * writes into the spec (design-studio's references/freeze.md, checked there). to-ticket copies it into a ticket's 「设计冻结」 field and the
  * implementer reads it back from there. The old two-skill flow called that item 「一行 ledger 摘要」 and described it as
  * the thing that stops a rejected option being implemented again; the ledger is gone, and the rejected options now live
  * in the intent file's 「已排除」 and 「人的决定」, so the implementer is pointed there.
@@ -19,10 +19,8 @@ const read = (...p) => readFileSync(join(pluginRoot, 'skills', ...p), 'utf8');
 const toTicket = read('engineering', 'to-ticket', 'SKILL.md');
 const freezeField = read('engineering', 'to-ticket', 'references', 'freeze-field.md');
 const uiTickets = read('engineering', 'implement', 'references', 'ui-tickets.md');
-const freeze = read('design', 'uiux-design', 'references', 'freeze.md');
 
-test('the item is called 一行打磨摘要 in the freeze, to-ticket (twice), the freeze-field reference and ui-tickets', () => {
-  assert.match(freeze, /\*\*一行打磨摘要\*\*/, 'freeze.md');
+test('the item is called 一行打磨摘要 in to-ticket (twice), the freeze-field reference and ui-tickets', () => {
   assert.equal((toTicket.match(/一行打磨摘要/g) || []).length, 2, 'to-ticket/SKILL.md: 条件一处、模板一处');
   assert.match(freezeField, /\*\*一行打磨摘要\*\*/, 'freeze-field.md');
   assert.match(uiTickets, /\*\*一行打磨摘要\*\*/, 'ui-tickets.md');

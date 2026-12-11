@@ -45,21 +45,21 @@ const tool = (name, input, parent = null) => ({
 
 test('parseArgs parses subtraction ablation flags cleanly and keeps defaults when omitted', () => {
   const o = parseArgs([
-    '--ablate', 'skills/design/uiux-design/references/design/motion.md',
+    '--ablate', 'skills/engineering/setup/references/seo/steps.md',
     '--ablate-section', '反模式',
     '--case', 'demo-case',
     '--runs', '5',
     '--threshold', '0.75',
   ]);
-  assert.equal(o.ablate, 'skills/design/uiux-design/references/design/motion.md');
+  assert.equal(o.ablate, 'skills/engineering/setup/references/seo/steps.md');
   assert.equal(o.ablateSection, '反模式');
   assert.equal(o.case, 'demo-case');
   assert.equal(o.runs, 5);
   assert.equal(o.threshold, 0.75);
   assert.equal(o.timeoutMinExplicit, false);
 
-  const d = parseArgs(['--ablate', 'skills/design/uiux-design/references/design/', '--cases', 'a, b', '--timeout-min', '12']);
-  assert.equal(d.ablate, 'skills/design/uiux-design/references/design/');
+  const d = parseArgs(['--ablate', 'skills/engineering/setup/references/seo/', '--cases', 'a, b', '--timeout-min', '12']);
+  assert.equal(d.ablate, 'skills/engineering/setup/references/seo/');
   assert.equal(d.ablateSection, null);
   assert.equal(d.runs, null);
   assert.equal(d.threshold, null);
@@ -76,16 +76,16 @@ test('parseArgs parses subtraction ablation flags cleanly and keeps defaults whe
 
 test('normalizeAblationTarget normalizes plugin-relative and repo-prefixed paths and rejects escapes or protected dirs', () => {
   assert.equal(
-    normalizeAblationTarget('skills/design/uiux-design/references/design/', 'idea-loop'),
-    'skills/design/uiux-design/references/design',
+    normalizeAblationTarget('skills/engineering/setup/references/seo/', 'idea-loop'),
+    'skills/engineering/setup/references/seo',
   );
   assert.equal(
-    normalizeAblationTarget('./idea-loop/skills/design/uiux-design/references/design/motion.md', 'idea-loop'),
-    'skills/design/uiux-design/references/design/motion.md',
+    normalizeAblationTarget('./idea-loop/skills/engineering/setup/references/seo/steps.md', 'idea-loop'),
+    'skills/engineering/setup/references/seo/steps.md',
   );
   assert.equal(
-    normalizeAblationTarget('skills\\design\\uiux-design\\references\\design\\critique.md', 'idea-loop'),
-    'skills/design/uiux-design/references/design/critique.md',
+    normalizeAblationTarget('skills\\engineering\\setup\\references\\seo\\daily-scan.md', 'idea-loop'),
+    'skills/engineering/setup/references/seo/daily-scan.md',
   );
   assert.throws(() => normalizeAblationTarget('', 'idea-loop'), /需要指定/);
   assert.throws(() => normalizeAblationTarget('/etc/passwd', 'idea-loop'), /绝对路径/);
@@ -162,10 +162,10 @@ function makePluginFixture() {
     writeFileSync(join(plugin, rel), body);
   };
   write('.claude-plugin/plugin.json', JSON.stringify({ name: 'idea-loop' }));
-  write('skills/design/uiux-design/SKILL.md', '# uiux-design\n\n## 步骤\n\n执行步骤。\n\n## 额外规则\n\n可消融条款。\n');
-  write('skills/design/uiux-design/references/design/motion.md', '# Motion\n\n## 动效约束\n\n动效细节。\n\n## 保留节\n\n保留内容。\n');
-  write('skills/design/uiux-design/references/design/critique.md', '# Critique\n\n评审细则。\n');
-  write('skills/design/uiux-design/references/design/design-law.md', '# Design Law\n\n定律。\n');
+  write('skills/engineering/setup/SKILL.md', '# setup\n\n## 步骤\n\n执行步骤。\n\n## 额外规则\n\n可消融条款。\n');
+  write('skills/engineering/setup/references/seo/steps.md', '# Motion\n\n## 动效约束\n\n动效细节。\n\n## 保留节\n\n保留内容。\n');
+  write('skills/engineering/setup/references/seo/daily-scan.md', '# Critique\n\n评审细则。\n');
+  write('skills/engineering/setup/references/seo/seo-md.md', '# Design Law\n\n定律。\n');
   return { root, plugin };
 }
 
@@ -173,7 +173,7 @@ test('prepareAblatedPlugin deletes a single file in an isolated copy without mut
   const { root, plugin } = makePluginFixture();
   try {
     const dest = join(root, 'isolated');
-    const rel = 'skills/design/uiux-design/references/design/motion.md';
+    const rel = 'skills/engineering/setup/references/seo/steps.md';
     const res = prepareAblatedPlugin({ baselinePlugin: plugin, target: rel, dest });
     assert.equal(res.kind, 'file');
     assert.equal(res.target, rel);
@@ -181,7 +181,7 @@ test('prepareAblatedPlugin deletes a single file in an isolated copy without mut
     assert.deepEqual(res.targetFiles, [rel]);
     assert.ok(res.removedBytes > 0);
     assert.equal(existsSync(join(dest, rel)), false, 'removed in isolated copy');
-    assert.equal(existsSync(join(dest, 'skills/design/uiux-design/references/design/critique.md')), true, 'siblings preserved');
+    assert.equal(existsSync(join(dest, 'skills/engineering/setup/references/seo/daily-scan.md')), true, 'siblings preserved');
     assert.equal(existsSync(join(plugin, rel)), true, 'source plugin is untouched');
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -192,19 +192,19 @@ test('prepareAblatedPlugin deletes an entire reference directory in an isolated 
   const { root, plugin } = makePluginFixture();
   try {
     const dest = join(root, 'isolated-dir');
-    const dirRel = 'skills/design/uiux-design/references/design';
+    const dirRel = 'skills/engineering/setup/references/seo';
     const res = prepareAblatedPlugin({ baselinePlugin: plugin, target: `idea-loop/${dirRel}/`, dest });
     assert.equal(res.kind, 'directory');
     assert.equal(res.target, dirRel);
     assert.deepEqual(res.targetFiles, [
-      'skills/design/uiux-design/references/design/critique.md',
-      'skills/design/uiux-design/references/design/design-law.md',
-      'skills/design/uiux-design/references/design/motion.md',
+      'skills/engineering/setup/references/seo/daily-scan.md',
+      'skills/engineering/setup/references/seo/seo-md.md',
+      'skills/engineering/setup/references/seo/steps.md',
     ]);
     assert.equal(existsSync(join(dest, dirRel)), false, 'directory removed in isolated copy');
-    assert.equal(existsSync(join(dest, 'skills/design/uiux-design/SKILL.md')), true, 'parent skill stays');
-    assert.equal(existsSync(join(plugin, dirRel, 'motion.md')), true, 'source directory untouched');
-    assert.equal(existsSync(join(plugin, dirRel, 'critique.md')), true, 'source files untouched');
+    assert.equal(existsSync(join(dest, 'skills/engineering/setup/SKILL.md')), true, 'parent skill stays');
+    assert.equal(existsSync(join(plugin, dirRel, 'steps.md')), true, 'source directory untouched');
+    assert.equal(existsSync(join(plugin, dirRel, 'daily-scan.md')), true, 'source files untouched');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -213,7 +213,7 @@ test('prepareAblatedPlugin deletes an entire reference directory in an isolated 
 test('prepareAblatedPlugin strips a single markdown section (via --ablate-section or path#heading) without mutating source', () => {
   const { root, plugin } = makePluginFixture();
   try {
-    const rel = 'skills/design/uiux-design/references/design/motion.md';
+    const rel = 'skills/engineering/setup/references/seo/steps.md';
     const original = readFileSync(join(plugin, rel), 'utf8');
     const dest1 = join(root, 'isolated-sec-1');
     const res1 = prepareAblatedPlugin({ baselinePlugin: plugin, target: rel, section: '动效约束', dest: dest1 });
@@ -242,15 +242,15 @@ test('prepareAblatedPlugin rejects missing targets, section on directory, missin
     symlinkSync(outside, join(plugin, 'escape.md'));
     assert.throws(() => prepareAblatedPlugin({ baselinePlugin: plugin, target: 'skills/nope.md', dest: join(root, 'd1') }), /不存在/);
     assert.throws(
-      () => prepareAblatedPlugin({ baselinePlugin: plugin, target: 'skills/design/uiux-design/references/design', section: 'X', dest: join(root, 'd2') }),
+      () => prepareAblatedPlugin({ baselinePlugin: plugin, target: 'skills/engineering/setup/references/seo', section: 'X', dest: join(root, 'd2') }),
       /只能用于单个文件/,
     );
     assert.throws(
-      () => prepareAblatedPlugin({ baselinePlugin: plugin, target: 'skills/design/uiux-design/references/design/motion.md', section: '找不到', dest: join(root, 'd3') }),
+      () => prepareAblatedPlugin({ baselinePlugin: plugin, target: 'skills/engineering/setup/references/seo/steps.md', section: '找不到', dest: join(root, 'd3') }),
       /找不到标题/,
     );
     assert.throws(
-      () => prepareAblatedPlugin({ baselinePlugin: plugin, target: 'skills/design/uiux-design/references/design/motion.md', section: '  ', dest: join(root, 'd4') }),
+      () => prepareAblatedPlugin({ baselinePlugin: plugin, target: 'skills/engineering/setup/references/seo/steps.md', section: '  ', dest: join(root, 'd4') }),
       /非空/,
     );
     assert.throws(() => prepareAblatedPlugin({ baselinePlugin: plugin, target: 'escape.md', dest: join(root, 'd5') }), /超出插件目录/);
@@ -264,18 +264,18 @@ test('prepareAblatedPlugin rejects missing targets, section on directory, missin
 // ---------------------------------------------------------------------------------------------
 
 const DESIGN_FILES = [
-  'skills/design/uiux-design/references/design/critique.md',
-  'skills/design/uiux-design/references/design/design-law.md',
-  'skills/design/uiux-design/references/design/motion.md',
+  'skills/engineering/setup/references/seo/daily-scan.md',
+  'skills/engineering/setup/references/seo/seo-md.md',
+  'skills/engineering/setup/references/seo/steps.md',
 ];
 const ROOTS = ['/tmp/rand1/idea-loop', '/private/tmp/rand1/idea-loop'];
 
 test('auditTranscriptReads detects 0-read dead docs when baseline never opens target files', () => {
   const events = [
-    tool('Read', { file_path: '/tmp/rand1/idea-loop/skills/design/uiux-design/SKILL.md' }),
-    tool('Read', { file_path: '/elsewhere/idea-loop/skills/design/uiux-design/references/design/motion.md' }),
-    tool('Bash', { command: 'cat /tmp/rand1/idea-loop/skills/design/uiux-design/references/design/motion.md.bak' }),
-    tool('Bash', { command: 'ls skills/design/uiux-design/references/design' }),
+    tool('Read', { file_path: '/tmp/rand1/idea-loop/skills/engineering/setup/SKILL.md' }),
+    tool('Read', { file_path: '/elsewhere/idea-loop/skills/engineering/setup/references/seo/steps.md' }),
+    tool('Bash', { command: 'cat /tmp/rand1/idea-loop/skills/engineering/setup/references/seo/steps.md.bak' }),
+    tool('Bash', { command: 'ls skills/engineering/setup/references/seo' }),
     { type: 'result', result: 'done' },
   ];
   const audit = auditTranscriptReads(events, DESIGN_FILES, { roots: ROOTS, projectRelDirs: ['idea-loop'] });
@@ -284,39 +284,39 @@ test('auditTranscriptReads detects 0-read dead docs when baseline never opens ta
   assert.equal(audit.subagentReads, 0);
   assert.deepEqual(audit.hitFiles, []);
   assert.deepEqual(audit.byFile, {
-    'skills/design/uiux-design/references/design/critique.md': 0,
-    'skills/design/uiux-design/references/design/design-law.md': 0,
-    'skills/design/uiux-design/references/design/motion.md': 0,
+    'skills/engineering/setup/references/seo/daily-scan.md': 0,
+    'skills/engineering/setup/references/seo/seo-md.md': 0,
+    'skills/engineering/setup/references/seo/steps.md': 0,
   });
 });
 
 test('auditTranscriptReads counts Read, Bash (full & project-relative), Grep, and sub-agent reads accurately', () => {
   const events = [
-    tool('Read', { file_path: '/tmp/rand1/idea-loop/skills/design/uiux-design/references/design/motion.md' }),
-    tool('Read', { file_path: '/private/tmp/rand1/idea-loop/skills/design/uiux-design/references/design/motion.md' }, 'toolu_sub1'),
-    tool('Bash', { command: 'cat "./idea-loop/skills/design/uiux-design/references/design/critique.md" | head -20' }),
-    tool('Grep', { path: '/tmp/rand1/idea-loop/skills/design/uiux-design/references/design/critique.md', pattern: 'contrast' }, 'toolu_sub2'),
+    tool('Read', { file_path: '/tmp/rand1/idea-loop/skills/engineering/setup/references/seo/steps.md' }),
+    tool('Read', { file_path: '/private/tmp/rand1/idea-loop/skills/engineering/setup/references/seo/steps.md' }, 'toolu_sub1'),
+    tool('Bash', { command: 'cat "./idea-loop/skills/engineering/setup/references/seo/daily-scan.md" | head -20' }),
+    tool('Grep', { path: '/tmp/rand1/idea-loop/skills/engineering/setup/references/seo/daily-scan.md', pattern: 'contrast' }, 'toolu_sub2'),
   ];
   const audit = auditTranscriptReads(events, DESIGN_FILES, { roots: ROOTS, projectRelDirs: ['idea-loop'] });
   assert.equal(audit.totalReads, 4);
   assert.equal(audit.mainSessionReads, 2);
   assert.equal(audit.subagentReads, 2);
-  assert.equal(audit.byFile['skills/design/uiux-design/references/design/motion.md'], 2);
-  assert.equal(audit.byFile['skills/design/uiux-design/references/design/critique.md'], 2);
-  assert.equal(audit.byFile['skills/design/uiux-design/references/design/design-law.md'], 0);
+  assert.equal(audit.byFile['skills/engineering/setup/references/seo/steps.md'], 2);
+  assert.equal(audit.byFile['skills/engineering/setup/references/seo/daily-scan.md'], 2);
+  assert.equal(audit.byFile['skills/engineering/setup/references/seo/seo-md.md'], 0);
   assert.deepEqual(audit.hitFiles, [
-    'skills/design/uiux-design/references/design/critique.md',
-    'skills/design/uiux-design/references/design/motion.md',
+    'skills/engineering/setup/references/seo/daily-scan.md',
+    'skills/engineering/setup/references/seo/steps.md',
   ]);
 });
 
 test('aggregateReadAudits surfaces per-file counts and zeroReadFiles across N baseline runs', () => {
   const run1 = auditTranscriptReads([
-    tool('Read', { file_path: '/tmp/rand1/idea-loop/skills/design/uiux-design/references/design/critique.md' }),
+    tool('Read', { file_path: '/tmp/rand1/idea-loop/skills/engineering/setup/references/seo/daily-scan.md' }),
   ], DESIGN_FILES, { roots: ROOTS });
   const run2 = auditTranscriptReads([], DESIGN_FILES, { roots: ROOTS });
   const run3 = auditTranscriptReads([
-    tool('Read', { file_path: '/tmp/rand1/idea-loop/skills/design/uiux-design/references/design/critique.md' }, 'sub1'),
+    tool('Read', { file_path: '/tmp/rand1/idea-loop/skills/engineering/setup/references/seo/daily-scan.md' }, 'sub1'),
   ], DESIGN_FILES, { roots: ROOTS });
 
   const agg = aggregateReadAudits([run1, run2, run3], DESIGN_FILES);
@@ -327,10 +327,10 @@ test('aggregateReadAudits surfaces per-file counts and zeroReadFiles across N ba
   assert.equal(agg.subagentReads, 1);
   assert.equal(agg.zeroRead, false);
   assert.deepEqual(agg.zeroReadFiles, [
-    'skills/design/uiux-design/references/design/design-law.md',
-    'skills/design/uiux-design/references/design/motion.md',
+    'skills/engineering/setup/references/seo/seo-md.md',
+    'skills/engineering/setup/references/seo/steps.md',
   ]);
-  assert.deepEqual(agg.byFile['skills/design/uiux-design/references/design/critique.md'], { totalReads: 2, runsWithRead: 2 });
+  assert.deepEqual(agg.byFile['skills/engineering/setup/references/seo/daily-scan.md'], { totalReads: 2, runsWithRead: 2 });
 
   const allZero = aggregateReadAudits([run2, run2, run2], DESIGN_FILES);
   assert.equal(allZero.zeroRead, true);
@@ -458,7 +458,7 @@ test('formatAblationReport renders structured A vs B score distribution, read co
     readAudit,
   });
   const md = formatAblationReport({
-    target: 'skills/design/uiux-design/references/design',
+    target: 'skills/engineering/setup/references/seo',
     kind: 'directory',
     section: null,
     cases: ['refine-merge-intent-grill-refs'],
@@ -479,7 +479,7 @@ test('formatAblationReport renders structured A vs B score distribution, read co
   assert.match(md, /基线 A（完整版）/);
   assert.match(md, /消融 B（删去目标）/);
   assert.match(md, /0 次读取文件（死文档信号）/);
-  assert.match(md, /motion\.md.*\| 0 \| 0\/3 \|/);
+  assert.match(md, /steps\.md.*\| 0 \| 0\/3 \|/);
   assert.match(md, /逐次副本明细/);
 });
 
@@ -571,9 +571,9 @@ function setupAblationE2e({ size = 'small' } = {}) {
   };
   writeRepo('README.md', 'demo repo\n');
   writeRepo('idea-loop/.claude-plugin/plugin.json', JSON.stringify({ name: 'idea-loop' }));
-  writeRepo('idea-loop/skills/design/uiux-design/SKILL.md', '# uiux-design\n');
-  writeRepo('idea-loop/skills/design/uiux-design/references/design/motion.md', '# Motion\n\n## 关键条款\n\n动效必须克制。\n\n## 其余\n\n其他内容。\n');
-  writeRepo('idea-loop/skills/design/uiux-design/references/design/critique.md', '# Critique\n\n视觉评审标准。\n');
+  writeRepo('idea-loop/skills/engineering/setup/SKILL.md', '# setup\n');
+  writeRepo('idea-loop/skills/engineering/setup/references/seo/steps.md', '# Motion\n\n## 关键条款\n\n动效必须克制。\n\n## 其余\n\n其他内容。\n');
+  writeRepo('idea-loop/skills/engineering/setup/references/seo/daily-scan.md', '# Critique\n\n视觉评审标准。\n');
   const g = (...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...a], { cwd: repo, encoding: 'utf8' });
   g('init', '-q');
   g('add', '-A');
@@ -626,7 +626,7 @@ function runAblationCli(env, args, extraEnv = {}) {
 
 test('e2e ablation: file ablation runs 3 independent copies by default, counts baseline reads, recommends keep, and never mutates the repo', () => {
   const env = setupAblationE2e();
-  const targetRel = 'skills/design/uiux-design/references/design/motion.md';
+  const targetRel = 'skills/engineering/setup/references/seo/steps.md';
   const beforeText = readFileSync(join(env.plugin, targetRel), 'utf8');
   try {
     const r = runAblationCli(env, ['--ablate', targetRel, '--case', 'demo-case'], {
@@ -676,13 +676,13 @@ test('e2e ablation: directory ablation with 0 baseline reads and tied scores fla
   const caseBefore = readFileSync(join(env.caseDir, 'case.json'), 'utf8');
   try {
     const r = runAblationCli(env, [
-      '--ablate', 'skills/design/uiux-design/references/design/',
+      '--ablate', 'skills/engineering/setup/references/seo/',
       '--case', 'demo-case',
       '--runs', '2',
       '--threshold', '0.5',
     ], {
       FAKE_BEHAVIOR: 'zero-read-tie',
-      FAKE_TARGET_REL: 'skills/design/uiux-design/references/design/motion.md',
+      FAKE_TARGET_REL: 'skills/engineering/setup/references/seo/steps.md',
     });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const runDir = /run dir: (.+)/.exec(r.stdout)?.[1].trim();
@@ -693,13 +693,13 @@ test('e2e ablation: directory ablation with 0 baseline reads and tied scores fla
     assert.equal(res.readAudit.zeroRead, true);
     assert.equal(res.readAudit.totalReads, 0);
     assert.deepEqual(res.readAudit.zeroReadFiles, [
-      'skills/design/uiux-design/references/design/critique.md',
-      'skills/design/uiux-design/references/design/motion.md',
+      'skills/engineering/setup/references/seo/daily-scan.md',
+      'skills/engineering/setup/references/seo/steps.md',
     ]);
     assert.match(r.stdout, /建议删减（prune）/);
     assert.match(r.stdout, /0 次读取文件（死文档信号）/);
-    assert.equal(existsSync(join(env.plugin, 'skills/design/uiux-design/references/design/motion.md')), true, 'repo untouched');
-    assert.equal(existsSync(join(env.plugin, 'skills/design/uiux-design/references/design/critique.md')), true, 'repo untouched');
+    assert.equal(existsSync(join(env.plugin, 'skills/engineering/setup/references/seo/steps.md')), true, 'repo untouched');
+    assert.equal(existsSync(join(env.plugin, 'skills/engineering/setup/references/seo/daily-scan.md')), true, 'repo untouched');
     assert.equal(readFileSync(join(env.caseDir, 'case.json'), 'utf8'), caseBefore, 'large case.json untouched');
   } finally {
     rmSync(env.root, { recursive: true, force: true });
@@ -709,7 +709,7 @@ test('e2e ablation: directory ablation with 0 baseline reads and tied scores fla
 
 test('e2e ablation: --ablate-section strips only the targeted rule section in variant B (both plugin-dir and swapped project copy)', () => {
   const env = setupAblationE2e();
-  const targetRel = 'skills/design/uiux-design/references/design/motion.md';
+  const targetRel = 'skills/engineering/setup/references/seo/steps.md';
   const original = readFileSync(join(env.plugin, targetRel), 'utf8');
   try {
     const r = runAblationCli(env, [
@@ -736,16 +736,16 @@ test('e2e ablation: --ablate-section strips only the targeted rule section in va
 test('e2e ablation: invalid CLI flags, missing target, or bad judge score exit with 2 / 4 cleanly', () => {
   const env = setupAblationE2e();
   try {
-    const badRuns = runAblationCli(env, ['--ablate', 'skills/design/uiux-design/references/design/motion.md', '--case', 'demo-case', '--runs', '0']);
+    const badRuns = runAblationCli(env, ['--ablate', 'skills/engineering/setup/references/seo/steps.md', '--case', 'demo-case', '--runs', '0']);
     assert.equal(badRuns.status, 2);
     assert.match(badRuns.stderr, /--runs/);
     assert.deepEqual(badRuns.calls, []);
 
-    const badThreshold = runAblationCli(env, ['--ablate', 'skills/design/uiux-design/references/design/motion.md', '--case', 'demo-case', '--threshold', '-1']);
+    const badThreshold = runAblationCli(env, ['--ablate', 'skills/engineering/setup/references/seo/steps.md', '--case', 'demo-case', '--threshold', '-1']);
     assert.equal(badThreshold.status, 2);
     assert.match(badThreshold.stderr, /--threshold/);
 
-    const conflict = runAblationCli(env, ['--ablate', 'skills/design/uiux-design/references/design/motion.md', '--list']);
+    const conflict = runAblationCli(env, ['--ablate', 'skills/engineering/setup/references/seo/steps.md', '--list']);
     assert.equal(conflict.status, 2);
     assert.match(conflict.stderr, /不跟/);
 
@@ -760,12 +760,12 @@ test('e2e ablation: invalid CLI flags, missing target, or bad judge score exit w
 
     // unreadable judge output -> exit 4 (inconclusive)
     const badJudge = runAblationCli(env, [
-      '--ablate', 'skills/design/uiux-design/references/design/motion.md',
+      '--ablate', 'skills/engineering/setup/references/seo/steps.md',
       '--case', 'demo-case',
       '--runs', '1',
     ], {
       FAKE_BEHAVIOR: 'zero-read-tie',
-      FAKE_TARGET_REL: 'skills/design/uiux-design/references/design/motion.md',
+      FAKE_TARGET_REL: 'skills/engineering/setup/references/seo/steps.md',
       FAKE_CODEX_BAD: '1',
     });
     assert.equal(badJudge.status, 4, badJudge.stdout + badJudge.stderr);

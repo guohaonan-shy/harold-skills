@@ -1,0 +1,9 @@
+{
+  "name": "design-studio",
+  "displayName": "Design Studio",
+  "version": "0.0.1",
+  "description": "Harold's UI design studio: settle the intent, polish a high-fidelity canvas and freeze it on the human's signature, keep a design archive of what is live, maintain DESIGN.md, and check an implementation against the frozen design. The human decides; agents do the rest.",
+  "author": {
+    "name": "Harold"
+  }
+}

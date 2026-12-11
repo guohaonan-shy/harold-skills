@@ -1,9 +1,10 @@
-// Package skilldoc checks a skill whose sections other documents point at by name (`idea-loop:<skill>` 的「X」),
+// Package skilldoc checks a skill whose sections other documents point at by name (`<plugin>:<skill>` 的「X」, the plugin
+// being idea-loop or design-studio),
 // and measures a SKILL.md.
 //
 //   - BodyChars, Chars: the SKILL.md body (frontmatter stripped) in UTF-8 characters. How long a body may be is
 //     not decided here: `dyna spec skill-lint` holds the line, in one place.
-//   - DanglingSectionPointers: every title quoted right after a `idea-loop:<skill>` mention, anywhere in the
+//   - DanglingSectionPointers: every title quoted right after a `<plugin>:<skill>` mention, anywhere in the
 //     plugin (every .md and every script under it, not only skills and agents), must be a heading of the
 //     skill's SKILL.md or of one of its references/ files.
 package skilldoc
@@ -18,8 +19,8 @@ import (
 	"unicode/utf8"
 )
 
-// namePrefix is the plugin name a pointer starts with.
-const namePrefix = "idea-loop:"
+// namePrefix matches the plugin name a pointer starts with.
+const namePrefix = "(?:idea-loop|design-studio):"
 
 var frontmatter = regexp.MustCompile(`(?s)^---\n.*?\n---\n`)
 
@@ -125,7 +126,7 @@ type Pointers struct {
 	Bad []string
 }
 
-// DanglingSectionPointers scans the plugin for sections quoted after `idea-loop:<skillName>` and reports the ones
+// DanglingSectionPointers scans the plugin for sections quoted after `<plugin>:<skillName>` and reports the ones
 // that are not a heading of the skill's SKILL.md or of one of its references/ files.
 func DanglingSectionPointers(pluginRoot, skillDir, skillName string) (Pointers, error) {
 	known := map[string]bool{}
@@ -153,7 +154,7 @@ func DanglingSectionPointers(pluginRoot, skillDir, skillName string) (Pointers, 
 	}
 
 	// `idea-loop:<skill>` 的「A」「B」 / ，看它的「A」到「B」 / （看它的「A」 / 的 `references/x.md`「A」 / 的「A」里的「B」
-	name := regexp.QuoteMeta(namePrefix + skillName)
+	name := namePrefix + regexp.QuoteMeta(skillName)
 	pointer := regexp.MustCompile("`" + name + "`(?:，看它的|（看它的|" + space + "的" + space + "(?:`references/[\\w.-]+\\.md`)?)((?:「[^」]+」(?:里的|的|、|到|和)?)+)")
 	quoted := regexp.MustCompile(`「([^」]+)」`)
 

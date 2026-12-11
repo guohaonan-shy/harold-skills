@@ -46,9 +46,9 @@ description: 知识库、设计档案、DESIGN.md 和术语表跟代码的对账
 
    | agent | 做什么 | 交回 |
    |---|---|---|
-   | `idea-loop:ui-reviewer`（对账模式） | UI 档案对账：源码波（不开浏览器）加实时波，照 [references/archive-reconcile.md](references/archive-reconcile.md)；状态清单按对账范围定 | 结果文件，进 `档案对象`、`档案状态` 与 `缺陷` |
+   | `design-studio:ui-reviewer`（对账模式） | UI 档案对账：源码波（不开浏览器）加实时波，照 [references/archive-reconcile.md](references/archive-reconcile.md)；状态清单按对账范围定 | 结果文件，进 `档案对象`、`档案状态` 与 `缺陷` |
    | `idea-loop:adr-reconciler` | spec → ADR：判 spec 上线没有、起草 ADR、标被取代的 ADR 小节、找漏网的工单；次要查 `docs/domain/`、参考手册、`GLOSSARY.md`、`REVIEW.md` 的过期，方法在 [references/docs-reconcile.md](references/docs-reconcile.md) | `rows-docs.md`（`文档` 一节） |
-   | `idea-loop:design-steward` | 候选蒸馏 + `DESIGN.md` 对账 + token；对 `DESIGN.md` 的一切修改出自它 | `rows-design.md`（`候选`、`DESIGN.md 条目` 与牵出的 `缺陷` 行） |
+   | `design-studio:design-steward` | 候选蒸馏 + `DESIGN.md` 对账 + token；对 `DESIGN.md` 的一切修改出自它 | `rows-design.md`（`候选`、`DESIGN.md 条目` 与牵出的 `缺陷` 行） |
 
    没有设计档案目录时不起 ui-reviewer，不写档案那几节。
 4. **汇提议表**：把三个 agent 交回的行、漏归档与初扫的行并成一张表；ui-reviewer 交回的 `补扫页面` 行先照 [references/archive-reconcile.md](references/archive-reconcile.md) 的「源码波」处理。标题下先写对账范围那一行（上一张提议表还没处理时再加一行），形状、各类行的处置闭集、怎么摆给人，照 [references/proposal-table.md](references/proposal-table.md)。先过 `dyna dreaming table submit <表>`，退出码 0 才往下走。完整表是执行段的输入和提交消息正文的来源，不摆给人。完成条件：校验通过。

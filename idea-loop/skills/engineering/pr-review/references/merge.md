@@ -20,7 +20,7 @@
 
 把这次 UI 改动的设计差异，经实现核过、经人看过，才并进线上档案 `prod/`。差异 `delta/` 由 ui-reviewer 在这里对着最终画布和实现整份写出，review 看的就是它；这一节**只写 `delta/` 和校验，不写 `prod/`**：`prod/` 要等代码 PR 合并成功（「合并后归档并删工单」）。**写 `prod/` 只有归档命令一条路，人没批过不跑。** 每个有设计产物的 spec 各做一遍：
 
-1. **起 UI 审查（归档模式）**：按运行环境的『子代理』能力（`dyna runtime show 子代理`）起 `idea-loop:ui-reviewer`，只给指针：spec 名、项目目录的绝对路径、集成 worktree 的绝对路径、分到的端口、模式「归档」、图的前缀 `r<最近一轮的轮次>-ui-merge-`、草稿存放处 `.tmp/pr-review/<PR 号>/archive/`，和 `<loop>`（它从里面取人的批示写进「决定」）。
+1. **起 UI 审查（归档模式）**：按运行环境的『子代理』能力（`dyna runtime show 子代理`）起 `design-studio:ui-reviewer`，只给指针：spec 名、项目目录的绝对路径、集成 worktree 的绝对路径、分到的端口、模式「归档」、图的前缀 `r<最近一轮的轮次>-ui-merge-`、草稿存放处 `.tmp/pr-review/<PR 号>/archive/`，和 `<loop>`（它从里面取人的批示写进「决定」）。
 2. **看它核得过不过**：
    - **不通过**（`status: failed`，什么都没写）：把它交回的 `failed.json` 里的条目，按 [`review-report.md`](review-report.md) 的「要你决定」写法记成 review loop 的一条新条目（轮次取 `dyna pr loop next … review impl`，标记带 `"from":"impl"`，标题「来自实现 · 第 N 次 · 归档被拦下，核不过」），在会话里给人看，每条的图跟在文字后面。**不合并**，等人批示（改实现 / 接受实现，走设计变更 / 不修）。人批示要改（不论改实现还是设计变更），照 [`deliver.md`](deliver.md) 的「报告之后人提了要改的」和 SKILL.md 的「处理条目」处理。处理完人再说合并，从「合并」第 1 步重来。
    - **未完成**（服务起不来、页面打不开）：照实告诉人缺什么，**不合并、不归档**，不当成通过。

@@ -1,0 +1,159 @@
+#!/bin/sh
+# dyna — this plugin's own launcher for the command line, called by path from the hooks and the MCP configs.
+#
+# It lives outside bin/ on purpose: Claude Code puts every plugin's bin/ on the session's PATH, and a second `dyna`
+# there would cover the one another plugin ships, with the wrong plugin directory behind it. Skill text writes plain
+# `dyna …` and gets whatever PATH gives.
+#
+# Which binary: ~/.local/bin/dyna, else the `dyna` on PATH, else the newest release inside the range in `dyna-version`
+# is downloaded (its sha256 checked against the release's checksum file) into ~/.local/bin/dyna. One older than the
+# range's floor is upgraded first: a link is followed and the file it ends at is replaced, so the link stays a link; a
+# script (another plugin's launcher) is asked to upgrade itself and is never written over.
+#
+# Nothing is written but the binary: no record of where this plugin is.
+#
+# Exit: the binary's own; 1 here when there is no usable binary. With --hook among the arguments that is one line on
+# stderr and exit 0: a hook must never stop a session.
+#
+# Test and development seams: HOME decides where ~/.local/bin is; DESIGN_STUDIO_DYNA_BIN runs that binary and looks for
+# nothing; DESIGN_STUDIO_RELEASE_BASE and DESIGN_STUDIO_RELEASE_API replace the GitHub download and release-list URLs.
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
+REPO="guohaonan-shy/harold-skills"
+LOCAL="${HOME}/.local/bin/dyna"
+BASE="${DESIGN_STUDIO_RELEASE_BASE:-https://github.com/$REPO/releases/download}"
+API="${DESIGN_STUDIO_RELEASE_API:-https://api.github.com/repos/$REPO/releases?per_page=100}"
+
+say() { printf '%s\n' "$*" >&2; }
+
+# the range, on one line, without comment lines
+range() { grep -v '^[[:space:]]*#' "$ROOT/dyna-version" 2>/dev/null | tr -s ' \t\r\n' ' ' | sed 's/^ //; s/ $//'; }
+
+# bound PREFIX -> the x.y.z written after PREFIX in the range, empty when there is none
+bound() { for c in $(range); do case "$c" in "$1"[0-9]*) echo "${c#"$1"}"; return 0 ;; esac; done; }
+
+# lt A B -> exit 0 when version A is lower than B
+lt() { awk -v a="$1" -v b="$2" 'BEGIN { split(a, x, "."); split(b, y, "."); for (i = 1; i <= 3; i++) { if (x[i] + 0 < y[i] + 0) exit 0; if (x[i] + 0 > y[i] + 0) exit 1 } exit 1 }'; }
+
+find_dyna() {
+  if [ -f "$LOCAL" ] && [ -x "$LOCAL" ]; then echo "$LOCAL"; return 0; fi
+  found=$(command -v dyna 2>/dev/null)
+  case "$found" in /*) [ -x "$found" ] && echo "$found" ;; esac
+}
+
+is_script() { [ "$(LC_ALL=C head -c 2 "$1" | LC_ALL=C tr -d '\0')" = '#!' ]; }
+
+# the version a dyna reports, empty when what it says is not one
+version_of() { "$1" version 2>/dev/null | head -n 1 | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$'; }
+
+# the file a chain of links ends at
+real_file() {
+  p="$1"
+  while [ -L "$p" ]; do
+    t=$(readlink "$p")
+    case "$t" in /*) p="$t" ;; *) p="$(dirname "$p")/$t" ;; esac
+  done
+  echo "$p"
+}
+
+platform() {
+  case "$(uname -s)" in
+    Darwin) os=darwin ;;
+    Linux) os=linux ;;
+    *) say "这台机器的系统（$(uname -s)）没有发布的命令行包"; return 1 ;;
+  esac
+  case "$(uname -m)" in
+    arm64 | aarch64) arch=arm64 ;;
+    x86_64 | amd64) arch=amd64 ;;
+    *) say "这台机器的架构（$(uname -m)）没有发布的命令行包"; return 1 ;;
+  esac
+  echo "${os}_${arch}"
+}
+
+sha256_of() {
+  if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | awk '{print $1}'; else sha256sum "$1" | awk '{print $1}'; fi
+}
+
+fetch() { curl -fsSL --connect-timeout 5 --max-time 120 "$@"; }
+
+# the newest published version inside the range
+latest() {
+  floor=$(bound '>=')
+  ceiling=$(bound '<')
+  list=$(fetch "$API") || { say "读不到发布列表 $API"; return 1; }
+  best=""
+  for v in $(printf '%s' "$list" | grep -o '"tag_name": *"dyna-v[0-9][0-9.]*"' | sed 's/.*dyna-v\([0-9.]*\)".*/\1/'); do
+    if [ -n "$floor" ] && lt "$v" "$floor"; then continue; fi
+    if [ -n "$ceiling" ] && ! lt "$v" "$ceiling"; then continue; fi
+    if [ -z "$best" ] || lt "$best" "$v"; then best="$v"; fi
+  done
+  [ -n "$best" ] || { say "发布列表里没有在 $(range) 之内的版本"; return 1; }
+  echo "$best"
+}
+
+# download the newest version in the range and put it at the given path (a link is followed)
+install_at() {
+  dest=$(real_file "$1")
+  ver=$(latest) || return 1
+  plat=$(platform) || return 1
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/dyna-install.XXXXXX") || return 1
+  trap 'rm -rf "$tmp"' EXIT
+  archive="dyna_${ver}_${plat}.tar.gz"
+  sums="dyna_${ver}_checksums.txt"
+  url="$BASE/dyna-v${ver}"
+  fetch "$url/$archive" -o "$tmp/$archive" || { say "下载 $url/$archive 失败"; return 1; }
+  fetch "$url/$sums" -o "$tmp/$sums" || { say "下载 $url/$sums 失败"; return 1; }
+  want=$(awk -v f="$archive" '$2 == f || $2 == "*" f { print $1 }' "$tmp/$sums" | head -n 1)
+  [ -n "$want" ] || { say "校验和文件里没有 ${archive}，没装"; return 1; }
+  got=$(sha256_of "$tmp/$archive")
+  [ "$got" = "$want" ] || { say "校验和对不上（要 ${want}，下载的是 ${got}），没装"; return 1; }
+  tar -xzf "$tmp/$archive" -C "$tmp" dyna || { say "解不开 ${archive}，没装"; return 1; }
+  if ! { mkdir -p "$(dirname "$dest")" && cp "$tmp/dyna" "$dest.new.$$" && chmod +x "$dest.new.$$" && mv -f "$dest.new.$$" "$dest"; }; then
+    rm -f "$dest.new.$$"
+    say "写不进 ${dest}，没装"
+    return 1
+  fi
+}
+
+# make find_dyna give a binary inside the range, or say on the last line of stderr why not
+prepare() {
+  bin=$(find_dyna)
+  if [ -z "$bin" ]; then
+    install_at "$LOCAL" || return 1
+    bin="$LOCAL"
+  fi
+  floor=$(bound '>=')
+  ceiling=$(bound '<')
+  own=$(version_of "$bin")
+  if is_script "$bin"; then
+    if [ -z "$own" ] || lt "$own" "$floor"; then
+      "$bin" self upgrade >&2 || { say "$bin 没能把自己管的命令行升级到 $floor"; return 1; }
+      own=$(version_of "$bin")
+    fi
+  elif [ -n "$own" ] && lt "$own" "$floor"; then
+    install_at "$bin" || return 1
+    own=$(version_of "$bin")
+  fi
+  [ -n "$own" ] || { say "$bin 说不出自己的版本，不认得它"; return 1; }
+  if lt "$own" "$floor"; then say "$bin 是 ${own}，低于要的 $floor"; return 1; fi
+  if [ -n "$ceiling" ] && ! lt "$own" "$ceiling"; then say "$bin 是 ${own}，比这个插件新（要 $(range)）：更新插件"; return 1; fi
+}
+
+if [ -n "${DESIGN_STUDIO_DYNA_BIN:-}" ]; then
+  exec "$DESIGN_STUDIO_DYNA_BIN" "$@"
+fi
+
+if ! log=$(prepare 2>&1); then
+  for a in "$@"; do
+    [ "$a" = "--" ] && break
+    if [ "$a" = "--hook" ]; then
+      say "design-studio 的命令行 dyna 用不了，这次检查没跑：$(printf '%s\n' "$log" | tail -n 1)"
+      exit 0
+    fi
+  done
+  say "$log"
+  say "design-studio 的命令行 dyna 用不了。能联网后重开会话再试，或从 https://github.com/$REPO/releases 下载 dyna 放到 $LOCAL。"
+  exit 1
+fi
+
+exec "$(find_dyna)" "$@"

@@ -17,8 +17,8 @@
 | 段 | 谁写 | 放哪 |
 |---|---|---|
 | 文档 | `idea-loop:adr-reconciler` | `.tmp/dreaming/<YYYY-MM-DD>/rows-docs.md` |
-| 候选、DESIGN.md 条目，及它们牵出的缺陷行 | `idea-loop:design-steward` | `.tmp/dreaming/<YYYY-MM-DD>/rows-design.md` |
-| 档案对象、档案状态，及产品坏了的缺陷行 | `idea-loop:ui-reviewer` 的对账模式（[archive-reconcile.md](archive-reconcile.md)：源码波出 `档案对象`，实时波出 `档案状态` 与缺陷） | dreaming 自己的 tmp 目录与交回的结果文件 |
+| 候选、DESIGN.md 条目，及它们牵出的缺陷行 | `design-studio:design-steward` | `.tmp/dreaming/<YYYY-MM-DD>/rows-design.md` |
+| 档案对象、档案状态，及产品坏了的缺陷行 | `design-studio:ui-reviewer` 的对账模式（[archive-reconcile.md](archive-reconcile.md)：源码波出 `档案对象`，实时波出 `档案状态` 与缺陷） | dreaming 自己的 tmp 目录与交回的结果文件 |
 | 初扫页面 | dreaming 自己（[initial-scan.md](initial-scan.md)：`prod/` 为空，或 reviewer 报了 `补扫页面`） | dreaming 自己的 tmp 目录 |
 | 漏归档 | dreaming 自己机械地查 | 直接写进表 |
 | 暂缓设计 | dreaming 自己（[pending-designs.md](pending-designs.md)：读项目目录的 `docs/design/pending/`） | 直接写进表 |
@@ -175,7 +175,7 @@
 | `记忆` | 照 [memory-tidy.md](memory-tidy.md) 的「执行」与「机械化」两节：在 home 里做、直接提交，不走下面第 3、4 步 |
 | `漏归档` | 照 [missed-archive.md](missed-archive.md) 的「执行段」：补归档是对它跑一次 ui-reviewer 归档模式、草稿过档案校验、归档命令并进 `prod/`；丢弃是删掉 `docs/design/tmp/<spec-slug>/`。都跟其余改动同一次 `commit` |
 | `暂缓设计` | 照 [pending-designs.md](pending-designs.md) 的「执行段」：`留着` 不动；`删除` 把那一个目录挪进 home 的 `.backup/dreaming/<日期>/`，不删。它不进 git，不在提交里，只在汇报里说挪到哪、怎么挪回 |
-| `候选` 的「起草通用原则 issue」 | 照建议开，开到 harold-skills 仓库，命令照 `idea-loop:design-modeling` 的「蒸馏」 |
+| `候选` 的「起草通用原则 issue」 | 照建议开，开到 harold-skills 仓库，命令照 `design-studio:design-modeling` 的「蒸馏」 |
 | `档案对象` / `档案状态` / `初扫页面` | 产物都在 `docs/design/tmp/dreaming-<日期>/delta/`：校验过，再跑档案的归档命令整目录并进 `prod/`。步骤见 [archive-reconcile.md](archive-reconcile.md) 的「执行段」与 [initial-scan.md](initial-scan.md) 的「执行段」 |
 
 档案对象文件的任何改动都走 `delta/` 加归档命令，包括「处理完的候选从档案对象里删掉」：把改过的对象全文放进 `delta/`，随同一次归档并进 `prod/`。

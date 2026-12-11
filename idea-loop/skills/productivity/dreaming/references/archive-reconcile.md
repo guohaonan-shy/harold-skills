@@ -2,9 +2,9 @@
 
 把设计档案（`docs/design/prod/`，下称「档案」）拿去对基准分支上真实跑着的界面，抓三种悄悄发生的漂移：绕过流程的改动（没走 `tmp/` 的提交）、环境变化（依赖升级、后端返回变了）、产品本身坏了。**前两种提议改档案，第三种报告给人，档案不被改成坏掉的样子。**
 
-两波：先**源码波**（不开浏览器），再**实时波**（源码波干净也跑）。**两波都由 `idea-loop:ui-reviewer` 的对账模式做**，dreaming 只派工、汇它交回的行；源码波怎么查、怎么写，在 `idea-loop:design-archive`「按需读」里「UI 审查的对账模式」那一份的「源码波」（ui-reviewer 定义的「对账模式」指向它）。只有 `prod/` 为空时的全站初扫留在 dreaming 自己手里，见 [initial-scan.md](initial-scan.md)。
+两波：先**源码波**（不开浏览器），再**实时波**（源码波干净也跑）。**两波都由 `design-studio:ui-reviewer` 的对账模式做**，dreaming 只派工、汇它交回的行；源码波怎么查、怎么写，在 `design-studio:design-archive`「按需读」里「UI 审查的对账模式」那一份的「源码波」（ui-reviewer 定义的「对账模式」指向它）。只有 `prod/` 为空时的全站初扫留在 dreaming 自己手里，见 [initial-scan.md](initial-scan.md)。
 
-调 `idea-loop:design-archive`，看它的「图的实体」「目录与命名」「进入方式从图上推导」，查询看「按需读」里「查档案」那一行（命令是 `dyna design archive query`）。提议表的行与处置闭集在 [proposal-table.md](proposal-table.md)。产物一律先写进 dreaming 自己的 tmp 目录，提议表出来后由归档命令并进 `prod/`（这几类行是自动执行的，不等人批）。
+调 `design-studio:design-archive`，看它的「图的实体」「目录与命名」「进入方式从图上推导」，查询看「按需读」里「查档案」那一行（命令是 `dyna design archive query`）。提议表的行与处置闭集在 [proposal-table.md](proposal-table.md)。产物一律先写进 dreaming 自己的 tmp 目录，提议表出来后由归档命令并进 `prod/`（这几类行是自动执行的，不等人批）。
 
 ## 环境
 
@@ -29,9 +29,9 @@ dreaming 拿到它交回的结果后：
 
 ## 实时波
 
-对这次范围里的状态重新驱动一遍（全量是 `prod/` 里每个状态，增量只是上次成功执行以来代码牵到的那些，范围怎么定见 [incremental-scope.md](incremental-scope.md)），统一交给 `idea-loop:ui-reviewer` 的对账模式：起服务、进状态、比对跟 `idea-loop:pr-review` 用的是同一套。
+对这次范围里的状态重新驱动一遍（全量是 `prod/` 里每个状态，增量只是上次成功执行以来代码牵到的那些，范围怎么定见 [incremental-scope.md](incremental-scope.md)），统一交给 `design-studio:ui-reviewer` 的对账模式：起服务、进状态、比对跟 `idea-loop:pr-review` 用的是同一套。
 
-1. **派工**：照运行环境的『子代理』能力（`dyna runtime show 子代理`）派 `idea-loop:ui-reviewer`，只给指针：模式「对账」、项目目录的绝对路径、代码 worktree（跑代码用）、dreaming 的目录名、一组状态 id（不给需求差异；全量时清单取自 `prod/index.md` 的页面清单，对每页跑 `dyna design archive query <项目目录> page <页面名>` 拿它的状态，增量时就是 `dyna design archive query <项目目录> affected <基准提交> --code-root <代码 worktree>` 交回的 `states`）、源码波「跑」或「不跑」、端口、浏览器锁目录、草稿图目录、结果文件路径。状态多（几十个以上）就按页面分批，一批一个 reviewer、一份结果文件；批与批之间串行（共用一个浏览器与一个开发服务）。**源码波只在第一批跑**（增量时它也每次全量；增量清单为空，第一批的状态清单给空，只跑源码波），后面的批写「不跑」；第一批交回后，按它的 `sourceWave.addedToBatch` 从后面几批的清单里去掉那些状态再起下一批。
+1. **派工**：照运行环境的『子代理』能力（`dyna runtime show 子代理`）派 `design-studio:ui-reviewer`，只给指针：模式「对账」、项目目录的绝对路径、代码 worktree（跑代码用）、dreaming 的目录名、一组状态 id（不给需求差异；全量时清单取自 `prod/index.md` 的页面清单，对每页跑 `dyna design archive query <项目目录> page <页面名>` 拿它的状态，增量时就是 `dyna design archive query <项目目录> affected <基准提交> --code-root <代码 worktree>` 交回的 `states`）、源码波「跑」或「不跑」、端口、浏览器锁目录、草稿图目录、结果文件路径。状态多（几十个以上）就按页面分批，一批一个 reviewer、一份结果文件；批与批之间串行（共用一个浏览器与一个开发服务）。**源码波只在第一批跑**（增量时它也每次全量；增量清单为空，第一批的状态清单给空，只跑源码波），后面的批写「不跑」；第一批交回后，按它的 `sourceWave.addedToBatch` 从后面几批的清单里去掉那些状态再起下一批。
 2. **它回什么**：每个状态一项：五种判定之一（一致 / 档案过期 / 进入方式过期 / 产品坏了 / 进不去）、截图比对结果、判定依据、写进 dreaming tmp 目录的文件。容差以内的状态什么都不写。
 3. **判定拿来用**：只在两种情况回头：它交回 `incomplete`（环境问题，这一批没判成，写进提议表末尾的说明行，后面附一句「下次可说全量补上」，不当成产品坏了）；或它的结果文件缺项、自相矛盾。
 

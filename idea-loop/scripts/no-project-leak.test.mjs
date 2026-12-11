@@ -4,9 +4,9 @@
  * idea-loop was generalized out of one real product, and its references kept quoting that
  * product's decisions as if they were law (its accent color, its retired identity, its motion
  * whitelist). A product's visual language belongs in that product's own DESIGN.md, written through
- * the single write path in skills/design/design-modeling/SKILL.md; the skills' references hold only principles that would survive a change of product.
+ * the single write path in design-studio's design-modeling; the skills' references hold only principles that would survive a change of product.
  *
- * This test greps everything in the plugin that an agent or a person reads — skills/, agents/,
+ * This test greps everything in idea-loop and in design-studio, which was split out of it, that an agent or a person reads — skills/, agents/,
  * docs/, README.md and the plugin AGENTS.md — for the known tells of the source project. It is a
  * tripwire, not a classifier: it catches the names we know, and a new example drawn from a real
  * project should be rewritten on a generic product before it lands. Two places are left out on
@@ -21,8 +21,9 @@ import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
-// the command line lives next to the plugin, not in it, and ships with the same promise: nothing of a real project
-const SCANNED = ['skills', 'agents', 'docs', 'README.md', 'AGENTS.md', 'bin', 'dyna-version', 'runtime', '../dyna'];
+// the command line and design-studio live next to the plugin, not in it, and ship with the same promise: nothing of a real project
+const STUDIO = ['skills', 'agents', 'README.md', 'libexec', 'dyna-version'].map((p) => join('..', 'design-studio', p));
+const SCANNED = ['skills', 'agents', 'docs', 'README.md', 'AGENTS.md', 'bin', 'dyna-version', 'runtime', '../dyna', ...STUDIO];
 
 const TELLS = [
   /toeflair|tofelair|\btoefl\b/i,

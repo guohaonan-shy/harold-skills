@@ -1,22 +1,25 @@
 /**
- * Guard — a development PR does not touch dyna's version, the archived command snapshots or the plugin's floor.
+ * Guard — a development PR does not touch dyna's version, the archived command snapshots or a plugin's floor.
  *
  * Versions are raised by the daily release, not by the PR that changes the code: dyna's version in version.go,
- * `dyna/registry/<version>.json` (written only when a version is released) and the range in `idea-loop/dyna-version`
+ * `dyna/registry/<version>.json` (written only when a version is released) and the range in each plugin's `dyna-version`
  * all stay as they were at the fork point. Same shape as plugin-version.test.mjs; base ref defaults to `origin/main`,
  * DYNA_VERSION_BASE picks another.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { RANGE_FILE, VERSION_FILE, findViolations, isArchivedSnapshot, isDynaChange, versionIn } from './dyna-version.mjs';
+import { VERSION_FILE, findViolations, isArchivedSnapshot, isDynaChange, rangeFile, versionIn } from './dyna-version.mjs';
 import { readRange } from './dyna-scan.mjs';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
-const SAME = { baseVersion: '0.0.45', currentVersion: '0.0.45', baseRange: '>=0.0.42 <1.0.0', currentRange: '>=0.0.42 <1.0.0' };
+const RANGE_FILE = 'idea-loop/dyna-version';
+const OTHER_RANGE_FILE = 'design-studio/dyna-version';
+const RANGES = { [RANGE_FILE]: '>=0.0.42 <1.0.0', [OTHER_RANGE_FILE]: '>=0.0.44 <1.0.0' };
+const SAME = { baseVersion: '0.0.45', currentVersion: '0.0.45', baseRanges: RANGES, currentRanges: RANGES };
 const RULE = /版本由每日发版升，开发 PR 不改/;
 
 // ---------- pure function ----------
@@ -65,7 +68,7 @@ test('only <x.y.z>.json under dyna/registry/ is an archived snapshot', () => {
 });
 
 test('the plugin floor raised (PR #536, 20979a65: >=0.0.21 -> >=0.0.22) is red, naming the file and the rule', () => {
-  const v = findViolations({ ...SAME, changedFiles: [RANGE_FILE], baseRange: '>=0.0.21 <1.0.0', currentRange: '>=0.0.22 <1.0.0' });
+  const v = findViolations({ ...SAME, changedFiles: [RANGE_FILE], baseRanges: { [RANGE_FILE]: '>=0.0.21 <1.0.0' }, currentRanges: { [RANGE_FILE]: '>=0.0.22 <1.0.0' } });
   assert.equal(v.length, 1);
   assert.match(v[0], /idea-loop\/dyna-version/);
   assert.match(v[0], />=0\.0\.21 <1\.0\.0/);
@@ -73,12 +76,22 @@ test('the plugin floor raised (PR #536, 20979a65: >=0.0.21 -> >=0.0.22) is red, 
 });
 
 test('a range file that is gone is red; only its comments changed is fine', () => {
-  assert.equal(findViolations({ ...SAME, changedFiles: [RANGE_FILE], currentRange: null }).length, 1);
+  assert.equal(findViolations({ ...SAME, changedFiles: [RANGE_FILE], currentRanges: { [OTHER_RANGE_FILE]: RANGES[OTHER_RANGE_FILE] } }).length, 1);
   assert.deepEqual(findViolations({ ...SAME, changedFiles: [RANGE_FILE] }), []);
 });
 
 test('dyna/ or the range not on the base yet (new) is not checked', () => {
-  assert.deepEqual(findViolations({ changedFiles: [VERSION_FILE, RANGE_FILE], baseVersion: null, currentVersion: '0.0.1', baseRange: null, currentRange: '>=0.0.1 <1.0.0' }), []);
+  assert.deepEqual(findViolations({ changedFiles: [VERSION_FILE, RANGE_FILE], baseVersion: null, currentVersion: '0.0.1', currentRanges: { [RANGE_FILE]: '>=0.0.1 <1.0.0' } }), []);
+});
+
+test('every plugin with a range is checked: the second one changed is red and names itself only', () => {
+  const v = findViolations({ ...SAME, changedFiles: [OTHER_RANGE_FILE], currentRanges: { ...RANGES, [OTHER_RANGE_FILE]: '>=0.0.45 <1.0.0' } });
+  assert.equal(v.length, 1);
+  assert.match(v[0], /^design-studio\/dyna-version: 范围从 >=0\.0\.44/);
+});
+
+test('a plugin that brings its range file for the first time is not a change of the range', () => {
+  assert.deepEqual(findViolations({ ...SAME, changedFiles: [OTHER_RANGE_FILE], baseRanges: { [RANGE_FILE]: RANGES[RANGE_FILE] } }), []);
 });
 
 test('a Go test file is not dyna code (the daily release reads this)', () => {
@@ -104,7 +117,7 @@ const atFork = (fork, file) => {
   }
 };
 
-test('this branch leaves dyna\'s version, the archived snapshots and the plugin floor as they were at the fork point', (t) => {
+test('this branch leaves dyna\'s version, the archived snapshots and every plugin\'s floor as they were at the fork point', (t) => {
   const baseRef = process.env.DYNA_VERSION_BASE || 'origin/main';
   try {
     git('rev-parse', '--verify', '--quiet', `${baseRef}^{commit}`);
@@ -116,14 +129,14 @@ test('this branch leaves dyna\'s version, the archived snapshots and the plugin 
   const fork = git('merge-base', 'HEAD', baseRef).trim();
   const changedFiles = [...git('diff', '--name-only', fork).split('\n'), ...git('ls-files', '--others', '--exclude-standard').split('\n')].filter(Boolean);
   const baseVersionFile = atFork(fork, VERSION_FILE);
-  const baseRangeFile = atFork(fork, RANGE_FILE);
-  const rangePath = join(repoRoot, RANGE_FILE);
+  const ranges = (dirs, textOf) => Object.fromEntries(dirs.map(rangeFile).map((f) => [f, textOf(f)]).filter(([, text]) => text !== null).map(([f, text]) => [f, readRange(text)]));
+  const inTree = (f) => (existsSync(join(repoRoot, f)) ? readFileSync(join(repoRoot, f), 'utf8') : null);
   const violations = findViolations({
     changedFiles,
     baseVersion: baseVersionFile === null ? null : versionIn(baseVersionFile),
     currentVersion: versionIn(readFileSync(join(repoRoot, VERSION_FILE), 'utf8')),
-    baseRange: baseRangeFile === null ? null : readRange(baseRangeFile),
-    currentRange: existsSync(rangePath) ? readRange(readFileSync(rangePath, 'utf8')) : null,
+    baseRanges: ranges(git('ls-tree', '--name-only', fork).split('\n').filter(Boolean), (f) => atFork(fork, f)),
+    currentRanges: ranges(readdirSync(repoRoot), inTree),
     baseRef,
   });
   assert.deepEqual(violations, [], `\n${violations.join('\n')}`);

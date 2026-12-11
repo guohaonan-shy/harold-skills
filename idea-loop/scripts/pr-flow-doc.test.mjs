@@ -47,7 +47,7 @@ const touchedDocs = [
   ...mdFiles(skillDir('engineering', 'implement')),
   ...mdFiles(skillDir('engineering', 'pr')),
   ...mdFiles(skillDir('engineering', 'pr-review')),
-  ...mdFiles(skillDir('design', 'uiux-design')),
+  ...mdFiles(join(root, '..', 'design-studio', 'skills', 'uiux-design')),
 ];
 // The command line's code those two scripts became (dyna/internal/pr, dyna/internal/dreaming), outside the plugin.
 const touchedScripts = [join(root, '..', 'dyna', 'internal', 'dreaming', 'table.go'), join(root, '..', 'dyna', 'internal', 'pr', 'loop.go')];
@@ -163,7 +163,7 @@ test('pr-review: a round looks at the issue\'s PR; deliver does not flip a spec;
 });
 
 test('the design skills ask whether the spec still waits for a human, not for a spec status', () => {
-  const md = read('skills/design/uiux-design/SKILL.md');
+  const md = read('../design-studio/skills/uiux-design/SKILL.md');
   assert.match(md, /需要 grill/, 'uiux-design checks what still waits for a human');
 });
 

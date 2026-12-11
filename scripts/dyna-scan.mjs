@@ -1,13 +1,13 @@
 /**
  * Scan — every `dyna <module> <command>` the plugin writes down must exist in the command tree on this commit.
  *
- * The plugin's skills, agents, README, hooks.json and .mcp.json call dyna by name. This reads each mention,
+ * A plugin's skills, agents, README, hooks.json and .mcp.json call dyna by name. This reads each mention,
  * walks it down the current snapshot (`dyna/registry/current.json`, the output of `dyna registry --json`, kept
  * equal to the command tree by the Go tests) and reports, with file and line:
  *   - a module or command that is not there, or a flag the command does not have;
  *   - a command only a hook may call (caller `hook`) written anywhere but hooks.json;
  *   - a command only tests may call (caller `test`) written in the plugin at all.
- * Whether the plugin's floor (the lowest version in `idea-loop/dyna-version`) is released — has an archived
+ * Whether the plugin's floor (the lowest version in its `dyna-version`) is released — has an archived
  * snapshot `dyna/registry/<version>.json` — is `floorArchived`, which the daily release calls.
  *
  * Only code is read: inline `code spans` and fenced blocks in markdown, every line of a .json file. Prose
@@ -49,8 +49,8 @@ function wordsAfter(tail) {
   return out;
 }
 
-// `dyna ...` in code, or the path of the launcher followed by the words (in hooks.json the closing quote of the path is escaped)
-const MENTION = /(?:(?<![\w./-])dyna|bin\/dyna(?:\\?")?)[ \t]+([^\n]*)/g;
+// `dyna ...` in code, or the path of a launcher followed by the words (in hooks.json the closing quote of the path is escaped)
+const MENTION = /(?:(?<![\w./-])dyna|(?:bin|libexec)\/dyna(?:\\?")?)[ \t]+([^\n]*)/g;
 
 /** Every mention of a dyna command in one piece of code: the words after `dyna`. */
 export function mentions(code) {
@@ -121,15 +121,18 @@ function mcpMentions(text) {
   });
 }
 
+const isMcpConfig = (name) => basename(name) === '.mcp.json' || basename(name) === 'mcp_config.json';
+
+/** Every dyna command a file of a plugin writes: [{ line, words }], read from its code (markdown), its lines (.json) or the servers it starts (the MCP configs). */
+export function dynaMentions(name, text) {
+  return isMcpConfig(name) ? mcpMentions(text) : codeOf(name, text).flatMap(({ line, code }) => mentions(code).map((words) => ({ line, words })));
+}
+
 /** Violations in one file's text. `registry` is a command snapshot, `against` how it is named in the reports; `name` how the file is reported. */
 export function scanText({ name, text, registry, against = `登记表 ${registry.version}` }) {
   const out = [];
   const isHooks = basename(name) === 'hooks.json';
-  const isMcp = basename(name) === '.mcp.json' || basename(name) === 'mcp_config.json';
-  const found = isMcp
-    ? mcpMentions(text)
-    : codeOf(name, text).flatMap(({ line, code }) => mentions(code).map((words) => ({ line, words })));
-  for (const { line, words } of found) {
+  for (const { line, words } of dynaMentions(name, text)) {
     if (!words.length || !WORD.test(words[0])) continue; // `dyna <模块>`, `dyna --help`: no command named
     const at = `${name}:${line}`;
     if (words[0] === 'self') {

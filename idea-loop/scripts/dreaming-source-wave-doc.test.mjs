@@ -24,12 +24,12 @@ function section(doc, title) {
   return rest.slice(0, end < 0 ? undefined : end).join('\n');
 }
 
-const reviewer = read('agents', 'ui-reviewer.md');
-const reconcileDoc = read('skills', 'design', 'design-archive', 'references', 'review-reconcile.md');
+const reviewer = read('..', 'design-studio', 'agents', 'ui-reviewer.md');
+const reconcileDoc = read('..', 'design-studio', 'skills', 'design-archive', 'references', 'review-reconcile.md');
 const dreaming = read('skills', 'productivity', 'dreaming', 'SKILL.md');
 
 test('the reconcile mode of ui-reviewer carries the source wave and returns 档案对象 rows', () => {
-  assert.match(section(reviewer, '对账模式'), /idea-loop:design-archive[^\n]*「UI 审查的对账模式」/);
+  assert.match(section(reviewer, '对账模式'), /design-studio:design-archive[^\n]*「UI 审查的对账模式」/);
   const reconcile = reconcileDoc;
   assert.match(reconcile, /源码波/);
   for (const d of ['改代码路径', '删对象', '补扫页面', '标进入方式过期']) {
@@ -47,7 +47,7 @@ test('dreaming does not run the source wave itself: its mechanical-check step is
 
 test('dreaming hands the source wave to the ui-reviewer row and keeps the whole-site initial scan', () => {
   const flow = section(dreaming, '流程：提议段，之后执行');
-  const reviewerRow = flow.split('\n').find((l) => l.includes('idea-loop:ui-reviewer')) ?? '';
+  const reviewerRow = flow.split('\n').find((l) => l.includes('design-studio:ui-reviewer')) ?? '';
   assert.match(reviewerRow, /源码波/);
   assert.match(flow, /initial-scan\.md/);
 });

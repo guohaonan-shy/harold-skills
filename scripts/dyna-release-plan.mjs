@@ -10,21 +10,20 @@
  * A complete tag ahead of version.go is a Release whose commit never reached main (the push after it failed): main is
  * brought up to that version without releasing it again, and a new dyna change goes out from there.
  * Releases are patch by default; a manual run may ask dyna for minor or major. A plugin still on a prerelease
- * (`0.2.0-beta.N`) goes to `beta.N+1`. When dyna and idea-loop both changed, idea-loop's floor moves to the new dyna.
+ * (`0.2.0-beta.N`) goes to `beta.N+1`. When dyna and a plugin with a `dyna-version` both changed, that plugin's
+ * floor moves to the new dyna.
  */
 import { compareVersions } from './plugin-version.mjs';
-import { RANGE_FILE, VERSION_FILE, isArchivedSnapshot, isDynaChange, CURRENT_SNAPSHOT } from './dyna-version.mjs';
+import { VERSION_FILE, isArchivedSnapshot, isDynaChange, isRangeFile, rangeFile, CURRENT_SNAPSHOT } from './dyna-version.mjs';
 import { lowerBound } from './dyna-scan.mjs';
 
-/** The plugin whose `dyna-version` follows dyna. */
-export const RANGE_PLUGIN = RANGE_FILE.split('/')[0];
 export const BUMPS = ['patch', 'minor', 'major'];
 /** The platforms a dyna Release carries a package for (the launcher's `<os>_<arch>`). */
 export const PLATFORMS = ['darwin_amd64', 'darwin_arm64', 'linux_amd64', 'linux_arm64'];
 
 /** Whether the release commit writes this whole file (so a difference in it is not a change to release). */
 export const isReleaseOwned = (file) =>
-  file === VERSION_FILE || file === CURRENT_SNAPSHOT || file === RANGE_FILE || isArchivedSnapshot(file);
+  file === VERSION_FILE || file === CURRENT_SNAPSHOT || isRangeFile(file) || isArchivedSnapshot(file);
 
 export const isManifest = (file) => /^[^/]+\/\.(claude|antigravity|codex)-plugin\/plugin\.json$/.test(file);
 
@@ -65,14 +64,14 @@ export function nextVersion(version, bump = 'patch') {
   return `${x}.${y}.${z}-${pre[1] ?? ''}${Number(pre[2]) + 1}`;
 }
 
-/** The range with its floor moved to `version`: `>=0.0.42 <1.0.0` → `>=0.0.46 <1.0.0`. Throws when the ceiling is in the way. */
-export function alignFloor(range, version) {
+/** The range written in `file`, its floor moved to `version`: `>=0.0.42 <1.0.0` → `>=0.0.46 <1.0.0`. Throws when the ceiling is in the way. */
+export function alignFloor(file, range, version) {
   const floor = lowerBound(range);
-  if (!floor) throw new Error(`${RANGE_FILE}: 范围里没有下限：${range}`);
+  if (!floor) throw new Error(`${file}: 范围里没有下限：${range}`);
   const parts = range.trim().split(/\s+/);
   const ceiling = parts.map((p) => /^<v?(\d+\.\d+\.\d+)$/.exec(p)?.[1]).find(Boolean);
   if (ceiling && compareVersions(version, ceiling) >= 0) {
-    throw new Error(`${RANGE_FILE}: 新版本 ${version} 不在上限 <${ceiling} 之内，下限对不齐；先由人改上限`);
+    throw new Error(`${file}: 新版本 ${version} 不在上限 <${ceiling} 之内，下限对不齐；先由人改上限`);
   }
   return parts.map((p) => (lowerBound(p) === floor && !p.startsWith('<') ? `>=${version}` : p)).join(' ');
 }
@@ -86,14 +85,14 @@ export function alignFloor(range, version) {
  * @param {{draft:boolean,assets:string[]}|null} [input.lastDynaRelease]  that tag's Release (null: none)
  * @param {Record<string,{before:string|null,after:string|null}>} [input.manifests]  texts of the changed manifests
  *   at the plugin base and now; a changed manifest left out counts as a change
- * @param {string} input.range            range in idea-loop/dyna-version (comments dropped)
+ * @param {Record<string,string>} input.ranges  plugin -> the range in its dyna-version (comments dropped), for the plugins that have one
  * @param {Record<string,{version:string,manifests:string[]}>} input.plugins  this repository's plugins
  * @param {'patch'|'minor'|'major'} [input.bump]  for dyna; plugins always take the default step
  * `dyna.publish` false: main only catches up to `dyna.to`, already published. `dyna.published`: the published version
  * main is behind on (null when none), whose snapshot the release commit archives too.
- * @returns {{dyna: null|{from:string,to:string,publish:boolean,published:string|null}, floor: null|{from:string,to:string}, plugins: {plugin:string,from:string,to:string,manifests:string[]}[]}}
+ * @returns {{dyna: null|{from:string,to:string,publish:boolean,published:string|null}, floors: {plugin:string,from:string,to:string}[], plugins: {plugin:string,from:string,to:string,manifests:string[]}[]}}
  */
-export function planRelease({ dynaChanges, pluginChanges, dynaVersion, lastDynaTag = null, lastDynaRelease = null, manifests = {}, range, plugins, bump = 'patch' }) {
+export function planRelease({ dynaChanges, pluginChanges, dynaVersion, lastDynaTag = null, lastDynaRelease = null, manifests = {}, ranges, plugins, bump = 'patch' }) {
   if (lastDynaTag) {
     const gaps = releaseGaps(lastDynaTag, lastDynaRelease);
     if (gaps.length) throw new Error(`上次发版 dyna-v${lastDynaTag} 没发完（${gaps.join('；')}）：补完那次 Release 或删掉这个标签后再发`);
@@ -110,8 +109,10 @@ export function planRelease({ dynaChanges, pluginChanges, dynaVersion, lastDynaT
   const bumped = Object.keys(plugins)
     .filter(changed)
     .map((plugin) => ({ plugin, from: plugins[plugin].version, to: nextVersion(plugins[plugin].version), manifests: plugins[plugin].manifests }));
-  const floor = dyna && bumped.some((p) => p.plugin === RANGE_PLUGIN) ? { from: range, to: alignFloor(range, dyna.to) } : null;
-  return { dyna, floor, plugins: bumped };
+  const floors = bumped
+    .filter(({ plugin }) => dyna && ranges[plugin])
+    .map(({ plugin }) => ({ plugin, from: ranges[plugin], to: alignFloor(rangeFile(plugin), ranges[plugin], dyna.to) }));
+  return { dyna, floors, plugins: bumped };
 }
 
 /**
@@ -149,4 +150,4 @@ export function failureAlert({ date, step, runUrl, open }) {
 }
 
 /** Whether the plan releases nothing. */
-export const isEmpty = (plan) => !plan.dyna && !plan.floor && plan.plugins.length === 0;
+export const isEmpty = (plan) => !plan.dyna && plan.floors.length === 0 && plan.plugins.length === 0;

@@ -2,6 +2,16 @@
 
 `retro-replay.mjs` is the replay runner for `idea-loop`. Beyond pre-change vs post-change rule replay (`--case`, `--run-large`, `--settle`), it supports a **subtraction ablation mode (`--ablate`)** to audit whether a high-cost reference file, reference directory, or markdown rule section actually improves replay quality — without mutating the repository.
 
+## The cases for design-studio
+
+The plugin under test is `<worktree>/idea-loop` unless `--after-plugin` names another. The design cases (`refine-merge-*`) stay here, next to the runner, and are run with the plugin directory pointed at design-studio:
+
+```bash
+node idea-loop/evals/retro/retro-replay.mjs --case refine-merge-primary-first --worktree "$PWD" --after-plugin "$PWD/design-studio"
+```
+
+The pre-change plugin is the same directory on `--base` (default `main`), so there it has to exist; before it does, give one with `--before-plugin`.
+
 ## Subtraction Ablation Mode (`--ablate`)
 
 How it works:
@@ -12,40 +22,40 @@ How it works:
 5. Applies the pre-registered `--threshold` (default `0.5`): if `baseline.median - ablated.median` does not beat the threshold (`>= threshold` when `threshold > 0`, `> 0` when `threshold === 0`), recommends **prune (`建议删减`)**; otherwise **keep (`建议保留`)** (with a dead-doc warning if baseline read count was 0).
 6. Writes `ablation-result.json` and `ablation-report.md` under `<out>/ablation/<runId>`.
 
-### Minimal Usage Example (`uiux-design/references/design/`)
+### Minimal Usage Example (`uiux-design/references/design/`, in design-studio)
 
 1. **Ablate the entire `uiux-design/references/design/` directory** (6 files, ~102 KB) across 3 independent copies with a pre-registered 0.5-point threshold:
 
 ```bash
 node idea-loop/evals/retro/retro-replay.mjs \
-  --ablate skills/design/uiux-design/references/design/ \
+  --ablate skills/uiux-design/references/design/ \
   --case refine-merge-intent-grill-refs \
   --runs 3 \
   --threshold 0.5 \
-  --worktree "$PWD"
+  --worktree "$PWD" --after-plugin "$PWD/design-studio"
 ```
 
 2. **Ablate a single reference file**:
 
 ```bash
 node idea-loop/evals/retro/retro-replay.mjs \
-  --ablate skills/design/uiux-design/references/design/motion.md \
+  --ablate skills/uiux-design/references/design/motion.md \
   --case refine-merge-intent-grill-refs \
   --runs 3 \
   --threshold 0.5 \
-  --worktree "$PWD"
+  --worktree "$PWD" --after-plugin "$PWD/design-studio"
 ```
 
 3. **Ablate a single markdown rule section inside a file**:
 
 ```bash
 node idea-loop/evals/retro/retro-replay.mjs \
-  --ablate skills/design/uiux-design/references/design/motion.md \
+  --ablate skills/uiux-design/references/design/motion.md \
   --ablate-section "Motion slop catalog" \
   --case refine-merge-intent-grill-refs \
   --runs 3 \
   --threshold 0.5 \
-  --worktree "$PWD"
+  --worktree "$PWD" --after-plugin "$PWD/design-studio"
 ```
 
 ### Flags & Exit Codes
@@ -66,7 +76,7 @@ Exit codes: `0` completed (`keep` / `prune`) · `2` invalid arguments, target/se
 ```markdown
 # 减法消融报告
 
-- **消融目标**：`skills/design/uiux-design/references/design`（directory）
+- **消融目标**：`skills/uiux-design/references/design`（directory）
 - **用例**：`refine-merge-intent-grill-refs`
 - **独立副本数**：每用例 3 次（共 3 次成对盲测）
 - **预注册淘汰线**：基线中位数需至少高出消融版 `0.5` 分
@@ -83,5 +93,5 @@ Exit codes: `0` completed (`keep` / `prune`) · `2` invalid arguments, target/se
 ## Transcript 文件读取审计（基线运行）
 
 - **总读取次数**：0 次（0/3 次基线运行打开过目标文件；主会话 0 次，子 agent 0 次）
-- **0 次读取文件（死文档信号）**：`skills/design/uiux-design/references/design/accessibility-baseline.md`、`skills/design/uiux-design/references/design/critique.md`、...
+- **0 次读取文件（死文档信号）**：`skills/uiux-design/references/design/accessibility-baseline.md`、`skills/uiux-design/references/design/critique.md`、...
 ```

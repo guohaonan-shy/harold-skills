@@ -32,7 +32,17 @@
         "path": "idea-loop",
         "ref": "release"
       },
-      "description": "Harold's idea-to-merge loop for real engineering: grilling, specs and tickets, UI design from exploration to freeze, ticket-by-ticket implementation, two-axis PR review, and a docs/ knowledge base that outlives each change. The human decides; agents do the rest."
+      "description": "Harold's idea-to-merge loop for real engineering: grilling, specs and tickets, ticket-by-ticket implementation, two-axis PR review, and a docs/ knowledge base that outlives each change. The human decides; agents do the rest."
+    },
+    {
+      "name": "design-studio",
+      "source": {
+        "source": "git-subdir",
+        "url": "guohaonan-shy/harold-skills",
+        "path": "design-studio",
+        "ref": "release"
+      },
+      "description": "Harold's UI design studio: settle the intent, polish a high-fidelity canvas and freeze it on the human's signature, keep a design archive of what is live, maintain DESIGN.md, and check an implementation against the frozen design. The human decides; agents do the rest."
     },
     {
       "name": "ai-eval",

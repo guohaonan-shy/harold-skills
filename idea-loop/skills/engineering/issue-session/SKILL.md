@@ -43,7 +43,7 @@ argument-hint: "<issue 号>"
 
 ## 设计会话
 
-spec 已定稿、在 home。调 `idea-loop:uiux-design`，做到人签字冻结，冻结结果照它的「冻结之后」提交到 home。完成条件：冻结摘要写进了 spec，已提交。然后 `dyna issues set <docs> todo $ARGUMENTS --comment=<设计已冻结，提交到 home <提交号>>`，去「收尾」。
+spec 已定稿、在 home。调 `design-studio:uiux-design`，做到人签字冻结，结果照它的「冻结之后」提交到 home。完成条件：冻结摘要进了 spec、已提交。再 `dyna issues set <docs> todo $ARGUMENTS --comment=<设计已冻结，提交到 home <提交号>>`，去「收尾」。
 
 做设计时发现推翻了 spec 里的某一句：摆给人，人认了就 `dyna issues set <docs> triage $ARGUMENTS --comment=<推翻的是哪一句>`，去「收尾」，人在 triage 会话里接着 grill。
 

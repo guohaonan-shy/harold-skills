@@ -43,7 +43,7 @@ const WRITING_SIDE = [
   join(root, 'skills', 'seo', 'README.md'),
   join(root, 'skills', 'engineering', 'issue-session', 'references', 'night-mode.md'),
 ];
-const WORDS_ONLY = [...WRITING_SIDE, join(root, 'README.md'), join(root, 'skills', 'design', 'design-modeling', 'SKILL.md')];
+const WORDS_ONLY = [...WRITING_SIDE, join(root, 'README.md'), join(root, '..', 'design-studio', 'skills', 'design-modeling', 'SKILL.md')];
 
 test('GLOSSARY.md: 写作评委 and 出图配方 are entries, with the old names to avoid', { skip: noGlossary }, () => {
   const judge = entry('写作评委');

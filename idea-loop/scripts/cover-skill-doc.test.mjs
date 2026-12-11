@@ -93,7 +93,7 @@ test('cover: the references it points at exist, and the template and crop check 
 test('cover: the plugin READMEs list it and design-modeling places brand image recipes in the Components chapter', () => {
   assert.match(read('README.md'), /`seo-outreach`, `cover` \| SEO · solve/);
   assert.match(read('skills', 'seo', 'README.md'), /`cover`（/);
-  const table = read('skills', 'design', 'design-modeling', 'SKILL.md');
+  const table = read('..', 'design-studio', 'skills', 'design-modeling', 'SKILL.md');
   assert.match(table, /博客封面、OG 卡这类品牌对外图的出图配方算 Components 章的组件/);
 });
 

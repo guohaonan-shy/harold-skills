@@ -123,7 +123,7 @@ test('the proposal-table reference lists the 记忆 row type, executes its own r
 
 test('candidate-distillation adds 项目记忆 as the fourth source and design-steward stays in sync', () => {
   const distill = read(...dreamingDir, 'references', 'candidate-distillation.md');
-  const steward = read('agents', 'design-steward.md');
+  const steward = read('..', 'design-studio', 'agents', 'design-steward.md');
   assert.match(distill, /^## 四种来源$/m);
   assert.match(distill, /^\| \*\*项目记忆\*\* \|/m);
   assert.match(distill, /memory-design-candidates\.md/);
@@ -372,11 +372,11 @@ test('false-positive rollback replay approves revert when pre-merge protection s
   }
 });
 
-test('memory-tidy names idea-loop:design-modeling and its 「设计法候选的形态」 section at every candidate-format instruction', () => {
+test('memory-tidy names design-studio:design-modeling and its 「设计法候选的形态」 section at every candidate-format instruction', () => {
   const lines = memory.split('\n').filter((line) => line.includes('设计法候选的形态'));
   assert.ok(lines.length >= 2, `expected at least 2 lines referencing 设计法候选的形态, got ${lines.length}`);
   for (const line of lines) {
-    assert.match(line, /调 `idea-loop:design-modeling`[^。\n]*「设计法候选的形态」/, `missing skill call + section name on line: ${line}`);
+    assert.match(line, /调 `design-studio:design-modeling`[^。\n]*「设计法候选的形态」/, `missing skill call + section name on line: ${line}`);
     assert.doesNotMatch(line, /candidate\.md/, `should call skill instead of linking reference file: ${line}`);
   }
 });

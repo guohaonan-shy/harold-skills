@@ -104,19 +104,17 @@ test('the issue categories live in ISSUE_TRACKER.md「分类 label」, not in AG
   for (const text of [issues, cat]) assert.doesNotMatch(text, /AGENTS\.md[^。\n]*issue 分类|issue 分类[^。\n]*AGENTS\.md/);
 });
 
-// ui-master looks at a screenshot and reads no project file (its prompt carries the DESIGN.md baseline it needs), so it has no
-// project directory to take from the caller; the other fourteen subagents each read files that live in the project directory.
+// every subagent reads files that live in the project directory
 test('every subagent definition takes the project directory from the prompt of its caller, and says what is under it', () => {
   const missing = [];
   for (const f of agentMds) {
-    if (f.endsWith('ui-master.md')) continue;
     const text = body(readFileSync(f, 'utf8'));
     if (!/读调用方在 prompt 里给的项目目录/.test(text)) missing.push(`${relative(root, f)}: no 读调用方在 prompt 里给的项目目录`);
     if (!/`<docs>`/.test(text) || !/都在它下面/.test(text)) missing.push(`${relative(root, f)}: does not say <docs> and the bootstrap files are under it`);
     if (!/没有项目目录|缺项目目录/.test(text)) missing.push(`${relative(root, f)}: does not say what to do when the prompt has none`);
   }
   assert.deepEqual(missing, []);
-  assert.equal(agentMds.length, 15, 'fifteen agent definitions; a new one must be added to this check or to the ui-master exception');
+  assert.equal(agentMds.length, 10, 'ten agent definitions; a new one must be added to this check');
 });
 
 test('the SEO direction agents and seo-scan agree on what the prompt carries: SEO.md and the project directory are two of its lines', () => {
@@ -135,27 +133,4 @@ test('an SEO PR is judged against 内容路径 only: docs/ and SEO.md live in th
   assert.match(read('skills/engineering/pr-review/references/seo-auto-merge.md'), /「内容路径」；`docs\/` 和 `SEO\.md` 在项目目录里，不在代码 PR 里/);
   assert.doesNotMatch(read('skills/engineering/setup/references/seo/seo-md.md'), /只有 `docs\/` 和 `SEO\.md` 算内容/);
   assert.doesNotMatch(read('skills/engineering/setup/references/seo/steps.md'), /加 `docs\/`、根目录 `SEO\.md`/);
-});
-
-test('the design process files are in the project directory, and the design scripts get the project directory as their root', () => {
-  const kept = {
-    'uiux-design': /`intent\.md`、`canvas\/` 都在 `<项目目录>\/docs\/design\/tmp\/<spec-slug>\/`/,
-  };
-  for (const [skill, files] of Object.entries(kept)) {
-    const text = read(`skills/design/${skill}/SKILL.md`);
-    assert.match(text, files, skill);
-    assert.doesNotMatch(text, /worktree 根/, skill);
-  }
-  const archive = read('skills/design/design-archive/SKILL.md');
-  assert.match(archive, /<项目目录>\/docs\/design\//);
-  for (const f of docs.filter((d) => d.includes(join('skills', 'design', 'design-archive')))) {
-    assert.doesNotMatch(readFileSync(f, 'utf8'), /<仓库根>|<集成 worktree> (?:state|page|diff|--delta)/, relative(root, f));
-  }
-});
-
-test('design-change-sync hands the designer the project directory as an absolute path, and the canvas path under it', () => {
-  const text = read('skills/design/design-change-sync/SKILL.md');
-  const list = text.split('## designer 做')[1].split('它做：')[0];
-  assert.match(list, /\*\*项目目录\*\*的绝对路径/);
-  assert.match(list, /项目目录下 `docs\/design\/tmp\/<spec-slug>\/canvas\/`/);
 });

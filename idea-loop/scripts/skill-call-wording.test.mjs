@@ -8,7 +8,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 const oneLineBlock = /^\s*(?:#{1,6}\s|\||```|---)/;
 const blockStart = /^\s*(?:$|[-*+]\s|\d+[.)]\s)/;
@@ -36,7 +36,7 @@ function hits(markdown) {
     }
     return [...bare.matchAll(/[^。；！？]+/g)]
       // 执行方 / 执行段 / 执行者 are nouns, not the instruction.
-      .filter(([s]) => /[按照]\s*`idea-loop:[^`]+`.*执\s*行(?!\s*[方段者])/s.test(s))
+      .filter(([s]) => /[按照]\s*`(?:idea-loop|design-studio):[^`]+`.*执\s*行(?!\s*[方段者])/s.test(s))
       .map(({ 0: s, index }) => {
         const start = index + s.length - s.trimStart().length;
         return {
@@ -50,11 +50,11 @@ function hits(markdown) {
 test('no skill or agent definition says 「按 `idea-loop:<name>` … 执行」 instead of 「调」', () => {
   const found = [];
   let scanned = 0;
-  for (const dir of ['skills', 'agents']) {
-    for (const name of readdirSync(join(pluginRoot, dir), { recursive: true })) {
+  for (const dir of ['idea-loop', 'design-studio'].flatMap((p) => [join(p, 'skills'), join(p, 'agents')])) {
+    for (const name of readdirSync(join(repoRoot, dir), { recursive: true })) {
       if (!name.endsWith('.md')) continue;
       scanned += 1;
-      const markdown = readFileSync(join(pluginRoot, dir, name), 'utf8');
+      const markdown = readFileSync(join(repoRoot, dir, name), 'utf8');
       for (const { line, text } of hits(markdown)) found.push(`${join(dir, name)}:${line}  ${text}`);
     }
   }
@@ -64,7 +64,7 @@ test('no skill or agent definition says 「按 `idea-loop:<name>` … 执行」 
 
 test('the wording that asks for a skill without saying to load it is reported', () => {
   for (const line of [
-    '按 `idea-loop:design-archive` 执行，看它的「图的实体」。',
+    '按 `design-studio:design-archive` 执行，看它的「图的实体」。',
     '照 `idea-loop:evidence` 执行。',
     '按 `idea-loop:pr`、`idea-loop:issues` 执行。',
     '先按 `idea-loop:a`（目录；术语表）和 `idea-loop:b`（状态（见表）；了结与否）执行。',
