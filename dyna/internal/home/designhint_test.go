@@ -18,7 +18,6 @@ func (w world) plainMap() string {
 	return "项目目录：" + filepath.Join(w.home, "projects", "example-app") + "\n" + mapText
 }
 
-// withDesign is a moved project whose project directory has design assets.
 func withDesign(t *testing.T) world {
 	t.Helper()
 	w := moved(t, opts{})
@@ -26,7 +25,6 @@ func withDesign(t *testing.T) world {
 	return w
 }
 
-// register writes a Claude Code registry that holds just the plugin name.
 func (w world) register(t *testing.T, name string) {
 	t.Helper()
 	write(t, w.root, name+"/.claude-plugin/plugin.json", `{"name":"`+name+`"}`)

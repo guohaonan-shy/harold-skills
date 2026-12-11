@@ -8,7 +8,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const oneLineBlock = /^\s*(?:#{1,6}\s|\||```|---)/;
 const blockStart = /^\s*(?:$|[-*+]\s|\d+[.)]\s)/;

@@ -1,5 +1,5 @@
 /**
- * Tripwire — the plugin's skills and references stay project-agnostic.
+ * Tripwire — the skills and references of idea-loop and design-studio stay project-agnostic.
  *
  * idea-loop was generalized out of one real product, and its references kept quoting that
  * product's decisions as if they were law (its accent color, its retired identity, its motion
@@ -20,10 +20,11 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
-// the command line and design-studio live next to the plugin, not in it, and ship with the same promise: nothing of a real project
-const STUDIO = ['skills', 'agents', 'README.md', 'libexec', 'dyna-version'].map((p) => join('..', 'design-studio', p));
-const SCANNED = ['skills', 'agents', 'docs', 'README.md', 'AGENTS.md', 'bin', 'dyna-version', 'runtime', '../dyna', ...STUDIO];
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
+const IDEA_LOOP = ['skills', 'agents', 'docs', 'README.md', 'AGENTS.md', 'bin', 'dyna-version', 'runtime'].map((p) => join('idea-loop', p));
+const DESIGN_STUDIO = ['skills', 'agents', 'README.md', 'libexec', 'dyna-version'].map((p) => join('design-studio', p));
+// the command line lives next to the plugins and ships with the same promise: nothing of a real project
+const SCANNED = [...IDEA_LOOP, ...DESIGN_STUDIO, 'dyna'];
 
 const TELLS = [
   /toeflair|tofelair|\btoefl\b/i,
@@ -49,23 +50,23 @@ function files(path) {
 test('skills, agents, docs, README, AGENTS.md and the command line carry no project-specific names or examples', () => {
   const hits = [];
   for (const entry of SCANNED) {
-    for (const file of files(join(pluginRoot, entry))) {
+    for (const file of files(join(repoRoot, entry))) {
       readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
         const tell = TELLS.find((re) => re.test(line));
-        if (tell) hits.push(`${relative(pluginRoot, file)}:${i + 1}  ${tell}  ${line.trim().slice(0, 100)}`);
+        if (tell) hits.push(`${relative(repoRoot, file)}:${i + 1}  ${tell}  ${line.trim().slice(0, 100)}`);
       });
     }
   }
-  assert.deepEqual(hits, [], `project-specific content leaked into the plugin:\n${hits.join('\n')}`);
+  assert.deepEqual(hits, [], `project-specific content leaked into a plugin or the command line:\n${hits.join('\n')}`);
 });
 
 // home's fixed text is written into every user's home verbatim, so it is held to the same promise by name: the scan above
 // must reach the file (it lives under skills/), and it carries no issue or PR number of the project it was drawn from.
-const HOME_RULES = 'skills/engineering/setup/references/home-rules.md';
+const HOME_RULES = 'idea-loop/skills/engineering/setup/references/home-rules.md';
 
 test('the fixed text dyna writes into home is among the scanned files and names no project, issue or PR', () => {
-  const scanned = SCANNED.flatMap((entry) => files(join(pluginRoot, entry))).map((f) => relative(pluginRoot, f));
+  const scanned = SCANNED.flatMap((entry) => files(join(repoRoot, entry))).map((f) => relative(repoRoot, f));
   assert.ok(scanned.includes(HOME_RULES), `${HOME_RULES} is not under a scanned path`);
-  const text = readFileSync(join(pluginRoot, HOME_RULES), 'utf8');
+  const text = readFileSync(join(repoRoot, HOME_RULES), 'utf8');
   assert.doesNotMatch(text, /#\d{2,}|\b(issue|PR)\s*#?\d+/i, 'an issue or PR number in the fixed text');
 });

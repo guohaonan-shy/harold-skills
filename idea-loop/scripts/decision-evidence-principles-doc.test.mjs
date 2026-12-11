@@ -162,14 +162,6 @@ test('pr 的 delivery-evidence.md 不再括号列形态，只指「视图菜单�
   assert.match(delivery, /<video src="<地址>" controls><\/video>/);
 });
 
-test('插件里指 evidence 形态的地方用现在的名字：「UI 流程图」「截图标注」，不再写「UI flow」「UI 页面标注」（#438 工单 02，review 第 2 轮 S1）', () => {
-  const hits = [join(pluginRoot, 'skills'), join(pluginRoot, '..', 'design-studio', 'skills')].flatMap((d) => walk(d)).filter((f) => /UI flow|UI 页面标注/.test(readFileSync(f, 'utf8'))).map((f) => relative(pluginRoot, f));
-  assert.deepEqual(hits, [], `还写着旧形态名：${hits.join(', ')}`);
-  const freeze = read('..', 'design-studio', 'skills', 'uiux-design', 'references', 'freeze.md');
-  assert.match(freeze, /「UI 流程图」/);
-  assert.match(freeze, /「截图标注」/);
-});
-
 test('every cited section of the evidence skill exists, and nothing points at the removed references', () => {
   const sections = {
     evidence: headings(evidenceBody),

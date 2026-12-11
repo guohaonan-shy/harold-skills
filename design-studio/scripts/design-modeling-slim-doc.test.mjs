@@ -144,3 +144,8 @@ test('every reference SKILL.md points at exists', () => {
   assert.ok(pointed.length > 0, 'SKILL.md points at no reference');
   for (const f of pointed) assert.ok(existsSync(join(skillDir, 'references', f)), `SKILL.md names references/${f}, which is not there`);
 });
+
+test('a brand\'s outward-facing image recipes go in the Components chapter, and are called 出图配方', () => {
+  assert.match(skill, /博客封面、OG 卡这类品牌对外图的出图配方算 Components 章的组件/);
+  assert.doesNotMatch(skill, /冷读评委|封面配方|OG 配方|分享卡配方/);
+});

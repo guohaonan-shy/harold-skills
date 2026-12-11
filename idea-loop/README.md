@@ -19,7 +19,7 @@ the directory's existence says the spec is not settled yet, and its frontmatter
 
 Then run `/idea-loop:setup` in the target repo.
 
-Everything about UI design is its own plugin, [`design-studio`](../design-studio/README.md): install it too when the project has an interface.
+Everything about UI design is its own plugin, `design-studio`: install it too when the project has an interface.
 This plugin calls it by name (`design-studio:uiux-design`, `design-studio:ui-reviewer`, …).
 
 The plugin is installed from this repository's `release` branch, which a daily release moves forward when `main` has changed (it bumps the plugin version and, when the same release ships a new `dyna`, the lower bound in `dyna-version`); `/plugin update` picks up the new version.
@@ -511,10 +511,7 @@ idea-loop/
 │   ├── pr-review-loop.md             # design record of the previous review loop — superseded, kept as history
 │   └── design-modeling.md            # design record of the first design-modeling skill — its rules were folded into dreaming, then split back out as a skill, now in design-studio; kept as history
 └── scripts/
-    ├── skill-private-references.test.mjs # tripwire: no skill reads another skill's private `references/` ("`idea-loop:<other>` 的 `references/…`" or a path through its directory); a shared text is promoted to a skill or moved into the skill that really uses it; also scans `agents/`: every `skills/…/references/…` path an agent definition reads must exist and belong to a skill that starts that agent (a skill whose text names `idea-loop:<agent>`)
-    ├── skill-call-wording.test.mjs      # tripwire: no skill or agent definition says "按 `idea-loop:<name>` … 执行" where it needs that skill loaded; the wording is "调 `idea-loop:<name>`"
     ├── archive-check-flag.test.mjs      # tripwire: every doc line that runs `dyna design archive check` over a --delta also passes --no-used-by
-    ├── design-archive-skill-doc.test.mjs # tripwire: every section title this plugin quotes after `design-studio:design-archive` or `design-studio:design-modeling` is a heading there
     ├── session-cleanup-doc.test.mjs     # tripwire (#450): issue-session makes its own worktree in 开场 and runs `dyna worktree remove` before archiving in 收尾; the dispatcher makes no worktree; the capability template has 「进自己的 worktree」
     ├── seo-post-deploy-doc.test.mjs     # tripwire: merge.md's 上线后自查 (both ways in, wait, the four outcomes: not live / all passed / rolled back / could not run) and `SEO.md`'s 上线等待 in the format reference (`SEO_DOCS_ROOT` points it at the text before the change)
     ├── seo-auto-merge-doc.test.mjs      # tripwire: the SEO exception to the user rule "only I merge a PR that changes code" (three conditions + the revert PR, written in pr-review's `seo-auto-merge.md`), pr-review's SEO branch, merge.md naming the exception, the 上线自查的网址 rule in the PR description docs, 内容路径 in `SEO.md`'s format and setup's SEO module, every 「…」 that `seo-auto-merge.md` cites after `merge.md` is a section heading `merge.md` really has, and `seo-auto-merge.md` carries no several-PR wording (「逐个合并」「全部合并后」「已合并的不撤」)
@@ -554,7 +551,7 @@ idea-loop/
     ├── writing-for-agents-rewrite-doc.test.mjs # tripwire: writing-for-agents' rewrite rules live in references/rewrite-checklist.md (eight-item checklist with how to verify, four command classes, the 4500 line, the owner table of seven shared rules), the main body points at it once, and the rewritten files carry no decision history or inline gh / git commands
     ├── skill-edit-acceptance-doc.test.mjs # doc test — to-ticket's three fixed cells and its rule for which files count, the implementer calling `writing-for-agents` directly and handing back a lever line per file, implement's landed check running `dyna spec skill-edit`
     ├── dreaming-per-project-doc.test.mjs # tripwire: the 「逐个对账项目」 section after the memory pass, the skip and not-a-success rules, per-project.md's steps and its pointer to setup's one map template, `.worktrees/` in home's `.gitignore`, no knowledge-base read through the code repo's base branch
-    ├── dreaming-knowledge-only-doc.test.mjs # tripwire: dreaming names no agent of design-studio, starts no dev server or browser, and has no design row
+    ├── dreaming-knowledge-only-doc.test.mjs # tripwire: dreaming starts no dev server or browser, and has no design row
     ├── dreaming-memory-doc.test.mjs     # tripwire: dreaming's pointer to the memory reference and 「只跑记忆」, the closed set and "add only what it changed" in the reference, setup creates `dreaming-home` and no per-repository task, `.tmp/` in home's `.gitignore`
     ├── freeze-summary-polish-line-doc.test.mjs   # tripwire: the freeze summary's fourth item is 「一行打磨摘要」 in to-ticket, the implement UI reference and the session that writes it (no ledger); the implementer is pointed at the intent file's 「已排除」 and 「人的决定」; the summary issue-session writes has the five items and lets the issue leave in-design
     ├── design-entry-retired-doc.test.mjs # tripwire: no skill, agent, doc or runtime text names a retired design skill, or a pre-merge task name or input the designer no longer has (the list is in the test)
@@ -562,7 +559,6 @@ idea-loop/
     ├── pending-design-doc.test.mjs      # tripwire: shelved designs — wiki-conventions' `design/pending/` row, issue-session leaves a pointer in the spec
     ├── dedupe-rules-doc.test.mjs        # tripwire: rules that used to be written in several places are written once in their owner (the prompt lines of the SEO direction agents, the first-round stock issues in the review report, the implementer's pre-hand-back test list, the Linear way of `issues`, the slug and link details) and the other places point at it
     ├── decided-items-doc.test.mjs       # tripwire — what the session decided for the human: home's 「其余你自己定」 names the four classes the human looks at and sends the code-only rest to the process record; the 「替我定掉、交给我的」 sub-item under 「要我定的事写成一道题」 is a past-tense question; review-report, run-a-round and stop-and-resume follow it and keep the 「只关于代码怎么写的」 section out of the conversation; night-mode lists what it settled by recommendation in the next report; draft-spec and cover point at the same text
-    ├── no-project-leak.test.mjs         # tripwire: skills/, agents/, docs/, README and AGENTS.md carry no source-project names or examples (evals/ replay cases and test fixtures are left out on purpose)
     ├── issues-skill-doc.test.mjs        # tripwire — the issues skill, its two platform references, and the tracker templates carry the eight states
     ├── session-start-inject.test.mjs    # runs the SessionStart commands through a shell on a throw-away machine with sample descriptions written by the test (marker, picked name, `IDEA_LOOP_RUNTIME`, none found, project over home over user root): two sections, each under the limit, no `${CLAUDE_PLUGIN_ROOT}` left, the right reference; no matcher
     ├── session-inject-doc.test.mjs      # doc test — skills/ no longer tell the main session to call the runtime skill with the Skill tool; every agent definition that reaches a runtime capability says to fetch it with `dyna runtime show`
@@ -577,7 +573,7 @@ idea-loop/
 ## The design side
 
 The design skills and agents, the two checks on written design files and the two design MCP servers are the plugin
-[`design-studio`](../design-studio/README.md), which works without this one. What stays here is the engineering around a design: the in-design
+`design-studio`, which works without this one. What stays here is the engineering around a design: the in-design
 state and the session that runs it, the freeze summary in the spec and the tickets, `ui-measure` (implementation against
 canvas) and the UI-ticket reference, the review rounds' walkthrough, the archive step of the merge, setup's design module, and the
 replay cases (`evals/retro/cases/refine-merge-*`).

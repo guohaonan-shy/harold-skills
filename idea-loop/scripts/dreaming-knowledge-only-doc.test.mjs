@@ -4,6 +4,7 @@
  *
  * Reads dreaming's SKILL.md and references. Reading `DESIGN.md` to see whether a memory is already written there stays (it is memory work),
  * and so does re-pointing an archive's link at the new ADR when a spec is deleted. It cannot see whether a run follows the text.
+ * That no document names an agent of design-studio is in the repository's own `scripts/two-plugins-doc.test.mjs`.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,18 +14,11 @@ import { fileURLToPath } from 'node:url';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dir = join(pluginRoot, 'skills', 'productivity', 'dreaming');
-const studio = join(pluginRoot, '..', 'design-studio', 'agents');
 const docs = { 'SKILL.md': readFileSync(join(dir, 'SKILL.md'), 'utf8') };
 for (const f of readdirSync(join(dir, 'references'))) docs[f] = readFileSync(join(dir, 'references', f), 'utf8');
 const weekly = readFileSync(join(pluginRoot, 'skills', 'engineering', 'setup', 'references', 'weekly-dreaming.md'), 'utf8');
 
 const linesWith = (re) => Object.entries(docs).flatMap(([name, text]) => text.split('\n').flatMap((l, i) => (re.test(l) ? [`${name}:${i + 1}  ${l.slice(0, 80)}`] : [])));
-
-test('no dreaming document names an agent or a skill of design-studio', () => {
-  const agents = readdirSync(studio).map((f) => f.replace(/\.md$/, ''));
-  assert.equal(agents.length, 5);
-  assert.deepEqual(linesWith(new RegExp(`design-studio|${agents.join('|')}`)), []);
-});
 
 test('no dreaming document takes a browser, a port or a dev server', () => {
   assert.deepEqual(linesWith(/浏览器|端口|开发服务|开发环境/), []);

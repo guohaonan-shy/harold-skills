@@ -6,8 +6,7 @@
  * running `cover` reads has to agree with what the scripts
  * return and with the files around it: the `SEO.md` keys it names are keys `dyna seo parse` returns, the DESIGN.md it
  * looks for is found the way the ticket says, every reference it points at exists, its description routes only,
- * the plugin READMEs list it and design-modeling's admission table says
- * where a brand's outward-facing image recipes go.
+ * and the plugin READMEs list it.
  *
  * SEO_DOCS_ROOT points the test at another copy of the plugin (e.g. the text before the change), to see it fail there.
  */
@@ -90,11 +89,9 @@ test('cover: the references it points at exist, and the template and crop check 
   assert.match(BODY, /md5/);
 });
 
-test('cover: the plugin READMEs list it and design-modeling places brand image recipes in the Components chapter', () => {
+test('cover: the plugin READMEs list it', () => {
   assert.match(read('README.md'), /`seo-outreach`, `cover` \| SEO · solve/);
   assert.match(read('skills', 'seo', 'README.md'), /`cover`（/);
-  const table = read('..', 'design-studio', 'skills', 'design-modeling', 'SKILL.md');
-  assert.match(table, /博客封面、OG 卡这类品牌对外图的出图配方算 Components 章的组件/);
 });
 
 test('cover: nothing in the skill carries a real project’s values', () => {
