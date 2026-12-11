@@ -21,6 +21,14 @@ Then run `/idea-loop:setup` in the target repo.
 
 The plugin is installed from this repository's `release` branch, which a daily release moves forward when `main` has changed (it bumps the plugin version and, when the same release ships a new `dyna`, the lower bound in `dyna-version`); `/plugin update` picks up the new version.
 
+In Antigravity, give the install address with the branch in it:
+
+```
+agy plugin install https://github.com/guohaonan-shy/harold-skills/tree/release/idea-loop
+```
+
+Antigravity ignores the branch named in a plugin marketplace manifest and clones the repository's default branch, so the bare repository address installs unreleased `main`. It copies the plugin when it installs; run the same command again to get a newer release.
+
 ## Skills
 
 | Skill | Stage | Coverage |
@@ -443,7 +451,7 @@ idea-loop ships no description of any runtime: it ships the list of capabilities
 Project rules and verification tools come from the current repository's root files written by
 `setup` — DEVELOPMENT.md, REVIEW.md, CODING_STANDARDS.md — plus AGENTS.md / CLAUDE.md and what they link to. No rule is inherited from
 any particular project. Plugin paths resolve via `dyna plugin root` (`IDEA_LOOP_PLUGIN_ROOT` → `PLUGIN_ROOT` → `CLAUDE_PLUGIN_ROOT` → `~/.idea-loop/plugin-root` → installed plugin caches),
-and the plugin ships manifests for Claude Code (`.claude-plugin/plugin.json`, `.mcp.json`, `hooks/hooks.json`), Antigravity (`.antigravity-plugin/plugin.json`, `skills.json`, `mcp_config.json`, `hooks.json`), and Codex (`.codex-plugin/plugin.json`, plus repo-level `.agents/plugins/marketplace.json`) over a single source of truth under `skills/` and `agents/` (with dual-protocol snake_case / camelCase hook handling, multi-provider `dyna home config`, and multi-provider `dyna retro locate` / `digest` across Claude Code, Antigravity, and Codex transcripts in `dyna`). Cross-model review is reached the same way on every machine: `dyna agent review run` starts the chosen or auto-selected cross-family CLI (`codex`, `claude`, or `agy` found on `PATH`, excluding the caller's own family via `--exclude-provider self`), with no path lookup into another plugin's directory (`dyna agent codex` remains as a backward-compatible alias, and `dyna agent codex image` continues to handle built-in Codex image generation).
+and the plugin ships manifests for Claude Code (`.claude-plugin/plugin.json`, `.mcp.json`, `hooks/hooks.json`), Antigravity (`.antigravity-plugin/plugin.json`, `skills.json`, `mcp_config.json`, `hooks.json`), and Codex (`.codex-plugin/plugin.json`, plus repo-level `.agents/plugins/marketplace.json`, whose idea-loop entry points at the `release` branch, the same source as the Claude Code marketplace) over a single source of truth under `skills/` and `agents/` (with dual-protocol snake_case / camelCase hook handling, multi-provider `dyna home config`, and multi-provider `dyna retro locate` / `digest` across Claude Code, Antigravity, and Codex transcripts in `dyna`). Cross-model review is reached the same way on every machine: `dyna agent review run` starts the chosen or auto-selected cross-family CLI (`codex`, `claude`, or `agy` found on `PATH`, excluding the caller's own family via `--exclude-provider self`), with no path lookup into another plugin's directory (`dyna agent codex` remains as a backward-compatible alias, and `dyna agent codex image` continues to handle built-in Codex image generation).
 
 ## Architecture
 
