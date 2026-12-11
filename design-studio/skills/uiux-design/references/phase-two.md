@@ -49,7 +49,7 @@
 
 ## 停下以后
 
-1. 取人上次看的那版：`canvas/work/seen.txt` 里的版本号（发页时写，见 [artifact-page.md](artifact-page.md)）。写两版比对的矩阵：`mode` 为 `canvas-diff`，`before` 是那一版、`after` 是最新一版的预览地址，状态取这一版的状态清单，不写 `changeSet`；矩阵怎么写，调 `idea-loop:ui-measure`，看它的「两版画布对比」。跑 `dyna ui measure <矩阵> --json`，输出存成 `canvas-diff.json`（有变化时退出码是 `2`，是正常的，读 `--json`）。
+1. 取人上次看的那版：`canvas/work/seen.txt` 里的版本号（发页时写，见 [artifact-page.md](artifact-page.md)）。写两版比对的矩阵：`mode` 为 `canvas-diff`，`before` 是那一版、`after` 是最新一版的预览地址，状态取这一版的状态清单，不写 `changeSet`；矩阵怎么写，看 `dyna ui measure --help` 的「两版画布对比」。跑 `dyna ui measure <矩阵> --json`，输出存成 `canvas-diff.json`（有变化时退出码是 `2`，是正常的，读 `--json`）。
 2. 发页：`dyna design report --judge`，参数和发出的做法在 [artifact-page.md](artifact-page.md)。评委判了 `direction` 的意见，点名的那一块人在这次设计里说过不满意的（阶段一的话、意图文件里「已排除」的原话），写 `dissatisfied.json`：`[{ "opinion": <评委意见编号>, "quote": "<人的原话>" }]`，页面就推荐回意图 grill 重开这一块；没说过的，页面推荐保留。
 3. 对话里放链接、分数、哪条停的、最高分是哪一版，每个要人注意的项带一句推荐理由。
 

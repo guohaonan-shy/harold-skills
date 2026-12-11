@@ -20,7 +20,6 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const NOT_DECOUPLED_YET = [
   // ui-reviewer and the design archive
   'design-studio/agents/ui-reviewer.md',
-  'design-studio/scripts/design-archive-sections-doc.test.mjs',
   'design-studio/scripts/ui-reviewer-archive-doc.test.mjs',
   'design-studio/skills/design-archive/SKILL.md',
   'design-studio/skills/design-archive/references/archive-script.md',
@@ -33,7 +32,6 @@ const NOT_DECOUPLED_YET = [
   'design-studio/agents/designer.md',
   'design-studio/scripts/after-freeze-exit-doc.test.mjs',
   'design-studio/scripts/design-tmp-worktree-root-doc.test.mjs',
-  'design-studio/scripts/refine-round-flow-doc.test.mjs',
   'design-studio/skills/design-change-sync/SKILL.md',
   'design-studio/skills/uiux-design/SKILL.md',
   'design-studio/skills/uiux-design/references/after-freeze.md',
@@ -43,7 +41,6 @@ const NOT_DECOUPLED_YET = [
   'design-studio/skills/uiux-design/references/design/motion.md',
   'design-studio/skills/uiux-design/references/design/static-protocol.md',
   'design-studio/skills/uiux-design/references/freeze.md',
-  'design-studio/skills/uiux-design/references/phase-two.md',
   'design-studio/skills/uiux-design/references/resume.md',
   // DESIGN.md: design-modeling and design-steward
   'design-studio/agents/design-steward.md',

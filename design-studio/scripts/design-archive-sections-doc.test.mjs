@@ -60,7 +60,7 @@ test('the places that shoot the design archive send a single-screen state to the
     const text = readFileSync(join(pluginRoot, rel), 'utf8');
     if (!runs('screen').test(text)) bad.push(`${rel}: 没有指向 screen 子命令的命令行`);
     if (/animation:\s*none/.test(text)) bad.push(`${rel}: 还在教注入「animation: none」的关动画样式`);
-    if (/照\s*`idea-loop:ui-measure`\s*的「三条环境约定」/.test(text)) bad.push(`${rel}: 还在叫人照 ui-measure 的「三条环境约定」拍（那三条只留给 UI 实现环）`);
+    if (/照\s*`dyna ui measure --help`\s*的「三条环境约定」/.test(text)) bad.push(`${rel}: 还在叫人照 dyna ui measure 的「三条环境约定」拍（那三条只留给 UI 实现环）`);
   }
   assert.deepEqual(bad, [], bad.join('\n'));
 });

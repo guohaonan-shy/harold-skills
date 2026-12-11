@@ -389,7 +389,6 @@ test('阶段三 stopped by a direction opinion: the page carries the opinion fro
 
 test('where the session uses another skill on the spot, it says 调 `<插件>:<名字>` and names the section', () => {
   const needs = [
-    ['phase-two.md', 'idea-loop:ui-measure', '「两版画布对比」'],
     ['phase-one.md', 'design-studio:design-modeling', '「新建」'],
   ];
   for (const [file, skillName, section] of needs) {
@@ -401,4 +400,5 @@ test('where the session uses another skill on the spot, it says 调 `<插件>:<�
       assert.ok(text.slice(m.index, m.index + 60).includes(section), `${file}: ${skillName} does not name ${section} right after it`);
     }
   }
+  assert.match(ref('phase-two.md'), /看 `dyna ui measure --help` 的「两版画布对比」/, 'how to write the two-version matrix is in the command help');
 });

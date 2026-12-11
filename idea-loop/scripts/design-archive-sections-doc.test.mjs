@@ -1,7 +1,6 @@
 /**
  * Tripwire — idea-loop's side of shooting the design archive (the sections commands and the shooting reference are
- * design-studio's, tested there): dreaming's whole-site scan shoots through the same commands and carries the same exception, and
- * ui-measure says its environment conventions are not for the archive.
+ * design-studio's, tested there): dreaming's whole-site scan shoots through the same commands and carries the same exception.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,14 +17,9 @@ test('dreaming\'s whole-site scan shoots through the `screen` and `cover` subcom
   assert.match(scan, /dyna design archive sections\s+screen\b/);
   assert.match(scan, /dyna design archive sections\s+cover\b/);
   assert.doesNotMatch(scan, /animation:\s*none/);
-  assert.doesNotMatch(scan, /照\s*`idea-loop:ui-measure`\s*的「三条环境约定」/);
+  assert.doesNotMatch(scan, /照\s*`dyna ui measure --help`\s*的「三条环境约定」/);
   const step7 = scan.split('\n').find((line) => line.startsWith('7. **只拍精简矩阵**')) ?? '';
   assert.ok(step7.includes('比主视口高、不分段的状态'));
-});
-
-test('ui-measure says its three environment conventions are for the UI implementation loop, and that the design archive\'s shots do not use them', () => {
-  const text = read('skills', 'engineering', 'ui-measure', 'SKILL.md');
-  assert.match(text, /设计档案的拍图不用/);
 });
 
 test('dreaming initial-scan.md: the sentence that points at the modelling trade-offs carries the same exception', () => {

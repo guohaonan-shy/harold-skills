@@ -9,7 +9,7 @@
 
 对象的格式完全照设计档案：调 `design-studio:design-archive`，看它的「图的实体」「目录与命名」「进入方式从图上推导」，写对象文件（含「进不去」的写法）、拍图再按它的「按需读」读各自指到的那份。这份只写扫的做法、产物放哪、怎么进提议表、怎么落。
 
-环境（worktree、端口、浏览器锁、dreaming 的 tmp 目录 `docs/design/tmp/dreaming-<日期>/`）与 [archive-reconcile.md](archive-reconcile.md) 的「环境」相同。截图前的环境：同 viewport 与 DPR、等字体；动画与过渡不关，页面时间停住、只按固定步长拨（下面第 7 步），所以隔多久拍都是同一张。设计档案的拍图不用 `idea-loop:ui-measure` 的「三条环境约定」，那三条只留给 UI 实现环。
+环境（worktree、端口、浏览器锁、dreaming 的 tmp 目录 `docs/design/tmp/dreaming-<日期>/`）与 [archive-reconcile.md](archive-reconcile.md) 的「环境」相同。截图前的环境：同 viewport 与 DPR、等字体；动画与过渡不关，页面时间停住、只按固定步长拨（下面第 7 步），所以隔多久拍都是同一张。设计档案的拍图不用 `dyna ui measure --help` 的「三条环境约定」，那三条只留给 UI 实现环。
 
 ## 一页一页扫
 
