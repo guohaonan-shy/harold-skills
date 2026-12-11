@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode"
+
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/pluginroot"
 )
 
 // MapLimit is how many characters of a project map the session starts with.
@@ -53,5 +55,18 @@ func ProjectMap(cwd string, env Env) string {
 		}
 		return ""
 	}
-	return "项目目录：" + found.ProjectDir + "\n" + mapOf(found.ProjectDir, found.Project)
+	return "项目目录：" + found.ProjectDir + "\n" + mapOf(found.ProjectDir, found.Project) + designHint(found.ProjectDir, env)
+}
+
+const designStudioHint = "这个项目有设计资产，但没装 design-studio：画界面、走查、归档都做不了，装法：" +
+	"Claude Code 跑 `claude plugin marketplace update harold-skills && claude plugin install design-studio@harold-skills`；" +
+	"Antigravity 跑 `agy plugin install https://github.com/guohaonan-shy/harold-skills/tree/release/design-studio`；" +
+	"Codex 跑 `codex plugin marketplace upgrade harold-skills && codex plugin add design-studio@harold-skills`\n"
+
+// designHint is the line for a project with design assets on a machine without the design-studio plugin, or "".
+func designHint(projectDir string, env Env) string {
+	if !isDir(filepath.Join(projectDir, "docs", "design")) || !pluginroot.Missing(userHome(env), "design-studio") {
+		return ""
+	}
+	return designStudioHint
 }
