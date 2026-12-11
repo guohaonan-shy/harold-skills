@@ -21,7 +21,6 @@ const RANGE = '>=0.0.43 <1.0.0';
 
 const tmp = (what) => realpathSync(mkdtempSync(join(tmpdir(), `studio-dyna-${what}-`)));
 
-/** A plugin directory of its own: the real launcher, with the range file written as given. */
 function pluginWith(range = RANGE) {
   const root = tmp('plugin');
   mkdirSync(join(root, 'libexec'));
@@ -55,7 +54,6 @@ const platform = () => {
   return `${os}_${arch}`;
 };
 
-/** The environment that points the launcher at a release directory holding these versions. */
 function releaseWith(versions, { lie = false } = {}) {
   const dir = tmp('release');
   for (const v of versions) {
@@ -193,7 +191,6 @@ test('too old and the upgrade fails: a hook is not stopped, a call by hand exits
 
 // ---------- another plugin's launcher on PATH ----------
 
-/** A launcher script in its own directory, around a binary it owns; `self upgrade` swaps that binary for `next`. */
 function otherLauncher(current, next) {
   const dir = tmp('other');
   const owned = put(current, join(dir, 'owned', 'dyna'));

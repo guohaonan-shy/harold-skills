@@ -34,23 +34,25 @@ export const readRange = (text) => String(text).split('\n').filter((l) => !/^\s*
 const WORD = /^[a-z][a-z0-9-]*$/;
 /** What `dyna self <x>` the plugin's launcher does by itself, without the binary. */
 const SELF = ['install', 'upgrade'];
-const STOP = /^(?:\||\|\||&&|;|>|>>|<|\)|&)$/;
+const STOP = /^(?:>|>>|<|\)|&)$/;
+const NEXT_COMMAND = /;|&&|\s\|/
 
 /** The words after `dyna` in a piece of code, up to the end of the command. */
 function wordsAfter(tail) {
   const out = [];
-  for (const raw of tail.split(/\s+/).filter(Boolean)) {
+  for (const raw of tail.split(NEXT_COMMAND)[0].split(/\s+/).filter(Boolean)) {
     if (STOP.test(raw)) break;
     // a closing quote or punctuation glued to the last word
-    const w = raw.replace(/["'`)，。；;,.]+$/, '');
+    const w = raw.replace(/["'`)，。；;,.][\]}"'`)，。；;,.]*$/, '');
     if (w) out.push(w);
     if (w !== raw) break;
   }
   return out;
 }
 
-// `dyna ...` in code, or the path of a launcher followed by the words (in hooks.json the closing quote of the path is escaped)
-const MENTION = /(?:(?<![\w./-])dyna|(?:bin|libexec)\/dyna(?:\\?")?)[ \t]+([^\n]*)/g;
+// `dyna ...` in code, or the path of a launcher followed by the words (in hooks.json the closing quote of the path is escaped);
+// the words are looked ahead at, not consumed: a line can hold more than one command
+const MENTION = /(?:(?<![\w./-])dyna|(?:bin|libexec)\/dyna(?:\\?")?)[ \t]+(?=([^\n]*))/g;
 
 /** Every mention of a dyna command in one piece of code: the words after `dyna`. */
 export function mentions(code) {

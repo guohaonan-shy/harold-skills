@@ -19,7 +19,6 @@ import (
 	"unicode/utf8"
 )
 
-// namePrefix matches the plugin name a pointer starts with.
 const namePrefix = "(?:idea-loop|design-studio):"
 
 var frontmatter = regexp.MustCompile(`(?s)^---\n.*?\n---\n`)

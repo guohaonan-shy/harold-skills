@@ -63,7 +63,6 @@ const designStudioHint = "这个项目有设计资产，但没装 design-studio�
 	"Antigravity 跑 `agy plugin install https://github.com/guohaonan-shy/harold-skills/tree/release/design-studio`；" +
 	"Codex 跑 `codex plugin marketplace upgrade harold-skills && codex plugin add design-studio@harold-skills`\n"
 
-// designHint is the line for a project with design assets on a machine without the design-studio plugin, or "".
 func designHint(projectDir string, env Env) string {
 	if !isDir(filepath.Join(projectDir, "docs", "design")) || !pluginroot.Missing(userHome(env), "design-studio") {
 		return ""

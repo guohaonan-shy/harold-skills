@@ -20,14 +20,12 @@ const round = read('idea-loop', 'skills', 'engineering', 'pr-review', 'reference
 
 const RESULTS = ['pass', 'fail', 'incomplete', 'skipped'];
 
-/** The shape of result.json: the one JSON block in the agent's definition. */
 function shape() {
   const blocks = [...reviewer.matchAll(/```json\n([\s\S]*?)\n```/g)].map((m) => JSON.parse(m[1]));
   assert.equal(blocks.length, 1, 'ui-reviewer.md shows result.json once');
   return blocks[0];
 }
 
-/** The first column of the rows of the table under the heading. */
 function firstColumn(doc, heading) {
   const from = doc.indexOf(`\n## ${heading}`);
   assert.notEqual(from, -1, `no section ${heading}`);

@@ -101,7 +101,6 @@ test('the issue categories live in ISSUE_TRACKER.md「分类 label」, not in AG
   for (const text of [issues, cat]) assert.doesNotMatch(text, /AGENTS\.md[^。\n]*issue 分类|issue 分类[^。\n]*AGENTS\.md/);
 });
 
-// every subagent reads files that live in the project directory
 test('every subagent definition takes the project directory from the prompt of its caller, and says what is under it', () => {
   const missing = [];
   for (const f of agentMds) {

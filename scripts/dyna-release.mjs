@@ -69,7 +69,6 @@ function plugins(root) {
   return out;
 }
 
-/** The plugins that pin a dyna range (have a `dyna-version`): plugin -> range. */
 function ranges(root) {
   const withRange = Object.keys(plugins(root)).filter((p) => existsSync(join(root, rangeFile(p))));
   return Object.fromEntries(withRange.map((p) => [p, readRange(readFileSync(join(root, rangeFile(p)), 'utf8'))]));

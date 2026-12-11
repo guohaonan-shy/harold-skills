@@ -2,8 +2,8 @@
  * Tripwire — dreaming keeps the knowledge base only (spec design-studio-split): it starts one agent, starts no dev server,
  * opens no browser, and has no row for a design. Reconciling the design archive and DESIGN.md is design-studio's.
  *
- * Reads dreaming's SKILL.md and references. Reading `DESIGN.md` to see whether a memory is already written there stays (it is memory work),
- * and so does re-pointing an archive's link at the new ADR when a spec is deleted. It cannot see whether a run follows the text.
+ * Reads dreaming's SKILL.md and references. Reading `DESIGN.md` to see whether a memory is already written there is allowed (it is memory work),
+ * and so is re-pointing an archive's link at the new ADR when a spec is deleted. It cannot see whether a run follows the text.
  * That no document names an agent of design-studio is in the repository's own `scripts/two-plugins-doc.test.mjs`.
  */
 import { test } from 'node:test';

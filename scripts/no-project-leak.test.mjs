@@ -6,7 +6,7 @@
  * whitelist). A product's visual language belongs in that product's own DESIGN.md, written through
  * the single write path in design-studio's design-modeling; the skills' references hold only principles that would survive a change of product.
  *
- * This test greps everything in idea-loop and in design-studio, which was split out of it, that an agent or a person reads — skills/, agents/,
+ * This test greps everything in idea-loop and in design-studio that an agent or a person reads — skills/, agents/,
  * docs/, README.md and the plugin AGENTS.md — for the known tells of the source project. It is a
  * tripwire, not a classifier: it catches the names we know, and a new example drawn from a real
  * project should be rewritten on a generic product before it lands. Two places are left out on

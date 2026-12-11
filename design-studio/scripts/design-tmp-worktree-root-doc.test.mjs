@@ -37,7 +37,6 @@ test('no skill or agent text builds a path from CLAUDE_PROJECT_DIR', () => {
   assert.deepEqual(hits, [], `CLAUDE_PROJECT_DIR is the main checkout in a worktree session and empty in Bash: ${hits.join(', ')}`);
 });
 
-// uiux-design says where the project directory comes from, and the files it keeps there
 const SKILLS = {
   'uiux-design': {
     where: /\*\*项目目录\*\*：没给就用当前仓库的根/,

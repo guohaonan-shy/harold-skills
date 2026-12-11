@@ -80,6 +80,14 @@ test('mentions: stops at a pipe, a semicolon and a closing quote', () => {
   assert.deepEqual(mentions('see /usr/bin/dynamo and mydyna issues'), []);
 });
 
+test('every command in one span or on one line of config is read', () => {
+  assert.deepEqual(mentions('dyna issues show d; dyna registry --json | dyna issues nope'), [['issues', 'show', 'd'], ['registry', '--json'], ['issues', 'nope']]);
+  assert.deepEqual(mentions('dyna issues show;dyna registry&&dyna issues nope'), [['issues', 'show'], ['registry'], ['issues', 'nope']]);
+  assert.deepEqual(scan('a.md', '先 `dyna registry; dyna issues nope`').length, 1);
+  const hooks = '{"command": "\\"${CLAUDE_PLUGIN_ROOT}/bin/dyna\\" issues guard --hook && \\"${CLAUDE_PLUGIN_ROOT}/bin/dyna\\" issues nope"}';
+  assert.match(scan('hooks/hooks.json', hooks)[0] ?? '', /nope/);
+});
+
 test('the floor of a range, and the range of a file with comments', () => {
   assert.equal(lowerBound('>=0.4.0 <1.0.0'), '0.4.0');
   assert.equal(lowerBound('0.4.0'), '0.4.0');

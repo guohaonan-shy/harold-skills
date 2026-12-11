@@ -33,6 +33,8 @@ test('rule 2: an issue state is red; `status:` followed by anything else is not'
 test('rule 3: in markdown code and in .json, only the design and ui commands and the archive\'s MCP server', () => {
   for (const text of ['`dyna issues set x todo`', '`dyna runtime show 浏览器`', '```\ndyna plugin root\n```', '`dyna serve start`', '`dyna mcp other`']) assert.deepEqual(rulesOf('a.md', text), [3], text);
   for (const text of ['`dyna design lint x`', '`dyna ui lock a`', '`dyna --help`', '`dyna`', '`dyna mcp design-archive`', '文字里说 dyna issues 不算']) assert.deepEqual(rulesOf('a.md', text), [], text);
+  for (const text of ['`dyna design lint; dyna home map`', '`dyna design lint && dyna home map`', '```\ndyna design lint | dyna home map\n```']) assert.deepEqual(rulesOf('a.md', text), [3], text);
+  assert.deepEqual(rulesOf('hooks/hooks.json', '"command": "dyna design lint --hook && dyna home map"'), [3]);
   const server = (args) => JSON.stringify({ mcpServers: { x: { command: './libexec/dyna', args } } }, null, 2);
   assert.deepEqual(rulesOf('.mcp.json', server(['mcp', 'design-archive'])), []);
   assert.deepEqual(rulesOf('.mcp.json', server(['home', 'map'])), [3]);
@@ -99,7 +101,6 @@ const isText = (file) => !readFileSync(file).includes(0);
 const read = (file) => readFileSync(join(repoRoot, file), 'utf8');
 const filesOf = (path) => (statSync(join(repoRoot, path)).isDirectory() ? walk(join(repoRoot, path)) : [join(repoRoot, path)]).filter(isText).map((f) => relative(repoRoot, f));
 
-/** The skills (a directory with a SKILL.md) and agents of a plugin. */
 const namesOf = (plugin) => [
   ...filesOf(join(plugin, 'skills')).filter((f) => f.endsWith('/SKILL.md')).map((f) => f.split('/').at(-2)),
   ...(existsSync(join(repoRoot, plugin, 'agents')) ? readdirSync(join(repoRoot, plugin, 'agents')).map((n) => n.replace(/\.md$/, '')) : []),

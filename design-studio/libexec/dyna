@@ -26,13 +26,10 @@ API="${DESIGN_STUDIO_RELEASE_API:-https://api.github.com/repos/$REPO/releases?pe
 
 say() { printf '%s\n' "$*" >&2; }
 
-# the range, on one line, without comment lines
 range() { grep -v '^[[:space:]]*#' "$ROOT/dyna-version" 2>/dev/null | tr -s ' \t\r\n' ' ' | sed 's/^ //; s/ $//'; }
 
-# bound PREFIX -> the x.y.z written after PREFIX in the range, empty when there is none
 bound() { for c in $(range); do case "$c" in "$1"[0-9]*) echo "${c#"$1"}"; return 0 ;; esac; done; }
 
-# lt A B -> exit 0 when version A is lower than B
 lt() { awk -v a="$1" -v b="$2" 'BEGIN { split(a, x, "."); split(b, y, "."); for (i = 1; i <= 3; i++) { if (x[i] + 0 < y[i] + 0) exit 0; if (x[i] + 0 > y[i] + 0) exit 1 } exit 1 }'; }
 
 find_dyna() {
@@ -43,10 +40,8 @@ find_dyna() {
 
 is_script() { [ "$(LC_ALL=C head -c 2 "$1" | LC_ALL=C tr -d '\0')" = '#!' ]; }
 
-# the version a dyna reports, empty when what it says is not one
 version_of() { "$1" version 2>/dev/null | head -n 1 | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$'; }
 
-# the file a chain of links ends at
 real_file() {
   p="$1"
   while [ -L "$p" ]; do
@@ -76,7 +71,6 @@ sha256_of() {
 
 fetch() { curl -fsSL --connect-timeout 5 --max-time 120 "$@"; }
 
-# the newest published version inside the range
 latest() {
   floor=$(bound '>=')
   ceiling=$(bound '<')
@@ -91,7 +85,6 @@ latest() {
   echo "$best"
 }
 
-# download the newest version in the range and put it at the given path (a link is followed)
 install_at() {
   dest=$(real_file "$1")
   ver=$(latest) || return 1

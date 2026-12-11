@@ -23,7 +23,6 @@ import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
-/** idea-loop, and design-studio next to it: the rule is the same, a reference may be read across neither skills nor plugins. */
 const PLUGINS = ['idea-loop', 'design-studio'];
 
 function walk(dir) {
@@ -33,7 +32,6 @@ function walk(dir) {
   });
 }
 
-/** Every skill directory of a plugin (a directory under `skills/` holding a SKILL.md, in a category or not). */
 function skillDirs(plugin) {
   return walk(join(repoRoot, plugin, 'skills'))
     .filter((f) => basename(f) === 'SKILL.md')

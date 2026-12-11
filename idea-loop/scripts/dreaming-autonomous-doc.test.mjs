@@ -3,11 +3,8 @@
  * disposition and committed to home; only a row that failed to execute, a part that did not commit, or a part that
  * did not run is pushed (spec dreaming-no-ask).
  *
- * Before (0.2.0-beta.7): `dyna dreaming table split` pulled a small table of rows out of the proposal table
- * and put it to the human. The scheduled task runs in a terminal that closes when the run ends, so nobody
- * received the human's answer: 45 rows were never executed. What stays: the full table is never shown, the
- * executed part is committed to home after the checks (no PR), the push has three cases, a run can be rolled back
- * with a revert commit.
+ * The full table is never shown, the executed part is committed to home after the checks (no PR), the push has three
+ * cases, a run can be rolled back with a revert commit.
  *
  * The closed set of dispositions is the command's own (dyna/internal/dreaming/table.go, Go tests); this file reads
  * the documents.

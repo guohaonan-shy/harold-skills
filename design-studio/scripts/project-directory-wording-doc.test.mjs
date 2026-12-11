@@ -21,7 +21,6 @@ test('every agent but ui-master takes the project directory from the prompt of i
     assert.match(text, /读调用方在 prompt 里给的项目目录/, f);
     assert.match(text, /`<docs>`/, f);
     assert.match(text, /都在它下面/, f);
-    // the design flow also runs without one (the current repository's root); the others stop
     assert.match(text, ['designer.md', 'uiux-imaginer.md'].includes(f) ? /没给就用当前仓库的根/ : /没有项目目录|缺项目目录/, f);
   }
 });

@@ -120,7 +120,6 @@ func TestAWellFormedProposalTableEveryRowTypePresentExitsZero(t *testing.T) {
 	code(t, 0, run(t, sample(nil)))
 }
 
-// Design is not dreaming's: the seven design row types and 缺陷, which only they led to, are outside the closed set.
 func TestADesignSectionIsOutsideTheClosedSet(t *testing.T) {
 	for _, typ := range []string{"档案对象", "档案状态", "初扫页面", "候选", "DESIGN.md 条目", "漏归档", "暂缓设计", "缺陷"} {
 		r := run(t, sample(nil)+"\n"+section(typ, rowT{"x", "y", "z", "开 issue", opts}))

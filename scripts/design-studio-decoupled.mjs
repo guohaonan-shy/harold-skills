@@ -11,7 +11,6 @@ const ISSUE_STATE = new RegExp(`(?<![\\w-])in-design(?![\\w-])|status:(?:${STATE
 
 const named = (names) => new RegExp(`(?<![\\w-])(?:${names.join('|')})(?![\\w-])`, 'g');
 
-/** Whether design-studio may call this dyna command (the words after `dyna`); no command named (`dyna --help`) is fine. */
 function isAllowedCommand([module, command]) {
   if (!/^[a-z]/.test(module ?? '')) return true;
   return module === 'design' || module === 'ui' || (module === 'mcp' && command === 'design-archive');
@@ -20,7 +19,6 @@ function isAllowedCommand([module, command]) {
 const LAUNCHER = /(?:^|\/)(?:libexec\/dyna|dyna-launcher\.test\.mjs)$/;
 const TEST = /(?:\.test|(?:^|\/)dyna-test-bin)\.mjs$/;
 
-/** What else a script may call: the launcher (and its test) what installs or upgrades it, a test `dyna test`. */
 function isSparedInScript(file, [module, command]) {
   if (LAUNCHER.test(file) && (module === 'version' || (module === 'self' && /^(?:install|upgrade)$/.test(command ?? '')))) return true;
   return TEST.test(file) && module === 'test';

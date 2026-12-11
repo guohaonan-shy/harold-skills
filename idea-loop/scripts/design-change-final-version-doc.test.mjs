@@ -27,7 +27,6 @@ function section(doc, title) {
   return rest.slice(0, end < 0 ? undefined : end).join('\n');
 }
 
-// each section is a pointer; the steps are in the skill's own references/design-change.md
 for (const [name, doc] of [['implement', implement], ['pr-review', prReview]]) {
   test(`${name}: the design-change section points at design-change-sync and does not restate the cell`, () => {
     const text = section(doc, '设计变更') + '\n' + (name === 'implement' ? implementDesignChange : prReviewDesignChange);
