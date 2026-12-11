@@ -803,6 +803,31 @@ test('exercisedBy: a wildcard that points at no changed file (another skill, `*`
   assert.equal(status('cat idea-loop/skills/*/demo/SKILL.md', []), 'miss', 'no project copy of the plugin: a relative wildcard does not count');
 });
 
+// Review round 1 (S1, S2, S3) of the same ticket: bracket expressions read the way the shell reads them
+test('exercisedBy: a word whose brackets are no valid pattern (`[z-a]`) is not a glob and does not throw; the literal path next to it still counts', () => {
+  const r = exercisedBy([tool('Bash', { command: "grep -Fn '[z-a]' idea-loop/skills/engineering/demo/SKILL.md" })], CHANGE, { roots: ROOTS, projectRelDirs: ['idea-loop'] });
+  assert.deepEqual([r.status, r.via, r.name], ['hit', 'read', 'skills/engineering/demo/SKILL.md']);
+  assert.equal(exercisedBy([tool('Bash', { command: 'cat idea-loop/skills/engineering/[z-a]emo/SKILL.md' })], CHANGE, { roots: ROOTS, projectRelDirs: ['idea-loop'] }).status, 'miss');
+});
+
+test('exercisedBy: a bracket expression, negated or not, never matches a `/`, as in the shell', () => {
+  const status = (command) => exercisedBy([tool('Bash', { command })], CHANGE, { roots: ROOTS, projectRelDirs: ['idea-loop'] }).status;
+  assert.equal(status('head -n 1 idea-loop/skills[!x]engineering/demo/SKILL.md'), 'miss');
+  assert.equal(status('head -n 1 idea-loop/skills[^x]engineering/demo/SKILL.md'), 'miss');
+  assert.equal(status('head -n 1 idea-loop/skills[/]engineering/demo/SKILL.md'), 'miss');
+  assert.equal(status('head -n 1 idea-loop/skills/[!x]ngineering/demo/SKILL.md'), 'hit', 'a negated class still matches an ordinary character');
+});
+
+test('exercisedBy: POSIX character classes inside brackets (`[[:alpha:]]`, `[[:digit:]]`, …) mean what they mean in the shell', () => {
+  const status = (command) => exercisedBy([tool('Bash', { command })], CHANGE, { roots: ROOTS, projectRelDirs: ['idea-loop'] }).status;
+  assert.equal(status('head -n 1 idea-loop/skills/[[:alpha:]]*/demo/SKILL.md'), 'hit');
+  assert.equal(status('cat idea-loop/skills/engineering/demo/[[:upper:]]KILL.md'), 'hit');
+  assert.equal(status('cat idea-loop/skills/engineering/[[:lower:][:digit:]]emo/SKILL.md'), 'hit');
+  assert.equal(status('cat idea-loop/skills/engineering/demo/[![:lower:]]KILL.md'), 'hit');
+  assert.equal(status('cat idea-loop/skills/[[:digit:]]*/demo/SKILL.md'), 'miss');
+  assert.equal(status('cat idea-loop/skills/engineering/demo/[[:lower:]]KILL.md'), 'miss');
+});
+
 test('exercisedBy: a prompt that starts with the changed skill\'s slash command counts: the harness loaded it, no tool call shows it', () => {
   const r = exercisedBy([], CHANGE, { roots: ROOTS, prompt: '/idea-loop:demo 做这件事' });
   assert.deepEqual([r.status, r.via, r.name], ['hit', 'skill', 'idea-loop:demo']);

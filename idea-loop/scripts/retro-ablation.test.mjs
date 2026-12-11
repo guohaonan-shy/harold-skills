@@ -322,6 +322,15 @@ test('auditTranscriptReads counts one read for each target file a Bash wildcard 
   assert.equal(audit.totalReads, 2);
 });
 
+// Review round 1 (S1, S2, S3) of the same ticket
+test('auditTranscriptReads: bracket words read like the shell: an invalid range is no glob and does not throw, a class never matches `/`, POSIX classes count', () => {
+  const targets = ['skills/engineering/demo/SKILL.md'];
+  const count = (command) => auditTranscriptReads([tool('Bash', { command })], targets, { roots: ROOTS, projectRelDirs: ['idea-loop'] }).byFile[targets[0]];
+  assert.equal(count("grep -Fn '[z-a]' idea-loop/skills/engineering/demo/SKILL.md"), 1);
+  assert.equal(count('head -n 1 idea-loop/skills[!x]engineering/demo/SKILL.md'), 0);
+  assert.equal(count('head -n 1 idea-loop/skills/[[:alpha:]]*/demo/SKILL.md'), 1);
+});
+
 test('aggregateReadAudits surfaces per-file counts and zeroReadFiles across N baseline runs', () => {
   const run1 = auditTranscriptReads([
     tool('Read', { file_path: '/tmp/rand1/idea-loop/skills/design/uiux-design/references/design/critique.md' }),

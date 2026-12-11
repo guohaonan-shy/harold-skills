@@ -67,16 +67,65 @@ export function injectedFiles(runtime) {
   return runtime ? ['runtime/capabilities.md', `runtime/${runtime}.md`] : [];
 }
 
+/** What each POSIX class inside a bracket expression (`[[:alpha:]]`) stands for, as the inside of a regex character class. */
+const POSIX_CLASSES = {
+  alpha: 'a-zA-Z',
+  digit: '0-9',
+  alnum: 'a-zA-Z0-9',
+  upper: 'A-Z',
+  lower: 'a-z',
+  space: ' \\t\\n\\r\\f\\v',
+  blank: ' \\t',
+  punct: '!-\\/:-@\\[-`{-~',
+  xdigit: '0-9A-Fa-f',
+  cntrl: '\\x00-\\x1f\\x7f',
+  print: '\\x20-\\x7e',
+  graph: '\\x21-\\x7e',
+  word: '\\w',
+};
+
+/**
+ * The bracket expression opening at `glob[i]` as a regex, and the index of its closing `]`; `null` when the shell would read
+ * the `[` as a plain `[` (no closing `]`, or a `/` before it). A `]` right after the opening (or after `!` / `^`) is a plain
+ * `]`; `[:name:]` is a POSIX class. Like the shell, it never matches a `/`. Throws on an unknown class name.
+ */
+function bracketToRegExp(glob, i) {
+  let j = i + 1;
+  const negated = glob[j] === '!' || glob[j] === '^';
+  if (negated) j += 1;
+  let body = '';
+  if (glob[j] === ']') {
+    body += '\\]';
+    j += 1;
+  }
+  while (j < glob.length && glob[j] !== ']') {
+    const close = glob.startsWith('[:', j) ? glob.indexOf(':]', j + 2) : -1;
+    if (close !== -1) {
+      const name = glob.slice(j + 2, close);
+      if (!Object.hasOwn(POSIX_CLASSES, name)) throw new Error(`unknown character class [:${name}:]`);
+      body += POSIX_CLASSES[name];
+      j = close + 2;
+    } else if (glob[j] === '/') return null;
+    else {
+      body += glob[j].replace(/[\\\]^[]/, '\\$&');
+      j += 1;
+    }
+  }
+  if (j >= glob.length) return null;
+  return { re: `(?!/)[${negated ? '^' : ''}${body}]`, end: j };
+}
+
 /**
  * A shell glob word as a whole-path regex, by bash's rules: `*` does not cross a `/`, `**` does (and `**` followed by `/` may
- * also stand for no dir at all), `?` is one character, `[...]` a character class (`[!...]` / `[^...]` negated); an unclosed `[`
- * is a plain `[`.
+ * also stand for no dir at all), `?` is one character, `[...]` a bracket expression (see `bracketToRegExp`). Throws when the
+ * word is no valid pattern (a range written backwards, an unknown class).
  */
 function globToRegExp(glob) {
   const plain = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   let re = '';
   for (let i = 0; i < glob.length; i += 1) {
     const c = glob[i];
+    const bracket = c === '[' ? bracketToRegExp(glob, i) : null;
     if (c === '*' && glob[i + 1] === '*') {
       i += 1;
       if (glob[i + 1] === '/') {
@@ -85,29 +134,33 @@ function globToRegExp(glob) {
       } else re += '.*';
     } else if (c === '*') re += '[^/]*';
     else if (c === '?') re += '[^/]';
-    else if (c === '[' && glob.indexOf(']', i + 2) !== -1) {
-      const end = glob.indexOf(']', i + 2);
-      let body = glob.slice(i + 1, end);
-      const negated = body[0] === '!' || body[0] === '^';
-      if (negated) body = body.slice(1);
-      re += `[${negated ? '^' : ''}${body.replace(/[\\\]^]/g, '\\$&')}]`;
-      i = end;
+    else if (bracket) {
+      re += bracket.re;
+      i = bracket.end;
     } else re += plain(c);
   }
   return new RegExp(`^${re}$`);
+}
+
+/** A glob word as a regex, or `null` when it is no valid pattern: such a word is then not a glob, only literal text. */
+function globOrNull(word) {
+  try {
+    return globToRegExp(word);
+  } catch {
+    return null;
+  }
 }
 
 /**
  * Does a shell command hold a word with a `*`, `?` or `[` that, read as a glob, points at `path` (a full path, or one relative
  * to the working dir)? Words are split at spaces, quotes, `=`, parentheses, backticks and shell operators; a leading `./` is
  * dropped. Only globs written out in the command count: `$(find …)`, loops and brace expansion are not expanded.
- * Shared by `exercisedBy` and `auditTranscriptReads`.
  */
 function globNamesPath(command, path) {
   const target = String(path).replace(/^(?:\.\/)+/, '');
   return String(command)
     .split(/[\s'"`=();|&<>]+/)
-    .some((word) => /[*?[]/.test(word) && globToRegExp(word.replace(/^(?:\.\/)+/, '')).test(target));
+    .some((word) => /[*?[]/.test(word) && globOrNull(word.replace(/^(?:\.\/)+/, ''))?.test(target));
 }
 
 /** Does a shell command name `path` as a path relative to the working dir: at the start, or after a space, quote, `./` or a shell operator, not as the tail of a longer path. */
