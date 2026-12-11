@@ -2,9 +2,8 @@
  * Tripwire — writing-for-agents says, before anything else in 「剪枝」: what code can do or judge becomes a command
  * or a check, and only what needs judgement stays prose. retro and to-spec point at that rule instead of restating it.
  *
- * Spec code-over-prose, ticket 01 (issue #672). Before: the seven sections and the checklist only taught how to write
- * prose well; a step like 「没复现不写属实」 was left for the agent to remember although a command could check it.
- * Whether a session following the rule does hand the step to a check is what the replay case `writing-code-over-prose` asks.
+ * These checks only pin the wording; whether a session following the rule does hand a step to a check is what
+ * the replay case `writing-code-over-prose` asks.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
