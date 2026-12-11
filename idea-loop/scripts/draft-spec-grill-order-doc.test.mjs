@@ -15,7 +15,6 @@ import { fileURLToPath } from 'node:url';
 const root = process.env.DRAFT_SPEC_DOCS_ROOT ?? join(dirname(fileURLToPath(import.meta.url)), '..');
 const DRAFT_SPEC = readFileSync(join(root, 'skills', 'engineering', 'issue-session', 'references', 'draft-spec.md'), 'utf8');
 
-/** The body of `## <title>` (up to the next `## ` heading), or '' when the heading is missing. */
 function section(doc, title) {
   const m = doc.match(new RegExp(`^## ${title}\\s*$([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, 'm'));
   return m ? m[1] : '';
@@ -34,7 +33,6 @@ test('「跟人定要 grill 的」: a spec with 「前端交互」 is talked thr
   assert.match(s, /有「前端交互」小节[^\n]*triage 会话[^\n]*「先跟人谈清」/);
 });
 
-/** Step 4 of 「先跟人谈清」: from `4. ` to the end of the section. */
 function step4() {
   const s = section(DRAFT_SPEC, '先跟人谈清（triage 会话）');
   const i = s.search(/^4\. /m);
