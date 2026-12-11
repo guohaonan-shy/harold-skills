@@ -18,16 +18,6 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
  * violates anything is red until it is taken off; when the list is empty, it and `withoutExempt` go.
  */
 const NOT_DECOUPLED_YET = [
-  // ui-reviewer and the design archive
-  'design-studio/agents/ui-reviewer.md',
-  'design-studio/scripts/ui-reviewer-archive-doc.test.mjs',
-  'design-studio/skills/design-archive/SKILL.md',
-  'design-studio/skills/design-archive/references/archive-script.md',
-  'design-studio/skills/design-archive/references/review-archive.md',
-  'design-studio/skills/design-archive/references/review-reconcile.md',
-  'design-studio/skills/design-archive/references/review-walkthrough.md',
-  'design-studio/skills/design-archive/references/shooting.md',
-  'design-studio/skills/design-archive/references/writing.md',
   // the design flow: uiux-design, design-change-sync and their agents
   'design-studio/agents/designer.md',
   'design-studio/scripts/after-freeze-exit-doc.test.mjs',

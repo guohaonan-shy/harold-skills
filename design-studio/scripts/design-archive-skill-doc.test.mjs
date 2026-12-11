@@ -33,8 +33,6 @@ test('the 按需读 table routes each ui-reviewer branch to a reference that exi
     assert.ok(existsSync(join(skillDir, 'references', f)), `references/${f} is missing`);
   }
   const walkthrough = readFileSync(join(skillDir, 'references', 'review-walkthrough.md'), 'utf8');
-  assert.match(walkthrough, /ui-findings\.json/);
-  assert.match(walkthrough, /"coverage"/, 'the findings shape moved with the mode');
-  const agent = readFileSync(join(pluginRoot, 'agents', 'ui-reviewer.md'), 'utf8');
-  assert.doesNotMatch(agent, /"coverage"/, 'the findings JSON lives in the walkthrough reference now, not in the agent definition');
+  assert.match(walkthrough, /每条发现怎么写/);
+  assert.doesNotMatch(walkthrough, /"coverage"/, 'the shape of result.json is in the agent definition only');
 });

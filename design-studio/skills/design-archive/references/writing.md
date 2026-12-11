@@ -1,10 +1,18 @@
 # 写对象文件
 
-写（或改）一个档案对象文件时读，按实体编排；实体是什么、跟谁关联，在 SKILL.md 的「图的实体」。写在 `docs/design/tmp/<spec-slug>/delta/` 下（目录与命名见 SKILL.md），写完用 [check.md](check.md) 的「写完 `delta/` 的标志」自检。
+写（或改）一个档案对象文件时读，按实体编排；实体是什么、跟谁关联，在 SKILL.md 的「图的实体」。写在 `docs/design/tmp/<设计名>/delta/` 下（目录与命名见 SKILL.md），写完用 [check.md](check.md) 的「写完 `delta/` 的标志」自检。
 
 ## 通用
 
-每份对象文件照 `idea-loop:wiki-conventions` 的「frontmatter」带 `type` / `tags` / `summary`，再加各自的结构字段。**引用一律写成带引号的 `"[[basename]]"` 字符串**，`{token}` 形式的 token 引用同样加引号。
+每份对象文件的 frontmatter 带这三项，再加各自的结构字段：
+
+```yaml
+type: design-page | design-state | design-component | design-motion | design-journey
+tags: [<topic>, <设计名>]
+summary: <一句话，≤60 字>
+```
+
+**引用一律写成带引号的 `"[[basename]]"` 字符串**，`{token}` 形式的 token 引用同样加引号。`[[basename]]` 是文件名去掉 `.md`，按名字解析、与目录无关，所以它在 `docs/` 下不能重复，链接指到的文件要存在；两样都由 [check.md](check.md) 的规则 3 查。
 
 ## 页面 `type: design-page`
 
@@ -147,7 +155,7 @@ path:
   规则一两句。
   - 为什么：（必填）
   - 否掉过：（必填，写被否的做法和理由；确实没有备选写「无」）
-  - 来源：[[<spec-slug>]]
+  - 来源：[[<需求文件的文件名去掉 .md>]]（需求文件不在 `docs/` 里的，写一句出处）
   ```
 
   不写日期；规则改了**原地改写**，编号不复用。蒸馏成 ADR 之后「来源」改链到 ADR。
@@ -168,6 +176,6 @@ path:
 
 ## 截图矩阵与 `prod/index.md` 的设置键
 
-**`prod/` 只存精简矩阵**：每个状态一张主视口截图（设置在 `prod/index.md` 的 frontmatter，见下）。长页面的入口状态改成每段一张图，叫 `<入口状态 id>@<段 id>.png`，放入口状态同目录的 `assets/`；段内交互的状态只拍那一段，截图照旧叫状态自己的名字。每个有动效的边或节点一张 GIF。完整矩阵（主题 × 视口 × 语言 × 动效偏好）只在 `tmp/<spec-slug>/canvas/`，随 `tmp/` 清掉。各对象可带同目录的 `assets/`（状态截图、动效 GIF、交互图 `flows/`）。拍法见 [shooting.md](shooting.md)。
+**`prod/` 只存精简矩阵**：每个状态一张主视口截图（设置在 `prod/index.md` 的 frontmatter，见下）。长页面的入口状态改成每段一张图，叫 `<入口状态 id>@<段 id>.png`，放入口状态同目录的 `assets/`；段内交互的状态只拍那一段，截图照旧叫状态自己的名字。每个有动效的边或节点一张 GIF。完整矩阵（主题 × 视口 × 语言 × 动效偏好）只在 `tmp/<设计名>/canvas/`，随 `tmp/` 清掉。各对象可带同目录的 `assets/`（状态截图、动效 GIF、交互图 `flows/`）。拍法见 [shooting.md](shooting.md)。
 
 **`prod/index.md` 的设置键**（项目定一次，归档命令原样保留）：`viewport`（如 `1440x900`）、`theme`（`light` / `dark`）、`locale`、`motion`（`default` 是默认动效、拍之前把整页滚一遍让内容出现，`reduce` 是减少动效；不写是 `default`）、`workspaces`（可选：项目有不止一个前端时，组件文件名的工作区前缀列表，如 `[mkt, app]`）。

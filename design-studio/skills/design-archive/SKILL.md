@@ -3,7 +3,7 @@ name: design-archive
 description: 设计档案（docs/design/prod/）的结构、校验、查询与归档。写档案对象、查某个页面或状态的现状、跑档案校验或归档时用。
 ---
 
-项目目录的 `docs/design/prod/`（项目目录见 `idea-loop:wiki-conventions`）是一张图，记录**线上现在的样子**：页面有哪些状态、状态之间怎么跳、用到哪些组件和动效、当初为什么这样定。
+项目目录（调用方给；没给就用当前仓库根）的 `docs/design/prod/` 是一张图，记录**线上现在的样子**：页面有哪些状态、状态之间怎么跳、用到哪些组件和动效、当初为什么这样定。
 
 档案只写**源头**：页面、状态、边、组件、动效、用户路径。进入方式、`usedBy`、`prod/index.md` 的清单、截图是**派生**物，由命令或查询算出，不手写。
 
@@ -57,7 +57,7 @@ description: 设计档案（docs/design/prod/）的结构、校验、查询与�
 
 ```
 <项目目录>/docs/design/
-├── tmp/<spec-slug>/{intent.md,canvas,delta}/ 过程文件，冻结与归档时才提交
+├── tmp/<设计名>/{intent.md,canvas,delta}/ 过程文件，冻结与归档时才提交
 └── prod/
     ├── index.md                              生成；frontmatter 定拍图设置
     ├── pages/<page>/<page>.md                页面
@@ -68,10 +68,10 @@ description: 设计档案（docs/design/prod/）的结构、校验、查询与�
 ```
 
 - **状态文件名带页面前缀**（`<page>--<state>`）：wikilink 按 basename 解析，不同页面都有 `loading` 时靠前缀区分。项目有不止一个前端时，**组件文件名带工作区前缀**（`mkt-SiteFooter`），前缀在 `prod/index.md` 的 `workspaces` 里声明。
-- basename 在 `docs/` 下全局唯一（`idea-loop:wiki-conventions` 的「slug 与链接」），由校验查。素材（状态截图、动效 GIF）走 Git LFS，`.gitattributes` 管 `docs/design/prod/**/assets/`。
-- `tmp/<spec-slug>/` 的生命周期见 `idea-loop:wiki-conventions` 的「目录」。冻结之后 `canvas/` 是唯一的设计真相，设计变了由 designer 改画布（`design-studio:uiux-design`）；`delta/` 只在合并前由 ui-reviewer 的归档模式从最终画布加实现整份写出。没有设计稿的 UI 改动没有画布，实现者在 `delta/` 记「最小差异」作为唯一的设计真相。
+- basename 在 `docs/` 下全局唯一，由校验查。素材（状态截图、动效 GIF）走 Git LFS，`.gitattributes` 管 `docs/design/prod/**/assets/`。
+- `tmp/<设计名>/` 从开始设计留到归档，归档命令并进 `prod/` 后清空它。冻结之后 `canvas/` 是唯一的设计真相，设计变了由 designer 改画布（`design-studio:uiux-design`）；`delta/` 只在合并前由 ui-reviewer 的归档模式从最终画布加实现整份写出。没有设计稿的 UI 改动没有画布，实现者在 `delta/` 记「最小差异」作为唯一的设计真相。
 - **`delta/` 与 `prod/` 同构**：新增或改动的对象放改完之后的**全文**（路径同 `prod/`）；删除的对象 id 列在 `delta/removed.md`，一行 `- [[<id>]]`（后面可跟一句原因）。
-- **`prod/` 只由归档命令写**，合并前要人批过（dreaming 对账的档案行例外，自动执行）。agent 只写 `tmp/<spec-slug>/delta/`。
+- **`prod/` 只由归档命令写**，写之前要人批过。agent 只写 `tmp/<设计名>/delta/`。
 
 ## 进入方式从图上推导
 
@@ -87,6 +87,7 @@ description: 设计档案（docs/design/prod/）的结构、校验、查询与�
 | 拍档案截图（单屏、比主视口高不分段、长页面、段内交互、滚动驱动的段） | [references/shooting.md](references/shooting.md) |
 | 查档案 | MCP 工具 `design_*`（用法见工具的 description）；命令行与返回字段见 [references/query.md](references/query.md) |
 | 校验、读懂校验报错、判断 `delta/` 写完没有 | [references/check.md](references/check.md) |
+| 截图标注、UI 流程图、动图怎么做 | [references/visuals.md](references/visuals.md) |
 | 归档 | [references/archive-script.md](references/archive-script.md) |
 | UI 审查的每轮走查模式（`design-studio:ui-reviewer` 起成「每轮走查」） | [references/review-walkthrough.md](references/review-walkthrough.md) |
 | UI 审查：没有冻结画布的需求（只有最小差异，或 `delta/` 已按旧流程提交） | [references/review-no-canvas.md](references/review-no-canvas.md) |

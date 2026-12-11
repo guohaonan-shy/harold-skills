@@ -2,7 +2,7 @@
 
 拍档案里状态的截图时读。
 
-**先看运行环境能不能做**：下面每一步都靠在页面里执行任意 JS（命令打印的是一段 `async (page) => …` 代码）。照『浏览器』（`dyna runtime show 浏览器`）：它写不能执行任意 JS（如 magi）的，整串步骤走 `dyna runtime show` 的退路，不拍：把要拍的状态清单（状态 id、入口、视口与主题）交给人，汇报里记「未做：运行环境 <名> 没有『浏览器』的执行任意 JS」。
+**先看这个会话能不能做**：下面每一步都靠在页面里执行任意 JS（命令打印的是一段 `async (page) => …` 代码）。下文『浏览器』指会话里能做这件事的无头浏览器工具；调用方在任务里给了浏览器做法的，照它的。没有这样的工具就不拍：把要拍的状态清单（状态 id、入口、视口与主题）交给人，汇报里记「未做：这个会话没有能执行任意 JS 的浏览器」。
 
 五种情形各一串步骤，每步以完成条件收尾；输出里要处理的东西汇在「看到什么 → 做什么」。分段怎么声明（`id`、`locate`）见 [writing.md](writing.md) 的「分段 `sections`」，校验规则 7 见 [check.md](check.md)。
 
@@ -14,8 +14,8 @@
 dyna design archive sections time <项目目录> [设置]
 dyna design archive sections step <毫秒数>
 dyna design archive sections screen <项目目录> <状态 id> --out <目录> [设置]
-dyna design archive sections cover <项目目录> <状态 id> [--delta <spec-slug>] --out <目录> [设置]
-dyna design archive sections measure <项目目录> <入口状态 id> [--delta <spec-slug>] [--for <段内状态 id> --section <段 id>] [设置]
+dyna design archive sections cover <项目目录> <状态 id> [--delta <设计名>] --out <目录> [设置]
+dyna design archive sections measure <项目目录> <入口状态 id> [--delta <设计名>] [--for <段内状态 id> --section <段 id>] [设置]
 dyna design archive sections measure <项目目录> --state <入口状态 id> --page <页面> --sections-file <分段列表.json> [--for <段内状态 id> --section <段 id>] [设置]
 dyna design archive sections attribute <测量结果.json>
 dyna design archive sections shoot <归属结果.json> --out <目录> [--section <段 id,段 id>] [--include '<JSON 定位>']
@@ -55,7 +55,7 @@ dyna design archive sections pinned <项目目录> <状态 id> --out <目录> [�
    - `unlocated` 非空（`exit` 为 1）：多半是边的 `locate` 写错了，或组件改名了、页面上同名的有好几个。在页面的可访问性快照里找到现在的名字，改边的 `locate`，再跑 `cover`。
 5. 按返回的 `shot`（`{ 边 id: 图名 }`）给每条边写上 `shot`；`shot` 里没有的边组件在主视口图里，不写。图放进 `assets/`。完成：`shot` 里的每条边都写好了，`dyna design archive check` 退出码 0（规则 8，命令见 [check.md](check.md)）。
 
-状态或它的边还只在 `delta/` 里（合并前归档、初扫的草稿）时，`cover` 带 `--delta <spec-slug>`：`prod/` 叠上 `docs/design/tmp/<spec-slug>/delta/` 一起读，`delta/` 里的状态和边优先，写法同 `measure` 的 `--delta`。不带它只读 `prod/`，状态不在 `prod/` 里时退出码 2。
+状态或它的边还只在 `delta/` 里（合并前归档、初扫的草稿）时，`cover` 带 `--delta <设计名>`：`prod/` 叠上 `docs/design/tmp/<设计名>/delta/` 一起读，`delta/` 里的状态和边优先，写法同 `measure` 的 `--delta`。不带它只读 `prod/`，状态不在 `prod/` 里时退出码 2。
 
 ## 长页面的入口状态
 

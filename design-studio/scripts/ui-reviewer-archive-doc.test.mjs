@@ -2,7 +2,7 @@
  * Tripwire — the archive-mode section of the UI reviewer's definition points at another
  * capability by name plus section title, never by a file path into its references.
  *
- * writing-for-agents: "不写文件路径：目录一挪路径就断，名字不变". The archive step reuses the
+ * A path breaks the day its folder moves, a name does not. The archive step reuses the
  * screenshot method that lives under design-archive; a path like `references/shooting.md` breaks the day
  * that folder moves, while "design-studio:design-archive 的「拍档案截图」" does not.
  */
@@ -44,11 +44,15 @@ test('archive mode still names the screenshot method it relies on', () => {
   assert.match(text, /design-studio:design-archive[^\n]*「长页面的入口状态」/);
 });
 
-test('walkthrough mode points at its body in design-archive by name and section, and keeps the shape of the findings out of the definition', () => {
+test('walkthrough mode points at its body in design-archive by name and section; the shape of the result is in the definition only', () => {
   const text = section('每轮走查模式').map((l) => l.text).join('\n');
   assert.match(text, /design-studio:design-archive[^\n]*「UI 审查的每轮走查模式」/);
   assert.doesNotMatch(text, /design-archive\/references\//, 'a section title, not a path into the references');
-  assert.doesNotMatch(doc, /"coverage"/);
+  assert.match(doc, /"coverage"/);
+  for (const f of ['review-walkthrough', 'review-archive', 'review-no-canvas']) {
+    const ref = readFileSync(join(pluginRoot, 'skills', 'design-archive', 'references', `${f}.md`), 'utf8');
+    assert.doesNotMatch(ref, /"coverage"|ui-findings\.json|failed\.json/, f);
+  }
 });
 
 test('the shared steps send a need without a frozen canvas to its own branch by name and section', () => {

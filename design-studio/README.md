@@ -27,7 +27,7 @@ In Codex, add the same repository as a marketplace and install `design-studio` f
 | Skill | What it does |
 |---|---|
 | `uiux-design` | The design entry: from the first intent to a frozen canvas, in three phases. The intent grill (references from a design library, questions, a prototype of the product's primary viewport), polishing (designer and critic take turns by themselves; it stops on a direction opinion, a high enough score, no progress, or eight rounds), and the other viewports once the primary one is signed. The human sees one page throughout, whose link never changes. Working files are in `docs/design/tmp/<name>/` |
-| `design-archive` | The record of what is live, `docs/design/prod/`: a graph of page states, the edges between them, the components and motion they use, each with its code and its screenshots. Structure, writing, shooting, checking, looking up, merging a finished change in, reviewing an implementation |
+| `design-archive` | The record of what is live, `docs/design/prod/`: a graph of page states, the edges between them, the components and motion they use, each with its code and its screenshots. Structure, writing, shooting, checking, looking up, merging a finished change in, reviewing an implementation, the pictures used as evidence |
 | `design-modeling` | What a project's `DESIGN.md` may hold and how it is written: new, distilled from candidates, reconciled with the code |
 | `design-change-sync` | A change accepted after the freeze, put back into the canvas: the designer edits only the affected cells, the critic gives opinions on them, the human decides |
 
@@ -38,7 +38,7 @@ In Codex, add the same repository as a marketplace and install `design-studio` f
 | `uiux-imaginer` | Intent: finds references, asks, writes the intent file |
 | `designer` | The only editor of the canvas |
 | `ui-master` | The critic: sees screenshots only, a fresh one each time. It is an advisor: it lists the biggest gaps, each `direction`, `pattern` or `craft`, assesses the human's reasoning and gives a score; whether to stop is never its call |
-| `ui-reviewer` | Walks an implementation against the frozen canvas and the archive: each round, for the archive, or to reconcile |
+| `ui-reviewer` | Walks an implementation against the frozen canvas and the archive: each round, for the archive, or to reconcile. Whoever starts it gives the inputs its definition lists (mode, design name, project, code and output directories, …) and reads `<output directory>/result.json`: `pass`, `fail`, `incomplete` or `skipped`, with the findings |
 | `design-steward` | Keeps `DESIGN.md`: every proposed change to it comes from this one |
 
 The definitions pin no model; whoever starts them picks one. Give the critic and the designer different models, so

@@ -63,8 +63,7 @@ test('the places that start a subagent hand it the project directory in the prom
   const cases = [
     ['skills/engineering/implement/SKILL.md', /项目目录的绝对路径，工单与 spec/],
     ['skills/engineering/implement/references/start-of-run.md', /idea-loop:explorer`，给一句目的[^。\n]*项目目录/],
-    ['skills/engineering/pr-review/references/ui-walkthrough.md', /ui-reviewer 的指针：spec 名、项目目录的绝对路径/],
-    ['skills/engineering/pr-review/references/merge.md', /ui-reviewer`，只给指针：spec 名、项目目录的绝对路径/],
+    ['skills/engineering/pr-review/references/ui-walkthrough.md', /路径都用绝对路径[^]*\n\| 项目目录 \| 项目目录 \|/],
     ['skills/engineering/issue-triage/SKILL.md', /idea-loop:issue-triager`，给 issue 号、项目目录的绝对路径/],
     ['skills/productivity/dreaming/SKILL.md', /只给指针（项目目录和代码 worktree 的绝对路径/],
     ['skills/productivity/dreaming/references/archive-reconcile.md', /ui-reviewer`，只给指针：模式「对账」、项目目录的绝对路径/],
