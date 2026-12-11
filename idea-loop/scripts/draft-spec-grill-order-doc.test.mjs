@@ -1,11 +1,10 @@
 /**
- * Pins draft-spec after the triage session started talking before writing: the reference describes only the paths a
- * session still walks. 「跟人定要 grill 的」 no longer has the old "write the spec, then push and wait for the human"
- * paragraph; the three ways a triage talk ends (write or fix the spec's marks, not doing it, set aside) sit in step 4
- * of 「先跟人谈清」; 「功能级的标『需要 grill』」 says who marks (the todo session) and who does not (the triage session).
+ * Pins how the draft-spec reference (issue-session/references/draft-spec.md) describes the triage session's talk:
+ * 「跟人定要 grill 的」 has no paragraph that pushes the spec and waits for the human to settle each mark; the three
+ * ways a triage talk ends (write or fix the spec's marks, not doing it, set aside) sit in step 4 of 「先跟人谈清」;
+ * 「功能级的标『需要 grill』」 says who marks (the todo session) and who does not (the triage session).
  *
- * DRAFT_SPEC_DOCS_ROOT points the test at another copy of the plugin (e.g. the text before the change), to see it fail
- * there first.
+ * DRAFT_SPEC_DOCS_ROOT points the test at another copy of the plugin, e.g. one checked out from the base branch.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,9 +21,9 @@ function section(doc, title) {
   return m ? m[1] : '';
 }
 
-test('「跟人定要 grill 的」 has no "push, wait for the human, then settle each mark" paragraph any more', () => {
+test('「跟人定要 grill 的」 has no "push, wait for the human, then settle each mark" paragraph', () => {
   const s = section(DRAFT_SPEC, '跟人定要 grill 的');
-  assert.ok(s.length > 0, 'the section is still there');
+  assert.ok(s.length > 0, 'the section exists');
   assert.doesNotMatch(s, /其余的 issue/);
   assert.doesNotMatch(s, /停下等人/);
   assert.doesNotMatch(s, /都定完了/);
@@ -66,7 +65,7 @@ test('「先跟人谈清」 step 4: set aside → the session\'s 「先放着」
 
 test('「功能级的标『需要 grill』」 says the todo session marks and the triage session does not', () => {
   const s = section(DRAFT_SPEC, '功能级的标「需要 grill」');
-  assert.ok(s.length > 0, 'the section is still there');
+  assert.ok(s.length > 0, 'the section exists');
   assert.match(s, /todo 会话起草时标/);
   assert.match(s, /triage 会话[^\n]*不标/);
 });
