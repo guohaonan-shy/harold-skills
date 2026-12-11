@@ -27,6 +27,7 @@ type Event struct {
 	NumTurns        *float64        `json:"num_turns"`
 	DurationMs      *float64        `json:"duration_ms"`
 	IsError         *bool           `json:"is_error"`
+	APIErrorStatus  *float64        `json:"api_error_status"`
 	ModelUsage      json.RawMessage `json:"modelUsage"`
 
 	// What the session health reader (dyna trace) takes from the events on top of the tool calls: every event carries
@@ -142,7 +143,15 @@ type Result struct {
 	DurationMs *float64 `json:"durationMs"`
 	IsError    bool     `json:"isError"`
 	Models     []string `json:"models"`
+
+	// usageLimit stays out of the JSON: the digest `dyna agent claude run` prints keeps its shape.
+	usageLimit bool
 }
+
+// HitUsageLimit is whether the session ended because the account ran out of usage: an error result whose API status is
+// 429. A rejected `rate_limit_event` does not say so (an account with extra usage goes on after one), and the wording of
+// the text changes. A nil Result (no result event) gives false.
+func (r *Result) HitUsageLimit() bool { return r != nil && r.usageLimit }
 
 // Digest is the facts about who did what. Result is nil when the stream has no result event.
 type Digest struct {
@@ -188,6 +197,7 @@ func (g *Digester) AddEvent(ev *Event) {
 		}
 		if ev.IsError != nil {
 			r.IsError = *ev.IsError
+			r.usageLimit = r.IsError && ev.APIErrorStatus != nil && *ev.APIErrorStatus == 429
 		}
 		g.d.Result = r
 	case "assistant":

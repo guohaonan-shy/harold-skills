@@ -13,9 +13,9 @@ import (
 // fakeCoreClaudeScript plays the worker and the Claude judge for `--core` runs. The worker finds its case from
 // "CASE:<name>" in the prompt and its side from the plugin it was given: "with" when every marker in
 // FAKE_CORE_MARKERS is still in the plugin, "without" when none is, "old" when --model is FAKE_OLD_MODEL. It answers
-// from FAKE_CORE_PLAN ({case: {with: [...], without: [...], old: "yes"|"no"|"fail"|"judgefail"}}), the n-th call of
-// a side taking the n-th answer (the last one repeats); "judgefail" makes the judge of that product exit with no
-// result. It logs what it saw to FAKE_LOG.peek.
+// from FAKE_CORE_PLAN ({case: {with: [...], without: [...], old: "yes"|"no"|"fail"|"judgefail"|"limit"|"judgelimit"}}), the
+// n-th call of a side taking the n-th answer (the last one repeats); "judgefail" makes the judge of that product exit
+// with no result; "limit" and "judgelimit" end the worker's and the judge's session on the usage limit. It logs what it saw to FAKE_LOG.peek.
 const fakeCoreClaudeScript = `#!/usr/bin/env node
 const fs = require('node:fs');
 const path = require('node:path');
@@ -26,6 +26,7 @@ const model = args.includes('--model') ? args[args.indexOf('--model') + 1] : '';
 fs.appendFileSync(process.env.FAKE_LOG, (pd ? 'worker' : 'judge') + '\n');
 const emit = (o) => process.stdout.write(JSON.stringify({ session_id: 'fake-session', ...o }) + '\n');
 const done = (text) => emit({ type: 'result', result: text, total_cost_usd: 0.1, num_turns: 1, duration_ms: 2, modelUsage: { fake: {} } });
+const limited = () => { emit({ type: 'result', subtype: 'success', is_error: true, num_turns: 1, total_cost_usd: 0.07, api_error_status: 429, api_error: 'usage_limit_reached', result: "You've hit your weekly limit · resets 5am (Asia/Shanghai)" }); process.exitCode = 1; };
 
 if (pd) {
   const name = (/CASE:([a-z0-9-]+)/.exec(prompt) || [])[1];
@@ -43,13 +44,15 @@ if (pd) {
   let answer = plan[side] ?? 'yes';
   if (Array.isArray(answer)) answer = answer[Math.min(prior, answer.length - 1)];
   if (answer === 'fail') process.exit(1);
-  done(answer === 'no' ? 'LOW_QUALITY' : answer === 'judgefail' ? 'HIGH_QUALITY JUDGE_FAIL' : 'HIGH_QUALITY');
+  if (answer === 'limit') limited();
+  else done(answer === 'judgelimit' ? 'HIGH_QUALITY JUDGE_LIMIT' : answer === 'no' ? 'LOW_QUALITY' : answer === 'judgefail' ? 'HIGH_QUALITY JUDGE_FAIL' : 'HIGH_QUALITY');
 } else {
   if (prompt.includes('JUDGE_FAIL')) process.exit(1);
   const a = /产物 A[\s\S]*?(?=产物 B)/.exec(prompt)?.[0] ?? '';
   const b = /产物 B[\s\S]*/.exec(prompt)?.[0] ?? '';
   const answer = (s) => (s.includes('LOW_QUALITY') ? '否' : '是');
-  done(JSON.stringify({ A: { answer: answer(a), cite: 'A' }, B: { answer: answer(b), cite: 'B' } }));
+  if (prompt.includes('JUDGE_LIMIT')) limited();
+  else done(JSON.stringify({ A: { answer: answer(a), cite: 'A' }, B: { answer: answer(b), cite: 'B' } }));
 }
 `
 
@@ -446,6 +449,30 @@ func TestCoreE2E(t *testing.T) {
 		}
 		if _, ok := rec.Cases[1]["without"]; ok {
 			t.Fatalf("a case with no result records no counts: %s", lines[0])
+		}
+	})
+
+	t.Run("a session or a judge that hit the usage limit: its case is 没跑成, the next one runs, what it cost counts as spent", func(t *testing.T) {
+		for _, tc := range []struct {
+			answer, side string
+			cost         float64
+		}{
+			{"limit", "不带", 0.1 + 0.07 + 0.3},
+			{"judgelimit", "判官", 0.1 + 0.1 + 0.07 + 0.3},
+		} {
+			env := setupCoreE2e(t, map[string][]any{"alpha": bothGuards(), "beta": bothGuards()})
+			r := env.run(t, []string{"--core", "--model", "new-m", "--runs", "1"}, map[string]string{
+				"RETRO_CODEX_BIN": "",
+				"FAKE_CORE_PLAN":  `{"alpha":{"without":"` + tc.answer + `"}}`,
+			})
+			if r.code != ExitNoResult {
+				t.Fatalf("%s: code=%d\nstdout:\n%s\nstderr:\n%s", tc.answer, r.code, r.stdout, r.stderr)
+			}
+			res := readCoreResult(t, r.stdout)
+			if len(res.Cases) != 1 || res.Cases[0].Case != "beta" || len(res.NoResult) != 1 || res.NoResult[0].Case != "alpha" ||
+				res.NoResult[0].Side != tc.side || !strings.Contains(res.NoResult[0].Message, "撞了用量上限") || res.Cost != round2(tc.cost) {
+				t.Errorf("%s: cases=%+v noResult=%+v cost=%v", tc.answer, res.Cases, res.NoResult, res.Cost)
+			}
 		}
 	})
 

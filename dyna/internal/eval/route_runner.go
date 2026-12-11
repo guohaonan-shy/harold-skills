@@ -325,6 +325,18 @@ func (d Deps) runRouteAttempt(c RouteCase, t resolvedTargets, clone string, opts
 		}, nil
 	}
 
+	if sum.Digest.Result.HitUsageLimit() {
+		return routeAttemptInternal{
+			Status:  "no-result",
+			Reason:  noResultReason(sum),
+			Stopped: stopped,
+			Cost:    digestCost,
+			WallS:   wallS,
+			Init:    initEv,
+			RunDir:  dir,
+		}, nil
+	}
+
 	roots := []string{stagedDir}
 	if realStaged, err := filepath.EvalSymlinks(stagedDir); err == nil {
 		roots = append(roots, realStaged)
@@ -710,14 +722,17 @@ func (d Deps) runRoute(opts RouteOptions) error {
 	}
 
 	passed := 0
-	var blocking []RouteCaseResult
+	var noResult []string
+	var blocking []string
 	var knownFails []RouteCaseResult
 	for _, r := range results {
 		if r.Outcome == "pass" {
 			passed++
 		}
-		if !r.OK {
-			blocking = append(blocking, r)
+		if r.Outcome == "no-result" {
+			noResult = append(noResult, r.Case)
+		} else if !r.OK {
+			blocking = append(blocking, r.Case)
 		} else if r.Outcome == "fail" {
 			knownFails = append(knownFails, r)
 		}
@@ -733,12 +748,11 @@ func (d Deps) runRoute(opts RouteOptions) error {
 	if len(notRun) > 0 {
 		fmt.Fprintf(out, "没跑（整轮上限 %s 到了，算不过）：%s\n", formatUSDVal(opts.Budget), strings.Join(notRun, "、"))
 	}
+	if len(noResult) > 0 {
+		fmt.Fprintf(out, "没有产出：%s\n", strings.Join(noResult, "、"))
+	}
 	if len(blocking) > 0 {
-		bNames := make([]string, len(blocking))
-		for i, r := range blocking {
-			bNames[i] = r.Case
-		}
-		fmt.Fprintf(out, "不过：%s\n", strings.Join(bNames, "、"))
+		fmt.Fprintf(out, "不过：%s\n", strings.Join(blocking, "、"))
 	}
 
 	if cacheFile != "" {
@@ -782,10 +796,8 @@ func (d Deps) runRoute(opts RouteOptions) error {
 		fmt.Fprintf(out, "结果存在 %s\n", cacheFile)
 	}
 
-	for _, r := range results {
-		if r.Outcome == "no-result" {
-			return &nexterr.Exit{Code: ExitNoResult}
-		}
+	if len(noResult) > 0 {
+		return &nexterr.Exit{Code: ExitNoResult}
 	}
 	for _, r := range results {
 		if r.Outcome == "format-error" {

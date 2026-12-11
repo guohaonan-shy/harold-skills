@@ -223,7 +223,7 @@ type ablationTrialOutcome struct {
 	TrialDir string
 	// Side is whose session had no result when Code is ExitNoResult: 带, 不带 or 判官.
 	Side string
-	// SpentCost is what the sessions that did finish cost when Code is ExitNoResult.
+	// SpentCost is what the sessions that gave a cost (the one that hit the usage limit too) cost when Code is ExitNoResult.
 	SpentCost float64
 }
 
@@ -387,11 +387,14 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 			}
 			keepProject()
 
-			if sum.Digest.Result == nil {
-				why := fmt.Sprintf("退出码 %d", sum.ExitCode)
-				if sum.TimedOut {
-					why = "超时"
+			if sum.Digest.Result != nil {
+				if s.side == "baseline" {
+					costs.Baseline = sum.Digest.Result.Cost
+				} else {
+					costs.Ablated = sum.Digest.Result.Cost
 				}
+			}
+			if why := noResultReason(sum); why != "" {
 				fmt.Fprintf(out, " 没有产出 result（%s），见 %s\n", why, dir)
 				return &ablationTrialOutcome{
 					Code:     ExitNoResult,
@@ -401,11 +404,6 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 				}, nil
 			}
 
-			if s.side == "baseline" {
-				costs.Baseline = sum.Digest.Result.Cost
-			} else {
-				costs.Ablated = sum.Digest.Result.Cost
-			}
 			_ = os.WriteFile(filepath.Join(dir, "result.txt"), []byte(sum.Digest.Result.Text), 0o644)
 			_ = writeJSONFile(filepath.Join(dir, "digest.json"), digestFile{
 				Session:   sum.Digest.Session,
@@ -473,7 +471,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 			return ablationTrialOutcome{}, runErr
 		}
 		if resOutcome != nil {
-			resOutcome.SpentCost = costs.sessionsSum()
+			resOutcome.SpentCost = costs.sum()
 			return *resOutcome, nil
 		}
 	}
@@ -539,21 +537,23 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 			StreamPath: jStream,
 			Timeout:    timeout,
 		})
-		if err != nil || j.Digest.Result == nil {
-			codeStr := fmt.Sprintf("退出码 %d", j.ExitCode)
-			if err != nil {
-				codeStr = err.Error()
-			}
-			fmt.Fprintf(out, " 没有产出 result（%s），见 %s\n", codeStr, judgeDir)
+		why := noResultReason(j)
+		if err != nil {
+			why = err.Error()
+		}
+		if j.Digest.Result != nil {
+			costs.Judge = j.Digest.Result.Cost
+		}
+		if why != "" {
+			fmt.Fprintf(out, " 没有产出 result（%s），见 %s\n", why, judgeDir)
 			return ablationTrialOutcome{
 				Code:      ExitNoResult,
-				Message:   fmt.Sprintf("第 %d 次判定会话没有产出 result（%s），现场在 %s", p.TrialIndex, codeStr, judgeDir),
+				Message:   fmt.Sprintf("第 %d 次判定会话没有产出 result（%s），现场在 %s", p.TrialIndex, why, judgeDir),
 				TrialDir:  p.TrialDir,
 				Side:      "判官",
-				SpentCost: costs.sessionsSum(),
+				SpentCost: costs.sum(),
 			}, nil
 		}
-		costs.Judge = j.Digest.Result.Cost
 		fmt.Fprintf(out, " 完成，%s\n", formatUSD(j.Digest.Result.Cost))
 		judgeText = j.Digest.Result.Text
 	}
@@ -561,17 +561,6 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 
 	verdict := ParseVerdict(judgeText)
 	verdicts := AblationVerdictsBySide(verdict, ablatedIs)
-	totalCost := 0.0
-	if costs.Baseline != nil {
-		totalCost += *costs.Baseline
-	}
-	if costs.Ablated != nil {
-		totalCost += *costs.Ablated
-	}
-	if costs.Judge != nil {
-		totalCost += *costs.Judge
-	}
-
 	trial := AblationTrial{
 		Case:          c.Name,
 		Trial:         p.TrialIndex,
@@ -582,7 +571,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 		BaselineReads: baselineReads,
 		Trace:         traces,
 		Costs:         costs,
-		Cost:          totalCost,
+		Cost:          costs.sum(),
 		TrialDir:      p.TrialDir,
 	}
 	if err := writeJSONFile(filepath.Join(p.TrialDir, "trial-result.json"), trial); err != nil {

@@ -204,3 +204,24 @@ func TestAnEventWithAFieldOfTheWrongTypeStillCounts(t *testing.T) {
 		t.Errorf("tools = %v / %v", d.Session.Tools, d.Subagents.Tools)
 	}
 }
+
+func TestDigestTellsASessionEndedByTheUsageLimitFromOtherEndings(t *testing.T) {
+	for _, tc := range []struct {
+		name, line string
+		want       bool
+	}{
+		{"the limit", `{"type":"result","subtype":"success","is_error":true,"num_turns":1,"total_cost_usd":0,"api_error_status":429,"api_error":"usage_limit_reached","result":"You've hit your weekly limit · resets 5am (Asia/Shanghai)"}`, true},
+		{"the turn limit", `{"type":"result","subtype":"error_max_turns","is_error":true,"num_turns":4,"total_cost_usd":0.2}`, false},
+		{"another API error", `{"type":"result","is_error":true,"api_error_status":403,"result":"no"}`, false},
+		{"a 429 the session got past", `{"type":"result","is_error":false,"api_error_status":429,"result":"done"}`, false},
+		{"no result event", `{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}`, false},
+	} {
+		if got := DigestText(tc.line).Result.HitUsageLimit(); got != tc.want {
+			t.Errorf("%s: hit the usage limit = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+	b, err := json.Marshal(DigestText(`{"type":"result","is_error":true,"api_error_status":429,"result":"limit"}`).Result)
+	if want := `{"text":"limit","cost":null,"turns":null,"durationMs":null,"isError":true,"models":[]}`; err != nil || string(b) != want {
+		t.Errorf("the digest JSON of `dyna agent claude run` changed: %s (%v)", b, err)
+	}
+}
