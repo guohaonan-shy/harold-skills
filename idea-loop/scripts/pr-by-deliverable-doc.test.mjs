@@ -114,7 +114,7 @@ test('pr has no review 汇报 sections while pr-review has them, and evidence ha
 
 test('the shared writing rules are cited from evidence and verify, not restated in the pr skill', () => {
   const all = [skill, ...readdirSync(join(prDir, 'references')).map((f) => readFileSync(join(prDir, 'references', f), 'utf8'))].join('\n');
-  assert.match(skill, /`idea-loop:verify` 的「判真假的规矩」/);
+  assert.match(skill, /调 `idea-loop:verify`，看它的「判真假的规矩」/);
   assert.match(skill, /idea-loop:evidence` 的「视图菜单」/);
   // description.md（#452 会话里人批过的草稿）里「没收的第一次出现时说清」是模板自己的一句，不算复述
   for (const [name, re] of [['比对同条件', /同条件/], ['规模数字', /规模数字/], ['裸编号', /裸编号/], ['评判标准', /评判标准/]]) {

@@ -59,7 +59,12 @@ test('grill and the spec draft call verify instead of carrying their own method'
   assert.doesNotMatch(part, /定方案前|候选的修法/);
   assert.match(part, /\.tmp\/grill\//);
   assert.match(part, /还是就以推断为准/);
+  assert.match(part, /调 `idea-loop:evidence`，看它的「视图菜单」/);
   assert.doesNotMatch(read('skills', 'engineering', 'issue-session', 'references', 'draft-spec.md'), /手段表/);
+});
+
+test('the dreaming review page calls verify and names the section it needs', () => {
+  assert.match(read('skills', 'productivity', 'dreaming', 'references', 'review-page.md'), /调 `idea-loop:verify`，看它的「判真假的规矩」/);
 });
 
 test("nothing in the plugin points at evidence's removed section", () => {
