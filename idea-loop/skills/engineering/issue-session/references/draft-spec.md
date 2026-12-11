@@ -1,6 +1,6 @@
 # 起草 spec
 
-会话已认领时，调 `idea-loop:to-spec` 起草，再照这份做。一个 issue 一份 spec，frontmatter 的 `issues` 写这个号。交付：一份提交到 home 的 spec（过了「自己校验」、「待定」和「需要 grill」都处理完），或 issue 被关掉、翻回 triage、先放着。`<docs>` 指 `<项目目录>/docs/`（项目目录：`idea-loop:wiki-conventions` 的「项目目录」）。
+会话已认领时照这份做。triage 会话的顺序是「输入」→「先跟人谈清」→ 调 `idea-loop:to-spec` 起草 →「自己校验」→「提交」；todo 会话里人不在，跳过「先跟人谈清」。一个 issue 一份 spec，frontmatter 的 `issues` 写这个号。交付：一份提交到 home 的 spec（过了「自己校验」、「待定」和「需要 grill」都处理完），或 issue 被关掉、翻回 triage、先放着。`<docs>` 指 `<项目目录>/docs/`（项目目录：`idea-loop:wiki-conventions` 的「项目目录」）。
 
 ## 输入
 
@@ -11,13 +11,22 @@
 - 起草要跑 OpenSEO 的付费调用（SEO 研究）的：先看「起草与验证」那一份本周还剩多少。`get_project_context` 存成 `.tmp/to-spec/<spec-slug>/context.json`，`whoami` 读余额，跑 `dyna seo allocate <项目目录>/SEO.md <余额> --context <那份 context.json> --today <YYYY-MM-DD>`（不带方向，只出本周的账），读输出里 `week.shares` 的「起草与验证」的 `left`（也不超过 `week.floorRoom`）。这次研究预估要花的 credits 超过它就不跑：用『推送』告诉人是哪项研究、预估多少、本周还剩多少，spec 里写明这项研究没做。跑了的，用 `update_project_context` 的 `appendResearchLog` 记一笔，第一行 `起草 <YYYY-MM-DD>：issue #<号>`，第二行 `花费：<n | 未知> credits，余额 <n | 未知>，份：起草与验证`（「花费」行同 `idea-loop:seo-scan` 的研究日志，`dyna seo allocate` 靠它加总）。
 - issue 带 `type:seo/*` 的，再读项目目录的 `SEO.md` 的「内容原则」（`dyna seo parse <项目目录>/SEO.md` 输出里的 `principles`，每条带出处），与上一条先读的方向原则并列：选项、推荐和「需要 grill」的答案都以两者为据。没有 `SEO.md`，或这一节是空的，就当没有这类原则。
 
+## 先跟人谈清（triage 会话）
+
+spec 写的是谈清了的事，所以先谈后写。
+
+1. 照「输入」查清现状、复现问题，读到相关代码，列出要人定的：用户规则（`~/home/AGENTS.md`）「思考与决策」的「只由我做」「停下问我」里的每一件，方案做成什么样、解决到哪一步也算。开场 prompt 带来的、home 里已有的 spec 写着「需要 grill」「待定」的，都算进来。
+2. 一件都没有，或走「跟人定要 grill 的」里不停下的 SEO 那条：直接起草，不为了问而问。
+3. 有：调 `idea-loop:grill`，在回复正文里先用两三句写现状和目标，再摆第一轮题，用『推送』发一句话说要人定什么，停下等人。人答一轮问下一轮，到人确认理解一致为止；这之前不写 spec 文件。
+4. 谈清后调 `idea-loop:to-spec`；home 里已有 spec 的在原文件上改。人决定不做、先放着的，照「跟人定要 grill 的」里那两条。
+
 ## 已经被做掉的
 
-起草时发现 issue 已经被做掉了、或验证为不存在：先核证据齐不齐（线上数据、已合并的 PR、代码里能指到的检查），齐就 `dyna issues set <docs> done <号> --comment=<出处、核对的日期和提交>`（GitHub 上是 Closed as completed），再告诉人；拿不准证据够不够才停下问。删掉这份 spec 的草稿，不提交，回会话的「收尾」。人决定不做的才是 `set canceled`（Not planned）。
+查事实或起草时发现 issue 已经被做掉了、或验证为不存在：先核证据齐不齐（线上数据、已合并的 PR、代码里能指到的检查），齐就 `dyna issues set <docs> done <号> --comment=<出处、核对的日期和提交>`（GitHub 上是 Closed as completed），再告诉人；拿不准证据够不够才停下问。删掉这份 spec 的草稿（写了的话），不提交，回会话的「收尾」。人决定不做的才是 `set canceled`（Not planned）。
 
 ## 功能级的标「需要 grill」
 
-标题下第一行写「> 需要 grill：<为什么>」。功能级是修完多了一个原来没有的能力，或者 issue 里写着还没定的设计问题。
+标题下第一行写「> 需要 grill：<为什么>」。功能级是修完多了一个原来没有的能力，或者 issue 里写着还没定的设计问题。triage 会话已经跟人谈清的不标。
 
 ## 自己校验
 
@@ -46,7 +55,7 @@ issue 带 `type:seo/*`、spec 没有「前端交互」小节的：不推送、�
 
 - 「需要 grill」：调 `idea-loop:grill`，按结果改 spec，删掉这一行。
 - 「待定」：人定了，把小节改写成定下的决定，写上依据（人的原话），删掉「待定」两个字；牵出的 User Stories 和测试决策一起改。
-- 人决定不做：`dyna issues set <docs> canceled <号> --comment=<人的原话>`，再记进「不做」清单 `<docs>/records/out-of-scope/<slug>.md`（目录没有就建）：`type: record`，一个概念一份文件，写是什么、为什么不做（人的原话）、相关 issue 号；同一个概念已有记录，往里追加号码。记录写好就 `commit` 到 home，不经分支和 PR（`idea-loop:wiki-conventions` 的「知识库落地」）。然后删掉这份 spec 的目录，不提交，回会话的「收尾」。
+- 人决定不做：`dyna issues set <docs> canceled <号> --comment=<人的原话>`，再记进「不做」清单 `<docs>/records/out-of-scope/<slug>.md`（目录没有就建）：`type: record`，一个概念一份文件，写是什么、为什么不做（人的原话）、相关 issue 号；同一个概念已有记录，往里追加号码。记录写好就 `commit` 到 home，不经分支和 PR（`idea-loop:wiki-conventions` 的「知识库落地」）。然后删掉这份 spec 的目录（写了的话），不提交，回会话的「收尾」。
 - 人说先放着：回会话的「先放着」。
 - 都定完了：提交。
 

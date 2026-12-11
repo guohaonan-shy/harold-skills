@@ -10,7 +10,7 @@ argument-hint: "<issue 号>"
 
 | 会话 | 谁开的 | 认领成 | 做完 |
 |---|---|---|---|
-| triage 会话 | 人或调度 | triage | 起草 spec、grill，碰 UI 的 `set in-design`、其余 `set todo`，收尾 |
+| triage 会话 | 人或调度 | triage | 跟人 grill、起草 spec，碰 UI 的 `set in-design`、其余 `set todo`，收尾 |
 | 设计会话 | 调度 | in-design | 调 `uiux-design` 做到冻结，`set todo`，收尾 |
 | todo 会话 | 调度 | in-progress，PR 转 ready 后 in-review | 读 spec（没有就起草），实现，review，合并，done，收尾 |
 
@@ -37,7 +37,7 @@ argument-hint: "<issue 号>"
 
 ## triage 会话
 
-1. **起草**：输入是第 2 步读到的 issue 全文和分拣贴的证据评论。调 `idea-loop:to-spec` 起草，再照 [references/draft-spec.md](references/draft-spec.md) 自校验、在这里跟人 grill、把 spec 提交到 home。起草时发现已被做掉、验证为不存在或人决定不做的，照 draft-spec 关掉；关了去「收尾」，先放着去「先放着」。
+1. **先 grill，再起草**：输入是 issue 全文和分拣贴的证据评论。照 [references/draft-spec.md](references/draft-spec.md) 的「先跟人谈清」：查清事实，有要人定的调 `idea-loop:grill` 谈清（上个会话没答的题也重摆），再调 `idea-loop:to-spec` 写 spec、自校验、提交到 home。发现已被做掉、验证为不存在或人决定不做的，照 draft-spec 关掉；关了去「收尾」，先放着去「先放着」。
 2. **设计**：父 issue、不碰 UI、已有冻结摘要的 spec 跳过。碰 UI（有「前端交互」，需要精细 UI 设计）、定稿而没有冻结摘要的：`dyna issues set <docs> in-design $ARGUMENTS --comment=<spec 已提交到 home <提交号>>`，去「收尾」，设计由设计会话做。
 3. **交给调度**：父 issue 调 `idea-loop:issues`，看它的「一组」整理完翻 in-progress，去「收尾」；其余 `dyna issues set <docs> todo $ARGUMENTS --comment=<spec 已提交到 home <提交号>>`，去「收尾」。被拒时，照它说的还差什么回去补。
 
@@ -75,5 +75,5 @@ issue 关了（done、canceled）、翻出了这一路（todo、in-design、tria
 ## 边界
 
 - 只做这一个 issue。路上发现的别的问题，照 `idea-loop:issues` 的「开一个 issue」开出去。
-- 任何时候停下问人，先照会话已加载的用户规则（`~/home/AGENTS.md`）的「停下问我」。讨论中冒出范围题（并进当前 PR 还是另开）时，读 [references/scope-question.md](references/scope-question.md)。
+- 任何时候停下问人，先照会话已加载的用户规则（`~/home/AGENTS.md`）的「停下问我」。两道题以上、或要先讲背景的，照 `idea-loop:grill` 的问法写在正文里；弹框只放一道短的单选题。讨论中冒出范围题（并进当前 PR 还是另开）时，读 [references/scope-question.md](references/scope-question.md)。
 - issue 的状态只走 `issues`；分组只移动你自己。
