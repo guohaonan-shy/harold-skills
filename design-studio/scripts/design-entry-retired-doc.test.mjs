@@ -1,11 +1,8 @@
 /**
  * Tripwire — the design entry is `uiux-design` alone.
  *
- * `uiux-imagine` (variant board, direction note, handoff canvas), `uiux-research` and the `uiux-researcher`
- * agent were folded into one design skill: the intent file `design/tmp/<spec-slug>/intent.md` replaced the
- * direction note, the one Artifact page replaced the board. The merged skill was first called `uiux-refine` and
- * is now `uiux-design`. A pointer to a retired name sends an agent to a skill that does not exist, so no place
- * an agent or a person reads may still name them.
+ * A pointer at a design skill, agent or input that does not exist sends an agent nowhere, so no place an agent or a
+ * person reads names one of those in RETIRED.
  *
  * Scanned: skills/, agents/ and the plugin README. Left out on purpose: scripts/ (test fixtures).
  */
@@ -19,7 +16,7 @@ const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SCANNED = ['skills', 'agents', 'README.md'];
 // `uiux-imaginer` (the intent-grill agent) stays; only the skill `uiux-imagine` is retired
 // `uiux-refine-merge` is the slug of the spec that made the merge, not the skill
-// 按意图出 / direction note / Imagine handoff / `handoff/`: pre-merge task name and inputs the designer no longer has (#594)
+// 按意图出 / direction note / Imagine handoff / `handoff/`: a task name and inputs the designer does not have
 const RETIRED = [/uiux-imagine\b/, /uiux-research/, /uiux-refine(?!-merge)/, /direction-note/, /direction note/i, /交接画布/, /board\.html/, /按意图出/, /Imagine handoff/i, /`handoff\//];
 
 function files(path) {

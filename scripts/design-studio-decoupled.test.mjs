@@ -16,10 +16,11 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 // ---------- the rules, each seen red ----------
 
 const FOREIGN = ['dreaming', 'issue-session', 'ui-measure'];
-const rulesOf = (file, text) => coupledLines({ file, text, foreign: FOREIGN }).map((v) => v.rule);
+const MODULES = ['design', 'ui', 'mcp', 'home', 'issues', 'runtime', 'test', 'version'];
+const rulesOf = (file, text) => coupledLines({ file, text, foreign: FOREIGN, modules: MODULES }).map((v) => v.rule);
 
 test('rule 1: idea-loop\'s name in any spelling is red, with the file and the line', () => {
-  assert.deepEqual(coupledLines({ file: 'a.md', text: 'x\n装了 Idea-Loop 再来\n', foreign: [] }), [{ file: 'a.md', line: 2, rule: 1, text: '装了 Idea-Loop 再来' }]);
+  assert.deepEqual(coupledLines({ file: 'a.md', text: 'x\n装了 Idea-Loop 再来\n', foreign: [], modules: [] }), [{ file: 'a.md', line: 2, rule: 1, text: '装了 Idea-Loop 再来' }]);
   assert.deepEqual(rulesOf('libexec/dyna', 'IDEA_LOOP_HOME=x'), [1]);
   assert.deepEqual(rulesOf('a.md', 'an idea, a loop'), []);
 });
@@ -36,7 +37,39 @@ test('rule 3: in markdown code and in .json, only the design and ui commands and
   assert.deepEqual(rulesOf('.mcp.json', server(['mcp', 'design-archive'])), []);
   assert.deepEqual(rulesOf('.mcp.json', server(['home', 'map'])), [3]);
   assert.deepEqual(rulesOf('hooks/hooks.json', '"command": "\\"${CLAUDE_PLUGIN_ROOT}/libexec/dyna\\" home map --hook"'), [3]);
-  assert.deepEqual(rulesOf('libexec/dyna', '"$bin" self upgrade; dyna issues'), [], 'the launcher is not read');
+});
+
+test('rule 3 in a script: a call of another command is red, whether written as a command line, through a variable or as an argument list', () => {
+  const launcher = 'design-studio/libexec/dyna';
+  for (const text of ['dyna issues set x todo', '"$HOME/.local/bin/dyna" home map', 'exec "$bin" home map', '"$(find_dyna)" runtime show', '"${BIN}" mcp other', '"$bin" self upgrade; dyna issues', 'if dyna home where; then :; fi']) {
+    assert.deepEqual(rulesOf(launcher, text), [3], text);
+  }
+  for (const text of ['exec "$(find_dyna)" "$@"', '"$bin" design lint x', '"$bin" mcp design-archive', 'say "$bin 说不出自己的版本"']) assert.deepEqual(rulesOf(launcher, text), [], text);
+
+  const script = 'design-studio/scripts/x.mjs';
+  for (const text of ["spawnSync('dyna', ['issues', 'set'])", "runDyna(['home', 'map'])", "execSync('dyna home where')", "run(bin, ['mcp', 'other'])"]) assert.deepEqual(rulesOf(script, text), [3], text);
+  for (const text of ["run(['design', 'lint'])", "run(['mcp', 'design-archive'])", "pages['home']", "test('the dyna on PATH goes first')"]) assert.deepEqual(rulesOf(script, text), [], text);
+  assert.deepEqual(coupledLines({ file: script, text: "const a = 1;\nspawnSync(bin, [\n  'home',\n  'map',\n]);\n", foreign: [], modules: MODULES }), [{ file: script, line: 2, rule: 3, text: 'dyna home map' }]);
+  assert.deepEqual(rulesOf('design-studio/scripts/x.test.mjs', "runDyna(['home', 'map'])"), [3], 'a test is a script');
+});
+
+test('rule 3 spares the launcher\'s install and upgrade of itself, and a test\'s `dyna test`, and only there', () => {
+  const launcher = 'design-studio/libexec/dyna';
+  const launcherTest = 'design-studio/scripts/dyna-launcher.test.mjs';
+  for (const [file, text] of [
+    [launcher, '"$1" version'],
+    [launcher, '"$bin" self upgrade'],
+    [launcherTest, "launch(root, home, ['version'])"],
+    ['design-studio/scripts/a.test.mjs', "runDyna(['test', 'skill-doc'])"],
+    ['design-studio/scripts/dyna-test-bin.mjs', '// `dyna test exec`'],
+  ]) assert.deepEqual(rulesOf(file, text), [], `${file}: ${text}`);
+  for (const [file, text] of [
+    [launcher, '"$bin" self other'],
+    [launcher, 'dyna test exec'],
+    ['design-studio/scripts/a.test.mjs', "runDyna(['version'])"],
+    ['design-studio/scripts/a.mjs', 'dyna self upgrade'],
+    ['design-studio/scripts/a.mjs', "runDyna(['test', 'skill-doc'])"],
+  ]) assert.deepEqual(rulesOf(file, text), [3], `${file}: ${text}`);
 });
 
 test('rule 4: the name of one of idea-loop\'s skills is red, a longer name that contains it is not', () => {
@@ -72,10 +105,11 @@ const namesOf = (plugin) => [
   ...(existsSync(join(repoRoot, plugin, 'agents')) ? readdirSync(join(repoRoot, plugin, 'agents')).map((n) => n.replace(/\.md$/, '')) : []),
 ];
 const studio = namesOf('design-studio');
+const modules = [...new Set(JSON.parse(read('dyna/registry/current.json')).commands.map((c) => c.command.split(' ')[0]))];
 
 test('design-studio names nothing of idea-loop (rules 1 to 4)', () => {
   const foreign = foreignNames(namesOf('idea-loop'), studio);
-  const violations = filesOf('design-studio').flatMap((file) => coupledLines({ file, text: read(file), foreign }));
+  const violations = filesOf('design-studio').flatMap((file) => coupledLines({ file, text: read(file), foreign, modules }));
   assert.deepEqual(violations.map(show), [], `\n${violations.map(show).join('\n')}`);
 });
 

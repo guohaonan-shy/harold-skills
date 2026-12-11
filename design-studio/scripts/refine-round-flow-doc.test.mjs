@@ -1,18 +1,17 @@
 /**
- * Tripwire — spec uiux-refine-merge, tickets 04 and 08: `uiux-design` is the one design entry. It runs in two phases, the intent
+ * Tripwire — `uiux-design` is the one design entry. It runs in two phases, the intent
  * grill (the human is there, each round waits) and the polishing loop (nobody waits, the score and the judge's direction
  * opinion stop it), and the human only ever sees one page.
  *
- * The behaviour is skill and agent text, so this reads the text. It catches the old machinery coming back (the ledger,
- * the human answering every round by number, the change set, going back to `uiux-imagine`) and the new pieces going
+ * The behaviour is skill and agent text, so this reads the text. It catches what it must not say (the ledger,
+ * the human answering every round by number, the change set, going back to `uiux-imagine`) and what it must say going
  * missing (the two sections, the four stop conditions and the three ways back, the one page and no local address for
  * the human, the intent file as the designer's and imaginer's single source). It cannot see whether an executor follows
  * them: the goal cases `refine-merge-*` do.
  *
- * Ticket 08 split the entry into a skeleton (`SKILL.md`: roles, start, which phase, each phase's done-condition, the
- * sign-off, after the freeze) and one reference per phase. The sentences that used to sit in the skill body sit in the
- * reference of their phase now (`phase-one.md`, `phase-two.md` with the stop table, `phase-three.md`); these checks read them
- * there, and the skeleton is checked to hold none of them.
+ * The entry is a skeleton (`SKILL.md`: roles, start, which phase, each phase's done-condition, the sign-off, after the
+ * freeze) and one reference per phase (`phase-one.md`, `phase-two.md` with the stop table, `phase-three.md`); the
+ * sentences of a phase are read in its reference, and the skeleton is checked to hold none of them.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

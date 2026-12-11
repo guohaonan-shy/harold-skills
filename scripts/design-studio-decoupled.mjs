@@ -17,6 +17,34 @@ function isAllowedCommand([module, command]) {
   return module === 'design' || module === 'ui' || (module === 'mcp' && command === 'design-archive');
 }
 
+const LAUNCHER = /(?:^|\/)(?:libexec\/dyna|dyna-launcher\.test\.mjs)$/;
+const TEST = /(?:\.test|(?:^|\/)dyna-test-bin)\.mjs$/;
+
+/** What else a script may call: the launcher (and its test) what installs or upgrades it, a test `dyna test`. */
+function isSparedInScript(file, [module, command]) {
+  if (LAUNCHER.test(file) && (module === 'version' || (module === 'self' && /^(?:install|upgrade)$/.test(command ?? '')))) return true;
+  return TEST.test(file) && module === 'test';
+}
+
+const JS = /\.[cm]?js$/;
+const WORDS = String.raw`[ \t]+["']?([a-z][a-z0-9-]*)["']?(?:[ \t]+["']?([a-z][a-z0-9-]*))?`;
+// the words are looked ahead at, not consumed: a line can hold more than one call
+const BY_NAME = new RegExp(String.raw`(?<![\w-])dyna\\?["']?(?=${WORDS})`, 'g');
+const BY_VARIABLE = new RegExp(String.raw`(?:\$\w+|\$\{\w+\}|\$\([^()]*\))["']?(?=${WORDS})`, 'g');
+const ARGUMENT_LIST = /(?<![\w)\]])\[\s*(?:'([a-z][a-z0-9-]*)'|"([a-z][a-z0-9-]*)")(?:\s*,\s*(?:'([a-z][a-z0-9-]*)'|"([a-z][a-z0-9-]*)"))?/g;
+
+/**
+ * Every dyna command a script writes, comments and strings included: `dyna home …` by name or path; in JavaScript a list
+ * of arguments (`['home', 'map']`); in a shell script the words after a variable (`"$bin" home …`). Prose says "dyna" too,
+ * so only a word that is one of dyna's `modules` counts.
+ */
+function scriptCalls(file, text, modules) {
+  const matches = [BY_NAME, JS.test(file) ? ARGUMENT_LIST : BY_VARIABLE].flatMap((re) => [...text.matchAll(re)]);
+  return matches
+    .map((m) => ({ line: text.slice(0, m.index).split('\n').length, words: m.slice(1).filter(Boolean) }))
+    .filter(({ words: [module] }) => module === 'self' || modules.includes(module));
+}
+
 /** The names design-studio may not write: idea-loop's skills and agents whose name has a hyphen, and `dreaming`, less the names design-studio has too. */
 export function foreignNames(ideaLoopNames, ownNames) {
   return ideaLoopNames.filter((n) => (n.includes('-') || n === 'dreaming') && !ownNames.includes(n));
@@ -26,10 +54,11 @@ export function foreignNames(ideaLoopNames, ownNames) {
  * Rules 1 to 4, over one file of design-studio:
  *   1  idea-loop's name;
  *   2  an issue state: `in-design`, or `status:` with a state name right after it;
- *   3  in a markdown file's code or a .json file, a dyna command other than `design …`, `ui …`, `mcp design-archive`;
+ *   3  a dyna command other than `design …`, `ui …`, `mcp design-archive`, in a markdown file's code, a .json file or a
+ *      script (any other file but dyna-version; `modules` are dyna's, to tell a call there from prose);
  *   4  the name of one of idea-loop's skills or agents (`foreign`, from foreignNames).
  */
-export function coupledLines({ file, text, foreign }) {
+export function coupledLines({ file, text, foreign, modules }) {
   const out = [];
   const foreignName = foreign.length ? named(foreign) : null;
   text.split('\n').forEach((l, i) => {
@@ -38,10 +67,10 @@ export function coupledLines({ file, text, foreign }) {
     if (ISSUE_STATE.test(l)) add(2);
     if (foreignName && l.search(foreignName) >= 0) add(4);
   });
-  if (/\.(md|json)$/.test(file)) {
-    for (const { line, words } of dynaMentions(file, text)) {
-      if (!isAllowedCommand(words)) out.push({ file, line, rule: 3, text: `dyna ${words.join(' ')}`.slice(0, 120) });
-    }
+  const isScript = !/(\.(md|json)|\/dyna-version)$/.test(file);
+  for (const { line, words } of isScript ? scriptCalls(file, text, modules) : dynaMentions(file, text)) {
+    if (isAllowedCommand(words) || (isScript && isSparedInScript(file, words))) continue;
+    out.push({ file, line, rule: 3, text: `dyna ${words.join(' ')}`.slice(0, 120) });
   }
   return out.sort((a, b) => a.line - b.line || a.rule - b.rule);
 }

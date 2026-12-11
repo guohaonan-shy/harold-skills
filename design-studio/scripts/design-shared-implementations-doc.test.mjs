@@ -3,11 +3,7 @@
  * implementer checks those entries before building a UI, the reconcile references check them, and the chapter table
  * follows the official section order with a Voice & Content Strategy chapter.
  *
- * Spec design-shared-implementations, ticket 01 (issue #366). Before: chapters.md's Components entry only held
- * "recipes that hold on any page" and excluded page-level structure, so nothing could say "this class of screen must
- * use that implementation", and reconcile could not tell a page that drew its own copy; the chapter table lacked
- * Voice & Content Strategy and listed Motion after Do's and Don'ts. These checks read the plugin's reference text and
- * pin the sentences that carry the change; they cannot see whether an agent follows them at run time.
+ * These checks read the plugin's reference text; they cannot see whether an agent follows it at run time.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
