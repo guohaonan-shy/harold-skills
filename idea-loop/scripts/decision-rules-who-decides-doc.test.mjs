@@ -1,16 +1,12 @@
 /**
- * Tripwire — how to write what a human reads lives in the `evidence` skill (its three sections moved there from the
- * old decision skill, spec edge-case-known-limit ticket 02); adding a rule starts with "is it a special case of an
- * existing one".
+ * Tripwire — how to lay out what a human reads lives in the `evidence` skill, and adding a rule starts with "is it a
+ * special case of an existing one".
  *
- * Spec who-decides, ticket 01 (issue #80). Before: the old decision skill carried a section
- * 「交给人时」 and a reference (handing-to-human.md) about how to write a question for the human, and seven
- * places pointed at it; writing-for-agents and retro only ever appended. These checks pin: no text left
- * in the plugin that points at the old section or reference (dreaming's own step names excepted), the
- * reference gone, the evidence skill opening with the reader model and covering the shared
- * writing rules, 「先归并」 in writing-for-agents, a 「归并」 field in retro's candidate format (and in
- * the places that repeat the format), the four pool candidates re-pointed, and the explain-mechanism replay
- * case removed.
+ * These checks pin: evidence opens with the reader model, carries the shared writing rules and holds only its five
+ * figure references; nothing in the plugin points at a 「交给人时」 section or a handing-to-human reference (dreaming's
+ * own step names excepted); writing-for-agents says 「先归并」; retro's candidate format has a 「归并」 field, here and in
+ * the places that repeat the format; the four pool candidates about writing for a human land on evidence; there is no
+ * explain-mechanism replay case.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

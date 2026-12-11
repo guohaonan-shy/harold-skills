@@ -9,7 +9,7 @@
  * checks pin: the one section table (three columns, no empty cell, the script section names in order), the
  * template headings, the references of both skills, nothing of the old structure left in pr, the 汇报 item
  * format pointing at home's 一道题 instead of restating it, no pointer at the removed files or names, the
- * shared writing rules cited from evidence rather than restated, and the 「视图菜单」 section dyna prints.
+ * shared writing rules cited from evidence and verify rather than restated, and the 「视图菜单」 section dyna prints.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,8 +1,8 @@
 /**
  * Tripwire — `verify` is the one place that says how to tell whether a claim is true (spec verify-skill, issue #576);
- * `evidence` only says how to show an answer, and the places that used to carry their own method point here.
- * It reads the skill text: it catches a rule coming back in a second place, or a pointer being dropped. Whether an
- * agent follows it is what the replay cases are for.
+ * `evidence` only says how to show an answer, and the places that need a claim checked point at `verify`.
+ * It reads the skill text: it catches a rule written in a second place, or a missing pointer. Whether an agent
+ * follows it is what the replay cases are for.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
