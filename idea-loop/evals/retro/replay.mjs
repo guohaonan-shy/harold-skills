@@ -67,6 +67,49 @@ export function injectedFiles(runtime) {
   return runtime ? ['runtime/capabilities.md', `runtime/${runtime}.md`] : [];
 }
 
+/**
+ * A shell glob word as a whole-path regex, by bash's rules: `*` does not cross a `/`, `**` does (and `**` followed by `/` may
+ * also stand for no dir at all), `?` is one character, `[...]` a character class (`[!...]` / `[^...]` negated); an unclosed `[`
+ * is a plain `[`.
+ */
+function globToRegExp(glob) {
+  const plain = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  let re = '';
+  for (let i = 0; i < glob.length; i += 1) {
+    const c = glob[i];
+    if (c === '*' && glob[i + 1] === '*') {
+      i += 1;
+      if (glob[i + 1] === '/') {
+        i += 1;
+        re += '(?:.*/)?';
+      } else re += '.*';
+    } else if (c === '*') re += '[^/]*';
+    else if (c === '?') re += '[^/]';
+    else if (c === '[' && glob.indexOf(']', i + 2) !== -1) {
+      const end = glob.indexOf(']', i + 2);
+      let body = glob.slice(i + 1, end);
+      const negated = body[0] === '!' || body[0] === '^';
+      if (negated) body = body.slice(1);
+      re += `[${negated ? '^' : ''}${body.replace(/[\\\]^]/g, '\\$&')}]`;
+      i = end;
+    } else re += plain(c);
+  }
+  return new RegExp(`^${re}$`);
+}
+
+/**
+ * Does a shell command hold a word with a `*`, `?` or `[` that, read as a glob, points at `path` (a full path, or one relative
+ * to the working dir)? Words are split at spaces, quotes, `=`, parentheses, backticks and shell operators; a leading `./` is
+ * dropped. Only globs written out in the command count: `$(find …)`, loops and brace expansion are not expanded.
+ * Shared by `exercisedBy` and `auditTranscriptReads`.
+ */
+function globNamesPath(command, path) {
+  const target = String(path).replace(/^(?:\.\/)+/, '');
+  return String(command)
+    .split(/[\s'"`=();|&<>]+/)
+    .some((word) => /[*?[]/.test(word) && globToRegExp(word.replace(/^(?:\.\/)+/, '')).test(target));
+}
+
 /** Does a shell command name `path` as a path relative to the working dir: at the start, or after a space, quote, `./` or a shell operator, not as the tail of a longer path. */
 function namesRelativePath(command, path) {
   const escaped = path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -124,11 +167,14 @@ export function exercisedBy(events, change, { roots = [], projectRelDirs = [], p
         if (agents.has(input.subagent_type)) return hit('agent', input.subagent_type);
       } else if (block.name === 'Bash' && typeof input.command === 'string') {
         for (const root of roots) {
-          const rel = [...files].find((f) => input.command.includes(`${root}/${f}`));
+          const rel = [...files].find((f) => input.command.includes(`${root}/${f}`) || globNamesPath(input.command, `${root}/${f}`));
           if (rel) return hit('read', rel);
         }
         for (const dir of projectRelDirs) {
-          const rel = [...files].find((f) => namesRelativePath(input.command, dir ? `${dir}/${f}` : f));
+          const rel = [...files].find((f) => {
+            const path = dir ? `${dir}/${f}` : f;
+            return namesRelativePath(input.command, path) || globNamesPath(input.command, path);
+          });
           if (rel) return hit('read', rel);
         }
       }
@@ -566,12 +612,12 @@ export function auditTranscriptReads(events, targetFiles, { roots = [], projectR
         for (const f of list) {
           for (const root of roots) {
             const r = normalize(String(root)).replace(/\\/g, '/').replace(/\/+$/, '');
-            if (namesPathInCommand(input.command, `${r}/${f}`)) matched.add(f);
+            if (namesPathInCommand(input.command, `${r}/${f}`) || globNamesPath(input.command, `${r}/${f}`)) matched.add(f);
           }
           for (const dir of projectRelDirs) {
             const d = String(dir ?? '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
             const relPath = d ? `${d}/${f}` : f;
-            if (namesPathInCommand(input.command, relPath)) matched.add(f);
+            if (namesPathInCommand(input.command, relPath) || globNamesPath(input.command, relPath)) matched.add(f);
           }
         }
         for (const f of [...matched].sort()) record(f, 'Bash', subagent);
