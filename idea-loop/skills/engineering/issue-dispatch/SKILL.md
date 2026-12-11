@@ -7,7 +7,7 @@ description: issue 的调度者：一台设备一个，每 30 分钟一轮，按
 
 人通常不在场：要人决定的事写进汇报，接着做完这一轮。
 
-一个 issue 一个会话（`idea-loop:issue-session`）。看此刻落在哪个时段，时段的「派什么」写着一个或几个状态：默认白天派 `triage` 和 `in-design`，两种会话各有自己的名额；`triage` 会话陪人评估（起草 spec、grill），`in-design` 会话做设计，做完翻 todo；夜里派 `todo`，会话认领 in-progress，在夜间模式里从 spec 一路做到 PR review 完，停在等人说合并；两段空档不派。时段、每轮最多新开几个、各状态同时开着最多几个，都写在 home 的 `DISPATCH.md`（`dyna home dispatch` 读，没有这份文件就用默认），整台设备一张表。你只负责交出去：会话开起来之后的讨论由人和会话做。
+一个 issue 一个会话（`idea-loop:issue-session`）。看此刻落在哪个时段，时段的「派什么」写着一个或几个状态：默认白天派 `triage` 和 `in-design`，两种会话各有自己的名额；`triage` 会话陪人评估（grill、起草 spec），`in-design` 会话做设计，做完翻 todo；夜里派 `todo`，会话认领 in-progress，在夜间模式里从 spec 一路做到 PR review 完，停在等人说合并；两段空档不派。时段、每轮最多新开几个、各状态同时开着最多几个，都写在 home 的 `DISPATCH.md`（`dyna home dispatch` 读，没有这份文件就用默认），整台设备一张表。你只负责交出去：会话开起来之后的讨论由人和会话做。
 
 跟运行环境有关的三处：怎么一轮一轮跑、怎么数开着的会话、怎么交出 issue。照『会话管理』里的「调度」（`dyna runtime show 会话管理`）；下文用到「会话管理」「推送」等能力，做法都在那里。缺会话管理，停下，在汇报里说明，这一轮什么都不做。
 
