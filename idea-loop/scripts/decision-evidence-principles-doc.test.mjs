@@ -13,6 +13,9 @@
  * Spec evidence-forms (issue #438, ticket 02) then split the figure part by form: the evidence body no longer
  * repeats home's 「证据」 section or the 「结论在前」 line that clashed with home's 「沟通」, 「证据的几种形态」 is a six-row
  * form table, screenshot / chart / video each have a how-to file, and the two callers stopped listing the forms.
+ *
+ * Spec verify-skill (issue #576) then moved 「证据是什么」 (how to tell whether a thing is true) to the `verify`
+ * skill; evidence keeps two sections, both about laying an answer out. `verify` has its own test file.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,8 +44,8 @@ function walk(dir, out = []) {
   return out;
 }
 
-test('the evidence skill is three sections: what evidence is, the view menu, how to lay views out; its description only routes', () => {
-  assert.deepEqual(headings(evidenceBody), ['证据是什么', '视图菜单', '怎么摆']);
+test('the evidence skill is two sections: the view menu, how to lay views out; its description only routes', () => {
+  assert.deepEqual(headings(evidenceBody), ['视图菜单', '怎么摆']);
   const raw = read('skills', 'productivity', 'evidence', 'SKILL.md');
   assert.match(raw, /^---\nname: evidence\n/);
   assert.doesNotMatch(raw, /disable-model-invocation/, 'evidence 要能被别的 skill 和 agent 调到');
@@ -71,8 +74,8 @@ test('「要人定的写成一道题」 is not restated in the evidence skill', 
   assert.doesNotMatch(evidenceBody, /评判标准/);
 });
 
-test('the evidence sections say what evidence is, the style, and the figure kinds; they decide no placement', () => {
-  for (const phrase of ['最新基准再核一次', '同条件', '复现', '挑能讲清要点的最小一种视图', '叠上去的东西要说明']) {
+test('the evidence sections say the style and the figure kinds; they decide no placement', () => {
+  for (const phrase of ['挑能讲清要点的最小一种视图', '叠上去的东西要说明']) {
     assert.match(evidenceBody, new RegExp(phrase), `evidence 缺：${phrase}`);
   }
   assert.match(evidenceBody, /放在哪[^\n]*由调用你的 skill 定/);
@@ -170,9 +173,10 @@ test('插件里指 evidence 形态的地方用现在的名字：「UI 流程图�
   assert.match(freeze, /「截图标注」/);
 });
 
-test('every cited section of the evidence skill exists, and nothing points at the removed references', () => {
+test('every cited section of the evidence and verify skills exists, and nothing points at the removed references', () => {
   const sections = {
     evidence: headings(evidenceBody),
+    verify: headings(bodyOf(read('skills', 'productivity', 'verify', 'SKILL.md'))),
   };
   const problems = [];
   for (const file of walk(pluginRoot)) {

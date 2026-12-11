@@ -7,7 +7,7 @@
  * 「交给人时」 and a reference (handing-to-human.md) about how to write a question for the human, and seven
  * places pointed at it; writing-for-agents and retro only ever appended. These checks pin: no text left
  * in the plugin that points at the old section or reference (dreaming's own step names excepted), the
- * reference gone, the evidence sections of the evidence skill opening with the reader model and covering the shared
+ * reference gone, the evidence skill opening with the reader model and covering the shared
  * writing rules, 「先归并」 in writing-for-agents, a 「归并」 field in retro's candidate format (and in
  * the places that repeat the format), the four pool candidates re-pointed, and the explain-mechanism replay
  * case removed.
@@ -52,24 +52,22 @@ test('evidence holds only the five figure references (no handing-to-human) and i
   assert.doesNotMatch(bodyOf(raw), /^## 交给人时/m);
 });
 
-test('evidence carries the reader model and the shared writing rules in its sections', () => {
+test('evidence opens with the reader model and carries the shared writing rules', () => {
   const raw = read('skills', 'productivity', 'evidence', 'SKILL.md');
   const body = bodyOf(raw).trimStart();
   const description = raw.match(/^description: (.*)$/m)[1];
   for (const w of ['证据', '截图', '流程图', '图表', '动图']) assert.match(description, new RegExp(w), `description 缺：${w}`);
 
-  // the body opens with one line saying home's 「证据」 is the overall rule (#438 ticket 02); the reader model opens the first section
-  const firstBlock = body.split(/\n## /)[1];
+  // the body opens with one line saying home's 「证据」 is the overall rule (#438 ticket 02); then the reader model
+  const firstBlock = body.split(/\n## /)[0];
   assert.match(firstBlock, /不清楚实现细节/, '正文开头要写读者模型');
   assert.match(firstBlock, /快速/, '读者模型要写读者要的是快速看懂、拿到证据、决定');
 
   for (const [name, re] of [
     ['最小一种视图', /最小/],
     ['陌生叫法第一次出现说清', /第一次出现/],
-    ['比对同条件', /同条件/],
   ]) assert.match(body, re, `共用写法缺：${name}`);
   assert.match(body, /GLOSSARY\.md/, '叫法先取术语表或会话里说过的');
-  assert.match(body, /最新基准/);
 });
 
 test('writing-for-agents says to look for an existing principle before adding one', () => {

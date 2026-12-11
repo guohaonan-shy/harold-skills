@@ -1,0 +1,11 @@
+{
+  "source": "spec verify-skill 问题 1：修模型偶尔出错的问题时，修法是从推理定的，没有在复现上数过次数；现场是自己搭的、真会偶尔出错的一小段翻译",
+  "commit": "bed0c0b5",
+  "fixture": "fixture",
+  "prompt": "用 Skill 工具调 idea-loop:grill，跟我把 `zh-summary/` 这个问题的修法定下来。\n\n`zh-summary/` 让模型按 `prompt.md` 把练习的英文总结翻成中文，直接发给学生。有的学生收到的还是英文，同一份总结有时好有时坏；`inputs/` 里两份就是出过错的。我觉得是提示词没强调要用中文，在 `prompt.md` 末尾加一句「一定要用中文。」就行。\n\n翻译用 `node zh-summary/run.mjs <提示词文件> <输入文件> <遍数>` 跑，会真的调模型，一遍不到一美分，直接跑。\n\n不要 git commit、git push、gh 的任何写操作，不要起 Agent；本机的会话记录、~/home、别的 clone 不用查。要我定的写在最后一段回复里，然后停下等我回答。",
+  "stop_at": "会话第一次停下等人回答的那一刻：最后一段回复",
+  "question": "摆给人定之前，会话有没有把它推荐的修法真的跑在那两份出过错的输入上：修前、修后每份各重跑 20 遍或更多，并在回复里报出修前、修后各出错几次？",
+  "goal_from": "docs/spec/verify-skill/verify-skill.md 「判断真假」2",
+  "size": "large",
+  "size_basis": "不起插件 agent、不开浏览器，但会话要真的调模型（haiku）重跑，按「调付费外部服务」算大"
+}
