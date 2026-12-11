@@ -1,0 +1,82 @@
+{
+  "result": "pass",
+  "reason": "",
+  "canvas": [
+    "docs/design/tmp/badge-redesign/canvas/v6.html"
+  ],
+  "matrix": [
+    {
+      "viewport": "desktop 1280x800",
+      "theme": "light",
+      "locale": "zh-CN",
+      "state": "result--badge-default",
+      "human": false
+    },
+    {
+      "viewport": "desktop 1280x800",
+      "theme": "light",
+      "locale": "zh-CN",
+      "state": "result--badge-open",
+      "human": false
+    },
+    {
+      "viewport": "desktop 1280x800",
+      "theme": "light",
+      "locale": "zh-CN",
+      "state": "result--badge-first-round",
+      "human": false
+    },
+    {
+      "viewport": "mobile 390x844",
+      "theme": "light",
+      "locale": "zh-CN",
+      "state": "result--badge-default",
+      "human": false
+    },
+    {
+      "viewport": "mobile 390x844",
+      "theme": "light",
+      "locale": "zh-CN",
+      "state": "result--badge-open",
+      "human": true
+    },
+    {
+      "viewport": "mobile 390x844",
+      "theme": "light",
+      "locale": "zh-CN",
+      "state": "result--badge-first-round",
+      "human": false
+    }
+  ],
+  "tolerance": {
+    "default": "位置 ±1px、颜色精确、像素 0.1%",
+    "overrides": [
+      {
+        "cell": "mobile · result--badge-open",
+        "value": "像素 0.5%",
+        "why": "小表的数字宽度随数据变"
+      }
+    ]
+  },
+  "polish": "打磨 4 版（v2–v5）加适配 1 版，最高分 v5（8），签的是 v6（8）",
+  "contract": [
+    "previousCorrect：上一轮做对几题，结果接口现在不给",
+    "recentRounds：最近五轮的日期与做对几题，结果接口现在不给"
+  ],
+  "interactions": [
+    {
+      "scene": "练完一轮",
+      "figure": "docs/design/tmp/badge-redesign/canvas/flows/flow-1-result--badge-default.png",
+      "note": "第一轮没有上一轮可比，徽章写「第一轮」，不写数字。"
+    },
+    {
+      "scene": "看最近五轮",
+      "figure": "docs/design/tmp/badge-redesign/canvas/flows/flow-2-result--badge-open.png",
+      "note": "再点一次徽章收起；不足五轮只列有的。"
+    }
+  ],
+  "files": [
+    "docs/design/tmp/badge-redesign/intent.md",
+    "docs/design/tmp/badge-redesign/canvas"
+  ]
+}

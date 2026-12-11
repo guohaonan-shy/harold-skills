@@ -4,7 +4,7 @@
 
 ## 从暂缓的设计接着做
 
-`<项目目录>/docs/design/pending/` 里有同一块界面的设计、人要接着做：照 `idea-loop:wiki-conventions` 的「目录」里 `design/pending/` 那一行，复制回 `design/tmp/<spec-slug>/`（那份留着），再从下面判断回到哪一步。
+`<项目目录>/docs/design/pending/` 里有同一块界面的设计、人要接着做：复制回 `docs/design/tmp/<设计名>/`（`pending/` 那份留着），再从下面判断回到哪一步。
 
 ## 判断回到哪一步
 

@@ -21,13 +21,14 @@ test('every agent but ui-master takes the project directory from the prompt of i
     assert.match(text, /读调用方在 prompt 里给的项目目录/, f);
     assert.match(text, /`<docs>`/, f);
     assert.match(text, /都在它下面/, f);
-    assert.match(text, /没有项目目录|缺项目目录/, f);
+    // the design flow also runs without one (the current repository's root); the others stop
+    assert.match(text, ['designer.md', 'uiux-imaginer.md'].includes(f) ? /没给就用当前仓库的根/ : /没有项目目录|缺项目目录/, f);
   }
 });
 
 test('the design process files are in the project directory, and the design scripts get the project directory as their root', () => {
   const kept = {
-    'uiux-design': /`intent\.md`、`canvas\/` 都在 `<项目目录>\/docs\/design\/tmp\/<spec-slug>\/`/,
+    'uiux-design': /`intent\.md`、`canvas\/` 都在 `<项目目录>\/docs\/design\/tmp\/<设计名>\/`/,
   };
   for (const [skill, files] of Object.entries(kept)) {
     const text = read(`skills/${skill}/SKILL.md`);
@@ -45,5 +46,5 @@ test('design-change-sync hands the designer the project directory as an absolute
   const text = read('skills/design-change-sync/SKILL.md');
   const list = text.split('## designer 做')[1].split('它做：')[0];
   assert.match(list, /\*\*项目目录\*\*的绝对路径/);
-  assert.match(list, /项目目录下 `docs\/design\/tmp\/<spec-slug>\/canvas\/`/);
+  assert.match(list, /项目目录下 `docs\/design\/tmp\/<设计名>\/canvas\/`/);
 });

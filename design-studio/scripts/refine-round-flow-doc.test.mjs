@@ -55,7 +55,7 @@ test('uiux-design can be called by the model, and its description only routes', 
   const front = frontOf(skill);
   assert.doesNotMatch(front, /disable-model-invocation/);
   const description = front.match(/^description: (.*)$/m)[1];
-  assert.match(description, /碰 UI 的 spec/);
+  assert.match(description, /设计一块界面/);
   assert.match(description, /从意图/);
   assert.ok(description.length < 60, `the description is a routing line, not a flow: ${description}`);
 });
@@ -127,7 +127,7 @@ test('the human sees one page and is never handed a local server address', () =>
   const page = ref('artifact-page.md');
   assert.match(page, /同一个链接更新，不新建/);
   assert.match(page, /不起本地服务器、不给本地地址/);
-  assert.match(page, /发布审阅页/);
+  assert.match(page, /会话里能发布网页的工具/);
   for (const file of refineFiles) {
     readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
       if (/地址/.test(line) && /(给|告诉|发给)人/.test(line)) {
@@ -387,7 +387,7 @@ test('阶段三 stopped by a direction opinion: the page carries the opinion fro
   assert.match(send, /不是方向[^\n]*分数最低/, 'not a direction stop: the lowest-score viewport as before');
 });
 
-test('where the session uses another skill on the spot, it says 调 `<插件>:<名字>` and names the section', () => {
+test('where the session uses another skill on the spot, it says 调 `design-studio:<名字>` and names the section', () => {
   const needs = [
     ['phase-one.md', 'design-studio:design-modeling', '「新建」'],
   ];

@@ -164,7 +164,7 @@ test('pr-review: a round looks at the issue\'s PR; deliver does not flip a spec;
 
 test('the design skills ask whether the spec still waits for a human, not for a spec status', () => {
   const md = read('../design-studio/skills/uiux-design/SKILL.md');
-  assert.match(md, /需要 grill/, 'uiux-design checks what still waits for a human');
+  assert.match(md, /需求文件里有还等人定的，先摆给人定/, 'uiux-design checks what still waits for a human');
 });
 
 test('the closed set of 文档 dispositions drops the three that moved a spec between old statuses', () => {

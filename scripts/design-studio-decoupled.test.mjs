@@ -18,20 +18,6 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
  * violates anything is red until it is taken off; when the list is empty, it and `withoutExempt` go.
  */
 const NOT_DECOUPLED_YET = [
-  // the design flow: uiux-design, design-change-sync and their agents
-  'design-studio/agents/designer.md',
-  'design-studio/scripts/after-freeze-exit-doc.test.mjs',
-  'design-studio/scripts/design-tmp-worktree-root-doc.test.mjs',
-  'design-studio/skills/design-change-sync/SKILL.md',
-  'design-studio/skills/uiux-design/SKILL.md',
-  'design-studio/skills/uiux-design/references/after-freeze.md',
-  'design-studio/skills/uiux-design/references/artifact-page.md',
-  'design-studio/skills/uiux-design/references/canvas.md',
-  'design-studio/skills/uiux-design/references/design/design-law.md',
-  'design-studio/skills/uiux-design/references/design/motion.md',
-  'design-studio/skills/uiux-design/references/design/static-protocol.md',
-  'design-studio/skills/uiux-design/references/freeze.md',
-  'design-studio/skills/uiux-design/references/resume.md',
   // DESIGN.md: design-modeling and design-steward
   'design-studio/agents/design-steward.md',
   'design-studio/scripts/design-modeling-slim-doc.test.mjs',

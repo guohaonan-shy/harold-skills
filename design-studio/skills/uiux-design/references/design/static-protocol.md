@@ -2,12 +2,12 @@
 
 Not an entry: `design-studio:uiux-design` reads this when it reaches the static visual stage. Motion and
 native interaction come after sign-off in [motion.md](motion.md); turning a signed-off canvas into
-code is `idea-loop:implement`'s job.
+code is the implementer's job.
 
 Design the **static UI** of a product surface in a **real browser** as a preview HTML file: visual
 system, layout, hierarchy, copy, component structure, and the *shape* of interactions (which states
-exist and where controls sit). The canvas is the browser, not Paper (temporarily); before any browser
-tool call, run `dyna runtime show 浏览器`.
+exist and where controls sit). The canvas is the browser, not Paper (temporarily); use the session's
+headless browser tool, the caller's way when the task gives one.
 
 **The gates do not trust the generator.** Every route closes through deterministic lint, isolated
 critique with persisted evidence, real-DOM checks, a context-appropriate matrix, and human sign-off.
@@ -25,7 +25,6 @@ matching problem comes up.
 2. Read the target project root's `DESIGN.md` and `PRODUCT.md`, each if present (missing: see
    design-law's "Precedence").
 3. Read the real code, data/domain model, and sibling shipped components at the target scope.
-4. Run `dyna runtime show 浏览器` before any browser call.
 
 [accessibility-baseline.md](accessibility-baseline.md) (beyond the one-line a11y floor) and
 [laws-of-ux.md](laws-of-ux.md) (a composition question the expression framework doesn't answer) load
@@ -106,7 +105,7 @@ evolution.
 
 1. **Read the code first** — components, `ui/` primitives, exact tokens/classes, data shape. Build
    from the code's real styles; never guess hex from a screenshot.
-2. **Build the replica** in the canvas (the latest `docs/design/tmp/<spec-slug>/canvas/v<N>.html`,
+2. **Build the replica** in the canvas (the latest `docs/design/tmp/<设计名>/canvas/v<N>.html`,
    see [canvas.md](../canvas.md)) with the captured PNG as the visual target.
 3. **Capture the replica** at the same viewport + region.
 4. **Diff** side by side — spacing, color, type, weight, radius, layout. Lead with the visual read;
@@ -280,7 +279,7 @@ close-out protocol.
 2. **Isolated critique** over the served preview URL: read [critique.md](critique.md), screenshot
    each section, record findings against it. Route direction findings to
    B/W, craft findings to F. On the real DOM: computed contrast via
-   `getComputedStyle` run in the page (ratios, no approximation; arbitrary JS, so a runtime without it takes the fallback `dyna runtime show` prints) and a clean console. Verify with
+   `getComputedStyle` run in the page (ratios, no approximation; arbitrary JS; with a browser tool that can't, hand it back as 未完成) and a clean console. Verify with
    screenshots and measured values, never by reading the code alone.
 3. **Context matrix** for the route, never a one-size viewport:
 

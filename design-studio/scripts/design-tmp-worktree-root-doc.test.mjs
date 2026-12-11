@@ -2,8 +2,8 @@
  * Tripwire — the design process directory is located from the project directory (docs/spec/skills-read-home, ticket 06).
  *
  * `${CLAUDE_PROJECT_DIR}` in skill text becomes the main checkout in a worktree session, and is empty in a Bash
- * environment; neither is where the design files are. uiux-design says the project directory is taken as
- * wiki-conventions「项目目录」defines it and build every path off `<项目目录>/docs/design/tmp/<spec-slug>/`. The behaviour
+ * environment; neither is where the design files are. uiux-design takes the project directory from its caller, else the
+ * current repository's root, and builds every path off `<项目目录>/docs/design/tmp/<设计名>/`. The behaviour
  * is skill text, so this reads the text: it catches someone putting the variable back, or uiux-design dropping the
  * sentence that defines the root. It cannot see whether an executor follows it.
  */
@@ -37,12 +37,12 @@ test('no skill or agent text builds a path from CLAUDE_PROJECT_DIR', () => {
   assert.deepEqual(hits, [], `CLAUDE_PROJECT_DIR is the main checkout in a worktree session and empty in Bash: ${hits.join(', ')}`);
 });
 
-// uiux-design names the project directory through wiki-conventions and the files it keeps there
+// uiux-design says where the project directory comes from, and the files it keeps there
 const SKILLS = {
   'uiux-design': {
-    where: /项目目录照它的「项目目录」拿/,
-    files: /`intent\.md`、`canvas\/` 都在 `<项目目录>\/docs\/design\/tmp\/<spec-slug>\/`/,
-    commands: /dyna (design intent check|design critic round|design report|issues set) "/,
+    where: /\*\*项目目录\*\*：没给就用当前仓库的根/,
+    files: /`intent\.md`、`canvas\/` 都在 `<项目目录>\/docs\/design\/tmp\/<设计名>\/`/,
+    commands: /dyna (design intent check|design critic round|design report) "/,
   },
 };
 

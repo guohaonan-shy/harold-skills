@@ -4,7 +4,7 @@
 
 ## 第一轮
 
-意图文件还不存在。给 imaginer 的任务是「起头」：读 spec（问题、方案、结构上的决定）、`DESIGN.md`（有才有）和人的原话，写出第一版 `intent.md`：每块一条意图条目，能从 spec 和人的原话里写出来的先写，写不出来的不编，放进问题里问人。项目没有 `DESIGN.md` 时，「语言」（配色、字体、形状、调性）是第一批意图条目：imaginer 交 `DESIGN.md` 草稿，人确认后你写：调 `design-studio:design-modeling`，看它的「新建」。
+意图文件还不存在。给 imaginer 的任务是「起头」：读需求文件（有才有：问题、方案、结构上的决定）、`DESIGN.md`（有才有）和人的原话，写出第一版 `intent.md`：每块一条意图条目，能从需求和人的原话里写出来的先写，写不出来的不编，放进问题里问人。项目没有 `DESIGN.md` 时，「语言」（配色、字体、形状、调性）是第一批意图条目：imaginer 交 `DESIGN.md` 草稿，人确认后你写：调 `design-studio:design-modeling`，看它的「新建」。
 
 **主端**：阶段一、二只做产品的主端，视口读项目 `DESIGN.md` 的一行「主端视口」（例：web 为主的写桌面 1440）。没有这一行（或没有 `DESIGN.md`），把它列为第一批要人答的问题，问人一次；答案由你写进 `DESIGN.md`（调 `design-studio:design-modeling`，看它的「新建」），之后不再问。给 designer 的任务里写明主端视口。
 

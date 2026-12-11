@@ -19,7 +19,7 @@
 ## 一轮四步
 
 1. **designer**：只出主端，任务「出原型」（进阶段二的第一轮：从最新一版复制出下一版，对着意图文件补到能打分）或「按意见改」（交它上一轮的 `critic.json`，评委的 `craft` 和 `pattern` 意见按顺序做；跟意图条目或「人的决定」冲突的意见它交「卡住」，不自己取舍；`pattern` 里它定不下来的，写成「建议调研的问题」）。它交回新一版、截图、自检说明和「对应」。你核对：每处改动对上一条意图条目或一条评委意见，对不上的退回。
-2. **评委**：新起 `design-studio:ui-master`，评委只收主端截图，只给它：这一版主端各状态的截图（标状态名）；意图那一句（每条意图条目的「意图」，一块一句）；人的思路（每条意图条目的人的原话，编号同 `thoughts.md`）；「不算差距」清单（从「人的决定」每行的「哪一块 · 决定」和意图条目里人选中的做法抽，不带原话）。它的 JSON 存成 `critic.json`，写 `context.json`，用 `dyna design critic round "<项目目录>/docs/design/tmp/<spec-slug>/canvas/work/round-<N>/critic.json" --context "<…>/context.json" --json` 校验：退出码 `2` 是格式不合，作废，新起一个重评。合格只说明格式对，不判停。
+2. **评委**：新起 `design-studio:ui-master`，评委只收主端截图，只给它：这一版主端各状态的截图（标状态名）；意图那一句（每条意图条目的「意图」，一块一句）；人的思路（每条意图条目的人的原话，编号同 `thoughts.md`）；「不算差距」清单（从「人的决定」每行的「哪一块 · 决定」和意图条目里人选中的做法抽，不带原话）。它的 JSON 存成 `critic.json`，写 `context.json`，用 `dyna design critic round "<项目目录>/docs/design/tmp/<设计名>/canvas/work/round-<N>/critic.json" --context "<…>/context.json" --json` 校验：退出码 `2` 是格式不合，作废，新起一个重评。合格只说明格式对，不判停。
 3. **记分**：把分数写进 `scores.json`。
 4. **判停**：照下面的表和数法。
 

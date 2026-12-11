@@ -166,7 +166,7 @@ motion-anything's `MA_RUNTIME`)*:
    ```
    WAAPI/CSS animations are seekable via `document.getAnimations()`; pure rAF/JS-clock motion is not
    — prefer WAAPI/CSS for choreography, or expose the JS clock through the same `seek(t)`.
-2. **Verify by seeking, not by waiting**: run `__maTimeline.seek(t)` in the page (arbitrary JS via the browser capability; if the runtime can't, take the fallback `dyna runtime show` prints) at t = 0 / mid /
+2. **Verify by seeking, not by waiting**: run `__maTimeline.seek(t)` in the page (arbitrary JS via the browser tool; with one that can't, hand the step back as 未完成) at t = 0 / mid /
    end (+ keyframes of interest) → screenshot each → confirm the frames DIFFER and match the intended
    choreography. Identical frames = the animation never played. For scroll-driven or pointer
    interactions the timeline can't cover, capture before / during / after instead.
@@ -205,15 +205,15 @@ the sibling shipped components whose interactions you must match or extend.
 2. **Parts, not paste**: component/motion libraries + the project's own (`motion` / framer v12,
    `gsap`, sibling components) + the recipe library; adapt everything into the project's tokens.
 3. **Build on the static HTML**: copy the signed-off static version to
-   `docs/design/tmp/<spec-slug>/canvas/motion-v1.html` and version up from there
+   `docs/design/tmp/<设计名>/canvas/motion-v1.html` and version up from there
    ([canvas.md](../canvas.md); the lint hook watches it too). React-heavy preview →
    inline `react@18.3.1` + `react-dom@18.3.1` + `@babel/standalone` + framer (`window.Motion`); else
    plain HTML + CSS + small JS on the tokens. Motion is a layer on top: a layout problem found here is
    written down and sent back to the static loop, never quietly re-skinned.
 4. **Expose the freezable timeline.**
 5. **Reduced motion**, per its section.
-6. Serve it locally and drive it with the browser capability: run `dyna runtime show 浏览器` first (it sets the default
-   headless server), then navigate, interact, capture.
+6. Serve it locally and drive it with the session's headless browser tool (the caller's way
+   of using it, when the task gives one): navigate, interact, capture.
 
 ### B · Review gates to convergence
 
@@ -253,7 +253,7 @@ at the pre-merge archive (object shape in `design-studio:design-archive`: its �
 
 ### D · Port to React (only after sign-off)
 
-The port mechanics belong to `idea-loop:implement` (its UI-ticket reference: component tree by state
+The port mechanics belong to whoever implements the frozen canvas (component tree by state
 ownership, data-contract changes, token attribution, the measurement loop). What stays here is the
 **motion-specific re-verification** its pixel comparators can't see:
 

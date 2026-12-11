@@ -1,6 +1,7 @@
 /**
- * Tripwire — implement and pr-review keep one sentence each about a design change and point at design-studio's
- * design-change-sync, which says which version of the canvas counts; neither pins a version or restates its cell.
+ * Tripwire — implement's and pr-review's 「设计变更」 delegate to design-studio's design-change-sync, which says which version
+ * of the canvas counts. idea-loop does the rest: shows the human, commits, and appends the cell to the ticket, whose
+ * wording is written once, in pr-review's 「回工单」.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,13 +27,27 @@ function section(doc, title) {
   return rest.slice(0, end < 0 ? undefined : end).join('\n');
 }
 
-// implement and pr-review keep one sentence each and point at the single source for the cell text; the paragraph
-// itself lives in each skill's own references/design-change.md.
+// each section is a pointer; the steps are in the skill's own references/design-change.md
 for (const [name, doc] of [['implement', implement], ['pr-review', prReview]]) {
   test(`${name}: the design-change section points at design-change-sync and does not restate the cell`, () => {
     const text = section(doc, '设计变更') + '\n' + (name === 'implement' ? implementDesignChange : prReviewDesignChange);
     assert.match(text, /design-studio:design-change-sync/, `${name} does not call design-change-sync`);
     assert.doesNotMatch(text, /v<N\+\d+>/, 'the section pins a specific attempt');
-    assert.doesNotMatch(text, /canvas\/v<终>\.html/, 'the cell text lives only in design-change-sync');
+    assert.doesNotMatch(text, /canvas\/v</, 'the cell text lives only in 回工单');
+    assert.match(text, /没装 design-studio/, 'what happens without design-studio');
+    assert.match(text, /「回工单」/);
   });
 }
+
+test('the cell a design change appends to its ticket is written in one place, pr-review\'s 「回工单」, with the final version', () => {
+  const cell = /- \[ \] 设计变更（<日期>）/g;
+  const back = prReview.slice(prReview.indexOf('### 回工单'), prReview.indexOf('## 设计变更'));
+  assert.match(back, /`- \[ \] 设计变更（<日期>）：<格> 照 canvas\/v<定稿>\.html 做，比对命令对这一版`/);
+  assert.equal([prReview, implement, prReviewDesignChange, implementDesignChange].join('\n').match(cell).length, 1);
+});
+
+test('pr-review\'s design change shows the human, then commits what design-change-sync handed back, then the code', () => {
+  const steps = ['**没装 design-studio**', '**委托**', '**摆给人**', '**提交**', '**代码跟上**'].map((s) => prReviewDesignChange.indexOf(s));
+  assert.ok(steps.every((at, i) => at > (steps[i - 1] ?? -1)), `steps out of order: ${steps}`);
+  assert.match(prReviewDesignChange, /「知识库落地」[^\n]*`commit` 到 home/);
+});

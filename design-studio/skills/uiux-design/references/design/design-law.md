@@ -7,8 +7,8 @@ the session from the start, not something looked up mid-loop.
 and visual source of truth and wins on any brand/token conflict; this file never restates its values,
 only names the kinds of floors it holds. When the project has no `DESIGN.md`, this file's generic law
 is the default: continue with it, say in the hand-back that no project design law was found, and
-suggest `idea-loop:dreaming` (live UI) or making the language the first intent of the intent grill (no
-live UI) to create one. A
+suggest `design-studio:design-modeling`, section 新建 (live UI), or making the language the first
+intent of the intent grill (no live UI) to create one. A
 missing doc is a degradation, never an abort.
 
 **Examples are fictional.** "Register dials" and "Brand floors" are filled in for a fictional product,
@@ -17,7 +17,7 @@ should be. They are not defaults.
 
 **Enforcement split.** The mechanically-checkable subset is enforced by
 the design lint: a PostToolUse hook runs it on every write to a canvas
-HTML (`docs/design/tmp/<spec-slug>/canvas/`, plus the legacy `design-preview/` /
+HTML (`docs/design/tmp/<设计名>/canvas/`, plus the legacy `design-preview/` /
 `design-motion-preview/`). The lint is the hard gate; this file carries the *why* plus the judgment
 calls a regex can't make.
 
@@ -115,7 +115,7 @@ Applies to static and motion work alike.
   is written from the final canvas at the pre-merge archive; nothing goes under `delta/` at freeze.
   An empty Distill-back is valid only when stated: the section holds one line, 「无」. A new pattern
   shipping with no candidate is the failure mode.
-- Stop there. `idea-loop:dreaming` later runs every candidate through `design-studio:design-modeling`,
+- Stop there. Distilling, a separate job, later runs every candidate through `design-studio:design-modeling`,
   section 准入分层表, with the human: product design system goes to `DESIGN.md`, method that holds
   for any product goes back to this plugin as an issue, a single page's choice stays in its object's
   「决定」. The design work never writes or bootstraps `DESIGN.md`.

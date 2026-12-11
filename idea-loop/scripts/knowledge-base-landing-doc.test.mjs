@@ -50,7 +50,8 @@ test('the places that used to land a stage on its own point at wiki-conventions�
     'skills/engineering/to-spec/references/land-on-main.md',
     'skills/engineering/issue-session/references/draft-spec.md',
     'skills/engineering/issue-session/SKILL.md',
-    '../design-studio/skills/uiux-design/references/after-freeze.md',
+    'skills/engineering/issue-session/references/design-session.md',
+    'skills/engineering/pr-review/references/design-change.md',
     'skills/engineering/pr-review/SKILL.md',
     'skills/productivity/retro/SKILL.md',
   ]) assert.match(read(f), /知识库落地/, `${f} does not point at 知识库落地`);

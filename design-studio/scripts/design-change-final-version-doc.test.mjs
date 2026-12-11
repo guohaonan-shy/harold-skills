@@ -2,9 +2,9 @@
  * Tripwire — a design change that the judge sends back and the designer redoes still commits the
  * version the judge passed, not the first one the designer produced.
  *
- * Spec canvas-truth-dreaming-agents: "评委 ui-master 看一眼，过了就进 PR 分支". design-change-sync
- * numbers the first attempt v<N+1>, the redo v<N+2>; writing "v<N+1>" into the commit step or into the
- * ticket cell it appends would pin the rejected one. Those places name the final version, v<终>.
+ * design-change-sync numbers the first attempt v<N+1>, the redo v<N+2>; writing "v<N+1>" into what it hands back
+ * or records would pin the rejected one. Those places name the final version, v<终>. It hands back five things and
+ * stops there: showing them to the human, committing and dispatching the code are the caller's.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,19 +26,18 @@ function section(doc, title) {
   return rest.slice(0, end < 0 ? undefined : end).join('\n');
 }
 
-test('design-change-sync: "过了之后" commits the final version, not a numbered attempt', () => {
-  const text = section(sync, '过了之后');
-  assert.doesNotMatch(text, /v<N\+\d+>/, 'the commit step pins a specific attempt');
-  assert.match(text, /canvas\/v<终>\.html/);
+test('design-change-sync: what it hands back and records is the final version, not a numbered attempt', () => {
+  for (const title of ['评委给意见，人定', '人定之后']) assert.doesNotMatch(section(sync, title), /v<N\+\d+>/, 'a specific attempt is pinned');
+  assert.match(section(sync, '人定之后'), /「画布版本」写 `v<终>`/);
+});
+
+test('design-change-sync: hands back five things, and leaves showing, committing and the code to the caller', () => {
+  const back = section(sync, '评委给意见，人定');
+  for (const item of ['改了哪几格', '最终版本', '人的原话', '评委意见', '改了的文件']) assert.match(back, new RegExp(`\\*\\*${item}\\*\\*`), item);
+  assert.match(sync, /怎么摆给人、提交、代码怎么跟上，归调用方/);
+  assert.doesNotMatch(sync, /`commit`|docs\(design\)|\[ \] 设计变更|验收标准末尾|派实现者/);
 });
 
 test('design-change-sync: defines which version is final', () => {
   assert.match(sync, /v<终>[^\n]*(通过|评委)/);
-});
-
-test('design-change-sync: the ticket cell it has the caller append points at the final version', () => {
-  const line = sync.split('\n').find((l) => l.includes('设计变更（<日期>）'));
-  assert.ok(line, 'design-change-sync has no appended-cell line');
-  assert.doesNotMatch(line, /v<N\+\d+>/, 'the cell pins a specific attempt');
-  assert.match(line, /canvas\/v<终>\.html/);
 });
