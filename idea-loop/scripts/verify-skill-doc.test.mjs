@@ -54,7 +54,9 @@ test('evidence carries no reproduction rules, and its opening sends a true-or-fa
 test('grill and the spec draft call verify instead of carrying their own method', () => {
   const part = read('skills', 'productivity', 'grill', 'SKILL.md').split('## 推断要验证，留下证据')[1].split('\n## ')[0];
   assert.match(part, /调 `idea-loop:verify`/);
-  assert.match(part, /最小替身/);
+  assert.match(part, /「这个修法能修好」、选项代价里对用户行为的推测（[^）]*），也是推断/);
+  assert.match(part, /决策落定之前做/);
+  assert.doesNotMatch(part, /定方案前|候选的修法/);
   assert.match(part, /\.tmp\/grill\//);
   assert.match(part, /还是就以推断为准/);
   assert.doesNotMatch(read('skills', 'engineering', 'issue-session', 'references', 'draft-spec.md'), /手段表/);
