@@ -4,7 +4,7 @@
 
 两波：先**源码波**（不开浏览器），再**实时波**（源码波干净也跑）。**两波都由 `idea-loop:ui-reviewer` 的对账模式做**，dreaming 只派工、汇它交回的行；源码波怎么查、怎么写，在 `idea-loop:design-archive`「按需读」里「UI 审查的对账模式」那一份的「源码波」（ui-reviewer 定义的「对账模式」指向它）。只有 `prod/` 为空时的全站初扫留在 dreaming 自己手里，见 [initial-scan.md](initial-scan.md)。
 
-按 `idea-loop:design-archive` 执行，看它的「图的实体」「目录与命名」「进入方式从图上推导」，查询看「按需读」里「查档案」那一行（命令是 `dyna design archive query`）。提议表的行与处置闭集在 [proposal-table.md](proposal-table.md)。产物一律先写进 dreaming 自己的 tmp 目录，提议表出来后由归档命令并进 `prod/`（这几类行是自动执行的，不等人批）。
+调 `idea-loop:design-archive`，看它的「图的实体」「目录与命名」「进入方式从图上推导」，查询看「按需读」里「查档案」那一行（命令是 `dyna design archive query`）。提议表的行与处置闭集在 [proposal-table.md](proposal-table.md)。产物一律先写进 dreaming 自己的 tmp 目录，提议表出来后由归档命令并进 `prod/`（这几类行是自动执行的，不等人批）。
 
 ## 环境
 

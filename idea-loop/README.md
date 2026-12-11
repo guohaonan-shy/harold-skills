@@ -529,6 +529,7 @@ idea-loop/
 │   └── design-modeling.md            # design record of the first design-modeling skill — its rules were folded into dreaming, then split back out as skills/design/design-modeling/SKILL.md; kept as history
 └── scripts/
     ├── skill-private-references.test.mjs # tripwire: no skill reads another skill's private `references/` ("`idea-loop:<other>` 的 `references/…`" or a path through its directory); a shared text is promoted to a skill or moved into the skill that really uses it; also scans `agents/`: every `skills/…/references/…` path an agent definition reads must exist and belong to a skill that starts that agent (a skill whose text names `idea-loop:<agent>`)
+    ├── skill-call-wording.test.mjs      # tripwire: no skill or agent definition says "按 `idea-loop:<name>` … 执行" where it needs that skill loaded; the wording is "调 `idea-loop:<name>`"
     ├── archive-check-flag.test.mjs      # tripwire: every doc line that runs `dyna design archive check` over a --delta also passes --no-used-by
     ├── design-archive-sections-doc.test.mjs # tripwire: every doc line that runs `dyna design archive sections` names a real subcommand and only its own options
     ├── design-archive-skill-doc.test.mjs # tripwire: every section title other skills and agents quote after `idea-loop:design-archive` is a heading of its SKILL.md or references/

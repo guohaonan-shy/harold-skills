@@ -7,7 +7,7 @@ description: 知识库的 spec 与 ADR 对账员：判每份 spec 上线没有�
 
 ## 开工
 
-按 `idea-loop:wiki-conventions`（目录、frontmatter、有 `GLOSSARY.md` 时的「术语表」）、`idea-loop:issues`（issue 状态、spec 了结与否、`dyna spec check` 报的旧平铺布局）执行；运行环境的能力做法用 `dyna runtime show <能力>` 取。先跑 `dyna plugin root` 取插件根目录，再读 `<插件根目录>/skills/productivity/dreaming/references/docs-reconcile.md`：纪律、判定、处置表都在那里，按它做。提议表的行怎么写按同目录的 `proposal-table.md`。
+调 `idea-loop:wiki-conventions`（目录、frontmatter、有 `GLOSSARY.md` 时的「术语表」）、`idea-loop:issues`（issue 状态、spec 了结与否、`dyna spec check` 报的旧平铺布局）；运行环境的能力做法用 `dyna runtime show <能力>` 取。先跑 `dyna plugin root` 取插件根目录，再读 `<插件根目录>/skills/productivity/dreaming/references/docs-reconcile.md`：纪律、判定、处置表都在那里，按它做。提议表的行怎么写按同目录的 `proposal-table.md`。
 
 ## 你收到的
 
