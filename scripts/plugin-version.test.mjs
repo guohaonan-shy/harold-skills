@@ -123,13 +123,17 @@ test('every plugin with multi-provider manifests keeps .claude-plugin, .antigrav
   }
 });
 
-test('.agents/plugins/marketplace.json entries point to existing Codex plugin manifests', () => {
+test('.agents/plugins/marketplace.json entries install from release, same source as the Claude marketplace, and point to existing Codex plugin manifests', () => {
   const mpPath = join(repoRoot, '.agents', 'plugins', 'marketplace.json');
   assert.ok(existsSync(mpPath), 'missing .agents/plugins/marketplace.json');
   const mp = JSON.parse(readFileSync(mpPath, 'utf8'));
   assert.ok(Array.isArray(mp.plugins) && mp.plugins.length > 0, 'marketplace.json has no plugins');
+  const claudeMp = JSON.parse(readFileSync(join(repoRoot, '.claude-plugin', 'marketplace.json'), 'utf8'));
   for (const entry of mp.plugins) {
-    assert.equal(entry.source?.source, 'local', `${entry.name}: expected local source`);
+    const claudeEntry = claudeMp.plugins.find((p) => p.name === entry.name);
+    assert.ok(claudeEntry, `${entry.name}: not in .claude-plugin/marketplace.json`);
+    assert.deepEqual(entry.source, claudeEntry.source, `${entry.name}: source differs from .claude-plugin/marketplace.json`);
+    assert.equal(entry.source.ref, 'release', `${entry.name}: must install from the release branch`);
     const pluginDir = join(repoRoot, entry.source.path);
     const codexManifest = join(pluginDir, '.codex-plugin', 'plugin.json');
     assert.ok(existsSync(codexManifest), `${entry.name}: missing ${codexManifest}`);
