@@ -322,7 +322,7 @@ test('auditTranscriptReads counts one read for each target file a Bash wildcard 
   assert.equal(audit.totalReads, 2);
 });
 
-// Review round 1 (S1, S2, S3) of the same ticket
+// Bracket expressions in a Bash word are read the way the shell reads them
 test('auditTranscriptReads: bracket words read like the shell: an invalid range is no glob and does not throw, a class never matches `/`, POSIX classes count', () => {
   const targets = ['skills/engineering/demo/SKILL.md'];
   const count = (command) => auditTranscriptReads([tool('Bash', { command })], targets, { roots: ROOTS, projectRelDirs: ['idea-loop'] }).byFile[targets[0]];

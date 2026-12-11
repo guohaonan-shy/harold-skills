@@ -803,7 +803,7 @@ test('exercisedBy: a wildcard that points at no changed file (another skill, `*`
   assert.equal(status('cat idea-loop/skills/*/demo/SKILL.md', []), 'miss', 'no project copy of the plugin: a relative wildcard does not count');
 });
 
-// Review round 1 (S1, S2, S3) of the same ticket: bracket expressions read the way the shell reads them
+// Bracket expressions read the way the shell reads them
 test('exercisedBy: a word whose brackets are no valid pattern (`[z-a]`) is not a glob and does not throw; the literal path next to it still counts', () => {
   const r = exercisedBy([tool('Bash', { command: "grep -Fn '[z-a]' idea-loop/skills/engineering/demo/SKILL.md" })], CHANGE, { roots: ROOTS, projectRelDirs: ['idea-loop'] });
   assert.deepEqual([r.status, r.via, r.name], ['hit', 'read', 'skills/engineering/demo/SKILL.md']);
