@@ -21,6 +21,14 @@ Then run `/idea-loop:setup` in the target repo.
 
 The plugin is installed from this repository's `release` branch, which a daily release moves forward when `main` has changed (it bumps the plugin version and, when the same release ships a new `dyna`, the lower bound in `dyna-version`); `/plugin update` picks up the new version.
 
+In Antigravity, give the install address with the branch in it:
+
+```
+agy plugin install https://github.com/guohaonan-shy/harold-skills/tree/release/idea-loop
+```
+
+Antigravity ignores the branch named in a plugin marketplace manifest and clones the repository's default branch, so the bare repository address installs unreleased `main`. It copies the plugin when it installs; run the same command again to get a newer release.
+
 ## Skills
 
 | Skill | Stage | Coverage |
