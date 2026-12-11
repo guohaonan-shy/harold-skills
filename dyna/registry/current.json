@@ -3799,7 +3799,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "谁在取锁（实现者的工单号、dreaming 之类）"
+          "description": "谁在取锁（实现者的工单号、走查之类）"
         },
         {
           "name": "stale-min",

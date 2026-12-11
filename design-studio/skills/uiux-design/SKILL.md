@@ -16,6 +16,8 @@ description: 设计一块界面，从意图一路做到人签字冻结。
 
 再读 [`references/canvas.md`](references/canvas.md)（画布放在哪、版本怎么递增）和 [`references/intent-file.md`](references/intent-file.md)（意图文件 `intent.md` 的格式、谁写哪一节）。下文的 `intent.md`、`canvas/` 都在 `<项目目录>/docs/design/tmp/<设计名>/`；给 agent 的路径用这个前缀写成绝对路径。
 
+`dyna` 报「找不到命令」，照 `design-studio:design-archive` 的「找不到 dyna」。
+
 ## 开工前
 
 - **还没冻结**：`canvas/freeze.json` 的 `result` 是 `pass` 的已经冻结过，改它调 `design-studio:design-change-sync`。需求文件里有还等人定的，先摆给人定。

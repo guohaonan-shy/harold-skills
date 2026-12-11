@@ -242,7 +242,7 @@ func acquireCommand(d Deps) *cobra.Command {
 			}
 		})
 	c.Args = lockDirArg
-	c.Flags().String("owner", "", "谁在取锁（实现者的工单号、dreaming 之类）")
+	c.Flags().String("owner", "", "谁在取锁（实现者的工单号、走查之类）")
 	c.Flags().Float64("wait-min", 30, "最多等多少分钟；0 就是试一次")
 	c.Flags().Float64("stale-min", 45, "锁超过多少分钟没人放就当占锁的人已经不在了")
 	return c

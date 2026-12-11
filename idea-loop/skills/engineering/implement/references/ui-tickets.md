@@ -13,6 +13,10 @@ implementer 做 **UI 工单**时读这份。这一环是 TDD 的红绿环，**�
 
 `⛔ 未冻结` 就停。没有画布的 UI 工单没有真值，这一环跑不了。
 
+## 没装 design-studio
+
+会话的 skill 清单里没有 `design-studio:` 开头的，下面叫你调它的几处改成：查档案、写 `delta/`、写候选、读 `DESIGN.md` 条目，照项目里已有的同类文件和 `dyna design` 命令做（`dyna design --help`），接着往下；交回的 `found` 里写一句「没装 design-studio：<哪几样>没读到写法」。
+
 ## 把画布读成项目自己的组件树
 
 **画布的角色相当于 Figma 画布**，不是一份等着被 import 的代码。它的 DOM 结构是为了让一个人在浏览器里看清楚设计，不是为了表达你项目的组件边界。

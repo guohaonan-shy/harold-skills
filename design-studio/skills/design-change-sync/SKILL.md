@@ -9,6 +9,8 @@ description: 设计已冻结的需求里，人接受了一处跟画布不同的�
 
 没有设计稿的 UI 改动（没有画布）不走这一条：实现者在 `delta/` 记「最小差异」。
 
+`dyna` 报「找不到命令」，照 `design-studio:design-archive` 的「找不到 dyna」。
+
 ## designer 做
 
 编排者新起 `design-studio:designer`，任务「设计变更」，给：

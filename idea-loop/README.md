@@ -87,12 +87,11 @@ Which skills the model may invoke itself:
 
 | Model-invocable | Human-invoked only (`disable-model-invocation`) |
 |---|---|
-| `grill`, `retro`, `issue-triage`, `to-spec`, `to-ticket`, `implement`, `pr-review`, `writing-for-agents`, `seo-scan`, the SEO method and solve skills | `dreaming`, `setup`, `agent-builder` |
+| `grill`, `retro`, `issue-triage`, `to-spec`, `to-ticket`, `implement`, `pr-review`, `writing-for-agents`, `seo-scan`, `dreaming`, the SEO method and solve skills | `setup`, `agent-builder` |
 
 `grill` is model-invocable so that "grill this idea" in an ordinary conversation starts it; it is still an
 interview, so it only means something with a human answering.
-`dreaming` proposes
-destructive disposals.
+`dreaming` is model-invocable because its weekly scheduled task starts it.
 
 The project's `DESIGN.md` is `design-studio`'s: `uiux-design` writes the first one, `design-modeling` distills and
 reconciles it when the human asks, and both wait for the human to confirm the wording before every write. Everything

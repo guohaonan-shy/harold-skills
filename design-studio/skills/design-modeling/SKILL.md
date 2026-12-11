@@ -100,7 +100,7 @@ front matter 之后，正文用 `##` 二级标题，只用下面这些章，按�
 
 ## 一次写入怎么走
 
-真的写 `DESIGN.md`（新建、蒸馏、对账落笔）时，读 [references/write.md](references/write.md)。
+真的写 `DESIGN.md`（新建、蒸馏、对账落笔）时，读 [references/write.md](references/write.md)。`dyna` 报「找不到命令」，照 `design-studio:design-archive` 的「找不到 dyna」。
 
 ## 新建
 
