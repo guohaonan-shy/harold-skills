@@ -7,8 +7,10 @@
     {
       "name": "idea-loop",
       "source": {
-        "source": "local",
-        "path": "./idea-loop"
+        "source": "git-subdir",
+        "url": "guohaonan-shy/harold-skills",
+        "path": "idea-loop",
+        "ref": "release"
       },
       "policy": {
         "installation": "AVAILABLE",
