@@ -1,5 +1,5 @@
 /**
- * Tripwire — setup builds a new project's files in the project directory of home (docs/spec/skills-read-home, ticket 08).
+ * Tripwire — setup builds a new project's files in the project directory of home.
  *
  * - The preflight asks `dyna home where` whether the project is connected and says what each outcome means;
  *   a 0.1.x project goes to 「迁移」 (steps in references/migrate.md; the code repository only changes through a PR a human merges).

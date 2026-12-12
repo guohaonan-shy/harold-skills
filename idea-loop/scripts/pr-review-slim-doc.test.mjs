@@ -3,9 +3,8 @@
  * each action written once, the ticket-return steps defined in one place, "what next after a round" in
  * one section, and the branches only some rounds take (UI walkthrough) behind a pointer.
  *
- * Spec no-decision-autopilot, ticket 06. Before: the body was ~16k characters, "回工单" (find the owning
- * ticket, append a cell, commit, dispatch) was spelled out in five places, and where a round goes next
- * was spread over three sections. PR_REVIEW_SKILL overrides the file under test (to see the checks fail
+ * "回工单" (find the owning ticket, append a cell, commit, dispatch) is spelled out once, and where a round
+ * goes next is said in one section. PR_REVIEW_SKILL overrides the file under test (to see the checks fail
  * on the old text).
  */
 import { test } from 'node:test';
@@ -80,7 +79,7 @@ test('what the user rules own are pointers, not restated lists', () => {
   assert.doesNotMatch(body, /仍然停/);
 });
 
-// the round the reviewer agent used to run is a reference of pr-review's own now (spec idea-loop-cli, ticket 16)
+// a round is run from pr-review's own reference; there is no reviewer agent
 test('the round itself lives in references/run-a-round.md behind one pointer; there is no reviewer agent', () => {
   assert.ok(existsSync(join(dir, 'references', 'run-a-round.md')), 'references/run-a-round.md is missing');
   assert.match(body, /references\/run-a-round\.md/);

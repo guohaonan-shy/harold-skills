@@ -1,7 +1,7 @@
 /**
  * Doc test — what the replay documents say about who judges and what a case's prompt may hold.
  *
- * Spec replay-run-large-now, ticket 04. The runner's behaviour (Codex as judge, the A/B order, the fall back to Claude, the
+ * The runner's behaviour (Codex as judge, the A/B order, the fall back to Claude, the
  * plugin path) is tested end to end in retro-replay.test.mjs; this reads the documents around it and catches a sentence being
  * dropped. It cannot tell whether an implementer then writes the case the way the text says.
  */
@@ -14,8 +14,7 @@ import { fileURLToPath } from 'node:url';
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 
-// the rule-ticket steps moved out of agents/implementer.md into implement's references/rule-tickets.md
-// (spec implementer-start-point-non-destructive, ticket 02); the implementer reads it behind a pointer.
+// the rule-ticket steps live in implement's references/rule-tickets.md; the implementer reads it behind a pointer.
 test('rule-tickets.md: a replay case\'s prompt is only the human\'s words, and where it stops is for the judge alone', () => {
   const line = read('skills', 'engineering', 'implement', 'references', 'rule-tickets.md').split('\n').find((l) => l.includes('写一个回放用例'));
   const detail = read('skills', 'engineering', 'implement', 'references', 'rule-tickets.md').split('\n').find((l) => l.includes('「停在哪」'));

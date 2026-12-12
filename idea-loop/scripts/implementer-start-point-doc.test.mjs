@@ -2,13 +2,10 @@
  * Tripwire — the implementer aligns its fresh worktree to the start-point commit without a command
  * that throws changes away.
  *
- * Spec implementer-start-point-non-destructive, ticket 01 (issue #160). Before: 「开工前」 step 1 told
- * the executor to run a hard reset to the start-point SHA; auto mode's classifier refused it as a
- * destructive action (84 recorded refusals), and each executor spent several rounds finding a
- * spelling that passed. These checks pin the replacement: check the work tree is empty, fast-forward
- * to the start point, and only when that cannot fast-forward point the executor's own branch at the
- * start point; the finish line "HEAD equals the start point" stays; the other two places that said
- * "reset" / "不用再 reset" now say "对齐起点". The `reset --soft` that squashes the final commit stays.
+ * Auto mode's classifier refuses a hard reset as a destructive action. These checks pin the steps: check the work
+ * tree is empty, fast-forward to the start point, and only when that cannot fast-forward point the executor's own
+ * branch at the start point; the finish line is "HEAD equals the start point"; the other two places say "对齐起点",
+ * not "reset". The `reset --soft` that squashes the final commit is allowed.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

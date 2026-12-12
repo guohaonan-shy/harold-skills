@@ -1,9 +1,8 @@
 /**
- * Tripwire — the old issue model must not come back (spec issue-model, ticket 05).
+ * Tripwire — the old issue model must not come back: no spec `status` (草稿 … 完成) written by `spec-status.mjs`, none
+ * of the eight Chinese `status:*` labels, no scheduled task ("整合") grouping issues under a root issue.
  *
- * Before: a spec carried its own `status` (草稿 … 完成) written by `spec-status.mjs`, an issue carried one of
- * eight Chinese `status:*` labels, and a cloud scheduled task ("整合") hung issues that touched the same place
- * under a root issue. Now an issue's status is the only state (backlog / triage / in-design / todo /
+ * An issue's status is the only state (backlog / triage / in-design / todo /
  * in-progress / in-review / done / canceled), a spec is a document read by `dyna spec`, and nothing groups issues.
  *
  * 1. Every text file of the plugin is scanned: no `spec-status`, none of the eight old state names, no

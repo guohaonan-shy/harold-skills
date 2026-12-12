@@ -1,7 +1,7 @@
 /**
  * Tripwire — the unattended branch of four seo method skills sits in the skill's own references/unattended.md.
  *
- * Spec skill-rewrite, ticket 14. seo-audit, keyword-research, keyword-clustering and competitor-analysis serve two
+ * seo-audit, keyword-research, keyword-clustering and competitor-analysis serve two
  * callers: a human (the default, the main file) and a direction agent of seo-scan (first line of the prompt:
  * 「无人值守，交回发现清单。」). The second branch is only walked by the second caller, so it lives behind a pointer.
  * The main file has to say when to go there, in the words the direction agents put on the prompt's first line, and the

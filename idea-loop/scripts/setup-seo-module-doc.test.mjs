@@ -1,5 +1,5 @@
 /**
- * Tripwire — `seo-setup` is folded into `setup` as a module (skill-rewrite, ticket 08).
+ * Tripwire — `seo-setup` is folded into `setup` as a module.
  *
  * - The `seo-setup` skill directory is gone; its steps and references live under setup's `references/seo/`, and the
  *   SKILL.md body of `setup` only asks "SEO module? yes / later" and points at `references/seo/steps.md`.

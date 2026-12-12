@@ -2,8 +2,8 @@
  * Tripwire — technical-auditor runs `dyna seo provenance` after `dyna seo compare-audits`, and a deliberate
  * title / description change goes only into the research log, never into the findings.
  *
- * Before: step 3 put every `key-page-meta-changed` finding into the list, so a change a merged SEO PR
- * made on purpose was opened as an issue and closed as a false alarm by an issue session.
+ * A change a merged SEO PR made on purpose is not a finding: put in the list, it would be opened as an issue and
+ * closed as a false alarm by an issue session.
  *
  * TECHNICAL_AUDITOR points the test at another copy of the agent definition (e.g. the text before the
  * change), to see it fail there first.

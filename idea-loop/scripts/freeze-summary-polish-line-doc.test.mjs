@@ -5,7 +5,7 @@
  * the thing that stops a rejected option being implemented again; the ledger is gone, and the rejected options now live
  * in the intent file's 「已排除」 and 「人的决定」, so the implementer is pointed there.
  *
- * Spec uiux-refine-merge, ticket 06 (addendum). These checks read the text; they cannot see whether an executor follows it.
+ * These checks read the text; they cannot see whether an executor follows it.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

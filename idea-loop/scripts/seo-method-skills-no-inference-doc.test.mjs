@@ -1,7 +1,7 @@
 /**
  * Tripwire — the four seo method skills do not infer project information when unattended.
  *
- * Spec seo-params-from-seo-md, ticket 02. Convention: project information a skill needs (business, goal, positioning,
+ * Convention: project information a skill needs (business, goal, positioning,
  * competitors) is confirmed by a human and written down; an unattended run (a direction agent called by seo-scan) that
  * finds a gap must not infer a value from the site / find_serp_competitors and use it. Step 3 of 「项目上下文」 in
  * keyword-research, seo-audit, seo-outreach's 找候选站点 reference (the former link-prospecting) and competitor-analysis therefore reads 「缺了不推断」 (for seo-audit, keyword-research and competitor-analysis in the 「项目信息缺了」 section of their references/unattended.md): say in
@@ -128,7 +128,7 @@ test('keyword-research: seeds without business_overview (empty or 「无」) fal
   assert.match(inputs, /`business_overview` 为空或写着「无」就只取头词/);
 });
 
-// Review round 1, S3: a project fact the human explicitly said they do not need is written down as 「无」. The four
+// A project fact the human explicitly said they do not need is written down as 「无」. The four
 // skills read it as "no such information": no inference, no question (also when a human is present), no write-back;
 // the hand-back (or the report, when a human is present) says which part was therefore not done.
 function step3Lead(slug) {
