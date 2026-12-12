@@ -65,7 +65,8 @@ design, tickets, the design archive after the code PR merged — is committed st
 code only (`skills/productivity/wiki-conventions/SKILL.md`, section 知识库落地). A multi-repository project
 commits it on home's issue branch instead, and `dyna issues set` / `reconcile` merge that branch into home's main
 when the issue closes (done or canceled; a `docs/spec/index.md` conflict is regenerated, any other stops and names
-the files). Triage cuts no branch: the
+the files); an issue closed some other way (Linear's integration or MCP) and a rerun after a person resolved a
+conflict use `dyna home merge-issue <number>`. Triage cuts no branch: the
 branch comes with the first line of code.
 **One state, on the issue** (`skills/engineering/issues/SKILL.md`): backlog → triage → in-design → todo →
 in-progress → in-review → done, plus canceled. backlog is an open issue with no `status:*` label;

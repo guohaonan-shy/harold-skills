@@ -89,6 +89,17 @@ test('wiki-conventions「知识库落地」: a multi-repository project lands on
   assert.match(ref, /--keep-branch/);
 });
 
+test('a Linear multi-repository issue closed without dyna issues set: who runs dyna home merge-issue, at which step; a conflict stop is rerun with it', () => {
+  // docs/spec/multi-repo-orchestration, ticket 05 review round 1 S2: Linear's integration or MCP closes the issue
+  const linear = read('skills/engineering/issues/references/linear.md');
+  assert.match(linear, /多仓库项目[^\n]*dyna home merge-issue <号>/);
+  assert.match(linear, /pr-review[^\n]*合并[^\n]*Done[^\n]*merge-issue|merge-issue[^\n]*pr-review[^\n]*合并/);
+  assert.match(linear, /save_issue[^\n]*(Canceled|canceled)[^\n]*merge-issue|merge-issue[^\n]*save_issue/);
+  const ref = read('skills/productivity/wiki-conventions/references/home-worktree.md');
+  assert.match(ref, /Linear[^\n]*dyna home merge-issue/);
+  assert.match(ref, /解完冲突[^\n]*重跑[^\n]*merge-issue|merge-issue[^\n]*重跑/);
+});
+
 test('an issue session cuts no branch for triage: the spec goes to home, the branch comes with the first code', () => {
   // 「接分支，开 draft PR」的做法在 issue-session 的参考里，SKILL.md 只留一行指针
   const session = read('skills/engineering/issue-session/SKILL.md') + read('skills/engineering/issue-session/references/branch-and-pr.md');

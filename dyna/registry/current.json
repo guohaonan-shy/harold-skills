@@ -1441,6 +1441,28 @@
       ]
     },
     {
+      "command": "home merge-issue",
+      "module": "home",
+      "use": "merge-issue <号>",
+      "summary": "多仓库项目的 issue 关闭后，把 home 上它的 issue 分支合进 home 主分支并推送（不经 dyna issues set / reconcile 关闭的，如 Linear 集成、MCP 关的，用它）：能快进就快进，否则合并提交；docs/spec/index.md 冲突就重新生成，别的冲突停下、主分支不动、报出文件；人在 home 里 git merge 那条分支、解完冲突 git add 后重跑它，它提交并推送；已合过、没有分支、单仓库项目什么都不做。<号> 是 GitHub 的号或 Linear 的号（ENG-123）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "号",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "project",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "项目名（在 home 目录里，或不在项目的仓库里时要带）"
+        }
+      ]
+    },
+    {
       "command": "home projects",
       "module": "home",
       "use": "projects",
