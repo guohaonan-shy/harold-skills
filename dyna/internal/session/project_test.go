@@ -10,7 +10,7 @@ import (
 
 // `dyna session open --project`: the workspace of a multi-repository project's issue is a worktree of home, on the
 // issue branch from home's main branch, and that branch is recorded as the project's; any other project's is a
-// worktree of its clone, as before.
+// worktree of its clone.
 
 // projectHome turns the world's home into a git repository that registers project app (clone at clone); with
 // multi, app's ISSUE_TRACKER.md has the 「仓库」 table.

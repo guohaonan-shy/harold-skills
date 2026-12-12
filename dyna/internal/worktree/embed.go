@@ -201,7 +201,6 @@ func refuseNested(path string, ns []nested, keepBranch, force bool) error {
 	return nil
 }
 
-// removeNested removes each nested worktree and, unless keepBranch, its branch in its own repository.
 func removeNested(out io.Writer, ns []nested, keepBranch, force bool) error {
 	for _, n := range ns {
 		e := n.entry
