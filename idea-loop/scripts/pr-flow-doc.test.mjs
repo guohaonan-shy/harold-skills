@@ -71,7 +71,6 @@ test('to-spec: no status in the frontmatter, no handoff / route / spec status fl
   assert.match(md, /`issues`/);
   assert.match(md, /需要 grill/);
   assert.match(md, /待定/);
-  // the no-issue branch lives in its own reference, references/no-issue.md
   assert.match(md + read('skills/engineering/to-spec/references/no-issue.md'), /issues new/, 'a spec that covers no issue still gets an entry in the tracker');
   assert.doesNotMatch(md, /issues open|issue-verify/);
   const land = read('skills/engineering/to-spec/references/land-on-main.md');
