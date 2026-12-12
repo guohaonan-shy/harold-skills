@@ -21,7 +21,6 @@ func envOf(w world) home.Env {
 
 const specDocs = "projects/example-app/docs"
 
-// addSpec writes a spec in the checkout dir and docs/spec/index.md rewritten from the specs there, and commits both.
 func addSpec(t *testing.T, dir, slug string) {
 	t.Helper()
 	write(t, dir, specDocs+"/spec/"+slug+"/"+slug+".md", "---\ntitle: "+slug+"\nsummary: "+slug+" 的一句话\n---\n\n# "+slug+"\n")
@@ -32,7 +31,6 @@ func addSpec(t *testing.T, dir, slug string) {
 	gitIn(t, dir, "commit", "-q", "-m", "spec "+slug)
 }
 
-// withOrigin gives home a bare origin holding its main branch.
 func withOrigin(t *testing.T, w world) string {
 	t.Helper()
 	bare := filepath.Join(w.root, "home-origin.git")

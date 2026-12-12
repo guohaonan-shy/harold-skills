@@ -74,7 +74,7 @@ test('wiki-conventions「知识库落地」: commit straight to home, only the l
 });
 
 test('wiki-conventions「知识库落地」: a multi-repository project lands on the issue branch, dyna merges it into main on close; one-repository projects still commit to main', () => {
-  // docs/spec/multi-repo-orchestration, ticket 05: the rule says which branch, the merge itself sits behind the pointer
+  // the rule says which branch; the merge itself sits behind the pointer
   const md = read('skills/productivity/wiki-conventions/SKILL.md');
   const at = md.indexOf('## 知识库落地');
   const rule = md.slice(at, md.indexOf('\n## ', at + 5));
@@ -90,7 +90,7 @@ test('wiki-conventions「知识库落地」: a multi-repository project lands on
 });
 
 test('a Linear multi-repository issue closed without dyna issues set: who runs dyna home merge-issue, at which step; a conflict stop is rerun with it', () => {
-  // docs/spec/multi-repo-orchestration, ticket 05 review round 1 S2: Linear's integration or MCP closes the issue
+  // Linear's integration or MCP closes the issue, so dyna's close never runs
   const linear = read('skills/engineering/issues/references/linear.md');
   assert.match(linear, /多仓库项目[^\n]*dyna home merge-issue <号>/);
   assert.match(linear, /pr-review[^\n]*合并[^\n]*Done[^\n]*merge-issue|merge-issue[^\n]*pr-review[^\n]*合并/);
