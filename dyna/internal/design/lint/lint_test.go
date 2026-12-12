@@ -72,6 +72,29 @@ func TestStillFlagsGenericAISlopSignals(t *testing.T) {
 	}
 }
 
+// ---- inline styles: HTML allows three quotings of the style attribute, and only the style attribute is a style ----
+
+func TestInlineStylesAreReadInEveryQuoting(t *testing.T) {
+	flagged := []struct{ html, id string }{
+		{`<div style="color:#000">x</div>`, "pure-black"},
+		{`<div style='color:#000'>x</div>`, "pure-black"},
+		{`<div style=color:#000>x</div>`, "pure-black"},
+		{`<h1 style='background-clip:text'>x</h1>`, "gradient-text"},
+	}
+	for _, c := range flagged {
+		if !ids(Lint(c.html, ""))[c.id] {
+			t.Errorf("%s not flagged on %s", c.id, c.html)
+		}
+	}
+}
+
+func TestAnAttributeThatOnlyEndsInStyleIsNotAStyle(t *testing.T) {
+	html := `<div data-style="color:#000">x</div>`
+	if ids(Lint(html, ""))["pure-black"] {
+		t.Errorf("pure-black flagged on %s", html)
+	}
+}
+
 // ---- rules the old tests did not name: one trigger each, so a rule dropped in the port goes red ----
 
 func TestEveryRuleFiresOnItsOwnTell(t *testing.T) {
