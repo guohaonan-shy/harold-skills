@@ -1,10 +1,7 @@
 /**
  * Doc test — spec drafting checks an unproven claim with verify before writing a decision on it, and a fallback in the plan
- * is written or dropped by what the upstream guarantees.
- *
- * Spec spec-verify-uncertain (#561), ticket 01. Before: a spec wrote a fallback for a vendor field that might be missing
- * without quoting the vendor; the human had to ask whether the upstream guarantees it. This catches a sentence being
- * dropped; whether a drafted spec then quotes the upstream is what the replay case `spec-fallback-checks-upstream` asks.
+ * is written or dropped by what the upstream guarantees. This catches a sentence being dropped; whether a drafted spec
+ * then quotes the upstream is what the replay case `spec-fallback-checks-upstream` asks.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,14 +19,13 @@ test('the 实现决策 basis sentence sends an unproven claim to verify and says
   const line = decisions.split('\n').find((l) => l.includes('其余的自己定'));
   assert.ok(line, '找不到「其余的自己定」那一句');
   assert.match(line, /没证实的说法.*`idea-loop:verify`.*结论和证据/);
-  assert.match(line, /兜底、降级、重试、空值保护.*查上游文档.*「上游没写，按不保证处理」/);
+  assert.match(line, /兜底、降级、重试、空值保护.*查上游文档.*本机没见过它发生不算保证.*「上游没写，按不保证处理」/);
   assert.match(decisions, /\[`references\/decisions\.md`\]\(references\/decisions\.md\)/);
 });
 
 test('decisions.md: the three verify verdicts decide whether the fallback is written, and the upstream-silent case is marked', () => {
   assert.match(fallback, /兜底、降级、重试或空值保护/);
   assert.match(fallback, /外部服务保证什么/);
-  assert.match(fallback, /没见它发生，不是上游的保证/);
   assert.match(fallback, /\| 成立[^|]*\| 写这个兜底，引原文和出处 \|/);
   assert.match(fallback, /\| 不成立[^|]*\| 不写 \|/);
   assert.match(fallback, /\| 判断不了[^|]*\| 写，标「上游没写，按不保证处理」 \|/);
