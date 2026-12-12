@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "design-archive": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/libexec/dyna",
+      "args": [
+        "mcp",
+        "design-archive"
+      ]
+    },
+    "mobbin": {
+      "type": "http",
+      "url": "https://api.mobbin.com/mcp"
+    }
+  }
+}

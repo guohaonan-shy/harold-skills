@@ -41,7 +41,7 @@ function section(doc, title) {
 }
 
 const CONNECTOR_AGENTS = ['technical-auditor', 'page-optimizer', 'keyword-miner', 'backlink-analyst', 'geo-analyst', 'results-analyst'];
-const NON_CONNECTOR_AGENTS = ['adr-reconciler', 'explorer', 'ui-master'];
+const NON_CONNECTOR_AGENTS = ['adr-reconciler', 'explorer'];
 
 const SCAN_DOC = read('skills', 'seo', 'seo-scan', 'SKILL.md');
 const SCAN = body(SCAN_DOC);
@@ -57,14 +57,9 @@ test('the connector agents have no tools: line and disallow Edit, NotebookEdit a
   }
 });
 
-test('the intent-grill agent uses Mobbin without a tools: whitelist', () => {
-  // it writes the intent file, so it keeps Edit; the connector it uses is still found by short name
-  assert.equal(field(read('agents', 'uiux-imaginer.md'), 'tools'), undefined, 'no tools: whitelist');
-});
-
 test('no agent whitelists a plugin-named connector tool, and no agent body spells a plugin-named tool', () => {
   const agents = walk('agents').filter((f) => f.endsWith('.md'));
-  assert.ok(agents.length > 10, 'found the agent definitions');
+  assert.ok(agents.length >= 10, 'found the agent definitions');
   for (const f of agents) {
     const doc = read(f);
     assert.doesNotMatch(field(doc, 'tools') ?? '', /mcp__plugin_/, `${f}: tools line`);
@@ -90,10 +85,8 @@ test('no skill spells a plugin-named connector tool; seo-scan pre-approves the f
   assert.equal(allowed.match(/mcp__openseo__/g)?.length, 4, 'exactly the four');
 });
 
-test('the plugin .mcp.json no longer declares openseo; design-archive and mobbin stay', () => {
-  const servers = JSON.parse(read('.mcp.json') || '{}').mcpServers ?? {};
-  assert.ok(!('openseo' in servers), '.mcp.json has no openseo');
-  assert.deepEqual(Object.keys(servers), ['design-archive', 'mobbin']);
+test('the plugin declares no MCP server, openseo included', () => {
+  for (const f of ['.mcp.json', 'mcp_config.json']) assert.ok(!existsSync(join(root, f)), f);
 });
 
 test('the capability template has an 「OpenSEO MCP」 item under 装与设置, next to 「Mobbin MCP」', () => {
@@ -158,12 +151,6 @@ test('the SEO module step 1 has no 被顶替 check, its reference is gone, and n
   assert.match(s1, /记「未做：OpenSEO 没连上」/);
 });
 
-test('uiux-design: Mobbin tools by short name', () => {
-  const backend = read('skills', 'design', 'uiux-design', 'references', 'reference-lookup.md');
-  assert.doesNotMatch(backend, /mcp__plugin_/);
-  for (const t of ['search_screens', 'search_flows', 'search_sections']) assert.ok(backend.includes(`\`${t}\``), t);
-});
-
 test('agent-builder: a connector-using agent writes disallowedTools, not tools', () => {
   const doc = read('skills', 'productivity', 'agent-builder', 'SKILL.md');
   assert.doesNotMatch(doc, /mcp__<server>__\*/);
@@ -185,4 +172,3 @@ test('README: the SEO module and seo-scan rows drop the superseded stop, agents 
   assert.match(README, /seo-connector-tools-doc\.test\.mjs/);
   assert.ok(!/seo-openseo-superseded-doc/.test(README), 'the old test is not listed any more');
 });
-

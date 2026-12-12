@@ -63,10 +63,6 @@ test('grill and the spec draft call verify instead of carrying their own method'
   assert.doesNotMatch(read('skills', 'engineering', 'issue-session', 'references', 'draft-spec.md'), /手段表/);
 });
 
-test('the dreaming review page calls verify and names the section it needs', () => {
-  assert.match(read('skills', 'productivity', 'dreaming', 'references', 'review-page.md'), /调 `idea-loop:verify`，看它的「判真假的规矩」/);
-});
-
 test("nothing in the plugin points at evidence's removed section", () => {
   const walk = (d) => readdirSync(d).flatMap((n) => {
     if (['node_modules', '.git', 'evals', 'scripts'].includes(n)) return [];

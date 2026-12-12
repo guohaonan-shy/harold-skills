@@ -7,8 +7,8 @@
  *       read git, the version files and the last dyna Release (gh), write the plan; prints it, and
  *       `release=true|false`, `dyna=<version to publish>` to $GITHUB_OUTPUT when set; fails when the last Release is incomplete
  *   node scripts/dyna-release.mjs apply --plan <plan.json>
- *       write the plan into the working tree (version.go, current snapshot and its archive, the floor, the plugin
- *       manifests), check the floor is archived, and make the one release commit; prints its summary
+ *       write the plan into the working tree (version.go, current snapshot and its archive, the floors, the plugin
+ *       manifests), check every plugin's floor is archived, and make the one release commit; prints its summary
  *   node scripts/dyna-release.mjs alert --step <step> --run-url <url> [--date YYYY-MM-DD] [--dry-run]
  *       open (or comment on) the triage issue for a failed step; --dry-run prints what it would post
  *
@@ -20,7 +20,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { failureAlert, isEmpty, isManifest, planRelease } from './dyna-release-plan.mjs';
-import { CURRENT_SNAPSHOT, RANGE_FILE, VERSION_FILE, versionIn } from './dyna-version.mjs';
+import { CURRENT_SNAPSHOT, VERSION_FILE, rangeFile, versionIn } from './dyna-version.mjs';
 import { floorArchived, readRange } from './dyna-scan.mjs';
 
 const MANIFESTS = ['.claude-plugin', '.antigravity-plugin', '.codex-plugin'];
@@ -69,6 +69,11 @@ function plugins(root) {
   return out;
 }
 
+function ranges(root) {
+  const withRange = Object.keys(plugins(root)).filter((p) => existsSync(join(root, rangeFile(p))));
+  return Object.fromEntries(withRange.map((p) => [p, readRange(readFileSync(join(root, rangeFile(p)), 'utf8'))]));
+}
+
 function release(tag) {
   if (!tag) return null;
   try {
@@ -105,7 +110,7 @@ function plan(root, opts) {
     dynaVersion: versionIn(readFileSync(join(root, VERSION_FILE), 'utf8')),
     lastDynaTag: lastTag ? lastTag.slice(TAG.length) : null,
     lastDynaRelease: release(lastTag),
-    range: readRange(readFileSync(join(root, RANGE_FILE), 'utf8')),
+    ranges: ranges(root),
     plugins: plugins(root),
     bump: opts.bump || 'patch',
   };
@@ -140,11 +145,12 @@ function apply(root, opts) {
       written.push(behind);
     }
   }
-  if (p.floor) {
-    edit(RANGE_FILE, (t) => replaceOnce(t, `\n${p.floor.from}`, `\n${p.floor.to}`, RANGE_FILE));
-    written.push(RANGE_FILE);
+  for (const { plugin, from, to } of p.floors) {
+    const file = rangeFile(plugin);
+    edit(file, (t) => replaceOnce(t, `\n${from}`, `\n${to}`, file));
+    written.push(file);
   }
-  const notArchived = floorArchived({ pluginRoot: join(root, RANGE_FILE.split('/')[0]), registryDir: join(root, 'dyna/registry') });
+  const notArchived = Object.keys(ranges(root)).flatMap((plugin) => floorArchived({ pluginRoot: join(root, plugin), registryDir: join(root, 'dyna/registry') }));
   if (notArchived.length) throw new Error(`下限已归档的检查没过：\n${notArchived.join('\n')}`);
   for (const pl of p.plugins) {
     for (const m of pl.manifests) {
@@ -159,7 +165,7 @@ function apply(root, opts) {
         ? `dyna ${p.dyna.from} → ${p.dyna.to}（${p.bump}），归档 dyna/registry/${p.dyna.to}.json`
         : `dyna ${p.dyna.from} → ${p.dyna.to}：main 补到已发布的 dyna-v${p.dyna.to}，不重发，归档 dyna/registry/${p.dyna.to}.json`),
     p.dyna?.publish && p.dyna.published && `补归档已发布的 dyna/registry/${p.dyna.published}.json（取自 dyna-v${p.dyna.published}）`,
-    p.floor && `idea-loop/dyna-version ${p.floor.from} → ${p.floor.to}`,
+    ...p.floors.map((f) => `${rangeFile(f.plugin)} ${f.from} → ${f.to}`),
     ...p.plugins.map((x) => `${x.plugin} ${x.from} → ${x.to}`),
     '',
     `对比基准：dyna ${p.bases.dyna}；插件 ${p.bases.plugins}`,

@@ -18,7 +18,7 @@ description: 在一个 open 的 PR 上跑一轮两轴 review（Spec / Standards�
 ## 跑一轮
 
 1. 轮次取 `dyna pr loop next <loop> review`；工作目录 `.tmp/pr-review/<PR 号>/round-<N>/`。
-2. 自己跑这一轮：机械检查、并行起 Spec 与 Standards 两个跨模型评审进程、核实候选、写汇报（候选已过 `dyna pr candidates submit`；格式见下面的「Review 汇报」），照 [`references/run-a-round.md`](references/run-a-round.md)。有设计产物时，同一轮按『子代理』能力（`dyna runtime show 子代理`）多起 `idea-loop:ui-reviewer`，先读 [`references/ui-walkthrough.md`](references/ui-walkthrough.md)。
+2. 自己跑这一轮：机械检查、并行起 Spec 与 Standards 两个跨模型评审进程、核实候选、写汇报（候选已过 `dyna pr candidates submit`；格式见下面的「Review 汇报」），照 [`references/run-a-round.md`](references/run-a-round.md)。有设计产物时，同一轮按『子代理』能力（`dyna runtime show 子代理`）多起 `design-studio:ui-reviewer`，先读 [`references/ui-walkthrough.md`](references/ui-walkthrough.md)。
 3. **先记文件**：汇报原样追加进 `<loop>` 为新条目。
 4. **处理照规则的条目**（「处理条目」），不等人。
 5. **补全**：汇报里「已按规则处理」每行的 `〔链接〕` 补成提交或 issue 链接，一个不剩，`<loop>` 里的条目同步改成同一份；没来得及落地的修复写「已派修，提交随后补上」。第 1 轮另列 implement 期间开的存量问题 issue，照下面的「Review 汇报」。
@@ -48,7 +48,7 @@ description: 在一个 open 的 PR 上跑一轮两轴 review（Spec / Standards�
 修复都走这一条，一处定义：
 
 1. **找归属工单**。Spec 条目：它引用的那张。Standards 条目：对代码片段所在的行做 blame，找到引入它的提交，`dyna spec ticket-of <提交>` 读出工单。UI 走查条目：改了那个状态或组件的工单（读各工单的「要建什么」，或对那处 blame 看 `Ticket:`）。都找不到（比如不带 trailer 的修复），问人归哪张。
-2. 在那张工单的验收标准末尾追加 `- [ ] review 第 <N> 轮 <编号>（<日期>）：<应有的行为，或要遵守的规则原文>`，写行为，不抄审查者给的文件、行号。单独提交到 home，消息 `docs(tickets): <NN> — review 第 <N> 轮 <编号>`。
+2. 在那张工单的验收标准末尾追加 `- [ ] review 第 <N> 轮 <编号>（<日期>）：<应有的行为，或要遵守的规则原文>`，写行为，不抄审查者给的文件、行号；设计变更的那一格写 `- [ ] 设计变更（<日期>）：<格> 照 canvas/v<定稿>.html 做，比对命令对这一版`。单独提交到 home，消息 `docs(tickets): <NN> — review 第 <N> 轮 <编号>`（或 `— 设计变更`）。
 3. 派 `idea-loop:implementer` 做这张工单：派工、核对、落地、回收调 `idea-loop:implement`，看它的「派工」「核对与落地」「回收」。它只做没勾的格，提交带同一个 `Ticket:` trailer。同一张工单的几条一次写完再派，多张工单并行派；全部落地后推送。
 
 ## 设计变更

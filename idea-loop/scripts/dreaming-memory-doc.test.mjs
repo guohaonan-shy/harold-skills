@@ -6,7 +6,7 @@
  * - the memory reference carries the closed set of dispositions (the same one `dyna dreaming table submit` accepts),
  *   adds only the paths it changed, commits once in home, and says how to roll back with `git revert`;
  * - setup's 「每周对账」 (the SKILL.md section and its reference) creates `dreaming-home`, never a per-repository
- *   `dreaming-<仓库名>`; the incremental-scope reference looks the task's run history up under the same id;
+ *   `dreaming-<仓库名>`;
  * - setup's home reference writes `.tmp/` into the `.gitignore` it creates;
  * - the README names the device-level task, the memory pass and `dyna home memory check`.
  */
@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 // The dispositions a 记忆 row may carry, as `dyna dreaming table submit` accepts them (`RowTypes` in dyna/internal/dreaming/table.go).
-const MEMORY_DISPOSITIONS = ['挪进项目', '合并', '订正', '毕业', '删除', '缩短索引行', '机械化', '转设计法候选', '待起名'];
+const MEMORY_DISPOSITIONS = ['挪进项目', '合并', '订正', '毕业', '删除', '缩短索引行', '机械化', '待起名'];
 const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 const body = (md) => md.split(/^---\s*$/m).slice(2).join('---');
 const section = (md, title) => {
@@ -32,7 +32,6 @@ const section = (md, title) => {
 const dreamingDir = ['skills', 'productivity', 'dreaming'];
 const dreaming = body(read(...dreamingDir, 'SKILL.md'));
 const memory = read(...dreamingDir, 'references', 'memory-tidy.md');
-const scope = read(...dreamingDir, 'references', 'incremental-scope.md');
 const setupSkill = body(read('skills', 'engineering', 'setup', 'SKILL.md'));
 const weekly = read('skills', 'engineering', 'setup', 'references', 'weekly-dreaming.md');
 const homeRef = read('skills', 'engineering', 'setup', 'references', 'home.md');
@@ -116,19 +115,8 @@ test('the proposal-table reference lists the 记忆 row type, executes its own r
   const ref = read(...dreamingDir, 'references', 'proposal-table.md');
   assert.match(ref, /^\| `记忆` \|/m);
   assert.match(ref, /\[memory-tidy\.md\]\(memory-tidy\.md\)/);
-  assert.match(ref, /转设计法候选/);
   assert.match(ref, /待起名/);
   assert.match(ref, /待你起名的术语/);
-});
-
-test('candidate-distillation adds 项目记忆 as the fourth source and design-steward stays in sync', () => {
-  const distill = read(...dreamingDir, 'references', 'candidate-distillation.md');
-  const steward = read('agents', 'design-steward.md');
-  assert.match(distill, /^## 四种来源$/m);
-  assert.match(distill, /^\| \*\*项目记忆\*\* \|/m);
-  assert.match(distill, /memory-design-candidates\.md/);
-  assert.match(steward, /四种来源（含项目记忆）/);
-  assert.doesNotMatch(steward, /三种来源/);
 });
 
 test('setup 「每周对账」 creates the device-level task dreaming-home, never a per-repository dreaming-<仓库名>', () => {
@@ -146,12 +134,6 @@ test('setup 「每周对账」 creates the device-level task dreaming-home, neve
   assert.match(weekly, /home 那一步之后/);
   assert.match(weekly, /已有 id 为 `dreaming-home` 的任务：报给人/);
   assert.match(weekly, /第二个项目[^\n]*已有/);
-});
-
-test('the incremental-scope reference finds the run history under dreaming-home, not under a name derived from the repository', () => {
-  assert.match(scope, /`dreaming-home`/);
-  assert.doesNotMatch(scope, /dreaming-<仓库名>/);
-  assert.doesNotMatch(scope, /git-common-dir/);
 });
 
 test('setup\'s home reference writes both .backup/ and .tmp/ into the .gitignore it creates', () => {
@@ -369,14 +351,5 @@ test('false-positive rollback replay approves revert when pre-merge protection s
     assert.match(outStillBlocking, /total=3 base_blocked=1 pr_blocked=2 added=1 dropped=0 earliest=/);
   } finally {
     rmSync(fakeHome, { recursive: true, force: true });
-  }
-});
-
-test('memory-tidy names idea-loop:design-modeling and its 「设计法候选的形态」 section at every candidate-format instruction', () => {
-  const lines = memory.split('\n').filter((line) => line.includes('设计法候选的形态'));
-  assert.ok(lines.length >= 2, `expected at least 2 lines referencing 设计法候选的形态, got ${lines.length}`);
-  for (const line of lines) {
-    assert.match(line, /调 `idea-loop:design-modeling`[^。\n]*「设计法候选的形态」/, `missing skill call + section name on line: ${line}`);
-    assert.doesNotMatch(line, /candidate\.md/, `should call skill instead of linking reference file: ${line}`);
   }
 });

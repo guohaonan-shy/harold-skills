@@ -14,13 +14,13 @@
 
 ### `idea-loop` 的约定与刻意例外
 
-知识库在 `~/home/projects/harold-skills/docs/`：issue 状态只走 `dyna issues`，spec 无状态字段（frontmatter 只留 `issues:`）。插件与 `dyna/` 保持项目无关。
+知识库在 `~/home/projects/harold-skills/docs/`：issue 状态只走 `dyna issues`，spec 无状态字段（frontmatter 只留 `issues:`）。插件与 `dyna/` 保持项目无关。UI 设计的 skill、agent 在 `design-studio`，不装 `idea-loop` 也能用：它里面不写 `idea-loop` 的东西，`idea-loop` 按名字调它（`scripts/design-studio-decoupled.test.mjs` 守）。
 
 以下五处是有意决定：
 
 1. **调用方式按出口定**：`setup` / `agent-builder` 设 `disable-model-invocation: true`。`seo-scan` 可被模型调用：由 `setup` 的 SEO 模块建的每天定时任务起，出口为扫描后当场分流的 issue（当场翻成 done / canceled / triage / todo）与每 3 天一份的效果报告 PR；**SEO 自动合并是用户规则（「只由我做」合并改了代码的 PR）的一条例外**：`type:seo/*` 的 PR 在检查与 `dyna seo check` 全过、两轴无阻塞项、改动仅落 `SEO.md`「内容路径」内三条都满足时由 Claude 合并（上线自查失败开的 revert PR 同样），缺一条退回人工。其余可被模型调用以支持上下游串调。`dreaming` 也可被模型调：每一行按建议处置自己执行并合并，仅失败项摆给人；**dreaming 机械化 PR 自动合并同为「只由我做」的例外**：worker 检查 PR 满足四条（最新基准 CI 与 `REVIEW.md` 全绿、历史错红/基准绿、改动仅落检查/测试/README、diff 过 `CODING_STANDARDS.md` 无阻塞）、误拦 revert 满足独立三条回滚条件，均由 dreaming 合并，缺一条留给人。
 2. **PR 发言**：仅在合并时贴归档评论（有 GitHub App 用 bot，否则用 `gh` 当前账号，不加署名）。
-3. **专属扩展**：唯一带 `hooks/`、`.mcp.json`（含 Mobbin）与 `agents/`（模型与思考强度钉在定义里）；OpenSEO 不随插件，由运行环境配 `openseo` MCP（缺失只影响 `seo` 分类）。
+3. **专属扩展**：只有 `idea-loop` 和 `design-studio` 带 `hooks/` 与 `agents/`（模型与思考强度由起它的一方选，不写进定义）；MCP（含 Mobbin）只有 `design-studio` 带，它的 `dyna` 启动器放 `libexec/`，不进 PATH，免得盖住 `idea-loop` 的 `bin/dyna`；OpenSEO 不随插件，由运行环境配 `openseo` MCP（缺失只影响 `seo` 分类）。
 4. **唯一带 `evals/`**：见 §5。
 5. **按分类放 skill、无 plugin 级 `references/`**：见 [idea-loop/AGENTS.md](idea-loop/AGENTS.md)。
 

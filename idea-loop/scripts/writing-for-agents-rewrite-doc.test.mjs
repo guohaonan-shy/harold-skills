@@ -90,18 +90,18 @@ test('规矩的归属: seventeen rules, each owned by one place (seven from the 
   const rows = tableRows(section('规矩的归属'));
   assert.equal(rows.length, 17);
   const owned = rows.map((r) => r.split('|')[2]?.trim() ?? '');
-  for (const o of ['evidence', 'pr-review', 'wiki-conventions', 'issues', 'pr', 'tdd', 'dyna runtime show', 'writing-for-agents', 'implementer', 'seo-scan', 'dreaming', 'design-archive']) {
+  for (const o of ['evidence', 'pr-review', 'wiki-conventions', 'issues', 'pr', 'tdd', 'dyna runtime show', 'writing-for-agents', 'implementer', 'seo-scan', 'dreaming', 'design-studio:ui-reviewer']) {
     assert.ok(owned.some((c) => c.includes(`\`${o}`)), `no row is owned by ${o}`);
   }
   assert.equal(owned.filter((c) => c.startsWith('`issues`')).length, 3, 'status / body format, the comment marker and the Linear way are owned by issues');
   assert.ok(rows.some((r) => /评论里的 idea-loop 标记/.test(r) && r.includes('`issues` 的「评论」')));
   assert.ok(rows.some((r) => /Linear 项目上怎么读写 issue/.test(r) && r.includes('`issues` 的 Linear 做法')));
-  assert.ok(rows.some((r) => /暂缓的设计/.test(r) && r.includes('design/pending/')));
+  assert.ok(rows.some((r) => /暂缓的设计/.test(r) && r.includes('`design-studio:uiux-design`')));
   assert.ok(rows.some((r) => /第 1 轮 review 把实现期间开的存量 issue/.test(r) && r.includes('`pr-review`')));
   assert.ok(rows.some((r) => /交回前要跑的那一组测试/.test(r) && r.includes('implementer')));
   assert.ok(rows.some((r) => /SEO 方向 agent 的提示各行/.test(r) && r.includes('提示模板')));
   assert.ok(rows.some((r) => /dreaming 的收尾/.test(r) && r.includes('proposal-table.md')));
-  assert.ok(rows.some((r) => /发现文件形状/.test(r) && r.includes('review-walkthrough.md')));
+  assert.ok(rows.some((r) => /result\.json/.test(r) && r.includes('`design-studio:ui-reviewer`')));
   assert.ok(rows.some((r) => /证据怎么写/.test(r) && r.includes('`evidence`')), '证据一项归 evidence');
   assert.ok(rows.some((r) => /依据只认四种/.test(r) && r.includes('`pr-review`')), '依据一项归 pr-review 的 review 标准');
   assert.ok(rows.some((r) => /停不停下/.test(r) && r.includes('用户规则')), '停不停下一项归用户规则');

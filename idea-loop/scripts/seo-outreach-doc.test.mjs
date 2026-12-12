@@ -99,8 +99,22 @@ test('发送: reads the mailbox draft back before sending (searching when the id
   assert.match(s, /读回已发送那一封/);
   assert.match(s, /按草稿 id 发/);
   assert.match(s, /读回的收件人、主题、正文/);
-  assert.match(s, /删草稿[^\n]*删掉/);
   assert.match(s, /按主题/);
+});
+
+test('发送: after sending anew it deletes the leftover draft by draft id; when the tool cannot, it first checks whether a newer version of the mail MCP can, and step 5 tells the human that finding with the drafts to delete', () => {
+  const s = ref('send.md');
+  const steps = s.split('\n').filter((l) => /^\s*(- 发出|[1-9]\. )/.test(l));
+  const sendOut = steps.find((l) => /- 发出/.test(l));
+  assert.ok(sendOut, 'no 发出 bullet');
+  assert.match(sendOut, /发完按草稿 id 删掉那封草稿/);
+  assert.match(sendOut, /删不掉[^\n]*先查[^\n]*邮件 MCP 的新版[^\n]*能不能删/);
+  assert.match(sendOut, /发布说明或源码/);
+  assert.match(sendOut, /结论[^\n]*按主题/);
+  assert.doesNotMatch(sendOut, /有删草稿的工具就删/);
+  assert.doesNotMatch(s, /workspace-mcp|\b\d+\.\d+\.\d+\b/);
+  const tell = steps.find((l) => /^5\. /.test(l));
+  assert.match(tell, /没删掉的草稿[^\n]*按主题[^\n]*新版[^\n]*结论|没删掉的草稿[^\n]*结论/);
 });
 
 test('SKILL.md body stays within the 4500-character line', () => {
@@ -179,6 +193,23 @@ test('跟进: reads threads of 已发送 rows, 已回复 plus a push on a reply,
   assert.match(s, /追发/);
   assert.match(s, /草稿箱/);
   assert.match(s, /没有邮件 MCP/);
+});
+
+test('跟进: step 1 takes every 已发送 row (contact form and directory rows included); rows without a 线程 id are searched by the 站点 domain from the day before 更新于, an auto-receipt is not a reply, nothing found means no change and no follow-up draft, the other-domain limit is written, and the done-condition no longer asks for every thread read', () => {
+  const s = ref('follow-up.md');
+  const step1 = s.split('\n').find((l) => /^1\. /.test(l));
+  assert.match(step1, /所有[^\n]*已发送/);
+  assert.match(step1, /已发送（走联系表单）/);
+  assert.doesNotMatch(step1, /线程 id」不空|线程 id 不空/);
+  assert.doesNotMatch(s, /不在内/);
+  assert.match(s, /没有线程 id 的[^\n]*「站点」列的域名[^\n]*搜/);
+  assert.match(s, /「更新于」前一天/);
+  assert.match(s, /自动[^\n]*回执[^\n]*不算回信/);
+  assert.match(s, /搜不到[^\n]*不动[^\n]*不追发/);
+  assert.match(s, /已知限制[^\n]*别的域名/);
+  const done = s.split('\n').find((l) => l.startsWith('完成条件'));
+  assert.doesNotMatch(done, /都读过线程/);
+  assert.match(done, /按自己的读法查过/);
 });
 
 test('目录提交: fills through 人的浏览器, stops at login, human check and the submit button, clicks only after 提交, falls back to docs/', () => {
