@@ -19,8 +19,9 @@ the directory's existence says the spec is not settled yet, and its frontmatter
 
 Then run `/idea-loop:setup` in the target repo.
 
-Everything about UI design is its own plugin, `design-studio`: install it too when the project has an interface.
-This plugin calls it by name (`design-studio:uiux-design`, `design-studio:ui-reviewer`, …).
+UI design is a separate plugin, `design-studio`; each one installs and works without the other. When both are installed, this plugin
+calls it by name (`design-studio:uiux-design`, `design-studio:ui-reviewer`, …) for the design steps of an issue; without it, those
+steps stop and say what is missing, and everything else runs as usual.
 
 The plugin is installed from this repository's `release` branch, which a daily release moves forward when `main` has changed (it bumps the plugin version and, when the same release ships a new `dyna`, the lower bound in `dyna-version`); `/plugin update` picks up the new version.
 
