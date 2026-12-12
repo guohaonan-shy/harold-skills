@@ -1,11 +1,9 @@
 /**
- * Tripwire — session management goes through dyna (spec multi-repo-orchestration, ticket 01): opening an issue
- * session, grouping it, counting sessions and closing up are `dyna session` commands, reached through the
- * capability 『会话管理』 of the runtime description. The console's own command line (`orca …`) is written once, in
- * dyna's Orca implementation; issue-dispatch and issue-session name the capability and never a console command.
- *
- * Before: the runtime description's 「会话管理」 was a list of `orca worktree …` / `orca agent …` commands for the
- * sessions to paste. The red case below is that text, and the same commands written into a skill.
+ * Tripwire — session management goes through dyna: opening an issue session, grouping it, counting sessions and
+ * closing up are `dyna session` commands, reached through the capability 『会话管理』 of the runtime description. The
+ * console's own command line (`orca …`) is written once, in dyna's Orca implementation; issue-dispatch and
+ * issue-session name the capability and never a console command. The red case below is a 「会话管理」 written as
+ * `orca worktree …` / `orca agent …` commands, and the same commands written into a skill.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -32,14 +30,14 @@ const consoleCommands = (text) => [...text.matchAll(consoleCall)].map((m) => m[0
 const skills = ['issue-dispatch', 'issue-session'];
 const files = skills.flatMap((s) => mdFiles(skillDir('engineering', s)));
 
-test('the check goes red on the old way: the runtime description\'s session management written as orca commands', () => {
-  const oldSection = [
+test('the check goes red on session management written as orca commands, in a runtime description or a skill', () => {
+  const commandList = [
     '- **列会话**：`orca worktree list --json`，取 `result.worktrees`。',
     '- **开一个 issue 会话**：先读 Orca 当前默认 agent：`orca agent installed --json`，然后',
     '  `orca worktree create --repo path:<clone> --name <号>-<slug> --no-parent --agent <默认agent> --surface chat --prompt "<prompt>" --json`',
     '- **分组**：`orca worktree set --worktree path:"$PWD" --workspace-status <id> --json`',
   ].join('\n');
-  assert.equal(consoleCommands(oldSection).length, 4);
+  assert.equal(consoleCommands(commandList).length, 4);
   const session = readFileSync(skillDir('engineering', 'issue-session', 'SKILL.md'), 'utf8');
   const pasted = session.replace('用『会话管理』的「分组」', '跑 `orca worktree set --worktree path:"$PWD" --workspace-status in-progress --json`');
   assert.notEqual(pasted, session, 'the 归位 step still names 『会话管理』的「分组」');
