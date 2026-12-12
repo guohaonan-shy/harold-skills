@@ -53,7 +53,7 @@ test('stopping or deferring, and picking up a half-done branch, live in stop-and
 
 test('ui-tickets.md carries the design-archive steps that used to be inline', () => {
   const ui = readFileSync(join(refs, 'ui-tickets.md'), 'utf8');
-  assert.match(ui, /idea-loop:design-archive/);
+  assert.match(ui, /design-studio:design-archive/);
   assert.match(ui, /dyna design archive check <项目目录> --delta <spec-slug> --no-used-by/);
   assert.match(ui, /dyna design archive query <项目目录> state <状态名> --delta <spec-slug>/);
   assert.match(ui, /delta\/removed\.md/);

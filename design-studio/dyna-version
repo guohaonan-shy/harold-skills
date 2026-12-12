@@ -1,0 +1,5 @@
+# The dyna (command line) versions this plugin works with; its launcher, libexec/dyna, installs or upgrades to stay inside.
+# The lower bound is moved by the daily release (.github/workflows/release.yml): when one release changes both
+# dyna and this plugin, it is aligned to the dyna version that release publishes. Development PRs leave this file
+# alone (scripts/dyna-version.test.mjs turns red when one changes the range).
+>=0.0.46 <1.0.0

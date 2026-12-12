@@ -13,7 +13,7 @@ const NOW = {
   dynaVersion: '0.0.45',
   lastDynaTag: '0.0.42',
   lastDynaRelease: published('0.0.42'),
-  range: '>=0.0.42 <1.0.0',
+  ranges: { 'idea-loop': '>=0.0.42 <1.0.0' },
   plugins: {
     'idea-loop': { version: '0.2.0-beta.35', manifests: IDEA_LOOP },
     'content-creator': { version: '0.0.3', manifests: ['content-creator/.claude-plugin/plugin.json'] },
@@ -24,7 +24,7 @@ const NOW = {
 test('only an idea-loop skill changed: idea-loop goes to the next beta in all three manifests, no dyna, floor untouched', () => {
   const plan = planRelease({ ...NOW, dynaChanges: ['idea-loop/skills/engineering/tdd/SKILL.md'], pluginChanges: ['idea-loop/skills/engineering/tdd/SKILL.md'] });
   assert.equal(plan.dyna, null);
-  assert.equal(plan.floor, null);
+  assert.deepEqual(plan.floors, []);
   assert.deepEqual(plan.plugins, [{ plugin: 'idea-loop', from: '0.2.0-beta.35', to: '0.2.0-beta.36', manifests: IDEA_LOOP }]);
 });
 
@@ -32,14 +32,42 @@ test('dyna and idea-loop both changed: dyna goes up a patch past the last tag, t
   const both = ['dyna/internal/issues/cmd.go', 'idea-loop/skills/engineering/issues/SKILL.md'];
   const plan = planRelease({ ...NOW, dynaChanges: both, pluginChanges: both });
   assert.deepEqual(plan.dyna, { from: '0.0.45', to: '0.0.46', publish: true, published: null });
-  assert.deepEqual(plan.floor, { from: '>=0.0.42 <1.0.0', to: '>=0.0.46 <1.0.0' });
+  assert.deepEqual(plan.floors, [{ plugin: 'idea-loop', from: '>=0.0.42 <1.0.0', to: '>=0.0.46 <1.0.0' }]);
   assert.deepEqual(plan.plugins.map((p) => [p.plugin, p.to]), [['idea-loop', '0.2.0-beta.36']]);
+});
+
+const STUDIO = ['design-studio/.claude-plugin/plugin.json', 'design-studio/.antigravity-plugin/plugin.json', 'design-studio/.codex-plugin/plugin.json'];
+const TWO_RANGES = {
+  ...NOW,
+  ranges: { 'idea-loop': '>=0.0.42 <1.0.0', 'design-studio': '>=0.0.44 <0.9.0' },
+  plugins: { ...NOW.plugins, 'design-studio': { version: '0.0.1', manifests: STUDIO } },
+};
+
+test('dyna and two plugins with a floor changed: each floor moves to the new dyna once, its own ceiling kept', () => {
+  const all = ['dyna/go.mod', 'idea-loop/README.md', 'design-studio/skills/uiux-design/SKILL.md', 'ai-eval/README.md'];
+  const plan = planRelease({ ...TWO_RANGES, dynaChanges: all, pluginChanges: all });
+  assert.deepEqual(plan.floors, [
+    { plugin: 'idea-loop', from: '>=0.0.42 <1.0.0', to: '>=0.0.46 <1.0.0' },
+    { plugin: 'design-studio', from: '>=0.0.44 <0.9.0', to: '>=0.0.46 <0.9.0' },
+  ]);
+  assert.deepEqual(plan.plugins.map((p) => [p.plugin, p.to]), [['idea-loop', '0.2.0-beta.36'], ['ai-eval', '0.0.5'], ['design-studio', '0.0.2']]);
+});
+
+test('dyna and only the second plugin changed: only its floor moves', () => {
+  const both = ['dyna/go.mod', 'design-studio/README.md'];
+  const plan = planRelease({ ...TWO_RANGES, dynaChanges: both, pluginChanges: both });
+  assert.deepEqual(plan.floors.map((f) => f.plugin), ['design-studio']);
+});
+
+test('a release crossing the second plugin\'s ceiling stops, naming that plugin\'s file', () => {
+  const both = ['dyna/go.mod', 'design-studio/README.md'];
+  assert.throws(() => planRelease({ ...TWO_RANGES, bump: 'major', dynaChanges: both, pluginChanges: both }), /design-studio\/dyna-version.*上限 <0\.9\.0/);
 });
 
 test('only dyna changed: dyna is released, the floor stays, no plugin moves', () => {
   const plan = planRelease({ ...NOW, dynaChanges: ['dyna/internal/pr/checks.go'], pluginChanges: ['dyna/internal/pr/checks.go'] });
   assert.deepEqual(plan.dyna, { from: '0.0.45', to: '0.0.46', publish: true, published: null });
-  assert.equal(plan.floor, null);
+  assert.deepEqual(plan.floors, []);
   assert.deepEqual(plan.plugins, []);
 });
 
@@ -59,13 +87,14 @@ test('only the files the last release commit wrote differ: the plan is empty', (
     'dyna/registry/current.json',
     'dyna/registry/0.0.45.json',
     'idea-loop/dyna-version',
+    'design-studio/dyna-version',
     ...IDEA_LOOP,
     'content-creator/.claude-plugin/plugin.json',
   ];
   const versionOnly = { before: manifest({}), after: manifest({ version: '0.2.0-beta.36' }) };
   const manifests = Object.fromEntries([...IDEA_LOOP, 'content-creator/.claude-plugin/plugin.json'].map((f) => [f, versionOnly]));
   const plan = planRelease({ ...NOW, dynaChanges: releaseCommit, pluginChanges: releaseCommit, manifests });
-  assert.deepEqual(plan, { dyna: null, floor: null, plugins: [] });
+  assert.deepEqual(plan, { dyna: null, floors: [], plugins: [] });
 });
 
 test('a manifest whose only difference is its version: the plugin is not released', () => {
@@ -99,20 +128,20 @@ test('a plugin on a prerelease goes to the next prerelease number, a plain versi
 });
 
 // The run after one whose Release went out but whose push to main failed: main still says 0.0.46, dyna-v0.0.47 is public.
-const PUSH_FAILED = { ...NOW, dynaVersion: '0.0.46', lastDynaTag: '0.0.47', lastDynaRelease: published('0.0.47'), range: '>=0.0.46 <1.0.0' };
+const PUSH_FAILED = { ...NOW, dynaVersion: '0.0.46', lastDynaTag: '0.0.47', lastDynaRelease: published('0.0.47'), ranges: { 'idea-loop': '>=0.0.46 <1.0.0' } };
 
 test('rerun after the push failed, idea-loop changed: main catches up to the published dyna without releasing it again, the floor moves to it, idea-loop goes up', () => {
   const skill = ['idea-loop/skills/engineering/issues/SKILL.md'];
   const plan = planRelease({ ...PUSH_FAILED, dynaChanges: skill, pluginChanges: skill });
   assert.deepEqual(plan.dyna, { from: '0.0.46', to: '0.0.47', publish: false, published: '0.0.47' });
-  assert.deepEqual(plan.floor, { from: '>=0.0.46 <1.0.0', to: '>=0.0.47 <1.0.0' });
+  assert.deepEqual(plan.floors, [{ plugin: 'idea-loop', from: '>=0.0.46 <1.0.0', to: '>=0.0.47 <1.0.0' }]);
   assert.deepEqual(plan.plugins.map((p) => [p.plugin, p.to]), [['idea-loop', '0.2.0-beta.36']]);
 });
 
 test('rerun after the push failed, nothing else changed: main still catches up, nothing is published, the floor stays', () => {
   const plan = planRelease({ ...PUSH_FAILED, dynaChanges: ['dyna/registry/0.0.47.json', 'dyna/internal/version/version.go'], pluginChanges: [] });
   assert.deepEqual(plan.dyna, { from: '0.0.46', to: '0.0.47', publish: false, published: '0.0.47' });
-  assert.equal(plan.floor, null);
+  assert.deepEqual(plan.floors, []);
   assert.equal(isEmpty(plan), false);
 });
 
@@ -120,7 +149,7 @@ test('rerun after the push failed with a new dyna change too: the next version g
   const both = ['dyna/go.mod', 'idea-loop/README.md'];
   const plan = planRelease({ ...PUSH_FAILED, dynaChanges: both, pluginChanges: both });
   assert.deepEqual(plan.dyna, { from: '0.0.46', to: '0.0.48', publish: true, published: '0.0.47' });
-  assert.deepEqual(plan.floor, { from: '>=0.0.46 <1.0.0', to: '>=0.0.48 <1.0.0' });
+  assert.deepEqual(plan.floors, [{ plugin: 'idea-loop', from: '>=0.0.46 <1.0.0', to: '>=0.0.48 <1.0.0' }]);
 });
 
 test('the day after a release whose packages never went up (tag pushed, Release a draft without packages): stops, no plugin moves', () => {

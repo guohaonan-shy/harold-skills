@@ -21,6 +21,6 @@
 ## 改完怎么验
 
 - 加一个版式：只放进 `assets/`，在 `dyna/internal/seo/og/og.go` 的变量 `titleSize`（三种版式的默认范围表，不是 DESIGN.md 覆盖项里同名的键）写它的标题范围；它的测试会自动按版式名跑长短、中英文标题的矩阵。
-- 改任何模板：在 `dyna/` 里跑 `go test ./...`，再跑 `node --test scripts/og-skill-doc.test.mjs scripts/no-project-leak.test.mjs`。
+- 改任何模板：在 `dyna/` 里跑 `go test ./...`，再跑 `node --test scripts/og-skill-doc.test.mjs ../scripts/no-project-leak.test.mjs`。
 - 颗粒用 canvas 像素噪点，种子固定：同样的输入渲出同样的字节，`md5` 比对才有意义；不要换成 `feTurbulence`（截图里常不渲染）。
 - 渲染必须在浏览器里做：`rsvg-convert`、`magick` 这类命令行光栅化工具忽略网页字体和 CSS 新特性，出的字形是错的。

@@ -131,14 +131,10 @@ test('setup reads specs through `dyna spec check` and migrates old labels throug
 test('dreaming and adr-reconciler judge a spec done by its issues being closed', () => {
   const dir = join('skills', 'productivity', 'dreaming', 'references');
   const reconcile = read(dir, 'docs-reconcile.md');
-  const missed = read(dir, 'missed-archive.md');
   const agent = read('agents', 'adr-reconciler.md');
   assert.match(reconcile, /issues:/, 'docs-reconcile.md reads the issues a spec lists');
   assert.match(reconcile, /全(都)?关/);
   assert.doesNotMatch(reconcile, /frontmatter[^\n]*`?status`?|spec 的 `?status`?/);
-  assert.match(missed, /issues:/);
-  assert.match(missed, /全(都)?关/);
-  assert.doesNotMatch(missed, /`status`/);
   assert.match(agent, /idea-loop:issues|dyna spec/);
 });
 

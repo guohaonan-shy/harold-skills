@@ -6,7 +6,7 @@ name: release
 # 那个标签齐全、却比 main 的 version.go 新（上次 Release 发出去了、推 main 失败），这一次把 main 补到它、归档它的快照，
 # 不重发；这期间 dyna 又有改动就从它往上发新版。
 # 这里只照计划做：dyna 有改动就升版本、归档当前快照、出 4 个平台的包和校验和、打 dyna-v<版本> 标签、发 latest Release；
-# 同一次里 dyna 和 idea-loop 都改了就把 idea-loop/dyna-version 的下限对齐到新版本；有改动的插件升版本；
+# 同一次里 dyna 和带 dyna-version 的插件（idea-loop、design-studio）都改了，就把那个插件的下限对齐到新版本；有改动的插件升版本；
 # 这些是一个发版提交，一次原子推送到 main 和 release（release 只 fast-forward）。
 # 任一步失败就停在那一步、不推 release，并在本仓库开一个 triage issue（同标题开着就追加评论）。
 # 手动触发（热修）可要 dyna 升 minor / major，可选「只演练」：照常算计划、生成发版提交、出包，不推送、不打标签、不发 Release。

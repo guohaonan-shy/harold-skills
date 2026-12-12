@@ -1,0 +1,33 @@
+{
+  "name": "design-studio",
+  "version": "0.0.1",
+  "description": "Harold's UI design studio: settle the intent, polish a high-fidelity canvas and freeze it on the human's signature, keep a design archive of what is live, maintain DESIGN.md, and check an implementation against the frozen design. The human decides; agents do the rest.",
+  "author": {
+    "name": "Harold",
+    "url": "https://github.com/guohaonan-shy"
+  },
+  "repository": "https://github.com/guohaonan-shy/harold-skills",
+  "keywords": [
+    "design",
+    "design-system",
+    "ui",
+    "lint",
+    "browser",
+    "subagent"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./mcp_config.json",
+  "interface": {
+    "displayName": "Design Studio",
+    "shortDescription": "UI design from intent to a frozen canvas, with a design archive and DESIGN.md.",
+    "longDescription": "Harold's UI design studio: settle the intent, polish a high-fidelity canvas and freeze it on the human's signature, keep a design archive of what is live, maintain DESIGN.md, and check an implementation against the frozen design. The human decides; agents do the rest.",
+    "developerName": "Harold",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/guohaonan-shy/harold-skills"
+  }
+}

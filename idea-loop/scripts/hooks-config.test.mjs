@@ -1,11 +1,11 @@
 /**
- * hooks/hooks.json and .mcp.json call the plugin's launcher, `bin/dyna`, and nothing else: no script path of the plugin.
- * These tests read the two files and run their commands the way the host does (through a shell, with
+ * hooks/hooks.json calls the plugin's launcher, `bin/dyna`, and nothing else: no script path of the plugin.
+ * These tests read the file and run its commands the way the host does (through a shell, with
  * CLAUDE_PLUGIN_ROOT set), against a dyna built from this repository.
  *
  * What each command does is tested where it lives (the dyna module's Go tests, session-start-inject.test.mjs,
  * project-map.test.mjs); the scan in scripts/dyna-scan.test.mjs checks every name and flag against the stored registry.
- * Here: the shape of the two files, a hook that is never stopped by a missing or mismatched command line, and the two
+ * Here: the shape of the file, a hook that is never stopped by a missing or mismatched command line, and the two
  * PreToolUse guards reached through hooks.json.
  */
 import { test } from 'node:test';
@@ -19,7 +19,6 @@ import { dynaBinary } from './dyna-test-bin.mjs';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const hooksText = readFileSync(join(pluginRoot, 'hooks', 'hooks.json'), 'utf8');
-const mcpText = readFileSync(join(pluginRoot, '.mcp.json'), 'utf8');
 const hooks = JSON.parse(hooksText).hooks;
 
 /** Every hook of the file: { event, matcher, command }. */
@@ -41,27 +40,20 @@ function pluginWith(range) {
 const run = (command, { root = pluginRoot, input = '', env = {} } = {}) =>
   spawnSync('sh', ['-c', command], { input, encoding: 'utf8', env: { PATH: process.env.PATH, CLAUDE_PLUGIN_ROOT: root, ...env } });
 
-test('hooks.json and .mcp.json name no script of the plugin: every hook is the launcher with --hook, the archive server is `mcp design-archive`', () => {
+test('hooks.json names no script of the plugin: every hook is the launcher with --hook', () => {
   assert.ok(all.length >= 10);
   for (const h of all) {
     assert.equal(h.type, 'command');
     assert.match(h.command, /^"\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/dyna"( [a-z][a-z-]*)+ --hook$/, h.command);
   }
-  for (const text of [hooksText, mcpText]) {
-    assert.doesNotMatch(text, /\.mjs|scripts\/|"node"|node "/, 'no old script path');
-  }
-  const servers = JSON.parse(mcpText).mcpServers;
-  assert.deepEqual(servers['design-archive'], { command: '${CLAUDE_PLUGIN_ROOT}/bin/dyna', args: ['mcp', 'design-archive'] });
-  // the plugin ships the archive server and Mobbin; OpenSEO, Playwright and Refero are configured by the runtime or the user
-  assert.deepEqual(servers.mobbin, { type: 'http', url: 'https://api.mobbin.com/mcp' });
-  assert.deepEqual(Object.keys(servers), ['design-archive', 'mobbin']);
+  assert.doesNotMatch(hooksText, /\.mjs|scripts\/|"node"|node "/, 'no old script path');
 });
 
 test('the events: SessionStart three commands, Bash PreToolUse two guards and the SEO check, the write hooks, Bash PostToolUse the SEO check', () => {
   const at = (event, matcher) => all.filter((h) => h.event === event && h.matcher === matcher).map((h) => h.command.replace('"${CLAUDE_PLUGIN_ROOT}/bin/dyna" ', ''));
   assert.deepEqual(at('SessionStart', null), ['runtime inject runtime --hook', 'runtime inject reference --hook', 'home map --hook']);
   assert.deepEqual(at('PreToolUse', 'Bash'), ['issues guard --hook', 'worktree guard --hook', 'seo check --hook']);
-  assert.deepEqual(at('PostToolUse', 'Write|Edit'), ['design lint --hook', 'design md lint --hook', 'home glossary check --hook', 'spec skill-lint --hook', 'spec check --hook']);
+  assert.deepEqual(at('PostToolUse', 'Write|Edit'), ['home glossary check --hook', 'spec skill-lint --hook', 'spec check --hook']);
   assert.deepEqual(at('PostToolUse', 'Bash'), ['seo check --hook']);
   assert.deepEqual(Object.keys(hooks).sort(), ['PostToolUse', 'PreToolUse', 'SessionStart']);
 });

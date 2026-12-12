@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,6 +52,7 @@ test('a command only a hook may call is red anywhere but hooks.json', () => {
   assert.match(v[0], /只许 hooks\.json 引用/);
   const hooks = JSON.stringify({ hooks: { PreToolUse: [{ hooks: [{ type: 'command', command: '"${CLAUDE_PLUGIN_ROOT}/bin/dyna" issues guard --hook' }] }] } }, null, 2);
   assert.deepEqual(scan('hooks/hooks.json', hooks), []);
+  assert.match(scan('hooks/hooks.json', hooks.replace('guard', 'guardd').replace('/bin/', '/libexec/'))[0] ?? '', /guardd/, 'a launcher kept off PATH counts too');
   assert.match(scan('hooks/hooks.json', hooks.replace('guard', 'guardd'))[0], /hooks\/hooks\.json:\d+ .*guardd/);
 });
 
@@ -77,6 +78,14 @@ test('mentions: stops at a pipe, a semicolon and a closing quote', () => {
   assert.deepEqual(mentions('dyna issues show d; ls'), [['issues', 'show', 'd']]);
   assert.deepEqual(mentions('"${CLAUDE_PLUGIN_ROOT}/bin/dyna" issues guard --hook"'), [['issues', 'guard', '--hook']]);
   assert.deepEqual(mentions('see /usr/bin/dynamo and mydyna issues'), []);
+});
+
+test('every command in one span or on one line of config is read', () => {
+  assert.deepEqual(mentions('dyna issues show d; dyna registry --json | dyna issues nope'), [['issues', 'show', 'd'], ['registry', '--json'], ['issues', 'nope']]);
+  assert.deepEqual(mentions('dyna issues show;dyna registry&&dyna issues nope'), [['issues', 'show'], ['registry'], ['issues', 'nope']]);
+  assert.deepEqual(scan('a.md', '先 `dyna registry; dyna issues nope`').length, 1);
+  const hooks = '{"command": "\\"${CLAUDE_PLUGIN_ROOT}/bin/dyna\\" issues guard --hook && \\"${CLAUDE_PLUGIN_ROOT}/bin/dyna\\" issues nope"}';
+  assert.match(scan('hooks/hooks.json', hooks)[0] ?? '', /nope/);
 });
 
 test('the floor of a range, and the range of a file with comments', () => {
@@ -157,12 +166,27 @@ test('no range file, or a range with no floor, is a reason too', () => {
   assert.match(floorArchived(plugin({ range: '<1.0.0' }))[0], /没有下限/);
 });
 
-// ---------- the real plugin ----------
+// ---------- the real plugins: each one that has a dyna-version ----------
 
-test('the real idea-loop plugin: everything it writes about dyna is in the current snapshot', () => {
-  const v = scanPlugin({ pluginRoot: join(repoRoot, 'idea-loop'), registryDir: join(repoRoot, 'dyna', 'registry') });
-  assert.deepEqual(v, [], `\n${v.join('\n')}`);
+const registryDir = join(repoRoot, 'dyna', 'registry');
+const dynaPlugins = readdirSync(repoRoot).filter((d) => existsSync(join(repoRoot, d, 'dyna-version'))).sort();
+
+test('idea-loop and design-studio are the plugins that pin a dyna range', () => {
+  assert.deepEqual(dynaPlugins, ['design-studio', 'idea-loop']);
 });
+
+for (const name of dynaPlugins) {
+  const pluginRoot = join(repoRoot, name);
+
+  test(`the real ${name} plugin: everything it writes about dyna is in the current snapshot`, () => {
+    const v = scanPlugin({ pluginRoot, registryDir });
+    assert.deepEqual(v, [], `\n${v.join('\n')}`);
+  });
+
+  test(`the real ${name} plugin: its floor is a released version`, () => {
+    assert.deepEqual(floorArchived({ pluginRoot, registryDir }), []);
+  });
+}
 
 test('the current snapshot lists the issues module', () => {
   const reg = JSON.parse(readFileSync(join(repoRoot, 'dyna', 'registry', 'current.json'), 'utf8'));

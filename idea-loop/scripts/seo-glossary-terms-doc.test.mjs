@@ -1,7 +1,7 @@
 /**
  * Pins the two SEO-writing terms the project glossary settles — 「写作评委」 and 「出图配方」 — in the text the
  * blog workflow added: the glossary has both entries, the words each entry says to avoid appear nowhere in
- * the SEO skills, their READMEs, the night-mode reference or the design-modeling table, and nobody says a
+ * the SEO skills, their READMEs or the night-mode reference, and nobody says a
  * bare 「评委」 on the writing side (a bare 评委 means the design-convergence judge). 「第二评委」 is the
  * `SEO.md` key name and stays.
  *
@@ -43,7 +43,7 @@ const WRITING_SIDE = [
   join(root, 'skills', 'seo', 'README.md'),
   join(root, 'skills', 'engineering', 'issue-session', 'references', 'night-mode.md'),
 ];
-const WORDS_ONLY = [...WRITING_SIDE, join(root, 'README.md'), join(root, 'skills', 'design', 'design-modeling', 'SKILL.md')];
+const WORDS_ONLY = [...WRITING_SIDE, join(root, 'README.md')];
 
 test('GLOSSARY.md: 写作评委 and 出图配方 are entries, with the old names to avoid', { skip: noGlossary }, () => {
   const judge = entry('写作评委');

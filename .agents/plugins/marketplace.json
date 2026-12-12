@@ -17,6 +17,20 @@
         "authentication": "ON_INSTALL"
       },
       "category": "Developer Tools"
+    },
+    {
+      "name": "design-studio",
+      "source": {
+        "source": "git-subdir",
+        "url": "guohaonan-shy/harold-skills",
+        "path": "design-studio",
+        "ref": "release"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
     }
   ]
 }
