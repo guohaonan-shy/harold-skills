@@ -62,7 +62,10 @@ Antigravity ignores the branch named in a plugin marketplace manifest and clones
 pr-review` runs once per piece of work. Everything it writes into the knowledge base — spec, frozen
 design, tickets, the design archive after the code PR merged — is committed straight to home's main with
 `dyna home commit`, which stages only the files it is given; the issue's branch and the code PR carry
-code only (`skills/productivity/wiki-conventions/SKILL.md`, section 知识库落地). Triage cuts no branch: the
+code only (`skills/productivity/wiki-conventions/SKILL.md`, section 知识库落地). A multi-repository project
+commits it on home's issue branch instead, and `dyna issues set` / `reconcile` merge that branch into home's main
+when the issue closes (done or canceled; a `docs/spec/index.md` conflict is regenerated, any other stops and names
+the files). Triage cuts no branch: the
 branch comes with the first line of code.
 **One state, on the issue** (`skills/engineering/issues/SKILL.md`): backlog → triage → in-design → todo →
 in-progress → in-review → done, plus canceled. backlog is an open issue with no `status:*` label;

@@ -368,7 +368,7 @@ func listCommand(d Deps) *cobra.Command {
 // ---------- remove ----------
 
 func removeCommand(d Deps) *cobra.Command {
-	c := leaf("remove <路径>", "删 worktree：先停掉当前目录在里面的进程（调用者自己和它的上级除外）、解锁、再删 worktree、再删它的分支（--keep-branch 保留）；里面有没提交的改动就拒绝（--force 才删）。里面嵌着别的仓库的 worktree（dyna worktree embed 建的）先删它们和它们的分支，任一个有没提交的改动或没推上去的提交就拒绝",
+	c := leaf("remove <路径>", "删 worktree：先停掉当前目录在里面的进程（调用者自己和它的上级除外）、解锁、再删 worktree、再删它的分支（--keep-branch 保留）；里面有没提交的改动就拒绝（--force 才删）。里面嵌着别的仓库的 worktree（dyna worktree embed 建的）先删它们和它们的分支，任一个有没提交的改动或没推上去的提交就拒绝。home 上多仓库 issue 的分支有既不在 origin 也不在主分支上的提交时拒绝（--keep-branch 留着分支才删）",
 		registry.CallerSession, "dyna worktree list --repo <主 checkout>", func(cmd *cobra.Command, args []string) error {
 			f := cmd.Flags()
 			repo, _ := f.GetString("repo")
@@ -416,6 +416,19 @@ func remove(d Deps, repo, path string, keepBranch, force bool) error {
 	if e.Branch != "" && !keepBranch {
 		if isBase(main, e.Branch) {
 			return nexterr.New("dyna worktree remove "+path+" --keep-branch", "分支 %s 是基准分支，不跟着 worktree 删；只删 worktree 就加 --keep-branch", e.Branch)
+		}
+		// A multi-repository issue's branch of home (bound to its project) carries the issue's knowledge until the
+		// issue closes and dyna merges it into home's main: commits that are neither on a remote nor on main exist
+		// only here.
+		if bound, err := gitrun.Run(main, "config", "--get", "branch."+e.Branch+".idea-loop-project"); err == nil && strings.TrimSpace(bound) != "" {
+			only, err := gitrun.Run(main, "log", "--oneline", e.Branch, "--not", "--remotes", "HEAD")
+			if err != nil {
+				return err
+			}
+			if s := strings.TrimSpace(only); s != "" {
+				return nexterr.New("在 "+e.Path+" 里 dyna git push 推上去再重跑；只删 worktree、留着分支就加 --keep-branch",
+					"home 的 issue 分支 %s 有既不在 origin 也不在主分支上的提交（issue 关闭时要合进 home 主分支），没有删任何东西：\n%s", e.Branch, indent(s))
+			}
 		}
 	}
 	if !force {

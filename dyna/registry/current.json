@@ -1982,7 +1982,7 @@
       "command": "issues reconcile",
       "module": "issues",
       "use": "reconcile <docs>",
-      "summary": "PR 全合并 → done；PR 全 ready → in-review；in-progress 的父 issue 子 issue 全关 → done；每个开着的、有子 issue 的放量父 issue（kind:rollout）把它所在 Project 里新进的、还没被它挡的开着的同仓库 issue 补标成被它挡着，写出补了哪些（在做的单列）；旧 label、两个 status label、在 in-design / todo / in-review 的父 issue 报问题",
+      "summary": "PR 全合并 → done（多仓库项目跟 set 一样合 home 的 issue 分支）；PR 全 ready → in-review；in-progress 的父 issue 子 issue 全关 → done；每个开着的、有子 issue 的放量父 issue（kind:rollout）把它所在 Project 里新进的、还没被它挡的开着的同仓库 issue 补标成被它挡着，写出补了哪些（在做的单列）；旧 label、两个 status label、在 in-design / todo / in-review 的父 issue 报问题",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -1997,7 +1997,7 @@
       "command": "issues set",
       "module": "issues",
       "use": "set <docs> <state> <n>...",
-      "summary": "翻 issue 的状态：先逐个核对，再写；done / canceled 先关 issue 再去 label；碰 UI 的 spec 定稿后翻 in-design，设计冻结后翻 todo；父 issue（有子 issue）只走 triage → in-progress（它的 spec 没有「需要 grill」「待定」才翻），不进 in-design / todo / in-review，子 issue 全关后由 reconcile 翻 done",
+      "summary": "翻 issue 的状态：先逐个核对，再写；done / canceled 先关 issue 再去 label，多仓库项目再把 home 上这个 issue 的分支合进 home 主分支并推送（docs/spec/index.md 冲突就重新生成，别的冲突停下、报出文件）；碰 UI 的 spec 定稿后翻 in-design，设计冻结后翻 todo；父 issue（有子 issue）只走 triage → in-progress（它的 spec 没有「需要 grill」「待定」才翻），不进 in-design / todo / in-review，子 issue 全关后由 reconcile 翻 done",
       "caller": "session",
       "next": "dyna issues check <docs> <状态> <n>",
       "args": [
@@ -4323,7 +4323,7 @@
       "command": "worktree remove",
       "module": "worktree",
       "use": "remove <路径>",
-      "summary": "删 worktree：先停掉当前目录在里面的进程（调用者自己和它的上级除外）、解锁、再删 worktree、再删它的分支（--keep-branch 保留）；里面有没提交的改动就拒绝（--force 才删）。里面嵌着别的仓库的 worktree（dyna worktree embed 建的）先删它们和它们的分支，任一个有没提交的改动或没推上去的提交就拒绝",
+      "summary": "删 worktree：先停掉当前目录在里面的进程（调用者自己和它的上级除外）、解锁、再删 worktree、再删它的分支（--keep-branch 保留）；里面有没提交的改动就拒绝（--force 才删）。里面嵌着别的仓库的 worktree（dyna worktree embed 建的）先删它们和它们的分支，任一个有没提交的改动或没推上去的提交就拒绝。home 上多仓库 issue 的分支有既不在 origin 也不在主分支上的提交时拒绝（--keep-branch 留着分支才删）",
       "caller": "session",
       "next": "dyna worktree list --repo <主 checkout>",
       "args": [

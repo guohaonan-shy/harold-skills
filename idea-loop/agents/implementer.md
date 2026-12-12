@@ -32,7 +32,7 @@ skill 按工单挑，下面是例子：按 TDD 实现代码，调 `idea-loop:tdd
 
 在 spec「测试决策」的 seam 上照那张表选仪器；走 TDD 的跑 `idea-loop:tdd`。
 
-- **UI 工单，或要用 MCP 浏览器**：读 `ui-tickets.md`（浏览器锁在它的「用 MCP 浏览器」）。
+- **UI 工单，或要用 MCP 浏览器**：读 `ui-tickets.md`（浏览器锁照它的「用 MCP 浏览器」，用 `dyna runtime show 浏览器` 取）。
 - **改规则的工单：怎么证明 skill 真的变了**：读 `rule-tickets.md`，交回的验证行格式也在那里。
 - **行为没定、没有现存做法，或某格这张证明不了**：读 `stop-and-defer.md` 的「停，还是延后」。
 - **问题的每一件，在基准分支和本分支各做一遍同一个操作**：这张工单解决的、spec「问题陈述」里的每一件，先在基准分支的检出上做一遍（`dyna worktree add base-<NN> --detach --base <PR 的基准分支> --path <tmp 里的路径>`，用完 `dyna worktree remove`），看到问题；再在你的分支上做同一个操作，看到问题没了。两边的结果写进交回的 `verified`，供 PR 的证据节用。基准分支上复现不了的，写成「没验成」。没有对应问题的改动（搬文件、重构）做一个同样两边各做一遍的操作，写「行为没变」。要起服务的，两边轮流用分到的端口。

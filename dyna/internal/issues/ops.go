@@ -1205,6 +1205,9 @@ type FlipOpts struct {
 	From       *string // the state the caller says the issue is in; the issue is then not read
 	Parent     bool    // the caller says the issue has sub-issues; counts only when the issue is not read
 	Repo       string  // the project's repository
+	// OnClose runs after a flip closed issue #n (done or canceled); its lines follow the flip's, its error stops
+	// SetState with the issue already closed.
+	OnClose func(n int) ([]string, error)
 }
 
 type flip struct {
@@ -1316,14 +1319,22 @@ func SetState(gh GH, docs, state string, numbers []int, o FlipOpts) ([]string, e
 			suffix = fmt.Sprintf("（关闭，%s）", reason)
 		}
 		lines = append(lines, fmt.Sprintf("#%d: %s → %s%s", f.it.Number, f.cur, state, suffix))
+		if _, closes := Closed[state]; closes && o.OnClose != nil {
+			after, err := o.OnClose(f.it.Number)
+			lines = append(lines, after...)
+			if err != nil {
+				return lines, fmt.Errorf("#%d 已关闭；%w", f.it.Number, err)
+			}
+		}
 	}
 	return lines, nil
 }
 
 // Reconcile flips what needs no judgement: every PR merged → done; every PR ready → in-review. Then, for every open
 // rollout parent, it blocks the issues that joined its Projects since (BlockForRollouts), and says which. In a
-// multi-repository project of docs the PRs of every repository of its 「仓库」 table count.
-func Reconcile(gh GH, docs string) (done, problems []string, err error) {
+// multi-repository project of docs the PRs of every repository of its 「仓库」 table count. onClose, when not nil, runs
+// after each issue it closes, as FlipOpts.OnClose does for SetState.
+func Reconcile(gh GH, docs string, onClose func(n int) ([]string, error)) (done, problems []string, err error) {
 	open, err := OpenIssues(gh, "")
 	if err != nil {
 		return nil, nil, err
@@ -1360,6 +1371,13 @@ func Reconcile(gh GH, docs string) (done, problems []string, err error) {
 		moved[a.N] = a.To
 		if _, closes := Closed[a.To]; closes {
 			gone[a.N] = true
+			if onClose != nil {
+				after, err := onClose(a.N)
+				done = append(done, after...)
+				if err != nil {
+					return done, problems, fmt.Errorf("#%d 已关闭；%w", a.N, err)
+				}
+			}
 		}
 	}
 	blocks, err := BlockForRollouts(gh, open, gone, moved)
