@@ -1,7 +1,7 @@
 // Skill wording says where things are in one way (docs/spec/skills-read-home, ticket 05): the project directory
 // (`<home>/projects/<名字>/`) holds `docs/` and the bootstrap files; the code stays in the code worktree. The term is
 // defined once, in wiki-conventions「项目目录」; the places that start a subagent hand it the project directory in the
-// prompt; the multi-repository branches are gone (one issue changes one repository); the issue categories live in
+// prompt; a multi-repository project (ISSUE_TRACKER.md「仓库」) is told apart in the spec and ticket templates; the issue categories live in
 // ISSUE_TRACKER.md「分类 label」. Ticket 05 started with skills/engineering and skills/productivity; ticket 06 widened
 // the scan to all of skills/ and agents/ (every subagent definition reads the project directory from its caller's prompt).
 import { test } from 'node:test';
@@ -81,16 +81,27 @@ test('every skill that has a <docs> says it is <项目目录>/docs/', () => {
   assert.deepEqual(missing, []);
 });
 
-test('one issue changes one repository: the multi-repository branches are gone', () => {
+test('a multi-repository project is one whose ISSUE_TRACKER.md has a 「仓库」 table: only there the spec lists 涉及仓库 and each ticket its 仓库', () => {
+  // docs/spec/multi-repo-orchestration ticket 02 replaced 「one issue changes one repository」 (the old multi-repo.md
+  // branch of implement stays deleted; there is no 主 PR, every changed repository has its own PR)
   assert.ok(!existsSync(join(root, 'skills/engineering/implement/references/multi-repo.md')));
   const hits = [];
-  for (const f of docs) {
-    const text = readFileSync(f, 'utf8');
-    for (const re of [/「仓库」/, /多个仓库|几个仓库|多仓库/, /每个要改的仓库/, /\*\*仓库\*\*/, /主 PR/]) {
-      if (re.test(text)) hits.push(`${relative(root, f)}: ${re}`);
-    }
-  }
+  for (const f of docs) if (/主 PR/.test(readFileSync(f, 'utf8'))) hits.push(relative(root, f));
   assert.deepEqual(hits, []);
+
+  const spec = read('skills/engineering/to-spec/SKILL.md');
+  const template = spec.slice(spec.indexOf('<spec-template>'), spec.indexOf('</spec-template>'));
+  assert.match(template, /多仓库项目（`ISSUE_TRACKER\.md` 有「仓库」一节）加 `## 涉及仓库`：`references\/multi-repo\.md`/, 'the spec template points a multi-repository project at its 涉及仓库 section');
+  const multi = read('skills/engineering/to-spec/references/multi-repo.md');
+  assert.match(multi, /`ISSUE_TRACKER\.md` 有「仓库」一节/, 'it says how to tell a multi-repository project');
+  assert.match(multi, /```markdown\n## 涉及仓库\n/, 'it shows the section');
+  assert.match(multi, /没有「仓库」一节的项目不写它/, 'a one-repository spec does not have it');
+
+  const ticket = read('skills/engineering/to-ticket/SKILL.md');
+  const fence = ticket.slice(ticket.indexOf('```markdown'), ticket.indexOf('```', ticket.indexOf('```markdown') + 3));
+  assert.match(fence, /\*\*仓库\*\*：/, 'the ticket template has a 仓库 line');
+  assert.match(ticket, /`ISSUE_TRACKER\.md` 有「仓库」一节[^\n]*\*\*仓库\*\*|\*\*仓库\*\*[^\n]*`ISSUE_TRACKER\.md` 有「仓库」一节/, 'it says the line is for a multi-repository project only');
+  assert.match(ticket, /不按仓库切[^\n]*一张工单可以同时改几个仓库/, 'tickets are cut by the spec, not by repository');
 });
 
 test('the issue categories live in ISSUE_TRACKER.md「分类 label」, not in AGENTS.md', () => {

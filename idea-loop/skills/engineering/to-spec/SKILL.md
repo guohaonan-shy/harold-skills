@@ -18,7 +18,7 @@ spec 只给下游 agent 读（切工单、探路、实现、review），节的�
 
 4. **写 spec**：写进 `docs/spec/<slug>/<slug>.md`，slug 全局唯一，且不同于 transcript 的 slug。frontmatter：`type: spec`、`tags`、`summary`（一句话，≤60 字）、`related`（有 transcript 挂 `"[[<transcript-slug>]]"`，再挂相关的 spec 与 ADR，没有留空列表）。完成条件：模板每节都有内容，或写明「不涉及」。
 
-   spec 没有自己的状态，走到哪只看它覆盖的 issue。覆盖了已有的 issue，号码写进 frontmatter 的 `issues`；一个都没覆盖：人在场，照 `idea-loop:issues` 的「开一个 issue」按人说的用 `dyna issues new` 开成 todo 并写进 `issues`，不在场，停下问人。
+   spec 没有自己的状态，走到哪只看它覆盖的 issue。覆盖了已有的 issue，号码写进 frontmatter 的 `issues`；一个都没覆盖的，照 `references/no-issue.md`。
 
    frontmatter 之后是 `# <标题>`，再照 `<spec-template>`。
 
@@ -36,6 +36,8 @@ spec 只给下游 agent 读（切工单、探路、实现、review），节的�
 
 给下游什么：这份 spec 还没定稿，issue 翻 todo 前它要被删掉。
 
+多仓库项目（`ISSUE_TRACKER.md` 有「仓库」一节）加 `## 涉及仓库`：`references/multi-repo.md`。
+
 ## 问题陈述
 
 给下游什么：用户现在遇到什么问题，下游照它找代码、定验收。用户视角，不是「我们要建 X」；每个问题一个小节，只写文字：测了什么、看到什么、本该是什么，带一个具体例子，原因写在同一段里，一条原因对应一处证据。没复现的，句末标「（未复现：卡在哪；依据：…）」，只用于人确认过不复现的；复现推翻了先前的说法，写「修正：原先认为 X，实测是 Y」。新功能写现在哪里不够用。失败输出、堆栈、查询语句、整段日志放文件，小节末尾写「复现材料：`<路径>`」。
@@ -52,6 +54,7 @@ spec 只给下游 agent 读（切工单、探路、实现、review），节的�
 同一行为的其他入口（页面、接口、调用方）逐个标纳入还是排除，排除的写理由，只在这里列。
 
 只有需要精细 UI 设计（改页面布局、改用户路径、新增页面，或 `DESIGN.md` 没覆盖 / 规范冲突）才加 `### 前端交互` 子小节：每场景一行（触发 → 变化），开头标「待补图：设计冻结时按冻结画布补交互图，替换本节文字」。做设计时读它，命令靠有没有这一小节判断 spec 碰不碰 UI；不涉及的不写，按 `DESIGN.md` 或已有组件可复用的局部 UI / a11y 修正也不写（跳过 `in-design`，在 PR 附改前 / 改后截图）。
+
 
 ## User Stories
 

@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode"
+
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/repos"
 )
 
 // Listed is one spec found under docs/spec/, as `check` reports it.
@@ -40,12 +42,18 @@ func readOrEmpty(p string) string {
 
 // Check reads docs/spec/: the specs there, and the problems with the layout (the old flat layout, a spec
 // directory without its spec file, a status line left over from the old state machine, a spec whose seven sections
-// are missing or out of order, a spec that changes agent documents without a 「杠杆诊断」 section).
+// are missing or out of order, a spec that changes agent documents without a 「杠杆诊断」 section). In a
+// multi-repository project (its ISSUE_TRACKER.md has a 「仓库」 table) also a spec without 「涉及仓库」, a ticket without
+// a 「仓库」 line, a repository name the table does not have, and a table it cannot read.
 func Check(docs string) Report {
 	r := Report{Specs: []Listed{}, Problems: []string{}}
 	root := filepath.Join(docs, "spec")
 	if !isDir(root) {
 		return r
+	}
+	rs, err := repos.Read(docs)
+	if err != nil {
+		r.Problems = append(r.Problems, err.Error())
 	}
 	entries, err := os.ReadDir(root)
 	if err != nil {
@@ -82,6 +90,7 @@ func Check(docs string) Report {
 			for _, p := range StructureProblems(md) {
 				r.Problems = append(r.Problems, fmt.Sprintf("docs/spec/%s/%s.md %s", name, name, p))
 			}
+			r.Problems = append(r.Problems, RepoProblems(name, md, p, rs)...)
 			l := Listed{Slug: name, File: file, Issues: []any{}, Tickets: tickets}
 			for _, ref := range IssuesOf(md) {
 				if ref.IsKey() {
