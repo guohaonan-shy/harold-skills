@@ -71,5 +71,5 @@
 - **Triage 团队可能没开**：没开的，`ISSUE_TRACKER.md` 写「triage：跳过」，backlog 直接到 todo。
 - **PR 带 issue 的号**；PR 合并才算 done，跟 GitHub 一致。
 - **不读不写**：Linear 的 Project、Cycle、Estimate。放量父 issue 和放量挡路只在 GitHub 项目上用，Linear 上要挡用 blocked by。
-- Linear 的 PR 与 issue 是多对多的，idea-loop 仍按一个 issue 一个会话、一个 PR 用。
+- Linear 的 PR 与 issue 是多对多的，idea-loop 仍按一个 issue 一个会话、每个改到的仓库一个 PR 用（单仓库项目就是一个 PR）。
 - `issues` 里写 GitHub issue 的命令（`set`、`new`、`sub`、`candidates`、`reconcile` 这些）在 Linear 项目上会被拒绝；`backlog`、`read`、`note`、`priority`、`type` 也不跑。都改用上面的工具，翻状态前仍先跑 `check --from`。例外是 `dyna issues new … --repo=<owner/repo>`：它自己点名了一个 GitHub 仓库（比如把插件的问题开到插件仓库），Linear 项目也能用。

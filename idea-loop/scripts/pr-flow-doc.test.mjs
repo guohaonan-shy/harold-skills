@@ -149,6 +149,21 @@ test('implement and implementer: a multi-repository ticket gets three inputs per
   assert.match(tickets, /没列的仓库一个提交也没有/);
 });
 
+test('multi-repository: the one-PR sentences of implement, pr and the Linear reference are scoped to a single repository or judged per repository', () => {
+  const lineWith = (doc, needle) => doc.split('\n').find((l) => l.includes(needle)) ?? '';
+  const implement = read('skills/engineering/implement/SKILL.md');
+  assert.match(lineWith(section(implement, '## 前提'), '一个 PR'), /多仓库/, '「一份 spec 一条分支、一个 PR」 names the multi-repository case');
+  assert.match(lineWith(section(implement, '## 开工：先开 PR'), 'PR 开齐'), /单仓库/, 'the PR check before dispatching is for a single repository');
+  const startOfRun = read('skills/engineering/implement/references/start-of-run.md');
+  assert.match(lineWith(startOfRun, '**PR 在**'), /多仓库项目[^\n]*multi-repo\.md/, 'a multi-repository run skips the PR check and is pointed at multi-repo.md');
+  const open = section(read('skills/engineering/pr/SKILL.md'), '## 开 draft PR');
+  assert.doesNotMatch(open, /prs\.md` 已在就是开过了/, 'prs.md existing does not mean the second repository has its PR');
+  assert.match(open, /prs\.md` 里已有这个仓库的 PR 就是开过了/);
+  const linear = read('skills/engineering/issues/references/linear.md');
+  assert.doesNotMatch(linear, /一个 issue 一个会话、一个 PR/);
+  assert.match(linear, /一个 issue 一个会话[^\n]*每个改到的仓库一个 PR/);
+});
+
 test('pr: one PR in each repository the issue changes; when it is in-review / done is written once, in issues', () => {
   const pr = read('skills/engineering/pr/SKILL.md');
   assert.match(pr, /一个 issue 在它改到的每个仓库一个 PR（单仓库项目就是一个 issue 一个 PR）/);

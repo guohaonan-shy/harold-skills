@@ -10,7 +10,7 @@ description: 把一份已切好工单的 spec 实现完。spec 的工单已切�
 ## 前提
 
 - 人调 `/idea-loop:implement <spec-slug>`，或调用方要求做完一份 spec。一份 spec 的工单全部做完才算完：只要求做几张的，停下告诉人 spec 该拆开（或把不做的部分移出去），不开工。
-- **当前 worktree 就是集成分支**：一份 spec 一条分支、一个 PR，不在这里建、切分支。工作区不干净或当前就是基准分支，停下告诉人。
+- **当前 worktree 就是集成分支**：一份 spec 一条分支、一个 PR（多仓库项目是每个嵌入的仓库各一），不在这里建、切分支。工作区不干净或当前就是基准分支，停下告诉人。
 - `dyna spec check <docs>` 不报旧布局，`tickets/` 下有工单；否则停：旧布局照它提示的迁移，没切票先跑 `idea-loop:to-ticket`。`<docs>` 指 `<项目目录>/docs/`（`idea-loop:wiki-conventions` 的「项目目录」），`<号>` 指 spec 的 `issues:` 里的 issue 号。
 - 每张工单第一次派出是新上下文，人不用在工单之间 `/clear`；卡住的工单在人做完决定后可能被叫回原执行方（见「人回复后」）。
 
@@ -18,19 +18,19 @@ scope 和工单照 spec 与 `idea-loop:to-ticket`：编排者不改 scope、不�
 
 ## 开工：先开 PR
 
-派工前核一遍 PR 开齐、issue 在 in-progress：不满足的，读 [references/start-of-run.md](references/start-of-run.md) 的「开工：先开 PR」。review loop 文件、Review 汇报的存档以这个 PR 的号命名（下文 `<PR 号>` 都指它）。
+派工前核一遍 PR 开齐（单仓库项目）、issue 在 in-progress：不满足的，读 [references/start-of-run.md](references/start-of-run.md) 的「开工：先开 PR」。review loop 文件、Review 汇报的存档以这个 PR 的号命名（下文 `<PR 号>` 都指它）。
 
 ## 账本
 
 不另建状态文件：
 
 - **已落地**：`dyna spec landed <base>` 列出的 commit（message 里有一行 `Ticket: <NN>-<slug>` 的）。用这条命令，不按 git 的 trailer 读：环境会在 message 末尾另起一段追加署名，按 trailer 读会读空（坑）。
-- **等决定**：`.tmp/implement/<spec-slug>/pending.md`，每条记工单号、问题、选项（各带代价和能否回滚）、推荐、半成品的 worktree 和分支、原执行方的 agent id（起它时『子代理』能力返回的那个；会话压缩或重启后靠它找回）。丢了读 [references/start-of-run.md](references/start-of-run.md) 的「会话断了」。
+- **等决定**：`.tmp/implement/<spec-slug>/pending.md`，每条记工单号、问题、选项（各带代价和能否回滚）、推荐、半成品的 worktree 和分支、原执行方的 agent id（起它时『子代理』能力返回的那个；会话压缩或重启后靠它找回）。
 - **已按规则处理**：`.tmp/implement/<spec-slug>/handled.md`。每落地一张就把它交回的「按现有做法定的」、标「存量本次修」的 `found`、为不影响本次改动的存量开的 issue 记进来（工单号 + 做了什么 + 依据，开了 issue 的带链接）。执行方回收后这些内容就找不回来了，所以落地时立刻记。
 - **PR 清单**：`.tmp/implement/<spec-slug>/prs.md`（`idea-loop:pr` 的「开 draft PR」写的）。
 - 同目录还有 `evidence/`（素材）、`notes/`（explorer 笔记）、`browser.lock`。在跑的执行方记在会话里。
 
-**可派的工单**：没落地、不在等决定、不在跑、`Blocked by` 全已落地的工单。等决定的工单的下游因此也不派。会话断了：读 [references/start-of-run.md](references/start-of-run.md) 的「会话断了」。
+**可派的工单**：没落地、不在等决定、不在跑、`Blocked by` 全已落地的工单。等决定的工单的下游因此也不派。`pending.md` 丢了或会话断了：读 [references/start-of-run.md](references/start-of-run.md) 的「会话断了」。
 
 ## 派工
 
