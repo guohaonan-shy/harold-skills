@@ -30,6 +30,7 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/semver"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/seo"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/serve"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/session"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/spec"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/testcmd"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/ui"
@@ -110,6 +111,7 @@ func NewRoot(io IO) *cobra.Command {
 	root.AddCommand(agent.Command(agent.Deps{Env: io.Env, Stdout: io.Stdout, Stderr: io.Stderr}))
 	root.AddCommand(seo.Command(seo.Deps{Env: io.Env, Stdin: io.Stdin, Stdout: io.Stdout, GH: io.GH, Cwd: io.Cwd, Now: io.Now}))
 	root.AddCommand(rt.Command(rt.Deps{Env: io.Env, Stdin: io.Stdin, Stdout: io.Stdout, Stderr: io.Stderr, Now: io.Now, Cwd: io.Cwd}))
+	root.AddCommand(session.Command(session.Deps{Env: io.Env, Stdout: io.Stdout, Cwd: io.Cwd}))
 	root.AddCommand(pluginroot.Command(pluginroot.Deps{Env: io.Env, Stdout: io.Stdout}))
 	root.AddCommand(registryCommand(io), versionCommand(io))
 	return root

@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/console"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 )
@@ -231,6 +232,48 @@ func onlyNo(section string) bool {
 	return false
 }
 
+// SessionCapability is the capability whose how-to is `dyna session`, wherever dyna drives the console.
+const SessionCapability = "会话管理"
+
+var codeSpan = regexp.MustCompile("`([^`\n]+)`")
+
+// consoleCommands are the commands in a section's code (inline spans and fenced lines) that call the command line
+// of a console dyna has an implementation for, each once, in order.
+func consoleCommands(section string) []string {
+	var code []string
+	fenced := false
+	for _, line := range strings.Split(section, "\n") {
+		if t := strings.TrimSpace(line); strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
+			fenced = !fenced
+			continue
+		}
+		if fenced {
+			code = append(code, strings.TrimSpace(line))
+			continue
+		}
+		for _, m := range codeSpan.FindAllStringSubmatch(line, -1) {
+			code = append(code, m[1])
+		}
+	}
+	var out []string
+	seen := map[string]bool{}
+	for _, c := range code {
+		for _, cli := range console.CLIs {
+			if consoleCall(cli).MatchString(c) && !seen[c] {
+				seen[c] = true
+				out = append(out, c)
+			}
+		}
+	}
+	return out
+}
+
+// consoleCall matches a call of cli: the program name as a word that starts a command (at the start, or after a
+// shell separator), followed by a subcommand.
+func consoleCall(cli string) *regexp.Regexp {
+	return regexp.MustCompile(`(?:^|[;&|(]\s*|\$\(\s*)` + regexp.QuoteMeta(cli) + `\s+[a-z]`)
+}
+
 // CheckDescription is what is wrong with one description, a line per problem, each naming its section (and item).
 // label is how the description is called in the lines.
 func CheckDescription(label, text string, caps []string, tmpl map[string][]TemplateItem) []string {
@@ -255,6 +298,11 @@ func CheckDescription(label, text string, caps []string, tmpl map[string][]Templ
 		if !ok {
 			add("「%s」：缺这一节", c)
 			continue
+		}
+		if c == SessionCapability {
+			for _, cmd := range consoleCommands(section) {
+				add("「%s」：写了控制台命令 `%s`，改成 `dyna session` 命令（这个控制台的命令只写在 dyna 的实现里）", c, cmd)
+			}
 		}
 		if onlyNo(section) {
 			continue

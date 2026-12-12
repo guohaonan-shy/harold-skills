@@ -383,6 +383,11 @@ func removeCommand(d Deps) *cobra.Command {
 	return c
 }
 
+// Remove is `dyna worktree remove` for another module (closing a session's workspace), printing to out.
+func Remove(out io.Writer, repo, path string, keepBranch, force bool) error {
+	return remove(Deps{Stdout: out}, repo, path, keepBranch, force)
+}
+
 func remove(d Deps, repo, path string, keepBranch, force bool) error {
 	const list = "dyna worktree list --repo <主 checkout>"
 	if repo == "" {

@@ -3538,6 +3538,306 @@
       ]
     },
     {
+      "command": "session chat",
+      "module": "session",
+      "use": "chat",
+      "summary": "在已有工作区里开一个 chat 并发出 --prompt，打印会话 id",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "agent",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "用哪个 agent；不给用控制台的默认 agent"
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "打印 JSON"
+        },
+        {
+          "name": "prompt",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "第一条消息"
+        },
+        {
+          "name": "workspace",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "工作区路径"
+        }
+      ]
+    },
+    {
+      "command": "session close",
+      "module": "session",
+      "use": "close <工作区路径>",
+      "summary": "收工作区：照 dyna worktree remove 停掉里面的进程、删 worktree 和分支（有没提交的改动就拒绝，--force 才删）；--end-self 再结束本会话。先 cd 出工作区再跑",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "工作区路径",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "end-self",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "收完再结束本会话（会话收尾用）"
+        },
+        {
+          "name": "force",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "有没提交的改动也删"
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "打印 JSON"
+        },
+        {
+          "name": "repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "主 checkout 的目录；不给就从工作区自己找"
+        }
+      ]
+    },
+    {
+      "command": "session list",
+      "module": "session",
+      "use": "list",
+      "summary": "列没归档的工作区（路径、分支、标题、分组、看板列 id）和各自的会话（id、状态）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "group",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "只列这个分组的"
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "打印 JSON"
+        },
+        {
+          "name": "limit",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "最多几个（0 不限）"
+        }
+      ]
+    },
+    {
+      "command": "session open",
+      "module": "session",
+      "use": "open",
+      "summary": "开一个工作区（--repo 的 worktree），给了 --prompt 就在里面开一个 chat 并发出它；再按 --title、--group 归位。打印工作区（路径、分支、标题、分组）和 chat 的会话 id；开了但归位没成也退出 1，报错里有路径和会话 id",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "agent",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "chat 用哪个 agent；不给用控制台的默认 agent"
+        },
+        {
+          "name": "base",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "新分支从哪个 ref 起，如 origin/main；不给用仓库默认"
+        },
+        {
+          "name": "branch",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "分支；只有 origin 有时先在本地建出来；不给由控制台定"
+        },
+        {
+          "name": "group",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "分组：triage、in-design、in-progress、in-review、done"
+        },
+        {
+          "name": "issue",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "关联的 issue 号"
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "打印 JSON"
+        },
+        {
+          "name": "name",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "工作区的名字（也是目录名）"
+        },
+        {
+          "name": "prompt",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "在工作区里开 chat 并发出的第一条消息；不给就只开工作区"
+        },
+        {
+          "name": "repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "主 checkout 的目录（工作区是它的 worktree）"
+        },
+        {
+          "name": "title",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "标题，如「<仓库名>#<号> <标题>」"
+        }
+      ]
+    },
+    {
+      "command": "session read",
+      "module": "session",
+      "use": "read <会话 id|self>",
+      "summary": "读一个会话的对话（最新的在最后）和它这一轮的状态",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "打印 JSON"
+        },
+        {
+          "name": "limit",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "最新的几条"
+        }
+      ]
+    },
+    {
+      "command": "session send",
+      "module": "session",
+      "use": "send <会话 id|self> <原文>",
+      "summary": "给一个会话发一条消息（会话忙就排在这一轮后面），打印 request id，交给 wait 等这一轮结束",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "原文",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "打印 JSON"
+        }
+      ]
+    },
+    {
+      "command": "session set",
+      "module": "session",
+      "use": "set",
+      "summary": "把工作区移到 --group、标题改成 --title（只给一个就只改一个）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "group",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "分组：triage、in-design、in-progress、in-review、done"
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "打印 JSON"
+        },
+        {
+          "name": "title",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "标题"
+        },
+        {
+          "name": "workspace",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "工作区路径（自己的就是 $PWD）"
+        }
+      ]
+    },
+    {
+      "command": "session wait",
+      "module": "session",
+      "use": "wait <request id>",
+      "summary": "等 send 发出的那条消息所在的一轮结束：反复等，每次最多控制台允许的上限，直到结束或 --limit 用完。结束退出 0（outcome 是 success 才是答了，读回复用 read）；--limit 用完退出 2（status timed_out）；控制台说不清的（status 写原因）退出 1",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "打印 JSON"
+        },
+        {
+          "name": "limit",
+          "kind": "flag",
+          "required": false,
+          "value": "duration",
+          "description": "最多等多久，如 30m"
+        }
+      ]
+    },
+    {
       "command": "spec check",
       "module": "spec",
       "use": "check <docs>",
