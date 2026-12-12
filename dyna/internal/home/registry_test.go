@@ -27,6 +27,7 @@ func TestRegistryJSONHasEveryHomeCommandWithItsCallerAndItsArguments(t *testing.
 		"home where":          registry.CallerSession,
 		"home projects":       registry.CallerSession,
 		"home dispatch":       registry.CallerSession,
+		"home merge-issue":    registry.CallerSession,
 	}
 	have := map[string]registry.Command{}
 	for _, c := range reg.Commands {
@@ -62,6 +63,7 @@ func TestRegistryJSONHasEveryHomeCommandWithItsCallerAndItsArguments(t *testing.
 		"home map":            "hook:flag",
 		"home projects":       "",
 		"home dispatch":       "at:flag",
+		"home merge-issue":    "号:positional,project:flag",
 	} {
 		if got := argNames(name); got != args {
 			t.Errorf("%s takes %q, want %q", name, got, args)

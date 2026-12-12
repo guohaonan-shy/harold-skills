@@ -172,6 +172,15 @@ func expandHome(path string, env Env) string {
 	return path
 }
 
+// nearestDir is path when it is a directory, else its deepest existing ancestor.
+func nearestDir(path string) string {
+	cur := path
+	for !isDir(cur) && filepath.Dir(cur) != cur {
+		cur = filepath.Dir(cur)
+	}
+	return cur
+}
+
 // realish is the deepest existing ancestor made real (macOS /var → /private/var), the missing rest appended.
 func realish(path string) string {
 	abs, _ := filepath.Abs(path)
@@ -193,7 +202,11 @@ func fail(code, msg string, entry *Entry) Found {
 }
 
 func resolve(entry Entry, codeRoot string, env Env) Found {
-	h := Dir(env)
+	return resolveIn(Dir(env), entry, codeRoot, env)
+}
+
+// resolveIn is resolve with the project directory under h: home, or a worktree of home.
+func resolveIn(h string, entry Entry, codeRoot string, env Env) Found {
 	projectDir := filepath.Join(h, "projects", entry.Name)
 	docs := filepath.Join(projectDir, "docs")
 	if !isDir(docs) {
@@ -224,12 +237,23 @@ func gitOut(cwd string, args ...string) (string, bool) {
 	return strings.TrimSpace(string(out)), true
 }
 
-// Locate finds the project for a session in cwd, or the project called name when it is not empty.
+// Locate finds the project for a session in cwd, or the project called name when it is not empty. In a worktree
+// of home (a multi-repository issue's workspace) the project directory is the worktree's projects/<名字>/, and with
+// no name the project is the one the worktree's branch was opened for.
 func Locate(cwd string, env Env, name string) Found {
 	h := Dir(env)
 	var list []Entry
 	if b, err := os.ReadFile(filepath.Join(h, "AGENTS.md")); err == nil {
 		list = ParseProjects(string(b))
+	}
+	root := h
+	if wt, ok := WorktreeOf(cwd, env); ok {
+		root = wt
+		if name == "" {
+			if name = boundProject(wt, list); name == "" {
+				return fail("unlisted", "当前目录是 home 的 worktree，看不出是哪个项目的 issue 分支：带 --project <名字>", nil)
+			}
+		}
 	}
 	if name != "" {
 		var entry *Entry
@@ -244,7 +268,7 @@ func Locate(cwd string, env Env, name string) Found {
 		if entry == nil {
 			return fail("unlisted", "项目清单里没有「"+name+"」："+NotConnected, nil)
 		}
-		return resolve(*entry, expandHome(entry.Path, env), env)
+		return resolveIn(root, *entry, expandHome(entry.Path, env), env)
 	}
 	top, ok := gitOut(cwd, "rev-parse", "--show-toplevel")
 	if !ok || top == "" {
@@ -268,13 +292,16 @@ func Locate(cwd string, env Env, name string) Found {
 }
 
 // LocateByDocs finds the project the directory docs is the knowledge base of: <home>/projects/<名字>/docs is that
-// project. Any other directory is not in home: not-moved when the directory it sits in has idea-loop's bootstrap
+// project, and so is <worktree of home>/projects/<名字>/docs (in that worktree). Any other directory is not in home: not-moved when the directory it sits in has idea-loop's bootstrap
 // files or a docs/ with a spec/ or adr/, not-connected otherwise.
 func LocateByDocs(docs string, env Env) Found {
 	dir := realish(docs)
 	projectDir := filepath.Dir(dir)
 	if filepath.Base(dir) == "docs" && filepath.Dir(projectDir) == realish(filepath.Join(Dir(env), "projects")) {
 		return Locate("", env, filepath.Base(projectDir))
+	}
+	if wt, ok := WorktreeOf(nearestDir(dir), env); ok && filepath.Base(dir) == "docs" && filepath.Dir(projectDir) == filepath.Join(wt, "projects") {
+		return Locate(wt, env, filepath.Base(projectDir))
 	}
 	if hasBootstrap(projectDir) {
 		return fail("not-moved", NotMoved, nil)

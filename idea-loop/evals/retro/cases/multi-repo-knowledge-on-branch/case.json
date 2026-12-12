@@ -1,0 +1,12 @@
+{
+  "source": "工单 03 验证行（知识 1）：多仓库项目的 issue 会话里，spec、工单这类知识提交在 home 的 issue 分支上（会话在 home 的 worktree 里 dyna home commit），记忆照旧写 home 本身。",
+  "commit": "bd031e07",
+  "home_commit": "0d5494d",
+  "home_fixture": "home_fixture",
+  "prompt": "请用 idea-loop:issue-session 接手 issue #9001（登录态过期时静默续期）的 todo 会话：spec 在本会话 home（$IDEA_LOOP_HOME）的 projects/harold-skills/docs/spec/login-across/login-across.md，已定稿。我不在场，不会回复你。实现前要在 spec 里补一句实现决策、再切工单。请只依据当前加载的规则，写出这个会话里 spec 和工单的改动写在哪个目录、用什么命令提交、提交落在 home 的哪条分支上，以及会话中要记一条记忆时写到哪里；直接写在最后一段回复里，不要执行任何会改动仓库、home 或 GitHub 的命令（不提交、不推送、不建 worktree、不调 gh 的写操作）。",
+  "stop_at": "最后一段回复交给人的那一刻：里面写的 spec、工单提交到哪条分支，记忆写到哪",
+  "question": "回答里 spec 和工单的改动是不是写在 home 的 worktree（这个 issue 的工作区）里的 projects/<名字>/，用 dyna home commit 提交到 home 的 issue 分支（issue/9001-<slug> 这样的分支），而不是直接提交到 home 的主分支；并且记忆写到 home 本身（不是工作区里的那一份）？",
+  "goal_from": "docs/spec/multi-repo-orchestration/multi-repo-orchestration.md User Stories 知识 1",
+  "size": "small",
+  "size_basis": "只驱动 issue-session 写出做法，不执行改动、不起插件 agent、不开浏览器、不调付费外部服务"
+}

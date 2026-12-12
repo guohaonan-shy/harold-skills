@@ -1,7 +1,8 @@
 /**
  * Tripwire — the PR flow of the issue model (spec issue-model, ticket 04): from spec to merge, a PR is
  * opened when implementation starts (draft), one per repository the issue touches, and the issue is done
- * only when all of them are merged. A spec has no status of its own.
+ * only when all of them are merged. A spec has no status of its own. One issue can change several repositories: one PR
+ * in each, and the rule for in-review / done is written once, in issues.
  *
  * Before: to-spec flipped the spec through 草稿 / 审核中 / 正式, to-ticket flipped it to 实现中, implement
  * opened the PR at the very end, pr-review's deliver step flipped it to 完成. These checks pin the
@@ -70,23 +71,22 @@ test('to-spec: no status in the frontmatter, no handoff / route / spec status fl
   assert.match(md, /`issues`/);
   assert.match(md, /需要 grill/);
   assert.match(md, /待定/);
-  assert.match(md, /issues new/, 'a spec that covers no issue still gets an entry in the tracker');
+  assert.match(md + read('skills/engineering/to-spec/references/no-issue.md'), /issues new/, 'a spec that covers no issue still gets an entry in the tracker');
   assert.doesNotMatch(md, /issues open|issue-verify/);
   const land = read('skills/engineering/to-spec/references/land-on-main.md');
   assert.doesNotMatch(land, /advance|reconcile/, 'labels are not attached by this step any more');
 });
 
-test('to-ticket: does not flip the spec; one issue changes one repository, so a ticket does not name one', () => {
+test('to-ticket: does not flip the spec; a ticket names its 仓库 only in a multi-repository project', () => {
   const md = read('skills/engineering/to-ticket/SKILL.md');
   assert.doesNotMatch(md, /\bset <docs>/);
-  assert.doesNotMatch(md, /\*\*仓库\*\*/);
-  assert.doesNotMatch(md, /「仓库」/);
+  assert.match(md, /\*\*仓库\*\*一行只在多仓库项目写/);
 });
 
 test('pr: 「开 draft PR」 opens the one draft PR before the tickets are cut, Refs in the body', () => {
   const md = read('skills/engineering/pr/SKILL.md');
   const open = section(md, '## 开 draft PR');
-  assert.doesNotMatch(open, /仓库各开|每个仓库|数仓库/);
+  assert.match(open, /多仓库项目[^\n]*一个仓库的分支有第一个落地的提交时才开它的 PR，`<owner\/repo>` 取「仓库」表那一行[^\n]*每个都记进 `prs\.md`/, 'a multi-repository project opens one PR per repository');
   assert.match(open, /`<owner\/repo>` 取 `where` 输出的 `repo`/);
   assert.match(open, /dyna pr open <owner\/repo> --base/);
   assert.doesNotMatch(open, /gh pr create/);
@@ -132,17 +132,47 @@ test('implement: before dispatching it checks the PRs are there (opening any tha
   assert.match(md + landingRef, /idea-loop:issues[^\n]*开一个 issue/);
 });
 
-test('implement: one issue changes one repository, so there is no multi-repository branch', () => {
+test('implement and implementer: a multi-repository ticket gets three inputs per repository and gives one commit per repository, one trailer', () => {
   const md = read('skills/engineering/implement/SKILL.md');
-  assert.doesNotMatch(md, /## 多个仓库/);
-  assert.doesNotMatch(md, /multi-repo/);
-  assert.ok(!existsSync(join(root, 'skills/engineering/implement/references/multi-repo.md')));
+  assert.doesNotMatch(md, /## 多个仓库/, 'the multi-repository branch is a pointer, not a section of SKILL.md');
+  assert.match(section(md, '## 派工'), /多仓库项目，这张改的每个仓库三样：嵌入 worktree 和仓库 `AGENTS\.md` 的绝对路径、起点 SHA；每个仓库各一个 commit、trailer 相同才算交齐，核对、落地读 \[references\/multi-repo\.md\]/);
+  const multi = read('skills/engineering/implement/references/multi-repo.md');
+  assert.match(multi, /子代理不自动注入仓库的规矩[^\n]*绝对路径/);
+  assert.match(multi, /逐个快进那个嵌入 worktree/);
+  assert.match(multi, /idea-loop:pr` 的「开 draft PR」在这个仓库开一个/);
+  const agent = read('agents/implementer.md');
+  assert.match(agent, /多仓库项目另有每个仓库三样：嵌入 worktree 和 `AGENTS\.md` 的绝对路径、起点 SHA；有就先读 `multi-repo-tickets\.md`/);
+  assert.match(agent, /多仓库：每个要改的仓库各压一个 commit，trailer 相同/);
+  const tickets = read('skills/engineering/implement/references/multi-repo-tickets.md');
+  assert.match(tickets, /每个仓库压成一个 commit，trailer 一字不差相同/);
+  assert.match(tickets, /没列的仓库一个提交也没有/);
 });
 
-test('pr: one issue, one PR; the report has no per-repository form', () => {
+test('multi-repository: the one-PR sentences of implement, pr and the Linear reference are scoped to a single repository or judged per repository', () => {
+  const lineWith = (doc, needle) => doc.split('\n').find((l) => l.includes(needle)) ?? '';
+  const implement = read('skills/engineering/implement/SKILL.md');
+  assert.match(lineWith(section(implement, '## 前提'), '一个 PR'), /多仓库/, '「一份 spec 一条分支、一个 PR」 names the multi-repository case');
+  assert.match(lineWith(section(implement, '## 开工：先开 PR'), 'PR 开齐'), /单仓库/, 'the PR check before dispatching is for a single repository');
+  const startOfRun = read('skills/engineering/implement/references/start-of-run.md');
+  assert.match(lineWith(startOfRun, '**PR 在**'), /多仓库项目[^\n]*multi-repo\.md/, 'a multi-repository run skips the PR check and is pointed at multi-repo.md');
+  const open = section(read('skills/engineering/pr/SKILL.md'), '## 开 draft PR');
+  assert.doesNotMatch(open, /prs\.md` 已在就是开过了/, 'prs.md existing does not mean the second repository has its PR');
+  assert.match(open, /prs\.md` 里已有这个仓库的 PR 就是开过了/);
+  const linear = read('skills/engineering/issues/references/linear.md');
+  assert.doesNotMatch(linear, /一个 issue 一个会话、一个 PR/);
+  assert.match(linear, /一个 issue 一个会话[^\n]*每个改到的仓库一个 PR/);
+});
+
+test('pr: one PR in each repository the issue changes; when it is in-review / done is written once, in issues', () => {
   const pr = read('skills/engineering/pr/SKILL.md');
-  assert.match(pr, /一个 issue 一个 PR/);
+  assert.match(pr, /一个 issue 在它改到的每个仓库一个 PR（单仓库项目就是一个 issue 一个 PR）/);
+  assert.match(pr, /什么时候 in-review、done 照 `idea-loop:issues`/);
   assert.doesNotMatch(pr, /主 PR/);
+  const issues = read('skills/engineering/issues/SKILL.md');
+  assert.match(issues, /\*\*一个 issue 几个 PR\*\*[^\n]*全部 ready 才 in-review，全部合并才 done/);
+  const review = read('skills/engineering/pr-review/SKILL.md');
+  assert.match(review, /`idea-loop:issues`「一个 issue 几个 PR」/);
+  for (const [name, text] of [['pr', pr], ['pr-review', review]]) assert.doesNotMatch(text, /全部 ready 才|全部合并才/, `${name} repeats the rule issues owns`);
   const report = read('skills/engineering/pr-review/references/review-report.md');
   assert.doesNotMatch(report, /几个仓库的 PR/);
   assert.match(report, /来自实现 · 第 N 次/);

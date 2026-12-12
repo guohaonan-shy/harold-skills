@@ -15,7 +15,7 @@
 - 设计名：`<spec-slug>`；需求文件：spec 的绝对路径；项目目录的绝对路径
 - 起子代理、开浏览器、发页的做法：照 `dyna runtime show 子代理`、`dyna runtime show 浏览器`、`dyna runtime show 发布审阅页`
 
-做设计时发现推翻了 spec 里的某一句，照 `../SKILL.md` 的「设计会话」。人说「这块界面先不做」，它把设计挪到 `docs/design/pending/`：你在 spec 里写一句指向那里的指针和人说的理由，`commit` 到 home（不列 `pending/`）。
+做设计时发现推翻了 spec 里的某一句：摆给人，人认了就 `dyna issues set <docs> triage $ARGUMENTS --comment=<推翻的是哪一句>`，去 `../SKILL.md` 的「收尾」，人在 triage 会话里接着 grill。人说「这块界面先不做」，它把设计挪到 `docs/design/pending/`：你在 spec 里写一句指向那里的指针和人说的理由，`commit` 到 home（不列 `pending/`）。
 
 ## 写进 spec
 

@@ -299,6 +299,19 @@ func TestKnowledgeIssueTrackerLosesItsRepoSectionAndTakesTheCategories(t *testin
 	}
 }
 
+// A 「仓库」 table (a multi-repository project) is not the old one-line section: it moves into home as it is.
+func TestKnowledgeKeepsARepoTable(t *testing.T) {
+	k := newKnowledgeRig(t, noGH)
+	reposTable := "## 仓库\n\n| 仓库 | 本地路径 | 主分支 | 管什么 |\n|---|---|---|---|\n| acme/api | ~/code/api | main | 后端 |\n| acme/web | ~/code/web | main | 前端 |\n\n"
+	write(t, k.code, "ISSUE_TRACKER.md", strings.Replace(tracker, "## 仓库\n\nacme/example-app\n\n", reposTable, 1))
+	gitIn(t, k.code, "commit", "-q", "-am", "repos table")
+	k.apply(k.planFile(t, k.plan(t))).ok(t)
+	text := readFile(t, filepath.Join(k.home, "projects", "example-app", "ISSUE_TRACKER.md"))
+	if !strings.Contains(text, reposTable) || !strings.Contains(text, "## 调度") {
+		t.Errorf("the 仓库 table is gone:\n%s", text)
+	}
+}
+
 func TestKnowledgeLeavesTheCategoriesAloneWhenTheRepositoryHasNone(t *testing.T) {
 	k := newKnowledgeRig(t, noGH)
 	write(t, k.code, "AGENTS.md", "# example-app\n\n没有分类一节。\n")
