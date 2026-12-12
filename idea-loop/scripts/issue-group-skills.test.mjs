@@ -106,7 +106,7 @@ test('issue-session：设计会话一节——调 uiux-design，冻结提交到 
   assert.match(section, /提交到 home/);
   assert.match(section, /issues set <docs> todo \$ARGUMENTS --comment=/);
   assert.match(section, /references\/design-session\.md/);
-  // 推翻 spec 的一句只有部分设计会话走到，放在 design-session.md（multi-repo-orchestration 03 为字数线挪过去）
+  // 推翻 spec 的一句只有部分设计会话走到，所以写在 design-session.md 而不在 SKILL.md
   const design = readFileSync(join(root, 'skills/engineering/issue-session/references/design-session.md'), 'utf8');
   assert.match(design, /推翻了 spec 里的某一句[^\n]*issues set <docs> triage \$ARGUMENTS --comment=<推翻的是哪一句>[^\n]*「收尾」/);
   assert.match(section, /收尾/);

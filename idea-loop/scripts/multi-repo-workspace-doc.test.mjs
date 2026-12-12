@@ -1,4 +1,4 @@
-// docs/spec/multi-repo-orchestration ticket 03: a multi-repository project's issue session works in a worktree of
+// A multi-repository project's issue session works in a worktree of
 // home, with the code repositories embedded in it. The one-repository path of issue-session and wiki-conventions
 // stays as it was; the multi-repository steps sit behind one pointer each, and the commands they name exist.
 import { test } from 'node:test';

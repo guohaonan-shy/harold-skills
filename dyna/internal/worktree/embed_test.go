@@ -92,7 +92,6 @@ func TestEmbedPutsEachInvolvedRepositoryInTheWorkspaceOnItsBranchAndHomeStaysCle
 	if s := sh(t, m.home, "status", "--porcelain"); s != "" {
 		t.Fatal(s)
 	}
-	// again: nothing new, the same two
 	out, err := run("embed", m.spec)
 	if err != nil {
 		t.Fatal(err)
@@ -157,7 +156,6 @@ func TestRemoveOfTheWorkspaceRefusesUnpushedCommitsInAnEmbeddedRepositoryThenTak
 			t.Fatal("removed after the refusal:", p)
 		}
 	}
-	// uncommitted work in one of them is refused too, naming it
 	writeFile(t, filepath.Join(m.ws, "web", "loose.txt"), "x\n")
 	sh(t, filepath.Join(m.ws, "api"), "push", "-q", "-u", "origin", "issue/7-cross")
 	if _, err := run("remove", m.ws, "--repo", m.home); err == nil || !strings.Contains(err.Error(), "web") || !strings.Contains(err.Error(), "没提交的改动") {
