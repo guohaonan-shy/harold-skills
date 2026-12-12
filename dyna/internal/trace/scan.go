@@ -182,6 +182,11 @@ func Scan(opts ScanOptions, d Deps) (ScanResult, error) {
 		project:    opts.Project,
 	}
 	userHome := home.UserHome(d.Env)
+	pluginDir, version := newestPlugin(userHome)
+	refs := referenceFiles(pluginDir)
+	for _, r := range refs {
+		d.refFiles = append(d.refFiles, r.Path)
+	}
 
 	// Only the logs of main sessions: a subagent's log is one level deeper (<session>/subagents/…) and is read in
 	// with its main session.
@@ -251,7 +256,7 @@ func Scan(opts ScanOptions, d Deps) (ScanResult, error) {
 			res.Bypass[key] += n
 		}
 	}
-	res.References, res.cacheVersion = zeroReads(userHome, res.Sessions)
+	res.References, res.cacheVersion = zeroReads(refs, res.Sessions), version
 	return res, nil
 }
 
@@ -306,20 +311,28 @@ func readCallLog(userHome string, since, until time.Time) (map[string]*DynaUse, 
 	return out, found
 }
 
-// zeroReads lists the reference files of the newest idea-loop in the plugin cache, with the reads of the sessions
-// (main sessions only: a subagent's reads are not in a Session's references). version is "" when there is no plugin
-// cache.
-func zeroReads(userHome string, sessions []ScanSession) (refs []Reference, version string) {
-	refs = []Reference{}
-	dir, version := newestPlugin(userHome)
-	if dir == "" {
-		return refs, ""
-	}
+// zeroReads is the reference files with the reads of the sessions (main sessions only: a subagent's reads are not in a
+// Session's references).
+func zeroReads(refs []Reference, sessions []ScanSession) []Reference {
 	reads := map[string]int{}
 	for _, s := range sessions {
 		for path, n := range s.References {
 			reads[path] += n
 		}
+	}
+	out := make([]Reference, 0, len(refs))
+	for _, r := range refs {
+		r.Reads = reads[r.Path]
+		out = append(out, r)
+	}
+	return out
+}
+
+// referenceFiles lists the reference files of a plugin folder (none when dir is ""), sorted by path.
+func referenceFiles(dir string) []Reference {
+	refs := []Reference{}
+	if dir == "" {
+		return refs
 	}
 	root := filepath.Join(dir, "skills")
 	_ = filepath.WalkDir(root, func(p string, e fs.DirEntry, err error) error {
@@ -334,14 +347,14 @@ func zeroReads(userHome string, sessions []ScanSession) (refs []Reference, versi
 		parts := strings.Split(rel, "/")
 		for i, part := range parts {
 			if part == "references" && i > 0 && i < len(parts)-1 {
-				refs = append(refs, Reference{Path: rel, Skill: parts[i-1], Reads: reads[rel]})
+				refs = append(refs, Reference{Path: rel, Skill: parts[i-1]})
 				break
 			}
 		}
 		return nil
 	})
 	sort.Slice(refs, func(i, j int) bool { return refs[i].Path < refs[j].Path })
-	return refs, version
+	return refs
 }
 
 // newestPlugin is the folder of the highest idea-loop version in the plugin cache

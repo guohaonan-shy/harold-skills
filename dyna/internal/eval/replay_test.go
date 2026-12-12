@@ -380,6 +380,103 @@ func TestRetroReplayUnit(t *testing.T) {
 		}
 	})
 
+	// A Bash path with `*`, `?` or `[` counts like a literal one: the files it points at are the files under the plugin
+	// root (or its project copy) the shell would expand it to.
+	globRoot := t.TempDir()
+	for _, f := range append([]string{"skills/engineering/other/SKILL.md"}, change.Files...) {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(globRoot, f)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(globRoot, f), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	globRun := func(t *testing.T, command string, relDirs []string) Exercised {
+		t.Helper()
+		file := filepath.Join(t.TempDir(), "run.stream.jsonl")
+		initB, _ := json.Marshal(map[string]any{"type": "system", "subtype": "init", "session_id": "s1"})
+		evB, _ := json.Marshal(toolEv("Bash", map[string]any{"command": command}, nil))
+		_ = os.WriteFile(file, []byte(string(initB)+"\n"+string(evB)+"\n"), 0o644)
+		scope, err := trace.NewPluginScope([]string{globRoot}, relDirs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s, err := trace.ReadSessionWith(file, trace.Deps{}, scope)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ExercisedBy(&s, change, ExercisedOptions{})
+	}
+	idea := []string{"idea-loop"}
+
+	t.Run("exercisedBy: a Bash path with a wildcard that points at a changed file counts as a read, and says which file", func(t *testing.T) {
+		for command, want := range map[string]string{
+			"cat idea-loop/skills/*/demo/SKILL.md":            "skills/engineering/demo/SKILL.md",
+			"cat " + globRoot + "/skills/*/demo/SKILL.md":     "skills/engineering/demo/SKILL.md",
+			"cat idea-loop/skills/engineering/demo/*.md":      "skills/engineering/demo/SKILL.md",
+			"head idea-loop/skills/engineering/dem?/SKILL.md": "skills/engineering/demo/SKILL.md",
+			"cat ./idea-loop/agents/[h]elper.md":              "agents/helper.md",
+			"grep -n x idea-loop/skills/**/more.md":           "skills/engineering/demo/references/more.md",
+		} {
+			if got := globRun(t, command, idea); got != (Exercised{Status: "hit", Via: "read", Name: want, Changed: 3}) {
+				t.Errorf("%s: %+v, want a hit on %s", command, got, want)
+			}
+		}
+	})
+
+	t.Run("exercisedBy: a wildcard that points at no changed file (another skill, `*` across a `/`, another root, no project copy) is not a read", func(t *testing.T) {
+		for _, c := range []struct {
+			command string
+			relDirs []string
+		}{
+			{"cat idea-loop/skills/*/other/SKILL.md", idea},
+			{"cat idea-loop/*/SKILL.md", idea}, // `*` does not cross a `/`
+			{"cat /elsewhere/idea-loop/skills/*/demo/SKILL.md", idea},
+			{"cat idea-loop/skills/*/demo/SKILL.md", nil}, // no project copy of the plugin: a relative wildcard does not count
+		} {
+			if got := globRun(t, c.command, c.relDirs); got.Status != "miss" {
+				t.Errorf("%s: %+v, want a miss", c.command, got)
+			}
+		}
+	})
+
+	t.Run("exercisedBy: a word whose brackets are no valid pattern (`[z-a]`) is not a glob and does not throw; the literal path next to it still counts", func(t *testing.T) {
+		if got := globRun(t, "grep -Fn '[z-a]' idea-loop/skills/engineering/demo/SKILL.md", idea); got.Status != "hit" || got.Name != "skills/engineering/demo/SKILL.md" {
+			t.Fatalf("%+v", got)
+		}
+		if got := globRun(t, "cat idea-loop/skills/engineering/[z-a]emo/SKILL.md", idea); got.Status != "miss" {
+			t.Fatalf("%+v", got)
+		}
+	})
+
+	t.Run("exercisedBy: a bracket expression, negated or not, never matches a `/`, as in the shell", func(t *testing.T) {
+		for command, want := range map[string]string{
+			"head -n 1 idea-loop/skills[!x]engineering/demo/SKILL.md": "miss",
+			"head -n 1 idea-loop/skills[^x]engineering/demo/SKILL.md": "miss",
+			"head -n 1 idea-loop/skills[/]engineering/demo/SKILL.md":  "miss",
+			"head -n 1 idea-loop/skills/[!x]ngineering/demo/SKILL.md": "hit", // a negated class still matches an ordinary character
+		} {
+			if got := globRun(t, command, idea); got.Status != want {
+				t.Errorf("%s: %+v, want %s", command, got, want)
+			}
+		}
+	})
+
+	t.Run("exercisedBy: POSIX character classes inside brackets mean what they mean in the shell", func(t *testing.T) {
+		for command, want := range map[string]string{
+			"head -n 1 idea-loop/skills/[[:alpha:]]*/demo/SKILL.md":             "hit",
+			"cat idea-loop/skills/engineering/demo/[[:upper:]]KILL.md":          "hit",
+			"cat idea-loop/skills/engineering/[[:lower:][:digit:]]emo/SKILL.md": "hit",
+			"cat idea-loop/skills/engineering/demo/[![:lower:]]KILL.md":         "hit",
+			"cat idea-loop/skills/[[:digit:]]*/demo/SKILL.md":                   "miss",
+			"cat idea-loop/skills/engineering/demo/[[:lower:]]KILL.md":          "miss",
+		} {
+			if got := globRun(t, command, idea); got.Status != want {
+				t.Errorf("%s: %+v, want %s", command, got, want)
+			}
+		}
+	})
+
 	t.Run("exercisedBy: a prompt that starts with the changed skill's slash command counts: the harness loaded it, no tool call shows it", func(t *testing.T) {
 		got := ExercisedBy(traceOf(t, nil, nil), change, ExercisedOptions{Prompt: "/idea-loop:demo 做这件事"})
 		if got.Status != "hit" || got.Via != "skill" || got.Name != "idea-loop:demo" {

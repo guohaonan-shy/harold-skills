@@ -32,6 +32,9 @@ type Deps struct {
 	// GitTop is the name of the git repository whose top directory contains dir, "" when dir is gone or not in
 	// one; nil means ask git.
 	GitTop func(dir string) string
+	// refFiles is the reference files (paths from `skills/` on) of the installed idea-loop a scan lists: a Bash path
+	// with a wildcard that points at one counts as a read of it. Only a scan sets it.
+	refFiles []string
 }
 
 func (d Deps) out() io.Writer {

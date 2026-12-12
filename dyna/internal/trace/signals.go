@@ -94,8 +94,12 @@ func (a *analysis) note(name string, input map[string]any) (dynaKey string) {
 		}
 	case "Bash":
 		command := str(input["command"])
-		for _, ref := range referencesIn(command) {
-			a.references[ref]++
+		seen := map[string]bool{}
+		for _, ref := range append(referencesIn(command), referenceGlobsIn(command, a.refFiles)...) {
+			if !seen[ref] {
+				seen[ref] = true
+				a.references[ref]++
+			}
 		}
 		for _, key := range bypass.Hits(bypass.Bare(command)) {
 			a.bypass[key]++

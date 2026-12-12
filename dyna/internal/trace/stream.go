@@ -84,7 +84,7 @@ func readStream(path, text string, events []*claudestream.Event, d Deps, scope P
 		}
 	}
 
-	main := analyze(mainRecs, false, scope)
+	main := analyze(mainRecs, false, scope, d.refFiles)
 	if main.sessionID == "" {
 		main.sessionID = sessionIDOfFile(path)
 	}
@@ -98,7 +98,7 @@ func readStream(path, text string, events []*claudestream.Event, d Deps, scope P
 	main.agent = main.wall
 	var subs []analysis
 	if len(subRecs) > 0 {
-		subs = append(subs, analyze(subRecs, true, scope))
+		subs = append(subs, analyze(subRecs, true, scope, d.refFiles))
 	}
 
 	s := build(main, subs, len(subagents), []string{text}, d)

@@ -2,6 +2,7 @@ package trace
 
 import (
 	"fmt"
+	"io/fs"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -22,6 +23,9 @@ type PluginScope struct {
 	// names a file under one as a project-relative path then also counts; a Read always has an absolute path, so it is
 	// matched by Roots.
 	RelDirs []string
+	// files is what is under the roots (paths inside the plugin, `.git` left out), listed when the scope is made: a
+	// Bash path with a wildcard counts the files of it that the wildcard points at.
+	files []string
 }
 
 func (p PluginScope) empty() bool { return len(p.Roots) == 0 }
@@ -54,7 +58,38 @@ func NewPluginScope(roots, relDirs []string) (PluginScope, error) {
 		}
 		add(&p.RelDirs, clean)
 	}
+	p.files = filesUnder(p.Roots)
 	return p, nil
+}
+
+// filesUnder lists the files under the roots once each, as paths inside the root; a root that is gone or cannot be read
+// gives none.
+func filesUnder(roots []string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, r := range roots {
+		_ = filepath.WalkDir(r, func(p string, e fs.DirEntry, err error) error {
+			if err != nil {
+				return nil
+			}
+			if e.IsDir() {
+				if e.Name() == ".git" {
+					return filepath.SkipDir
+				}
+				return nil
+			}
+			rel, err := filepath.Rel(r, p)
+			if err != nil {
+				return nil
+			}
+			if rel = filepath.ToSlash(rel); !seen[rel] {
+				seen[rel] = true
+				out = append(out, rel)
+			}
+			return nil
+		})
+	}
+	return out
 }
 
 // pathChars stops at glob and expansion characters too, so a pattern or `$VAR` is never read as a file name.
@@ -80,7 +115,7 @@ func (p PluginScope) matchers() []*regexp.Regexp {
 }
 
 // tidyPath is a path as the command wrote it, without the punctuation a sentence puts after it; "" when what is left is
-// not a file (a command naming a directory, or a glob that stops at its `*`, reads no file by that).
+// not a file (a command naming a directory, or a glob that stops at its `*`: globsIn counts a glob).
 func tidyPath(p string) string {
 	p = strings.TrimRight(p, ".,:")
 	if p == "" || strings.HasSuffix(p, "/") {
@@ -122,6 +157,19 @@ func (p PluginScope) filesOf(matchers []*regexp.Regexp, name string, input map[s
 		for _, re := range matchers {
 			for _, m := range re.FindAllStringSubmatch(command, -1) {
 				add(tidyPath(m[1]))
+			}
+		}
+		// A wildcard path reads what the shell expands it to: the files under a root, or under a project-relative
+		// directory, it points at.
+		dirs := append(append([]string{}, p.Roots...), p.RelDirs...)
+		for _, glob := range globsIn(command) {
+			for _, f := range p.files {
+				for _, d := range dirs {
+					if glob.MatchString(d + "/" + f) {
+						add(f)
+						break
+					}
+				}
 			}
 		}
 	}
