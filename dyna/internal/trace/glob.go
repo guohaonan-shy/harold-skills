@@ -12,8 +12,6 @@ import (
 // Paths a Bash command writes with a wildcard (`cat idea-loop/skills/*/demo/*.md`) read the files the shell expands
 // them to. dyna does not run the shell, so it reads each such word as a glob and holds it against files it knows of.
 
-// wordSep splits a command into words the way the replay runner did: at spaces, quotes, `=`, parentheses, backticks
-// and shell operators.
 var wordSep = regexp.MustCompile("[\\s'\"`=();|&<>]+")
 
 func globWords(command string) []string {
