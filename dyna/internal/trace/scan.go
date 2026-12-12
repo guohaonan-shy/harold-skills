@@ -328,7 +328,6 @@ func zeroReads(refs []Reference, sessions []ScanSession) []Reference {
 	return out
 }
 
-// referenceFiles lists the reference files of a plugin folder (none when dir is ""), sorted by path.
 func referenceFiles(dir string) []Reference {
 	refs := []Reference{}
 	if dir == "" {

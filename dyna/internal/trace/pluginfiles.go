@@ -62,8 +62,6 @@ func NewPluginScope(roots, relDirs []string) (PluginScope, error) {
 	return p, nil
 }
 
-// filesUnder lists the files under the roots once each, as paths inside the root; a root that is gone or cannot be read
-// gives none.
 func filesUnder(roots []string) []string {
 	var out []string
 	seen := map[string]bool{}

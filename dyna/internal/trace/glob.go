@@ -6,6 +6,7 @@ import (
 	"regexp/syntax"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // Paths a Bash command writes with a wildcard (`cat idea-loop/skills/*/demo/*.md`) read the files the shell expands
@@ -15,7 +16,6 @@ import (
 // and shell operators.
 var wordSep = regexp.MustCompile("[\\s'\"`=();|&<>]+")
 
-// globWords is the words of a command that have a `*`, `?` or `[`, a leading `./` dropped.
 func globWords(command string) []string {
 	var out []string
 	for _, word := range wordSep.Split(command, -1) {
@@ -65,7 +65,6 @@ func referenceGlobsIn(command string, refs []string) []string {
 	return out
 }
 
-// skillsSegment is where the first `skills/` that starts a path segment is in a word, -1 when none does.
 func skillsSegment(word string) int {
 	for k := 0; ; {
 		i := strings.Index(word[k:], "skills/")
@@ -89,7 +88,8 @@ func trimDotSlash(s string) string {
 // globRegexp reads a glob word by bash's rules: `*` does not cross a `/`, `**` does (and `**/` may also stand for no
 // directory at all), `?` is one character but not `/`, `[…]` is a bracket expression (see bracketClass). A `[` that
 // opens no bracket expression is a plain `[`.
-func globRegexp(glob string) (*regexp.Regexp, error) {
+func globRegexp(word string) (*regexp.Regexp, error) {
+	glob := []rune(word)
 	var re strings.Builder
 	re.WriteString("^")
 	for i := 0; i < len(glob); i++ {
@@ -133,7 +133,7 @@ func globRegexp(glob string) (*regexp.Regexp, error) {
 //
 // Go's regexp has no lookahead, so `/` cannot be kept out by a guard the way the replay runner did (`(?!/)[…]`): the
 // class is parsed into rune ranges and `/` is cut out of them.
-func bracketClass(glob string, i int) (class string, end int, ok bool, err error) {
+func bracketClass(glob []rune, i int) (class string, end int, ok bool, err error) {
 	j := i + 1
 	negated := j < len(glob) && (glob[j] == '!' || glob[j] == '^')
 	if negated {
@@ -145,9 +145,9 @@ func bracketClass(glob string, i int) (class string, end int, ok bool, err error
 		j++
 	}
 	for j < len(glob) && glob[j] != ']' {
-		if strings.HasPrefix(glob[j:], "[:") {
-			if close := strings.Index(glob[j+2:], ":]"); close >= 0 {
-				body.WriteString(glob[j : j+2+close+2])
+		if strings.HasPrefix(string(glob[j:]), "[:") {
+			if close := runeIndex(glob[j+2:], ":]"); close >= 0 {
+				body.WriteString(string(glob[j : j+2+close+2]))
 				j += 2 + close + 2
 				continue
 			}
@@ -158,7 +158,7 @@ func bracketClass(glob string, i int) (class string, end int, ok bool, err error
 		case '\\', ']', '^', '[':
 			body.WriteByte('\\')
 		}
-		body.WriteByte(glob[j])
+		body.WriteRune(glob[j])
 		j++
 	}
 	if j >= len(glob) {
@@ -173,6 +173,13 @@ func bracketClass(glob string, i int) (class string, end int, ok bool, err error
 		return "", 0, false, err
 	}
 	return classOf(withoutSlash(ranges)), j, true, nil
+}
+
+func runeIndex(s []rune, sub string) int {
+	if i := strings.Index(string(s), sub); i >= 0 {
+		return utf8.RuneCountInString(string(s)[:i])
+	}
+	return -1
 }
 
 // classRanges is the rune ranges (lo, hi pairs) a character class written in Go's syntax stands for.
@@ -214,7 +221,6 @@ func withoutSlash(ranges []rune) []rune {
 	return out
 }
 
-// classOf writes rune ranges as a class; no ranges is a class nothing matches.
 func classOf(ranges []rune) string {
 	if len(ranges) == 0 {
 		return `[^\x00-\x{10FFFF}]`
