@@ -2,11 +2,10 @@
  * Tripwire — a bug is reproduced before a spec is written (spec bug-playbook, issue #658). The playbook is a
  * reference of issue-session; what is not a reproduction (reading the code, an injected fault) is defined in
  * `verify`'s 「不算数的」 column, and the places that let an unreproduced bug through (the draft's 「复现过」, the
- * triager, PR review's check of candidates, opening an issue) point at it. The playbook keeps its own line: with only
- * a pointer, replays of bug-session-reproduces-first never loaded verify and passed the repo's fake tests off as a
- * repro (0 of 5 runs). The mechanical half (does the evidence comment hold a command and its output) is
- * `dyna issues repro`. It reads the text: it catches a missing pointer or criterion. Whether an agent follows it is
- * what the replay cases are for.
+ * triager, PR review's check of candidates, opening an issue) point at it. The playbook keeps its own line because
+ * with only a pointer the session does not go and read verify. The mechanical half (does the evidence comment hold a
+ * command and its output) is `dyna issues repro`. It reads the text: it catches a missing pointer or criterion.
+ * Whether an agent follows it is what the replay cases are for.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
