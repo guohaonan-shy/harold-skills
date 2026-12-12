@@ -19,16 +19,15 @@ test('the 实现决策 basis sentence sends an unproven claim to verify and says
   const line = decisions.split('\n').find((l) => l.includes('其余的自己定'));
   assert.ok(line, '找不到「其余的自己定」那一句');
   assert.match(line, /没证实的说法.*`idea-loop:verify`.*结论和证据/);
-  assert.match(line, /兜底、降级、重试、空值保护.*查上游文档.*本机没见过它发生不算保证.*「上游没写，按不保证处理」/);
+  assert.match(line, /兜底、降级、重试、空值保护.*查上游文档.*本机没见过它发生不算保证.*上游任一份文档写明不会发生就是保证，不写.*「上游没写，按不保证处理」/);
   assert.match(decisions, /\[`references\/decisions\.md`\]\(references\/decisions\.md\)/);
 });
 
-test('decisions.md: the three verify verdicts decide whether the fallback is written; the upstream-silent row points at the SKILL.md sentence', () => {
+test('decisions.md: a fallback the upstream says happens is written with the quote; the guaranteed-not and upstream-silent verdicts point at the SKILL.md sentence', () => {
   assert.match(fallback, /`idea-loop:verify` 场景表的「外部服务保证什么」那一行/);
   assert.match(fallback, /\| 成立[^|]*\| 写这个兜底，引原文和出处 \|/);
-  assert.match(fallback, /\| 不成立[^|]*\| 不写 \|/);
-  assert.match(fallback, /\| 判断不了[^|]*\| 照正文「实现决策」那句写 \|/);
-  for (const said of [/上游没写，按不保证处理/, /本机没见过/, /这种情况真?会发生/, /空值保护/, /写在那条决定里/]) {
+  assert.match(fallback, /\| 不成立[^|]*判断不了[^|]*\| 照正文「实现决策」那句写 \|/);
+  for (const said of [/上游没写，按不保证处理/, /本机没见过/, /不写/, /这种情况真?会发生/, /空值保护/, /写在那条决定里/]) {
     assert.doesNotMatch(fallback, said, 'what the SKILL.md 实现决策 sentence already says lives only there');
   }
 });
