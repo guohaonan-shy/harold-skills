@@ -33,12 +33,11 @@ test('draft-spec 输入: a SEO issue also reads SEO.md 「内容原则」, next 
   assert.ok(lines.some((l) => /SEO\.md[\s\S]*「内容原则」/.test(l)), 'a type:seo line reads SEO.md 「内容原则」');
 });
 
-test('draft-spec has a SEO branch at the top of 「跟人定要 grill 的」, before the push-and-stop line', () => {
+test('draft-spec has the SEO branch as the first paragraph of 「跟人定要 grill 的」, and the section has no push-and-stop line', () => {
   const s = section(DRAFT_SPEC, '跟人定要 grill 的');
-  const branch = s.indexOf('type:seo/');
-  const stop = s.indexOf('停下等人');
-  assert.ok(branch >= 0, 'the SEO branch is there');
-  assert.ok(stop > branch, 'the SEO branch comes before the generic push-and-stop line');
+  const first = s.trim().split(/\n\s*\n/)[0];
+  assert.match(first, /`type:seo\/\*`/, 'the SEO branch is the first paragraph');
+  assert.doesNotMatch(s, /停下等人/, 'no session waits for the human here; the SEO issue does not stop');
 });
 
 test('the SEO branch names both conditions: type:seo/* and no 「前端交互」 section', () => {
