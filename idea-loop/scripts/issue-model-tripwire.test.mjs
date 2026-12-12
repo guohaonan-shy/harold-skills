@@ -5,10 +5,10 @@
  * An issue's status is the only state (backlog / triage / in-design / todo /
  * in-progress / in-review / done / canceled), a spec is a document read by `dyna spec`, and nothing groups issues.
  *
- * 1. Every text file of the plugin is scanned: no `spec-status`, none of the eight old state names, no
+ * 1. Every text file of the plugin is scanned: no `spec-status`, none of those eight Chinese state names, no
  *    "整合" / consolidation, and the consolidation prompt file is gone. Exempt: `*.test.mjs` (they assert
  *    the absence) and the `prompt` field of a retro replay case (it records what a human typed back then).
- * 2. setup no longer installs the consolidation task, and asks whether the team uses triage.
+ * 2. setup installs no consolidation task, and asks whether the team uses triage.
  * 3. dreaming / adr-reconciler judge "spec is done" by its issues being closed, not by a spec status.
  * 4. wiki-conventions has no `status` at all (only ADRs carry one, described where they are written).
  */

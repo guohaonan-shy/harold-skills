@@ -5,7 +5,7 @@
  * is covered end to end in retro-run-large.test.mjs and retro-install.test.mjs; this test reads the documents and catches
  * a sentence being dropped: implement's 「没活了就停下」 names the large cases waiting to run, tells the human three things,
  * does not wait for a nod, runs `--run-large` in the background and handles the result with `replay-result.md`;
- * issue-session no longer has the night's result paragraph; setup removes the old scheduled task and the queue directory;
+ * issue-session has no paragraph about a night's result; setup deletes a replay scheduled task and queue directory a device may still have;
  * and no document outside the decision records still tells anyone to use the queue. It cannot tell whether a session
  * then does what the text says.
  */

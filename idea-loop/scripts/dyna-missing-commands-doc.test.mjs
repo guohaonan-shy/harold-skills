@@ -1,9 +1,9 @@
 /**
- * Tripwire: the five steps that used to leave `gh` / `git` to the agent each name their dyna command.
+ * Tripwire: five steps each name their dyna command instead of leaving `gh` / `git` to the agent.
  *
  * The commands themselves are tested in dyna/ (`go test ./...`); what
  * `scripts/dyna-scan.test.mjs` checks is that every command a skill writes exists in the registry. This file checks
- * the other direction: that the five places say the command, and that the hand-written forms they replaced are gone.
+ * the other direction: that the five places say the command, and that no hand-written `gh` / `git` form is left there.
  * `DYNA_DOC_TEST_ROOT` points the test at another copy of the plugin (to see it fail on the version before the change).
  */
 import { test } from 'node:test';

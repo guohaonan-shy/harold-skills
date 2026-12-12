@@ -6,9 +6,9 @@
  * min(per round, the state's cap − the sessions open in that state), across all projects, one candidate
  * table; a same-numbered session only blocks the project whose repo name it carries.
  * The per-project task, the period table in `ISSUE_TRACKER.md`, the 2-hour activity window and blocking by any repo
- * name's session are the retired wording these tests keep out. What a runtime description says about dispatch is
+ * name's session are the wording these tests keep out. What a runtime description says about dispatch is
  * not pinned: the plugin ships no runtime description (setup generates a machine's own). These tests read the text
- * only: they catch the retired wording coming back and the rules going missing, not whether a model follows them.
+ * only: they catch that wording appearing and the rules going missing, not whether a model follows them.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -4,7 +4,7 @@
  * - The preflight asks `dyna home where` whether the project is connected and says what each outcome means;
  *   a 0.1.x project goes to 「迁移」 (steps in references/migrate.md; the code repository only changes through a PR a human merges).
  * - A new project's bootstrap files and docs/ are written into <项目目录> and committed to home with `commit`; the
- *   `## idea-loop` block of the code repository's AGENTS.md is no longer written, and its template is gone.
+ *   code repository's AGENTS.md gets no `## idea-loop` block, and there is no template for one.
  * - ISSUE_TRACKER.md templates have no 「仓库」 section; 「分类 label」 holds the categories, and the script that reads
  *   them (`dyna issues labels`) reads a file made from the template.
  */

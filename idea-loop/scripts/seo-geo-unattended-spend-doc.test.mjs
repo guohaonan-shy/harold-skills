@@ -84,7 +84,7 @@ test('both READMEs: geo-analyst may start a paid check on an existing tracker, w
 
 /**
  * Migrating an old 「单次额度」: every direction's number is
- * copied into 「扫描」 except a `geo` whose old value is 0 (it used to be barred from spending) — that one gets the
+ * copied into 「扫描」 except a `geo` whose 「单次额度」 value is 0 (a 0 there meant geo could not spend) — that one gets the
  * recommended value (the average of the scan share's other directions), confirmed with the human together with the
  * other values. The three places that state the migration have to say the same thing.
  */

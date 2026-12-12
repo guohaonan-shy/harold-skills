@@ -4,9 +4,9 @@
  * Convention: project information a skill needs (business, goal, positioning,
  * competitors) is confirmed by a human and written down; an unattended run (a direction agent called by seo-scan) that
  * finds a gap must not infer a value from the site / find_serp_competitors and use it. Step 3 of 「项目上下文」 in
- * keyword-research, seo-audit, seo-outreach's 找候选站点 reference (the former link-prospecting) and competitor-analysis therefore reads 「缺了不推断」 (for seo-audit, keyword-research and competitor-analysis in the 「项目信息缺了」 section of their references/unattended.md): say in
- * `assumptions` what is missing and which part was not done, finish the rest. The human-present branch (guess →
- * ask → write back) stays as it was, and competitor-analysis still analyses a competitor the caller names.
+ * keyword-research, seo-audit, seo-outreach's 找候选站点 reference and competitor-analysis therefore reads 「缺了不推断」 (for seo-audit, keyword-research and competitor-analysis in the 「项目信息缺了」 section of their references/unattended.md): say in
+ * `assumptions` what is missing and which part was not done, finish the rest. The human-present branch is guess →
+ * ask → write back, and competitor-analysis still analyses a competitor the caller names.
  *
  * SEO_SKILLS_DIR points the test at another copy of skills/seo (used to watch it fail on the pre-change text).
  */

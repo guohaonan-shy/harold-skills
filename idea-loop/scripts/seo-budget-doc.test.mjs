@@ -2,7 +2,7 @@
  * Tripwire — OpenSEO's plan is spent by the week, and the text says so everywhere a reader would act on it.
  *
  * A monthly plan does not carry over, so it is shared out by the week rather than capped per run. What the text
- * has to carry: the two new `SEO.md` items and the old key's migration (setup's SEO module and its format reference), the
+ * has to carry: the two `SEO.md` items and the migration of the 「单次额度」 key (setup's SEO module and its format reference), the
  * 「份」 field on a research-log 「花费」 line, seo-scan reading the week's books and pushing what it skipped,
  * and the issue session checking its own share before it researches and writing what it spent back.
  *

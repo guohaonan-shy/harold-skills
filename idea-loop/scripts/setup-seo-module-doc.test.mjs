@@ -1,10 +1,10 @@
 /**
- * Tripwire — `seo-setup` is folded into `setup` as a module.
+ * Tripwire — SEO setup is a module of `setup`; there is no `seo-setup` skill.
  *
- * - The `seo-setup` skill directory is gone; its steps and references live under setup's `references/seo/`, and the
+ * - There is no `seo-setup` skill directory; the SEO module's steps and references live under setup's `references/seo/`, and the
  *   SKILL.md body of `setup` only asks "SEO module? yes / later" and points at `references/seo/steps.md`.
  * - Nothing in the plugin (skills, agents, READMEs) or the repository AGENTS.md still names `seo-setup`: the skills
- *   that used to say "run seo-setup" now say `/idea-loop:setup` (SEO module). `setup` is human-invoked only, so none of
+ *   that send a person to SEO setup say `/idea-loop:setup` (SEO module). `setup` is human-invoked only, so none of
  *   them tells the model to call it with the Skill tool.
  * - Every link in `setup`'s SKILL.md body and in the steps file resolves.
  *

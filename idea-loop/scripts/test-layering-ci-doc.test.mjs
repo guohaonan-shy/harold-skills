@@ -30,7 +30,7 @@ function section(doc, title) {
 }
 
 const implementer = read('agents', 'implementer.md');
-// the round the reviewer agent used to run is now pr-review's own reference
+// a round is run from pr-review's own reference; there is no reviewer agent
 const reviewer = read('skills', 'engineering', 'pr-review', 'references', 'run-a-round.md');
 const implement = read('skills', 'engineering', 'implement', 'SKILL.md');
 // the branches only some runs walk live in implement's references, not in SKILL.md

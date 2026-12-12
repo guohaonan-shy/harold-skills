@@ -3,7 +3,7 @@
  *
  * A main session starts with the capability list and the current runtime's data already in context (the hook is tested in
  * session-start-inject.test.mjs), so:
- *   - no skill tells the session to fetch the runtime skill with the Skill tool: it is gone, the how is
+ *   - no skill tells the session to fetch a runtime skill with the Skill tool: there is none, the how is
  *     `dyna runtime show`;
  *   - a sub-agent gets no injection, so every agent definition that reaches a runtime capability says to fetch it
  *     itself with `dyna runtime show <能力>`.

@@ -8,7 +8,7 @@
  * wording of the round, and the scheduled task's id, schedule and directory; the per-state caps and the same-number
  * rule are pinned in dispatch-one-per-device-doc.test.mjs. What a runtime description says about dispatch is not
  * pinned: the plugin ships no runtime description (setup generates a machine's own). These tests read the text
- * only: they catch the retired wording coming back and the rules going missing, not whether a model follows them.
+ * only: they catch ruled-out wording appearing and the rules going missing, not whether a model follows them.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
