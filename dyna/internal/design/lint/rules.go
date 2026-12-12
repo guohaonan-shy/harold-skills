@@ -21,6 +21,7 @@ import (
 // Finding is one thing a rule found.
 type Finding struct {
 	File     string
+	Block    string // the block's id on a new canvas (#n when it has none); empty on an old canvas
 	ID       string
 	Severity string
 	Why      string
@@ -451,8 +452,17 @@ var rules = []rule{
 
 // ---------- runner ----------
 
-// Lint runs every rule over one HTML text. file is only a label carried on each finding.
+// Lint runs every rule over one HTML text. file is carried on each finding; on a new canvas (it loads canvas.js)
+// it is also where the local stylesheets the blocks link are found, relative to it.
 func Lint(html, file string) []Finding {
+	if isNewCanvas(html) {
+		return lintNewCanvas(html, file)
+	}
+	return lintText(html, file)
+}
+
+// lintText runs the existing rules over one HTML text: the whole old canvas, or a new canvas outside its blocks.
+func lintText(html, file string) []Finding {
 	c := ctx{css: cssText(html), text: visibleText(html)}
 	var findings []Finding
 	for _, r := range rules {
@@ -504,8 +514,11 @@ func Render(findings []Finding) string {
 		lines = append(lines, fmt.Sprintf("%s (%s):", sev, label))
 		for _, f := range bySev[sev] {
 			head := ""
+			if f.Block != "" {
+				head = "block " + f.Block + ": "
+			}
 			if f.Detail != "" {
-				head = f.Detail
+				head += f.Detail
 				if f.Line != 0 {
 					head += fmt.Sprintf(" (line %d)", f.Line)
 				}

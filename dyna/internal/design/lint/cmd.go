@@ -88,6 +88,9 @@ func findingsJSON(all []Finding) string {
 	for _, f := range all {
 		m := frontmatter.NewMap()
 		m.Set("file", f.File)
+		if f.Block != "" {
+			m.Set("block", f.Block)
+		}
 		m.Set("id", f.ID)
 		m.Set("severity", f.Severity)
 		m.Set("why", f.Why)

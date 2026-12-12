@@ -1,0 +1,206 @@
+package lint
+
+import (
+	"strings"
+	"testing"
+)
+
+// A new canvas is a page that loads the canvas script and draws each design as a <template> block. These tests
+// hold the three things design lint does for it: the window-reading styles a block must not use, the block labels,
+// and the existing rules run one block at a time.
+
+func newCanvas(blocks ...string) string {
+	return "<!doctype html>\n<html><head><script src=\"canvas.js\" defer></script></head><body>\n" +
+		strings.Join(blocks, "\n") + "\n</body></html>\n"
+}
+
+const loginMobile = `<template id="login--mobile" data-name="Login · mobile 390 · default" data-page="login" data-device="mobile" data-state="login" data-w="390" data-h="844">`
+
+func findingsOf(fs []Finding, id string) []Finding {
+	var out []Finding
+	for _, f := range fs {
+		if f.ID == id {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// spec test 7: window-reading styles in a block, a block missing data-device → one P0 each, naming the block, exit 2
+func TestANewCanvasBlockThatReadsTheWindowOrMissesALabelIsP0WithTheBlockID(t *testing.T) {
+	html := newCanvas(
+		loginMobile+`<style>@media (max-width: 600px) { .a { padding: 8px } } .hero { height: 100vh } .bar { position: fixed; bottom: 0 }</style><div class="hero">Sign in</div></template>`,
+		`<template id="login--desktop" data-name="Login · desktop 1440" data-page="login" data-state="login" data-w="1440"><p>Sign in</p></template>`,
+	)
+	root := t.TempDir()
+	file := put(t, root, "docs/design/tmp/demo/canvas/v1.html", html)
+	fs := Lint(html, file)
+	for _, id := range []string{"canvas-media-query", "canvas-viewport-unit", "canvas-fixed-position"} {
+		got := findingsOf(fs, id)
+		if len(got) != 1 || got[0].Severity != "P0" || got[0].Block != "login--mobile" {
+			t.Errorf("%s: %+v", id, got)
+		}
+	}
+	if got := findingsOf(fs, "canvas-viewport-unit"); len(got) != 1 || got[0].Detail != "100vh" || got[0].Line != 3 {
+		t.Errorf("the finding quotes the whole length and its line: %+v", got)
+	}
+	unlabeled := findingsOf(fs, "canvas-block-unlabeled")
+	if len(unlabeled) != 1 || unlabeled[0].Severity != "P0" || unlabeled[0].Block != "login--desktop" || !strings.Contains(unlabeled[0].Detail, "data-device") {
+		t.Errorf("unlabeled: %+v", unlabeled)
+	}
+	out, _, code := execute("", file)
+	if code != 2 || !strings.Contains(out, "[canvas-media-query] block login--mobile:") || !strings.Contains(out, "[canvas-block-unlabeled] block login--desktop:") {
+		t.Fatal(code, out)
+	}
+}
+
+func TestTheSameStylesOnAnOldCanvasAreLintedExactlyAsBefore(t *testing.T) {
+	// no canvas.js: the old canvas, where none of these was ever a finding
+	html := `<!doctype html><style>@media (max-width: 600px) { .a { padding: 8px } } .hero { height: 100vh } .bar { position: fixed; bottom: 0 } @media (prefers-color-scheme: dark) { .a { color: #eee } }</style><div class="hero">Sign in</div>`
+	root := t.TempDir()
+	out, _, code := execute("", put(t, root, "docs/design/tmp/demo/canvas/v1.html", html))
+	if code != 0 || out != "design-lint: clean ✓\n" {
+		t.Fatal(code, out)
+	}
+}
+
+func TestPrefersReducedMotionIsNotAWindowQuery(t *testing.T) {
+	html := newCanvas(loginMobile + `<style>.a{transition: opacity .2s} @media (prefers-reduced-motion: reduce) { .a { transition: none } }</style><script>const still = matchMedia('(prefers-reduced-motion: reduce)').matches</script><p class="a">Sign in</p></template>`)
+	if fs := Lint(html, ""); len(fs) != 0 {
+		t.Fatalf("%+v", fs)
+	}
+}
+
+func TestEveryWindowReadingFormIsCaught(t *testing.T) {
+	cases := map[string]string{
+		"canvas-media-query":        `<style>@media screen and (min-width: 768px) { .a { gap: 4px } }</style>`,
+		"canvas-viewport-unit":      `<div style="min-height: 50dvh">x</div>`,
+		"canvas-fixed-position":     `<div style="position:fixed">x</div>`,
+		"canvas-window-size-script": `<script>const w = window.innerWidth</script>`,
+		"canvas-color-scheme":       `<style>@media (prefers-color-scheme: dark) { .a { color: #eee } }</style>`,
+	}
+	for id, body := range cases {
+		fs := Lint(newCanvas(loginMobile+body+`</template>`), "")
+		got := findingsOf(fs, id)
+		if len(got) != 1 || got[0].Severity != "P0" {
+			t.Errorf("%s on %s: %+v", id, body, fs)
+		}
+	}
+	// each viewport unit variant counts
+	for _, unit := range []string{"vw", "vh", "svh", "lvh", "dvw", "vmin", "vmax", "svmin", "dvmax"} {
+		fs := Lint(newCanvas(loginMobile+`<style>.a{width:10`+unit+`}</style></template>`), "")
+		if len(findingsOf(fs, "canvas-viewport-unit")) != 1 {
+			t.Errorf("%s not caught: %+v", unit, fs)
+		}
+	}
+	// a url() is not a length, a media type alone does not read the window size
+	if fs := Lint(newCanvas(loginMobile+`<style>.a{background:url(data:image/png;base64,AB3vh+)} @media print { .a { color: #222 } }</style></template>`), ""); len(fs) != 0 {
+		t.Errorf("%+v", fs)
+	}
+	// the colour scheme read from a script is the same problem
+	fs := Lint(newCanvas(loginMobile+`<script>matchMedia("(prefers-color-scheme: dark)")</script></template>`), "")
+	if len(findingsOf(fs, "canvas-color-scheme")) != 1 || len(findingsOf(fs, "canvas-window-size-script")) != 0 {
+		t.Errorf("%+v", fs)
+	}
+}
+
+func TestALocalStylesheetABlockLinksIsCheckedAndTheFindingNamesTheFileAndTheBlock(t *testing.T) {
+	root := t.TempDir()
+	put(t, root, "docs/design/tmp/demo/canvas/assets/blocks.css", ".page {\n  width: 100vw;\n}\n")
+	html := newCanvas(loginMobile + `<link rel="stylesheet" href="assets/blocks.css"><link rel="stylesheet" href="https://fonts.example.com/x.css"><p>Sign in</p></template>`)
+	file := put(t, root, "docs/design/tmp/demo/canvas/v1.html", html)
+	got := findingsOf(Lint(html, file), "canvas-viewport-unit")
+	if len(got) != 1 || got[0].Block != "login--mobile" || !strings.Contains(got[0].Detail, "100vw in assets/blocks.css") || !strings.Contains(got[0].Detail, "line 2") {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestEachBlockLabelMistakeIsOneFinding(t *testing.T) {
+	html := newCanvas(
+		loginMobile+`<p>a</p></template>`,
+		`<template id="login--mobile" data-name="Login again" data-page="login" data-device="mobile" data-state="login-error" data-w="390"><p>b</p></template>`,
+		`<template id="login--watch" data-name="Login · watch" data-page="login" data-device="watch" data-state="login" data-w="200"><p>c</p></template>`,
+		`<template id="login--tablet" data-name="Login · tablet" data-page="login" data-device="tablet" data-state="login"><p>d</p></template>`,
+		`<template id="login--desktop" data-page="login" data-device="desktop" data-state="login" data-w="1440"><p>e</p></template>`,
+	)
+	fs := Lint(html, "")
+	want := map[string]string{
+		"canvas-id-duplicate":    "login--mobile",
+		"canvas-device-invalid":  "login--watch",
+		"canvas-width-missing":   "login--tablet",
+		"canvas-name-missing":    "login--desktop",
+		"canvas-block-unlabeled": "",
+	}
+	for id, block := range want {
+		got := findingsOf(fs, id)
+		if block == "" {
+			if len(got) != 0 {
+				t.Errorf("%s: %+v", id, got)
+			}
+			continue
+		}
+		if len(got) != 1 || got[0].Block != block || got[0].Severity != "P0" {
+			t.Errorf("%s: %+v", id, got)
+		}
+	}
+}
+
+func TestABlockWithNoneOfTheThreeLabelsIsNotADesignAndIsNotUnlabeled(t *testing.T) {
+	html := newCanvas(`<template id="palette" data-name="Palette"><div style="background:#0f766e">Teal</div></template>`, `<template id="notes"><p>Variant notes</p></template>`)
+	if fs := Lint(html, ""); len(fs) != 0 {
+		t.Fatalf("%+v", fs)
+	}
+}
+
+func TestTheEyebrowQuotaIsCountedPerBlockNotAcrossThePage(t *testing.T) {
+	block := func(id string) string {
+		return `<template id="` + id + `" data-name="` + id + `" data-page="home" data-device="mobile" data-state="` + id + `" data-w="390"><section><span class="uppercase tracking-wide">New</span><h1>Plan the week</h1></section></template>`
+	}
+	html := newCanvas(block("a"), block("b"), block("c"), block("d"))
+	if got := findingsOf(Lint(html, ""), "eyebrow-overuse"); len(got) != 0 {
+		t.Fatalf("one eyebrow per block was summed across the page: %+v", got)
+	}
+}
+
+func TestALabelForAnotherBlocksInputDoesNotCountAndTheFindingIsOnTheBlockMissingIt(t *testing.T) {
+	html := newCanvas(
+		`<template id="signup" data-name="Signup" data-page="signup" data-device="mobile" data-state="signup" data-w="390"><input id="email" placeholder="you@example.com"></template>`,
+		`<template id="signin" data-name="Signin" data-page="signin" data-device="mobile" data-state="signin" data-w="390"><label for="email">Email</label><input id="email" placeholder="you@example.com"></template>`,
+	)
+	got := findingsOf(Lint(html, ""), "placeholder-only-label")
+	if len(got) != 1 || got[0].Block != "signup" {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestTheSameRuleInOneBlockIsReportedOnceWithItsLineInTheCanvasFile(t *testing.T) {
+	html := newCanvas(loginMobile + "\n<p>🚀 one</p>\n<p>🎉 two</p>\n<p>✨ three</p></template>")
+	got := findingsOf(Lint(html, ""), "emoji-icon")
+	if len(got) != 1 || got[0].Block != "login--mobile" {
+		t.Fatalf("%+v", got)
+	}
+	got = findingsOf(Lint(newCanvas(loginMobile+"\n\n<button>OK</button></template>"), ""), "weak-cta-label")
+	if len(got) != 1 || got[0].Line != 5 {
+		t.Fatalf("line should be the button's line in the canvas file (5): %+v", got)
+	}
+}
+
+func TestTheHookBlocksANewCanvasToo(t *testing.T) {
+	root := t.TempDir()
+	file := put(t, root, "docs/design/tmp/demo/canvas/v2.html", newCanvas(loginMobile+`<style>.a{height:100vh}</style></template>`))
+	_, errs, code := execute(event(file), "--hook")
+	if code != 2 || !strings.Contains(errs, "canvas-viewport-unit") || !strings.Contains(errs, "login--mobile") {
+		t.Fatal(code, errs)
+	}
+}
+
+func TestJSONCarriesTheBlockOnlyForANewCanvas(t *testing.T) {
+	root := t.TempDir()
+	out, _, _ := execute("", "--json", put(t, root, "v1.html", newCanvas(loginMobile+`<style>.a{height:100vh}</style></template>`)))
+	if !strings.Contains(out, `"block": "login--mobile"`) {
+		t.Fatal(out)
+	}
+	if out, _, _ := execute("", "--json", put(t, root, "old.html", `<p>🚀</p>`)); strings.Contains(out, `"block"`) {
+		t.Fatal(out)
+	}
+}
