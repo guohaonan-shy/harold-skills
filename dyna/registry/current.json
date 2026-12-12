@@ -1023,6 +1023,180 @@
       ]
     },
     {
+      "command": "design reference check",
+      "module": "design",
+      "use": "check <品味卡.html> [目录]",
+      "summary": "品味卡的关卡：先列要修的问题，再把每一块单独截出来；设计画布（有带 data-state 的块）不收，退出 1，改跑 dyna design lint",
+      "caller": "session",
+      "next": "dyna design reference check <品味卡.html> [目录]",
+      "args": [
+        {
+          "name": "品味卡.html",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "目录",
+          "kind": "positional",
+          "required": false
+        }
+      ]
+    },
+    {
+      "command": "design reference crop",
+      "module": "design",
+      "use": "crop <图片> <x,y,w,h> <输出.png>",
+      "summary": "把一块区域放大（默认 4 倍），网格按原图像素",
+      "caller": "session",
+      "next": "dyna design reference crop <图片> <x,y,w,h> <输出.png>",
+      "args": [
+        {
+          "name": "图片",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "x,y,w,h",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "输出.png",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "zoom",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "放大倍数"
+        }
+      ]
+    },
+    {
+      "command": "design reference grid",
+      "module": "design",
+      "use": "grid <图片> <输出.png>",
+      "summary": "给图加上带标注的像素网格",
+      "caller": "session",
+      "next": "dyna design reference grid <图片> <输出.png>",
+      "args": [
+        {
+          "name": "图片",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "输出.png",
+          "kind": "positional",
+          "required": true
+        }
+      ]
+    },
+    {
+      "command": "design reference image",
+      "module": "design",
+      "use": "image <图片> <目录>",
+      "summary": "量一张图：颜色及各自占比，和一张带像素网格的 grid.png 用来读尺寸",
+      "caller": "session",
+      "next": "dyna design reference image <图片> <目录>",
+      "args": [
+        {
+          "name": "图片",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "目录",
+          "kind": "positional",
+          "required": true
+        }
+      ]
+    },
+    {
+      "command": "design reference pick",
+      "module": "design",
+      "use": "pick <图片> <x,y>...",
+      "summary": "取若干点的精确颜色",
+      "caller": "session",
+      "next": "dyna design reference pick <图片> <x,y>...",
+      "args": [
+        {
+          "name": "图片",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "x,y",
+          "kind": "positional",
+          "required": true,
+          "variadic": true
+        }
+      ]
+    },
+    {
+      "command": "design reference shot",
+      "module": "design",
+      "use": "shot <网址或文件> <输出.png>",
+      "summary": "给一个网址或本地文件截图（文件可带 ?query）",
+      "caller": "session",
+      "next": "dyna design reference shot <网址或文件> <输出.png>",
+      "args": [
+        {
+          "name": "网址或文件",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "输出.png",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "full",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "截整页"
+        },
+        {
+          "name": "h",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "视口高"
+        },
+        {
+          "name": "w",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "视口宽"
+        }
+      ]
+    },
+    {
+      "command": "design reference site",
+      "module": "design",
+      "use": "site <网址> <目录>",
+      "summary": "量一个网站：桌面与手机分屏截图、悬停前后、样式摘要（digest.json / digest.md：字阶、颜色占比、圆角、阴影）",
+      "caller": "session",
+      "next": "dyna design reference site <网址> <目录>",
+      "args": [
+        {
+          "name": "网址",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "目录",
+          "kind": "positional",
+          "required": true
+        }
+      ]
+    },
+    {
       "command": "design report",
       "module": "design",
       "use": "report --intent <intent.md> --canvas <canvas-dir> (--questions <questions.json> | --judge <critic.json>) --out <dir>",

@@ -36,6 +36,9 @@ func TestRegistryHasTheDesignChecksWithTheirCallers(t *testing.T) {
 		"design flow compose": registry.CallerSession,
 		"design canvas init":  registry.CallerSession,
 	}
+	for _, sub := range []string{"site", "image", "grid", "crop", "pick", "check", "shot"} {
+		want["design reference "+sub] = registry.CallerSession
+	}
 	for name, caller := range want {
 		c, ok := have[name]
 		if !ok {

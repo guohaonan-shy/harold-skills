@@ -79,6 +79,18 @@ func blocksOf(html string) []block {
 	return out
 }
 
+// DesignBlocks is the labels (id, or "#n") of a page's design blocks: the <template> blocks that carry data-state.
+// A page with any is a design canvas; a taste card's blocks carry none.
+func DesignBlocks(html string) []string {
+	var out []string
+	for _, b := range blocksOf(html) {
+		if _, ok := b.attrs["data-state"]; ok {
+			out = append(out, b.label)
+		}
+	}
+	return out
+}
+
 // lintNewCanvas: the existing rules on the page outside the blocks and on each block alone, then the canvas rules.
 func lintNewCanvas(html, file string) []Finding {
 	findings := lintText(reTemplate.ReplaceAllString(html, ""), file)
