@@ -6,9 +6,10 @@
  * turns into the next one.
  *
  * Every committed *.test.mjs is scanned, comment lines only (a line that starts with //, /* or * once the
- * leading blanks are gone). The three patterns are in HISTORY below. A bare issue number and a bare spec slug
- * are not checked: they may be an issue link, or the name of the document a test reads. This file names the
- * patterns in its own comments and examples, so it leaves itself out.
+ * leading blanks are gone). The patterns are in HISTORY below; a work-item number counts in English or in
+ * Chinese. A bare issue number and a bare spec slug are not checked: they may be an issue link, or the name of
+ * the document a test reads. This file names the patterns in its own comments and examples, so it leaves itself
+ * out.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,24 +22,26 @@ const here = fileURLToPath(import.meta.url);
 const repoRoot = join(dirname(here), '..');
 const self = relative(repoRoot, here);
 
-const HISTORY = [/\bticket +\d/i, /\bbefore:/i, /\breview round +\d/i];
+const HISTORY = [/\bticket +\d/i, /\u5de5\u5355 *\d/, /\bbefore:/i, /\breview round +\d/i];
 const isComment = (line) => /^\s*(\/\/|\/\*|\*)/.test(line);
 
 function historyLines(file, text) {
   return text.split('\n').flatMap((line, i) => (isComment(line) && HISTORY.some((re) => re.test(line)) ? [`${file}:${i + 1}  ${line.trim()}`] : []));
 }
 
-test('each of the three patterns in a comment line is red, with the file and the line', () => {
+test('each pattern in a comment line is red, with the file and the line', () => {
   const t = 'ti' + 'cket';
   assert.deepEqual(historyLines('a.test.mjs', `import x from 'y';\n// (spec x, ${t} 04)\n`), [`a.test.mjs:2  // (spec x, ${t} 04)`]);
-  for (const line of [`/* ${t.toUpperCase()} 2 */`, ' * Be' + 'fore: it did x', `   // Re${'view'} Round 3 of spec x`]) {
+  const zh = '\u5de5' + '\u5355';
+  for (const line of [`/* ${t.toUpperCase()} 2 */`, `// The temporary home (${zh} 09): x`, `// (${zh}09)`, ' * Be' + 'fore: it did x', `   // Re${'view'} Round 3 of spec x`]) {
     assert.equal(historyLines('a.test.mjs', line).length, 1, line);
   }
 });
 
 test('the same words outside a comment, or without the number, are not checked', () => {
   const t = 'ti' + 'cket';
-  for (const line of [`assert.match(text, /${t} 04/);`, `test('a ${t} 2 name', () => {});`, `// the ${t} file is read`, '// see #707 and spec issue-model', '// re' + 'view round trips']) {
+  const zh = '\u5de5' + '\u5355';
+  for (const line of [`assert.match(text, /${t} 04/);`, `test('a name (#1 ${zh} 02)', () => {});`, `assert.match(text, /${zh} 02/);`, `test('a ${t} 2 name', () => {});`, `// the ${t} file is read`, '// see #707 and spec issue-model', '// re' + 'view round trips']) {
     assert.deepEqual(historyLines('a.test.mjs', line), [], line);
   }
 });

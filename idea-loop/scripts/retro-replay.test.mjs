@@ -1062,7 +1062,7 @@ test('e2e: a stand-in claude without RETRO_CODEX_BIN: the runner does not go loo
 });
 
 // ---------------------------------------------------------------------------------------------
-// The temporary home (工单 09): old cases get a home built out of the case commit, cases with `home_commit` get one cut from a home repository
+// The temporary home: old cases get a home built out of the case commit, cases with `home_commit` get one cut from a home repository
 // ---------------------------------------------------------------------------------------------
 
 const TG = ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false'];
