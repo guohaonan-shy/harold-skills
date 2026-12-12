@@ -7,9 +7,9 @@ designer 交付「冻结」后，你核对：
 - `canvas/freeze.json` 字段齐（见 [freeze.md](freeze.md) 的「freeze.json」），`canvas` 指向签字的那一版，`files` 里的路径都在。
 - 交互图都在，能打开。
 - `canvas/<设计名>-design.md` 六节齐，「冻结后的变更」写着「无」。冻结不写 `delta/`：它只在合并前归档时由 ui-reviewer 从最终画布加实现写出。
-- `intent.md` 还在且过得了 `dyna design intent check`；`page/`、`canvas/work/` 和没签字的画布版本已清。
+- `intent.md` 还在且过得了 `dyna design intent check`；`canvas/work/`、旧审阅页留下的 `page/`（有才有）和没签字的画布版本已清。
 
-都过了，把交互图给人看，关掉预览服务器，再交回。
+都过了，把交互图给人看，再交回。
 
 ## 交回
 
@@ -23,4 +23,4 @@ designer 交付「冻结」后，你核对：
 
 **会话中断或重开**：designer 和 imaginer 都接不回来。下次调 `design-studio:uiux-design` 读 [resume.md](resume.md)：意图文件和画布各版本就是恢复点，从暂缓的设计接着做（复制回 `design/tmp/` 之后）也是这样。
 
-**这块界面先不做**：人看了数据或改了主意，说「先不做」。不冻结，也不当作放弃（放弃只丢画布）。把 `docs/design/tmp/<设计名>/` 原样挪到 `docs/design/pending/<设计名>/`：目标已存在就停下问人，不覆盖；`pending/` 只在本地，不提交。关掉预览服务器，交回挪到了哪、人说的那句暂缓理由。
+**这块界面先不做**：人看了数据或改了主意，说「先不做」。不冻结，也不当作放弃（放弃只丢画布）。把 `docs/design/tmp/<设计名>/` 原样挪到 `docs/design/pending/<设计名>/`：目标已存在就停下问人，不覆盖；`pending/` 只在本地，不提交。交回挪到了哪、人说的那句暂缓理由。

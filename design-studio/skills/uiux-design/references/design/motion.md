@@ -151,20 +151,30 @@ A single screenshot can't verify motion, and `getComputedStyle` mid-transition r
 frozen animation looks fine). The falsifiable signal is **deterministic frames** *(from
 motion-anything's `MA_RUNTIME`)*:
 
-1. **Every motion preview exposes a seek handle:**
+1. **Every motion preview exposes a seek handle**, in a page-level script after the blocks:
    ```js
    // Freezable timeline: pause every animation at global time T (ms) for deterministic capture.
+   // The canvas mounts each block in a Shadow DOM, which document.getAnimations() does not reach:
+   // collect from the document and from every open shadow root under it.
    window.__maTimeline = {
      duration() { return TOTAL_MS; },
+     animations() {
+       const all = [...document.getAnimations()];
+       const walk = (root) => root.querySelectorAll('*').forEach((el) => {
+         if (el.shadowRoot) { all.push(...el.shadowRoot.getAnimations()); walk(el.shadowRoot); }
+       });
+       walk(document);
+       return all;
+     },
      seek(t) {
-       document.getAnimations().forEach(a => { a.pause(); a.currentTime = t; });
+       this.animations().forEach(a => { a.pause(); a.currentTime = t; });
        // CSS-delay-based entrances not covered by getAnimations() (e.g. paused-at-load
        // keyframes): set animationDelay = -(t - ownDelay) with animationPlayState 'paused'.
      },
-     resume() { document.getAnimations().forEach(a => a.play()); },
+     resume() { this.animations().forEach(a => a.play()); },
    };
    ```
-   WAAPI/CSS animations are seekable via `document.getAnimations()`; pure rAF/JS-clock motion is not
+   WAAPI/CSS animations are seekable through `getAnimations()`; pure rAF/JS-clock motion is not
    — prefer WAAPI/CSS for choreography, or expose the JS clock through the same `seek(t)`.
 2. **Verify by seeking, not by waiting**: run `__maTimeline.seek(t)` in the page (arbitrary JS via the browser tool; with one that can't, hand the step back as 未完成) at t = 0 / mid /
    end (+ keyframes of interest) → screenshot each → confirm the frames DIFFER and match the intended
@@ -206,14 +216,18 @@ the sibling shipped components whose interactions you must match or extend.
    `gsap`, sibling components) + the recipe library; adapt everything into the project's tokens.
 3. **Build on the static HTML**: copy the signed-off static version to
    `docs/design/tmp/<设计名>/canvas/motion-v1.html` and version up from there
-   ([canvas.md](../canvas.md); the lint hook watches it too). React-heavy preview →
+   ([canvas.md](../canvas.md); the lint hook watches it too). On a canvas with `canvas.js` it is a
+   canvas too: one block per motion, its script attached with the canvas's `taste.setup('<block id>',
+   (root) => …)` (scripts inside a `<template>` are dropped), looping on its own with a pause. The
+   static versions carry no autoplaying script: the comparison can only freeze CSS animations.
+   React-heavy preview →
    inline `react@18.3.1` + `react-dom@18.3.1` + `@babel/standalone` + framer (`window.Motion`); else
    plain HTML + CSS + small JS on the tokens. Motion is a layer on top: a layout problem found here is
    written down and sent back to the static loop, never quietly re-skinned.
 4. **Expose the freezable timeline.**
 5. **Reduced motion**, per its section.
-6. Serve it locally and drive it with the session's headless browser tool (the caller's way
-   of using it, when the task gives one): navigate, interact, capture.
+6. Open it as a `file://` address and drive it with the session's headless browser tool (the
+   caller's way of using it, when the task gives one): navigate, interact, capture.
 
 ### B · Review gates to convergence
 

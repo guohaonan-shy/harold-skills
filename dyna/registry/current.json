@@ -954,7 +954,7 @@
       "command": "design lint",
       "module": "design",
       "use": "lint [file.html]...",
-      "summary": "设计画布的机械检查（AI 味特征）：P0/P1 退出 2；--hook 从 PostToolUse 事件里取被写的画布，只拦 docs/design/tmp/<spec-slug>/canvas/ 下的",
+      "summary": "设计画布的机械检查（AI 味特征；新画布另查块里看窗口的写法和块的标注，其余规则逐块查）：P0/P1 退出 2；--hook 从 PostToolUse 事件里取被写的画布，只拦 docs/design/tmp/<spec-slug>/canvas/ 下的",
       "caller": "hook",
       "next": "",
       "args": [
@@ -1193,121 +1193,6 @@
           "name": "目录",
           "kind": "positional",
           "required": true
-        }
-      ]
-    },
-    {
-      "command": "design report",
-      "module": "design",
-      "use": "report --intent <intent.md> --canvas <canvas-dir> (--questions <questions.json> | --judge <critic.json>) --out <dir>",
-      "summary": "把设计会话的一轮拼成人看的那一页（最新一版画布、本轮要人定的、当前意图），连同最新一版及其素材写进一个可直接发布成 Artifact 多文件的目录；--questions 是阶段一（问题与候选参考），--judge 是阶段二（评委意见、思路评估、块级变化）；打印给对话用的摘要。输入不对退出 2 并逐条说哪一份、哪一项",
-      "caller": "session",
-      "next": "dyna design report --intent <intent.md> --canvas <canvas-dir> --judge <critic.json> --out <dir>",
-      "args": [
-        {
-          "name": "intent.md",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "canvas-dir",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "questions.json",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "dir",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "canvas",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "画布目录：全部 v<N>.html 和最新一版用到的素材"
-        },
-        {
-          "name": "diff",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "阶段二：dyna ui measure 在 canvas-diff 模式跑出的 --json 输出（人上次看的那版对最新一版）；不给，页面写没有可比的上一版"
-        },
-        {
-          "name": "dissatisfied",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "阶段二：人的不满标记 [{ opinion, quote }]，只对 direction 意见"
-        },
-        {
-          "name": "intent",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "意图文件 intent.md（dyna design intent check 校验过的）；其中的相对图片路径按它所在的目录解析"
-        },
-        {
-          "name": "judge",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "阶段二：评委的 JSON（dyna design critic round 校验过的）"
-        },
-        {
-          "name": "out",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "页面目录写到这里：不存在就建；已有的页面目录整个换掉；有别的东西的目录不动，退出 1"
-        },
-        {
-          "name": "questions",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "阶段一：{ questions: [文字], candidates: [{ source, what, image?, block? }] }；image 相对这个文件所在的目录"
-        },
-        {
-          "name": "scores",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "此前各版的分数 {\"v1\": 6.5, \"v2\": 7}；本轮的分数取评委的，记在最新一版上"
-        },
-        {
-          "name": "self-check",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "阶段二：designer 的自检说明 [{ state, anchor, what, why }]；不传，页面不提理由"
-        },
-        {
-          "name": "thoughts",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "阶段二：这一轮的 thoughts.md：一条一行，<编号> | <人的原话>；评委评估过的思路都要在这里有原话"
-        },
-        {
-          "name": "title",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "页面标题（一般是 spec 的名字）"
-        },
-        {
-          "name": "viewport",
-          "kind": "flag",
-          "required": false,
-          "value": "stringArray",
-          "repeatable": true,
-          "description": "验收矩阵的一个视口，<名字>=<宽>x<高>，可重复；每个视口一个画框；不给就一个占满宽度的画框"
         }
       ]
     },

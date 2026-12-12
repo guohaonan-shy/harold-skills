@@ -59,7 +59,7 @@ func TestMeasureHelpNewCanvas(t *testing.T) {
 	help := measureHelpText(t)
 	contains(t, help, "`?solo=<块 id>`", "`data-state`", "`data-w`", `"block"`, "Shadow DOM")
 	contains(t, help, "找不到块", "找到几块", "宽度对不上", "一个锚点都没有", "退出 1")
-	contains(t, help, "整块只在一版里有", "不附区域截图")
+	contains(t, help, "整块只在一版里有", "不附区域截图", "声明不了整块", "总在 `undeclared` 里")
 }
 
 func TestMeasureHelpTwoVersions(t *testing.T) {

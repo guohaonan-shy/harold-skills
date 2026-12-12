@@ -1,12 +1,12 @@
 /**
  * Tripwire — `uiux-design` is the one design entry. It runs in two phases, the intent
  * grill (the human is there, each round waits) and the polishing loop (nobody waits, the score and the judge's direction
- * opinion stop it), and the human only ever sees one page.
+ * opinion stop it), and whenever it stops for the human it shows the blocks to look at and the decisions in the conversation,
+ * with the canvas file for the whole view: no page is published and no server is started.
  *
  * The behaviour is skill and agent text, so this reads the text. It catches what it must not say (the ledger,
  * the human answering every round by number, the change set, going back to `uiux-imagine`) and what it must say going
- * missing (the two sections, the four stop conditions and the three ways back, the one page and no local address for
- * the human, the intent file as the designer's and imaginer's single source). It cannot see whether an executor follows
+ * missing (the two sections, the four stop conditions and the three ways back, showing the human in the conversation, the intent file as the designer's and imaginer's single source). It cannot see whether an executor follows
  * them: the goal cases `refine-merge-*` do.
  *
  * The entry is a skeleton (`SKILL.md`: roles, start, which phase, each phase's done-condition, the sign-off, after the
@@ -74,7 +74,7 @@ test('阶段一: every round waits for the human, who ends the grill; the light/
   assert.match(text, /不替人宣布意图定了/);
   const one = ref('phase-one.md');
   assert.match(one, /人在场，每轮等人/);
-  for (const step of ['imaginer 的任务「查参考、提问」', 'designer 的任务「出原型」', '发页', '人回']) assert.match(one, new RegExp(`\\*\\*${step}\\*\\*`), `no step 「${step}」`);
+  for (const step of ['imaginer 的任务「查参考、提问」', 'designer 的任务「出原型」', '给人看', '人回']) assert.match(one, new RegExp(`\\*\\*${step}\\*\\*`), `no step 「${step}」`);
   assert.match(one, /同一版里上下并排 2–3 个变种[^。]*不加切换条/);
   assert.match(one, /明暗默认锁站点那一档/);
   assert.match(one, /intent-file\.md[^\n]*「明暗和整体色调」/, 'the light/dark rule is a pointer to its one home');
@@ -119,20 +119,21 @@ test('the signature freezes, and the unresolved direction opinions are listed be
   assert.match(body, /评委判过 `direction`、意图文件里没有对应条目或「人的决定」/);
 });
 
-test('the human sees one page and is never handed a local server address', () => {
-  assert.match(body, /人全程只看一页审阅页：链接不变、每轮更新/);
-  assert.match(body, /本地服务器只给 designer、评委截图和两版比对用，地址不给人/);
-  assert.ok(existsSync(join(refineDir, 'references', 'artifact-page.md')));
-  const page = ref('artifact-page.md');
-  assert.match(page, /同一个链接更新，不新建/);
-  assert.match(page, /不起本地服务器、不给本地地址/);
-  assert.match(page, /会话里能发布网页的工具/);
-  for (const file of refineFiles) {
-    readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
-      if (/地址/.test(line) && /(给|告诉|发给)人/.test(line)) {
-        assert.match(line, /不给人|不给本地地址|不给|不起/, `${relative(pluginRoot, file)}:${i + 1} hands an address to the human: ${line.trim()}`);
-      }
-    });
+test('the human is shown the blocks and the decisions in the conversation; no page, no server', () => {
+  const show = sectionOf(body, '给人看');
+  assert.match(show, /对话里说，不发页面、不起服务器/);
+  assert.match(show, /嵌进对话/, 'the blocks to look at are embedded where the interface can show a page');
+  assert.match(show, /旧画布或显示不了的界面，跳过/);
+  assert.match(show, /`file:\/\/` 打开最新一版画布文件/);
+  assert.match(show, /要人定的写成一道题/);
+  assert.match(show, /候选参考（图放在问题旁）/);
+  assert.match(show, /意图文件人问才给/);
+  assert.ok(!existsSync(join(refineDir, 'references', 'artifact-page.md')));
+  assert.match(sectionOf(body, '起步'), /dyna design canvas init/);
+  for (const file of [...refineFiles, join(pluginRoot, 'agents', 'designer.md'), join(pluginRoot, 'agents', 'uiux-imaginer.md')]) {
+    const text = readFileSync(file, 'utf8');
+    const where = relative(pluginRoot, file);
+    assert.doesNotMatch(text, /127\.0\.0\.1|localhost|静态服务器|预览服务器|预览地址/, `${where}: the canvas is opened from file://, there is no server`);
   }
 });
 
@@ -150,8 +151,8 @@ test('no ledger, no every-round answer by number, no change set, nothing that se
   }
 });
 
-test('the references: the one page, the intent file, each phase, and the restart from the intent file and the versions', () => {
-  for (const name of ['artifact-page.md', 'intent-file.md', 'phase-one.md', 'phase-two.md', 'resume.md', 'freeze.md', 'after-freeze.md', 'reference-lookup.md']) {
+test('the references: the canvas, the intent file, each phase, and the restart from the intent file and the versions', () => {
+  for (const name of ['canvas.md', 'intent-file.md', 'phase-one.md', 'phase-two.md', 'resume.md', 'freeze.md', 'after-freeze.md', 'reference-lookup.md']) {
     assert.ok(existsSync(join(refineDir, 'references', name)), `no references/${name}`);
   }
   const resume = ref('resume.md');
@@ -213,7 +214,7 @@ test('light/dark: the rule is written once, in the intent file, with where each 
   const text = sectionOf(ref('intent-file.md'), '明暗和整体色调');
   assert.match(text, /默认跟站点现有一档/);
   assert.match(text, /想出相反的，先作为一道问题交给人/);
-  for (const place of ['questions.json', '要人判的取舍', '这一轮要人定的']) assert.ok(text.includes(place), place);
+  for (const place of ['交回的问题', '要人判的取舍', '这一轮要人定的']) assert.ok(text.includes(place), place);
   const copies = [...markdownUnder(join(pluginRoot, 'agents')), ...markdownUnder(join(pluginRoot, 'skills'))]
     .filter((f) => !f.endsWith('intent-file.md') && /默认跟站点现有一档/.test(readFileSync(f, 'utf8')))
     .map((f) => relative(pluginRoot, f));
@@ -251,12 +252,11 @@ test('the designer: the intent file is the only truth, every change answers an i
   assert.doesNotMatch(frontOf(designer), /清 AI tells|减法/);
 });
 
-test('self-check changes are written in a self-check note, which the session hands to the page command', () => {
+test('self-check changes are written in a self-check note, which the session puts beside the change when it stops', () => {
   assert.match(designer, /自检说明：/);
   assert.match(designer, /为什么改/);
-  assert.match(ref('phase-two.md'), /`self-check\.json`/);
-  assert.match(ref('artifact-page.md'), /--self-check/);
-  assert.match(ref('phase-two.md'), /没有自检改动就写 `\[\]`/);
+  assert.match(designer, /会话停下时把它列进「变了什么」/);
+  assert.match(sectionOf(ref('phase-two.md'), '停下以后'), /「自检说明」里的理由/);
 });
 
 test('design-change-sync: the judge gives opinions, the human decides; no stop table', () => {
@@ -305,16 +305,14 @@ test('阶段一、二 work on the primary end only: where it comes from, what th
   assert.doesNotMatch(designer, /补齐验收矩阵里的状态/);
   assert.match(designer, /phase-three\.md[^\n]*designer 做什么/, 'the designer definition points at the adapt details');
   assert.match(ref('phase-three.md'), /\*\*适配\*\*/);
-  const page = ref('artifact-page.md');
-  assert.match(page, /阶段一、二只传主端一个 `--viewport`/);
-  assert.match(page, /阶段三起传全部/);
+  assert.match(ref('phase-three.md'), /要看的是全部视口的块/);
 });
 
 test('阶段三 runs the pre-sign-off checks on the other viewports before the page goes out; the primary cells are not rerun', () => {
   const text = ref('phase-three.md');
   const after = text.slice(text.indexOf('## 停下以后'));
   assert.ok(after.includes('签字前检查'), 'the check belongs to the stop section, before the page goes to the human');
-  assert.ok(after.indexOf('签字前检查') < after.indexOf('dyna design report'), 'the check comes before the page is sent');
+  assert.ok(after.indexOf('签字前检查') < after.indexOf('检查全过后给人看'), 'the check comes before the human is shown');
   assert.match(after, /签字前检查[^\n]*其余视口/);
   assert.match(after, /主端那几格已在阶段二过[^\n]*不重跑/);
   assert.match(after, /lint P0[^\n]*critique[^\n]*对比度[^\n]*DESIGN\.md drift[^\n]*矩阵格/);
@@ -325,16 +323,10 @@ test('阶段三 runs the pre-sign-off checks on the other viewports before the p
   assert.match(doer, /适配后[^\n]*主端那几格已过[^\n]*不重跑/);
 });
 
-test('阶段三 sends the page a merged score file, so every version in the history has a score; the highest-score version still counts the primary only', () => {
+test('阶段三 shows every version with its score; the highest-score version still counts the primary only', () => {
   const three = ref('phase-three.md');
-  const page = ref('artifact-page.md');
-  // the page command reads one --scores file; the adapt versions are not in scores.json, so phase three builds a merged one
-  assert.match(three, /page-scores\.json/);
-  assert.match(three, /page-scores\.json[^\n]*scores\.json[^\n]*adapt-scores\.json|scores\.json[^\n]*adapt-scores\.json[^\n]*page-scores\.json/);
-  assert.match(three, /每一版都有分数/);
+  assert.match(three, /主端各版取 `scores\.json`、适配各版取 `adapt-scores\.json`（版号不重叠）/);
   assert.match(three, /最高分那一版[^\n]*只按 `scores\.json`/);
-  assert.match(page, /阶段三[^\n]*--scores[^\n]*page-scores\.json/);
-  assert.match(page, /阶段二[^\n]*--scores[^\n]*scores\.json/);
 });
 
 test('the judge scores a phase-three viewport by "consistent with the primary, usable on this size"; the scale is unchanged', () => {
@@ -360,10 +352,8 @@ test('restart: the phase-three marker is looked at first and the first hit stops
   assert.match(ref('phase-two.md'), /run\.txt[^\n]*不留 `adapt:`/, 'phase-two.md: entering phase two rewrites run.txt without the adapt: line');
 });
 
-test('阶段三 says what the page score file merges, not the command that merges it', () => {
-  const three = ref('phase-three.md');
-  assert.doesNotMatch(three, /jq /, 'phase-three.md: the merge command is back');
-  assert.match(three, /page-scores\.json[^\n]*版号不重叠/, 'phase-three.md: the merge rule (versions do not overlap) stays');
+test('阶段三 says where each score comes from, not a command that merges them', () => {
+  assert.doesNotMatch(ref('phase-three.md'), /jq /, 'phase-three.md: a merge command is back');
 });
 
 // Review round 5 of spec uiux-refine-merge (S1, S2): phase three counts its own stop sequence and picks the judge opinion
@@ -377,12 +367,12 @@ test('阶段三 counts its stop sequence from this adaptation\'s first version; 
   assert.match(step, /重新签字[^\n]*重新数/, 'after the human changes the primary and signs again, the rounds are counted afresh');
 });
 
-test('阶段三 stopped by a direction opinion: the page carries the opinion from the viewport that judged it; otherwise the lowest score', () => {
+test('阶段三 stopped by a direction opinion: the conversation carries the opinion from the viewport that judged it; otherwise the lowest score', () => {
   const three = ref('phase-three.md');
-  const send = three.slice(three.indexOf('再发页：'));
+  const send = three.slice(three.indexOf('检查全过后给人看'));
   assert.match(send, /方向[^\n]*判了 `direction` 的那个视口的 `critic\.json`/, 'a direction stop takes the opinion of the viewport that judged it');
   assert.match(send, /几个视口都判了[^\n]*(都带上|逐个列出)/, 'several viewports judged a direction: all of them are brought along');
-  assert.match(send, /这一轮要人定的/, 'the ones --judge cannot take go in words, in 「这一轮要人定的」');
+  assert.match(send, /这一轮要人定的/, 'each viewport that judged a direction is a question of its own');
   assert.match(send, /不是方向[^\n]*分数最低/, 'not a direction stop: the lowest-score viewport as before');
 });
 
@@ -400,4 +390,46 @@ test('where the session uses another skill on the spot, it says 调 `design-stud
     }
   }
   assert.match(ref('phase-two.md'), /看 `dyna ui measure --help` 的「两版画布对比」/, 'how to write the two-version matrix is in the command help');
+});
+
+// Spec design-studio-canvas (#650): the canvas is a zoomable file, one block per page, end and state; the session shows the
+// human the blocks in the conversation, and the version the human last saw is the one before this stretch of polishing.
+test('阶段二 stops: what changed is measured against the version before this stretch of polishing, both sides opened from file://', () => {
+  const stop = sectionOf(ref('phase-two.md'), '停下以后');
+  assert.match(stop, /`run\.txt` 有 `base` 取 `base`，没有取 `first` 的前一版/);
+  assert.match(stop, /中间各版人没看过/);
+  assert.match(stop, /`file:\/\/` 地址/);
+  assert.match(stop, /照 `SKILL\.md` 的「给人看」/);
+  assert.match(stop, /整块新增的也算/);
+});
+
+test('the canvas reference: one block per page, end and state, labelled; opened from file://; the old canvas in a section of its own at the end', () => {
+  const canvas = ref('canvas.md');
+  for (const attr of ['data-name', 'data-page', 'data-device', 'data-state', 'data-w']) assert.ok(canvas.includes(attr), attr);
+  assert.match(canvas, /`\?solo=<块 id>`/);
+  assert.match(canvas, /dyna design canvas init/);
+  assert.match(canvas, /由 lint 当场拦/, 'the window-reading styles are the lint\'s list, the reference gives the reason');
+  assert.doesNotMatch(canvas, /prefers-color-scheme|position: fixed|`vh`/, 'the list of window-reading styles is the lint\'s, not copied here');
+  const titles = [...canvas.matchAll(/^## (.*)$/gm)].map((m) => m[1]);
+  assert.equal(titles.at(-1), '旧画布', `the old canvas is the last section: ${titles.join(' / ')}`);
+  assert.match(sectionOf(canvas, '旧画布'), /没有 `canvas\.js`/);
+  assert.match(sectionOf(canvas, '旧画布'), /`\?state=<名字>`/);
+  assert.doesNotMatch(canvas.slice(0, canvas.indexOf('## 旧画布')), /\?state=/, 'the state URL of the old canvas lives in its own section');
+});
+
+test('阶段三 adds the other ends as blocks on the same canvas and leaves the primary blocks as they are', () => {
+  assert.match(ref('phase-three.md'), /在同一张画布上给每个要适配的视口、每个状态各加一块[^\n]*主端的块一字不动/);
+});
+
+test('the designer ships per block and points at canvas.md; the imaginer hands its questions back in its message', () => {
+  assert.match(designer, /照 `canvas\.md`：一块是一个页面在一端的一个状态，交付和截图都按块/);
+  assert.match(designer, /截图：<这一版每一块单独打开截的图/);
+  assert.match(imaginer, /再把问题写进交回的消息/);
+});
+
+test('the motion seek handle reaches the animations inside the blocks\' Shadow DOM; motion blocks get their script from taste.setup', () => {
+  const motion = ref('design/motion.md');
+  assert.match(motion, /shadowRoot\.getAnimations\(\)/);
+  assert.match(motion, /taste\.setup/);
+  assert.match(motion, /static versions carry no autoplaying script/);
 });

@@ -7,15 +7,16 @@ designer 收到人的签字（全部或一部分）时从头读到「停下，�
 ```
 docs/design/tmp/<设计名>/
 ├── intent.md                   意图文件（随画布提交；参考点的截图在 canvas/assets/refs/）
-├── page/                       给人看的那一页的目录（冻结时清）
+├── page/                       旧审阅页留下的目录（早先开始的设计才有，冻结时清）
 ├── canvas/
+│   ├── canvas.js、annotate.js、LICENSE  画布脚本与许可（新画布才有，见 [canvas.md](canvas.md)）
 │   ├── v<N>.html                  静态画布的各个版本（见 [canvas.md](canvas.md)）
 │   ├── motion-v<N>.html           动效画布的各个版本（开了动效才有）
 │   ├── <设计名>-design.md      冻结记录
 │   ├── assets/                    矩阵每格截图（按格名，完整矩阵只在这里）、定格帧或 GIF、素材段的生成素材、画布引用的素材、assets/refs/ 里意图文件还引用着的参考图
 │   ├── freeze.json                冻结结果，交给调用方（见「freeze.json」）
 │   ├── flows/                     交互图（PNG，文件名 flow-<n>-<page>--<state>.png），拼图输入在 flows/src/
-│   └── work/                      打磨过程的临时件：scores.json、adapt-scores.json、run.txt、seen.txt、questions.json、page-url.txt、每轮的目录（冻结时清）
+│   └── work/                      打磨过程的临时件：scores.json、adapt-scores.json、run.txt、每轮的目录（冻结时清）
 ```
 
 冻结不写 `delta/`：之后的需求周期里，「设计长什么样」只看 `canvas/`，它是唯一的设计真相。对设计档案的差异 `delta/` 只在合并前由 `design-studio:ui-reviewer` 的归档模式从最终画布加实现整份写出。
@@ -33,13 +34,13 @@ docs/design/tmp/<设计名>/
 - **签字**：人的原话，静态与动效两次各记一次；人的方向修订；被分流回发散那一段的 note。
 - **冻结后的变更**：冻结之后每次设计变更记一行（行格式在 `design-studio:design-change-sync` 的「人定之后」，由那时的编排者记）。冻结时这一节写一行「无」。
 
-落完清掉 `tmp/<设计名>/page/`、`tmp/<设计名>/canvas/work/`（版本与分数、人的决定已经在记录里）、`canvas/assets/refs/` 里意图文件没再引用的参考图，以及没签字的画布版本：静态和动效各只留签字的那一版。`intent.md` 和 `canvas/` 其余全部保留，它们要进 git。
+落完清掉 `tmp/<设计名>/page/`（有才有）、`tmp/<设计名>/canvas/work/`（版本与分数、人的决定已经在记录里）、`canvas/assets/refs/` 里意图文件没再引用的参考图，以及没签字的画布版本：静态和动效各只留签字的那一版。`intent.md` 和 `canvas/` 其余全部保留，它们要进 git。
 
 ## 交互图
 
-一个场景一张「UI 流程图」（需求文件写了哪几个场景就哪几张，没写就按意图文件里用户走的路径分），截图取自冻结画布，每一格的截图规格照「截图标注」，两样的做法在 `design-studio:design-archive`；用 `dyna design flow compose` 拼，PNG 落 `docs/design/tmp/<设计名>/canvas/flows/`。
+一个场景一张「UI 流程图」（需求文件写了哪几个场景就哪几张，没写就按意图文件里用户走的路径分），截图取自冻结画布：新画布每一格单独打开那一块再截（怎么单独打开见 [canvas.md](canvas.md)），可用 `dyna design reference shot`；每一格的截图规格照「截图标注」，两样的做法在 `design-studio:design-archive`；用 `dyna design flow compose` 拼，PNG 落 `docs/design/tmp/<设计名>/canvas/flows/`。
 
-- **每一步带 `state`**，填这一格对应的状态名（画布 `?state=<名字>` 的名字，与 `freeze.json` 的 `matrix` 同名）。**不带** `--archive` / `--delta`：冻结不写 `delta/`，档案里还没有这些状态，命令核不了；对回档案状态由合并前的归档做。
+- **每一步带 `state`**，填这一格对应的状态名（与 `freeze.json` 的 `matrix` 同名）。**不带** `--archive` / `--delta`：冻结不写 `delta/`，档案里还没有这些状态，命令核不了；对回档案状态由合并前的归档做。
 - **文件名**：`flow-<n>-<page>--<state>.png`，`<page>--<state>` 是这张图第一格的状态名，归档命令靠它判断这张图属于哪个页面（图旁边的 `.states.json` 记着每一格的状态）。名字对不上第一格的状态，拼图命令退出码 2。
 - 改动的位置画红色光圈；截图里看不出来的规则，用一两句写进 `freeze.json` 那张图的 `note`。
 
