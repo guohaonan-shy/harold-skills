@@ -24,7 +24,7 @@
  *
  * Before the judge, the runner checks that the post-change run used the change: the change set is the files added or modified
  * under the plugin's `skills/` and `agents/` between the pre-change and the post-change plugin; the run used it when its event
- * stream (main session and sub-agents) reads one of them (a Read, or a Bash command naming its full path or its path relative to the project; the project's own copy of the plugin counts as a place the post-change plugin sits), calls a skill one of them
+ * stream (main session and sub-agents) reads one of them (a Read, or a Bash command naming its full path, its path relative to the project, or a wildcard path that points at it; the project's own copy of the plugin counts as a place the post-change plugin sits), calls a skill one of them
  * belongs to (Skill tool, or a prompt that starts with that skill's slash command), or starts an agent one of them defines (Agent
  * tool), or when one of them is a file the plugin's SessionStart hook injects (runtime, its reference: the session has
  * them from the start, nothing shows it; a read or call in the stream is reported first). Used: the judge's answer decides as before, and `result.json` records what was hit (`exercised`). Not used: the judge still

@@ -114,16 +114,17 @@ test('User Stories is a numbered list; 实现决策 keeps the 待定 sub-section
   assert.doesNotMatch(tests, /碰不到的写「不涉及」，不留空/);
 });
 
-test('how to write for a human is not in to-spec: it points at evidence only for checking the present state (step 3) and for the paragraph handed over in step 5', () => {
+test('how to write for a human is not in to-spec: it points at verify for checking the present state (step 3) and at evidence for the paragraph handed over in step 5', () => {
   assert.match(body, /`idea-loop:evidence`/);
-  for (const phrase of ['陌生', '同条件', '出处']) assert.doesNotMatch(body, new RegExp(phrase), `to-spec 里还有「${phrase}」：共用写法只在 evidence`);
+  for (const phrase of ['陌生', '同条件', '出处']) assert.doesNotMatch(body, new RegExp(phrase), `to-spec 里还有「${phrase}」：共用写法只在 evidence 和 verify`);
   const step3 = body.match(/^3\. \*\*探代码并谈 seam\*\*[\s\S]*?(?=^4\. \*\*)/m)?.[0] ?? '';
-  assert.match(step3, /`idea-loop:evidence` 的「证据是什么」/);
+  assert.match(step3, /调 `idea-loop:verify` 核/);
   const step4 = body.match(/^4\. \*\*写 spec\*\*[\s\S]*?(?=^5\. \*\*)/m)?.[0] ?? '';
   assert.doesNotMatch(step4, /idea-loop:evidence/, '第 4 步不再照 evidence 写给人看');
   // and the evidence skill is where they live ('出处' lives in home's fixed 「证据」 section since #438, not in evidence)
   const evidence = read('skills', 'productivity', 'evidence', 'SKILL.md');
-  for (const phrase of ['GLOSSARY', '同条件']) assert.match(evidence, new RegExp(phrase));
+  assert.match(evidence, /GLOSSARY/);
+  assert.match(read('skills', 'productivity', 'verify', 'SKILL.md'), /同条件/);
 });
 
 test('the process is six steps, step 5 is 「交 spec」: 现状 → 目标 → 要你定 in the conversation, the question written as home\'s 「要我定的事写成一道题」 says, the marks still left named; the raw template stays in references', () => {
@@ -189,7 +190,7 @@ test('draft-spec\'s self-check names only sections the new template has', () => 
     assert.ok(titles.includes(name) || name === '前端交互', `draft-spec 引用的「${name}」不是新模板的节`);
   }
   assert.doesNotMatch(verify, /「验证」表/);
-  assert.match(verify, /idea-loop:evidence` 的「证据是什么」/);
+  assert.match(verify, /核一遍[^\n]*调 `idea-loop:verify`/);
 });
 
 test('the issues skill no longer documents the removed spec verdict line', () => {

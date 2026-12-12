@@ -310,6 +310,27 @@ test('auditTranscriptReads counts Read, Bash (full & project-relative), Grep, an
   ]);
 });
 
+// Spec replay-glob-changed-files, ticket 01
+test('auditTranscriptReads counts one read for each target file a Bash wildcard path points at, none for the rest', () => {
+  const targets = ['skills/engineering/demo/SKILL.md', 'skills/engineering/demo/guide.md', 'skills/engineering/other/SKILL.md'];
+  const audit = auditTranscriptReads([tool('Bash', { command: 'cat idea-loop/skills/*/demo/*.md' })], targets, { roots: ROOTS, projectRelDirs: ['idea-loop'] });
+  assert.deepEqual(audit.byFile, {
+    'skills/engineering/demo/SKILL.md': 1,
+    'skills/engineering/demo/guide.md': 1,
+    'skills/engineering/other/SKILL.md': 0,
+  });
+  assert.equal(audit.totalReads, 2);
+});
+
+// Bracket expressions in a Bash word are read the way the shell reads them
+test('auditTranscriptReads: bracket words read like the shell: an invalid range is no glob and does not throw, a class never matches `/`, POSIX classes count', () => {
+  const targets = ['skills/engineering/demo/SKILL.md'];
+  const count = (command) => auditTranscriptReads([tool('Bash', { command })], targets, { roots: ROOTS, projectRelDirs: ['idea-loop'] }).byFile[targets[0]];
+  assert.equal(count("grep -Fn '[z-a]' idea-loop/skills/engineering/demo/SKILL.md"), 1);
+  assert.equal(count('head -n 1 idea-loop/skills[!x]engineering/demo/SKILL.md'), 0);
+  assert.equal(count('head -n 1 idea-loop/skills/[[:alpha:]]*/demo/SKILL.md'), 1);
+});
+
 test('aggregateReadAudits surfaces per-file counts and zeroReadFiles across N baseline runs', () => {
   const run1 = auditTranscriptReads([
     tool('Read', { file_path: '/tmp/rand1/idea-loop/skills/design/uiux-design/references/design/critique.md' }),

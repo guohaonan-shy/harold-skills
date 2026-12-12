@@ -25,6 +25,13 @@ test('retro-replay.mjs: the runner header says what the check counts as used, wh
   assert.match(header, /stand-in\s+\*?\s*`claude`/);
 });
 
+// spec replay-glob-changed-files, ticket 01: a Bash wildcard path that points at a changed file counts as a read
+test('README and the runner header say a Bash wildcard path that points at a changed file counts as reading it', () => {
+  const header = read('evals', 'retro', 'retro-replay.mjs').split('*/')[0];
+  assert.match(header, /its path relative to the project, or a wildcard path that points at it/);
+  assert.match(read('README.md'), /its path relative to the project, or a wildcard path that points at it/);
+});
+
 test('README: the check, its outcome and the exit code are written down', () => {
   const readme = read('README.md');
   assert.match(readme, /checks that the post-change run used\s+the change/);
