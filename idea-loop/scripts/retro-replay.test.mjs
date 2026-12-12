@@ -262,7 +262,7 @@ const where = () => {
   const o = (a) => { const r = sp('git', a); return r.status === 0 ? r.stdout.trim() : null; };
   return { where: { status: w.status, stdout: w.stdout, stderr: w.stderr }, origin: { fetch: o(['remote', 'get-url', 'origin']), push: o(['remote', 'get-url', '--push', 'origin']) } };
 };
-const probe = { GH_TOKEN: process.env.GH_TOKEN ?? null, GITHUB_TOKEN: process.env.GITHUB_TOKEN ?? null, GH_CONFIG_DIR: dirIn ?? null, ghDirEntries: dirIn && fs.existsSync(dirIn) ? fs.readdirSync(dirIn) : null, UNRELATED: process.env.UNRELATED_VAR ?? null, home, memory: fs.existsSync('.claude/CLAUDE.md') ? fs.readFileSync('.claude/CLAUDE.md', 'utf8') : null, dynaBin: process.env.IDEA_LOOP_DYNA_BIN ?? null, ...where() };
+const probe = { GH_TOKEN: process.env.GH_TOKEN ?? null, GITHUB_TOKEN: process.env.GITHUB_TOKEN ?? null, GH_CONFIG_DIR: dirIn ?? null, ghDirEntries: dirIn && fs.existsSync(dirIn) ? fs.readdirSync(dirIn) : null, UNRELATED: process.env.UNRELATED_VAR ?? null, home, memory: fs.existsSync('.claude/CLAUDE.md') ? fs.readFileSync('.claude/CLAUDE.md', 'utf8') : null, dynaBin: process.env.IDEA_LOOP_DYNA_BIN ?? null, pluginFiles: pd ? walk(pd).sort() : null, ...where() };
 fs.appendFileSync(process.env.FAKE_LOG + '.json', JSON.stringify({ kind: pd ? 'worker' : 'judge', prompt, cwd: process.cwd(), pluginDir: pd, probe }) + '\\n');
 const emit = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
 const result = (text) => emit({ type: 'result', result: text, total_cost_usd: 0.25, num_turns: 1, duration_ms: 5, modelUsage: { fake: {} } });
@@ -639,6 +639,26 @@ test('e2e: both plugins are copied to <tmp>/<random>/<plugin dir name> for --plu
   }
   assert.notEqual(dirname(w1.pluginDir), dirname(w2.pluginDir), 'one random dir per side');
   assert.ok(!w1.pluginDir.includes(env.root) && !w2.pluginDir.includes(env.root), 'not the source paths');
+});
+
+test('e2e: the plugin copy a session gets leaves out the plugin\'s top-level evals/ (the cases and their material), and keeps everything else, a deeper evals/ too', () => {
+  const files = {
+    'evals/retro/cases/x/case.json': JSON.stringify({ question: '产物里有没有写清评判题？' }),
+    'skills/demo/evals/keep.md': 'a skill\'s own evals stay\n',
+    'skills/demo/SKILL.md': '# demo\n',
+  };
+  const env = setup({ before: 'reply: plain', after: 'reply: FIXED', pluginFiles: { before: files, after: files } });
+  const r = run(env);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const ws = sessions(env).filter((x) => x.kind === 'worker');
+  assert.equal(ws.length, 2);
+  for (const w of ws) {
+    const got = w.probe.pluginFiles;
+    assert.ok(!got.some((f) => f.startsWith('evals/')), `no top-level evals/ in the copy: ${got.join(', ')}`);
+    assert.ok(got.includes('skills/demo/evals/keep.md'), 'a deeper evals/ is copied');
+    assert.ok(got.includes('skills/demo/SKILL.md'), 'skill files are copied');
+    assert.ok(got.includes('MARK'));
+  }
 });
 
 test('e2e: the plugin copy and the work dir are removed even when a session was stopped', () => {
