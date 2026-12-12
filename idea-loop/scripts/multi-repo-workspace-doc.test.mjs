@@ -20,7 +20,8 @@ test('issue-session points a multi-repository project at references/multi-repo.m
   assert.match(ref, /dyna worktree remove <工作区> --repo <home>/);
   assert.match(ref, /子代理[^\n]*prompt 里给出它要改的每个仓库 `AGENTS\.md` 的绝对路径/, 'a subagent is handed each repository AGENTS.md');
   assert.match(ref, /`\.mcp\.json`、`\.claude\/` 不加载/);
-  assert.match(ref, /记忆照旧写 home 本身/);
+  assert.match(ref, /项目目录、提交落点、记忆位置\*\*：照 `idea-loop:wiki-conventions` 的 home worktree 参考/, 'the shared rules are pointed at, not restated');
+  assert.doesNotMatch(ref, /记忆照旧写|`dyna home commit` 提交落在/, 'project directory, commit target and memory are written once, in wiki-conventions');
   assert.match(ref, /triage、设计会话读「仓库」表里各仓库的本地 clone，只读，不建仓库 worktree/);
 });
 

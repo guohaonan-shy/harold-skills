@@ -5,7 +5,7 @@
 ## 开场
 
 - **在哪**（第 1、4 步）：调度开出的会话已在工作区里（`dyna home where` 的 `projectDir` 在当前目录下），直接用。开在别处的（人在 home 或 clone 里手动接手）：用『会话管理』的「开一个 issue 会话」给这个项目开出工作区和会话（传项目名，prompt 同调度的），告诉人去那个会话接着做，本会话到此为止。工作区总站在分支上，triage、设计会话也一样。
-- **项目目录**：开场注入的「项目目录：」和 `dyna home where` 都指工作区里的 `projects/<名字>/`；`<docs>` 用它，`dyna home commit` 提交落在 issue 分支上。记忆照旧写 home 本身（`~/home/memory/`、`~/home/projects/<名字>/memory/`）。
+- **项目目录、提交落点、记忆位置**：照 `idea-loop:wiki-conventions` 的 home worktree 参考（`references/home-worktree.md`）。
 - **读代码**：triage、设计会话读「仓库」表里各仓库的本地 clone，只读，不建仓库 worktree。
 
 完成条件：会话在工作区里，`dyna home where` 的 `projectDir` 在工作区下。
