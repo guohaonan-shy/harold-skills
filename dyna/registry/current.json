@@ -1994,6 +1994,38 @@
       ]
     },
     {
+      "command": "issues repro",
+      "module": "issues",
+      "use": "repro <docs> <n> | --file <评论文件>",
+      "summary": "核 #n 上 idea-loop 写的评论（或一份还没贴的评论文件）里有没有跑过的命令和原样输出；没有就退出 1",
+      "caller": "session",
+      "next": "dyna issues read <docs> <n>",
+      "args": [
+        {
+          "name": "docs",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "n",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "评论文件",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "file",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "查一份还没贴出去的评论文件（Linear 项目把 MCP 读到的评论存成文件也用它），不读 issue"
+        }
+      ]
+    },
+    {
       "command": "issues set",
       "module": "issues",
       "use": "set <docs> <state> <n>...",

@@ -14,7 +14,7 @@ argument-hint: "<issue 号>"
 | 设计会话 | 调度 | in-design | 设计做到冻结，`set todo`，收尾 |
 | todo 会话 | 调度 | in-progress，PR 转 ready 后 in-review | 读 spec（没有就起草），实现，review，合并，done，收尾 |
 
-任务里写了「夜间模式」：人不在，整个会话照 [references/night-mode.md](references/night-mode.md) 做，停下等人、翻回 triage、收尾的地方以它为准。
+任务里写了「夜间模式」：人不在，整个会话照 [references/night-mode.md](references/night-mode.md) 做。
 
 运行环境的能力（会话管理、推送等）照『<能力>』（`dyna runtime show <能力>`），下文只写能力名。
 
@@ -37,7 +37,7 @@ argument-hint: "<issue 号>"
 
 ## triage 会话
 
-1. **先 grill，再起草**：输入是 issue 全文和分拣贴的证据评论。照 [references/draft-spec.md](references/draft-spec.md) 的「先跟人谈清」：查清事实，有要人定的调 `idea-loop:grill` 谈清（上个会话没答的题也重摆），再调 `idea-loop:to-spec` 写 spec、自校验、提交到 home。发现已被做掉、验证为不存在或人决定不做的，照 draft-spec 关掉；关了去「收尾」，先放着去「先放着」。
+1. **先 grill，再起草**：输入是 issue 全文和分拣贴的证据评论；bug 照 [playbook](references/bug-playbook.md) 走。照 [references/draft-spec.md](references/draft-spec.md) 的「先跟人谈清」：查清事实，有要人定的调 `idea-loop:grill` 谈清，再调 `idea-loop:to-spec` 写 spec、自校验、提交到 home；关掉、先放着也照它。
 2. **设计**：父 issue、不碰 UI、已有冻结摘要的 spec 跳过。碰 UI（有「前端交互」，需要精细 UI 设计）、定稿而没有冻结摘要的：`dyna issues set <docs> in-design $ARGUMENTS --comment=<spec 已提交到 home <提交号>>`，去「收尾」，设计由设计会话做。
 3. **交给调度**：父 issue 调 `idea-loop:issues`，看它的「一组」整理完翻 in-progress，去「收尾」；其余 `dyna issues set <docs> todo $ARGUMENTS --comment=<spec 已提交到 home <提交号>>`，去「收尾」。被拒时，照它说的还差什么回去补。
 
@@ -49,7 +49,7 @@ argument-hint: "<issue 号>"
 
 ## todo 会话
 
-home 里已有 spec 就读它；没有就调 `idea-loop:to-spec` 起草，上下文是 issue 全文和评论，再照 [references/draft-spec.md](references/draft-spec.md) 做，提交到 home。要把 issue 交回的（起草中冒出了要人定的；spec 已定稿、碰 UI 而没有冻结摘要）照 [references/hand-back.md](references/hand-back.md) 翻状态，去「收尾」。spec 就绪后去「实现」。
+bug 照 [playbook](references/bug-playbook.md) 走。home 里已有 spec 就读它；没有就调 `idea-loop:to-spec` 起草，上下文是 issue 全文和评论，再照 [references/draft-spec.md](references/draft-spec.md) 做，提交到 home。要把 issue 交回的（起草中冒出了要人定的；碰 UI 而没冻结）照 [references/hand-back.md](references/hand-back.md) 翻状态，去「收尾」。spec 就绪后去「实现」。
 
 ## 实现
 
