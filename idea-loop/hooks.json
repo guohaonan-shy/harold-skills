@@ -39,14 +39,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./bin/dyna design lint --hook"
-          },
-          {
-            "type": "command",
-            "command": "./bin/dyna design md lint --hook"
-          },
-          {
-            "type": "command",
             "command": "./bin/dyna home glossary check --hook"
           },
           {

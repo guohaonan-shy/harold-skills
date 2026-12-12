@@ -11,7 +11,7 @@ argument-hint: "<issue 号>"
 | 会话 | 谁开的 | 认领成 | 做完 |
 |---|---|---|---|
 | triage 会话 | 人或调度 | triage | 跟人 grill、起草 spec，碰 UI 的 `set in-design`、其余 `set todo`，收尾 |
-| 设计会话 | 调度 | in-design | 调 `uiux-design` 做到冻结，`set todo`，收尾 |
+| 设计会话 | 调度 | in-design | 设计做到冻结，`set todo`，收尾 |
 | todo 会话 | 调度 | in-progress，PR 转 ready 后 in-review | 读 spec（没有就起草），实现，review，合并，done，收尾 |
 
 任务里写了「夜间模式」：人不在，整个会话照 [references/night-mode.md](references/night-mode.md) 做。
@@ -43,9 +43,9 @@ argument-hint: "<issue 号>"
 
 ## 设计会话
 
-spec 已定稿、在 home。调 `idea-loop:uiux-design`，做到人签字冻结，冻结结果照它的「冻结之后」提交到 home。完成条件：冻结摘要写进了 spec，已提交。然后 `dyna issues set <docs> todo $ARGUMENTS --comment=<设计已冻结，提交到 home <提交号>>`，去「收尾」。
+照 [references/design-session.md](references/design-session.md) 调 `design-studio:uiux-design`。完成条件：冻结摘要进了 spec、提交到 home。再 `dyna issues set <docs> todo $ARGUMENTS --comment=<设计已冻结，home 提交号>`，去「收尾」。
 
-做设计时发现推翻了 spec 里的某一句：摆给人，人认了就 `dyna issues set <docs> triage $ARGUMENTS --comment=<推翻的是哪一句>`，去「收尾」，人在 triage 会话里接着 grill。
+设计推翻了 spec 里的某一句：摆给人，人认了就 `dyna issues set <docs> triage $ARGUMENTS --comment=<推翻的是哪一句>`，去「收尾」，人在 triage 会话里接着 grill。
 
 ## todo 会话
 

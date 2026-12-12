@@ -101,7 +101,7 @@ test('issue-session：设计会话一节——调 uiux-design，冻结提交到 
   assert.ok(at >= 0, '有「## 设计会话」一节');
   const rest = md.slice(at + 1);
   const section = md.slice(at, at + 1 + (rest.indexOf('\n## ') < 0 ? rest.length : rest.indexOf('\n## ')));
-  assert.match(section, /调 `idea-loop:uiux-design`/);
+  assert.match(section, /调 `design-studio:uiux-design`/);
   assert.match(section, /提交到 home/);
   assert.match(section, /issues set <docs> todo \$ARGUMENTS --comment=/);
   assert.match(section, /issues set <docs> triage \$ARGUMENTS --comment=/);

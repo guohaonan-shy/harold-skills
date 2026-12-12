@@ -12,7 +12,7 @@ package ui
 //   - ParseChangeSet  the shape of the change set a designer hands in with a version
 //   - ClassifyChanges which of the changes the change set declared, and which it did not
 //
-// The shape of the change set is fixed here (and written up in the ui-measure skill's canvas-diff.md): one entry per
+// The shape of the change set is fixed here (and written up in measure_help.md): one entry per
 // decision the human made last round — { decision: "<round>.<n>", states: [state names], anchors: [anchor names] }.
 
 import (

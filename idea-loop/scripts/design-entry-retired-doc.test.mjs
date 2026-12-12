@@ -7,6 +7,8 @@
  * is now `uiux-design`. A pointer to a retired name sends an agent to a skill that does not exist, so no place
  * an agent or a person reads may still name them.
  *
+ * design-studio, which has that skill, checks its own text the same way.
+ *
  * Scanned: skills/, agents/, docs/, runtime/, the plugin README and the repository AGENTS.md. Left out on
  * purpose: evals/ (replay cases and samples are history taken from real sessions), scripts/ (test fixtures),
  * and the command line (its stored registry of past versions keeps the old command names).
@@ -47,33 +49,7 @@ test('skills, agents, docs, runtime, README and AGENTS.md no longer name uiux-im
 });
 
 test('the retired skills and agent are gone from the tree', () => {
-  for (const path of ['skills/design/uiux-imagine', 'skills/design/uiux-research', 'skills/design/uiux-refine', 'agents/uiux-researcher.md']) {
+  for (const path of ['skills/design', 'agents/uiux-researcher.md']) {
     assert.throws(() => statSync(join(pluginRoot, path)), { code: 'ENOENT' }, `${path} still exists`);
   }
-});
-
-// The body of the design skill and of the designer definition each keep 500 characters under the 4500 line
-// (`AGENTS.md`, "标准 plugin 目录结构": the body is what follows the frontmatter, counted in UTF-8 characters), so the next
-// branch added to either has room. The details of a phase live in that phase's reference, not in the entry.
-const LIMIT = 4000;
-const bodyLength = (file) => Array.from(readFileSync(join(pluginRoot, file), 'utf8').split(/^---$/m).slice(2).join('---')).length;
-
-test('the design skill body and the designer definition body each stay within 4000 characters', () => {
-  for (const file of ['skills/design/uiux-design/SKILL.md', 'agents/designer.md']) {
-    const n = bodyLength(file);
-    assert.ok(n <= LIMIT, `${file} body is ${n} characters, over ${LIMIT}: move what only one phase uses into that phase's reference`);
-  }
-});
-
-test('the design skill keeps a skeleton: each phase is one pointer and a done-condition, and the phase details sit in the phase references', () => {
-  const body = readFileSync(join(pluginRoot, 'skills/design/uiux-design/SKILL.md'), 'utf8').split(/^---$/m).slice(2).join('---');
-  for (const [phase, file] of [['阶段一', 'phase-one.md'], ['阶段二', 'phase-two.md'], ['阶段三', 'phase-three.md']]) {
-    const at = body.search(new RegExp(`^## ${phase}`, 'm'));
-    assert.ok(at >= 0, `no section ${phase}`);
-    const rest = body.slice(at + 1);
-    const section = rest.slice(0, Math.max(rest.indexOf('\n## '), 0) || rest.length);
-    assert.ok(section.includes(`references/${file}`), `${phase} does not point at references/${file}`);
-    assert.ok(section.length < 700, `${phase} is ${section.length} characters: the detail belongs in references/${file}`);
-  }
-  assert.doesNotMatch(body, /\| 不涨 \|/, 'the stop table belongs in phase-two.md');
 });

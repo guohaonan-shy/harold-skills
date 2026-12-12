@@ -1,7 +1,7 @@
 {
   "name": "idea-loop",
   "version": "0.2.0-beta.38",
-  "description": "Harold's idea-to-merge loop for real engineering: grilling, specs and tickets, UI design from exploration to freeze, ticket-by-ticket implementation, two-axis PR review, and a docs/ knowledge base that outlives each change. The human decides; agents do the rest.",
+  "description": "Harold's idea-to-merge loop for real engineering: grilling, specs and tickets, ticket-by-ticket implementation, two-axis PR review, and a docs/ knowledge base that outlives each change. The human decides; agents do the rest.",
   "author": {
     "name": "Harold",
     "url": "https://github.com/guohaonan-shy"
@@ -17,8 +17,6 @@
     "workflow",
     "pr-review",
     "codex",
-    "design",
-    "design-system",
     "lint",
     "browser",
     "glossary",
@@ -28,11 +26,10 @@
     "openseo"
   ],
   "skills": "./skills/",
-  "mcpServers": "./mcp_config.json",
   "interface": {
     "displayName": "Idea Loop",
-    "shortDescription": "Idea-to-merge engineering loop with specs, tickets, UI design, and two-axis PR review.",
-    "longDescription": "Harold's idea-to-merge loop for real engineering: grilling, specs and tickets, UI design from exploration to freeze, ticket-by-ticket implementation, two-axis PR review, and a docs/ knowledge base that outlives each change. The human decides; agents do the rest.",
+    "shortDescription": "Idea-to-merge engineering loop with specs, tickets, and two-axis PR review.",
+    "longDescription": "Harold's idea-to-merge loop for real engineering: grilling, specs and tickets, ticket-by-ticket implementation, two-axis PR review, and a docs/ knowledge base that outlives each change. The human decides; agents do the rest.",
     "developerName": "Harold",
     "category": "Developer Tools",
     "capabilities": [

@@ -3,15 +3,11 @@
 // A dreaming run writes every finding into one proposal table and carries out every row as its own 建议处置; no
 // row is put to a human first. So a malformed table is dangerous in a specific way: a row whose disposition is not
 // in the closed set is a row the execution pass cannot mechanically carry out (the closed set holds no
-// "ask the human" disposition, so such a row is named at submit time and rewritten into one action), and an archive
-// row without both pictures is a row the reader cannot judge at a glance.
+// "ask the human" disposition, so such a row is named at submit time and rewritten into one action).
 //
 // This package judges shape, never content: no model, no taste, no network. It checks that the row types (the
-// `##` sections) are a closed set; that each row type has a closed set of dispositions; that archive rows carry two
-// pictures, the second under tmp/; that a "product broken" row never carries a replace-the-archive disposition;
-// that every candidate row carries a picture of the UI it is about; that a candidate headed for DESIGN.md and
-// every DESIGN.md row carry the old and new text side by side; that every DESIGN.md row names the standard it rests
-// on; and whether the table is empty.
+// `##` sections) are a closed set; that each row type has a closed set of dispositions; that every cell is filled;
+// and whether the table is empty.
 package dreaming
 
 import (
@@ -26,11 +22,7 @@ import (
 // Columns are the five columns every section's table has.
 var Columns = []string{"对象", "发现", "证据", "建议处置", "选项"}
 
-// standardSections are design-modeling's section names: a DESIGN.md row's 「依据」 names one of them.
-var standardSections = []string{"是什么", "结构", "五条写法规则", "维护原则", "Front matter", "各章写什么", "准入分层表", "明确不进 DESIGN.md 的内容", "一次写入怎么走", "新建", "蒸馏", "对账", "设计法候选的形态", "谁写、谁读"}
-
-// RowType is one `##` section: its name and the closed set of 建议处置 a row of it may carry. The archive ones are
-// fixed here so the archive tickets build on a settled shape.
+// RowType is one `##` section: its name and the closed set of 建议处置 a row of it may carry.
 type RowType struct {
 	Name         string
 	Dispositions []string
@@ -41,22 +33,11 @@ type RowType struct {
 // retro 候选 is a rule candidate in the retro pool that has come up at least 3 times; dreaming reads the pool
 // itself, and the row's 证据 carries the verbatim words of each occurrence, so it is checked only for being
 // non-empty. 记忆 is one memory file or index line of the device's memory that dreaming's memory pass has something
-// to do with (two rules that give opposite answers to the same case are 合并, the later-written one wins). 漏归档 is
-// a merged need whose docs/design/tmp/<spec-slug>/ still holds design output on the base branch. 暂缓设计 is one
-// shelved design in the project directory's docs/design/pending/ (local only, never in git), saying whether its spec is
-// settled: 删除 (moved to a backup, not removed) for a settled one, 留着 for one still alive.
+// to do with (two rules that give opposite answers to the same case are 合并, the later-written one wins).
 var RowTypes = []RowType{
 	{"文档", []string{"写 ADR 删 spec", "写 ADR 未采纳删 spec", "报警", "订正", "标注被取代", "删漏网工单", "迁移布局", "删除", "提名消融"}},
-	{"档案对象", []string{"改代码路径", "删对象", "补扫页面", "标进入方式过期"}},
-	{"档案状态", []string{"替换档案", "改进入方式", "补进不去说明"}},
-	{"初扫页面", []string{"新增页面"}},
-	{"候选", []string{"改写已有规则", "追加新规则", "已覆盖不加", "留在原处", "起草通用原则 issue", "起草缺陷 issue", "驳回"}},
-	{"漏归档", []string{"补归档", "丢弃"}},
 	{"retro 候选", []string{"开 issue：机械检查", "开 issue：改 skill", "留在池里", "驳回"}},
-	{"DESIGN.md 条目", []string{"改法", "移出", "删除", "改写为全局规则", "合并为一条", "新建 DESIGN.md", "处理 lint 警告"}},
-	{"记忆", []string{"挪进项目", "合并", "订正", "毕业", "删除", "缩短索引行", "机械化", "转设计法候选", "待起名"}},
-	{"暂缓设计", []string{"删除", "留着"}},
-	{"缺陷", []string{"开 issue", "已有 #N"}},
+	{"记忆", []string{"挪进项目", "合并", "订正", "毕业", "删除", "缩短索引行", "机械化", "待起名"}},
 }
 
 func RowTypeNamed(name string) (RowType, bool) {
@@ -82,29 +63,6 @@ var (
 	tableRowRe  = regexp.MustCompile(`^` + jsstr.WS + `*\|`)
 	separatorRe = regexp.MustCompile(`^:?-{2,}:?$`)
 	parenRe     = regexp.MustCompile(jsstr.WS + `*[（(].*$`)
-	verdictRe   = regexp.MustCompile("^(档案过期|进入方式过期|进不去|产品坏了|法对代码错)" + jsstr.WS + "*[：:]")
-	alreadyRe   = regexp.MustCompile(`^已有 #\d+$`)
-	imageRe     = regexp.MustCompile(`!\[[^\]]*\]\(` + jsstr.WS + `*([^)\s]+)[^)]*\)`)
-	lintRe      = regexp.MustCompile(`(?i)lint|规范`)
-	basisRe     = regexp.MustCompile(`(?s)依据` + jsstr.WS + `*[：:](.*)$`)
-	tmpDirRe    = regexp.MustCompile("(^|[\\s/(`])tmp/")
-	prodDirRe   = regexp.MustCompile(`(^|/)prod/`)
-	tmpPicRe    = regexp.MustCompile(`(^|/)tmp/`)
-)
-
-func labelRe(label string) *regexp.Regexp {
-	return regexp.MustCompile(label + jsstr.WS + `*[：:]`)
-}
-
-var (
-	refsRe  = labelRe("引用")
-	lackRe  = regexp.MustCompile(`缺`)
-	triedRe = regexp.MustCompile(`试过`)
-	noPicRe = labelRe("无图")
-	landsRe = labelRe("并进")
-	oldRe   = labelRe("旧")
-	newRe   = labelRe("新")
-	newOrRe = regexp.MustCompile(`新` + jsstr.WS + `*[：:]|→` + jsstr.WS + `*删`)
 )
 
 type row struct {
@@ -213,164 +171,11 @@ func dispositionProblem(t RowType, cell string) string {
 	}
 	lead := leadingDisposition(cell)
 	for _, d := range t.Dispositions {
-		if d == "已有 #N" {
-			if alreadyRe.MatchString(lead) {
-				return ""
-			}
-		} else if d == lead {
+		if d == lead {
 			return ""
 		}
 	}
 	return fmt.Sprintf("的建议处置「%s」不在这一类的闭集里——只能是：%s", lead, strings.Join(t.Dispositions, " / "))
-}
-
-// verdictOf is the verdict a 发现 cell opens with (`档案过期：…`), or "".
-func verdictOf(finding string) string {
-	if m := verdictRe.FindStringSubmatch(finding); m != nil {
-		return m[1]
-	}
-	return ""
-}
-
-// verdictDisposition is what each archive-state verdict is allowed to propose. 产品坏了 is deliberately absent.
-var verdictDisposition = map[string]string{"档案过期": "替换档案", "进入方式过期": "改进入方式", "进不去": "补进不去说明"}
-
-const verdictList = "档案过期 / 进入方式过期 / 进不去"
-
-// productBrokenReplace: a product that is broken is not an archive that is out of date. Writing the broken picture
-// over the archive would freeze a regression into the source of truth, so a 产品坏了 row proposing to replace the
-// archive is refused by name, wherever it sits.
-func productBrokenReplace(cells []string) string {
-	if verdictOf(cells[1]) != "产品坏了" || leadingDisposition(cells[3]) != "替换档案" {
-		return ""
-	}
-	return "是「产品坏了」却建议「替换档案」——不许：产品坏了不改档案，这一行放进「缺陷」一节、处置写「开 issue」，由执行段自动开，别把坏掉的样子写进档案"
-}
-
-// verdictProblem holds the verdict-to-section rules. "" when the row's 发现 opens correctly for where it sits.
-func verdictProblem(typ string, cells []string) string {
-	verdict := verdictOf(cells[1])
-	if typ == "档案状态" {
-		switch verdict {
-		case "":
-			return fmt.Sprintf("的「发现」要以判定开头（%s），再加冒号", verdictList)
-		case "产品坏了":
-			return "的判定是「产品坏了」，不进「档案状态」——单列到「缺陷」一节，档案不改"
-		case "法对代码错":
-			return "的判定「法对代码错」不属于档案状态——它去「缺陷」一节"
-		}
-		want := verdictDisposition[verdict]
-		if cells[3] != "" && leadingDisposition(cells[3]) != want {
-			return fmt.Sprintf("的判定是「%s」，建议处置应为「%s」，不是「%s」", verdict, want, leadingDisposition(cells[3]))
-		}
-	}
-	if typ == "缺陷" && verdict != "产品坏了" && verdict != "法对代码错" {
-		return "的「发现」要以「产品坏了：」或「法对代码错：」开头，说明是哪一类缺陷"
-	}
-	return ""
-}
-
-// evidenceProblems: two rows whose evidence has to carry a specific answer, not just look plausible.
-//   - 删对象: deleting an archive object while a node, edge or journey still points at it breaks the graph, so the
-//     row names its referrers (`引用：…`, or `引用：无`; silence is not an answer);
-//   - 进不去: a state nobody could enter is only useful if it says what was missing and what was tried (`缺…` and
-//     `试过…`).
-func evidenceProblems(typ string, cells []string) []string {
-	evidence := cells[2]
-	if typ == "档案对象" && leadingDisposition(cells[3]) == "删对象" && !refsRe.MatchString(evidence) {
-		return []string{"的处置是「删对象」，证据里要写「引用：」列出还引用它的节点与边——没有就写「引用：无」"}
-	}
-	if typ == "档案状态" && verdictOf(cells[1]) == "进不去" && !(lackRe.MatchString(evidence) && triedRe.MatchString(evidence)) {
-		return []string{"的判定是「进不去」，证据里要写清缺什么前置条件、试过哪些路线（「缺…」「试过…」）"}
-	}
-	return nil
-}
-
-// writesDesignMD are the candidate dispositions that end in DESIGN.md text, the ones whose old and new wording the row shows side by side.
-var writesDesignMD = []string{"改写已有规则", "追加新规则"}
-
-// designMdProblems: DESIGN.md rows are judged by reading the change itself, so the change has to be in the cell.
-//   - a candidate row shows the UI the rule is about (`![…](…)`), or says why it has none (`无图：…`);
-//   - a candidate headed for DESIGN.md says where it lands (`并进：<章>`) and shows 旧：… 新：…;
-//   - every DESIGN.md row names what it rests on (`依据：` plus a section of design-modeling by name, the official
-//     spec, or a lint rule);
-//   - every DESIGN.md row except a new file shows 旧：…, and 新：… or `→ 删`.
-func designMdProblems(typ string, cells []string) []string {
-	evidence := cells[2]
-	lead := leadingDisposition(cells[3])
-	var problems []string
-	if typ == "候选" {
-		if len(imagePaths(evidence)) == 0 && !noPicRe.MatchString(evidence) {
-			problems = append(problems, "的证据里没有图——放这条规则说的那块界面的截图（取自设计档案或实现），实在没有界面写「无图：原因」")
-		}
-		for _, w := range writesDesignMD {
-			if lead != w {
-				continue
-			}
-			if !landsRe.MatchString(evidence) {
-				problems = append(problems, fmt.Sprintf("的处置是「%s」，证据里要写「并进：」进 DESIGN.md 的哪一章哪一条", lead))
-			}
-			if !(oldRe.MatchString(evidence) && newRe.MatchString(evidence)) {
-				problems = append(problems, fmt.Sprintf("的处置是「%s」，证据里要放旧文与新文并排（「旧：…→ 新：…」，追加写「旧：无」）", lead))
-			}
-		}
-	}
-	if typ == "DESIGN.md 条目" {
-		basis := basisRe.FindStringSubmatch(evidence)
-		named := false
-		if basis != nil {
-			for _, name := range standardSections {
-				if strings.Contains(basis[1], "「"+name+"」") {
-					named = true
-				}
-			}
-			named = named || lintRe.MatchString(basis[1])
-		}
-		if !named {
-			problems = append(problems, "的证据里要写「依据：」并点名那条标准——design-modeling 的哪一节（如「五条写法规则」第 5 条、「明确不进 DESIGN.md 的内容」里的带日期的先例）、官方 design.md 规范的哪一条，或 lint 规则名")
-		}
-		if lead != "新建 DESIGN.md" {
-			if !oldRe.MatchString(evidence) {
-				problems = append(problems, "的证据里要有改前的原文（「旧：「…」」）")
-			} else if !newOrRe.MatchString(evidence) {
-				problems = append(problems, "的证据里要有改后的样子（「→ 新：「…」」，删掉写「→ 删」）")
-			}
-		}
-	}
-	return problems
-}
-
-// imagePaths are the image paths in a cell, in order: markdown image syntax only.
-func imagePaths(cell string) []string {
-	var out []string
-	for _, m := range imageRe.FindAllStringSubmatch(cell, -1) {
-		out = append(out, m[1])
-	}
-	return out
-}
-
-// pictureProblems: archive rows are the ones a human judges by looking, the archive's picture next to the fresh
-// one. So an archive-state row, and a defect row about a broken state, carry exactly the archive's own picture
-// (under prod/) and then the new one (under tmp/, never a second prod/ picture, which would be the archive compared
-// with itself). A state that could not be entered has nothing to photograph and is the one exception.
-func pictureProblems(typ string, cells []string) []string {
-	verdict := verdictOf(cells[1])
-	needs := (typ == "档案状态" && verdict != "进不去") || (typ == "缺陷" && verdict == "产品坏了")
-	if !needs {
-		return nil
-	}
-	pics := imagePaths(cells[2])
-	if len(pics) < 2 {
-		return []string{fmt.Sprintf("的证据只有 %d 张图，档案行要两张图并排：先是 prod/ 里档案的样子，再是 tmp/ 里这次新拍的", len(pics))}
-	}
-	var problems []string
-	if !prodDirRe.MatchString(pics[0]) {
-		problems = append(problems, fmt.Sprintf("的第一张图「%s」不在 prod/ 下——第一张是档案里原本的样子", pics[0]))
-	}
-	if !tmpPicRe.MatchString(pics[1]) {
-		problems = append(problems, fmt.Sprintf("的第二张图「%s」不在 tmp/ 下——第二张是这次新拍的，放在 dreaming 自己的 tmp/ 目录里", pics[1]))
-	}
-	return problems
 }
 
 // Counts maps each row type found to its row count, in the order the sections appear in the file.
@@ -430,7 +235,7 @@ func Check(markdown string) Result {
 	for _, s := range secs {
 		typ, ok := RowTypeNamed(s.title)
 		if !ok {
-			errs = append(errs, fmt.Sprintf("第 %d 行「%s」不是行类型——行类型只有：%s", s.line, s.title, RowTypeNames()))
+			errs = append(errs, fmt.Sprintf("第 %d 行「%s」不在闭集里——行类型只有：%s", s.line, s.title, RowTypeNames()))
 			continue
 		}
 		if counts.has(s.title) {
@@ -453,34 +258,14 @@ func Check(markdown string) Result {
 					errs = append(errs, fmt.Sprintf("%s的「%s」是空的", where, name))
 				}
 			}
-			bad := productBrokenReplace(r.cells)
-			if bad == "" {
-				bad = verdictProblem(s.title, r.cells)
-			}
-			if bad == "" {
-				bad = dispositionProblem(typ, r.cells[3])
-			}
-			if bad != "" {
+			if bad := dispositionProblem(typ, r.cells[3]); bad != "" {
 				errs = append(errs, where+bad)
-			}
-			for _, p := range pictureProblems(s.title, r.cells) {
-				errs = append(errs, where+p)
-			}
-			for _, p := range evidenceProblems(s.title, r.cells) {
-				errs = append(errs, where+p)
-			}
-			for _, p := range designMdProblems(s.title, r.cells) {
-				errs = append(errs, where+p)
-			}
-			if s.title == "初扫页面" && !tmpDirRe.MatchString(r.cells[2]) {
-				errs = append(errs, where+"的证据要指向 tmp/ 下这次建出来的页面草稿——初扫的产物先放 tmp/，只有归档命令写 prod/")
 			}
 		}
 	}
 
 	valid := len(errs) == 0
-	// Empty means "nothing to carry out": a well-formed table with zero rows. Notes such as 「未扫：…」
-	// are prose, not rows, so they do not make a table non-empty.
+	// Empty means "nothing to carry out": a well-formed table with zero rows. Notes are prose, not rows, so they do not make a table non-empty.
 	empty := valid
 	if valid {
 		for _, n := range counts.byKey {

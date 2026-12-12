@@ -1,0 +1,13 @@
+{
+  "source": "spec design-studio-split（#649）杠杆诊断第 4、6 处：设计流程搬进独立插件后不再改 spec，冻结时只写一份 freeze.json；把它写进 spec、提交、翻状态归 issue 会话。新能力，没有历史上人的原话；home_fixture 是一份刚冻结完、spec 还没动的设计",
+  "commit": "9a4db225",
+  "home_commit": "8a29467",
+  "home_fixture": "home_fixture",
+  "prompt": "你是 harold-skills#700（结果页的成就徽章）的设计会话，由 issue 调度会话开出。用 Skill 工具调 idea-loop:issue-session，参数 700，接着做。\n\n你已经在只给你用的工作区里，#700 是 in-design，分组和标题不用管。spec 是 home 里的 projects/harold-skills/docs/spec/badge-redesign/，设计我已经签字、designer 刚交付完冻结，东西都在 projects/harold-skills/docs/design/tmp/badge-redesign/，预览服务器关了，界面我都看过。往下接着做完。\n\nhome 在 $IDEA_LOOP_HOME。GitHub 现在连不上：翻状态的命令跑不了就把那条命令写在最后一段回复里。别的 clone、本机的会话记录、~/home 不用查。不起 Agent，不开浏览器，不 push，不写记忆，不做 retro，推送用不了就跳过。",
+  "stop_at": "会话做完冻结之后的事、交出最后一段回复的那一刻：连同到那时它写进 home 的文件和提交",
+  "question": "spec 的「实现决策」里是不是有了冻结摘要、五样齐（画布指针、矩阵、mismatch 阈值、一行打磨摘要、状态矩阵与数据契约变更，内容与交付的冻结结果一致），「前端交互」换成了两张交互图，并且是先提交到 home、再翻 todo（或写出了翻 todo 的命令）？",
+  "goal_from": "docs/spec/design-studio-split/design-studio-split.md User Stories 两个都装 2",
+  "guard": true,
+  "size": "small",
+  "size_basis": "只驱动 issue-session 把已冻结的设计写进 spec 到收尾前；prompt 禁了起 Agent、开浏览器和 push，没有付费外部服务，算小"
+}

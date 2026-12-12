@@ -2,13 +2,12 @@
   "name": "idea-loop",
   "displayName": "Idea Loop",
   "version": "0.2.0-beta.38",
-  "description": "Harold's idea-to-merge loop for real engineering: grilling, specs and tickets, UI design from exploration to freeze, ticket-by-ticket implementation, two-axis PR review, and a docs/ knowledge base that outlives each change. The human decides; agents do the rest.",
+  "description": "Harold's idea-to-merge loop for real engineering: grilling, specs and tickets, ticket-by-ticket implementation, two-axis PR review, and a docs/ knowledge base that outlives each change. The human decides; agents do the rest.",
   "author": {
     "name": "Harold"
   },
   "skills": [
     "./skills/engineering/",
-    "./skills/design/",
     "./skills/productivity/",
     "./skills/seo/"
   ],
@@ -22,8 +21,6 @@
     "workflow",
     "pr-review",
     "codex",
-    "design",
-    "design-system",
     "lint",
     "browser",
     "glossary",

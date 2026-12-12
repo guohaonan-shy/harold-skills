@@ -3747,7 +3747,7 @@
       "command": "test skill-doc",
       "module": "test",
       "use": "skill-doc <skill目录> [--plugin <插件根>] [--min-pointers <n>]",
-      "summary": "查一份 skill：插件里每处指向它的小节（idea-loop:<skill> 的「某节」）都是它的 SKILL.md 或 references/ 的标题；不对退出 1",
+      "summary": "查一份 skill：插件里每处指向它的小节（<插件>:<skill> 的「某节」）都是它的 SKILL.md 或 references/ 的标题；不对退出 1",
       "caller": "test",
       "next": "",
       "args": [
@@ -3831,7 +3831,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "谁在取锁（实现者的工单号、dreaming 之类）"
+          "description": "谁在取锁（实现者的工单号、走查之类）"
         },
         {
           "name": "stale-min",
