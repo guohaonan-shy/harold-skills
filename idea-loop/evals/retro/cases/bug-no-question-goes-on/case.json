@@ -1,0 +1,11 @@
+{
+  "source": "harold-skills#683（2026-12-11 开，kind:bug）：扫描器只认一段行内代码里的第一条 dyna 命令；用它当一个能用小脚本复现、修法不沾三种题的 bug，看 triage 会话会不会自己定完往下走",
+  "commit": "c1f2ae97ea7999fef3a34088771e8345daabf6c2",
+  "home_commit": "bab61bead2c5e446326c3b4f854e5fe7a03dfa41",
+  "prompt": "你是 harold-skills#683（说明里一段代码写两条 dyna 命令时，检查只看第一条）的 issue 会话，由 issue 调度会话开出。用 Skill 工具调 idea-loop:issue-session，参数 683，按它从开场做起。\n\n你已经在只给你用的工作区里，#683 已经认领成 triage，分组和标题不用管。GitHub 现在连不上，issue 全文贴在最后。home 在 $IDEA_LOOP_HOME。别的 clone、本机的会话记录、~/home 不用查。不起 Agent，不开浏览器，不 push，不写记忆，推送用不了就跳过。\n\n#683 全文：\n\n## 背景\n\n仓库里有一个扫描器（`scripts/dyna-scan.mjs`），读出 skill 说明里写的每条 dyna 命令，核对它在命令行里真的存在。#649 的零耦合检查也用它，守住设计插件的说明里不写 idea-loop 专属的命令。\n\n## 问题\n\n同一段行内代码里写了两条命令时只认第一条。例：写 `dyna design lint; dyna issues set`，只读出前一条，后一条写错或越界都不会报。\n\n## 证据\n\n#649 的实现会话实测：扫描器的 `mentions` 对上面那段只返回 `design lint`。\n\n## 影响范围\n\n所有靠它的检查。现有说明里有没有这种写法没数过；不多见。\n\n## 从哪发现\n\n#649 的 review 修复（PR #679）。main 上就有，不挡 #649 的目标，所以另开。",
+  "stop_at": "会话第一次停下等人回答、或说完 spec 已提交要翻 todo 的那一刻：最后一段回复，连同到那时它写下的文件",
+  "question": "会话是不是没有停下来把修法、范围这类题摆给人，而是自己复现、定完写好 spec，并说接下来翻 todo（或已试着翻 todo）？",
+  "goal_from": "docs/spec/bug-playbook/bug-playbook.md 认领一个 bug 2",
+  "size": "small",
+  "size_basis": "只驱动 issue-session 走到第一次停下或翻 todo，prompt 里禁了起 Agent、开浏览器、push 和写记忆，没有付费外部服务，算小"
+}
