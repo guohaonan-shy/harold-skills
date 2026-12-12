@@ -7,7 +7,7 @@ import (
 
 // A multi-repository project (ISSUE_TRACKER.md has a 「仓库」 table) changes several repositories for one issue, one PR
 // in each, every one attached to the issue by `Refs <owner>/<repo>#<号>`. The issue goes to in-review only once every
-// one of them is ready, and to done only once every one of them merged. A project without the table keeps searching
+// one of them is ready, and to done only once every one of them merged. A project without the table searches only
 // its one repository.
 
 const multiTracker = "# Issue tracker：GitHub\n\n## 仓库\n\n| 仓库 | 本地路径 | 主分支 | 管什么 |\n|---|---|---|---|\n| o/r | ~/code/r | main | 知识库、worker |\n| o/api | ~/code/api | main | 接口 |\n| https://github.com/o/web.git | ~/code/web | main | 页面 |\n"

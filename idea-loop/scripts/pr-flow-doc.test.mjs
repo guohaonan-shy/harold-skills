@@ -1,8 +1,8 @@
 /**
  * Tripwire — the PR flow of the issue model (spec issue-model, ticket 04): from spec to merge, a PR is
  * opened when implementation starts (draft), one per repository the issue touches, and the issue is done
- * only when all of them are merged. A spec has no status of its own. Spec multi-repo-orchestration ticket 04 brought
- * back the several repositories of one issue: one PR in each, the rule for in-review / done written once, in issues.
+ * only when all of them are merged. A spec has no status of its own. One issue can change several repositories: one PR
+ * in each, and the rule for in-review / done is written once, in issues.
  *
  * Before: to-spec flipped the spec through 草稿 / 审核中 / 正式, to-ticket flipped it to 实现中, implement
  * opened the PR at the very end, pr-review's deliver step flipped it to 完成. These checks pin the
@@ -71,7 +71,7 @@ test('to-spec: no status in the frontmatter, no handoff / route / spec status fl
   assert.match(md, /`issues`/);
   assert.match(md, /需要 grill/);
   assert.match(md, /待定/);
-  // the no-issue branch moved into its own reference (multi-repo-orchestration ticket 02)
+  // the no-issue branch lives in its own reference, references/no-issue.md
   assert.match(md + read('skills/engineering/to-spec/references/no-issue.md'), /issues new/, 'a spec that covers no issue still gets an entry in the tracker');
   assert.doesNotMatch(md, /issues open|issue-verify/);
   const land = read('skills/engineering/to-spec/references/land-on-main.md');
