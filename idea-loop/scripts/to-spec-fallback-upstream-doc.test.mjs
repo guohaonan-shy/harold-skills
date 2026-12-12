@@ -23,12 +23,13 @@ test('the 实现决策 basis sentence sends an unproven claim to verify and says
   assert.match(decisions, /\[`references\/decisions\.md`\]\(references\/decisions\.md\)/);
 });
 
-test('decisions.md: the three verify verdicts decide whether the fallback is written, and the upstream-silent case is marked', () => {
+test('decisions.md: the three verify verdicts decide whether the fallback is written; the upstream-silent row points at the SKILL.md sentence', () => {
   assert.match(fallback, /兜底、降级、重试或空值保护/);
   assert.match(fallback, /外部服务保证什么/);
   assert.match(fallback, /\| 成立[^|]*\| 写这个兜底，引原文和出处 \|/);
   assert.match(fallback, /\| 不成立[^|]*\| 不写 \|/);
-  assert.match(fallback, /\| 判断不了[^|]*\| 写，标「上游没写，按不保证处理」 \|/);
+  assert.match(fallback, /\| 判断不了[^|]*\| 照正文「实现决策」那句写 \|/);
+  assert.doesNotMatch(fallback, /上游没写，按不保证处理/, 'the upstream-silent marking lives only in SKILL.md');
 });
 
 test('the plugin README to-spec row says the fallback checks the upstream guarantee first', () => {
