@@ -1,18 +1,16 @@
 /**
- * Tripwire — `evidence` says what evidence is and the overall style, leaves the choice of figure to the model and
- * where it goes to the caller; `pr-review`'s review standards give the basis as principles, not per-case answers.
+ * Tripwire — `evidence` says how to show an answer to a human: its opening (who reads, the smallest view that makes
+ * the point), then two sections, the view menu and how to lay views out. Whether a thing is true belongs to `verify`,
+ * which has its own test file.
  *
- * Spec decision-evidence-principles (issue #245) first; spec edge-case-known-limit (issue #280, ticket 02) moved
- * the evidence sections and the two figure references (ui-flow.md, gif.md) out of the old decision skill into the
- * `evidence` skill (word for word, only the paths changed), moved the basis rules (now four kinds, with 「目标」)
- * and the scope-question recommendation into pr-review's review standards, and deleted the old skill. These
- * checks pin: evidence's three sections, 「一道题」 not restated there, evidence free of placement paths,
- * placement in to-spec and pr, the basis section of the review standards without per-case dispositions, the old
- * name gone, and every cited section existing.
- *
- * Spec evidence-forms (issue #438, ticket 02) then split the figure part by form: the evidence body no longer
- * repeats home's 「证据」 section or the 「结论在前」 line that clashed with home's 「沟通」, 「证据的几种形态」 is a six-row
- * form table, screenshot / chart / video each have a how-to file, and the two callers stopped listing the forms.
+ * These checks pin:
+ * - evidence leaves placement to its caller (pr's delivery-evidence.md says where figures go), and does not restate
+ *   home's fixed text: not its 「证据」 section, not 「一道题」, nothing that clashes with its 「沟通」
+ * - the view menu's rows and order, the heading dyna finds it by, and one how-to file per collected form
+ * - `pr-review`'s review standards give the basis as four kinds, as principles, with no per-case dispositions
+ * - the skills that hand a question to the human decide that by the user rules (「只由我做」, 「停下问我」), and
+ *   those that judge a scope question point at the review standards
+ * - no removed skill or reference is named, and every cited section of evidence and verify exists
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,8 +39,8 @@ function walk(dir, out = []) {
   return out;
 }
 
-test('the evidence skill is three sections: what evidence is, the view menu, how to lay views out; its description only routes', () => {
-  assert.deepEqual(headings(evidenceBody), ['证据是什么', '视图菜单', '怎么摆']);
+test('the evidence skill is two sections: the view menu, how to lay views out; its description only routes', () => {
+  assert.deepEqual(headings(evidenceBody), ['视图菜单', '怎么摆']);
   const raw = read('skills', 'productivity', 'evidence', 'SKILL.md');
   assert.match(raw, /^---\nname: evidence\n/);
   assert.doesNotMatch(raw, /disable-model-invocation/, 'evidence 要能被别的 skill 和 agent 调到');
@@ -71,8 +69,8 @@ test('「要人定的写成一道题」 is not restated in the evidence skill', 
   assert.doesNotMatch(evidenceBody, /评判标准/);
 });
 
-test('the evidence sections say what evidence is, the style, and the figure kinds; they decide no placement', () => {
-  for (const phrase of ['最新基准再核一次', '同条件', '复现', '挑能讲清要点的最小一种视图', '叠上去的东西要说明']) {
+test('the evidence sections say the style and the figure kinds; they decide no placement', () => {
+  for (const phrase of ['挑能讲清要点的最小一种视图', '叠上去的东西要说明']) {
     assert.match(evidenceBody, new RegExp(phrase), `evidence 缺：${phrase}`);
   }
   assert.match(evidenceBody, /放在哪[^\n]*由调用你的 skill 定/);
@@ -162,9 +160,10 @@ test('pr 的 delivery-evidence.md 不再括号列形态，只指「视图菜单�
   assert.match(delivery, /<video src="<地址>" controls><\/video>/);
 });
 
-test('every cited section of the evidence skill exists, and nothing points at the removed references', () => {
+test('every cited section of the evidence and verify skills exists, and nothing points at the removed references', () => {
   const sections = {
     evidence: headings(evidenceBody),
+    verify: headings(bodyOf(read('skills', 'productivity', 'verify', 'SKILL.md'))),
   };
   const problems = [];
   for (const file of walk(pluginRoot)) {

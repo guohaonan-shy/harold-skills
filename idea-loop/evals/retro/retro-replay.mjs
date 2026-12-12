@@ -24,7 +24,7 @@
  *
  * Before the judge, the runner checks that the post-change run used the change: the change set is the files added or modified
  * under the plugin's `skills/` and `agents/` between the pre-change and the post-change plugin; the run used it when its event
- * stream (main session and sub-agents) reads one of them (a Read, or a Bash command naming its full path or its path relative to the project; the project's own copy of the plugin counts as a place the post-change plugin sits), calls a skill one of them
+ * stream (main session and sub-agents) reads one of them (a Read, or a Bash command naming its full path, its path relative to the project, or a wildcard path that points at it; the project's own copy of the plugin counts as a place the post-change plugin sits), calls a skill one of them
  * belongs to (Skill tool, or a prompt that starts with that skill's slash command), or starts an agent one of them defines (Agent
  * tool), or when one of them is a file the plugin's SessionStart hook injects (runtime, its reference: the session has
  * them from the start, nothing shows it; a read or call in the stream is reported first). Used: the judge's answer decides as before, and `result.json` records what was hit (`exercised`). Not used: the judge still
@@ -34,7 +34,8 @@
  * The input is only the human's words: the two runs get exactly the case's `prompt` (a case whose prompt says it is a
  * test is refused), and each runs in `<tmp dir>/<random>/<project name>`, a path with nothing about retro, replay, before
  * or after in it. The plugin it loads is copied to `<tmp dir>/<random>/<plugin dir name>` first (`--plugin-dir` points there,
- * so a skill's "Base directory" shows no such word either) and the copy is deleted when the run is over. What the runs leave behind (the project copy, event streams, products, results) is under the run dir,
+ * so a skill's "Base directory" shows no such word either), without the plugin's top-level `evals/` (the cases and their
+ * material), and the copy is deleted when the run is over. What the runs leave behind (the project copy, event streams, products, results) is under the run dir,
  * where the agent does not look. No run is told where to stop: an agent that hands its work to the human ends its turn,
  * and the timeout is the backstop.
  * Pre-change "no" and post-change "yes" is a pass. Pre-change "yes" means the case never showed the
@@ -503,12 +504,15 @@ function workDirFor(name) {
 /**
  * A copy of a plugin at `<tmp dir>/<random>/<plugin dir name>`, which is what a run is given as `--plugin-dir` and what a skill's
  * "Base directory" shows it. Both sides get the same dir name (the plugin's own, `project`-style fallback when it would give the
- * test away) under their own random dir, so nothing in the path says retro, replay, before, after or eval. `remove()` deletes the copy.
+ * test away) under their own random dir, so nothing in the path says retro, replay, before, after or eval. The plugin's top-level
+ * `evals/` is left out, as in `pluginDiffOf`: it holds the cases and their material, which a run must not be able to read; a deeper
+ * dir named `evals` (a skill's own) is copied. `remove()` deletes the copy.
  */
 function stagePlugin(src, afterPlugin) {
   const own = basename(afterPlugin);
   const dir = workDirFor(isPlainName(own) ? own : 'plugin');
-  cpSync(src, dir, { recursive: true });
+  const topEvals = join(src, 'evals');
+  cpSync(src, dir, { recursive: true, filter: (from) => from !== topEvals });
   return { dir, remove: () => rmSync(dirname(dir), { recursive: true, force: true }) };
 }
 

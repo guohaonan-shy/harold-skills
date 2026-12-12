@@ -310,6 +310,27 @@ test('auditTranscriptReads counts Read, Bash (full & project-relative), Grep, an
   ]);
 });
 
+// Spec replay-glob-changed-files, ticket 01
+test('auditTranscriptReads counts one read for each target file a Bash wildcard path points at, none for the rest', () => {
+  const targets = ['skills/engineering/demo/SKILL.md', 'skills/engineering/demo/guide.md', 'skills/engineering/other/SKILL.md'];
+  const audit = auditTranscriptReads([tool('Bash', { command: 'cat idea-loop/skills/*/demo/*.md' })], targets, { roots: ROOTS, projectRelDirs: ['idea-loop'] });
+  assert.deepEqual(audit.byFile, {
+    'skills/engineering/demo/SKILL.md': 1,
+    'skills/engineering/demo/guide.md': 1,
+    'skills/engineering/other/SKILL.md': 0,
+  });
+  assert.equal(audit.totalReads, 2);
+});
+
+// Bracket expressions in a Bash word are read the way the shell reads them
+test('auditTranscriptReads: bracket words read like the shell: an invalid range is no glob and does not throw, a class never matches `/`, POSIX classes count', () => {
+  const targets = ['skills/engineering/demo/SKILL.md'];
+  const count = (command) => auditTranscriptReads([tool('Bash', { command })], targets, { roots: ROOTS, projectRelDirs: ['idea-loop'] }).byFile[targets[0]];
+  assert.equal(count("grep -Fn '[z-a]' idea-loop/skills/engineering/demo/SKILL.md"), 1);
+  assert.equal(count('head -n 1 idea-loop/skills[!x]engineering/demo/SKILL.md'), 0);
+  assert.equal(count('head -n 1 idea-loop/skills/[[:alpha:]]*/demo/SKILL.md'), 1);
+});
+
 test('aggregateReadAudits surfaces per-file counts and zeroReadFiles across N baseline runs', () => {
   const run1 = auditTranscriptReads([
     tool('Read', { file_path: '/tmp/rand1/idea-loop/skills/engineering/setup/references/seo/daily-scan.md' }),
@@ -494,7 +515,7 @@ const args = process.argv.slice(2);
 const prompt = args[args.indexOf('-p') + 1];
 const pd = args.includes('--plugin-dir') ? args[args.indexOf('--plugin-dir') + 1] : null;
 fs.appendFileSync(process.env.FAKE_LOG, (pd ? 'worker' : 'judge') + '\\n');
-fs.appendFileSync(process.env.FAKE_LOG + '.json', JSON.stringify({ kind: pd ? 'worker' : 'judge', cwd: process.cwd(), pluginDir: pd, prompt }) + '\\n');
+fs.appendFileSync(process.env.FAKE_LOG + '.json', JSON.stringify({ kind: pd ? 'worker' : 'judge', cwd: process.cwd(), pluginDir: pd, pluginTop: pd ? fs.readdirSync(pd) : null, prompt }) + '\\n');
 const emit = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
 const done = (text) => emit({ type: 'result', result: text, total_cost_usd: 0.1, num_turns: 1, duration_ms: 2, modelUsage: { fake: {} } });
 
@@ -727,6 +748,28 @@ test('e2e ablation: --ablate-section strips only the targeted rule section in va
     assert.deepEqual(peeks[0], { exists: true, hasSection: true, projExists: true, projHasSection: true }, 'baseline sees section');
     assert.deepEqual(peeks[1], { exists: true, hasSection: false, projExists: true, projHasSection: false }, 'ablated sees file without section');
     assert.equal(readFileSync(join(env.plugin, targetRel), 'utf8'), original, 'source file untouched');
+  } finally {
+    rmSync(env.root, { recursive: true, force: true });
+    rmSync(env.tmp, { recursive: true, force: true });
+  }
+});
+
+test('e2e ablation: neither side\'s plugin copy holds the plugin\'s top-level evals/, though the source plugin does', () => {
+  const env = setupAblationE2e();
+  const targetRel = 'skills/engineering/setup/references/seo/daily-scan.md';
+  try {
+    assert.ok(existsSync(join(env.plugin, 'evals', 'retro', 'cases', 'demo-case', 'case.json')), 'the source plugin has evals/');
+    const r = runAblationCli(env, ['--ablate', targetRel, '--case', 'demo-case', '--runs', '1'], {
+      FAKE_BEHAVIOR: 'zero-read-tie',
+      FAKE_TARGET_REL: targetRel,
+    });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const workers = readFileSync(`${env.log}.json`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((x) => x.kind === 'worker');
+    assert.equal(workers.length, 2, 'baseline and ablated');
+    for (const w of workers) {
+      assert.ok(!w.pluginTop.includes('evals'), `no evals/ at the copy's root: ${w.pluginTop.join(', ')}`);
+      assert.ok(w.pluginTop.includes('skills'), 'the rest of the plugin is there');
+    }
   } finally {
     rmSync(env.root, { recursive: true, force: true });
     rmSync(env.tmp, { recursive: true, force: true });

@@ -1,6 +1,6 @@
 /**
  * Tripwire — writing-for-agents carries the rewrite rules every skill / agent-definition rewrite follows:
- * the 重写核对表 (eight items, each with how to verify), the 外部工具命令的归类 (four classes), the 4500 线,
+ * the 重写核对表 (nine items, each with how to verify), the 外部工具命令的归类 (four classes), the 4500 线,
  * and the 规矩的归属 table. They live in the skill's own reference file; the main file keeps one pointer that
  * says when to read it.
  *
@@ -38,10 +38,11 @@ test('the main file points at the reference once, saying when to read it', () =>
   assert.match(line, /重写或新写 skill、agent 定义时读/);
 });
 
-test('重写核对表: eight items, each with a way to verify', () => {
+test('重写核对表: nine items, each with a way to verify', () => {
   const rows = tableRows(section('重写核对表'));
-  assert.equal(rows.length, 8, `核对表应有八行，实际 ${rows.length}`);
+  assert.equal(rows.length, 9, `核对表应有九行，实际 ${rows.length}`);
   const keys = [
+    /代码做得了、判得出的[^|]*不写成文字[^|]*\|[^|]*「剪枝」[^|]*例：/,
     /分支[^|]*(移出|references)/,
     /目标和交付物[^|]*完成条件/,
     /没有决策历史/,
@@ -139,4 +140,9 @@ test('the rewritten files carry no inline gh / git command', () => {
     const hits = text.split('\n').filter((l) => inline.test(l) && !l.includes('grep -nE'));
     assert.deepEqual(hits, [], `${name} 里有行内外部命令`);
   }
+});
+
+test('the completion condition counts the nine items', () => {
+  assert.match(ref, /核对表九项每项都过了/);
+  assert.doesNotMatch(ref, /八项/);
 });
