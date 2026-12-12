@@ -3,7 +3,7 @@ name: pr
 description: GitHub 上 PR 描述怎么写、放在哪。开 draft PR、写或改 PR 描述时用。
 ---
 
-一个 issue 一个 PR：它的所有工单共享一条集成分支和一个 PR。读 PR 描述的是要判断这次交付能不能合并的那个人：清楚方向和高层设计，不清楚实现细节，一屏内要看到**现在是什么样、改完是什么样、要我做什么**。
+一个 issue 在它改到的每个仓库一个 PR（单仓库项目就是一个 issue 一个 PR）：它的所有工单在一个仓库共享一条集成分支和一个 PR；几个 PR 挂同一个 issue，什么时候 in-review、done 照 `idea-loop:issues`。读 PR 描述的是要判断这次交付能不能合并的那个人：清楚方向和高层设计，不清楚实现细节，一屏内要看到**现在是什么样、改完是什么样、要我做什么**。
 
 写每一节之前先调 `idea-loop:evidence`：问题、概要、证据三节各用什么视图，照 `idea-loop:evidence` 的「视图菜单」挑能讲清要点的最小一种；写的现状、复现要真：调 `idea-loop:verify`，看它的「判真假的规矩」。要他定的事不在描述里：在会话里写成一道题，照会话已加载的用户规则（`~/home/AGENTS.md`）的「要我定的事写成一道题」。交付证据（人验素材、证据节里两边各做一遍的图）放哪、怎么上传、人验清单怎么写：[`references/delivery-evidence.md`](references/delivery-evidence.md)。
 
@@ -13,7 +13,7 @@ description: GitHub 上 PR 描述怎么写、放在哪。开 draft PR、写或�
 
 PR 从分支上有第一个提交起就挂着，不等工单。接分支之后、切工单之前开（`idea-loop:issue-session` 的「实现」第 1 步；人直接调 `idea-loop:implement` 而还没有 PR 的，implement 开工时回到这里）。`.tmp/implement/<spec-slug>/prs.md` 已在就是开过了，跳过。完成条件：draft PR 已开，它的号和 worktree 路径记进 `prs.md`。
 
-1. **推集成分支，开 draft**：`dyna git push` 推上去，`dyna pr open <owner/repo> --base <基准分支> --title <标题> --body-file <正文文件>`（`<owner/repo>` 取 `where` 输出的 `repo`；默认就是 draft）。标题用 spec 标题。正文写 `Refs <owner>/<repo>#<号>`，指向 issue 的仓库和号（一个 PR 只对一个 issue），不写 `Closes`（issue 的 done 由合并步骤翻）。Linear 上的 issue：标题加前缀 `[<号>]`，正文第一行写 `Linear: <号>`。
+1. **推集成分支，开 draft**：`dyna git push` 推上去，`dyna pr open <owner/repo> --base <基准分支> --title <标题> --body-file <正文文件>`（`<owner/repo>` 取 `where` 输出的 `repo`；默认就是 draft）。标题用 spec 标题。正文写 `Refs <owner>/<repo>#<号>`，指向 issue 的仓库和号（一个 PR 只对一个 issue），不写 `Closes`（issue 的 done 由合并步骤翻）。Linear 上的 issue：标题加前缀 `[<号>]`，正文第一行写 `Linear: <号>`。多仓库项目（`ISSUE_TRACKER.md` 有「仓库」一节）：这一步在嵌入的仓库 worktree 里做，一个仓库的分支有第一个落地的提交时才开它的 PR，`<owner/repo>` 取「仓库」表那一行，正文写法相同，每个都记进 `prs.md`。
 2. **写问题节的起头**：`dyna pr body set` 写 `problem`，取自 spec 的「问题陈述」，一两句现状和为什么改，加一个视图（`dyna pr body set` 没有视图就拒写）：取 spec「问题陈述」里已有的数字或表，交报告时换成更合适的。`Refs` 那行在标记以外，不会被冲掉。
 
 ## PR 描述

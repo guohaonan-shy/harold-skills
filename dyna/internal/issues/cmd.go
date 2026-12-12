@@ -563,7 +563,7 @@ func Command(d Deps) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			done, problems, err := Reconcile(s.gh)
+			done, problems, err := Reconcile(s.gh, s.docs)
 			s.println(done...)
 			if err != nil {
 				return err

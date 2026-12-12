@@ -25,8 +25,8 @@ scope 和工单照 spec 与 `idea-loop:to-ticket`：编排者不改 scope、不�
 不另建状态文件：
 
 - **已落地**：`dyna spec landed <base>` 列出的 commit（message 里有一行 `Ticket: <NN>-<slug>` 的）。用这条命令，不按 git 的 trailer 读：环境会在 message 末尾另起一段追加署名，按 trailer 读会读空（坑）。
-- **等决定**：`.tmp/implement/<spec-slug>/pending.md`，每条记工单号、问题、选项（各带代价和能否回滚）、推荐、半成品的 worktree 和分支、原执行方的 agent id（起它时『子代理』能力返回的那个；会话压缩或重启后靠它找回）。丢了就从 review loop 文件还原（Review 汇报里有批示和「做了什么」的就算已决定）。
-- **已按规则处理**：`.tmp/implement/<spec-slug>/handled.md`。每落地一张就把它交回的「按现有做法定的」、标「存量本次修」的 `found`、为不影响本次改动的存量开的 issue 记进来（工单号 + 做了什么 + 依据，开了 issue 的带链接）。执行方回收后这些内容就找不回来了，所以落地时立刻记；写进 Review 汇报后清空。
+- **等决定**：`.tmp/implement/<spec-slug>/pending.md`，每条记工单号、问题、选项（各带代价和能否回滚）、推荐、半成品的 worktree 和分支、原执行方的 agent id（起它时『子代理』能力返回的那个；会话压缩或重启后靠它找回）。丢了读 [references/start-of-run.md](references/start-of-run.md) 的「会话断了」。
+- **已按规则处理**：`.tmp/implement/<spec-slug>/handled.md`。每落地一张就把它交回的「按现有做法定的」、标「存量本次修」的 `found`、为不影响本次改动的存量开的 issue 记进来（工单号 + 做了什么 + 依据，开了 issue 的带链接）。执行方回收后这些内容就找不回来了，所以落地时立刻记。
 - **PR 清单**：`.tmp/implement/<spec-slug>/prs.md`（`idea-loop:pr` 的「开 draft PR」写的）。
 - 同目录还有 `evidence/`（素材）、`notes/`（explorer 笔记）、`browser.lock`。在跑的执行方记在会话里。
 
@@ -45,6 +45,7 @@ scope 和工单照 spec 与 `idea-loop:to-ticket`：编排者不改 scope、不�
 - tmp 绝对路径 `<项目目录>/docs/design/tmp/<spec-slug>/`（还不存在也照给）
 - 已落地的提交列表
 - 有的话：「人的决定已写进工单」、上次的半成品分支
+- 多仓库项目，这张改的每个仓库三样：嵌入 worktree 和仓库 `AGENTS.md` 的绝对路径、起点 SHA；每个仓库各一个 commit、trailer 相同才算交齐，核对、落地读 [references/multi-repo.md](references/multi-repo.md)
 
 一次处理一个交回：核对 → 落地 → 回收 → 补派。
 
@@ -72,7 +73,7 @@ scope 和工单照 spec 与 `idea-loop:to-ticket`：编排者不改 scope、不�
 
 ## 卡住一张，别的接着做
 
-`blocked` / `failed`：连同它的 agent id 和全部下游记进 pending；拷出素材、停它的服务、强制释放浏览器锁，**worktree 和分支留着**；推送通知说哪张卡在哪；回到「派工」。
+`blocked` / `failed`：连同它的 agent id 和全部下游记进 pending；拷出素材、停它的服务、强制释放浏览器锁，**worktree 和分支留着**（不回收，等人做完决定由下一个执行方接着用）；推送通知说哪张卡在哪；回到「派工」。
 
 ## 没活了就停下
 
@@ -82,7 +83,7 @@ scope 和工单照 spec 与 `idea-loop:to-ticket`：编排者不改 scope、不�
 
 ## 设计变更：人接受了跟画布不同的设计
 
-人接受了一处跟冻结画布不同的设计：读 [references/design-change.md](references/design-change.md)。
+读 [references/design-change.md](references/design-change.md)。
 
 ## 回收
 
@@ -92,5 +93,3 @@ scope 和工单照 spec 与 `idea-loop:to-ticket`：编排者不改 scope、不�
 2. 它还持有浏览器锁就释放：`dyna ui lock release .tmp/implement/<spec-slug>/browser.lock --force`。
 3. 把它 `.tmp/implement/<spec-slug>/evidence/` 下的素材拷进集成分支 worktree 的同名目录。
 4. `dyna worktree remove <路径> --force`（连它的分支一起删）。
-
-卡住或失败的工单不回收：worktree 和分支留着，等人做完决定由下一个执行方接着用；素材照样先拷出来。

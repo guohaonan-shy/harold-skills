@@ -3,7 +3,7 @@ name: pr-review
 description: 在一个 open 的 PR 上跑一轮两轴 review（Spec / Standards）并处理人的批示，或在人说合并时归档并合并它。implement 全部落地后、人说再跑一轮、人说合并时用。
 ---
 
-**一次调用跑一轮。** 一轮看这个 issue 的 PR（`prs.md` 里的那个），交出两轴汇报，处理完人的批示。调用这个 skill 的会话是**编排者**：自己跑审查、处理条目、给人看汇报、派修复、人说合并时合并。审查只读，做法在 [`references/run-a-round.md`](references/run-a-round.md)；一轮问什么、什么算问题在 [`references/review-standards.md`](references/review-standards.md)；修复归 `idea-loop:implementer`；人说合并时照 [`references/merge.md`](references/merge.md)。
+**一次调用跑一轮。** 一轮看这个 issue 的 PR（`prs.md` 里的；多仓库项目每个改到的仓库一个，一轮一起看），交出两轴汇报，处理完人的批示。调用这个 skill 的会话是**编排者**：自己跑审查、处理条目、给人看汇报、派修复、人说合并时合并。审查只读，做法在 [`references/run-a-round.md`](references/run-a-round.md)；一轮问什么、什么算问题在 [`references/review-standards.md`](references/review-standards.md)；修复归 `idea-loop:implementer`；人说合并时照 [`references/merge.md`](references/merge.md)。
 
 开工先调 `idea-loop:pr`（PR 描述的写法）。哪些条目不等人，照 `references/review-standards.md` 的「依据：只认四种」和会话已加载的用户规则（`~/home/AGENTS.md`）。往来都在会话里，PR 上不开 thread。改 spec、工单的提交单独提交到 home（`docs(spec): …` / `docs(tickets): …`，照 `idea-loop:wiki-conventions` 的「知识库落地」）。
 
@@ -11,7 +11,7 @@ description: 在一个 open 的 PR 上跑一轮两轴 review（Spec / Standards�
 
 ## 前提
 
-- PR 是 **ready**（open、不是 draft）。是 draft，说明工单没落地完或有等决定的事，回 `idea-loop:implement`。
+- PR 是 **ready**（open、不是 draft；几个 PR 的照 `idea-loop:issues`「一个 issue 几个 PR」，全部 ready）。是 draft，说明工单没落地完或有等决定的事，回 `idea-loop:implement`。
 - **PR 先合入最新主分支**：`dyna git merge origin/<基准分支>`（基准分支见 `<项目目录>/DEVELOPMENT.md`「分支」），合并而不 rebase；已是最新就什么都不做。有冲突就解决，命令生成的文件（例：spec 索引）重新生成、不手拼；判断不了保留哪边的，照用户规则的「停下问我」摆成一道题。然后推送，等 CI。
 - **PR 的 head 上 CI 全绿（或没有检查）**：`dyna pr checks <owner/repo> <PR 号>` 等这个 head 的检查跑完，`green`、`none` 往下；`red`、`timeout` 调 `idea-loop:implement`，看它的「等 CI」，照它处理。
 

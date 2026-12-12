@@ -13,6 +13,10 @@ implementer 做 **UI 工单**时读这份。这一环是 TDD 的红绿环，**�
 
 `⛔ 未冻结` 就停。没有画布的 UI 工单没有真值，这一环跑不了。
 
+## 用 MCP 浏览器
+
+任何工单用 MCP 浏览器前，照 `dyna runtime show 浏览器`「并行时抢锁」抢集成分支 worktree 里 `.tmp/implement/<spec-slug>/browser.lock` 那把锁，owner 写 `<NN>`；等不到交回 `failed`。
+
 ## 没装 design-studio
 
 会话的 skill 清单里没有 `design-studio:` 开头的，下面叫你调它的几处改成：查档案、写 `delta/`、写候选、读 `DESIGN.md` 条目，照项目里已有的同类文件和 `dyna design` 命令做（`dyna design --help`），接着往下；交回的 `found` 里写一句「没装 design-studio：<哪几样>没读到写法」。

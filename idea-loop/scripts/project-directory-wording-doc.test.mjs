@@ -82,9 +82,11 @@ test('every skill that has a <docs> says it is <项目目录>/docs/', () => {
 });
 
 test('a multi-repository project is one whose ISSUE_TRACKER.md has a 「仓库」 table: only there the spec lists 涉及仓库 and each ticket its 仓库', () => {
-  // docs/spec/multi-repo-orchestration ticket 02 replaced 「one issue changes one repository」 (the old multi-repo.md
-  // branch of implement stays deleted; there is no 主 PR, every changed repository has its own PR)
-  assert.ok(!existsSync(join(root, 'skills/engineering/implement/references/multi-repo.md')));
+  // docs/spec/multi-repo-orchestration ticket 02 replaced 「one issue changes one repository」; ticket 04 gave implement
+  // its multi-repository branch back, behind a pointer (there is no 主 PR, every changed repository has its own PR)
+  const implement = read('skills/engineering/implement/SKILL.md');
+  assert.match(implement, /多仓库项目[^\n]*references\/multi-repo\.md/, 'implement points a multi-repository project at its branch');
+  assert.match(read('skills/engineering/implement/references/multi-repo.md'), /项目目录 `ISSUE_TRACKER\.md` 有「仓库」一节/, 'it says how to tell a multi-repository project');
   const hits = [];
   for (const f of docs) if (/主 PR/.test(readFileSync(f, 'utf8'))) hits.push(relative(root, f));
   assert.deepEqual(hits, []);

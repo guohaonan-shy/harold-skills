@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/repos"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/spec"
 )
 
@@ -79,18 +80,49 @@ func listPRs(gh GH, repo, search, fields string) ([]prRow, error) {
 }
 
 // PRsOf is the PRs of repo that attach to issue #n of that repo.
-func PRsOf(gh GH, n int, repo string) ([]PR, error) {
-	rows, err := listPRs(gh, repo, fmt.Sprintf("%d in:body", n), "number,body,state,isDraft,url")
+func PRsOf(gh GH, n int, repo string) ([]PR, error) { return prsIn(gh, n, repo, repo) }
+
+// prsIn is the PRs of prRepo that attach to issue #n of issueRepo (a bare `Refs #n` counts only in issueRepo).
+func prsIn(gh GH, n int, issueRepo, prRepo string) ([]PR, error) {
+	rows, err := listPRs(gh, prRepo, fmt.Sprintf("%d in:body", n), "number,body,state,isDraft,url")
 	if err != nil {
 		return nil, err
 	}
 	out := []PR{}
 	for _, p := range rows {
-		if RefsIssue(p.Body, n, repo, repo) {
-			out = append(out, PR{Repo: repo, Number: p.Number, URL: p.URL, State: PRState(p.State, p.IsDraft)})
+		if RefsIssue(p.Body, n, issueRepo, prRepo) {
+			out = append(out, PR{Repo: prRepo, Number: p.Number, URL: p.URL, State: PRState(p.State, p.IsDraft)})
 		}
 	}
 	return out, nil
+}
+
+// prRepos are the repositories whose PRs count for an issue of where: in a multi-repository project
+// (ISSUE_TRACKER.md has a 「仓库」 table) every repository of the table, where first when the table does not list it;
+// otherwise where alone. multi says which.
+func prRepos(docs, where string) (list []string, multi bool, err error) {
+	rs, err := repos.Read(docs)
+	if err != nil {
+		return nil, false, err
+	}
+	if len(rs) == 0 {
+		return []string{where}, false, nil
+	}
+	seen := map[string]bool{}
+	for _, r := range rs {
+		slug, err := r.GitHubRepo()
+		if err != nil {
+			return nil, true, err
+		}
+		if !seen[strings.ToLower(slug)] {
+			seen[strings.ToLower(slug)] = true
+			list = append(list, slug)
+		}
+	}
+	if where != "" && !seen[strings.ToLower(where)] {
+		list = append([]string{where}, list...)
+	}
+	return list, true, nil
 }
 
 // RefsLinear: whether a PR belongs to the Linear issue key: its title starts with `[<key>]`, or its body has a
@@ -121,19 +153,34 @@ func PRsOfLinear(gh GH, key, repo string) ([]PR, error) {
 }
 
 // prsFor are the PRs of issue ref (a number, or a Linear key): by `Refs` for a GitHub number, by title / `Linear:`
-// line for a key, in the one repository of the project. issueRepo is the repo the issue was read from.
-func prsFor(gh GH, ref spec.IssueRef, issueRepo, repo string) ([]PR, error) {
+// line for a key, in every repository whose PRs count (prRepos). issueRepo is the repo the issue was read from;
+// multi says the project is a multi-repository one.
+func prsFor(gh GH, docs string, ref spec.IssueRef, issueRepo, repo string) (prs []PR, multi bool, err error) {
 	where := issueRepo
 	if where == "" {
 		where = repo
 	}
 	if where == "" {
-		return nil, fmt.Errorf("没给项目的仓库，没法核 %s 的 PR", ref.Label())
+		return nil, false, fmt.Errorf("没给项目的仓库，没法核 %s 的 PR", ref.Label())
 	}
-	if ref.IsKey() {
-		return PRsOfLinear(gh, ref.Key, where)
+	list, multi, err := prRepos(docs, where)
+	if err != nil {
+		return nil, multi, err
 	}
-	return PRsOf(gh, ref.Num, where)
+	prs = []PR{}
+	for _, r := range list {
+		var got []PR
+		if ref.IsKey() {
+			got, err = PRsOfLinear(gh, ref.Key, r)
+		} else {
+			got, err = prsIn(gh, ref.Num, where, r)
+		}
+		if err != nil {
+			return nil, multi, err
+		}
+		prs = append(prs, got...)
+	}
+	return prs, multi, nil
 }
 
 // ---------- plans ----------
@@ -1113,7 +1160,7 @@ func Show(gh GH, docs string, ref spec.IssueRef, git GH, repo string) (Shown, er
 		}
 	}
 	if PlatformOf(ReadTracker(docs)) == "linear" || ref.IsKey() {
-		prs, err := prsFor(gh, ref, "", repo)
+		prs, _, err := prsFor(gh, docs, ref, "", repo)
 		if err != nil {
 			return Shown{}, err
 		}
@@ -1125,7 +1172,7 @@ func Show(gh GH, docs string, ref spec.IssueRef, git GH, repo string) (Shown, er
 	}
 	var prs []PR
 	if it.Repo != "" {
-		if prs, err = PRsOf(gh, ref.Num, it.Repo); err != nil {
+		if prs, _, err = prsFor(gh, docs, ref, it.Repo, repo); err != nil {
 			return Shown{}, err
 		}
 	}
@@ -1190,14 +1237,16 @@ func checkFlip(gh GH, docs, state string, ref spec.IssueRef, o FlipOpts) (flip, 
 	if f.it != nil {
 		issueRepo = f.it.Repo
 	}
-	if state == "done" && (o.From != nil || issueRepo != "") {
-		prs, err := prsFor(gh, ref, issueRepo, o.Repo)
+	// a multi-repository project also needs the PRs for → in-review: every one of them has to be ready
+	multi := repos.IsTable(tracker)
+	if (state == "done" || (state == "in-review" && multi)) && (o.From != nil || issueRepo != "") {
+		prs, _, err := prsFor(gh, docs, ref, issueRepo, o.Repo)
 		if err != nil {
 			return f, err
 		}
 		f.prs = prs
 	}
-	t := Transition{PRs: f.prs, Comment: o.Comment, SkipDesign: o.SkipDesign, SkipTriage: SkipsTriage(tracker)}
+	t := Transition{PRs: f.prs, Comment: o.Comment, SkipDesign: o.SkipDesign, SkipTriage: SkipsTriage(tracker), MultiRepo: multi}
 	if f.it != nil {
 		t.Sub, t.OpenSubs, t.Parent = f.it.Parent != 0, f.it.SubOpen, f.it.SubTotal > 0
 	} else {
@@ -1272,8 +1321,9 @@ func SetState(gh GH, docs, state string, numbers []int, o FlipOpts) ([]string, e
 }
 
 // Reconcile flips what needs no judgement: every PR merged → done; every PR ready → in-review. Then, for every open
-// rollout parent, it blocks the issues that joined its Projects since (BlockForRollouts), and says which.
-func Reconcile(gh GH) (done, problems []string, err error) {
+// rollout parent, it blocks the issues that joined its Projects since (BlockForRollouts), and says which. In a
+// multi-repository project of docs the PRs of every repository of its 「仓库」 table count.
+func Reconcile(gh GH, docs string) (done, problems []string, err error) {
 	open, err := OpenIssues(gh, "")
 	if err != nil {
 		return nil, nil, err
@@ -1289,7 +1339,7 @@ func Reconcile(gh GH) (done, problems []string, err error) {
 	for _, it := range open {
 		rows = append(rows, Row{Number: it.Number, Labels: it.Labels, SubTotal: it.SubTotal, SubOpen: it.SubOpen, Parent: it.Parent})
 		if (active[it.Number] || (it.Parent != 0 && active[it.Parent])) && it.Repo != "" {
-			p, err := PRsOf(gh, it.Number, it.Repo)
+			p, _, err := prsFor(gh, docs, spec.IssueRef{Num: it.Number}, it.Repo, "")
 			if err != nil {
 				return nil, nil, err
 			}

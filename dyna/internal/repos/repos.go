@@ -226,6 +226,27 @@ func (r Repo) CloneCommand() string {
 	}
 }
 
+// GitHubRepo is the `<owner>/<repo>` a PR of this repository is looked for in: the 仓库 cell as written, or the last
+// two parts of a clone URL. A bare name has no owner, so it is an error naming what to write instead; it does not guess.
+func (r Repo) GitHubRepo() (string, error) {
+	s := strings.TrimSuffix(strings.TrimRight(r.Slug, "/"), ".git")
+	if isURL(s) {
+		if i := strings.Index(s, "://"); i >= 0 {
+			s = s[i+3:]
+			if j := strings.Index(s, "/"); j >= 0 {
+				s = s[j+1:]
+			}
+		} else if j := strings.Index(s, ":"); j >= 0 {
+			s = s[j+1:]
+		}
+	}
+	parts := strings.Split(s, "/")
+	if len(parts) < 2 || parts[len(parts)-2] == "" || parts[len(parts)-1] == "" {
+		return "", fmt.Errorf("ISSUE_TRACKER.md 的「%s」表里 %s 只写了名字，找它的 PR 要 <owner>/<repo>：把「%s」格写成 <owner>/<repo> 或 clone 地址", Heading, r.Name, ColRepo)
+	}
+	return parts[len(parts)-2] + "/" + parts[len(parts)-1], nil
+}
+
 // Locate is nil when the local clone is there; otherwise an error that gives the clone command. It does not guess
 // another place.
 func (r Repo) Locate() error {

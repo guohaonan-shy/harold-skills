@@ -17,6 +17,7 @@ skill 按工单挑，下面是例子：按 TDD 实现代码，调 `idea-loop:tdd
 - 集成分支 worktree 的绝对路径：`.tmp/implement/<spec-slug>/` 下 `notes/`（共享笔记）只读，`browser.lock` 只碰
 - tmp 绝对路径 `<项目目录>/docs/design/tmp/<spec-slug>/`（UI 工单用）
 - 前面已落地工单的提交列表
+- 多仓库项目另有每个仓库三样：嵌入 worktree 和 `AGENTS.md` 的绝对路径、起点 SHA；有就先读 `multi-repo-tickets.md`
 - 先跑 `dyna plugin root` 取插件根目录，参考文件在 `<插件根目录>/skills/engineering/implement/references/` 下（下文只写文件名）。带着上次的半成品分支，或这张工单不是第一次做：先读 `stop-and-defer.md` 的「接着做」
 
 ## 开工前
@@ -31,13 +32,12 @@ skill 按工单挑，下面是例子：按 TDD 实现代码，调 `idea-loop:tdd
 
 在 spec「测试决策」的 seam 上照那张表选仪器；走 TDD 的跑 `idea-loop:tdd`。
 
-- **UI 工单**：读 `ui-tickets.md`。
+- **UI 工单，或要用 MCP 浏览器**：读 `ui-tickets.md`（浏览器锁在它的「用 MCP 浏览器」）。
 - **改规则的工单：怎么证明 skill 真的变了**：读 `rule-tickets.md`，交回的验证行格式也在那里。
 - **行为没定、没有现存做法，或某格这张证明不了**：读 `stop-and-defer.md` 的「停，还是延后」。
 - **问题的每一件，在基准分支和本分支各做一遍同一个操作**：这张工单解决的、spec「问题陈述」里的每一件，先在基准分支的检出上做一遍（`dyna worktree add base-<NN> --detach --base <PR 的基准分支> --path <tmp 里的路径>`，用完 `dyna worktree remove`），看到问题；再在你的分支上做同一个操作，看到问题没了。两边的结果写进交回的 `verified`，供 PR 的证据节用。基准分支上复现不了的，写成「没验成」。没有对应问题的改动（搬文件、重构）做一个同样两边各做一遍的操作，写「行为没变」。要起服务的，两边轮流用分到的端口。
 - **只跑改动涉及的测试，全量交给 CI**。命令取 `REVIEW.md`「验证命令」（只取命令）。**交回前跑**（完成标准照这一组）：这张写的或改到的单元测试、改动涉及的 API 的测试（碰到被很多接口共用的底层，也只挑直接调到它的接口）、选中的存量回归、typecheck、lint。要真实凭据的工作在本机跑。
 - 服务照 `DEVELOPMENT.md`「开发服务器」只起在分到的端口，交回前照「清理」停掉。
-- 用 MCP 浏览器前照 `dyna runtime show 浏览器`「并行时抢锁」抢上面那把锁，owner 写 `<NN>`；等不到交回 `failed`。
 
 ## 完成标准，然后 commit
 
@@ -52,7 +52,7 @@ skill 按工单挑，下面是例子：按 TDD 实现代码，调 `idea-loop:tdd
 3. 依赖按锁文件核对，上面三条再过一遍。
 4. 软重置到 T（`git reset --soft <T>`；坑：不用硬重置，自动模式会拒），提交成一个 commit：只含代码和测试改动；工单在 home 里不进 commit，勾框和继承格留给编排者。message 末尾一行 trailer `Ticket: <NN>-<slug>`（一字不差等于工单文件名去掉 `.md`，署名行在它后面）。提交后 `dyna spec ticket-of HEAD` 输出这张工单名。
 
-第 2 到第 4 步只用钉住的 T；被退回时从第 2 步再做；第 3 步没过就交回 `failed`。推送、碰集成分支、开 PR 都不归你；spec 的 scope 不动。
+多仓库：每个要改的仓库各压一个 commit，trailer 相同。第 2 到第 4 步只用钉住的 T；被退回时从第 2 步再做；第 3 步没过就交回 `failed`。推送、碰集成分支、开 PR 都不归你；spec 的 scope 不动。
 
 ## 交回
 

@@ -142,3 +142,15 @@ func TestReadTakesTheTrackerNextToDocs(t *testing.T) {
 		t.Fatalf("got %+v %v", rs, err)
 	}
 }
+
+func TestGitHubRepoIsOwnerSlashRepoFromTheCellOrTheCloneURLAndABareNameIsAnError(t *testing.T) {
+	for slug, want := range map[string]string{"acme/api": "acme/api", "https://github.com/acme/api.git": "acme/api", "git@github.com:acme/web.git": "acme/web", "https://github.com/acme/web/": "acme/web"} {
+		got, err := Repo{Name: nameOf(slug), Slug: slug}.GitHubRepo()
+		if err != nil || got != want {
+			t.Errorf("%s: got %q, %v", slug, got, err)
+		}
+	}
+	if _, err := (Repo{Name: "api", Slug: "api"}).GitHubRepo(); err == nil || !strings.Contains(err.Error(), "<owner>/<repo>") {
+		t.Fatalf("got %v", err)
+	}
+}
