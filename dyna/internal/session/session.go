@@ -103,7 +103,6 @@ func str(cmd *cobra.Command, name string) string {
 	return v
 }
 
-// emit prints v as JSON with --json, or the text line otherwise.
 func emit(d Deps, cmd *cobra.Command, v any, text string) error {
 	if j, _ := cmd.Flags().GetBool("json"); j {
 		enc := json.NewEncoder(d.out())
