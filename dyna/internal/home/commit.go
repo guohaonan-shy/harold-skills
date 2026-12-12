@@ -97,20 +97,35 @@ func Commit(message string, files []string, cwd string, env Env) (CommitResult, 
 	if !exists(h) {
 		return CommitResult{}, fmt.Errorf("home 不存在：%s", h)
 	}
-	realHome, err := filepath.EvalSymlinks(h)
+	mainHome, err := filepath.EvalSymlinks(h)
 	if err != nil {
 		return CommitResult{}, err
 	}
-	var paths []string
+	// The files are committed in the checkout of home they are in: home itself, or a worktree of home (a
+	// multi-repository issue's workspace, whose branch is the issue branch). All of them in the same one.
+	realHome := ""
+	var reals []string
 	for _, f := range files {
 		p := f
 		if !filepath.IsAbs(p) {
 			p = filepath.Join(cwd, p)
 		}
 		real := realish(p)
-		if !strings.HasPrefix(real, realHome+string(filepath.Separator)) {
+		root := mainHome
+		if wt, ok := WorktreeOf(nearestDir(real), env); ok {
+			root = wt
+		}
+		if !strings.HasPrefix(real, root+string(filepath.Separator)) {
 			return CommitResult{}, fmt.Errorf("%s 不在 home（%s）里，什么都没提交", f, h)
 		}
+		if realHome != "" && root != realHome {
+			return CommitResult{}, fmt.Errorf("%s 在 %s，别的文件在 %s：一次只提交 home 的一个 checkout 里的文件，什么都没提交", f, root, realHome)
+		}
+		realHome = root
+		reals = append(reals, real)
+	}
+	var paths []string
+	for _, real := range reals {
 		paths = append(paths, real[len(realHome)+1:])
 	}
 	if git(realHome, 0, "rev-parse", "--git-dir").code != 0 {

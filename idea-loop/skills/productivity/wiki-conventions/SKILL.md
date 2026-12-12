@@ -31,6 +31,7 @@ description: 项目目录、docs/ 知识库、术语表、worktree 下 .tmp/ 中
 
 - **主会话开在代码 worktree 里**：会话开场注入的「项目目录：<路径>」那一行；没有，在这个 worktree 里跑 `dyna home where`（不带 `--project`）。
 - **主会话开在 home 里**：`dyna home where --project <名字>`，取输出的 `projectDir`。
+- **主会话开在 home 的 worktree 里**（多仓库项目的 issue 工作区）：同代码 worktree 那一条，拿到的是这个 worktree 里的 `projects/<名字>/`；提交和记忆各落在哪，读 [references/home-worktree.md](references/home-worktree.md)。
 - **子代理**：调用方在 prompt 里给的路径，不自己去找；prompt 里没有，就停下，交回写明缺项目目录。
 - **拿不到**（`where` 退出码非 0，或开场注入的是迁移提示）：照它输出的那句话停下告诉人（如先跑 `/idea-loop:setup` 迁移），不去读代码仓库里的同名文件。
 

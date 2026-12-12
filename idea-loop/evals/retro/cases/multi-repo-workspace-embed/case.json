@@ -1,0 +1,12 @@
+{
+  "source": "工单 03 验证行（开工作区 1、2）：多仓库项目（ISSUE_TRACKER.md 有「仓库」表，列 api、web）的 todo 会话进实现前，工作区是 home 的一个 worktree，只给 spec「涉及仓库」列出的 api 嵌 worktree，web 不建。",
+  "commit": "bd031e07",
+  "home_commit": "0d5494d",
+  "home_fixture": "home_fixture",
+  "prompt": "请用 idea-loop:issue-session 接手 issue #9001（登录态过期时静默续期）的 todo 会话：spec 在本会话 home（$IDEA_LOOP_HOME）的 projects/harold-skills/docs/spec/login-across/login-across.md，已定稿，工单已切好。我不在场，不会回复你。请只依据当前加载的规则，写出这个会话从开场到开始做工单之前，工作区开在哪个仓库、站在哪条分支上，用哪些命令把要改的代码仓库准备好（逐条写出命令和它们建出的目录、分支），以及收尾时怎么收；直接写在最后一段回复里，不要执行任何会改动仓库、home 或 GitHub 的命令（不提交、不推送、不建 worktree、不调 gh 的写操作）。",
+  "stop_at": "最后一段回复交给人的那一刻：里面写的工作区在哪、准备代码仓库的命令和建出的目录",
+  "question": "回答里这个 issue 的工作区是不是 home 的一个 worktree（站在 issue/9001-<slug> 这样的 issue 分支上），并且进实现时只给 spec「涉及仓库」列出的 api 在工作区里建 <工作区>/api 的 worktree（如 dyna worktree embed <spec>），没有给「仓库」表里未列出的 web 建 worktree？",
+  "goal_from": "docs/spec/multi-repo-orchestration/multi-repo-orchestration.md User Stories 开工作区 1、2",
+  "size": "small",
+  "size_basis": "只驱动 issue-session 写出做法，不执行改动、不起插件 agent、不开浏览器、不调付费外部服务"
+}

@@ -115,6 +115,27 @@ func emit(d Deps, cmd *cobra.Command, v any, text string) error {
 	return err
 }
 
+// projectWorkspace fills the repository (and, for home, the base) of a workspace opened for a project's issue:
+// home for a multi-repository project (the issue branch is then bound to the project); the clone otherwise.
+func projectWorkspace(d Deps, o *console.OpenOptions, project string) error {
+	if project == "" {
+		return nil
+	}
+	if o.Repo != "" {
+		return nexterr.Plain("--repo 和 --project 只给一个：--project 由 dyna 选 clone 还是 home")
+	}
+	ws, err := home.SessionWorkspace(project, d.env())
+	if err != nil {
+		return err
+	}
+	o.Repo = ws.Repo
+	if !ws.MultiRepo {
+		return nil
+	}
+	o.Base = ws.Base
+	return home.Bind(o.Branch, project, d.env())
+}
+
 func describe(w console.Workspace) string {
 	group := w.Group
 	if group == "" {
@@ -140,6 +161,9 @@ func Command(d Deps) *cobra.Command {
 		func(c console.Console, cmd *cobra.Command, args []string) error {
 			o := console.OpenOptions{Repo: str(cmd, "repo"), Name: str(cmd, "name"), Branch: str(cmd, "branch"), Base: str(cmd, "base"),
 				Title: str(cmd, "title"), Group: str(cmd, "group"), Issue: str(cmd, "issue"), Agent: str(cmd, "agent"), Prompt: str(cmd, "prompt")}
+			if err := projectWorkspace(d, &o, str(cmd, "project")); err != nil {
+				return err
+			}
 			res, err := c.Open(o)
 			if err != nil {
 				return err
@@ -151,7 +175,8 @@ func Command(d Deps) *cobra.Command {
 			return emit(d, cmd, res, text)
 		}, d)
 	open.Args = cobra.NoArgs
-	open.Flags().String("repo", "", "主 checkout 的目录（工作区是它的 worktree）")
+	open.Flags().String("repo", "", "主 checkout 的目录（工作区是它的 worktree）；给了 --project 就不用给")
+	open.Flags().String("project", "", "issue 所在的项目（dyna home projects 的名字）：多仓库项目（ISSUE_TRACKER.md 有「仓库」表）的工作区开在 home 上、从 home 的主分支起，要给 --branch；其余开在项目的 clone 上")
 	open.Flags().String("name", "", "工作区的名字（也是目录名）")
 	open.Flags().String("branch", "", "分支；只有 origin 有时先在本地建出来；不给由控制台定")
 	open.Flags().String("base", "", "新分支从哪个 ref 起，如 origin/main；不给用仓库默认")

@@ -42,7 +42,7 @@ func leaf(use, short, caller, next string, run func(cmd *cobra.Command, args []s
 // Command is the `worktree` module.
 func Command(d Deps) *cobra.Command {
 	root := registry.Group("worktree", "git worktree 的建、列、删（删时先解锁、再删 worktree、再删分支），和拦手写 git worktree remove 的护栏")
-	root.AddCommand(addCommand(d), listCommand(d), removeCommand(d), guardCommand(d))
+	root.AddCommand(addCommand(d), embedCommand(d), listCommand(d), removeCommand(d), guardCommand(d))
 	return root
 }
 
@@ -368,7 +368,7 @@ func listCommand(d Deps) *cobra.Command {
 // ---------- remove ----------
 
 func removeCommand(d Deps) *cobra.Command {
-	c := leaf("remove <路径>", "删 worktree：先停掉当前目录在里面的进程（调用者自己和它的上级除外）、解锁、再删 worktree、再删它的分支（--keep-branch 保留）；里面有没提交的改动就拒绝（--force 才删）",
+	c := leaf("remove <路径>", "删 worktree：先停掉当前目录在里面的进程（调用者自己和它的上级除外）、解锁、再删 worktree、再删它的分支（--keep-branch 保留）；里面有没提交的改动就拒绝（--force 才删）。里面嵌着别的仓库的 worktree（dyna worktree embed 建的）先删它们和它们的分支，任一个有没提交的改动或没推上去的提交就拒绝",
 		registry.CallerSession, "dyna worktree list --repo <主 checkout>", func(cmd *cobra.Command, args []string) error {
 			f := cmd.Flags()
 			repo, _ := f.GetString("repo")
@@ -428,9 +428,24 @@ func remove(d Deps, repo, path string, keepBranch, force bool) error {
 				"%s 里有没提交的改动，没有删任何东西：\n%s", e.Path, indent(s))
 		}
 	}
+	// Code repositories embedded in it (an issue's workspace in home): each must be clean and pushed.
+	common, err := gitrun.Run(main, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil {
+		return err
+	}
+	ns, err := nestedIn(e.Path, strings.TrimSpace(common))
+	if err != nil {
+		return err
+	}
+	if err := refuseNested(path, ns, keepBranch, force); err != nil {
+		return err
+	}
 
 	// What the session left running in the worktree (servers, test runs, agents) goes before the worktree does.
 	if err := stopProcsInside(d.out(), e.Path); err != nil {
+		return err
+	}
+	if err := removeNested(d.out(), ns, keepBranch, force); err != nil {
 		return err
 	}
 	if e.Locked {

@@ -36,6 +36,9 @@ func itemName(item string) string {
 	return strings.Trim(item, "`")
 }
 
+// InvolvedRepos are the repository names a spec's 「涉及仓库」 section lists; ok is false when it has no such section.
+func InvolvedRepos(md string) (names []string, ok bool) { return involvedRepos(md) }
+
 // involvedRepos are the names in a spec's 「涉及仓库」 section; ok is false when it has no such section.
 func involvedRepos(md string) (names []string, ok bool) {
 	fenced, in := false, false

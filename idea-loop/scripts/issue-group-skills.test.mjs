@@ -81,7 +81,8 @@ test('issue-session：triage 会话读证据评论、调 to-spec 起草并照 dr
   assert.ok(draft.indexOf('## 先跟人谈清') > draft.indexOf('## 输入') && draft.indexOf('## 先跟人谈清') < draft.indexOf('## 自己校验'), 'draft-spec：谈清在输入之后、校验之前');
   assert.match(md.slice(md.indexOf('## 边界')), /两道题以上[^\n]*`idea-loop:grill` 的问法写在正文里/);
   assert.match(md, /调 `idea-loop:to-spec` 起草，上下文是 issue 全文和评论，再照 \[references\/draft-spec\.md\]/);
-  assert.match(md, /issues set <docs> triage \$ARGUMENTS --comment=/);
+  const handBack = readFileSync(join(root, 'skills/engineering/issue-session/references/hand-back.md'), 'utf8');
+  assert.match(handBack, /issues set <docs> triage \$ARGUMENTS --comment=/,'todo 会话把冒出要人定的翻回 triage，做法在 hand-back.md');
 });
 
 test('issue-session：triage 会话碰 UI 的 spec 定稿后 set in-design 收尾，设计交给设计会话；design-handoff 已删', () => {
@@ -104,8 +105,10 @@ test('issue-session：设计会话一节——调 uiux-design，冻结提交到 
   assert.match(section, /调 `design-studio:uiux-design`/);
   assert.match(section, /提交到 home/);
   assert.match(section, /issues set <docs> todo \$ARGUMENTS --comment=/);
-  assert.match(section, /issues set <docs> triage \$ARGUMENTS --comment=/);
-  assert.match(section, /推翻/);
+  assert.match(section, /references\/design-session\.md/);
+  // 推翻 spec 的一句只有部分设计会话走到，放在 design-session.md（multi-repo-orchestration 03 为字数线挪过去）
+  const design = readFileSync(join(root, 'skills/engineering/issue-session/references/design-session.md'), 'utf8');
+  assert.match(design, /推翻了 spec 里的某一句[^\n]*issues set <docs> triage \$ARGUMENTS --comment=<推翻的是哪一句>[^\n]*「收尾」/);
   assert.match(section, /收尾/);
   assert.match(section, /完成条件/);
   const todo = md.slice(md.indexOf('## todo 会话'), md.indexOf('## 实现'));
@@ -134,7 +137,7 @@ test('issue-session：先放着 = set backlog 带评论，下一个会话读评�
   assert.match(hold, /读这条评论接上/);
 });
 
-test('issue-session：一个 issue 只改一个仓库，不在别的仓库开 worktree', () => {
+test('issue-session：别的仓库的 worktree 不手写 git 建，多仓库项目交给 dyna worktree embed（references/multi-repo.md）', () => {
   const md = skill('issue-session');
   assert.doesNotMatch(md, /git -C <那个仓库的本地路径> worktree add/);
   assert.doesNotMatch(md, /「仓库」一节/);

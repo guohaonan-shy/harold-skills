@@ -20,6 +20,8 @@ argument-hint: "<issue 号>"
 
 **Linear 项目**读写 issue、翻状态（认领、翻回 triage、先放着都算）用 MCP，照 `idea-loop:issues` 的 Linear 做法（调它）；`dyna issues set` 在那里被拒，翻前跑 `dyna issues check <docs> <状态> <号> --from=<现在>`。`<docs>` 指 `<项目目录>/docs/`（项目目录：`idea-loop:wiki-conventions` 的「项目目录」），`<主分支>` 取 `<项目目录>/DEVELOPMENT.md` 的「分支」节；没有 `DEVELOPMENT.md`，停下告诉人跑 `/idea-loop:setup`。
 
+**多仓库项目**（`ISSUE_TRACKER.md` 有「仓库」表）：开场、实现、收尾照 [references/multi-repo.md](references/multi-repo.md)。
+
 ## 开场
 
 1. **在哪**：开在项目 clone 里（调度这样开）的，第 4 步自己建 worktree；已在只给你用的 worktree 里就用它；跟别的会话共用的，停下告诉人。
@@ -44,8 +46,6 @@ argument-hint: "<issue 号>"
 ## 设计会话
 
 照 [references/design-session.md](references/design-session.md) 调 `design-studio:uiux-design`。完成条件：冻结摘要进了 spec、提交到 home。再 `dyna issues set <docs> todo $ARGUMENTS --comment=<设计已冻结，home 提交号>`，去「收尾」。
-
-设计推翻了 spec 里的某一句：摆给人，人认了就 `dyna issues set <docs> triage $ARGUMENTS --comment=<推翻的是哪一句>`，去「收尾」，人在 triage 会话里接着 grill。
 
 ## todo 会话
 

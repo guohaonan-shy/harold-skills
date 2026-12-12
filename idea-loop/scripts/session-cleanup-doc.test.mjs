@@ -35,8 +35,9 @@ test('issue-dispatch 不再建 worktree，会话开在 clone 里', () => {
   assert.match(md, /不建 worktree/);
 });
 
-test('能力模板的会话管理有「进自己的 worktree」，开会话传的是 clone', () => {
+test('能力模板的会话管理有「进自己的 worktree」，开会话传的是项目名，dyna 选 clone 还是 home', () => {
+  // multi-repo-orchestration 03：多仓库项目的工作区开在 home 上，其余照旧开在 clone 上
   const md = read('runtime/capabilities.md');
   assert.match(md, /- \*\*进自己的 worktree\*\*：传入：/);
-  assert.match(md, /- \*\*开一个 issue 会话\*\*：传入：项目的 clone/);
+  assert.match(md, /- \*\*开一个 issue 会话\*\*：传入：项目名（`dyna session open --project`[^）]*多仓库项目在 home 上[^）]*其余在项目的 clone 上）/);
 });

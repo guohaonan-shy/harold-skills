@@ -1259,7 +1259,7 @@
       "command": "home commit",
       "module": "home",
       "use": "commit <message> <file>...",
-      "summary": "只提交列出的文件到 home 的主分支再推送；docs 里有重名 slug 或死链就拒绝",
+      "summary": "只提交列出的文件到它们所在的 home checkout 的当前分支再推送（home 本身是主分支，home 的 worktree 是它的 issue 分支）；docs 里有重名 slug 或死链就拒绝",
       "caller": "session",
       "next": "",
       "args": [
@@ -1453,7 +1453,7 @@
       "command": "home where",
       "module": "home",
       "use": "where",
-      "summary": "打印当前项目在 home 里的目录（JSON）；在 home 本身里要带 --project",
+      "summary": "打印当前项目在 home 里的目录（JSON）；在 home 本身里要带 --project；在 home 的 worktree（多仓库项目的 issue 工作区）里，目录是那个 worktree 里的一份",
       "caller": "session",
       "next": "",
       "args": [
@@ -3707,6 +3707,13 @@
           "description": "工作区的名字（也是目录名）"
         },
         {
+          "name": "project",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "issue 所在的项目（dyna home projects 的名字）：多仓库项目（ISSUE_TRACKER.md 有「仓库」表）的工作区开在 home 上、从 home 的主分支起，要给 --branch；其余开在项目的 clone 上"
+        },
+        {
           "name": "prompt",
           "kind": "flag",
           "required": false,
@@ -3718,7 +3725,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "主 checkout 的目录（工作区是它的 worktree）"
+          "description": "主 checkout 的目录（工作区是它的 worktree）；给了 --project 就不用给"
         },
         {
           "name": "title",
@@ -4265,6 +4272,15 @@
       ]
     },
     {
+      "command": "worktree embed",
+      "module": "worktree",
+      "use": "embed <spec 文件>",
+      "summary": "多仓库项目进实现时：给 spec「涉及仓库」的每个仓库在 spec 所在的 home worktree 里建 <工作区>/<仓库名> 的 worktree，分支同工作区的分支，从「仓库」表的主分支起；已建的不重复建；仓库名写进 home 的 info/exclude。打印每个仓库 worktree 的路径",
+      "caller": "session",
+      "next": "dyna worktree embed <工作区>/projects/<名字>/docs/spec/<slug>/<slug>.md",
+      "args": []
+    },
+    {
       "command": "worktree guard",
       "module": "worktree",
       "use": "guard [command]",
@@ -4307,7 +4323,7 @@
       "command": "worktree remove",
       "module": "worktree",
       "use": "remove <路径>",
-      "summary": "删 worktree：先停掉当前目录在里面的进程（调用者自己和它的上级除外）、解锁、再删 worktree、再删它的分支（--keep-branch 保留）；里面有没提交的改动就拒绝（--force 才删）",
+      "summary": "删 worktree：先停掉当前目录在里面的进程（调用者自己和它的上级除外）、解锁、再删 worktree、再删它的分支（--keep-branch 保留）；里面有没提交的改动就拒绝（--force 才删）。里面嵌着别的仓库的 worktree（dyna worktree embed 建的）先删它们和它们的分支，任一个有没提交的改动或没推上去的提交就拒绝",
       "caller": "session",
       "next": "dyna worktree list --repo <主 checkout>",
       "args": [

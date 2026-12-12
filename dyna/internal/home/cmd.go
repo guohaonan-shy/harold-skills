@@ -105,7 +105,7 @@ func Command(d Deps) *cobra.Command {
 	root := registry.Group("home", "home（你的知识库与项目目录）：项目在哪、设备上登记了哪些项目、调度表、知识库怎么提交、各层索引、ADR 编号、setup 的四处用户级配置、记忆与术语表检查")
 	const sess = registry.CallerSession
 
-	where := leaf("where", "打印当前项目在 home 里的目录（JSON）；在 home 本身里要带 --project", sess,
+	where := leaf("where", "打印当前项目在 home 里的目录（JSON）；在 home 本身里要带 --project；在 home 的 worktree（多仓库项目的 issue 工作区）里，目录是那个 worktree 里的一份", sess,
 		"", func(cmd *cobra.Command, args []string) error {
 			found, err := d.project(cmd)
 			if err != nil {
@@ -150,7 +150,7 @@ func Command(d Deps) *cobra.Command {
 		})
 	dispatch.Flags().String("at", "", "按这一刻（HH:MM）算，不给就用本机的钟")
 
-	commit := leaf("commit <message> <file>...", "只提交列出的文件到 home 的主分支再推送；docs 里有重名 slug 或死链就拒绝", sess,
+	commit := leaf("commit <message> <file>...", "只提交列出的文件到它们所在的 home checkout 的当前分支再推送（home 本身是主分支，home 的 worktree 是它的 issue 分支）；docs 里有重名 slug 或死链就拒绝", sess,
 		"", func(cmd *cobra.Command, args []string) error {
 			res, err := Commit(arg(args, 0), nonEmpty(args, 1), d.cwd(), d.env())
 			if err != nil {
