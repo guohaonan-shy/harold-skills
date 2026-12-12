@@ -183,6 +183,16 @@ func TestAChangeNobodyDeclaredIsFoundADeclaredOneIsNotReportedAsUndeclared(t *te
 	}
 }
 
+// A change set names anchors, so it cannot declare a whole block that only one version has: such a block always lands in
+// undeclared, for the human to look at, even when an entry covers its state.
+func TestAWholeAddedBlockIsAlwaysUndeclared(t *testing.T) {
+	added := Change{Cell: "mobile/default", State: "default", Block: "default--mobile", Kind: "added"}
+	r := ClassifyChanges([]Change{added}, []ChangeEntry{{"2.1", []string{"default"}, []string{"card"}}}, []string{"default"})
+	if len(r.Undeclared) != 1 || r.Undeclared[0].Block != "default--mobile" || len(r.Declared) != 0 {
+		t.Fatalf("the added block is not undeclared: %+v", r)
+	}
+}
+
 func TestDeclaringAnAnchorForAnotherStateDoesNotCoverAChangeInThisState(t *testing.T) {
 	r := ClassifyChanges([]Change{change("empty", "card")}, []ChangeEntry{{"2.1", []string{"default"}, []string{"card"}}}, []string{"default", "empty"})
 	if len(r.Undeclared) != 1 || r.Undeclared[0].State != "empty" {

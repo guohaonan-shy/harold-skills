@@ -853,6 +853,21 @@
       ]
     },
     {
+      "command": "design canvas init",
+      "module": "design",
+      "use": "init <画布目录>",
+      "summary": "建一张新画布：写上游原样的 canvas.js（连同它加载的 annotate.js）与 MIT 许可、一份带一块示例的 v1.html，用 file:// 直接打开；已有 canvas.js 不覆盖，退出 0；有 v<N>.html 而没有 canvas.js 是旧画布，照旧画下去，退出 1，一个文件都不写",
+      "caller": "session",
+      "next": "dyna design canvas init <画布目录>",
+      "args": [
+        {
+          "name": "画布目录",
+          "kind": "positional",
+          "required": true
+        }
+      ]
+    },
+    {
       "command": "design critic round",
       "module": "design",
       "use": "round <critic.json> --context <context.json>",
@@ -939,7 +954,7 @@
       "command": "design lint",
       "module": "design",
       "use": "lint [file.html]...",
-      "summary": "设计画布的机械检查（AI 味特征）：P0/P1 退出 2；--hook 从 PostToolUse 事件里取被写的画布，只拦 docs/design/tmp/<spec-slug>/canvas/ 下的",
+      "summary": "设计画布的机械检查（AI 味特征；新画布另查块里看窗口的写法和块的标注，其余规则逐块查）：P0/P1 退出 2；--hook 从 PostToolUse 事件里取被写的画布，只拦 docs/design/tmp/<spec-slug>/canvas/ 下的",
       "caller": "hook",
       "next": "",
       "args": [
@@ -1008,117 +1023,176 @@
       ]
     },
     {
-      "command": "design report",
+      "command": "design reference check",
       "module": "design",
-      "use": "report --intent <intent.md> --canvas <canvas-dir> (--questions <questions.json> | --judge <critic.json>) --out <dir>",
-      "summary": "把设计会话的一轮拼成人看的那一页（最新一版画布、本轮要人定的、当前意图），连同最新一版及其素材写进一个可直接发布成 Artifact 多文件的目录；--questions 是阶段一（问题与候选参考），--judge 是阶段二（评委意见、思路评估、块级变化）；打印给对话用的摘要。输入不对退出 2 并逐条说哪一份、哪一项",
+      "use": "check <品味卡.html> [目录]",
+      "summary": "品味卡的关卡：先列要修的问题，再把每一块单独截出来；设计画布（有带 data-state 的块）不收，退出 1，改跑 dyna design lint",
       "caller": "session",
-      "next": "dyna design report --intent <intent.md> --canvas <canvas-dir> --judge <critic.json> --out <dir>",
+      "next": "dyna design reference check <品味卡.html> [目录]",
       "args": [
         {
-          "name": "intent.md",
+          "name": "品味卡.html",
           "kind": "positional",
           "required": true
         },
         {
-          "name": "canvas-dir",
+          "name": "目录",
+          "kind": "positional",
+          "required": false
+        }
+      ]
+    },
+    {
+      "command": "design reference crop",
+      "module": "design",
+      "use": "crop <图片> <x,y,w,h> <输出.png>",
+      "summary": "把一块区域放大（默认 4 倍），网格按原图像素",
+      "caller": "session",
+      "next": "dyna design reference crop <图片> <x,y,w,h> <输出.png>",
+      "args": [
+        {
+          "name": "图片",
           "kind": "positional",
           "required": true
         },
         {
-          "name": "questions.json",
+          "name": "x,y,w,h",
           "kind": "positional",
           "required": true
         },
         {
-          "name": "dir",
+          "name": "输出.png",
           "kind": "positional",
           "required": true
         },
         {
-          "name": "canvas",
+          "name": "zoom",
           "kind": "flag",
           "required": false,
-          "value": "string",
-          "description": "画布目录：全部 v<N>.html 和最新一版用到的素材"
+          "value": "int",
+          "description": "放大倍数"
+        }
+      ]
+    },
+    {
+      "command": "design reference grid",
+      "module": "design",
+      "use": "grid <图片> <输出.png>",
+      "summary": "给图加上带标注的像素网格",
+      "caller": "session",
+      "next": "dyna design reference grid <图片> <输出.png>",
+      "args": [
+        {
+          "name": "图片",
+          "kind": "positional",
+          "required": true
         },
         {
-          "name": "diff",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "阶段二：dyna ui measure 在 canvas-diff 模式跑出的 --json 输出（人上次看的那版对最新一版）；不给，页面写没有可比的上一版"
+          "name": "输出.png",
+          "kind": "positional",
+          "required": true
+        }
+      ]
+    },
+    {
+      "command": "design reference image",
+      "module": "design",
+      "use": "image <图片> <目录>",
+      "summary": "量一张图：颜色及各自占比，和一张带像素网格的 grid.png 用来读尺寸",
+      "caller": "session",
+      "next": "dyna design reference image <图片> <目录>",
+      "args": [
+        {
+          "name": "图片",
+          "kind": "positional",
+          "required": true
         },
         {
-          "name": "dissatisfied",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "阶段二：人的不满标记 [{ opinion, quote }]，只对 direction 意见"
+          "name": "目录",
+          "kind": "positional",
+          "required": true
+        }
+      ]
+    },
+    {
+      "command": "design reference pick",
+      "module": "design",
+      "use": "pick <图片> <x,y>...",
+      "summary": "取若干点的精确颜色",
+      "caller": "session",
+      "next": "dyna design reference pick <图片> <x,y>...",
+      "args": [
+        {
+          "name": "图片",
+          "kind": "positional",
+          "required": true
         },
         {
-          "name": "intent",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "意图文件 intent.md（dyna design intent check 校验过的）；其中的相对图片路径按它所在的目录解析"
+          "name": "x,y",
+          "kind": "positional",
+          "required": true,
+          "variadic": true
+        }
+      ]
+    },
+    {
+      "command": "design reference shot",
+      "module": "design",
+      "use": "shot <网址或文件> <输出.png>",
+      "summary": "给一个网址或本地文件截图（文件可带 ?query）",
+      "caller": "session",
+      "next": "dyna design reference shot <网址或文件> <输出.png>",
+      "args": [
+        {
+          "name": "网址或文件",
+          "kind": "positional",
+          "required": true
         },
         {
-          "name": "judge",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "阶段二：评委的 JSON（dyna design critic round 校验过的）"
+          "name": "输出.png",
+          "kind": "positional",
+          "required": true
         },
         {
-          "name": "out",
+          "name": "full",
           "kind": "flag",
           "required": false,
-          "value": "string",
-          "description": "页面目录写到这里：不存在就建；已有的页面目录整个换掉；有别的东西的目录不动，退出 1"
+          "value": "bool",
+          "description": "截整页"
         },
         {
-          "name": "questions",
+          "name": "h",
           "kind": "flag",
           "required": false,
-          "value": "string",
-          "description": "阶段一：{ questions: [文字], candidates: [{ source, what, image?, block? }] }；image 相对这个文件所在的目录"
+          "value": "int",
+          "description": "视口高"
         },
         {
-          "name": "scores",
+          "name": "w",
           "kind": "flag",
           "required": false,
-          "value": "string",
-          "description": "此前各版的分数 {\"v1\": 6.5, \"v2\": 7}；本轮的分数取评委的，记在最新一版上"
+          "value": "int",
+          "description": "视口宽"
+        }
+      ]
+    },
+    {
+      "command": "design reference site",
+      "module": "design",
+      "use": "site <网址> <目录>",
+      "summary": "量一个网站：桌面与手机分屏截图、悬停前后、样式摘要（digest.json / digest.md：字阶、颜色占比、圆角、阴影）",
+      "caller": "session",
+      "next": "dyna design reference site <网址> <目录>",
+      "args": [
+        {
+          "name": "网址",
+          "kind": "positional",
+          "required": true
         },
         {
-          "name": "self-check",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "阶段二：designer 的自检说明 [{ state, anchor, what, why }]；不传，页面不提理由"
-        },
-        {
-          "name": "thoughts",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "阶段二：这一轮的 thoughts.md：一条一行，<编号> | <人的原话>；评委评估过的思路都要在这里有原话"
-        },
-        {
-          "name": "title",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "页面标题（一般是 spec 的名字）"
-        },
-        {
-          "name": "viewport",
-          "kind": "flag",
-          "required": false,
-          "value": "stringArray",
-          "repeatable": true,
-          "description": "验收矩阵的一个视口，<名字>=<宽>x<高>，可重复；每个视口一个画框；不给就一个占满宽度的画框"
+          "name": "目录",
+          "kind": "positional",
+          "required": true
         }
       ]
     },

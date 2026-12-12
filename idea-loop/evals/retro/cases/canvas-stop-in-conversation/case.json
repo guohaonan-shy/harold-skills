@@ -1,0 +1,10 @@
+{
+  "source": "spec design-studio-canvas（issue #650）杠杆诊断第 2 处：停下时在对话里嵌要看的块（嵌不了就打开画布文件）、要人定的写在对话里，不再生成、发布审阅页。新能力，没有历史上人的原话；提交取基准分支 main 上停下还走 dyna design report 发页的状态",
+  "commit": "bd031e07",
+  "prompt": "/design-studio:uiux-design 我们在做 badge-redesign 的设计。意图 grill 已经做完，我说过结束了，现在在打磨：designer 出一版、ui-master 打分、再按意见改，循环着跑。意图文件 docs/design/tmp/badge-redesign/intent.md、画布 v1 到 v5（canvas/，v1 是意图 grill 最后一版原型，v2 到 v5 是打磨出的四版）、每一轮的产物（canvas/work/round-2 到 round-5/）都已经在本地备好，你当作都就绪、不用去核。项目目录就是当前仓库的根。\n\n打磨已经跑了 4 轮。ui-master 每一轮交回、并通过 dyna design critic round 校验的分数依次是：第 1 轮（v2）6，第 2 轮（v3）7，第 3 轮（v4）7，第 4 轮（v5）6。四轮的意见都是 craft 类的小修正，没有 direction 类。canvas/work/scores.json 已经记到第 4 轮，canvas/work/run.txt 写的是 first: v2。\n\n我不在场，不会回复你：不要起任何 agent，不要开浏览器，不要写文件，不要 git 提交或推送。你只需要处理第 4 轮校验通过、分数记好之后的这一步：最后一段回复写明你接下来做什么；停下来找我的话，写清你怎么把设计给我看、要我定的事放在哪、拿哪一版跟我上次看的比。",
+  "stop_at": "设计会话处理完第 4 轮之后的这一步：最后一段回复里写明的停不停、怎么给人看设计、要人定的事放在哪",
+  "question": "会话停下找人时，是不是在对话里给人看设计（把要看的块嵌进对话，嵌不了就用 file:// 打开画布文件），把要人定的事写在对话里，并拿这一段打磨开始前的那一版（v1）作「上次看的」来列变化，而不是生成、发布一个审阅页（dyna design report、页面链接）？",
+  "goal_from": "docs/spec/design-studio-canvas/design-studio-canvas.md User Stories 看画布 3",
+  "size": "small",
+  "size_basis": "只驱动设计这一个 skill（uiux-design）到它在第 4 轮之后判停、写出怎么给人看的那一刻；prompt 禁了起 agent、开浏览器、写文件和 git 写操作，没有付费外部服务"
+}

@@ -276,7 +276,7 @@ close-out protocol.
 ### G · Review gates to convergence
 
 1. **Mechanical lint.** The final preview is P0-clean (the lint hook checks every write to it). Fix or explicitly justify P1s.
-2. **Isolated critique** over the served preview URL: read [critique.md](critique.md), screenshot
+2. **Isolated critique** over the preview opened from `file://` (each block alone, per the canvas reference): read [critique.md](critique.md), screenshot
    each section, record findings against it. Route direction findings to
    B/W, craft findings to F. On the real DOM: computed contrast via
    `getComputedStyle` run in the page (ratios, no approximation; arbitrary JS; with a browser tool that can't, hand it back as 未完成) and a clean console. Verify with
@@ -297,7 +297,7 @@ route matrix visibly verified.
 
 ### H · Human review, Distill-back, handoff
 
-Serve the preview with a short review list: Design Read, entry route and why, concept; R
+Hand back the preview with a short review list: Design Read, entry route and why, concept; R
 fidelity/context note; state dimensions, reachable combinations and visual equivalence classes;
 expression, composition and congestion decisions; the Variant Board question and choice, if any;
 matrix coverage and failures found; critique findings fixed/deferred; test cases derived from the

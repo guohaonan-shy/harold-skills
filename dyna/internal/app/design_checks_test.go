@@ -32,8 +32,15 @@ func TestRegistryHasTheDesignChecksWithTheirCallers(t *testing.T) {
 		"design md diff":      registry.CallerSession,
 		"design intent check": registry.CallerSession,
 		"design critic round": registry.CallerSession,
-		"design report":       registry.CallerSession,
 		"design flow compose": registry.CallerSession,
+		"design canvas init":  registry.CallerSession,
+	}
+	for _, sub := range []string{"site", "image", "grid", "crop", "pick", "check", "shot"} {
+		want["design reference "+sub] = registry.CallerSession
+	}
+	// the design session shows the human the canvas file and talks in the conversation: no page command
+	if _, ok := have["design report"]; ok {
+		t.Error("the registry still has \"design report\"")
 	}
 	for name, caller := range want {
 		c, ok := have[name]
@@ -57,7 +64,7 @@ func TestRegistryHasTheDesignChecksWithTheirCallers(t *testing.T) {
 			t.Errorf("%s has no --hook", name)
 		}
 	}
-	for _, name := range []string{"design intent check", "design critic round", "design report", "design flow compose"} {
+	for _, name := range []string{"design intent check", "design critic round", "design flow compose", "design canvas init"} {
 		if have[name].Next == "" {
 			t.Errorf("%s says no next command for a failed call", name)
 		}

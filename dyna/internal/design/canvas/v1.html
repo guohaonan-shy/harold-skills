@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>设计画布 v1</title>
+<!-- 字体在这里加载（写在块里不生效）；颜色变量写在 :root，能传进块里。 -->
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+  一块一个 <template>，一块是一个页面在一端的一个状态：
+    id           块 id，整张画布里不重复；?solo=<块 id> 单独打开这一块
+    data-name    画布上显示的那行字：页面 · 端和宽度 · 状态
+    data-page    页面
+    data-device  desktop、tablet 或 mobile
+    data-state   状态名（验收矩阵里写的那个）
+    data-w       这一端的视口宽；data-h 视口高
+  块里的样式只看块自己：不写媒体查询（prefers-reduced-motion 除外）、vw / vh、position: fixed。
+  把下面的示例块换成第一块设计稿。
+-->
+<template id="example-default--mobile" data-name="示例页 · 手机 390 · 默认"
+          data-page="example" data-device="mobile" data-state="example-default"
+          data-w="390" data-h="844">
+  <style>
+    :host { display: block; height: 100%; background: #fff; color: #111; font: 16px/1.5 system-ui, sans-serif; }
+    main { padding: 48px 24px; }
+    h1 { margin: 0 0 12px; font-size: 28px; line-height: 1.2; }
+    p { margin: 0; color: #555; }
+  </style>
+  <main>
+    <h1 data-anchor="title">示例块</h1>
+    <p>把这一块换成第一块设计稿。</p>
+  </main>
+</template>
+</body>
+</html>

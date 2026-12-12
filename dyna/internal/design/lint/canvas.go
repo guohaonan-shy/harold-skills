@@ -1,0 +1,306 @@
+package lint
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/jsx"
+)
+
+// A new canvas is a page that loads the canvas script (canvas.js) and draws every design as one <template> block.
+// The canvas shows each block in a frame of its own width, but the browser window stays the browser's: a block that
+// asks the window for its size (a media query, a viewport unit, a fixed position, a script reading the window)
+// silently shows another device's layout. So for a new canvas the lint checks, block by block, those window reads,
+// the block labels, and the existing rules; an old canvas (no canvas.js) is linted exactly as before.
+
+var (
+	reCanvasScript = jsx.Re(`<script\b[^>]*\bsrc\s*=\s*["']?[^"'\s>]*\bcanvas\.js\b`, "i")
+	reTemplate     = jsx.Re(`<template\b([^>]*)>([\s\S]*?)</template>`, "i")
+	reAttr         = jsx.Re(`([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))`, "")
+	reScriptBody   = jsx.Re(`<script\b[^>]*>([\s\S]*?)</script>`, "i")
+	reLinkTag      = jsx.Re(`<link\b[^>]*>`, "i")
+	reStylesheet   = jsx.Re(`\brel\s*=\s*["']?stylesheet\b`, "i")
+	reHref         = jsx.Re(`\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))`, "i")
+	reRemote       = jsx.Re(`^(?:[a-z][a-z0-9+.-]*:|//)`, "i")
+	reMediaRule    = jsx.Re(`@media\b([^{;]*)`, "i")
+	reMediaAttr    = jsx.Re(`\bmedia\s*=\s*(?:"([^"]*)"|'([^']*)')`, "i")
+	reMatchMedia   = jsx.Re(`\bmatchMedia\s*\(\s*(?:"([^"]*)"|'([^']*)'|`+"`([^`]*)`"+`)?`, "")
+	reQueryGroup   = jsx.Re(`\(([^()]*)\)`, "")
+	reQueryValue   = jsx.Re(`[\d.]+[a-z%]*`, "i")
+	reQueryWord    = jsx.Re(`[a-z][a-z-]*`, "i")
+	reInlineOther  = jsx.Re(`(?:^|\s)style\s*=\s*(?:'([^']*)'|([^\s"'=<>`+"`"+`]+))`, "i")
+	reViewportUnit = jsx.Re(`(?:\b\d+(?:\.\d+)?|\.\d+)[sld]?v(?:w|h|i|b|min|max)\b`, "i")
+	reFixed        = jsx.Re(`position\s*[:=]\s*["']?fixed\b`, "i")
+	reURL          = jsx.Re(`url\(\s*(?:"[^"]*"|'[^']*'|[^)]*)\)`, "i")
+	reWindowSize   = jsx.Re(`\b(?:inner|outer)(?:Width|Height)\b|\bvisualViewport\b|\bscreen\.(?:avail)?(?:[Ww]idth|[Hh]eight)\b|\b(?:documentElement|body)\.client(?:Width|Height)\b`, "")
+)
+
+var devices = map[string]bool{"desktop": true, "tablet": true, "mobile": true}
+
+const fixWindow = "Blocks render inside the canvas, where the window is the browser's, not the block's: this reads the window and silently shows another device's layout."
+
+// canvasRules are the new canvas's own rules: id → severity and why (what is wrong, then how to fix it).
+var canvasRules = map[string]struct{ severity, why string }{
+	"canvas-media-query":        {"P0", fixWindow + " Draw one block per device at its own data-w instead of a media query (prefers-reduced-motion is fine)."},
+	"canvas-viewport-unit":      {"P0", fixWindow + " Use px or % of the block instead of vw/vh and their variants; a full-screen block is height: 100% with data-h set."},
+	"canvas-fixed-position":     {"P0", fixWindow + " A bar fixed to the window bottom is position: absolute at the block's bottom, with data-h the viewport height."},
+	"canvas-window-size-script": {"P0", fixWindow + " Read the block's own size (its element, ResizeObserver), not the window's."},
+	"canvas-color-scheme":       {"P0", "Blocks render inside the canvas, where prefers-color-scheme is the browser's light/dark, so a dark block shows light. Draw dark as its own block (same data-state, its own id) with the dark colours written out."},
+	"canvas-block-unlabeled":    {"P0", "A design block carries all three of data-page, data-device and data-state (a block with none of them, like a palette, is not a design). Add the missing ones."},
+	"canvas-device-invalid":     {"P0", "data-device is one of desktop, tablet, mobile."},
+	"canvas-id-duplicate":       {"P0", "Every block has its own id: the same state on two devices is two blocks, same data-state, different id."},
+	"canvas-width-missing":      {"P0", "A design block says its viewport width in data-w (a number, e.g. data-w=\"390\")."},
+	"canvas-name-missing":       {"P0", "A design block has data-name: the line people see and copy on the canvas, naming page, device with width, and state."},
+}
+
+// isNewCanvas is whether the page loads canvas.js.
+func isNewCanvas(html string) bool { return reCanvasScript.MatchString(html) }
+
+type block struct {
+	label string            // id, or "#n" when the block has none
+	attrs map[string]string // attribute → value; present even when empty
+	inner string
+	start int // byte offset of inner in the page
+}
+
+func blocksOf(html string) []block {
+	var out []block
+	for n, ix := range reTemplate.FindAllStringSubmatchIndex(html, -1) {
+		b := block{attrs: map[string]string{}, inner: html[ix[4]:ix[5]], start: ix[4]}
+		for _, a := range reAttr.FindAllStringSubmatch(html[ix[2]:ix[3]], -1) {
+			b.attrs[strings.ToLower(a[1])] = a[2] + a[3] + a[4]
+		}
+		b.label = b.attrs["id"]
+		if b.label == "" {
+			b.label = fmt.Sprintf("#%d", n+1)
+		}
+		out = append(out, b)
+	}
+	return out
+}
+
+// DesignBlocks is the labels (id, or "#n") of a page's design blocks: the <template> blocks that carry data-state.
+// A page with any is a design canvas; a taste card's blocks carry none.
+func DesignBlocks(html string) []string {
+	var out []string
+	for _, b := range blocksOf(html) {
+		if _, ok := b.attrs["data-state"]; ok {
+			out = append(out, b.label)
+		}
+	}
+	return out
+}
+
+// lintNewCanvas: the existing rules on the page outside the blocks and on each block alone, then the canvas rules.
+func lintNewCanvas(html, file string) []Finding {
+	findings := lintText(reTemplate.ReplaceAllString(html, ""), file)
+	seen := map[string]bool{}
+	for _, b := range blocksOf(html) {
+		findings = append(findings, labelFindings(b, file, seen)...)
+		findings = append(findings, existingRulesOnBlock(b, html, file)...)
+		findings = append(findings, windowFindings(b, html, file)...)
+	}
+	return findings
+}
+
+func canvasFinding(file, id string, b block, detail string, line int) Finding {
+	r := canvasRules[id]
+	return Finding{File: file, Block: b.label, ID: id, Severity: r.severity, Why: r.why, Detail: detail, Line: line}
+}
+
+func labelFindings(b block, file string, seen map[string]bool) []Finding {
+	var out []Finding
+	if id, ok := b.attrs["id"]; ok && id != "" {
+		if seen[id] {
+			out = append(out, canvasFinding(file, "canvas-id-duplicate", b, `id="`+id+`" is used by an earlier block`, 0))
+		}
+		seen[id] = true
+	}
+	var missing []string
+	for _, a := range []string{"data-page", "data-device", "data-state"} {
+		if _, ok := b.attrs[a]; !ok {
+			missing = append(missing, a)
+		}
+	}
+	if len(missing) == 3 {
+		return out // not a design: a palette, a note, a part
+	}
+	if len(missing) > 0 {
+		out = append(out, canvasFinding(file, "canvas-block-unlabeled", b, "missing "+strings.Join(missing, ", "), 0))
+	}
+	if d, ok := b.attrs["data-device"]; ok && !devices[d] {
+		out = append(out, canvasFinding(file, "canvas-device-invalid", b, `data-device="`+d+`"`, 0))
+	}
+	if w, err := strconv.ParseFloat(b.attrs["data-w"], 64); err != nil || w <= 0 {
+		out = append(out, canvasFinding(file, "canvas-width-missing", b, `data-w="`+b.attrs["data-w"]+`"`, 0))
+	}
+	if strings.TrimSpace(b.attrs["data-name"]) == "" {
+		out = append(out, canvasFinding(file, "canvas-name-missing", b, "no data-name", 0))
+	}
+	return out
+}
+
+// existingRulesOnBlock runs every existing rule on one block's own markup: quotas count this block, a label's for=
+// is looked up in this block, and each rule is reported at most once per block, its line moved to the page's.
+func existingRulesOnBlock(b block, page, file string) []Finding {
+	c := ctx{css: cssText(b.inner), text: visibleText(b.inner)}
+	base := lineOf(page, b.start) - 1
+	var out []Finding
+	for _, r := range rules {
+		hits := runRule(r, b.inner, c)
+		if len(hits) == 0 {
+			continue
+		}
+		h := hits[0]
+		detail := h.detail
+		if len(hits) > 1 {
+			detail += fmt.Sprintf(" (+%d more in this block)", len(hits)-1)
+		}
+		line := 0
+		if h.line != 0 {
+			line = base + h.line
+		}
+		out = append(out, Finding{File: file, Block: b.label, ID: r.id, Severity: r.severity, Why: r.why, Detail: detail, Line: line})
+	}
+	return out
+}
+
+// windowHit is one window read: which rule, what text, and where (an index into src).
+type windowHit struct {
+	id, text string
+	at       int
+}
+
+// windowReads finds the window reads in CSS and script text.
+func windowReads(css, script string) []windowHit {
+	var hits []windowHit
+	// a url() is a path or data, not a length: "base64,AB3vh" is not 3vh
+	unitSrc := reURL.ReplaceAllStringFunc(css, func(u string) string { return strings.Repeat(" ", len(u)) })
+	for _, src := range []string{unitSrc, script} {
+		for _, m := range findAll(src, reViewportUnit) {
+			hits = append(hits, windowHit{"canvas-viewport-unit", m.text, m.start})
+		}
+		for _, m := range findAll(src, reFixed) {
+			hits = append(hits, windowHit{"canvas-fixed-position", m.text, m.start})
+		}
+	}
+	for _, m := range findAll(css, reMediaRule) {
+		if id := queryRule(m.groups[0]); id != "" {
+			hits = append(hits, windowHit{id, "@media" + jsx.TrimEnd(m.groups[0]), m.start})
+		}
+	}
+	for _, m := range findAll(script, reMatchMedia) {
+		q := strings.Join(m.groups, "")
+		id := queryRule(q)
+		if q == "" { // a query we cannot read is still a window read
+			id = "canvas-window-size-script"
+		}
+		if id == "canvas-media-query" {
+			id = "canvas-window-size-script"
+		}
+		if id != "" {
+			hits = append(hits, windowHit{id, jsx.Head(m.text+q, 60), m.start})
+		}
+	}
+	for _, m := range findAll(script, reWindowSize) {
+		hits = append(hits, windowHit{"canvas-window-size-script", m.text, m.start})
+	}
+	return hits
+}
+
+// queryRule says which rule a media query breaks: none when it only asks about reduced motion (or names no
+// feature, like `print`), the colour-scheme rule when it asks about light/dark, the media-query rule otherwise.
+func queryRule(q string) string {
+	id := ""
+	for _, f := range queryFeatures(q) {
+		switch strings.ToLower(f) {
+		case "prefers-reduced-motion":
+		case "prefers-color-scheme":
+			if id == "" {
+				id = "canvas-color-scheme"
+			}
+		default:
+			return "canvas-media-query"
+		}
+	}
+	return id
+}
+
+// queryFeatures names the features a media query asks about, one per parenthesised test: the name before the colon
+// in `(min-width: 600px)`, and in a range like `(600px >= width)` or `(400px < width < 600px)` the word that is
+// not a value, whichever side it is on.
+func queryFeatures(q string) []string {
+	var out []string
+	for _, g := range reQueryGroup.FindAllStringSubmatch(q, -1) {
+		test := g[1]
+		if i := strings.Index(test, ":"); i >= 0 {
+			test = test[:i]
+		}
+		if w := reQueryWord.FindString(reQueryValue.ReplaceAllString(test, " ")); w != "" {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// windowFindings checks one block's styles, inline styles, media attributes, scripts, and the local stylesheets it
+// links: each rule once per source (the block's own markup, each linked file).
+func windowFindings(b block, page, file string) []Finding {
+	base := lineOf(page, b.start) - 1
+	var script []string
+	for _, m := range reScriptBody.FindAllStringSubmatch(b.inner, -1) {
+		script = append(script, m[1])
+	}
+	css := cssText(b.inner) // style blocks and double-quoted inline styles, as the existing rules read them
+	for _, m := range reInlineOther.FindAllStringSubmatch(b.inner, -1) {
+		css += "\n" + m[1] + m[2] // HTML also allows style='…' and a bare style=…
+	}
+	for _, m := range reMediaAttr.FindAllStringSubmatch(b.inner, -1) {
+		css += "\n@media " + m[1] + m[2] + " {}"
+	}
+	var out []Finding
+	once := map[string]bool{}
+	for _, h := range windowReads(css, strings.Join(script, "\n")) {
+		if once[h.id] {
+			continue
+		}
+		once[h.id] = true
+		line := 0
+		if i := strings.Index(b.inner, h.text); i >= 0 {
+			line = base + lineOf(b.inner, i)
+		}
+		out = append(out, canvasFinding(file, h.id, b, jsx.Head(h.text, 60), line))
+	}
+	for _, tag := range findAll(b.inner, reLinkTag) {
+		if !reStylesheet.MatchString(tag.text) {
+			continue
+		}
+		hm := reHref.FindStringSubmatch(tag.text)
+		if hm == nil {
+			continue
+		}
+		href := hm[1] + hm[2] + hm[3]
+		if href == "" || reRemote.MatchString(href) {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(filepath.Dir(file), filepath.FromSlash(strings.SplitN(href, "?", 2)[0])))
+		if err != nil {
+			continue // a stylesheet that is not there reads nothing
+		}
+		sheet := string(raw)
+		linkLine := base + lineOf(b.inner, tag.start)
+		perFile := map[string]bool{}
+		for _, h := range windowReads(sheet, "") {
+			if perFile[h.id] {
+				continue
+			}
+			perFile[h.id] = true
+			detail := fmt.Sprintf("%s in %s line %d", jsx.Head(h.text, 60), href, lineOf(sheet, h.at))
+			out = append(out, canvasFinding(file, h.id, b, detail, linkLine))
+		}
+	}
+	return out
+}

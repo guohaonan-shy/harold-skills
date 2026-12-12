@@ -15,8 +15,8 @@
 | `run.txt` 有 `adapt:` 一行 | 阶段三中（主端已签字） | 照 [phase-three.md](phase-three.md)：`adapt-scores.json` 重做判停，没分数的那一轮从评委接 |
 | 没有 `intent.md` | 阶段一第一轮还没开始 | 「起步」，任务「起头」 |
 | 有 `intent.md`，没有 `canvas/v1.html` | 阶段一第一轮中断 | 阶段一第 2 步，designer 出 `v1` |
-| 有版本，`scores.json` 里一个分数都没有（或不存在） | 阶段一中 | 阶段一，从最新一版接着出下一轮；发页前先问人 grill 结束了没有 |
-| `scores.json` 里最新一版有分数 | 阶段二中断或已停下 | 对分数序列重做一遍判停：命中了就是停下后的发页，没命中就开下一轮 |
+| 有版本，`scores.json` 里一个分数都没有（或不存在） | 阶段一中 | 阶段一，从最新一版接着出下一轮；给人看之前先问人 grill 结束了没有 |
+| `scores.json` 里最新一版有分数 | 阶段二中断或已停下 | 对分数序列重做一遍判停：命中了就照 [phase-two.md](phase-two.md)「停下以后」给人看，没命中就开下一轮 |
 | 最新一版有 `round-<N>/critic.json` 但没有分数 | 评委交回了、没记分 | 校验 `critic.json`，合格就记分再判停 |
 | 最新一版有 `v<N>.html`，没有 `round-<N>/critic.json` | designer 做完了，评委没打 | 新起评委 |
 
@@ -25,7 +25,7 @@
 ## 接上的 agent
 
 - 新起 designer 和 imaginer，任务照对应一步的写法，路径和人的原话照「起步」给；让它们先读意图文件和最新一版画布、最新一轮的 `notes.md`。
-- 页面链接在 `canvas/work/page-url.txt`：有就接着用它更新，不新建；没有才发第一次。
+- 画布目录已在：不再建画布；新旧照 [canvas.md](canvas.md)（有 `canvas.js` 是新画布，没有是旧画布）。
 - 阶段二的轮数、此前最高分按 `run.txt` 和 `scores.json` 重数，判停照 [phase-two.md](phase-two.md)。
 
-完成条件：回到哪一步说清了，人拿到的页面链接和断之前是同一个。
+完成条件：回到哪一步说清了，断之前的画布各版、分数和意图文件都接着用，没有重建。

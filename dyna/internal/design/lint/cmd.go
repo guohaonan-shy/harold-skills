@@ -33,7 +33,7 @@ func IsCanvas(path string) bool { return canvas.MatchString(path) }
 func Command() *cobra.Command {
 	c := &cobra.Command{
 		Use:           "lint [file.html]...",
-		Short:         "设计画布的机械检查（AI 味特征）：P0/P1 退出 2；--hook 从 PostToolUse 事件里取被写的画布，只拦 docs/design/tmp/<spec-slug>/canvas/ 下的",
+		Short:         "设计画布的机械检查（AI 味特征；新画布另查块里看窗口的写法和块的标注，其余规则逐块查）：P0/P1 退出 2；--hook 从 PostToolUse 事件里取被写的画布，只拦 docs/design/tmp/<spec-slug>/canvas/ 下的",
 		Args:          cobra.ArbitraryArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -88,6 +88,9 @@ func findingsJSON(all []Finding) string {
 	for _, f := range all {
 		m := frontmatter.NewMap()
 		m.Set("file", f.File)
+		if f.Block != "" {
+			m.Set("block", f.Block)
+		}
 		m.Set("id", f.ID)
 		m.Set("severity", f.Severity)
 		m.Set("why", f.Why)
