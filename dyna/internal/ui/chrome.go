@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -172,7 +173,19 @@ func (c *chrome) newTab(in cdp.BrowserContextID) (*tab, context.CancelFunc, erro
 	return t, cancel, nil
 }
 
-// freezeCSS kills motion so a screenshot is a function of the DOM, not of when it was taken.
+// pageRoots is a function, in the page, returning the document and then every open shadow root, one layer at a time
+// (a new canvas mounts each block in one; a document's styles and querySelectorAll do not reach into them). A page
+// with no Shadow DOM is the document alone.
+const pageRoots = `(() => {
+  const roots = [document];
+  for (let i = 0; i < roots.length; i++) {
+    for (const el of roots[i].querySelectorAll('*')) if (el.shadowRoot) roots.push(el.shadowRoot);
+  }
+  return roots;
+})`
+
+// freezeCSS kills motion so a screenshot is a function of the DOM, not of when it was taken. It goes into the
+// document and into every open shadow root.
 const freezeCSS = `*, *::before, *::after {
   animation: none !important; transition: none !important;
   caret-color: transparent !important; scroll-behavior: auto !important;
@@ -187,10 +200,88 @@ func (t *tab) prepare(url string, c Cell, dpr float64) error {
 		emulation.SetDeviceMetricsOverride(int64(c.Viewport.Width), int64(c.Viewport.Height), dpr, false),
 		emulation.SetEmulatedMedia().WithFeatures([]*emulation.MediaFeature{{Name: "prefers-color-scheme", Value: c.scheme()}, {Name: "prefers-reduced-motion", Value: c.reducedMotion()}}),
 		chromedp.ActionFunc(func(ctx context.Context) error { return t.load(ctx, url) }),
-		chromedp.Evaluate(`(css => { const s = document.createElement('style'); s.textContent = css;
-			(document.head || document.documentElement).appendChild(s); })(`+string(css)+`)`, nil),
+		chromedp.Evaluate(`(css => { for (const root of `+pageRoots+`()) { const s = document.createElement('style'); s.textContent = css;
+			(root === document ? (document.head || document.documentElement) : root).appendChild(s); } })(`+string(css)+`)`, nil),
 		chromedp.Evaluate(`document.fonts.ready.then(() => null)`, nil, func(p *cdpruntime.EvaluateParams) *cdpruntime.EvaluateParams { return p.WithAwaitPromise(true) }),
 	)
+}
+
+// readCanvasInPage says whether the page is a new canvas (canvas.js's interface is there and the page has
+// <template data-name> blocks) and lists its design blocks (those with any of data-page / data-device / data-state).
+const readCanvasInPage = `(() => {
+  const all = [...document.querySelectorAll('template[data-name]')];
+  const isNew = !!(window.taste && typeof window.taste.setup === 'function') && all.length > 0;
+  const design = all.filter((t) => ['data-page', 'data-device', 'data-state'].some((a) => t.hasAttribute(a)));
+  return { new: isNew, blocks: isNew ? design.map((t) => ({ id: t.id, state: t.getAttribute('data-state') || '', w: t.getAttribute('data-w') || '' })) : [] };
+})()`
+
+// side is one address of a matrix and the tab it is opened in.
+type side struct {
+	tab  *tab
+	addr string
+	what string // how errors name it: 画布, 本地页面, 旧版画布, 新版画布
+	page canvasPage
+	open string // the url read opened, until the first cell shows it (so that page is not loaded twice)
+}
+
+// read finds out, once per matrix, whether the address is a new canvas and which blocks it has: it opens the address
+// the way an old canvas is opened for the first cell measured (?state=), so an old canvas or an implementation is
+// loaded exactly as many times as before.
+func (s *side) read(first Cell, dpr float64) error {
+	url, err := withState(s.addr, first.State)
+	if err != nil {
+		return err
+	}
+	if err := s.tab.prepare(url, first, dpr); err != nil {
+		return fmt.Errorf("%s 的%s：%w", first.Name, s.what, err)
+	}
+	s.open = url
+	return chromedp.Run(s.tab.ctx, chromedp.Evaluate(readCanvasInPage, &s.page))
+}
+
+// show puts the cell's page in the tab (a new canvas's block alone) and returns its url.
+func (s *side) show(c Cell, dpr float64) (string, error) {
+	url, err := s.page.address(s.addr, c)
+	if err != nil {
+		return "", err
+	}
+	already := url == s.open
+	s.open = ""
+	if already {
+		return url, nil
+	}
+	if err := s.tab.prepare(url, c, dpr); err != nil {
+		return "", fmt.Errorf("%s 的%s：%w", c.Name, s.what, err)
+	}
+	return url, nil
+}
+
+// readSides reads the matrix's two addresses with its first measured cell; nothing to read when every cell is left
+// to a human.
+func readSides(m Matrix, sides ...*side) error {
+	first, ok := firstWalked(m.Cells)
+	if !ok {
+		return nil
+	}
+	if err := first.checkReducedMotion(); err != nil {
+		return err
+	}
+	for _, s := range sides {
+		if err := s.read(first, m.dpr()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// firstWalked is the first cell measured (not left to a human); false when there is none.
+func firstWalked(cells []Cell) (Cell, bool) {
+	for _, c := range cells {
+		if c.Review != "human" {
+			return c, true
+		}
+	}
+	return Cell{}, false
 }
 
 // load navigates and waits until Chrome says this load's network has been quiet for 500 ms (the signal
@@ -231,11 +322,12 @@ var measureStyles = []string{
 	// margin and gap are not measured: they are how a layout was written, the box position is the result.
 }
 
-// measureInPage runs in the page and returns { <anchor>: { …measurements } }.
+// measureInPage runs in the page and returns { <anchor>: { …measurements } }: the document's anchors first, then each
+// open shadow root's, layer by layer.
 const measureInPage = `(styleProps => {
   const px = (v) => (/^-?[\d.]+px$/.test(v) ? Number.parseFloat(v) : v);
   const out = {};
-  for (const el of document.querySelectorAll('[data-anchor]')) {
+  for (const el of ` + pageRoots + `().flatMap((root) => [...root.querySelectorAll('[data-anchor]')])) {
     const anchor = el.getAttribute('data-anchor');
     if (out[anchor]) continue; // first wins; duplicate anchors are a canvas bug
     const rect = el.getBoundingClientRect();
@@ -368,6 +460,28 @@ func (c *chrome) Walk(ctx context.Context, m Matrix) (MatrixResult, error) {
 	}
 	defer cancel2()
 
+	// Each address is read once: a new canvas has its cells' blocks found before anything is measured, and a cell
+	// whose block cannot be found stops the matrix (all such cells named at once), never a green.
+	canvasSide := &side{tab: canvasTab, addr: m.Canvas, what: "画布"}
+	localSide := &side{tab: localTab, addr: m.Local, what: "本地页面"}
+	if err := readSides(m, canvasSide, localSide); err != nil {
+		return MatrixResult{}, err
+	}
+	var unfound []string
+	for _, cell := range m.Cells {
+		if cell.Review == "human" {
+			continue
+		}
+		for _, s := range []*side{canvasSide, localSide} {
+			if _, err := s.page.address(s.addr, cell); err != nil {
+				unfound = append(unfound, err.Error())
+			}
+		}
+	}
+	if len(unfound) > 0 {
+		return MatrixResult{}, errors.New(strings.Join(unfound, "\n"))
+	}
+
 	var findings []uicompare.Finding
 	human := []string{}
 	for _, cell := range m.Cells {
@@ -379,28 +493,24 @@ func (c *chrome) Walk(ctx context.Context, m Matrix) (MatrixResult, error) {
 			continue
 		}
 		position, antialias, pixel := m.resolve(cell)
-		canvasURL, err := withState(m.Canvas, cell.State)
-		if err != nil {
-			return MatrixResult{}, err
-		}
-		localURL, err := withState(m.Local, cell.State)
-		if err != nil {
-			return MatrixResult{}, err
-		}
 		// One tab after the other, on purpose: loading both at once changed a measured top by 1px on a real
 		// port (a layout that depends on load timing), so the verdict would no longer match the serial walk's.
 		if err := cell.checkReducedMotion(); err != nil {
 			return MatrixResult{}, err
 		}
-		if err := canvasTab.prepare(canvasURL, cell, m.dpr()); err != nil {
-			return MatrixResult{}, fmt.Errorf("%s 的画布：%w", cell.Name, err)
+		canvasURL, err := canvasSide.show(cell, m.dpr())
+		if err != nil {
+			return MatrixResult{}, err
 		}
-		if err := localTab.prepare(localURL, cell, m.dpr()); err != nil {
-			return MatrixResult{}, fmt.Errorf("%s 的本地页面：%w", cell.Name, err)
+		if _, err := localSide.show(cell, m.dpr()); err != nil {
+			return MatrixResult{}, err
 		}
 		canvasM, err := canvasTab.measure()
 		if err != nil {
 			return MatrixResult{}, err
+		}
+		if len(canvasM) == 0 {
+			return MatrixResult{}, noAnchors(cell, "画布", canvasURL)
 		}
 		localM, err := localTab.measure()
 		if err != nil {
@@ -477,6 +587,25 @@ func (c *chrome) Diff(ctx context.Context, m Matrix, shotsDir string) (DiffRun, 
 	}
 	defer cancel2()
 
+	// Each version is read once, and every cell's blocks found before anything is measured (as in Walk).
+	beforeSide := &side{tab: beforeTab, addr: m.Before, what: "旧版画布"}
+	afterSide := &side{tab: afterTab, addr: m.After, what: "新版画布"}
+	if err := readSides(m, beforeSide, afterSide); err != nil {
+		return DiffRun{}, err
+	}
+	var unfound []string
+	for _, cell := range m.Cells {
+		if cell.Review == "human" {
+			continue
+		}
+		if _, _, _, _, err := versionSides(beforeSide.page, afterSide.page, m, cell); err != nil {
+			unfound = append(unfound, err.Error())
+		}
+	}
+	if len(unfound) > 0 {
+		return DiffRun{}, errors.New(strings.Join(unfound, "\n"))
+	}
+
 	run := DiffRun{Changed: []Change{}, HumanCells: []string{}}
 	for _, cell := range m.Cells {
 		if err := ctx.Err(); err != nil {
@@ -494,23 +623,25 @@ func (c *chrome) Diff(ctx context.Context, m Matrix, shotsDir string) (DiffRun, 
 			run.States = append(run.States, state)
 		}
 		position, antialias, pixel := m.resolveDiff(cell)
-		beforeURL, err := withState(m.Before, cell.State)
+		_, _, kind, block, err := versionSides(beforeSide.page, afterSide.page, m, cell)
 		if err != nil {
 			return DiffRun{}, err
 		}
-		afterURL, err := withState(m.After, cell.State)
-		if err != nil {
-			return DiffRun{}, err
+		if kind != "" { // the whole block is new or gone: one entry, no area to cut
+			run.Changed = append(run.Changed, Change{Cell: cell.Name, State: state, Block: block, Kind: kind, Changes: []AnchorChange{}})
+			continue
 		}
 		// One tab after the other, as in Walk: loading both at once can move a measured box.
 		if err := cell.checkReducedMotion(); err != nil {
 			return DiffRun{}, err
 		}
-		if err := beforeTab.prepare(beforeURL, cell, m.dpr()); err != nil {
-			return DiffRun{}, fmt.Errorf("%s 的旧版画布：%w", cell.Name, err)
+		beforeURL, err := beforeSide.show(cell, m.dpr())
+		if err != nil {
+			return DiffRun{}, err
 		}
-		if err := afterTab.prepare(afterURL, cell, m.dpr()); err != nil {
-			return DiffRun{}, fmt.Errorf("%s 的新版画布：%w", cell.Name, err)
+		afterURL, err := afterSide.show(cell, m.dpr())
+		if err != nil {
+			return DiffRun{}, err
 		}
 		beforeM, beforeOrder, err := beforeTab.measureInOrder()
 		if err != nil {
@@ -519,6 +650,9 @@ func (c *chrome) Diff(ctx context.Context, m Matrix, shotsDir string) (DiffRun, 
 		afterM, afterOrder, err := afterTab.measureInOrder()
 		if err != nil {
 			return DiffRun{}, err
+		}
+		if len(beforeM) == 0 && len(afterM) == 0 {
+			return DiffRun{}, noAnchors(cell, "两版画布", beforeURL+" / "+afterURL)
 		}
 		byAnchor := map[string]uicompare.AnchorTolerance{}
 		for anchor, t := range cell.ByAnchor {

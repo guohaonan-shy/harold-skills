@@ -53,6 +53,15 @@ func TestMeasureHelpMatrix(t *testing.T) {
 	contains(t, measureHelpText(t), `"reducedMotion": "reduce"`, `"no-preference"`, `"review": "human"`, `"shotAnchor"`, `"byAnchor"`)
 }
 
+// #650: the new canvas — a block per state and width, opened alone; `block` to pick one; the four cells that cannot be
+// compared; whole blocks added or removed between two versions.
+func TestMeasureHelpNewCanvas(t *testing.T) {
+	help := measureHelpText(t)
+	contains(t, help, "`?solo=<块 id>`", "`data-state`", "`data-w`", `"block"`, "Shadow DOM")
+	contains(t, help, "找不到块", "找到几块", "宽度对不上", "一个锚点都没有", "退出 1")
+	contains(t, help, "整块只在一版里有", "不附区域截图")
+}
+
 func TestMeasureHelpTwoVersions(t *testing.T) {
 	contains(t, measureHelpText(t), `"mode": "canvas-diff"`, `"changeSet"`, "`undeclared`", "`declaredUnchanged`", "`unchecked`", "没有上一版（第一版 `v1`）不跑这个模式")
 }
