@@ -268,10 +268,7 @@ export function parseVerdict(text) {
   });
 }
 
-/**
- * The last object in the judge's text that `read` turns into a verdict. When no complete `{…}` slice gives one, the text from its
- * first `{` is tried once more with only its missing closing braces added (`closeTrailingBraces`); nothing else is repaired.
- */
+/** Only missing closing braces are ever added: a broader repair would turn a judge answer that was really cut off into a verdict. */
 function readJudgeJson(text, read) {
   const s = String(text ?? '');
   const candidates = [];
@@ -298,10 +295,7 @@ function readJudgeJson(text, read) {
   }
 }
 
-/**
- * The text from its first `{`, a trailing code fence and whitespace dropped, with the objects still open at the end closed by
- * `}`. Null when nothing is open, when the text ends inside a string (cut off, not just unclosed) or when an array is still open.
- */
+/** A text ending inside a string was cut off, not just left unclosed, so it is not closed; nor is an open array, which no verdict has. */
 function closeTrailingBraces(s) {
   const start = s.indexOf('{');
   if (start < 0) return null;

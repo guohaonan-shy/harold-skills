@@ -107,9 +107,7 @@ test('parseVerdict closes a judge JSON that only lacks its last braces, and read
 });
 
 test('parseVerdict still gives null when closing the braces would not make a verdict', () => {
-  // B missing even once the braces are closed
   assert.equal(parseVerdict('{"A":{"answer":"是","cite":"x"}'), null);
-  // cut off inside a string: really truncated, not closed
   assert.equal(parseVerdict('{"A":{"answer":"是","cite":"x"},"B":{"answer":"否","cite":"产物 B 第'), null);
 });
 
