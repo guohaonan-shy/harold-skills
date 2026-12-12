@@ -853,6 +853,21 @@
       ]
     },
     {
+      "command": "design canvas init",
+      "module": "design",
+      "use": "init <画布目录>",
+      "summary": "建一张新画布：写上游原样的 canvas.js（连同它加载的 annotate.js）与 MIT 许可、一份带一块示例的 v1.html，用 file:// 直接打开；已有 canvas.js 不覆盖，退出 0；有 v<N>.html 而没有 canvas.js 是旧画布，照旧画下去，退出 1，一个文件都不写",
+      "caller": "session",
+      "next": "dyna design canvas init <画布目录>",
+      "args": [
+        {
+          "name": "画布目录",
+          "kind": "positional",
+          "required": true
+        }
+      ]
+    },
+    {
       "command": "design critic round",
       "module": "design",
       "use": "round <critic.json> --context <context.json>",

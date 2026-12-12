@@ -34,6 +34,7 @@ func TestRegistryHasTheDesignChecksWithTheirCallers(t *testing.T) {
 		"design critic round": registry.CallerSession,
 		"design report":       registry.CallerSession,
 		"design flow compose": registry.CallerSession,
+		"design canvas init":  registry.CallerSession,
 	}
 	for name, caller := range want {
 		c, ok := have[name]
@@ -57,7 +58,7 @@ func TestRegistryHasTheDesignChecksWithTheirCallers(t *testing.T) {
 			t.Errorf("%s has no --hook", name)
 		}
 	}
-	for _, name := range []string{"design intent check", "design critic round", "design report", "design flow compose"} {
+	for _, name := range []string{"design intent check", "design critic round", "design report", "design flow compose", "design canvas init"} {
 		if have[name].Next == "" {
 			t.Errorf("%s says no next command for a failed call", name)
 		}

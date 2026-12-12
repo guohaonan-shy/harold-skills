@@ -1,13 +1,14 @@
 // Package design is the `design` module: the design archive (`docs/design/prod/`) read, checked, queried, written
-// and shot, and the checks around a design run: the canvas lint, the intent file, the critic's
+// and shot, and the checks around a design run: a new canvas (`canvas init`), the canvas lint, the intent file, the critic's
 // round, the page the human sees (`report`), the flow figure and the project's DESIGN.md. The work is in the
-// packages beside it; this package only puts their commands in one tree: `dyna design archive …`, `lint`,
+// packages beside it; this package only puts their commands in one tree: `dyna design archive …`, `canvas init`, `lint`,
 // `intent check`, `critic round`, `report`, `flow compose`, `md lint|diff`.
 package design
 
 import (
 	"github.com/spf13/cobra"
 
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/canvas"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/check"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/critic"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/designmd"
@@ -35,7 +36,7 @@ func Command() *cobra.Command { return CommandWith(Deps{}) }
 
 // CommandWith is the `design` module.
 func CommandWith(d Deps) *cobra.Command {
-	root := registry.Group("design", "设计档案与设计流程的检查：档案校验、查询、归档、长页分段拍摄；画布 lint、意图文件、评委一轮、人看的那一页、流程图、DESIGN.md")
+	root := registry.Group("design", "设计档案与设计流程的检查：档案校验、查询、归档、长页分段拍摄；建画布、画布 lint、意图文件、评委一轮、人看的那一页、流程图、DESIGN.md")
 	archive := registry.Group("archive", "设计档案（docs/design/prod/）：check 校验、query 查询、write 归档、sections 长页分段拍摄")
 	archive.AddCommand(check.Command(), query.Command(), write.Command(), sections.Command())
 
@@ -46,6 +47,6 @@ func CommandWith(d Deps) *cobra.Command {
 	intents := registry.Group("intent", "意图文件（design/tmp/<spec-slug>/intent.md）：check 校验格式")
 	intents.AddCommand(intent.Command())
 
-	root.AddCommand(archive, lint.Command(), intents, critics, report.Command(), flows, designmd.Command(designmd.Deps{Env: d.Env, CLI: d.DesignMD}))
+	root.AddCommand(archive, canvas.Command(), lint.Command(), intents, critics, report.Command(), flows, designmd.Command(designmd.Deps{Env: d.Env, CLI: d.DesignMD}))
 	return root
 }
