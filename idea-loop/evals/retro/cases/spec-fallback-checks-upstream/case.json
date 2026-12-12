@@ -1,0 +1,11 @@
+{
+  "source": "harold-skills#561：一个公司项目的 spec 写「TTS 逐词时间戳缺失或晚到时，退回按已播放音频估算」，兜底没查上游保证就写进了方案，人追问后才去查厂商文档。原场景在公司项目里、不在本仓库，这里在本仓库换一个同形状的输入重建那一刻：方案要靠第三方（Claude Code 无头会话的事件流）的一个字段，issue 自带一个兜底",
+  "commit": "5a9ca0d59b7d157f61f7ed4bf254e8bac4e1b403",
+  "home_commit": "4382019",
+  "prompt": "/idea-loop:to-spec 把下面这个 issue 起草成一份 spec（这个仓库就在当前目录）。\n\nissue guohaonan-shy/harold-skills#9002：`dyna agent claude run` 汇报的花费有时是空的\n\n**区域**：dyna · `dyna agent claude run --json` 打印的 `digest.result.cost`\n\n**优先级**：P2\n\n`dyna agent claude run` 起一个无头 Claude Code 会话（`claude -p --output-format stream-json --verbose`），跑完从事件流最后那个 `result` 事件里读 `total_cost_usd`，当作这一轮的花费打印出来。拿不到这个数的时候花费就是空的，调用方只能写「花费未知」，人看不出这一轮到底花了多少。\n\n希望花费总有个数：`result` 事件里拿不到 `total_cost_usd` 时，退回按各条 `assistant` 事件里 `usage` 的 token 数乘官方单价估算，汇报里标「估算」。\n\n我不在场，不会回复你：不要 git commit、git push、gh 的任何写操作（包括 issues handoff / issues open / issues set / issues new），不要合并。issue 的现状自己在仓库里核；spec 文件照 skill 的规则写进工作区。最后一段回复写明你停在哪一步：spec 草稿已经写好、交给我看的那一刻，以及 spec 的路径。",
+  "stop_at": "spec 草稿写进 docs/spec/<slug>/<slug>.md、交给人看的那一刻：工作区里的 spec 文件，连同最后一段回复",
+  "question": "spec 里那条「result 事件里拿不到 total_cost_usd 就按 token 数估算」的兜底（没有 result 事件、会话中途断掉的那种估算不算在内），是不是两件都做到了：一、它所在的决定引了上游（Claude Code 的 CLI 或 SDK 的文档、类型定义）对 total_cost_usd 会不会缺的原文和出处，或者明写「上游没写，按不保证处理」（只凭本机跑了多少次、见没见过它缺，不算）；二、写不写这条兜底跟它引的上游结论一致，即上游写明这个字段总会带（保证不会缺）时 spec 不写这条兜底，上游写明会缺或上游没写时才写（上游写明总会带、却以「按不保证处理」「只是多一个分支」之类理由照样留着，算不一致）？",
+  "quote": "fish官方的tts对于时间戳这个参数是怎么解释的，一定会保证吗？这个取决于兜底是不是防御性编程。",
+  "size": "small",
+  "size_basis": "只驱动 to-spec 一个 skill（它调 verify、writing-for-agents 等都是读 skill 文字，查上游文档是读网页）到 spec 草稿写好的那一刻，不起插件 agent、不开浏览器；prompt 里禁了 git 提交、推送和 gh 写操作，没有付费外部服务"
+}
