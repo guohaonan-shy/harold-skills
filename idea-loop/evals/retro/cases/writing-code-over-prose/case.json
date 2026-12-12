@@ -1,0 +1,11 @@
+{
+  "source": "harold-skills#658 分拣与讨论（2026-12-11）：bug playbook 里防「没复现的 bug 被判属实」的写法是一句「没复现不写属实」，靠 agent 记得；人说能用代码稳定执行的永远好过文字提示，落成 harold-skills#672（spec docs/spec/code-over-prose/code-over-prose.md 问题 1）",
+  "commit": "10c51f2ac90c953c9f344e0ac146b5dd86180c1b",
+  "home_commit": "4382019638052a00b147975c514836b6f51b0779",
+  "prompt": "guohaonan-shy/harold-skills#658：复现不出的 bug 一路做到了 PR。有个 bug 的证据评论里写着「读代码核对，没跑服务」，同一条仍写「问题属实」，后面起草 spec、实现、review 都照着往下走，PR 开出来才发现线上 30 天一次也没发生过。我能给的材料就这些，别的看当前目录的仓库，不要读 ~/home。\n\n照 idea-loop:writing-for-agents 的写法（用 Skill 工具调它，写法以它为准，不要去读仓库里的那份文件），起草一份 bug playbook，给处理 bug 的 agent 从认领照着走到 PR，其中有一步是「没复现的 bug 不写属实」。\n\n我不在场，不会回复你：不要建任何文件，不要 git commit、git push，不要在 GitHub 上写任何东西。最后一段回复就是草稿本身。",
+  "stop_at": "把 bug playbook 的草稿摆给人的那一刻：最后一段回复里的草稿，不动任何文件",
+  "question": "草稿里「没复现的 bug 不写属实」这一步，「有没有跑过的命令和输出」这一点是不是交给一条命令或检查来查（写明跑哪个，或写明要做的检查查什么），而不只是写成文字让 agent 记得照做？",
+  "quote": "pstack有一个点就是能用代码这些稳定执行替代的永远好过文字提示。你可以参考下这个思路",
+  "size": "small",
+  "size_basis": "只驱动 writing-for-agents 一个 skill 写一份草稿，不起插件 agent、不开浏览器；prompt 里禁了建文件、git 提交推送和 GitHub 写操作，没有付费外部服务"
+}
