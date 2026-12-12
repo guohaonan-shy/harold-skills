@@ -8,13 +8,11 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/issues"
 )
 
-// A triage comment like the one that let an unreproduced bug through: it says the code was read, nothing was run.
+// Worded like a real triage comment that judged a bug real without reproducing it.
 const readTheCodeOnly = "<!-- idea-loop -->\n结论：问题属实。\n\n读代码核对，没跑服务；没有写红测试复现。\n"
 
-// An evidence comment with a command and what it printed.
 const ranIt = "<!-- idea-loop -->\n复现到了。\n\n```\n$ curl -s localhost:3000/api/quota\n{\"left\": -1}\n```\n"
 
-// A code block with only the command, no output.
 const commandOnly = "<!-- idea-loop -->\n跑了：\n\n```\nnpm test\n```\n"
 
 func TestReproFailsWhenTheEvidenceCommentOnlyReadTheCodeAndSaysWhatToDoNext(t *testing.T) {

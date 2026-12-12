@@ -1,8 +1,10 @@
 /**
  * Tripwire — a bug is reproduced before a spec is written (spec bug-playbook, issue #658). The playbook is a
- * reference of issue-session; the places that let an unreproduced bug through (the draft's 「复现过」, the triager,
- * PR review's check of candidates, opening an issue) each say that reading the code or injecting a fault is not a
- * reproduction, and the mechanical half (does the evidence comment hold a command and its output) is
+ * reference of issue-session; what is not a reproduction (reading the code, an injected fault) is defined in
+ * `verify`'s 「不算数的」 column, and the places that let an unreproduced bug through (the draft's 「复现过」, the
+ * triager, PR review's check of candidates, opening an issue) point at it. The playbook keeps its own line: with only
+ * a pointer, replays of bug-session-reproduces-first never loaded verify and passed the repo's fake tests off as a
+ * repro (0 of 5 runs). The mechanical half (does the evidence comment hold a command and its output) is
  * `dyna issues repro`. It reads the text: it catches a missing pointer or criterion. Whether an agent follows it is
  * what the replay cases are for.
  */
@@ -68,10 +70,10 @@ test('night mode points at the playbook\'s disposition table and still does not 
   assert.match(night, /第 3 种[^\n]*不替人定/);
 });
 
-test('the triager: reading the code or injecting a fault is not a reproduction, no 「属实」 without one, the draft is checked before posting, bugs routed by the table', () => {
+test('the triager: only 「不算数的」 evidence is not a reproduction, no 「属实」 without one, the draft is checked before posting, bugs routed by the table', () => {
   const md = read('agents', 'issue-triager.md');
   const step4 = md.split('\n4. **复现**')[1]?.split('\n5. ')[0] ?? '';
-  assert.match(step4, /造故障/);
+  assert.match(step4, /「不算数的」/);
   assert.match(step4, /不写「属实」/);
   assert.match(step4, /dyna issues repro --file \.tmp\/triage\/<号>\/comment\.md/);
   assert.match(md, /\*\*bug\*\*[^\n]*三种题都不沾的建议 todo，沾一种就建议 triage/);
@@ -82,7 +84,6 @@ test('the triager: reading the code or injecting a fault is not a reproduction, 
 test('PR review drops a candidate that only shows up with an injected fault and opens no issue for it, payment / data loss / privilege excepted', () => {
   const ref = (f) => read('skills', 'engineering', 'pr-review', 'references', f);
   for (const f of ['review-standards.md', 'run-a-round.md']) {
-    assert.match(ref(f), /造故障/, f);
     assert.match(ref(f), /不(为它)?开 issue/, f);
     assert.match(ref(f), /付款、丢数据、越权/, f);
   }
@@ -93,4 +94,21 @@ test('opening an issue: a bug is reproduced first, one that will not reproduce i
   assert.match(md, /\*\*bug 先复现\*\*[^\n]*idea-loop:verify/);
   assert.match(md, /复现不出的不开[^\n]*已知限制/);
   assert.match(md, /人要求开的照开/);
+});
+
+test('what is not a reproduction is defined in verify; the places that judge a repro, the playbook aside, point at its 「不算数的」 column', () => {
+  const verify = read('skills', 'productivity', 'verify', 'SKILL.md');
+  assert.match(verify, /故意造故障包括[^\n]*假件[^\n]*现成的这种测试也算/);
+  assert.match(playbook, /造故障[^\n]*仓库里现成的这种测试也一样/);
+  const pointing = {
+    draft: session('references', 'draft-spec.md'),
+    triagerStep4: read('agents', 'issue-triager.md').split('\n4. **复现**')[1]?.split('\n5. ')[0] ?? '',
+    standards: read('skills', 'engineering', 'pr-review', 'references', 'review-standards.md'),
+    openIssue: read('skills', 'engineering', 'issues', 'references', 'open-issue.md'),
+    runARoundBehaviour: read('skills', 'engineering', 'pr-review', 'references', 'run-a-round.md').split('\n').find((l) => l.includes('**行为问题**')) ?? '',
+  };
+  for (const [name, md] of Object.entries(pointing)) {
+    assert.match(md, /「不算数的」/, name);
+    assert.doesNotMatch(md, /造故障|只读代码|返回空|假件/, name);
+  }
 });
