@@ -111,3 +111,26 @@ test('what is not a reproduction is defined in verify; the places that judge a r
     assert.doesNotMatch(md, /造故障|只读代码|返回空|假件/, name);
   }
 });
+
+test('the triager\'s bug routing lists the same six situations as the playbook\'s disposition table', () => {
+  const cases = {
+    reproduced: /复现到了/,
+    wrongCheck: /评测的检查写错了/,
+    loggedZero: /代码 bug，日志采得到[^|]*结果 0 次/,
+    noLogs: /代码 bug，没有日志可查/,
+    aiRerun: /AI 出错，用当时的输入重跑几乎不再错/,
+    mustFix: /付款、丢数据、越权/,
+  };
+  const firstCells = (text) => text.split('\n').filter((l) => l.startsWith('|')).slice(2).map((l) => l.split('|')[1]);
+  const triager = read('agents', 'issue-triager.md');
+  const routed = triager.split('\n').find((l) => l.startsWith('**bug**（')) ?? '';
+  const unreproduced = firstCells(triager.split('\n**bug 复现不出**')[1]?.split('\n**')[0] ?? '');
+  const sides = {
+    playbook: firstCells(section(playbook, '复现之后的处置')),
+    triager: [...routed.split('。').filter((s) => Object.values(cases).some((re) => re.test(s))), ...unreproduced],
+  };
+  for (const [side, rows] of Object.entries(sides)) {
+    assert.equal(rows.length, Object.keys(cases).length, `${side} lists ${Object.keys(cases).length} situations`);
+    for (const [name, re] of Object.entries(cases)) assert.equal(rows.filter((r) => re.test(r)).length, 1, `${side}: ${name}`);
+  }
+});
