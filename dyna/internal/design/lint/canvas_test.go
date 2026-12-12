@@ -104,6 +104,43 @@ func TestEveryWindowReadingFormIsCaught(t *testing.T) {
 	}
 }
 
+// review round 1 S1: HTML lets an inline style be single-quoted or bare; the window read is the same
+func TestAnInlineStyleInSingleQuotesOrBareIsCheckedLikeADoubleQuotedOne(t *testing.T) {
+	for _, body := range []string{`<main style='height:100vh'>x</main>`, `<main style=height:100vh>x</main>`, `<div style='position: fixed'>x</div>`} {
+		fs := Lint(newCanvas(loginMobile+body+`</template>`), "")
+		if len(fs) != 1 || fs[0].Severity != "P0" || fs[0].Block != "login--mobile" {
+			t.Errorf("%s: %+v", body, fs)
+		}
+	}
+	// a data-* attribute that ends in "style" is not the style attribute
+	if fs := Lint(newCanvas(loginMobile+`<div data-style='100vh'>x</div></template>`), ""); len(fs) != 0 {
+		t.Errorf("%+v", fs)
+	}
+	// the old canvas reads inline styles exactly as before
+	old := `<!doctype html><main style='height:100vh;color:#000'>x</main>`
+	if got, want := Lint(old, ""), Lint(`<!doctype html><main>x</main>`, ""); len(got) != len(want) {
+		t.Errorf("old canvas changed: %+v", got)
+	}
+}
+
+// review round 1 S2: a range query names the width on either side, or between two values
+func TestARangeMediaQueryWithTheValueOnTheLeftOrOnBothSidesIsAWindowQuery(t *testing.T) {
+	for _, q := range []string{"(600px >= width)", "(400px < width < 600px)", "(30em <= height)", "screen and (width > 600px)"} {
+		fs := Lint(newCanvas(loginMobile+`<style>@media `+q+` { .a { gap: 4px } }</style></template>`), "")
+		if len(findingsOf(fs, "canvas-media-query")) != 1 {
+			t.Errorf("%s: %+v", q, fs)
+		}
+	}
+	// the value after a colon is not a feature: reduced motion stays fine, a dark scheme stays the colour rule
+	if fs := Lint(newCanvas(loginMobile+`<style>@media (prefers-reduced-motion: reduce) { .a { transition: none } }</style></template>`), ""); len(fs) != 0 {
+		t.Errorf("%+v", fs)
+	}
+	fs := Lint(newCanvas(loginMobile+`<script>matchMedia('(500px < width)')</script></template>`), "")
+	if len(findingsOf(fs, "canvas-window-size-script")) != 1 {
+		t.Errorf("%+v", fs)
+	}
+}
+
 func TestALocalStylesheetABlockLinksIsCheckedAndTheFindingNamesTheFileAndTheBlock(t *testing.T) {
 	root := t.TempDir()
 	put(t, root, "docs/design/tmp/demo/canvas/assets/blocks.css", ".page {\n  width: 100vw;\n}\n")

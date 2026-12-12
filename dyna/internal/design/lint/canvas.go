@@ -28,7 +28,10 @@ var (
 	reMediaRule    = jsx.Re(`@media\b([^{;]*)`, "i")
 	reMediaAttr    = jsx.Re(`\bmedia\s*=\s*(?:"([^"]*)"|'([^']*)')`, "i")
 	reMatchMedia   = jsx.Re(`\bmatchMedia\s*\(\s*(?:"([^"]*)"|'([^']*)'|`+"`([^`]*)`"+`)?`, "")
-	reFeature      = jsx.Re(`\(\s*([a-z-]+)`, "i")
+	reQueryGroup   = jsx.Re(`\(([^()]*)\)`, "")
+	reQueryValue   = jsx.Re(`[\d.]+[a-z%]*`, "i")
+	reQueryWord    = jsx.Re(`[a-z][a-z-]*`, "i")
+	reInlineOther  = jsx.Re(`(?:^|\s)style\s*=\s*(?:'([^']*)'|([^\s"'=<>`+"`"+`]+))`, "i")
 	reViewportUnit = jsx.Re(`(?:\b\d+(?:\.\d+)?|\.\d+)[sld]?v(?:w|h|i|b|min|max)\b`, "i")
 	reFixed        = jsx.Re(`position\s*[:=]\s*["']?fixed\b`, "i")
 	reURL          = jsx.Re(`url\(\s*(?:"[^"]*"|'[^']*'|[^)]*)\)`, "i")
@@ -212,8 +215,8 @@ func windowReads(css, script string) []windowHit {
 // feature, like `print`), the colour-scheme rule when it asks about light/dark, the media-query rule otherwise.
 func queryRule(q string) string {
 	id := ""
-	for _, f := range reFeature.FindAllStringSubmatch(q, -1) {
-		switch strings.ToLower(f[1]) {
+	for _, f := range queryFeatures(q) {
+		switch strings.ToLower(f) {
 		case "prefers-reduced-motion":
 		case "prefers-color-scheme":
 			if id == "" {
@@ -226,6 +229,23 @@ func queryRule(q string) string {
 	return id
 }
 
+// queryFeatures names the features a media query asks about, one per parenthesised test: the name before the colon
+// in `(min-width: 600px)`, and in a range like `(600px >= width)` or `(400px < width < 600px)` the word that is
+// not a value, whichever side it is on.
+func queryFeatures(q string) []string {
+	var out []string
+	for _, g := range reQueryGroup.FindAllStringSubmatch(q, -1) {
+		test := g[1]
+		if i := strings.Index(test, ":"); i >= 0 {
+			test = test[:i]
+		}
+		if w := reQueryWord.FindString(reQueryValue.ReplaceAllString(test, " ")); w != "" {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
 // windowFindings checks one block's styles, inline styles, media attributes, scripts, and the local stylesheets it
 // links: each rule once per source (the block's own markup, each linked file).
 func windowFindings(b block, page, file string) []Finding {
@@ -234,7 +254,10 @@ func windowFindings(b block, page, file string) []Finding {
 	for _, m := range reScriptBody.FindAllStringSubmatch(b.inner, -1) {
 		script = append(script, m[1])
 	}
-	css := cssText(b.inner)
+	css := cssText(b.inner) // style blocks and double-quoted inline styles, as the existing rules read them
+	for _, m := range reInlineOther.FindAllStringSubmatch(b.inner, -1) {
+		css += "\n" + m[1] + m[2] // HTML also allows style='…' and a bare style=…
+	}
 	for _, m := range reMediaAttr.FindAllStringSubmatch(b.inner, -1) {
 		css += "\n@media " + m[1] + m[2] + " {}"
 	}
