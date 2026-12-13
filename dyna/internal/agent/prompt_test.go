@@ -263,7 +263,6 @@ func TestTheLightTemplateFillsBothAxesSpecFirstThenStandardsIntoTwoTopLevelArray
 			t.Errorf("the light prompt has no %q", want)
 		}
 	}
-	// both axes point at the one review-standards file, never a copy of it
 	_, values := Builtin(pluginRoot, userHome(t, true))
 	if !strings.Contains(prompt, values["review_standards"]) {
 		t.Error("the light prompt does not point at review-standards.md")

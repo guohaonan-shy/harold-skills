@@ -224,7 +224,7 @@ func Command(d Deps) *cobra.Command {
 				}
 				rows := make([]row, 0, len(entries))
 				for _, e := range entries {
-					tier := "" // only a review round runs at a tier
+					tier := ""
 					if e.Kind == "review" && e.Source == "review" {
 						tier = e.Tier
 					}
