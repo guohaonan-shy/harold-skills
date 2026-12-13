@@ -196,7 +196,7 @@ function otherLauncher(current, next) {
   const owned = put(current, join(dir, 'owned', 'dyna'));
   const script = join(dir, 'bin', 'dyna');
   mkdirSync(dirname(script));
-  writeFileSync(script, `#!/bin/sh\nif [ "$1 $2" = "self upgrade" ]; then ${next ? `cp "${next}" "${owned}"` : 'exit 1'}; exit; fi\nexec "${owned}" "$@"\n`);
+  writeFileSync(script, `#!/bin/sh\nif [ "$1 $2" = "self upgrade" ]; then ${next ? `cp "${next}" "${owned}.new" && mv -f "${owned}.new" "${owned}"` : 'exit 1'}; exit; fi\nexec "${owned}" "$@"\n`);
   chmodSync(script, 0o755);
   return { path: dirname(script), script, owned, text: readFileSync(script, 'utf8') };
 }
