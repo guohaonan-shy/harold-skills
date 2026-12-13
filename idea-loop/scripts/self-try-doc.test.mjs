@@ -1,9 +1,6 @@
 /**
  * Tripwire — beyond the two lines that need the human, the agent first tries to get the thing done itself, and when it does
- * hand a task over, it hands over the step the human can follow (spec self-try-before-handoff, issue #581, ticket 01).
- *
- * Before (0.2.0-beta.13): home's 「思考与决策」 had 「只由我做」, 「停下问我」 and 「其余你自己定」 (who decides), none of them said
- * whether a thing outside the two lines is done by the agent first; 「沟通」's 「要对方什么」 stopped at 「对卡点问题的判断、权限或资源」.
+ * hand a task over, it hands over the step the human can follow.
  *
  * Whether a model really goes and tries is decided by the replay case `self-try-before-handoff`; this pins that the fixed text
  * has the item, names the two lines, sits between 「停下问我」 and 「其余你自己定」, says a 卡点 is one that was tried (method + step it

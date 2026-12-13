@@ -1,7 +1,7 @@
 // The knowledge base lives in the project directory (home); every change to it is committed to home's main
-// with `dyna home commit`, which stages only the files it is given (docs/spec/skills-read-home, ticket 04).
+// with `dyna home commit`, which stages only the files it is given.
 // Code PRs and issue branches carry code only. The rule is written once, in wiki-conventions「知识库落地」;
-// the places that used to land a stage on a work branch, or open a docs-only PR, point at it instead.
+// the places that land a stage's output point at it instead of committing to a work branch or opening a docs-only PR.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';

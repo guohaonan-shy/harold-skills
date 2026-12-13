@@ -1,13 +1,11 @@
 /**
- * Tripwire — the PR flow of the issue model (spec issue-model, ticket 04): from spec to merge, a PR is
+ * Tripwire — the PR flow of the issue model: from spec to merge, a PR is
  * opened when implementation starts (draft), one per repository the issue touches, and the issue is done
  * only when all of them are merged. A spec has no status of its own. One issue can change several repositories: one PR
  * in each, and the rule for in-review / done is written once, in issues.
  *
- * Before: to-spec flipped the spec through 草稿 / 审核中 / 正式, to-ticket flipped it to 实现中, implement
- * opened the PR at the very end, pr-review's deliver step flipped it to 完成. These checks pin the
- * sentences that carry the change, and that no skill or script this ticket touched still names an old
- * state or `spec-status`.
+ * These checks pin the sentences that say so, and that no skill or script in the flow names a spec state
+ * (草稿 / 审核中 / 正式 / 实现中 / 完成) or `spec-status`.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

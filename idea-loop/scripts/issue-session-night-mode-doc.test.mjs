@@ -1,5 +1,5 @@
 /**
- * Tripwire — the night mode of an issue session (spec dispatch-day-night-modes, ticket 04).
+ * Tripwire — the night mode of an issue session.
  *
  * The dispatcher's night rounds open todo sessions whose task says 「夜间模式」: nobody is there to
  * answer, so the session may not stop to ask. The rules live in issue-session's own reference
