@@ -38,7 +38,7 @@ description: 判官：给一个样本上的一个 scorer 打分。一轮实验�
 node <插件目录>/scripts/judge-run.mjs --jobs-dir <任务目录> --out-dir <结果目录> --concurrency 6
 ```
 
-起之前先对人说规模：几个 scorer × 几个样本 = 几次会话，同时跑几个，预计多久（一次会话约十几秒到几分钟，按样本里报告的长短）；EVAL.md 写了要先问的额度，等人同意。`judge-run` 在前台等所有会话结束；用后台命令起它，用 Monitor 等，不要连续轮询，并告诉人你在等什么、大约多久。
+直接起 `judge-run`，用后台命令跑并用 Monitor 等，不要连续轮询，起之后告诉人在等什么（几个 scorer × 几个样本 = 几次会话，同时跑几个）、大约多久（一次会话约十几秒到几分钟，按样本里报告的长短）。
 
 `judge-run` 对每个任务做：打包（打乱）→ `codex exec`（模型 `gpt-6-luna`，思考强度 high，扣留 `OPENAI_API_KEY`、`CODEX_API_KEY`）→ 验评分文件 → 还原。没交回或格式不合格，这个任务重新打乱再判一次；还不行记未评测。每个会话领一个进程组，记进会话记录（默认 `<结果目录>/.work/judge-sessions.json`，要停判官时读它）。
 
@@ -58,7 +58,7 @@ node <插件目录>/scripts/judge-settle.mjs --results-dir <结果目录>
 <EVAL.md「判官配置」写的上传命令> --experiment <实验 id> --dir <结果目录>
 ```
 
-完成条件：上游拿到的每个样本，要么有还原后的评分，要么在 `unevaluated` 里；结果目录的每个任务有 `.json` 和 `.input.md` 两份文件，已存进 bucket。
+完成条件：上游拿到的每个样本，要么有还原后的评分，要么在 `unevaluated` 里；结果目录的每个任务有 `.json` 和 `.input.md` 两份文件，已存进 bucket；交回里写清实际花费（模型调用次数、判官会话数、约多少钱或 token 用量）。
 
 ## 看判官判得对不对
 

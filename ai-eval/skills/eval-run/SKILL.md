@@ -5,7 +5,7 @@ description: AI 任务的评测实验。改一个 AI 任务的提示词、模型
 
 # eval-run
 
-一次改动从想法到「可以放量」，你带着走：评估样本与指标 → 登记新提示词版本 → 写实验配置 → 报规模 → 第一段 → 第二段 → 报告 → 放量前核对。脚本算数（比较、统计、状态），你读结果、做判断和诊断、写分析，人决定花钱、放行、放量。项目的事实（命令、路径、准出标准、费用）只从项目的 `EVAL.md` 读；命令的参数以命令的文件头为准，这里不抄。术语定义、诊断分流和报告四小节写法见 [references/diagnose-and-report.md](references/diagnose-and-report.md)。
+一次改动从想法到「可以放量」，你带着走：评估样本与指标 → 登记新提示词版本 → 写实验配置 → 第一段 → 第二段 → 报告 → 放量前核对。脚本算数（比较、统计、状态），你读结果、做判断和诊断、写分析，人决定放行、放量，跑完在交回里报实际花费。项目的事实（命令、路径、准出标准、费用）只从项目的 `EVAL.md` 读；命令的参数以命令的文件头为准，这里不抄。术语定义、诊断分流和报告四小节写法见 [references/diagnose-and-report.md](references/diagnose-and-report.md)。
 
 ## 步骤
 
@@ -44,9 +44,9 @@ AI 任务条目的 `covers` 是空的；找「哪些条目会触发预期变化�
 把缺口和打算补的东西摆给人：补哪几个条目或哪条期望、新 scorer 读什么、为什么这样能看出预期变化。人答复前不改样本、期望、scorer。
 
 - 缺样本：`ai-eval:eval-samples`。
-- 缺期望或缺 scorer：两样一起补——只补期望没有东西读它，只加 scorer 没有样本喂它。断言写成断言目录里一个带可证伪测试的文件（位置见 `EVAL.md`「指标与断言」），判官走 `ai-eval:eval-metrics-review`；登记按 `EVAL.md`「指标与断言」，基线在新 scorer 上的分按 `EVAL.md`「跑基线」末尾「新能力」一段重算，不重跑模型；基线在新 scorer 上触发的，逐条交人判，清单格式照 `ai-eval:eval-baseline` 步骤 3。
+- 缺期望或缺 scorer：两样一起补——只补期望没有东西读它，只加 scorer 没有样本喂它。断言写成断言目录里一个带可证伪测试的文件（位置见 `EVAL.md`「指标与断言」），判官走 `ai-eval:eval-metrics-review`；登记按 `EVAL.md`「指标与断言」，基线在新 scorer 上的分按 `EVAL.md`「跑基线」末尾「新能力」一段重算，不重跑模型；基线在新 scorer 上触发的，逐条交人判，清单格式照 `ai-eval:eval-baseline` 步骤 2。
 
-完成条件：缺口已补，或人明说不补、你把「没补」写进步骤 9 的分析里；新 scorer 在基线上有分。
+完成条件：缺口已补，或人明说不补、你把「没补」写进步骤 8 的分析里；新 scorer 在基线上有分。
 
 ### 4. 登记新提示词版本（改提示词时）
 
@@ -60,25 +60,19 @@ AI 任务条目的 `covers` 是空的；找「哪些条目会触发预期变化�
 
 完成条件：`plan` 命令（`EVAL.md`「两段式实验」）能读出它（未登记的版本、缺 `feature` 或 `baseline` 都会在这里报错，改文件，不绕过）。
 
-### 6. 报规模，等同意
+### 6. 第一段
 
-`plan` 报两段各调多少次模型、约多少钱、判官几次。把这几个数对人说，**等人同意**，把人的原话带进 `--approved`。
+直接跑 `run --stage 1`（目标项目旧命令仍要求 `--approved` 参数时，照项目命令说明传非空原因或提醒更新 `EVAL.md`，不因此停下等费用同意）。起 `run` 之后告诉人在等什么、大约多久；用后台命令加 Monitor 等，不连续轮询。跑完先把候选和基线的平台报错重跑到零（命令在 `EVAL.md`「两段式实验」，规则见 `<插件目录>/references/reporting-rules.md`「平台报错先重跑」），再 `compare --stage 1`。`compare` 退出码 0 才有第二段；1 是停下（不达标或待诊断）。基线版本不一致或停下待诊断的处置见 [references/diagnose-and-report.md](references/diagnose-and-report.md)。
 
-完成条件：人的同意在手。
+完成条件：第一段每个被改的 AI 任务的行都是「达标」，或停在不达标、等人决定下一步（写在步骤 9 的交回里）。
 
-### 7. 第一段
+### 7. 第二段
 
-`run --stage 1`。起 `run` 之后告诉人在等什么、大约多久；用后台命令加 Monitor 等，不连续轮询。跑完先把候选和基线的平台报错重跑到零（命令在 `EVAL.md`「两段式实验」，规则见 `<插件目录>/references/reporting-rules.md`「平台报错先重跑」），再 `compare --stage 1`。`compare` 退出码 0 才有第二段；1 是停下（不达标或待诊断）。基线版本不一致或停下待诊断的处置见 [references/diagnose-and-report.md](references/diagnose-and-report.md)。
-
-完成条件：第一段每个被改的 AI 任务的行都是「达标」，或停在不达标、等人决定下一步（写在步骤 10 的交回里）。
-
-### 8. 第二段
-
-第一段全部达标才开始。`run --stage 2`，平台报错照步骤 7 重跑到零（规则同 `<插件目录>/references/reporting-rules.md`），再 `compare --stage 2`；断言过了的行等判官：用 Skill 工具调 `ai-eval:eval-judge`，出 `paired-stats` 结果后 `finish`。待诊断的行照 [references/diagnose-and-report.md](references/diagnose-and-report.md) 处理。
+第一段全部达标才开始。`run --stage 2`，平台报错照步骤 6 重跑到零（规则同 `<插件目录>/references/reporting-rules.md`），再 `compare --stage 2`；断言过了的行等判官：用 Skill 工具调 `ai-eval:eval-judge`，出 `paired-stats` 结果后 `finish`。待诊断的行照 [references/diagnose-and-report.md](references/diagnose-and-report.md) 处理。
 
 完成条件：第二段每个用户任务的行有状态（达标、不达标，或待诊断等人）。
 
-### 9. 写报告的分析
+### 8. 写报告的分析
 
 读 `report --dry-run` 出的数据部分、断言的原因、判官理由和产物，按 [references/diagnose-and-report.md](references/diagnose-and-report.md) 写 `## 1`、`## 2`、`## 4`、`## 5` 四小节，再 `report --analysis <文件>`。
 
@@ -86,18 +80,18 @@ AI 任务条目的 `covers` 是空的；找「哪些条目会触发预期变化�
 
 完成条件：`report.md` 的 1、2、4、5 四部分都不再是「待 eval skill 填写」。
 
-### 10. 放量前核对，交回
+### 9. 放量前核对，交回
 
 用步骤 5 的实验名跑 `check-baseline`（`EVAL.md`「两段式实验」）。退出码 1：这次实验比的基线已经不是当前基线（别的实验先全量上线并升了基线），不建议放量，提示「基线已换，先对新基线重跑第二段比较」，并给出新基线的 id（实验配置的 `baseline` 改成它，再 `run --stage 2`、`compare --stage 2`）。
 
-对人说（中文，平实，不贴 JSON）：每段的状态和原因；新能力生效与否；这一轮花了什么（调用次数、判官会话数）对照预计；达标且基线仍是当前基线时，下一步是一个 PR 把组放进生产配置，哪个组上线由人定，你不改生产配置、不合并。
+对人说（中文，平实，不贴 JSON）：每段的状态和原因；新能力生效与否；这一轮的实际花费（模型调用次数、判官会话数、约多少钱）；达标且基线仍是当前基线时，下一步是一个 PR 把组放进生产配置，哪个组上线由人定，你不改生产配置、不合并。
 
 完成条件：回复里有上面每一项，没有哪一项只留在文件里。
 
 ## 不绕过的规矩
 
 - 样本、期望、scorer 的改动先摆给人，同意才改。
-- 花钱的命令（`run`、`recall`、起判官）先报规模、等同意；已同意的规模内补跑失败的不用再问，超出再问。
+- 跑前不设费用同意卡点，跑完在交回里报实际花费（模型调用次数、判官会话数、约多少钱）。
 - 第一段没达标不开第二段，不换个说法绕过。
 - 偶然波动只由人的原话放行。
 - 基线已换时不建议放量。
