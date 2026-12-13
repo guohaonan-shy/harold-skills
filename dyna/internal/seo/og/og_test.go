@@ -268,8 +268,40 @@ func TestLayoutsPrintsTheNamesAndTheAssetsComeFromThePluginRootOrTheFlag(t *test
 	if fromRoot.code != 0 || fromRoot.stdout != r.stdout {
 		t.Fatal(fromRoot)
 	}
-	if none := run(Deps{}, "layouts"); none.code != 1 || !strings.Contains(none.stderr, EnvPluginRoot) || !strings.Contains(none.stderr, "--assets") {
+	if none := run(Deps{}, "layouts"); none.code != 1 || !strings.Contains(none.stderr, EnvSeoExpertPluginRoot) || !strings.Contains(none.stderr, EnvPluginRoot) || !strings.Contains(none.stderr, "--assets") {
 		t.Fatal(none)
+	}
+}
+
+func TestLayoutsUsesSeoExpertPluginRootWithoutIdeaLoop(t *testing.T) {
+	seoRoot := filepath.Join(assets, "..", "..", "..")
+	want := strings.Join(layouts(t), "\n") + "\n"
+
+	// Isolated environment: only SEO_EXPERT_PLUGIN_ROOT is set (no HOME, no IDEA_LOOP_PLUGIN_ROOT, no --assets).
+	onlySeo := run(Deps{Env: func(k string) string {
+		if k == EnvSeoExpertPluginRoot {
+			return seoRoot
+		}
+		return ""
+	}}, "layouts")
+	if onlySeo.code != 0 || onlySeo.stdout != want {
+		t.Fatalf("expected exit 0 with built-in layouts, got %+v", onlySeo)
+	}
+
+	// SEO_EXPERT_PLUGIN_ROOT takes precedence over IDEA_LOOP_PLUGIN_ROOT when its skills/og/assets exists.
+	emptyIdea := t.TempDir()
+	preferSeo := run(Deps{Env: func(k string) string {
+		switch k {
+		case EnvSeoExpertPluginRoot:
+			return seoRoot
+		case EnvPluginRoot:
+			return emptyIdea
+		default:
+			return ""
+		}
+	}}, "layouts")
+	if preferSeo.code != 0 || preferSeo.stdout != want {
+		t.Fatalf("expected SEO_EXPERT_PLUGIN_ROOT to win over IDEA_LOOP_PLUGIN_ROOT, got %+v", preferSeo)
 	}
 }
 

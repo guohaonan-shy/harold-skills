@@ -251,6 +251,18 @@ test('build output with SEO errors triggers exit code 2 and reports the error th
   assert.match(post.err, /Missing meta description/);
 });
 
+test('standalone seo-expert/libexec/dyna exports SEO_EXPERT_PLUGIN_ROOT so seo og layouts works with empty HOME', needsGo, () => {
+  const home = tmp('home');
+  put(dynaOf('0.0.51'), local(home));
+  const r = launch(pluginRoot, home, ['seo', 'og', 'layouts'], { env: offline() });
+  assert.equal(r.code, 0, `expected exit 0, got ${r.code}; out=${r.out}; err=${r.err}`);
+  const onDisk = readdirSync(join(pluginRoot, 'skills', 'og', 'assets'))
+    .filter((f) => f.endsWith('.html') && !f.startsWith('_'))
+    .map((f) => f.slice(0, -5))
+    .sort();
+  assert.deepEqual(r.out.trim().split('\n').filter(Boolean).sort(), onDisk);
+});
+
 // ---------- where it is, and who calls it ----------
 
 test('the launcher is not in bin/, the directory a plugin puts on PATH, and the hooks call it by path', () => {

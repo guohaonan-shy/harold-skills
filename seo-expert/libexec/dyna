@@ -19,6 +19,7 @@
 # nothing; SEO_EXPERT_RELEASE_BASE and SEO_EXPERT_RELEASE_API replace the GitHub download and release-list URLs.
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
+export SEO_EXPERT_PLUGIN_ROOT="$ROOT"
 REPO="guohaonan-shy/harold-skills"
 LOCAL="${HOME}/.local/bin/dyna"
 BASE="${SEO_EXPERT_RELEASE_BASE:-https://github.com/$REPO/releases/download}"
