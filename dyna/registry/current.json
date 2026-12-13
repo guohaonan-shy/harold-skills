@@ -1219,6 +1219,89 @@
       ]
     },
     {
+      "command": "env get",
+      "module": "env",
+      "use": "get <key>",
+      "summary": "打印一个键的生效值和来源（命令行 / 环境变量 / 标记 / 配置 / 默认）；环境变量非法或 env.json 损坏时报错退出 1",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "key",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "以 JSON 输出"
+        }
+      ]
+    },
+    {
+      "command": "env import",
+      "module": "env",
+      "use": "import",
+      "summary": "一次性迁移：把 home 的 DISPATCH.md 和三处的 runtime/selected 迁入 env.json，删掉旧文件并一次提交到 home",
+      "caller": "session",
+      "next": "",
+      "args": []
+    },
+    {
+      "command": "env list",
+      "module": "env",
+      "use": "list",
+      "summary": "列出全部设备设置的生效值、来源和默认值",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "以 JSON 输出"
+        }
+      ]
+    },
+    {
+      "command": "env set",
+      "module": "env",
+      "use": "set <key> <value>",
+      "summary": "校验并写入 home 的 env.json，然后当场提交到 home；值没变时不写不提交",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "key",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "value",
+          "kind": "positional",
+          "required": true
+        }
+      ]
+    },
+    {
+      "command": "env unset",
+      "module": "env",
+      "use": "unset <key>",
+      "summary": "从 home 的 env.json 删掉这个键（回到默认值），并提交到 home；未设过时不写不提交",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "key",
+          "kind": "positional",
+          "required": true
+        }
+      ]
+    },
+    {
       "command": "git commit",
       "module": "git",
       "use": "commit [文件]...",
@@ -1416,7 +1499,7 @@
       "command": "home dispatch",
       "module": "home",
       "use": "dispatch",
-      "summary": "打印这台设备的调度表（JSON）：此刻所在时段、该派什么（一个或几个状态）、每轮最多新开几个、各状态同时开着最多几个、不调度的项目、整张时段表和调度按状态数会话的四个状态；读 home 的 DISPATCH.md，没有就用默认",
+      "summary": "打印这台设备的调度表（JSON）：此刻所在时段、该派什么（一个或几个状态）、每轮最多新开几个、各状态同时开着最多几个、不调度的项目、整张时段表和调度按状态数会话的四个状态；从 dyna env 读调度设置（dispatch.periods、dispatch.cap.*、dispatch.skip），没有设就用默认",
       "caller": "session",
       "next": "",
       "args": [

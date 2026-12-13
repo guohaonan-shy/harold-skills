@@ -355,7 +355,7 @@ func TestHelpSaysWhereDescriptionsLiveAndHowToAddAnEnvironment(t *testing.T) {
 	if r.code != 0 {
 		t.Fatal(r)
 	}
-	for _, want := range []string{"加一种运行环境", "主 checkout", ".idea-loop/runtime/<名>.md", "<home>/runtime/<名>.md", "~/.idea-loop/runtime/<名>.md", "整份生效", "不合并", "capabilities.md", "标记", "selected", "IDEA_LOOP_RUNTIME", "认不出", "/idea-loop:setup", "runtime check", "能力模板", "不带「能力模板」一节"} {
+	for _, want := range []string{"加一种运行环境", "主 checkout", ".idea-loop/runtime/<名>.md", "<home>/runtime/<名>.md", "~/.idea-loop/runtime/<名>.md", "整份生效", "不合并", "capabilities.md", "标记", "dyna env", "IDEA_LOOP_RUNTIME", "认不出", "/idea-loop:setup", "runtime check", "能力模板", "不带「能力模板」一节"} {
 		if !strings.Contains(r.stdout, want) {
 			t.Errorf("--help lacks %q", want)
 		}
