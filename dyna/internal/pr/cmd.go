@@ -204,7 +204,7 @@ func Command(d Deps) *cobra.Command {
 				d.println(fmt.Sprint(next))
 				return nil
 			}),
-		leaf("check <file>", "JSON：文件里每条汇报和它有没有处理完；unsettled 列出没处理完的", "",
+		leaf("check <file>", "JSON：文件里每条汇报和它有没有处理完，review 轮带档位 tier（light / heavy，标记里没写的是 heavy）；unsettled 列出没处理完的", "",
 			func(cmd *cobra.Command, args []string) error {
 				if arg(args, 0) == "" {
 					return usage("loop check <file>")
@@ -218,12 +218,17 @@ func Command(d Deps) *cobra.Command {
 					Round   int    `json:"round"`
 					Source  string `json:"source"`
 					Head    string `json:"head,omitempty"`
+					Tier    string `json:"tier,omitempty"`
 					Rulings int    `json:"rulings"`
 					Settled bool   `json:"settled"`
 				}
 				rows := make([]row, 0, len(entries))
 				for _, e := range entries {
-					rows = append(rows, row{e.Kind, e.Round, e.Source, e.Head, e.Rulings, e.Settled})
+					tier := "" // only a review round runs at a tier
+					if e.Kind == "review" && e.Source == "review" {
+						tier = e.Tier
+					}
+					rows = append(rows, row{e.Kind, e.Round, e.Source, e.Head, tier, e.Rulings, e.Settled})
 				}
 				return writeJSON(d.out(), struct {
 					Entries   []row `json:"entries"`

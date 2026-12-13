@@ -290,7 +290,7 @@ func TestLoopNextAndCheckReadTheFile(t *testing.T) {
 		t.Fatal("a file that is not there is an empty loop:", out)
 	}
 	out, _, code = s.run("pr", "loop", "check", file)
-	want := "{\n  \"entries\": [\n    {\n      \"kind\": \"review\",\n      \"round\": 1,\n      \"source\": \"review\",\n      \"rulings\": 0,\n      \"settled\": false\n    }\n  ],\n  \"unsettled\": [\n    {\n      \"kind\": \"review\",\n      \"round\": 1\n    }\n  ]\n}\n"
+	want := "{\n  \"entries\": [\n    {\n      \"kind\": \"review\",\n      \"round\": 1,\n      \"source\": \"review\",\n      \"tier\": \"heavy\",\n      \"rulings\": 0,\n      \"settled\": false\n    }\n  ],\n  \"unsettled\": [\n    {\n      \"kind\": \"review\",\n      \"round\": 1\n    }\n  ]\n}\n"
 	if code != 0 || out != want {
 		t.Fatalf("%q", out)
 	}
@@ -302,6 +302,55 @@ func TestLoopNextAndCheckReadTheFile(t *testing.T) {
 	_, errs, code = s.run("pr", "loop", "check", bad)
 	if code != 1 || !strings.Contains(errs, "bad entry marker") {
 		t.Fatal(errs, code)
+	}
+}
+
+func TestLoopCheckShowsEachReviewRoundsTierAndNextAndCheckRefuseAnUnknownTier(t *testing.T) {
+	s := newSession(t)
+	dir := t.TempDir()
+	text := "# PR #9 的 review loop\n\n" +
+		"<!-- idea-loop-entry {\"kind\":\"verify\",\"round\":1,\"head\":\"a1\"} -->\n## 全局验证 第 1 轮\n全部成立\n\n" +
+		"<!-- idea-loop-entry {\"kind\":\"review\",\"round\":1,\"tier\":\"light\"} -->\n## Review 第 1 轮\n\n### 做了什么\n- 修了\n\n" +
+		"<!-- idea-loop-entry {\"kind\":\"verify\",\"round\":2,\"head\":\"b2\"} -->\n## 全局验证 第 2 轮\n全部成立\n\n" +
+		"<!-- idea-loop-entry {\"kind\":\"review\",\"round\":2,\"tier\":\"heavy\"} -->\n## Review 第 2 轮\n\n### 做了什么\n- 修了\n\n" +
+		"<!-- idea-loop-entry {\"kind\":\"verify\",\"round\":3,\"head\":\"c3\"} -->\n## 全局验证 第 3 轮\n全部成立\n\n" +
+		"<!-- idea-loop-entry {\"kind\":\"review\",\"round\":3} -->\n## Review 第 3 轮\n\n### 做了什么\n- 修了\n\n" +
+		"<!-- idea-loop-entry {\"kind\":\"verify\",\"round\":4,\"head\":\"d4\"} -->\n## 全局验证 第 4 轮\n全部成立\n"
+	file := write(t, filepath.Join(dir, "9.md"), text)
+	out, errs, code := s.run("pr", "loop", "next", file, "review")
+	if code != 0 || out != "4\n" {
+		t.Fatalf("code=%d out=%q errs=%q", code, out, errs)
+	}
+	out, _, code = s.run("pr", "loop", "check", file)
+	if code != 0 {
+		t.Fatal(out)
+	}
+	var got struct {
+		Entries []struct {
+			Kind string `json:"kind"`
+			Tier string `json:"tier"`
+		} `json:"entries"`
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatal(err)
+	}
+	var tiers []string
+	for _, e := range got.Entries {
+		if e.Kind == "review" {
+			tiers = append(tiers, e.Tier)
+		} else if e.Tier != "" {
+			t.Errorf("a %s entry shows a tier: %q", e.Kind, e.Tier)
+		}
+	}
+	if strings.Join(tiers, ",") != "light,heavy,heavy" {
+		t.Fatalf("tiers %v in %s", tiers, out)
+	}
+	bad := write(t, filepath.Join(dir, "bad.md"), "<!-- idea-loop-entry {\"kind\":\"review\",\"round\":1,\"tier\":\"fast\"} -->\n")
+	for _, sub := range [][]string{{"check", bad}, {"next", bad, "review"}} {
+		_, errs, code = s.run(append([]string{"pr", "loop"}, sub...)...)
+		if code != 1 || !strings.Contains(errs, "bad entry marker") {
+			t.Fatalf("%v: code=%d errs=%q", sub, code, errs)
+		}
 	}
 }
 
