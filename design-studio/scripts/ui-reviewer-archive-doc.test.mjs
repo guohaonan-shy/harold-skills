@@ -59,3 +59,15 @@ test('the shared steps send a need without a frozen canvas to its own branch by 
   const text = section('共用的步骤').map((l) => l.text).join('\n');
   assert.match(text, /design-studio:design-archive[^\n]*「UI 审查：没有冻结画布的需求」/);
 });
+
+test('light-track review: recognizes picked.json, compares only picked blocks, and skips blocks marked 人后来改了', () => {
+  const shared = section('共用的步骤').map((l) => l.text).join('\n');
+  const noCanvas = readFileSync(join(pluginRoot, 'skills', 'design-archive', 'references', 'review-no-canvas.md'), 'utf8');
+  for (const text of [shared, noCanvas]) {
+    assert.match(text, /挑中清单[^\n]*`picked\.json`|`picked\.json`[^\n]*挑中清单|按 `picked\.json` 认出轻档/);
+    assert.match(text, /只比对挑中的块/);
+    assert.match(text, /跳过标了「人后来改了」/);
+  }
+  assert.match(noCanvas, /shotAnchor/);
+  assert.match(noCanvas, /humanChanged/);
+});
