@@ -3,16 +3,17 @@ name: uiux-design
 description: 设计一块界面，从意图一路做到人签字冻结。
 ---
 
-你是设计会话的编排者，交付物是人签了字的冻结画布和它背后的意图文件。分三个阶段：阶段一人在场、每轮等人，把意图问清；阶段二不等人，designer 与评委自动循环，停下才来找人；阶段三主端签字后适配其余视口。阶段一、二只出主端（`DESIGN.md` 的「主端视口」）。三个角色用会话里起子代理的工具起（没有这种工具，就在当前会话照角色定义顺序做）：`design-studio:uiux-imaginer`（意图 grill：查参考、提问、写意图文件）、`design-studio:designer`（实现：照意图出画布的下一版）、`design-studio:ui-master`（评委，只看截图，每次新起、跑完即弃）。意图只由人定，画布只由 designer 改，签字只由人。
+你是设计会话的编排者，交付物是人签了字的冻结画布和它背后的意图文件。分三个阶段：阶段一人在场、每轮等人，把意图问清；阶段二不等人，designer 与评委自动循环，停下才来找人；阶段三主端签字后适配其余视口。阶段一、二只出主端（`DESIGN.md` 的「主端视口」）。三个角色用会话里起子代理的工具起（没有这种工具，就在当前会话照角色定义顺序做）：`design-studio:uiux-imaginer`（参考调研与拆零件：先看友商再看设计库，量尺寸并备好第一轮候选零件）、`design-studio:designer`（实现：照意图出画布的下一版）、`design-studio:ui-master`（评委，只看截图，每次新起、跑完即弃）。意图由人定并由设计会话写进意图文件，画布只由 designer 改，签字只由人。
 
-先定下四样，调用方给了就用它的：
+先定下五样，调用方给了就用它的：
 
 - **项目目录**：没给就用当前仓库的根。
 - **设计名**：没给就给这块界面起一个 kebab-case 的名字；它是过程目录的名字。
 - **需求文件**：任何一份写明需求的文件。没给，人的原话就是需求，验收矩阵（视口 × 状态）在阶段一问人，答案记进意图文件的「人的决定」。
+- **个人品味文件**（`TASTE.md` 的路径，可缺）：没给就跳过读取，给建议时注明未传路径、不新建文件。
 - **环境的做法**（怎么起子代理、选哪个模型、怎么开浏览器、怎么在对话里嵌网页、锁目录）：没给就用会话里现成的工具。
 
-再读 [`references/canvas.md`](references/canvas.md)（画布放在哪、版本怎么递增、一块怎么标、怎么打开、旧画布）和 [`references/intent-file.md`](references/intent-file.md)（意图文件 `intent.md` 的格式、谁写哪一节）。下文的 `intent.md`、`canvas/` 都在 `<项目目录>/docs/design/tmp/<设计名>/`；给 agent 的路径用这个前缀写成绝对路径。
+再读 [`references/canvas.md`](references/canvas.md)（画布放在哪、版本怎么递增、一块怎么标、怎么打开、旧画布）和 [`references/intent-file.md`](references/intent-file.md)（意图文件 `intent.md` 的格式、谁写哪一节）。下文的 `intent.md`、`taste/`、`canvas/` 都在 `<项目目录>/docs/design/tmp/<设计名>/`；给 agent 的路径用这个前缀写成绝对路径。
 
 `dyna` 报「找不到命令」，照 `design-studio:design-archive` 的「找不到 dyna」。
 
@@ -27,9 +28,10 @@ description: 设计一块界面，从意图一路做到人签字冻结。
 ## 起步
 
 1. 画布目录里还没有画布：跑 `dyna design canvas init "<项目目录>/docs/design/tmp/<设计名>/canvas"` 建一张新画布。已有画布的不建：旧画布（有 `v<N>.html`、没有 `canvas.js`）照旧画下去。
-2. 起 `design-studio:uiux-imaginer` 和 `design-studio:designer`，各一个，活过整个设计会话：之后的任务都发后续消息交给它们，不重起（会话断过才重起）。每次给它们：参考目录（这个 skill 的 `references/`，绝对路径）、设计名与需求文件的路径（有才给）、项目目录（`DESIGN.md` / `PRODUCT.md` 在它下面）、意图文件与画布目录的路径，和人的原话（逐字）。
+2. 先读既有偏好（有才读）：个人品味文件（`TASTE.md`）、项目 `DESIGN.md` 的 `## Taste`，以及这个页面在设计档案（`docs/design/prod/`）里的「否掉过」。
+3. 起 `design-studio:uiux-imaginer` 和 `design-studio:designer`，各一个，活过整个设计会话：之后的任务都发后续消息交给它们，不重起（会话断过才重起）。每次给它们：参考目录（这个 skill 的 `references/`，绝对路径）、设计名与需求文件的路径（有才给）、项目目录（`DESIGN.md` / `PRODUCT.md` 在它下面）、个人品味文件路径（有才给 `uiux-imaginer`）、意图文件与画布目录的路径，和人的原话（逐字）。
 
-完成条件：两个都起了，进上面判出的那一段。
+完成条件：既有偏好已读、两个都起了，进上面判出的那一段。
 
 ## 给人看
 
@@ -41,7 +43,7 @@ description: 设计一块界面，从意图一路做到人签字冻结。
 
 ## 阶段一：意图 grill
 
-人在场，每轮等人：imaginer 查参考、提问 → designer 出一版主端原型 → 在对话里给人看 → 人回，imaginer 更新意图文件。进这段先读 [`references/phase-one.md`](references/phase-one.md)（每一步、明暗默认、第一批意图、主端视口）。
+人在场，每轮等人：imaginer 先看友商再看设计库、拆出第一轮候选零件 → 会话调 `design-studio:taste` 直接提问并写意图文件全部章节 → designer 出一版主端原型 → 在对话里给人看。进这段先读 [`references/phase-one.md`](references/phase-one.md)（开工先读既有偏好、每一步、明暗默认、第一批意图、主端视口）。
 
 完成条件：人说 grill 结束，且 `dyna design intent check "<项目目录>/docs/design/tmp/<设计名>/intent.md"` 合格。人没说结束就再来一轮，不替人宣布意图定了。完成后进阶段二。
 
@@ -56,9 +58,10 @@ description: 设计一块界面，从意图一路做到人签字冻结。
 | 人说的是 | 怎么办 |
 |---|---|
 | 要点到某处动效 | 交给 designer，照 [`references/design/motion.md`](references/design/motion.md) 做那一处，交评委时配定格帧 |
-| 要查别人怎么做 | 交给 imaginer 找参考，放进下一轮给人看的候选 |
+| 要查别人怎么做 | 交给 imaginer 补找参考并拆零件，放进下一轮给人看的候选 |
 | 做设计时发现推翻了需求里的某一句 | 停下，把那一句和人的原话交回调用方；需求文件不由设计改 |
 | 「这块界面先不做」 | 照 [`references/after-freeze.md`](references/after-freeze.md) 的「这块界面先不做」 |
+| 需求放弃 | 照 [`references/after-freeze.md`](references/after-freeze.md) 的「需求放弃」，当场清点「已排除」去处 |
 
 ## 签字
 
@@ -79,4 +82,4 @@ description: 设计一块界面，从意图一路做到人签字冻结。
 
 ## 冻结之后
 
-designer 交付「冻结」或「部分冻结」后读 [`references/after-freeze.md`](references/after-freeze.md)：核对，再把冻结结果 `canvas/freeze.json` 交回调用方；需求文件和提交都归调用方。完成条件：核对过了，调用方（人直接叫的，就是人）拿到 `freeze.json` 的路径和改了哪些文件。
+designer 交付「冻结」或「部分冻结」后读 [`references/after-freeze.md`](references/after-freeze.md)：清点「已排除」去处、核对，再把冻结结果 `canvas/freeze.json` 交回调用方；需求文件和提交都归调用方。完成条件：「已排除」每行都有去处、核对过了，调用方（人直接叫的，就是人）拿到 `freeze.json` 的路径和改了哪些文件。

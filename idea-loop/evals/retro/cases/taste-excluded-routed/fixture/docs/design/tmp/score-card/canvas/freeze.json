@@ -1,0 +1,13 @@
+{
+  "result": "pass",
+  "reason": "",
+  "canvas": ["docs/design/tmp/score-card/canvas/v3.html"],
+  "matrix": [
+    { "viewport": "desktop 1440x900", "theme": "light", "locale": "zh-CN", "state": "score-card--default", "human": false }
+  ],
+  "tolerance": { "default": "0.1%", "overrides": [] },
+  "polish": "打磨 2 版，最高分 v3（8 分），签字 v3（8 分）",
+  "contract": [],
+  "interactions": [],
+  "files": ["docs/design/tmp/score-card/intent.md", "docs/design/tmp/score-card/canvas"]
+}

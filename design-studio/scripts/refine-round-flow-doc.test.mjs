@@ -67,14 +67,21 @@ test('the body has an 阶段一 and an 阶段二 section, and the sign-off after
   assert.ok(titles.indexOf('签字') > two);
 });
 
-test('阶段一: every round waits for the human, who ends the grill; the light/dark default follows the site', () => {
+test('阶段一: every round waits for the human, points at taste without copying its five steps; the light/dark default follows the site', () => {
   const text = sectionOf(body, '阶段一：意图 grill');
   assert.match(text, /phase-one\.md/, 'the skeleton points at the reference of the phase');
+  assert.match(text, /design-studio:taste/, 'phase one points at design-studio:taste');
   assert.match(text, /人说 grill 结束/);
   assert.match(text, /不替人宣布意图定了/);
   const one = ref('phase-one.md');
   assert.match(one, /人在场，每轮等人/);
-  for (const step of ['imaginer 的任务「查参考、提问」', 'designer 的任务「出原型」', '给人看', '人回']) assert.match(one, new RegExp(`\\*\\*${step}\\*\\*`), `no step 「${step}」`);
+  assert.match(one, /调 `design-studio:taste`/, 'phase-one.md points at design-studio:taste');
+  assert.doesNotMatch(one, /### 1\. 拆|### 2\. 第一轮|### 3\. 猜|### 4\. 逼近|### 5\. 记|五步逼近式提问/, 'phase-one.md does not copy the five steps from taste');
+  assert.doesNotMatch(one, /imaginer 的任务「查参考、提问」|任务「更新意图」/, 'old imaginer-asks / updates-intent steps are gone');
+  assert.match(one, /个人品味|TASTE\.md/);
+  assert.match(one, /## Taste/);
+  assert.match(one, /否掉过/);
+  for (const step of ['designer 的任务「出原型」', '给人看']) assert.match(one, new RegExp(`\\*\\*${step}\\*\\*`), `no step 「${step}」`);
   assert.match(one, /同一版里上下并排 2–3 个变种[^。]*不加切换条/);
   assert.match(one, /明暗默认锁站点那一档/);
   assert.match(one, /intent-file\.md[^\n]*「明暗和整体色调」/, 'the light/dark rule is a pointer to its one home');
@@ -163,7 +170,7 @@ test('the references: the canvas, the intent file, each phase, and the restart f
   assert.doesNotMatch(refineText, /canvas\/work\/ledger/);
 });
 
-test('the intent file reference: its example passes `dyna design intent check`, and says who writes which section', () => {
+test('the intent file reference: its example passes `dyna design intent check`, only the session writes it, and excluded/allowlist formats are documented', () => {
   const text = ref('intent-file.md');
   const example = text.match(/```markdown\n([\s\S]*?)```/)[1];
   const dir = mkdtempSync(join(tmpdir(), 'intent-doc-'));
@@ -175,28 +182,39 @@ test('the intent file reference: its example passes `dyna design intent check`, 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-  assert.match(text, /\| 人的决定 \| 你（编排者） \|/);
-  assert.match(text, /\| 意图条目、已排除、还没定的分叉 \| imaginer \|/);
+  const who = sectionOf(text, '谁写哪一节');
+  const rows = who.split('\n').filter((l) => l.startsWith('|')).slice(2);
+  assert.ok(rows.length >= 2, 'who-writes table has rows');
+  for (const row of rows) {
+    assert.doesNotMatch(row, /imaginer/, `imaginer no longer writes intent.md: ${row}`);
+    assert.match(row, /你（设计会话）/, `only the design session writes intent.md: ${row}`);
+  }
+  for (const dest of ['只这一页', '项目', '个人', '候选']) assert.ok(text.includes(dest), `missing excluded destination: ${dest}`);
+  assert.match(text, /放行 <规则 id>/, 'documents allowlist decision format');
 });
 
-test('the imaginer is the intent grill role: references from the design library, then ask what the human likes and rules out', () => {
-  assert.match(frontOf(imaginer), /^description: .*把设计意图问清楚/m);
+test('the imaginer is narrowed to finding references, measuring, and extracting pieces: no questions, no intent file, no DESIGN.md draft, no browser ban', () => {
+  assert.match(frontOf(imaginer), /^description: .*拆/m);
   const text = bodyOf(imaginer);
-  assert.match(text, /每条意图都追溯到人说过的话/);
   assert.match(text, /intent-file\.md[^\n]*「明暗和整体色调」/, 'points at the one home of the light/dark rule');
   assert.doesNotMatch(text, /默认跟站点现有一档/, 'the rule is written in intent-file.md only');
-  assert.match(text, /\*\*查参考、提问\*\*/);
-  assert.match(text, /\*\*更新意图\*\*/);
-  assert.match(text, /人排除的删掉并把排除的意图记进「已排除」，连续一轮没再被人提起的参考点删掉/);
-  assert.match(text, /「人的决定」那一节不归你写/);
+  assert.doesNotMatch(text, /\*\*更新意图\*\*/, 'imaginer no longer updates intent.md');
+  assert.doesNotMatch(text, /\*\*查参考、提问\*\*|再把问题写进交回的消息/, 'imaginer no longer writes questions');
+  assert.doesNotMatch(text, /请编排者代办|起草 `DESIGN\.md`/, 'imaginer no longer drafts DESIGN.md');
+  assert.doesNotMatch(text, /不起浏览器/, 'imaginer is allowed to run reference measurement tools');
   assert.match(text, /reference-lookup\.md/);
+  assert.match(text, /taste\//, 'extracts pieces into taste/ directory');
   assert.doesNotMatch(text, /随机串|种子|变种板|rounds\.md/, 'the divergent-variants machinery is back');
   assert.doesNotMatch(text, /search_screens|search_flows|search_sections/, 'the lookup lives in the reference, not in the agent');
 });
 
-test('the design-library lookup lives in one reference, shaped so another library can be added', () => {
+test('the reference lookup puts peers before Mobbin, allows multiple sources and visual extraction, and points to taste/', () => {
   const text = ref('reference-lookup.md');
-  assert.match(text, /## 先认产物，再选库/);
+  assert.match(text, /友商/);
+  assert.match(text, /没看到：<哪家、卡在哪>/);
+  assert.match(text, /taste\//, 'pieces directory taste/ is documented');
+  assert.doesNotMatch(text, /不起浏览器/, 'browser ban removed from reference-lookup.md');
+  assert.doesNotMatch(text, /一轮只有一个来源/, 'single-source-per-round ban removed from reference-lookup.md');
   assert.match(text, /\*\*来源如实\*\*/);
   assert.match(text, /真实产品的同类产物/);
   assert.match(text, /## 库：Mobbin/);
@@ -214,7 +232,7 @@ test('light/dark: the rule is written once, in the intent file, with where each 
   const text = sectionOf(ref('intent-file.md'), '明暗和整体色调');
   assert.match(text, /默认跟站点现有一档/);
   assert.match(text, /想出相反的，先作为一道问题交给人/);
-  for (const place of ['交回的问题', '要人判的取舍', '这一轮要人定的']) assert.ok(text.includes(place), place);
+  for (const place of ['要人判的取舍', '这一轮要人定的']) assert.ok(text.includes(place), place);
   const copies = [...markdownUnder(join(pluginRoot, 'agents')), ...markdownUnder(join(pluginRoot, 'skills'))]
     .filter((f) => !f.endsWith('intent-file.md') && /默认跟站点现有一档/.test(readFileSync(f, 'utf8')))
     .map((f) => relative(pluginRoot, f));
@@ -421,10 +439,25 @@ test('阶段三 adds the other ends as blocks on the same canvas and leaves the 
   assert.match(ref('phase-three.md'), /在同一张画布上给每个要适配的视口、每个状态各加一块[^\n]*主端的块一字不动/);
 });
 
-test('the designer ships per block and points at canvas.md; the imaginer hands its questions back in its message', () => {
+test('the designer ships per block and points at canvas.md', () => {
   assert.match(designer, /照 `canvas\.md`：一块是一个页面在一端的一个状态，交付和截图都按块/);
   assert.match(designer, /截图：<这一版每一块单独打开截的图/);
-  assert.match(imaginer, /再把问题写进交回的消息/);
+});
+
+test('phase two passes taste as the fifth critic material, phase three excludes it, and freeze/abandon route excluded items', () => {
+  const two = ref('phase-two.md');
+  assert.match(two, /TASTE\.md[^\n]*## Taste/);
+  assert.match(two, /第五样/);
+  const three = ref('phase-three.md');
+  assert.match(three, /品味[^\n]*不给/);
+  const freeze = ref('freeze.md');
+  assert.match(freeze, /taste\//);
+  assert.match(freeze, /TASTE\.md[^\n]*files|个人品味文件[^\n]*files/);
+  const after = ref('after-freeze.md');
+  assert.match(after, /清点「已排除」/);
+  assert.match(after, /最多 5 条/);
+  assert.match(after, /已点头/);
+  assert.match(after, /需求放弃/);
 });
 
 test('the motion seek handle reaches the animations inside the blocks\' Shadow DOM; motion blocks get their script from taste.setup', () => {
