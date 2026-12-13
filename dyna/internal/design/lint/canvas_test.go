@@ -1,8 +1,12 @@
 package lint
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	newcanvas "github.com/guohaonan-shy/harold-skills/dyna/internal/design/canvas"
 )
 
 // A new canvas is a page that loads the canvas script and draws each design as a <template> block. These tests
@@ -104,7 +108,7 @@ func TestEveryWindowReadingFormIsCaught(t *testing.T) {
 	}
 }
 
-// review round 1 S1: HTML lets an inline style be single-quoted or bare; the window read is the same
+// HTML lets an inline style be single-quoted or bare; the window read is the same
 func TestAnInlineStyleInSingleQuotesOrBareIsCheckedLikeADoubleQuotedOne(t *testing.T) {
 	for _, body := range []string{`<main style='height:100vh'>x</main>`, `<main style=height:100vh>x</main>`, `<div style='position: fixed'>x</div>`} {
 		fs := Lint(newCanvas(loginMobile+body+`</template>`), "")
@@ -123,7 +127,7 @@ func TestAnInlineStyleInSingleQuotesOrBareIsCheckedLikeADoubleQuotedOne(t *testi
 	}
 }
 
-// review round 1 S2: a range query names the width on either side, or between two values
+// a range query names the width on either side, or between two values
 func TestARangeMediaQueryWithTheValueOnTheLeftOrOnBothSidesIsAWindowQuery(t *testing.T) {
 	for _, q := range []string{"(600px >= width)", "(400px < width < 600px)", "(30em <= height)", "screen and (width > 600px)"} {
 		fs := Lint(newCanvas(loginMobile+`<style>@media `+q+` { .a { gap: 4px } }</style></template>`), "")
@@ -186,6 +190,47 @@ func TestABlockWithNoneOfTheThreeLabelsIsNotADesignAndIsNotUnlabeled(t *testing.
 	html := newCanvas(`<template id="palette" data-name="Palette"><div style="background:#0f766e">Teal</div></template>`, `<template id="notes"><p>Variant notes</p></template>`)
 	if fs := Lint(html, ""); len(fs) != 0 {
 		t.Fatalf("%+v", fs)
+	}
+}
+
+// A comment is not markup: the "<template>" that v1.html's how-to comment names is not a block, so removing one label
+// from the example block that `dyna design canvas init` writes is caught as a missing label.
+func TestATemplateNamedInAnHTMLCommentIsNotABlock(t *testing.T) {
+	dir := t.TempDir()
+	if _, _, err := newcanvas.Init(dir); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, "v1.html")
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(raw)
+	if fs := Lint(page, file); len(fs) != 0 {
+		t.Fatalf("a fresh canvas is clean: %+v", fs)
+	}
+	edited := strings.Replace(page, ` data-device="mobile"`, "", 1)
+	if edited == page {
+		t.Fatal("the example block has no data-device to remove")
+	}
+	if err := os.WriteFile(file, []byte(edited), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := findingsOf(Lint(edited, file), "canvas-block-unlabeled")
+	if len(got) != 1 || got[0].Block != newcanvas.ExampleID || !strings.Contains(got[0].Detail, "data-device") {
+		t.Errorf("%+v", got)
+	}
+	if _, _, code := execute("", file); code != 2 {
+		t.Errorf("exit %d", code)
+	}
+	// markup between such a comment and the first block is still the page's, and still linted
+	fs := Lint(newCanvas(`<!-- one <template> per design -->`, `<style>h1{background-clip:text}</style>`, loginMobile+`<p>x</p></template>`), "")
+	if len(findingsOf(fs, "gradient-text")) != 1 {
+		t.Errorf("%+v", fs)
+	}
+	// a page that only names canvas.js in a comment does not load it: an old canvas
+	if isNewCanvas(`<!-- <script src="canvas.js"></script> --><p>x</p>`) {
+		t.Error("a commented-out canvas script made the page a new canvas")
 	}
 }
 

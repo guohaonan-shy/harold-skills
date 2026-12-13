@@ -57,7 +57,7 @@ var canvasRules = map[string]struct{ severity, why string }{
 }
 
 // isNewCanvas is whether the page loads canvas.js.
-func isNewCanvas(html string) bool { return reCanvasScript.MatchString(html) }
+func isNewCanvas(html string) bool { return reCanvasScript.MatchString(blankComments(html)) }
 
 type block struct {
 	label string            // id, or "#n" when the block has none
@@ -66,9 +66,28 @@ type block struct {
 	start int // byte offset of inner in the page
 }
 
+// blankComments is html with every HTML comment turned into spaces (newlines kept), so offsets and lines still match
+// html: a "<template>" or "canvas.js" written in a comment is prose, not markup.
+func blankComments(html string) string {
+	return reComment.ReplaceAllStringFunc(html, func(c string) string {
+		b := []byte(c)
+		for i := range b {
+			if b[i] != '\n' {
+				b[i] = ' '
+			}
+		}
+		return string(b)
+	})
+}
+
+// templateSpans is where each <template> block sits in html, comments not counted.
+func templateSpans(html string) [][]int {
+	return reTemplate.FindAllStringSubmatchIndex(blankComments(html), -1)
+}
+
 func blocksOf(html string) []block {
 	var out []block
-	for n, ix := range reTemplate.FindAllStringSubmatchIndex(html, -1) {
+	for n, ix := range templateSpans(html) {
 		b := block{attrs: map[string]string{}, inner: html[ix[4]:ix[5]], start: ix[4]}
 		for _, a := range reAttr.FindAllStringSubmatch(html[ix[2]:ix[3]], -1) {
 			b.attrs[strings.ToLower(a[1])] = a[2] + a[3] + a[4]
@@ -96,7 +115,14 @@ func DesignBlocks(html string) []string {
 
 // lintNewCanvas: the existing rules on the page outside the blocks and on each block alone, then the canvas rules.
 func lintNewCanvas(html, file string) []Finding {
-	findings := lintText(reTemplate.ReplaceAllString(html, ""), file)
+	var outside strings.Builder
+	last := 0
+	for _, ix := range templateSpans(html) {
+		outside.WriteString(html[last:ix[0]])
+		last = ix[1]
+	}
+	outside.WriteString(html[last:])
+	findings := lintText(outside.String(), file)
 	seen := map[string]bool{}
 	for _, b := range blocksOf(html) {
 		findings = append(findings, labelFindings(b, file, seen)...)
