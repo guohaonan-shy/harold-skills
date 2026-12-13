@@ -366,7 +366,6 @@ func TestAVerifyEntryRecordsHeadIsSettledCountedIndependentlyAndArchivedWithItsR
 	if v.Kind != "verify" || v.Round != 1 || v.Source != "verify" || v.Head != "abc1234" || !v.Settled {
 		t.Fatalf("unexpected verify entry: %+v", v)
 	}
-	// verify entry is not reported as unsettled even without 做了什么
 	if got := Unsettled(e); !reflect.DeepEqual(got, []Ref{{"review", 1}}) {
 		t.Fatalf("verify should be settled, got unsettled: %+v", got)
 	}
@@ -376,29 +375,142 @@ func TestAVerifyEntryRecordsHeadIsSettledCountedIndependentlyAndArchivedWithItsR
 	if NextRound(parseText(t, ""), "verify", "") != 1 {
 		t.Fatal("empty loop next verify should be 1")
 	}
-	if NextRound(e, "review", "") != 2 { // verify does not use up a review round
+	if NextRound(e, "review", "") != 2 {
 		t.Fatal("review round affected by verify")
 	}
 	if !HasVerifyForRound(e, 1) || HasVerifyForRound(e, 2) {
 		t.Fatal("HasVerifyForRound mismatch")
 	}
-	// malformed head is refused
 	for _, bad := range []string{`{"kind":"verify","round":1,"head":123}`, `{"kind":"verify","round":1,"head":null}`} {
 		if _, err := ParseLoop("<!-- idea-loop-entry " + bad + " -->"); err == nil {
 			t.Errorf("%s should be refused", bad)
 		}
 	}
-	// archiving labels it with its round and is idempotent
 	body, err := ArchiveBody(v)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(body, ArchiveMarker("verify", 1, "")) {
-		t.Fatal(body)
+	wantMarker := `<!-- idea-loop-archive {"kind":"verify","round":1,"head":"abc1234"} -->`
+	if !strings.HasPrefix(body, wantMarker) {
+		t.Fatalf("want prefix %s, got:\n%s", wantMarker, body)
 	}
 	mustMatch(t, "全局验证第 1 轮在会话里进行", body)
-	posted := []string{ArchiveMarker("pause", 1, ""), ArchiveMarker("review", 1, ""), ArchiveMarker("verify", 1, "")}
+	posted := []string{ArchiveMarker("pause", 1, ""), ArchiveMarker("review", 1, ""), wantMarker}
 	if left := ToArchive(e, posted); len(left) != 0 {
 		t.Fatalf("expected all archived, left: %+v", left)
+	}
+}
+
+func TestVerifyRetriesStayInCurrentReviewRoundAndArchiveSeparately(t *testing.T) {
+	firstFail := `<!-- idea-loop-entry {"kind":"verify","round":1,"head":"aaa1111"} -->
+## 全局验证 第 1 轮（head aaa1111）
+1 条不成立
+`
+	e := parseText(t, firstFail)
+	if got := NextRound(e, "verify", ""); got != 1 {
+		t.Fatalf("retry before review round 1 must stay at round 1, got %d", got)
+	}
+
+	retryPass := firstFail + `
+<!-- idea-loop-entry {"kind":"verify","round":1,"head":"bbb2222"} -->
+## 全局验证 第 1 轮（head bbb2222）
+全部成立
+`
+	e = parseText(t, retryPass)
+	if got := NextRound(e, "review", ""); got != 1 {
+		t.Fatalf("next review want 1, got %d", got)
+	}
+	if !HasVerifyForRound(e, 1) {
+		t.Fatal("expected round 1 verify to be present")
+	}
+
+	b1, err := ArchiveBody(e[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	b2, err := ArchiveBody(e[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if left := ToArchive(e, []string{b1}); len(left) != 1 || left[0].Head != "bbb2222" {
+		t.Fatalf("second same-round verify must still be archived, got %+v", left)
+	}
+	if left := ToArchive(e, []string{b1, b2}); len(left) != 0 {
+		t.Fatalf("both archived should be idempotent, left: %+v", left)
+	}
+
+	afterReview1 := retryPass + `
+<!-- idea-loop-entry {"kind":"review","round":1} -->
+## Review 第 1 轮
+
+### 做了什么
+- 修了问题
+`
+	e = parseText(t, afterReview1)
+	if got := NextRound(e, "verify", ""); got != 2 {
+		t.Fatalf("after review round 1, next verify want 2, got %d", got)
+	}
+	if HasVerifyForRound(e, 2) {
+		t.Fatal("round 2 verify must be missing before round 2 verification runs")
+	}
+
+	misplaced := firstFail + `
+<!-- idea-loop-entry {"kind":"verify","round":2,"head":"stale99"} -->
+## 全局验证 第 2 轮（错位旧条目）
+
+<!-- idea-loop-entry {"kind":"review","round":1} -->
+## Review 第 1 轮
+
+### 做了什么
+- 修了问题
+`
+	if HasVerifyForRound(parseText(t, misplaced), 2) {
+		t.Fatal("verify round 2 appearing before review round 1 must not satisfy round 2")
+	}
+
+	afterVerify2 := afterReview1 + `
+<!-- idea-loop-entry {"kind":"verify","round":2,"head":"ccc3333"} -->
+## 全局验证 第 2 轮（head ccc3333）
+复验通过
+`
+	if !HasVerifyForRound(parseText(t, afterVerify2), 2) {
+		t.Fatal("expected round 2 verify after review round 1 to satisfy round 2")
+	}
+
+	legacyNoHead := `<!-- idea-loop-entry {"kind":"verify","round":1} -->
+## 全局验证 第 1 轮
+`
+	le := parseText(t, legacyNoHead)
+	lb, err := ArchiveBody(le[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(lb, ArchiveMarker("verify", 1, "")) {
+		t.Fatalf("legacy verify without head should keep compact marker, got:\n%s", lb)
+	}
+	if left := ToArchive(le, []string{ArchiveMarker("verify", 1, "")}); len(left) != 0 {
+		t.Fatalf("legacy verify without head should be idempotent, left: %+v", left)
+	}
+
+	sameHeadRetries := `<!-- idea-loop-entry {"kind":"verify","round":1,"head":"aaa1111"} -->
+## 第 1 次
+
+<!-- idea-loop-entry {"kind":"verify","round":1,"head":"aaa1111"} -->
+## 第 2 次
+`
+	se := parseText(t, sameHeadRetries)
+	sb1, err := ArchiveBody(se[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	sb2, err := ArchiveBody(se[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if left := ToArchive(se, []string{sb1}); len(left) != 1 {
+		t.Fatalf("second attempt with same head must still be archived, got %+v", left)
+	}
+	if left := ToArchive(se, []string{sb1, sb2}); len(left) != 0 {
+		t.Fatalf("both same-head attempts archived should be idempotent, left: %+v", left)
 	}
 }

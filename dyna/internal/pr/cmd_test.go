@@ -311,12 +311,10 @@ func TestLoopNextReviewRequiresVerifyForThatRoundAndCheckSeesVerifySettled(t *te
 	implOnly := "# PR #7 的 review loop\n\n<!-- idea-loop-entry {\"kind\":\"review\",\"round\":1,\"from\":\"impl\"} -->\n## 第 1 次 · 来自实现\n\n### 做了什么\n- 落地工单\n"
 	file := write(t, filepath.Join(dir, "7.md"), implOnly)
 
-	// 1. Only impl entries, no round-1 verify -> review next refused
 	_, errs, code := s.run("pr", "loop", "next", file, "review")
 	if code == 0 || !strings.Contains(errs, "第 1 轮") || !strings.Contains(errs, "全局验证") {
 		t.Fatalf("want round 1 verify gate error, got code=%d errs=%q", code, errs)
 	}
-	// verify next returns 1; review impl is unaffected
 	out, _, code := s.run("pr", "loop", "next", file, "verify")
 	if code != 0 || out != "1\n" {
 		t.Fatalf("verify next want 1, got code=%d out=%q", code, out)
@@ -326,32 +324,36 @@ func TestLoopNextReviewRequiresVerifyForThatRoundAndCheckSeesVerifySettled(t *te
 		t.Fatalf("review impl want 2, got code=%d out=%q", code, out)
 	}
 
-	// 2. Add round-1 verify -> review next returns 1, verify next returns 2, check marks verify settled with head
-	withV1 := implOnly + "\n<!-- idea-loop-entry {\"kind\":\"verify\",\"round\":1,\"head\":\"deadbeef\"} -->\n## 全局验证 第 1 轮\n全部成立\n"
-	write(t, file, withV1)
+	withV1Fail := implOnly + "\n<!-- idea-loop-entry {\"kind\":\"verify\",\"round\":1,\"head\":\"deadbeef\"} -->\n## 全局验证 第 1 轮\n1 条不成立\n"
+	write(t, file, withV1Fail)
+	out, _, code = s.run("pr", "loop", "next", file, "verify")
+	if code != 0 || out != "1\n" {
+		t.Fatalf("verify retry before review 1 want 1, got code=%d out=%q", code, out)
+	}
+
+	withV1Retry := withV1Fail + "\n<!-- idea-loop-entry {\"kind\":\"verify\",\"round\":1,\"head\":\"feedface\"} -->\n## 全局验证 第 1 轮\n复验全部成立\n"
+	write(t, file, withV1Retry)
 	out, errs, code = s.run("pr", "loop", "next", file, "review")
 	if code != 0 || out != "1\n" {
 		t.Fatalf("want review round 1 allowed, got code=%d out=%q errs=%q", code, out, errs)
-	}
-	out, _, code = s.run("pr", "loop", "next", file, "verify")
-	if code != 0 || out != "2\n" {
-		t.Fatalf("verify next want 2, got code=%d out=%q", code, out)
 	}
 	out, _, code = s.run("pr", "loop", "check", file)
 	if code != 0 {
 		t.Fatalf("check failed: %d", code)
 	}
-	contains(t, out, `"kind": "verify"`, `"head": "deadbeef"`, `"settled": true`, `"unsettled": []`)
+	contains(t, out, `"kind": "verify"`, `"head": "deadbeef"`, `"head": "feedface"`, `"settled": true`, `"unsettled": []`)
 
-	// 3. Add round-1 review without round-2 verify -> review next refused for round 2
-	withR1 := withV1 + "\n<!-- idea-loop-entry {\"kind\":\"review\",\"round\":1} -->\n## Review 第 1 轮\n\n### 做了什么\n- 修了 C1\n"
+	withR1 := withV1Retry + "\n<!-- idea-loop-entry {\"kind\":\"review\",\"round\":1} -->\n## Review 第 1 轮\n\n### 做了什么\n- 修了 C1\n"
 	write(t, file, withR1)
 	_, errs, code = s.run("pr", "loop", "next", file, "review")
 	if code == 0 || !strings.Contains(errs, "第 2 轮") || !strings.Contains(errs, "全局验证") {
 		t.Fatalf("want round 2 verify gate error, got code=%d errs=%q", code, errs)
 	}
+	out, _, code = s.run("pr", "loop", "next", file, "verify")
+	if code != 0 || out != "2\n" {
+		t.Fatalf("verify next after review 1 want 2, got code=%d out=%q", code, out)
+	}
 
-	// 4. Add round-2 verify -> review next returns 2
 	withV2 := withR1 + "\n<!-- idea-loop-entry {\"kind\":\"verify\",\"round\":2,\"head\":\"cafebabe\"} -->\n## 全局验证 第 2 轮\n复验通过\n"
 	write(t, file, withV2)
 	out, errs, code = s.run("pr", "loop", "next", file, "review")
@@ -363,16 +365,22 @@ func TestLoopNextReviewRequiresVerifyForThatRoundAndCheckSeesVerifySettled(t *te
 func TestLoopArchivePostsVerifyEntryWithRoundLabel(t *testing.T) {
 	s := newSession(t)
 	dir := t.TempDir()
-	file := write(t, filepath.Join(dir, "5.md"), "# PR #5 的 review loop\n\n<!-- idea-loop-entry {\"kind\":\"verify\",\"round\":1,\"head\":\"abc1234\"} -->\n## 全局验证 第 1 轮\n结论：成立\n")
+	file := write(t, filepath.Join(dir, "5.md"), "# PR #5 的 review loop\n\n<!-- idea-loop-entry {\"kind\":\"verify\",\"round\":1,\"head\":\"abc1234\"} -->\n## 全局验证 第 1 轮\n结论：不成立\n\n<!-- idea-loop-entry {\"kind\":\"verify\",\"round\":1,\"head\":\"def5678\"} -->\n## 全局验证 第 1 轮\n结论：成立\n")
 	out, errs, code := s.run("pr", "loop", "archive", file, "o/r", "5")
 	if code != 0 {
 		t.Fatalf("archive failed: code=%d errs=%q", code, errs)
 	}
 	contains(t, out, `"kind": "verify"`, `"round": 1`)
-	if len(s.gh.comments) != 1 {
-		t.Fatalf("want 1 comment, got %d", len(s.gh.comments))
+	if len(s.gh.comments) != 2 {
+		t.Fatalf("want 2 comments, got %d", len(s.gh.comments))
 	}
-	contains(t, s.gh.comments[0], `<!-- idea-loop-archive {"kind":"verify","round":1} -->`, "全局验证第 1 轮在会话里进行")
+	contains(t, s.gh.comments[0], `<!-- idea-loop-archive {"kind":"verify","round":1,"head":"abc1234"} -->`, "全局验证第 1 轮在会话里进行")
+	contains(t, s.gh.comments[1], `<!-- idea-loop-archive {"kind":"verify","round":1,"head":"def5678"} -->`, "全局验证第 1 轮在会话里进行")
+
+	out, errs, code = s.run("pr", "loop", "archive", file, "o/r", "5")
+	if code != 0 || errs != "" || len(s.gh.comments) != 2 || !strings.Contains(out, `"posted": []`) {
+		t.Fatalf("re-archive should be idempotent, got code=%d out=%q errs=%q comments=%d", code, out, errs, len(s.gh.comments))
+	}
 }
 
 func TestLoopArchivePostsEachEntryOnceAsTheGhLoginWithAFigureUploadedFirst(t *testing.T) {
