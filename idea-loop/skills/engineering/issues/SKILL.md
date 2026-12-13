@@ -40,30 +40,10 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 | done | PR 合并；已被做掉、验证为不存在（带证据评论） |
 | canceled | 不做；重复 |
 
-| 从 | 到 | 谁、什么时候 |
-|---|---|---|
-| （新开） | backlog | agent 或人开的；没有 `status:*` 的开着的 GitHub issue 也算 |
-| backlog | triage / todo / done / canceled | `idea-loop:issue-triage` 按子代理建议直接翻；不要人评估的直接 todo |
-| triage | in-design | triage 会话把碰 UI 的 spec 定稿后收尾，spec 还没有冻结摘要 |
-| triage | todo | 人评估完：spec 里没有「需要 grill」「待定」，碰 UI 的设计已冻结 |
-| triage | in-progress | 父 issue 专有：整组讨论完，spec 里没有「需要 grill」「待定」 |
-| in-design | todo | 设计冻结，冻结摘要写进了 spec |
-| in-design | triage | 做设计时发现推翻了 spec 的一句：评论写清是哪一句，回 triage 接着 grill |
-| todo | in-progress | 调度派出的会话认领；spec 提交后开 draft PR |
-| in-progress | in-review | PR 转 ready，第一轮 Review 汇报交给人 |
-| in-progress | triage | todo 会话起草 spec 时冒出要人定的：评论停在哪，人在 triage 里定 |
-| in-progress | in-design | todo 会话发现 spec 已定稿、碰 UI、设计没冻结：评论停在哪 |
-| in-review | in-progress | 人批了要改、会话回去改 |
-| in-review | done | PR 合并；父 issue 还有子 issue 开着的不能翻 |
-| in-progress | done | 父 issue 专有：子 issue 全关了，`reconcile` 翻 |
-| 任意开着的 | backlog | 人说先放着（见「先放着」） |
-| 任意开着的 | done | 查出已被做掉或验证为不存在，带证据评论，没有活着的 PR |
-| 任意开着的 | canceled | 人决定不做 |
-
-- 项目没开 triage 的（`ISSUE_TRACKER.md` 的状态表写了「triage：跳过」），不翻 triage，也不用 in-design：backlog 直接翻 todo，grill 与设计在 todo 会话里做。
-- 前提由 `dyna issues set` 核：triage、in-progress → in-design，spec 不能还有「> 需要 grill」或「### 待定」，要碰 UI、还没有冻结摘要；in-design → todo 要有冻结摘要，triage → todo 碰 UI 的也一样（没装设计插件时带 `--skip-design`，并在汇报里写明跳过了设计）；in-design → triage 要带 `--comment`；→ done，挂着的 PR 合并，或没有活着的 PR 且带非空 `--comment`（证据关闭，评论写出处和核对的提交）。
-- **一个 issue 几个 PR**：多仓库项目（`ISSUE_TRACKER.md` 有「仓库」一节）每个改到的仓库一个 PR，都挂这个 issue；全部 ready 才 in-review，全部合并才 done。`dyna issues show / set / reconcile` 把「仓库」表里每个仓库的 PR 都算上。
-- done、canceled 之后不再翻；重开是人的事。
+- **谁来翻与特殊流转**：新开（无 `status:*` 的开着 GitHub issue 也算 `backlog`）由 `idea-loop:issue-triage` 分拣（不需人评估的直接 `todo`）；`in-design` 设计推翻 spec 时带评论回 `triage`；`in-progress` 遇待定或碰 UI 未冻结时带评论退回 `triage` / `in-design`；`in-review` 人批改回 `in-progress`；父 issue 专有 `triage → in-progress`，子 issue 全关后 `reconcile` 翻 `done`。`done` / `canceled` 之后不再翻，重开是人的事。
+- **前提校验归命令**：合法流转与前置条件（spec 无待定/需要 grill、冻结摘要、评论、PR 合并等）由 `dyna issues set` / `check` 强制核对并在拒绝时说明；未装设计插件时带 `--skip-design` 并在汇报写明跳过设计。
+- **跳过 triage**：项目 `ISSUE_TRACKER.md` 写了「triage：跳过」时不翻 `triage` 也不用 `in-design`：`backlog` 直接翻 `todo`，grill 与设计在 `todo` 会话里做。
+- **一个 issue 几个 PR**：多仓库项目（`ISSUE_TRACKER.md` 有「仓库」一节）每个改到的仓库一个 PR，都挂这个 issue；全部 ready 才 `in-review`，全部合并才 `done`。`dyna issues show / set / reconcile` 把「仓库」表里每个仓库的 PR 都算上。
 
 ## 正文
 

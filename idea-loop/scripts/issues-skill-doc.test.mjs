@@ -64,13 +64,14 @@ test('the rollback issue the merge step opens carries a 背景 (原 issue 改的
   assert.match(merge, /背景：原 issue 改的是什么、上线自查查的是什么；问题：/);
 });
 
-test('in-design: the state table says what it is and the flip table says who flips it and when', () => {
-  assert.match(body, /\| in-design \| [^|\n]*碰 UI[^|\n]*冻结[^|\n]*\|/, 'the state row says it is for a UI spec until the design is frozen');
-  assert.match(body, /\| triage \| in-design \|[^|\n]*\|/, 'triage → in-design');
-  assert.match(body, /\| in-design \| todo \|[^|\n]*冻结摘要[^|\n]*\|/, 'in-design → todo needs the freeze summary');
-  assert.match(body, /\| in-design \| triage \|[^|\n]*评论[^|\n]*\|/, 'in-design → triage needs a comment');
-  assert.match(body, /\| in-progress \| in-design \|[^|\n]*\|/, 'in-progress → in-design');
-  assert.match(body, /不用 in-design|不翻 in-design/, 'a project that skips triage does not use in-design');
+test('in-design: the state table says what it is and the workflow notes cover who flips it, skipping triage, and command-enforced gates', () => {
+  const statusSec = body.split(/^## 状态\s*$/m)[1].split(/^## /m)[0];
+  assert.match(statusSec, /\| triage \| [^|\n]*碰 UI 的翻 in-design[^|\n]*\|/, 'triage → in-design');
+  assert.match(statusSec, /\| in-design \| [^|\n]*碰 UI[^|\n]*冻结后翻 todo[^|\n]*\|/, 'the state row says it is for a UI spec until the design is frozen');
+  assert.match(statusSec, /`in-design` 设计推翻 spec 时带评论回 `triage`/, 'in-design → triage needs a comment');
+  assert.match(statusSec, /碰 UI 未冻结时带评论退回 `triage` \/ `in-design`/, 'in-progress → in-design');
+  assert.match(statusSec, /不用 `in-design`|不翻 `in-design`|不用 in-design|不翻 in-design/, 'a project that skips triage does not use in-design');
+  assert.match(statusSec, /`dyna issues set` \/ `check` 强制核对/, 'preconditions are enforced by the command');
 });
 
 test('each platform reference states status, type, module and how a PR attaches to the issue', () => {
