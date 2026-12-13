@@ -1,7 +1,7 @@
 package runtime
 
 // Which environments dyna knows, and which one this session is in. Nothing is listed in code: an environment is a
-// description file with a marker line, kept in one of three places (see Places). The plugin carries none.
+// description file with a marker line, kept in one of four places (see Places).
 
 import (
 	"os"
@@ -11,9 +11,11 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/env"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/gitrun"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/pluginroot"
 )
 
 const (
@@ -22,6 +24,9 @@ const (
 
 	// SetupHint is what a session is told when dyna cannot tell which environment it is in.
 	SetupHint = "跑 `/idea-loop:setup`"
+
+	// PluginPlaceLabel is the label of the plugin's own runtime/ directory in Places.
+	PluginPlaceLabel = "插件"
 
 	markerPrefix = "标记："
 	basePrefix   = "基于："
@@ -100,7 +105,7 @@ func BaseOf(text string) string {
 	return ""
 }
 
-// Place is one of the three directories descriptions are looked for in.
+// Place is one of the four directories descriptions are looked for in.
 type Place struct {
 	// Label says which one it is, for the sentences that name a file's origin.
 	Label string
@@ -114,7 +119,8 @@ type Place struct {
 //     common git directory (a worktree has the same main checkout as the repository it was made from); skipped
 //     when cwd is not in a git repository;
 //  2. home: <home>/runtime;
-//  3. the user's root directory: ~/.idea-loop/runtime.
+//  3. the user's root directory: ~/.idea-loop/runtime;
+//  4. the plugin: <plugin>/runtime.
 func Places(env home.Env, cwd string) []Place {
 	var out []Place
 	if main := mainCheckout(cwd); main != "" {
@@ -125,6 +131,9 @@ func Places(env home.Env, cwd string) []Place {
 	}
 	if u := home.UserHome(env); u != "" && filepath.IsAbs(u) {
 		out = append(out, Place{"用户根目录", filepath.Join(u, ".idea-loop", DataDir)})
+	}
+	if root := pluginroot.Resolve(env); root != "" {
+		out = append(out, Place{PluginPlaceLabel, filepath.Join(root, DataDir)})
 	}
 	return out
 }
@@ -184,7 +193,7 @@ func mdNames(dir string) []string {
 	return out
 }
 
-// Found is every description with a marker line in the three places, the first place's files first. A name found
+// Found is every description with a marker line in the four places, the first place's files first. A name found
 // in more than one place appears once per place; Known is the ones that are used.
 func Found(env home.Env, cwd string) []Doc {
 	var docs []Doc
@@ -228,6 +237,59 @@ func Known(env home.Env, cwd string) []Doc {
 	return docs
 }
 
+// KnownNames returns the sorted names of all known runtime environments.
+func KnownNames(env home.Env, cwd string) []string {
+	docs := Known(env, cwd)
+	names := make([]string, len(docs))
+	for i, d := range docs {
+		names[i] = d.Name
+	}
+	return names
+}
+
+// MatchMarkers finds the most specific known runtime whose marker variables are all non-empty in env.
+// When multiple environments tie for specificity, the first by name wins and notes explains the tie.
+func MatchMarkers(env home.Env, cwd string) (Doc, []string, bool) {
+	return matchMarkers(Known(env, cwd), env)
+}
+
+func matchMarkers(docs []Doc, env home.Env) (Doc, []string, bool) {
+	var marked []Doc
+	maxSpec := 0
+	for _, d := range docs {
+		if len(d.Markers) == 0 {
+			continue
+		}
+		allSet := true
+		for _, v := range d.Markers {
+			if env(v) == "" {
+				allSet = false
+				break
+			}
+		}
+		if !allSet {
+			continue
+		}
+		if len(d.Markers) > maxSpec {
+			maxSpec = len(d.Markers)
+			marked = []Doc{d}
+		} else if len(d.Markers) == maxSpec {
+			marked = append(marked, d)
+		}
+	}
+	if len(marked) == 0 {
+		return Doc{}, nil, false
+	}
+	if len(marked) == 1 {
+		return marked[0], nil, true
+	}
+	var parts []string
+	for _, d := range marked {
+		parts = append(parts, d.Name+"（"+d.Marker+"）")
+	}
+	return marked[0], []string{"运行环境说明的标记同时有值：" + strings.Join(parts, "、") + "；按名字排序取第一份，用了 " + marked[0].Name + "。"}, true
+}
+
 func docNames(docs []Doc) string {
 	names := make([]string, len(docs))
 	for i, d := range docs {
@@ -259,12 +321,44 @@ func (d Detection) Unknown() error {
 	return nexterr.Plain("%s", msg)
 }
 
+// LegacySelectedFiles returns all existing runtime/selected files across the three Places in priority order.
+func LegacySelectedFiles(e home.Env, cwd string) []string {
+	var found []string
+	for _, pl := range Places(e, cwd) {
+		p := filepath.Join(pl.Dir, SelectedFile)
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			found = append(found, p)
+		}
+	}
+	return found
+}
+
+func legacySelectedNotice(paths []string) string {
+	return strings.Join(paths, "、") + " 已改由 dyna env 管，跑 `dyna env import`"
+}
+
 // Detect is the environment this session is in, in this order: a forced name (IDEA_LOOP_RUNTIME) that is a known
-// one; the first known environment, by name, whose marker variable has a value; the one the human picked in the
-// first `selected` file of the three places; otherwise none. A forced name that is not known is an error, never
-// a guess; a pick that matches no description is noted and counts as no pick.
-func Detect(env home.Env, cwd string) (Detection, error) {
-	docs := Known(env, cwd)
+// one; the most specific known environment whose marker variables all have a value; the `runtime` key in dyna env
+// (<home>/env.json); otherwise none. If any legacy runtime/selected file still exists in the three Places, Detect
+// refuses with the migration hint.
+func Detect(e home.Env, cwd string) (Detection, error) {
+	det, _, err := detect(e, home.ResolveLookupEnv(nil, e), cwd, false)
+	return det, err
+}
+
+// DetectWithLookup is Detect with a presence-aware environment lookup.
+func DetectWithLookup(e home.Env, lookup home.LookupEnvFunc, cwd string) (Detection, error) {
+	det, _, err := detect(e, home.ResolveLookupEnv(lookup, e), cwd, false)
+	return det, err
+}
+
+func detect(e home.Env, lookup home.LookupEnvFunc, cwd string, allowLegacy bool) (Detection, []string, error) {
+	legacy := LegacySelectedFiles(e, cwd)
+	if !allowLegacy && len(legacy) > 0 {
+		return Detection{}, legacy, nexterr.Plain("%s", legacySelectedNotice(legacy))
+	}
+
+	docs := Known(e, cwd)
 	find := func(name string) (Doc, bool) {
 		for _, d := range docs {
 			if d.Name == name {
@@ -275,69 +369,46 @@ func Detect(env home.Env, cwd string) (Detection, error) {
 	}
 	pick := func(d Doc, notes ...string) Detection { return Detection{Name: d.Name, Path: d.Path, Notes: notes} }
 
-	if forced := env(EnvRuntime); forced != "" {
-		if d, ok := find(forced); ok {
-			return pick(d), nil
+	if forced, ok := lookup(EnvRuntime); ok {
+		trimmed := strings.TrimSpace(forced)
+		if trimmed == "" {
+			return Detection{}, legacy, nexterr.Plain("环境变量 %s=%q 不合法：运行环境名不能为空", EnvRuntime, forced)
+		}
+		if d, ok := find(trimmed); ok {
+			return pick(d), legacy, nil
 		}
 		if len(docs) == 0 {
-			return Detection{}, nexterr.Plain("%s=%s is not a known runtime: there is no runtime description; %s", EnvRuntime, forced, SetupHint)
+			return Detection{}, legacy, nexterr.Plain("%s=%s is not a known runtime: there is no runtime description; %s", EnvRuntime, trimmed, SetupHint)
 		}
-		return Detection{}, nexterr.Plain("%s=%s is not a known runtime; known: %s", EnvRuntime, forced, docNames(docs))
+		return Detection{}, legacy, nexterr.Plain("%s=%s is not a known runtime; known: %s", EnvRuntime, trimmed, docNames(docs))
 	}
 
-	var marked []Doc
-	maxSpec := 0
-	for _, d := range docs {
-		if len(d.Markers) == 0 {
-			continue
+	if d, notes, ok := matchMarkers(docs, e); ok {
+		return pick(d, notes...), legacy, nil
+	}
+
+	homeDir := home.Dir(e)
+	if homeDir != "" {
+		knownNames := make([]string, len(docs))
+		for i, d := range docs {
+			knownNames[i] = d.Name
 		}
-		allSet := true
-		for _, v := range d.Markers {
-			if env(v) == "" {
-				allSet = false
-				break
+		res, err := env.Resolve("runtime", env.ResolveOptions{
+			HomeDir: homeDir,
+			Runtime: env.RuntimeSource{
+				KnownNames: func() []string { return knownNames },
+			},
+		})
+		if err != nil {
+			return Detection{}, legacy, err
+		}
+		if res.HasValue {
+			if d, ok := find(res.Value); ok {
+				return pick(d), legacy, nil
 			}
 		}
-		if !allSet {
-			continue
-		}
-		if len(d.Markers) > maxSpec {
-			maxSpec = len(d.Markers)
-			marked = []Doc{d}
-		} else if len(d.Markers) == maxSpec {
-			marked = append(marked, d)
-		}
 	}
-	if len(marked) > 0 {
-		if len(marked) == 1 {
-			return pick(marked[0]), nil
-		}
-		var parts []string
-		for _, d := range marked {
-			parts = append(parts, d.Name+"（"+d.Marker+"）")
-		}
-		return pick(marked[0], "运行环境说明的标记同时有值："+strings.Join(parts, "、")+"；按名字排序取第一份，用了 "+marked[0].Name+"。"), nil
-	}
-
-	for _, pl := range Places(env, cwd) {
-		b, err := os.ReadFile(filepath.Join(pl.Dir, SelectedFile))
-		if err != nil {
-			continue
-		}
-		sel := strings.TrimSpace(string(b))
-		if sel == "" {
-			continue
-		}
-		if d, ok := find(sel); ok {
-			return pick(d), nil
-		}
-		known := "没有任何运行环境说明"
-		if len(docs) > 0 {
-			known = "认识的：" + docNames(docs)
-		}
-		return Detection{Notes: []string{pl.Label + "的 runtime/" + SelectedFile + " 写的「" + sel + "」找不到运行环境说明，当作没选；" + known + "。"}}, nil
-	}
-	return Detection{}, nil
+	return Detection{}, legacy, nil
 }
 
 type mdSection struct {

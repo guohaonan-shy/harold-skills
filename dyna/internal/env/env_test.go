@@ -1,0 +1,375 @@
+package env_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/env"
+)
+
+func fakeRT(known []string, marker string) env.RuntimeSource {
+	return env.RuntimeSource{
+		KnownNames: func() []string { return known },
+		MatchMarker: func() (string, []string, bool) {
+			if marker == "" {
+				return "", nil, false
+			}
+			return marker, nil, true
+		},
+	}
+}
+
+func TestEnvVarName(t *testing.T) {
+	cases := map[string]string{
+		"runtime":                  "IDEA_LOOP_RUNTIME",
+		"dispatch.cap.triage":      "IDEA_LOOP_DISPATCH_CAP_TRIAGE",
+		"dispatch.cap.in-design":   "IDEA_LOOP_DISPATCH_CAP_IN_DESIGN",
+		"dispatch.cap.in-progress": "IDEA_LOOP_DISPATCH_CAP_IN_PROGRESS",
+		"dispatch.cap.in-review":   "IDEA_LOOP_DISPATCH_CAP_IN_REVIEW",
+		"dispatch.periods":         "IDEA_LOOP_DISPATCH_PERIODS",
+		"dispatch.skip":            "IDEA_LOOP_DISPATCH_SKIP",
+		"orca.status.in-design":    "IDEA_LOOP_ORCA_STATUS_IN_DESIGN",
+	}
+	for key, want := range cases {
+		if got := env.EnvVarName(key); got != want {
+			t.Errorf("EnvVarName(%q) = %q, want %q", key, got, want)
+		}
+	}
+}
+
+func TestValidateCapKeys(t *testing.T) {
+	rt := fakeRT([]string{"orca"}, "")
+	for _, key := range []string{"dispatch.cap.triage", "dispatch.cap.in-design", "dispatch.cap.in-progress", "dispatch.cap.in-review"} {
+		v, disp, err := env.Validate(key, "10", rt)
+		if err != nil || v != 10 || disp != "10" {
+			t.Errorf("%s=10: got (%#v, %q, %v)", key, v, disp, err)
+		}
+		v, disp, err = env.Validate(key, "不设", rt)
+		if err != nil || v != "不设" || disp != "不设" {
+			t.Errorf("%s=不设: got (%#v, %q, %v)", key, v, disp, err)
+		}
+		for _, bad := range []string{"0", "-1", "三个", "1.5", ""} {
+			if _, _, err := env.Validate(key, bad, rt); err == nil {
+				t.Errorf("%s=%q: want error, got nil", key, bad)
+			}
+		}
+	}
+}
+
+func TestValidateUnknownKeyListsKnownKeys(t *testing.T) {
+	_, _, err := env.Validate("dispatch.foo", "1", fakeRT(nil, ""))
+	if err == nil {
+		t.Fatal("expected error for unknown key")
+	}
+	for _, k := range []string{"dispatch.cap.triage", "dispatch.periods", "dispatch.skip", "runtime"} {
+		if !strings.Contains(err.Error(), k) {
+			t.Errorf("error %q does not list known key %q", err.Error(), k)
+		}
+	}
+}
+
+func TestValidateRuntime(t *testing.T) {
+	rt := fakeRT([]string{"claude-desktop", "orca"}, "")
+	v, disp, err := env.Validate("runtime", "orca", rt)
+	if err != nil || v != "orca" || disp != "orca" {
+		t.Fatalf("got (%#v, %q, %v)", v, disp, err)
+	}
+	_, _, err = env.Validate("runtime", "nope", rt)
+	if err == nil || !strings.Contains(err.Error(), "claude-desktop") || !strings.Contains(err.Error(), "orca") {
+		t.Fatalf("want error listing known runtimes, got %v", err)
+	}
+	_, _, err = env.Validate("runtime", "orca", fakeRT(nil, ""))
+	if err == nil {
+		t.Fatal("expected error when no runtime descriptions exist")
+	}
+}
+
+func TestValidatePeriodsAndOverlap(t *testing.T) {
+	rt := fakeRT(nil, "")
+	valid := []struct {
+		in   string
+		want string
+	}{
+		{"09:00–19:00 triage,in-design 3; 22:00–08:00 todo 1", "09:00–19:00 triage,in-design 3; 22:00–08:00 todo 1"},
+		{"9:00-19:00 triage 2; 19:00-22:00 in-design 1; 22:00-09:00 todo 1", "09:00–19:00 triage 2; 19:00–22:00 in-design 1; 22:00–09:00 todo 1"},
+	}
+	for _, tc := range valid {
+		v, disp, err := env.Validate("dispatch.periods", tc.in, rt)
+		if err != nil || v != tc.want || disp != tc.want {
+			t.Errorf("periods %q: got (%#v, %q, %v), want %q", tc.in, v, disp, err, tc.want)
+		}
+	}
+
+	overlaps := []struct {
+		in   string
+		seg1 string
+		seg2 string
+	}{
+		{"08:00–16:30 triage,in-design 2; 07:00–09:00 todo 1", "08:00–16:30", "07:00–09:00"},
+		{"22:00–08:00 todo 1; 07:30–12:00 triage 2", "22:00–08:00", "07:30–12:00"},
+		{"23:00–02:00 todo 1; 01:00–03:00 triage 1", "23:00–02:00", "01:00–03:00"},
+	}
+	for _, tc := range overlaps {
+		_, _, err := env.Validate("dispatch.periods", tc.in, rt)
+		if err == nil {
+			t.Errorf("expected overlap error for %q", tc.in)
+			continue
+		}
+		if !strings.Contains(err.Error(), tc.seg1) || !strings.Contains(err.Error(), tc.seg2) {
+			t.Errorf("overlap error %q should name both %q and %q", err.Error(), tc.seg1, tc.seg2)
+		}
+	}
+
+	bad := []string{
+		"",
+		"09:00–09:00 triage 1",
+		"25:00–10:00 triage 1",
+		"09:00–19:00 unknown 1",
+		"09:00–19:00 triage,triage 1",
+		"09:00–19:00 triage 0",
+		"09:00–19:00 triage",
+	}
+	for _, b := range bad {
+		if _, _, err := env.Validate("dispatch.periods", b, rt); err == nil {
+			t.Errorf("expected error for malformed periods %q", b)
+		}
+	}
+}
+
+func TestValidateSkip(t *testing.T) {
+	rt := fakeRT(nil, "")
+	v, disp, err := env.Validate("dispatch.skip", "", rt)
+	if err != nil || v != "" || disp != "" {
+		t.Fatalf("empty skip: (%#v, %q, %v)", v, disp, err)
+	}
+	v, disp, err = env.Validate("dispatch.skip", "foo, bar", rt)
+	if err != nil || v != "foo,bar" || disp != "foo,bar" {
+		t.Fatalf("skip: (%#v, %q, %v)", v, disp, err)
+	}
+	if _, _, err := env.Validate("dispatch.skip", "../evil", rt); err == nil {
+		t.Fatal("expected error for unsafe project name")
+	}
+}
+
+func TestValidateOrcaStatusInDesign(t *testing.T) {
+	rt := fakeRT(nil, "")
+	for _, good := range []string{"status-7", "status-9", "  status-12  ", "custom_col.1"} {
+		v, disp, err := env.Validate("orca.status.in-design", good, rt)
+		want := strings.TrimSpace(good)
+		if err != nil || v != want || disp != want {
+			t.Errorf("orca.status.in-design=%q: got (%#v, %q, %v), want %q", good, v, disp, err, want)
+		}
+	}
+	for _, bad := range []string{"", "   ", "-status", "status 7", "`status-7`", "a/b"} {
+		if _, _, err := env.Validate("orca.status.in-design", bad, rt); err == nil {
+			t.Errorf("orca.status.in-design=%q: want error, got nil", bad)
+		}
+	}
+}
+
+func TestReadWriteFileAndCorruptionErrorsNameKey(t *testing.T) {
+	homeDir := t.TempDir()
+	rt := fakeRT([]string{"claude-desktop", "orca"}, "")
+
+	m, err := env.ReadFile(homeDir, rt)
+	if err != nil || len(m) != 0 {
+		t.Fatalf("missing file: (%v, %v)", m, err)
+	}
+
+	err = env.WriteFile(homeDir, map[string]any{
+		"runtime":                  "orca",
+		"dispatch.cap.triage":      10,
+		"dispatch.cap.in-progress": "不设",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(homeDir, env.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantJSON := "{\n  \"dispatch.cap.in-progress\": \"不设\",\n  \"dispatch.cap.triage\": 10,\n  \"runtime\": \"orca\"\n}\n"
+	if string(raw) != wantJSON {
+		t.Fatalf("env.json:\ngot:\n%s\nwant:\n%s", string(raw), wantJSON)
+	}
+
+	got, err := env.ReadFile(homeDir, rt)
+	if err != nil || got["dispatch.cap.triage"] != 10 || got["dispatch.cap.in-progress"] != "不设" || got["runtime"] != "orca" {
+		t.Fatalf("ReadFile: (%#v, %v)", got, err)
+	}
+
+	corrupt := []struct {
+		body    string
+		wantKey string
+	}{
+		{`{"dispatch.cap.triage": 0}`, "dispatch.cap.triage"},
+		{`{"dispatch.cap.triage": "三个"}`, "dispatch.cap.triage"},
+		{`{"dispatch.cap.triage": 1.5}`, "dispatch.cap.triage"},
+		{`{"dispatch.cap.triage": true}`, "dispatch.cap.triage"},
+		{`{"dispatch.periods": "08:00–16:30 triage 2; 07:00–09:00 todo 1"}`, "dispatch.periods"},
+		{`{"runtime": "nope"}`, "runtime"},
+		{`{"runtime": 123}`, "runtime"},
+		{`{"orca.status.in-design": 7}`, "orca.status.in-design"},
+		{`{"orca.status.in-design": ""}`, "orca.status.in-design"},
+		{`{"dispatch.foo": 1}`, "dispatch.foo"},
+	}
+	for _, tc := range corrupt {
+		if err := os.WriteFile(filepath.Join(homeDir, env.FileName), []byte(tc.body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		_, err := env.ReadFile(homeDir, rt)
+		if err == nil || !strings.Contains(err.Error(), tc.wantKey) {
+			t.Errorf("corrupt %s: want error naming %q, got %v", tc.body, tc.wantKey, err)
+		}
+	}
+
+	if err := os.WriteFile(filepath.Join(homeDir, env.FileName), []byte("{bad"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := env.ReadFile(homeDir, rt); err == nil {
+		t.Fatal("expected error for broken JSON")
+	}
+}
+
+func TestResolveFiveLayersPrecedence(t *testing.T) {
+	homeDir := t.TempDir()
+	rtNoMarker := fakeRT([]string{"claude-desktop", "orca", "codex"}, "")
+	rtMarker := fakeRT([]string{"claude-desktop", "orca", "codex"}, "orca")
+	envMap := func(m map[string]string) env.Lookup { return func(k string) string { return m[k] } }
+
+	res, err := env.Resolve("dispatch.cap.triage", env.ResolveOptions{HomeDir: homeDir, Lookup: envMap(nil), Runtime: rtNoMarker})
+	if err != nil || res.Value != "6" || res.Source != env.SourceDefault {
+		t.Fatalf("default cap: %+v %v", res, err)
+	}
+	res, err = env.Resolve("runtime", env.ResolveOptions{HomeDir: homeDir, Lookup: envMap(nil), Runtime: rtNoMarker})
+	if err != nil || res.Value != "" || res.Source != env.SourceDefault || res.HasValue {
+		t.Fatalf("unset runtime: %+v %v", res, err)
+	}
+
+	if err := env.WriteFile(homeDir, map[string]any{"runtime": "claude-desktop", "dispatch.cap.triage": 10}); err != nil {
+		t.Fatal(err)
+	}
+	res, err = env.Resolve("runtime", env.ResolveOptions{HomeDir: homeDir, Lookup: envMap(nil), Runtime: rtNoMarker})
+	if err != nil || res.Value != "claude-desktop" || res.Source != env.SourceConfig || !res.HasValue {
+		t.Fatalf("config runtime: %+v %v", res, err)
+	}
+
+	res, err = env.Resolve("runtime", env.ResolveOptions{HomeDir: homeDir, Lookup: envMap(nil), Runtime: rtMarker})
+	if err != nil || res.Value != "orca" || res.Source != env.SourceMarker || !res.HasConfig || res.ConfigValue != "claude-desktop" {
+		t.Fatalf("marker runtime: %+v %v", res, err)
+	}
+
+	res, err = env.Resolve("runtime", env.ResolveOptions{
+		HomeDir: homeDir,
+		Lookup:  envMap(map[string]string{"IDEA_LOOP_RUNTIME": "codex"}),
+		Runtime: rtMarker,
+	})
+	if err != nil || res.Value != "codex" || res.Source != env.SourceEnv {
+		t.Fatalf("env runtime: %+v %v", res, err)
+	}
+
+	flagVal := "claude-desktop"
+	res, err = env.Resolve("runtime", env.ResolveOptions{
+		HomeDir:      homeDir,
+		Lookup:       envMap(map[string]string{"IDEA_LOOP_RUNTIME": "codex"}),
+		Runtime:      rtMarker,
+		FlagOverride: &flagVal,
+	})
+	if err != nil || res.Value != "claude-desktop" || res.Source != env.SourceFlag {
+		t.Fatalf("flag runtime: %+v %v", res, err)
+	}
+
+	_, err = env.Resolve("dispatch.cap.triage", env.ResolveOptions{
+		HomeDir: homeDir,
+		Lookup:  envMap(map[string]string{"IDEA_LOOP_DISPATCH_CAP_TRIAGE": "abc"}),
+		Runtime: rtNoMarker,
+	})
+	if err == nil || !strings.Contains(err.Error(), "IDEA_LOOP_DISPATCH_CAP_TRIAGE") {
+		t.Fatalf("expected invalid env var error naming variable, got %v", err)
+	}
+}
+
+func TestResolveEmptyEnvVarPresence(t *testing.T) {
+	homeDir := t.TempDir()
+	rtMarker := fakeRT([]string{"claude-desktop", "orca"}, "orca")
+	lookupMap := func(m map[string]string) env.LookupEnvFunc {
+		return func(k string) (string, bool) {
+			v, ok := m[k]
+			return v, ok
+		}
+	}
+
+	if err := env.WriteFile(homeDir, map[string]any{
+		"dispatch.skip":            "Foo,bar",
+		"dispatch.cap.triage":      10,
+		"dispatch.cap.in-design":   5,
+		"dispatch.cap.in-progress": 2,
+		"dispatch.cap.in-review":   3,
+		"dispatch.periods":         "08:00–16:00 triage 2",
+		"runtime":                  "claude-desktop",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := env.Resolve("dispatch.skip", env.ResolveOptions{
+		HomeDir:   homeDir,
+		LookupEnv: lookupMap(map[string]string{}),
+		Runtime:   rtMarker,
+	})
+	if err != nil || res.Value != "Foo,bar" || res.Source != env.SourceConfig {
+		t.Fatalf("unset dispatch.skip: %+v %v", res, err)
+	}
+
+	res, err = env.Resolve("dispatch.skip", env.ResolveOptions{
+		HomeDir:   homeDir,
+		LookupEnv: lookupMap(map[string]string{"IDEA_LOOP_DISPATCH_SKIP": ""}),
+		Runtime:   rtMarker,
+	})
+	if err != nil || res.Value != "" || !res.HasValue || res.Source != env.SourceEnv || !res.HasConfig || res.ConfigValue != "Foo,bar" {
+		t.Fatalf("empty IDEA_LOOP_DISPATCH_SKIP: %+v %v", res, err)
+	}
+
+	all, err := env.ResolveAll(env.ResolveOptions{
+		HomeDir:   homeDir,
+		LookupEnv: lookupMap(map[string]string{"IDEA_LOOP_DISPATCH_SKIP": ""}),
+		Runtime:   rtMarker,
+	})
+	if err != nil {
+		t.Fatalf("ResolveAll with empty skip: %v", err)
+	}
+	foundSkip := false
+	for _, item := range all {
+		if item.Key == "dispatch.skip" {
+			foundSkip = true
+			if item.Value != "" || item.Source != env.SourceEnv {
+				t.Fatalf("ResolveAll dispatch.skip: %+v", item)
+			}
+		}
+	}
+	if !foundSkip {
+		t.Fatal("ResolveAll missing dispatch.skip")
+	}
+
+	nonEmptyKeys := []string{
+		"dispatch.cap.triage",
+		"dispatch.cap.in-design",
+		"dispatch.cap.in-progress",
+		"dispatch.cap.in-review",
+		"dispatch.periods",
+		"orca.status.in-design",
+		"runtime",
+	}
+	for _, key := range nonEmptyKeys {
+		envName := env.EnvVarName(key)
+		_, err := env.Resolve(key, env.ResolveOptions{
+			HomeDir:   homeDir,
+			LookupEnv: lookupMap(map[string]string{envName: ""}),
+			Runtime:   rtMarker,
+		})
+		if err == nil || !strings.Contains(err.Error(), envName) {
+			t.Errorf("%s with empty %s: want error naming variable, got %v", key, envName, err)
+		}
+	}
+}

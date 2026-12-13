@@ -28,7 +28,14 @@ func dyna(env map[string]string, args ...string) outcome { return dynaIn(noCwd, 
 // dynaIn is dyna run in the directory cwd.
 func dynaIn(cwd string, env map[string]string, args ...string) outcome {
 	var out, errb bytes.Buffer
-	code := app.Run(args, app.IO{Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errb, Env: func(k string) string { return env[k] }, Cwd: cwd})
+	code := app.Run(args, app.IO{
+		Stdin:     strings.NewReader(""),
+		Stdout:    &out,
+		Stderr:    &errb,
+		Env:       func(k string) string { return env[k] },
+		LookupEnv: func(k string) (string, bool) { v, ok := env[k]; return v, ok },
+		Cwd:       cwd,
+	})
 	return outcome{out.String(), errb.String(), code}
 }
 

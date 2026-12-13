@@ -20,7 +20,7 @@ agy plugin install https://github.com/guohaonan-shy/harold-skills/tree/release/d
 
 In Codex, add the same repository as a marketplace and install `design-studio` from it.
 
-**Mobbin** (optional, needs a paid Mobbin plan) is the library references are taken from: log in once through `/mcp`.
+**Mobbin** (optional, needs a paid Mobbin plan) is the library references are taken from: configure the `mobbin` HTTP MCP server (`https://api.mobbin.com/mcp`) in your runtime and log in once; without it, reference lookup falls back with no reference images.
 
 ## Skills
 
@@ -45,17 +45,15 @@ In Codex, add the same repository as a marketplace and install `design-studio` f
 The definitions pin no model; whoever starts them picks one. Give the critic and the designer different models, so
 they do not share one blind spot.
 
-## Hooks and MCP servers
+## Hooks
 
 Two checks run after a file is written, and hand what they find back to the model: one on a canvas file (on a canvas with blocks it also checks the block labels and styles that read the browser window), and
-the official `@google/design.md` lint on `DESIGN.md`. Two MCP servers: `design-archive` (read-only lookups
-of the archive) and `mobbin`.
+the official `@google/design.md` lint on `DESIGN.md`.
 
 ## The command line
 
-The checks, the archive and the screenshots are the command line `dyna`, released on its own. `libexec/dyna` finds it for the hooks and the
-MCP server: `~/.local/bin/dyna`, else the one on `PATH`, else it downloads a release into `~/.local/bin/dyna`; one older than `dyna-version`
+The checks, the archive and the screenshots are the command line `dyna`, released on its own. `libexec/dyna` finds it for the hooks: `~/.local/bin/dyna`, else the one on `PATH`, else it downloads a release into `~/.local/bin/dyna`; one older than `dyna-version`
 asks for is upgraded first. It is not in a `bin/`, because Claude Code puts a plugin's `bin/` on `PATH`, where it would cover
-another plugin's `dyna`. When there is no usable one, a hook says so in one line and lets the session go on; an MCP server fails to start.
+another plugin's `dyna`. When there is no usable one, a hook says so in one line and lets the session go on.
 
 Tests are in `scripts/` (`node --test 'scripts/*.test.mjs'`).

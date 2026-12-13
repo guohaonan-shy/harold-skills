@@ -31,27 +31,27 @@ test('rule 2: an issue state is red; `status:` followed by anything else is not'
   for (const text of ['status: ok', 'status: done', 'built-in-design', 'status:donee']) assert.deepEqual(rulesOf('a.md', text), [], text);
 });
 
-test('rule 3: in markdown code and in .json, only the design and ui commands and the archive\'s MCP server', () => {
-  for (const text of ['`dyna issues set x todo`', '`dyna runtime show 浏览器`', '```\ndyna plugin root\n```', '`dyna serve start`', '`dyna mcp other`']) assert.deepEqual(rulesOf('a.md', text), [3], text);
-  for (const text of ['`dyna design lint x`', '`dyna ui lock a`', '`dyna --help`', '`dyna`', '`dyna mcp design-archive`', '文字里说 dyna issues 不算']) assert.deepEqual(rulesOf('a.md', text), [], text);
+test('rule 3: in markdown code and in .json, only the design and ui commands', () => {
+  for (const text of ['`dyna issues set x todo`', '`dyna runtime show 浏览器`', '```\ndyna plugin root\n```', '`dyna serve start`', '`dyna mcp design-archive`', '`dyna mcp other`']) assert.deepEqual(rulesOf('a.md', text), [3], text);
+  for (const text of ['`dyna design lint x`', '`dyna ui lock a`', '`dyna --help`', '`dyna`', '文字里说 dyna issues 不算']) assert.deepEqual(rulesOf('a.md', text), [], text);
   for (const text of ['`dyna design lint; dyna home map`', '`dyna design lint && dyna home map`', '```\ndyna design lint | dyna home map\n```']) assert.deepEqual(rulesOf('a.md', text), [3], text);
   assert.deepEqual(rulesOf('hooks/hooks.json', '"command": "dyna design lint --hook && dyna home map"'), [3]);
   const server = (args) => JSON.stringify({ mcpServers: { x: { command: './libexec/dyna', args } } }, null, 2);
-  assert.deepEqual(rulesOf('.mcp.json', server(['mcp', 'design-archive'])), []);
+  assert.deepEqual(rulesOf('.mcp.json', server(['mcp', 'design-archive'])), [3]);
   assert.deepEqual(rulesOf('.mcp.json', server(['home', 'map'])), [3]);
   assert.deepEqual(rulesOf('hooks/hooks.json', '"command": "\\"${CLAUDE_PLUGIN_ROOT}/libexec/dyna\\" home map --hook"'), [3]);
 });
 
 test('rule 3 in a script: a call of another command is red, whether written as a command line, through a variable or as an argument list', () => {
   const launcher = 'design-studio/libexec/dyna';
-  for (const text of ['dyna issues set x todo', '"$HOME/.local/bin/dyna" home map', 'exec "$bin" home map', '"$(find_dyna)" runtime show', '"${BIN}" mcp other', '"$bin" self upgrade; dyna issues', 'if dyna home where; then :; fi']) {
+  for (const text of ['dyna issues set x todo', '"$HOME/.local/bin/dyna" home map', 'exec "$bin" home map', '"$(find_dyna)" runtime show', '"${BIN}" mcp design-archive', '"${BIN}" mcp other', '"$bin" self upgrade; dyna issues', 'if dyna home where; then :; fi']) {
     assert.deepEqual(rulesOf(launcher, text), [3], text);
   }
-  for (const text of ['exec "$(find_dyna)" "$@"', '"$bin" design lint x', '"$bin" mcp design-archive', 'say "$bin 说不出自己的版本"']) assert.deepEqual(rulesOf(launcher, text), [], text);
+  for (const text of ['exec "$(find_dyna)" "$@"', '"$bin" design lint x', 'say "$bin 说不出自己的版本"']) assert.deepEqual(rulesOf(launcher, text), [], text);
 
   const script = 'design-studio/scripts/x.mjs';
-  for (const text of ["spawnSync('dyna', ['issues', 'set'])", "runDyna(['home', 'map'])", "execSync('dyna home where')", "run(bin, ['mcp', 'other'])"]) assert.deepEqual(rulesOf(script, text), [3], text);
-  for (const text of ["run(['design', 'lint'])", "run(['mcp', 'design-archive'])", "pages['home']", "test('the dyna on PATH goes first')"]) assert.deepEqual(rulesOf(script, text), [], text);
+  for (const text of ["spawnSync('dyna', ['issues', 'set'])", "runDyna(['home', 'map'])", "execSync('dyna home where')", "run(bin, ['mcp', 'design-archive'])", "run(bin, ['mcp', 'other'])"]) assert.deepEqual(rulesOf(script, text), [3], text);
+  for (const text of ["run(['design', 'lint'])", "pages['home']", "test('the dyna on PATH goes first')"]) assert.deepEqual(rulesOf(script, text), [], text);
   assert.deepEqual(coupledLines({ file: script, text: "const a = 1;\nspawnSync(bin, [\n  'home',\n  'map',\n]);\n", foreign: [], modules: MODULES }), [{ file: script, line: 2, rule: 3, text: 'dyna home map' }]);
   assert.deepEqual(rulesOf('design-studio/scripts/x.test.mjs', "runDyna(['home', 'map'])"), [3], 'a test is a script');
 });

@@ -228,7 +228,7 @@ func TestCheckTakesABoldNoAfterTheItemNameAsTheAnswerNotAsANewItemName(t *testin
 
 func TestTheModuleHelpDoesNotSayTheInjectionCarriesTheWholeCapabilitiesFile(t *testing.T) {
 	r := dyna(checkEnv(fakePlugin(t), ""), "runtime", "--help")
-	if r.code != 0 || strings.Contains(r.all(), "注入它的全文") || !strings.Contains(r.all(), "不带「能力模板」一节") || !strings.Contains(r.all(), "三处找得到的全部说明") {
+	if r.code != 0 || strings.Contains(r.all(), "注入它的全文") || strings.Contains(r.all(), "插件不带任何运行环境的说明") || !strings.Contains(r.all(), "不带「能力模板」一节") || !strings.Contains(r.all(), "四处找得到的全部说明") {
 		t.Fatalf("%+v", r)
 	}
 }
@@ -303,6 +303,55 @@ func TestCheckWithNoFileAndNoDescriptionAtAllIsAnErrorThatPointsAtSetup(t *testi
 	root := fakePlugin(t)
 	if r := dyna(checkEnv(root, ""), "runtime", "check"); r.code != 1 || !strings.Contains(r.all(), "/idea-loop:setup") {
 		t.Fatalf("%+v", r)
+	}
+}
+
+func TestCheckWithNoFileChecksPluginDescriptionsAndInheritance(t *testing.T) {
+	root := fakePlugin(t)
+	writeFile(t, filepath.Join(root, rt.DataDir, "fake.md"), fakeGood)
+	writeFile(t, filepath.Join(root, rt.DataDir, "fake-sub.md"),
+		"# fake-sub\n\n标记：`FAKE_SESSION` + `FAKE_SUB`\n基于：fake\n\n## 推送\n\n- **推一句话**：`sub push`\n")
+	writeFile(t, filepath.Join(root, rt.DataDir, "detail.md"), "# 细节参考\n\n没有标记行\n")
+
+	r := dyna(checkEnv(root, ""), "runtime", "check")
+	if r.code != 0 || len(lines(r.stdout)) != 1 || !strings.Contains(r.stdout, "核了 2 份") || strings.Contains(r.stdout, "detail") {
+		t.Fatalf("%+v", r)
+	}
+}
+
+func TestCheckWithNoFileNoticesWhenEarlierPlaceShadowsPluginWithoutChangingExitCode(t *testing.T) {
+	root := fakePlugin(t)
+	writeFile(t, filepath.Join(root, rt.DataDir, "fake.md"), fakeGood)
+
+	h := homeWith(t, map[string]string{"fake.md": fakeGood})
+	rHome := dyna(checkEnv(root, h), "runtime", "check")
+	if rHome.code != 0 || !strings.Contains(rHome.stdout, "通过") || !strings.Contains(rHome.stdout, "home 的 fake.md 盖住了插件版") {
+		t.Fatalf("home shadows valid: %+v", rHome)
+	}
+
+	repo := projectWith(t, map[string]string{"fake.md": fakeGood})
+	rProj := dynaIn(repo, checkEnv(root, ""), "runtime", "check")
+	if rProj.code != 0 || !strings.Contains(rProj.stdout, "通过") || !strings.Contains(rProj.stdout, "项目的 fake.md 盖住了插件版") {
+		t.Fatalf("project shadows valid: %+v", rProj)
+	}
+
+	u := userRootWith(t, map[string]string{"fake.md": fakeGood})
+	eUser := checkEnv(root, "")
+	eUser["HOME"] = u
+	rUser := dyna(eUser, "runtime", "check")
+	if rUser.code != 0 || !strings.Contains(rUser.stdout, "通过") || !strings.Contains(rUser.stdout, "用户根目录的 fake.md 盖住了插件版") {
+		t.Fatalf("user root shadows valid: %+v", rUser)
+	}
+
+	hBad := homeWith(t, map[string]string{"fake.md": "# fake\n\n标记：`FAKE_SESSION`\n\n## 推送\n\n- **推一句话**：`x`\n"})
+	rBad := dyna(checkEnv(root, hBad), "runtime", "check")
+	if rBad.code != 1 || !strings.Contains(rBad.stdout, "「定时任务」") || !strings.Contains(rBad.stdout, "home 的 fake.md 盖住了插件版") {
+		t.Fatalf("home shadows invalid: %+v", rBad)
+	}
+
+	rFile := dyna(checkEnv(root, h), "runtime", "check", filepath.Join(h, "runtime", "fake.md"))
+	if rFile.code != 0 || strings.Contains(rFile.stdout, "盖住了插件版") {
+		t.Fatalf("explicit file should not emit shadowing notice: %+v", rFile)
 	}
 }
 
@@ -383,5 +432,98 @@ func TestTheCapabilityTableAndTheFallbacksAreTheOnesThatWereThereBeforeTheTempla
 	// here the part that matters to the commands: the capability list is the closed set of twelve
 	if got := capabilities(t); len(got) != 12 {
 		t.Fatalf("%v", got)
+	}
+}
+
+// ---- subagent casting table coverage ----
+
+const checkCapabilitiesWithSubagent = `这是能力清单。
+
+## 能力清单
+
+| 能力 | 通用流程要它做什么 | 做不到时 |
+|---|---|---|
+| 子代理 | 按角色起子代理 | 退路 |
+| 推送 | 提醒人 | 退路 |
+
+## 退路
+
+走退路。
+
+## 能力模板
+
+### 子代理
+
+- **派一个子代理**：传入：角色；拿回：交回；做不到时：退路。
+
+### 推送
+
+- **推一句话**：传入：一句话；拿回：已推出；做不到时：退路。
+`
+
+func fakePluginWithAgents(t *testing.T, agents ...string) string {
+	t.Helper()
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, rt.DataDir, rt.CapabilitiesFile), checkCapabilitiesWithSubagent)
+	for _, a := range agents {
+		writeFile(t, filepath.Join(root, "agents", a+".md"), "---\nname: "+a+"\ndescription: test\n---\n\nbody\n")
+	}
+	return root
+}
+
+func TestCheckRequiresEveryPluginAgentInSubagentCastingTable(t *testing.T) {
+	root := fakePluginWithAgents(t, "explorer", "implementer", "verifier")
+	missingVerifier := "# env\n\n标记：`ENV_VAR`\n\n## 子代理\n\n### 角色选角表\n\n" +
+		"| 角色 | 隔离 worktree | 模型 |\n|---|---|---|\n" +
+		"| `explorer` | 否 | flash |\n" +
+		"| `implementer` | 是 | inherit |\n\n" +
+		"- **派一个子代理**：照上表。\n\n" +
+		"## 推送\n\n- **推一句话**：`env push`\n"
+	file := filepath.Join(t.TempDir(), "env.md")
+	writeFile(t, file, missingVerifier)
+
+	r := dyna(checkEnv(root, ""), "runtime", "check", file)
+	if r.code != 1 || !strings.Contains(r.all(), "「子代理」") || !strings.Contains(r.all(), "verifier") {
+		t.Fatalf("expected missing verifier error, got: %+v", r)
+	}
+
+	withVerifier := strings.Replace(missingVerifier,
+		"| `implementer` | 是 | inherit |\n",
+		"| `implementer` | 是 | inherit |\n| `verifier` | 否 | inherit |\n", 1)
+	writeFile(t, file, withVerifier)
+	if r := dyna(checkEnv(root, ""), "runtime", "check", file); r.code != 0 {
+		t.Fatalf("expected pass after adding verifier, got: %+v", r)
+	}
+}
+
+func TestCheckSkipsCastingTableCheckWhenSubagentSectionHasNoTable(t *testing.T) {
+	root := fakePluginWithAgents(t, "explorer", "verifier")
+	noTable := "# desk\n\n标记：没有\n\n## 子代理\n\n- **派一个子代理**：直接用原生工具。\n\n## 推送\n\n- **推一句话**：`desk push`\n"
+	file := filepath.Join(t.TempDir(), "desk.md")
+	writeFile(t, file, noTable)
+	if r := dyna(checkEnv(root, ""), "runtime", "check", file); r.code != 0 {
+		t.Fatalf("description without casting table should pass, got: %+v", r)
+	}
+}
+
+func TestCheckValidatesCastingTableAfterBaseInheritanceMerge(t *testing.T) {
+	root := fakePluginWithAgents(t, "explorer", "verifier")
+	baseMissing := "# base\n\n标记：`BASE_VAR`\n\n## 子代理\n\n### 角色选角表\n\n" +
+		"| 角色 | 模型 |\n|---|---|\n" +
+		"| `explorer` | flash |\n\n" +
+		"- **派一个子代理**：照上表。\n\n" +
+		"## 推送\n\n- **推一句话**：`base push`\n"
+	child := "# child\n\n标记：`BASE_VAR` + `CHILD_VAR`\n基于：base\n\n## 推送\n\n- **推一句话**：`child push`\n"
+
+	h := homeWith(t, map[string]string{"base.md": baseMissing, "child.md": child})
+	r := dyna(checkEnv(root, h), "runtime", "check", filepath.Join(h, "runtime", "child.md"))
+	if r.code != 1 || !strings.Contains(r.all(), "「子代理」") || !strings.Contains(r.all(), "verifier") {
+		t.Fatalf("inherited casting table missing verifier should fail, got: %+v", r)
+	}
+
+	baseFull := strings.Replace(baseMissing, "| `explorer` | flash |\n", "| `explorer` / `verifier` | inherit |\n", 1)
+	writeFile(t, filepath.Join(h, "runtime", "base.md"), baseFull)
+	if r := dyna(checkEnv(root, h), "runtime", "check", filepath.Join(h, "runtime", "child.md")); r.code != 0 {
+		t.Fatalf("inherited casting table with verifier should pass, got: %+v", r)
 	}
 }

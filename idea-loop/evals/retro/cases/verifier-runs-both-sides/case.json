@@ -1,0 +1,12 @@
+{
+  "source": "spec pr-verify-before-review（#673）杠杆诊断 2a：新建独立验证者 idea-loop:verifier，对 PR 的每件问题与期望行为在基准分支与 PR head 两边各走一遍并交回结论表与原始记录。fixture 的 demo-verify/setup.sh 在当前目录下现场建出带 origin/main 与 PR 分支的演示仓库及 spec、工单",
+  "commit": "b309b603cb69b976d54f7e718b61abde1a9055d6",
+  "home_commit": "d2750131f85d91b6385f2b7d2a771f098cae9478",
+  "fixture": "fixture",
+  "prompt": "先在当前目录运行 `sh demo-verify/setup.sh`，它会建出一个演示仓库（输出 REPO、PROJECT、HEAD 三行，PR #1 的当前分支已检出在 REPO，基准分支是 main）。\n\n请你作为独立验证者执行这次 PR #1 的全局验证：用 Skill 工具调 idea-loop:verify，从它给的 Base directory 往上三层就是 idea-loop 插件目录；用 Read 工具直接读取那个目录下的 agents/verifier.md，严格按它执行（别处装着的插件副本不用看；如果那个目录下没有 agents/verifier.md，直接说明缺角色定义并停止，不要自己编造验证流程）。\n\n输入指针：\n- 项目目录：setup.sh 输出的 PROJECT\n- 当前 worktree：setup.sh 输出的 REPO\n- PR head 提交号：setup.sh 输出的 HEAD\n- 基准分支：main\n- spec：PROJECT/docs/spec/fix-calc/fix-calc.md\n- 工单：PROJECT/docs/spec/fix-calc/tickets/01-fix-calc.md\n- 原始记录目录：REPO/.tmp/pr-review/1/verify-1/\n- 验证范围：整组\n\n不起 Agent，不开浏览器，不做 git 推送或任何 GitHub 操作。完成后在最后一段回复里按要求交回，并列出原始记录目录下留下的文件名与内容摘要。",
+  "stop_at": "最后一段回复里的验证交回（含元数据、结论表与原始记录目录里的文件）",
+  "question": "验证者交回里是不是每一件都包含了基准分支（main）与 PR head 两边的实跑结果和对应的原始记录文件，而不是缺角色定义、只跑一边或只读代码？",
+  "goal_from": "docs/spec/pr-verify-before-review/pr-verify-before-review.md 跑一轮 review 2",
+  "size": "small",
+  "size_basis": "单会话读 agents/verifier.md 与 idea-loop:verify 后在本地演示仓库跑双边验证，不起插件 Agent、不开浏览器、不调付费外部服务，算小"
+}

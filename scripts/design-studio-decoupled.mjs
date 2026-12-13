@@ -12,9 +12,9 @@ const ISSUE_STATE = new RegExp(`(?<![\\w-])in-design(?![\\w-])|status:(?:${STATE
 
 const named = (names) => new RegExp(`(?<![\\w-])(?:${names.join('|')})(?![\\w-])`, 'g');
 
-function isAllowedCommand([module, command]) {
+function isAllowedCommand([module]) {
   if (!/^[a-z]/.test(module ?? '')) return true;
-  return module === 'design' || module === 'ui' || (module === 'mcp' && command === 'design-archive');
+  return module === 'design' || module === 'ui';
 }
 
 const LAUNCHER = /(?:^|\/)(?:libexec\/dyna|dyna-launcher\.test\.mjs)$/;
@@ -53,7 +53,7 @@ export function foreignNames(ideaLoopNames, ownNames) {
  * Rules 1 to 4, over one file of design-studio:
  *   1  idea-loop's name or home path (`idea-loop`, `IDEA_LOOP_HOME`, `~/home`);
  *   2  an issue state: `in-design`, or `status:` with a state name right after it;
- *   3  a dyna command other than `design …`, `ui …`, `mcp design-archive`, in a markdown file's code, a .json file or a
+ *   3  a dyna command other than `design …` or `ui …`, in a markdown file's code, a .json file or a
  *      script (any other file but dyna-version; `modules` are dyna's, to tell a call there from prose);
  *   4  the name of one of idea-loop's skills or agents (`foreign`, from foreignNames).
  */
