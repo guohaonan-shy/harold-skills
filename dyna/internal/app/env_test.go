@@ -2,9 +2,11 @@ package app_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -244,5 +246,230 @@ func TestEnvSetWriteSucceedsButCommitFailsKeepsFile(t *testing.T) {
 	}
 	if !strings.Contains(string(raw), `"dispatch.cap.triage": 10`) {
 		t.Fatalf("env.json should keep new value, got: %s", string(raw))
+	}
+}
+
+func TestEnvImportEndToEnd(t *testing.T) {
+	w := newEnvWorld(t, true)
+	dispatchMD := `# 调度
+
+| 时段 | 派什么 | 每轮最多新开 |
+|---|---|---|
+| 08:30–18:00 | triage, in-design | 2 |
+| 22:00–07:00 | todo | 1 |
+
+| 状态 | 同时开着最多 |
+|---|---|
+| triage | 3 |
+| in-design | 5 |
+| in-progress | 2 |
+| in-review | 不设 |
+
+不调度的项目：Foo, bar
+`
+	dispatchPath := filepath.Join(w.home, "DISPATCH.md")
+	homeSelectedPath := filepath.Join(w.home, "runtime", "selected")
+	userSelectedPath := filepath.Join(filepath.Dir(w.home), ".idea-loop", "runtime", "selected")
+	writeFile(t, dispatchPath, dispatchMD)
+	writeFile(t, homeSelectedPath, "claude-desktop\n")
+	if err := os.MkdirAll(filepath.Dir(userSelectedPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, userSelectedPath, "orca\n")
+	gitRun(t, w.home, "add", "DISPATCH.md", "runtime/selected")
+	gitRun(t, w.home, "commit", "-q", "-m", "add legacy files")
+	headBefore := gitRun(t, w.home, "rev-parse", "HEAD")
+
+	// Before import: readers refuse with transition notice.
+	if _, errs, code := w.run(nil, "home", "dispatch", "--at=09:00"); code != 1 || !strings.Contains(errs, "dyna env import") {
+		t.Fatalf("home dispatch before import: code=%d err=%q", code, errs)
+	}
+	if _, errs, code := w.run(nil, "runtime", "name"); code != 1 || !strings.Contains(errs, "dyna env import") {
+		t.Fatalf("runtime name before import: code=%d err=%q", code, errs)
+	}
+
+	// Run import
+	out, errs, code := w.run(nil, "env", "import")
+	if code != 0 {
+		t.Fatalf("env import failed: code=%d out=%q err=%q", code, out, errs)
+	}
+
+	// All legacy files (home + user root) must be deleted.
+	for _, p := range []string{dispatchPath, homeSelectedPath, userSelectedPath} {
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			t.Errorf("legacy file %s still exists (err=%v)", p, err)
+		}
+	}
+
+	// Home has exactly one new commit and a clean working tree.
+	headAfter := gitRun(t, w.home, "rev-parse", "HEAD")
+	if headAfter == headBefore {
+		t.Fatal("expected a home commit from env import")
+	}
+	if parent := gitRun(t, w.home, "rev-parse", "HEAD~1"); parent != headBefore {
+		t.Fatalf("expected exactly 1 commit, HEAD~1=%s want %s", parent, headBefore)
+	}
+	if st := gitRun(t, w.home, "status", "--porcelain"); st != "" {
+		t.Fatalf("home working tree not clean after import:\n%s", st)
+	}
+
+	// env.json has migrated keys (home selected wins over user-root selected).
+	raw, err := os.ReadFile(filepath.Join(w.home, env.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`"dispatch.cap.triage": 3`,
+		`"dispatch.cap.in-design": 5`,
+		`"dispatch.cap.in-progress": 2`,
+		`"dispatch.cap.in-review": "不设"`,
+		`"dispatch.periods": "08:30–18:00 triage,in-design 2; 22:00–07:00 todo 1"`,
+		`"dispatch.skip": "Foo,bar"`,
+		`"runtime": "claude-desktop"`,
+	} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("env.json missing %s:\n%s", want, string(raw))
+		}
+	}
+
+	// After import: home dispatch matches original DISPATCH.md semantics, runtime name returns claude-desktop.
+	out, errs, code = w.run(nil, "home", "dispatch", "--at=09:00")
+	if code != 0 {
+		t.Fatalf("home dispatch after import: code=%d err=%q", code, errs)
+	}
+	var got struct {
+		At       string   `json:"at"`
+		Dispatch []string `json:"dispatch"`
+		PerRound int      `json:"perRound"`
+		Caps     struct {
+			Triage     *int `json:"triage"`
+			InDesign   *int `json:"in-design"`
+			InProgress *int `json:"in-progress"`
+			InReview   *int `json:"in-review"`
+		} `json:"caps"`
+		Skip []string `json:"skip"`
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.At != "09:00" || !reflect.DeepEqual(got.Dispatch, []string{"triage", "in-design"}) || got.PerRound != 2 ||
+		*got.Caps.Triage != 3 || *got.Caps.InDesign != 5 || *got.Caps.InProgress != 2 || got.Caps.InReview != nil ||
+		!reflect.DeepEqual(got.Skip, []string{"Foo", "bar"}) {
+		t.Fatalf("unexpected dispatch output after import: %+v", got)
+	}
+
+	out, errs, code = w.run(nil, "runtime", "name")
+	if code != 0 || strings.TrimSpace(out) != "claude-desktop" {
+		t.Fatalf("runtime name after import: code=%d out=%q err=%q", code, out, errs)
+	}
+}
+
+func TestEnvImportBoundaries(t *testing.T) {
+	// 1. No legacy files -> 没有要迁移的, exit 0
+	w := newEnvWorld(t, true)
+	out, errs, code := w.run(nil, "env", "import")
+	if code != 0 || !strings.Contains(out, "没有要迁移的") {
+		t.Fatalf("no legacy files: code=%d out=%q err=%q", code, out, errs)
+	}
+
+	// 2. Conflict between env.json and legacy files -> refuse, list conflicting keys and both values, touch nothing
+	_, errs, code = w.run(nil, "env", "set", "dispatch.cap.triage", "10")
+	if code != 0 {
+		t.Fatalf("seed set: %s", errs)
+	}
+	_, errs, code = w.run(nil, "env", "set", "runtime", "orca")
+	if code != 0 {
+		t.Fatalf("seed runtime set: %s", errs)
+	}
+	envPath := filepath.Join(w.home, env.FileName)
+	beforeEnv, _ := os.ReadFile(envPath)
+	beforeHead := gitRun(t, w.home, "rev-parse", "HEAD")
+
+	dispatchPath := filepath.Join(w.home, "DISPATCH.md")
+	selectedPath := filepath.Join(w.home, "runtime", "selected")
+	writeFile(t, dispatchPath, "| 状态 | 同时开着最多 |\n|---|---|\n| triage | 3 |\n")
+	writeFile(t, selectedPath, "claude-desktop\n")
+
+	_, errs, code = w.run(nil, "env", "import")
+	if code == 0 {
+		t.Fatal("expected conflict error")
+	}
+	for _, want := range []string{"dispatch.cap.triage", "10", "3", "runtime", "orca", "claude-desktop"} {
+		if !strings.Contains(errs, want) {
+			t.Errorf("conflict stderr missing %q:\n%s", want, errs)
+		}
+	}
+	afterEnv, _ := os.ReadFile(envPath)
+	if !bytes.Equal(beforeEnv, afterEnv) {
+		t.Fatal("env.json changed on conflict")
+	}
+	if _, err := os.Stat(dispatchPath); err != nil {
+		t.Fatal("DISPATCH.md should remain on conflict")
+	}
+	if _, err := os.Stat(selectedPath); err != nil {
+		t.Fatal("selected should remain on conflict")
+	}
+	if got := gitRun(t, w.home, "rev-parse", "HEAD"); got != beforeHead {
+		t.Fatal("unexpected commit on conflict")
+	}
+
+	// 3. Overlapping periods or bad format in DISPATCH.md -> refuse and touch nothing
+	w2 := newEnvWorld(t, true)
+	badDispatchPath := filepath.Join(w2.home, "DISPATCH.md")
+	writeFile(t, badDispatchPath, "| 时段 | 派什么 | 每轮最多新开 |\n|---|---|---|\n| 08:00–16:30 | triage, in-design | 2 |\n| 07:00–09:00 | todo | 1 |\n")
+	_, errs, code = w2.run(nil, "env", "import")
+	if code == 0 || !strings.Contains(errs, "重叠") {
+		t.Fatalf("overlap import: code=%d err=%q", code, errs)
+	}
+	if _, err := os.Stat(badDispatchPath); err != nil {
+		t.Fatal("DISPATCH.md should remain on overlap error")
+	}
+	if _, err := os.Stat(filepath.Join(w2.home, env.FileName)); !os.IsNotExist(err) {
+		t.Fatal("env.json should not be created on overlap error")
+	}
+
+	writeFile(t, badDispatchPath, "| 时段 | 派什么 | 每轮最多新开 |\n|---|---|---|\n| 08:00–16:30 | done | 2 |\n")
+	_, errs, code = w2.run(nil, "env", "import")
+	if code == 0 || !strings.Contains(errs, "DISPATCH.md") {
+		t.Fatalf("bad format import: code=%d err=%q", code, errs)
+	}
+	if _, err := os.Stat(badDispatchPath); err != nil {
+		t.Fatal("DISPATCH.md should remain on format error")
+	}
+}
+
+func TestEnvWiredReadersAndOverrides(t *testing.T) {
+	w := newEnvWorld(t, true)
+
+	// set dispatch.cap.triage 10 -> home dispatch immediately reflects 10
+	if _, errs, code := w.run(nil, "env", "set", "dispatch.cap.triage", "10"); code != 0 {
+		t.Fatalf("set triage cap: %s", errs)
+	}
+	out, errs, code := w.run(nil, "home", "dispatch", "--at=10:00")
+	if code != 0 {
+		t.Fatalf("home dispatch: code=%d err=%q", code, errs)
+	}
+	if !strings.Contains(out, `"triage": 10`) {
+		t.Fatalf("home dispatch did not reflect set cap:\n%s", out)
+	}
+
+	// Bad env var -> exit 1 naming the variable
+	_, errs, code = w.run(map[string]string{"IDEA_LOOP_DISPATCH_CAP_TRIAGE": "abc"}, "home", "dispatch", "--at=10:00")
+	if code != 1 || !strings.Contains(errs, "IDEA_LOOP_DISPATCH_CAP_TRIAGE") {
+		t.Fatalf("bad env var on home dispatch: code=%d err=%q", code, errs)
+	}
+
+	// set runtime claude-desktop -> runtime name follows priority (env > marker > config)
+	if _, errs, code := w.run(nil, "env", "set", "runtime", "claude-desktop"); code != 0 {
+		t.Fatalf("set runtime: %s", errs)
+	}
+	if out, errs, code := w.run(nil, "runtime", "name"); code != 0 || strings.TrimSpace(out) != "claude-desktop" {
+		t.Fatalf("runtime name (config): code=%d out=%q err=%q", code, out, errs)
+	}
+	if out, errs, code := w.run(map[string]string{"ORCA_APP_VERSION": "1.4.277"}, "runtime", "name"); code != 0 || strings.TrimSpace(out) != "orca" {
+		t.Fatalf("runtime name (marker): code=%d out=%q err=%q", code, out, errs)
+	}
+	if out, errs, code := w.run(map[string]string{"ORCA_APP_VERSION": "1.4.277", "IDEA_LOOP_RUNTIME": "claude-desktop"}, "runtime", "name"); code != 0 || strings.TrimSpace(out) != "claude-desktop" {
+		t.Fatalf("runtime name (env): code=%d out=%q err=%q", code, out, errs)
 	}
 }

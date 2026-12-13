@@ -11,6 +11,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/env"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/gitrun"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
@@ -312,12 +313,38 @@ func (d Detection) Unknown() error {
 	return nexterr.Plain("%s", msg)
 }
 
+// LegacySelectedFiles returns all existing runtime/selected files across the three Places in priority order.
+func LegacySelectedFiles(e home.Env, cwd string) []string {
+	var found []string
+	for _, pl := range Places(e, cwd) {
+		p := filepath.Join(pl.Dir, SelectedFile)
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			found = append(found, p)
+		}
+	}
+	return found
+}
+
+func legacySelectedNotice(paths []string) string {
+	return strings.Join(paths, "、") + " 已改由 dyna env 管，跑 `dyna env import`"
+}
+
 // Detect is the environment this session is in, in this order: a forced name (IDEA_LOOP_RUNTIME) that is a known
-// one; the first known environment, by name, whose marker variable has a value; the one the human picked in the
-// first `selected` file of the three places; otherwise none. A forced name that is not known is an error, never
-// a guess; a pick that matches no description is noted and counts as no pick.
-func Detect(env home.Env, cwd string) (Detection, error) {
-	docs := Known(env, cwd)
+// one; the most specific known environment whose marker variables all have a value; the `runtime` key in dyna env
+// (<home>/env.json); otherwise none. If any legacy runtime/selected file still exists in the three Places, Detect
+// refuses with the migration hint.
+func Detect(e home.Env, cwd string) (Detection, error) {
+	det, _, err := detect(e, cwd, false)
+	return det, err
+}
+
+func detect(e home.Env, cwd string, allowLegacy bool) (Detection, []string, error) {
+	legacy := LegacySelectedFiles(e, cwd)
+	if !allowLegacy && len(legacy) > 0 {
+		return Detection{}, legacy, nexterr.Plain("%s", legacySelectedNotice(legacy))
+	}
+
+	docs := Known(e, cwd)
 	find := func(name string) (Doc, bool) {
 		for _, d := range docs {
 			if d.Name == name {
@@ -328,39 +355,42 @@ func Detect(env home.Env, cwd string) (Detection, error) {
 	}
 	pick := func(d Doc, notes ...string) Detection { return Detection{Name: d.Name, Path: d.Path, Notes: notes} }
 
-	if forced := env(EnvRuntime); forced != "" {
+	if forced := e(EnvRuntime); forced != "" {
 		if d, ok := find(forced); ok {
-			return pick(d), nil
+			return pick(d), legacy, nil
 		}
 		if len(docs) == 0 {
-			return Detection{}, nexterr.Plain("%s=%s is not a known runtime: there is no runtime description; %s", EnvRuntime, forced, SetupHint)
+			return Detection{}, legacy, nexterr.Plain("%s=%s is not a known runtime: there is no runtime description; %s", EnvRuntime, forced, SetupHint)
 		}
-		return Detection{}, nexterr.Plain("%s=%s is not a known runtime; known: %s", EnvRuntime, forced, docNames(docs))
+		return Detection{}, legacy, nexterr.Plain("%s=%s is not a known runtime; known: %s", EnvRuntime, forced, docNames(docs))
 	}
 
-	if d, notes, ok := matchMarkers(docs, env); ok {
-		return pick(d, notes...), nil
+	if d, notes, ok := matchMarkers(docs, e); ok {
+		return pick(d, notes...), legacy, nil
 	}
 
-	for _, pl := range Places(env, cwd) {
-		b, err := os.ReadFile(filepath.Join(pl.Dir, SelectedFile))
+	homeDir := home.Dir(e)
+	if homeDir != "" {
+		knownNames := make([]string, len(docs))
+		for i, d := range docs {
+			knownNames[i] = d.Name
+		}
+		res, err := env.Resolve("runtime", env.ResolveOptions{
+			HomeDir: homeDir,
+			Runtime: env.RuntimeSource{
+				KnownNames: func() []string { return knownNames },
+			},
+		})
 		if err != nil {
-			continue
+			return Detection{}, legacy, err
 		}
-		sel := strings.TrimSpace(string(b))
-		if sel == "" {
-			continue
+		if res.HasValue {
+			if d, ok := find(res.Value); ok {
+				return pick(d), legacy, nil
+			}
 		}
-		if d, ok := find(sel); ok {
-			return pick(d), nil
-		}
-		known := "没有任何运行环境说明"
-		if len(docs) > 0 {
-			known = "认识的：" + docNames(docs)
-		}
-		return Detection{Notes: []string{pl.Label + "的 runtime/" + SelectedFile + " 写的「" + sel + "」找不到运行环境说明，当作没选；" + known + "。"}}, nil
 	}
-	return Detection{}, nil
+	return Detection{}, legacy, nil
 }
 
 type mdSection struct {

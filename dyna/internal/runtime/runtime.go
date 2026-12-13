@@ -149,9 +149,13 @@ func Inject(section string, env home.Env, cwd string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	det, err := Detect(env, cwd)
+	det, legacy, err := detect(env, cwd, true)
 	if err != nil {
 		return "", err
+	}
+	prefix := ""
+	if len(legacy) > 0 {
+		prefix = legacySelectedNotice(legacy) + "\n\n"
 	}
 	if section == "runtime" {
 		body, err := p.read(DataDir, CapabilitiesFile)
@@ -163,20 +167,20 @@ func Inject(section string, env home.Env, cwd string) (string, error) {
 			name = det.Name
 		}
 		// the template is for writing a description, not for a session that uses one
-		return "当前运行环境：" + name + "\n以下是运行环境的能力清单，开场注入，不必再取。\n\n" + strings.TrimSpace(withoutSection(body, TemplateTitle)) + "\n", nil
+		return prefix + "当前运行环境：" + name + "\n以下是运行环境的能力清单，开场注入，不必再取。\n\n" + strings.TrimSpace(withoutSection(body, TemplateTitle)) + "\n", nil
 	}
 	notes := ""
 	for _, n := range det.Notes {
 		notes += n + "\n"
 	}
 	if det.None() {
-		return notes + "没有运行环境说明，" + SetupHint + "\n", nil
+		return prefix + notes + "没有运行环境说明，" + SetupHint + "\n", nil
 	}
 	body, err := p.readDescription(det.Name, det.Path, env, cwd)
 	if err != nil {
 		return "", err
 	}
-	return notes + "以下是运行环境「" + det.Name + "」的做法全文，开场注入，不必再取。\n\n" + body + "\n", nil
+	return prefix + notes + "以下是运行环境「" + det.Name + "」的做法全文，开场注入，不必再取。\n\n" + body + "\n", nil
 }
 
 // sectionOf is the `## <title>` section of a markdown text, heading line and its `###` subsections included, up

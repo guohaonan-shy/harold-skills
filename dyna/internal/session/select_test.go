@@ -6,6 +6,7 @@ package session_test
 // `基于：` chain with an implementation. A runtime with none is an error that says so; dyna never guesses its commands.
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -34,7 +35,8 @@ func TestARuntimeBasedOnOrcaDrivesOrcaWithTheBasesGroupTable(t *testing.T) {
 
 func TestARuntimeWithoutAnImplementationSaysSoAndCallsNoConsole(t *testing.T) {
 	desk := "# desk\n\n标记：没有\n\n## 会话管理\n\n- **列会话**：`mcp__sessions__list`\n"
-	w := newWorld(t, map[string]string{"desk.md": desk, "orca.md": orcaMD, "selected": "desk\n"}, nil)
+	w := newWorld(t, map[string]string{"desk.md": desk, "orca.md": orcaMD}, nil)
+	write(t, filepath.Join(w.env["IDEA_LOOP_HOME"], "env.json"), `{"runtime": "desk"}`+"\n")
 	r := w.dyna(noCwd, "session", "list", "--json")
 	if r.code != 1 || !strings.Contains(r.stderr, "desk") || !strings.Contains(r.stderr, "没有 dyna 的会话管理实现") || !strings.Contains(r.stderr, "orca") || len(w.calls()) != 0 {
 		t.Fatalf("%+v %q", r, w.calls())

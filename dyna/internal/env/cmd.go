@@ -16,11 +16,12 @@ import (
 
 // Deps is what the env commands reach outside the process through.
 type Deps struct {
-	Env     Lookup
-	HomeDir func() string
-	Stdout  io.Writer
-	Runtime RuntimeSource
-	Commit  func(message string, files []string) ([]string, error)
+	Env        Lookup
+	HomeDir    func() string
+	Stdout     io.Writer
+	Runtime    RuntimeSource
+	Commit     func(message string, files []string) ([]string, error)
+	LoadLegacy func() (LegacyImport, error)
 }
 
 func (d Deps) env() Lookup {
@@ -202,7 +203,12 @@ func Command(d Deps) *cobra.Command {
 	listCmd.Args = cobra.NoArgs
 	listCmd.Flags().Bool("json", false, "以 JSON 输出")
 
-	root.AddCommand(getCmd, setCmd, unsetCmd, listCmd)
+	importCmd := leaf("import", "一次性迁移：把 home 的 DISPATCH.md 和三处的 runtime/selected 迁入 env.json，删掉旧文件并一次提交到 home", func(cmd *cobra.Command, args []string) error {
+		return runImport(d)
+	})
+	importCmd.Args = cobra.NoArgs
+
+	root.AddCommand(getCmd, setCmd, unsetCmd, listCmd, importCmd)
 	return root
 }
 

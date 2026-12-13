@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -20,6 +21,7 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/dreaming"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/env"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/git"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/gitrun"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/issues"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
@@ -150,7 +152,73 @@ func envCommand(io IO) *cobra.Command {
 			res, err := home.Commit(message, files, cwd(), e)
 			return res.Lines, err
 		},
+		LoadLegacy: func() (env.LegacyImport, error) {
+			return loadLegacyEnv(e, cwd())
+		},
 	})
+}
+
+func loadLegacyEnv(e home.Env, cwd string) (env.LegacyImport, error) {
+	homeDir := home.Dir(e)
+	out := env.LegacyImport{Keys: map[string]string{}}
+
+	isTrackedInHome := func(absPath string) bool {
+		if homeDir == "" {
+			return false
+		}
+		realHome, err1 := filepath.EvalSymlinks(homeDir)
+		realPath, err2 := filepath.EvalSymlinks(absPath)
+		if err1 != nil || err2 != nil {
+			realHome, realPath = homeDir, absPath
+		}
+		rel, err := filepath.Rel(realHome, realPath)
+		if err != nil || strings.HasPrefix(rel, "..") || filepath.IsAbs(rel) {
+			return false
+		}
+		_, err = gitrun.Run(realHome, "ls-files", "--error-unmatch", "--", rel)
+		return err == nil
+	}
+
+	if homeDir != "" {
+		dispatchPath := filepath.Join(homeDir, home.DispatchFile)
+		if st, err := os.Stat(dispatchPath); err == nil && !st.IsDir() {
+			b, err := os.ReadFile(dispatchPath)
+			if err != nil {
+				return env.LegacyImport{}, fmt.Errorf("读不了 %s：%v", dispatchPath, err)
+			}
+			keys, err := home.ParseDispatchImport(string(b))
+			if err != nil {
+				return env.LegacyImport{}, err
+			}
+			for k, v := range keys {
+				out.Keys[k] = v
+			}
+			out.DeletePaths = append(out.DeletePaths, dispatchPath)
+			if isTrackedInHome(dispatchPath) {
+				out.HomeDeletePaths = append(out.HomeDeletePaths, dispatchPath)
+			}
+		}
+	}
+
+	pickedRuntime := false
+	for _, p := range rt.LegacySelectedFiles(e, cwd) {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return env.LegacyImport{}, fmt.Errorf("读不了 %s：%v", p, err)
+		}
+		if !pickedRuntime {
+			if sel := strings.TrimSpace(string(b)); sel != "" {
+				out.Keys["runtime"] = sel
+				pickedRuntime = true
+			}
+		}
+		out.DeletePaths = append(out.DeletePaths, p)
+		if isTrackedInHome(p) {
+			out.HomeDeletePaths = append(out.HomeDeletePaths, p)
+		}
+	}
+
+	return out, nil
 }
 
 // mcpCommand is the `mcp` module: servers the plugin's .mcp.json starts.

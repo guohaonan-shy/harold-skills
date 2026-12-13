@@ -156,10 +156,10 @@ func Validate(key, raw string, rt RuntimeSource) (any, string, error) {
 		if name == "" {
 			return nil, "", fmt.Errorf("运行环境名不能为空")
 		}
-		var known []string
-		if rt.KnownNames != nil {
-			known = rt.KnownNames()
+		if rt.KnownNames == nil {
+			return name, name, nil
 		}
+		known := rt.KnownNames()
 		if len(known) == 0 {
 			return nil, "", fmt.Errorf("不认识的运行环境「%s」：当前没有任何运行环境说明；跑 `/idea-loop:setup`", name)
 		}
