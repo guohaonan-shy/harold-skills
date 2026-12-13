@@ -66,21 +66,24 @@ test('the morning summary reads the latest round of the review loop file and cou
   assert.match(morning, /批示写着「夜间模式，人不在，按推荐」的条数/);
 });
 
-test('home\'s fixed text writes a question as problem (with a view), options (cost, can it be taken back) and recommendation', () => {
+test('home\'s fixed text writes a question as problem (with a view), options (cost, can it be taken back), examples and recommendation', () => {
   const rules = read('skills', 'engineering', 'setup', 'references', 'home-rules.md');
   const start = rules.indexOf('- **要我定的事写成一道题**');
   assert.ok(start >= 0, 'the question bullet is missing');
   const bullet = rules.slice(start, rules.indexOf('\n\n', start));
   const parts = bullet.split('\n').filter((l) => l.startsWith('  - '));
-  assert.equal(parts.length, 4, 'four parts: problem, options, recommendation, and the sub-item for what was decided for the human');
+  assert.equal(parts.length, 5, 'five parts: problem, options, examples, recommendation, and the sub-item for what was decided for the human');
   assert.match(parts[0], /^  - \*\*问题\*\*/);
   assert.match(parts[0], /视图/);
   assert.match(parts[0], /`idea-loop:evidence`/, 'which view to use is decided by evidence');
   assert.match(parts[1], /^  - \*\*选项\*\*/);
   assert.match(parts[1], /代价/);
   assert.match(parts[1], /能否撤回/);
-  assert.match(parts[2], /^  - \*\*推荐\*\*/);
-  assert.match(parts[3], /^  - \*\*替我定掉、交给我的\*\*/);
+  assert.match(parts[2], /^  - \*\*例子\*\*/);
+  assert.match(parts[2], /打开原文核过/);
+  assert.match(parts[2], /假设/);
+  assert.match(parts[3], /^  - \*\*推荐\*\*/);
+  assert.match(parts[4], /^  - \*\*替我定掉、交给我的\*\*/);
   assert.match(bullet, /实现卡住停下的/);
   assert.match(bullet, /review 里要我决定的/);
 });
