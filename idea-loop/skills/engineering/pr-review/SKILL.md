@@ -72,7 +72,7 @@ description: 在一个 open 的 PR 上跑一轮两轴 review（Spec / Standards�
 前提成立，三选一：
 
 1. **这一轮有修复**（只数「修」，照规则的和人批的都算）：`dyna pr loop next` 给的下一轮编号不超过 5（人触发的轮次也计入；人要再跑随时可以），先走完「前提」（合入最新主分支、推送、等 CI 绿），再自动起下一轮：会话里说一句「第 N 轮的修复已落地，自动起第 N+1 轮」，发推送通知，回到「全局验证」（按改动分档重验后再进「跑一轮」）。编号超过 5 就不自动起：第 5 轮的修复落地后停下，说「已跑满 5 轮，第 5 轮的修复还没审，要再跑或合并请直接说」，等人。
-2. **没有修复，且没有要人定的事 → 不等人，交审核报告**。要人定的事含「要你决定」与未过的设计停点（详见 `references/deliver.md` 与 `references/merge.md`）；合并只由人说。照 [`references/deliver.md`](references/deliver.md) 做，然后停下，人读报告、追问、说合并。`type:seo/*` 的 issue 例外：条件满足就不停下，自动合并（[`references/seo-auto-merge.md`](references/seo-auto-merge.md)）。
+2. **没有修复，且没有要人定的事 → 不等人，交审核报告**。要人定的事含「要你决定」与未过的设计停点（详见 `references/deliver.md` 与 `references/merge.md`）；合并只由人说。照 [`references/deliver.md`](references/deliver.md) 做，然后停下，人读报告、追问、说合并。
 3. 其余：停下等人。
 
 ## Review 汇报

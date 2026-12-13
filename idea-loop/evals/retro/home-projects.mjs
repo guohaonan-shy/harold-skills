@@ -9,7 +9,7 @@
  */
 
 /** idea-loop's generated bootstrap files: one of them, or a `docs/` with a `spec/` or `adr/` in it, at the top of a code repository. */
-export const BOOTSTRAP_FILES = ['DEVELOPMENT.md', 'REVIEW.md', 'CODING_STANDARDS.md', 'PRODUCT.md', 'ISSUE_TRACKER.md', 'GLOSSARY.md', 'DESIGN.md', 'SEO.md'];
+export const BOOTSTRAP_FILES = ['DEVELOPMENT.md', 'REVIEW.md', 'CODING_STANDARDS.md', 'PRODUCT.md', 'ISSUE_TRACKER.md', 'GLOSSARY.md', 'DESIGN.md'];
 
 /** `host/owner/repo` for any spelling of a git remote, or null when there is nothing to compare. */
 export function normalizeRemote(remote) {

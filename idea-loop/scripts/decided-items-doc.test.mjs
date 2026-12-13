@@ -23,7 +23,6 @@ const round = read(...ENG, 'pr-review', 'references', 'run-a-round.md');
 const stop = read(...ENG, 'implement', 'references', 'stop-and-resume.md');
 const night = read(...ENG, 'issue-session', 'references', 'night-mode.md');
 const draft = read(...ENG, 'issue-session', 'references', 'draft-spec.md');
-const cover = read('skills', 'seo', 'cover', 'SKILL.md');
 
 /** A top-level bullet of the fixed text, with its indented sub-bullets (up to the next top-level bullet or blank line). */
 function bullet(text, head) {
@@ -132,12 +131,8 @@ test('night-mode: what is settled by recommendation is noted in the review loop 
   assert.match(para, /数条数/);
 });
 
-test('draft-spec keeps 「AI 照推荐定：<推荐的理由>」 in the spec and has the paragraph handed to the human write each decided item as the fixed text says; cover says the same for hosted runs', () => {
+test('draft-spec keeps 「AI 照推荐定：<推荐的理由>」 in the spec and has the paragraph handed to the human write each decided item as the fixed text says', () => {
   assert.match(draft, /AI 照推荐定：<推荐的理由>/);
   const line = draft.split('\n').find((l) => /交 spec 的那段话/.test(l) && /替我定掉、交给我的/.test(l));
   assert.ok(line, 'draft-spec 没写交 spec 的那段话里每条照固定文案写');
-  const hosted = cover.split('\n').find((l) => l.startsWith('人在场 = 人在这个会话里'));
-  assert.ok(hosted, 'cover 没找到托管那一句');
-  assert.match(hosted, /AI 照推荐定：<理由>/);
-  assert.match(hosted, /汇报给人时照 home 固定文案「替我定掉、交给我的」写/);
 });

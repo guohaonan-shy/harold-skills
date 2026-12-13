@@ -1,8 +1,8 @@
 /**
- * Tripwire — setup's 「模块」 asks design → SEO → evaluation (spec setup-modules, #420).
+ * Tripwire — setup's 「模块」 asks design → evaluation (spec setup-modules, #420).
  *
- * - The 「模块」 section lists three parts in this order: design, SEO, evaluation, each named with the skill that decides
- *   whether it is asked (`design-studio:uiux-design`, `idea-loop:seo-scan`, `ai-eval:eval-setup`) and a steps link that opens.
+ * - The 「模块」 section lists two parts in this order: design, evaluation, each named with the skill that decides
+ *   whether it is asked (`design-studio:uiux-design`, `ai-eval:eval-setup`) and a steps link that opens.
  * - Design's two pieces left the core: no Mobbin row in the preflight table, no "做不做 UI 设计" in the questions, no LFS
  *   line in 「写」; they live in `references/design.md`.
  * - Whether design archive assets go through Git LFS is judged by git (`git check-attr filter`, which counts the parent directories'
@@ -28,12 +28,11 @@ const section = (doc, name) => doc.match(new RegExp(`^## ${name}\\s*$([\\s\\S]*?
 
 const SETUP = body(read('SKILL.md'));
 
-test('「模块」 lists design, SEO, evaluation in that order, each with its skill and an opening steps link', () => {
+test('「模块」 lists design, evaluation in that order, each with its skill and an opening steps link', () => {
   const m = section(SETUP, '模块');
   assert.ok(m, 'setup has a 「模块」 section');
   const parts = [
     ['**设计**', 'design-studio:uiux-design', 'references/design.md'],
-    ['**SEO**', 'idea-loop:seo-scan', 'references/seo/steps.md'],
     ['**评测**', 'ai-eval:eval-setup', 'references/eval.md'],
   ];
   let last = -1;
