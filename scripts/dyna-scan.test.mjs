@@ -171,8 +171,8 @@ test('no range file, or a range with no floor, is a reason too', () => {
 const registryDir = join(repoRoot, 'dyna', 'registry');
 const dynaPlugins = readdirSync(repoRoot).filter((d) => existsSync(join(repoRoot, d, 'dyna-version'))).sort();
 
-test('idea-loop and design-studio are the plugins that pin a dyna range', () => {
-  assert.deepEqual(dynaPlugins, ['design-studio', 'idea-loop']);
+test('idea-loop, design-studio and seo-expert are the plugins that pin a dyna range', () => {
+  assert.deepEqual(dynaPlugins, ['design-studio', 'idea-loop', 'seo-expert']);
 });
 
 for (const name of dynaPlugins) {

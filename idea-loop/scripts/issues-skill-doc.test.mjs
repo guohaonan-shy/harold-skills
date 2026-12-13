@@ -59,11 +59,6 @@ test('正文 marks 背景 required and explains it; 开一个 issue says five re
   assert.match(steps, /写给一个没有上下文的人看，包括几周后的自己和人/);
 });
 
-test('the rollback issue the merge step opens carries a 背景 (原 issue 改的是什么、上线自查查的是什么)', () => {
-  const merge = read(pluginRoot, 'skills', 'engineering', 'pr-review', 'references', 'merge.md');
-  assert.match(merge, /背景：原 issue 改的是什么、上线自查查的是什么；问题：/);
-});
-
 test('in-design: the state table says what it is and the flip table says who flips it and when', () => {
   assert.match(body, /\| in-design \| [^|\n]*碰 UI[^|\n]*冻结[^|\n]*\|/, 'the state row says it is for a UI spec until the design is frozen');
   assert.match(body, /\| triage \| in-design \|[^|\n]*\|/, 'triage → in-design');

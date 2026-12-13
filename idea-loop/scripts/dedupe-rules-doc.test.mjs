@@ -4,7 +4,7 @@
  * The behaviour is skill text, so this reads the text: it catches a rule being written out again in a second place, or a
  * pointer being dropped. It cannot see whether an agent follows the pointer.
  *
- * Covered here: the SEO direction agents' prompt lines, the first-round stock issues in the review report, the
+ * Covered here: the first-round stock issues in the review report, the
  * implementer's pre-hand-back test list, the Linear paragraphs of issue-triage / issue-triager, the slug and link
  * rules, and the goal-style wording of the flat-layout migration. The comment marker, the shelved designs, the
  * 规矩的归属 rows and the project-directory sentence are pinned in their own older tests.
@@ -18,20 +18,6 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (...p) => readFileSync(join(root, ...p), 'utf8');
 const body = (text) => text.replace(/^---\n[\s\S]*?\n---\n/, '');
-
-const SEO_AGENTS = ['backlink-analyst', 'geo-analyst', 'keyword-miner', 'page-optimizer', 'technical-auditor', 'results-analyst'];
-
-test('the six SEO direction agents do not list the prompt lines: the template in seo-scan\'s findings.md does, and the project-directory sentence stays in each', () => {
-  const template = read('skills', 'seo', 'seo-scan', 'references', 'findings.md');
-  assert.match(template, /## 提示模板/);
-  for (const a of SEO_AGENTS) {
-    const text = body(read('agents', `${a}.md`));
-    assert.match(text, /提示的各行照 findings\.md 的「提示模板」/, `${a} points at the template`);
-    assert.doesNotMatch(text, /OpenSEO 项目、本次额度、运行目录、今天/, `${a} lists the prompt lines again`);
-    assert.match(text, /读调用方在 prompt 里给的项目目录/, `${a} keeps the shared project-directory sentence`);
-    assert.match(text, /没有项目目录|缺项目目录/, `${a} says what to do without one`);
-  }
-});
 
 test('the first-round stock-issue listing is written in pr-review\'s review report; SKILL.md only points at it', () => {
   const report = read('skills', 'engineering', 'pr-review', 'references', 'review-report.md');

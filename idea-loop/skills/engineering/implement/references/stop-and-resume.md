@@ -27,7 +27,7 @@
 
 回到「派工」。下次停下追加新条目，不改旧的。
 
-**全部落地、pending 清空、`dyna pr loop check` 没有未处理的条目、没有在跑或未处理的回放**（有就 PR 留在 draft，不进 review）：照 `idea-loop:pr` 的「PR 描述」给这个 PR 写齐描述（带 `type:seo/*` 的 issue 另写「上线自查的网址」一节；证据节取执行方交回的两边结果，缺的才补拍：另起一份基准分支的检出 `.tmp/implement/<spec-slug>/base`（`dyna worktree add base --detach --base <基准分支> --path .tmp/implement/<spec-slug>/base`），拍完用 `dyna worktree remove` 删），`dyna pr ready <owner/repo> <PR 号>`，然后 `dyna issues set <docs> in-review <号>`，再**等 CI**，再调 `idea-loop:pr-review` 跑第一轮。提一句交付验收还有几项没勾。
+**全部落地、pending 清空、`dyna pr loop check` 没有未处理的条目、没有在跑或未处理的回放**（有就 PR 留在 draft，不进 review）：照 `idea-loop:pr` 的「PR 描述」给这个 PR 写齐描述（证据节取执行方交回的两边结果，缺的才补拍：另起一份基准分支的检出 `.tmp/implement/<spec-slug>/base`（`dyna worktree add base --detach --base <基准分支> --path .tmp/implement/<spec-slug>/base`），拍完用 `dyna worktree remove` 删），`dyna pr ready <owner/repo> <PR 号>`，然后 `dyna issues set <docs> in-review <号>`，再**等 CI**，再调 `idea-loop:pr-review` 跑第一轮。提一句交付验收还有几项没勾。
 
 **等 CI**：全量测试在这里跑一遍，同一个 head 之后不再跑。`dyna pr checks <owner/repo> <PR 号>` 等这个 head 的检查跑完，第一行是结论：
 

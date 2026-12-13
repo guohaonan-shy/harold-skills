@@ -65,7 +65,7 @@ test('wiki-conventions「知识库落地」: commit straight to home, only the l
   assert.match(rule, /只提交列出的文件/);
   assert.match(rule, /home 没推上去/);
   assert.match(rule, /流程照走/);
-  for (const artifact of ['spec', 'raw', '工单', '冻结的设计', '设计档案', 'dreaming', '「不做」记录', 'retro', '效果报告']) assert.ok(rule.includes(artifact), artifact);
+  for (const artifact of ['spec', 'raw', '工单', '冻结的设计', '设计档案', 'dreaming', '「不做」记录', 'retro']) assert.ok(rule.includes(artifact), artifact);
   assert.match(rule, /代码 PR 合并成功后才跑归档命令/);
   assert.match(rule, /`delta\/`/);
   assert.match(rule, /回退那次提交/);
@@ -128,13 +128,11 @@ test('the PR description refers to the spec by title, path in home and a summary
   assert.doesNotMatch(d, /\[<spec 标题>\]\(<链接>\)/);
 });
 
-test('dreaming, retro and the SEO results report commit straight to home', () => {
+test('dreaming and retro commit straight to home', () => {
   for (const f of [
     'skills/productivity/dreaming/SKILL.md',
     'skills/productivity/retro/SKILL.md',
-    'skills/seo/seo-scan/references/results-report.md',
   ]) assert.match(read(f), /commit/, `${f} does not commit to home`);
-  assert.doesNotMatch(read('skills/seo/seo-scan/references/results-report.md'), /worktree add|gh pr create/);
 });
 
 test('setup builds docs/ in the project directory and commits it to home; there is no question about keeping the knowledge base elsewhere', () => {
