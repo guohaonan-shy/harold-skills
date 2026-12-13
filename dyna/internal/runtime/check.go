@@ -321,15 +321,24 @@ func CheckDescription(label, text string, caps []string, tmpl map[string][]Templ
 	return out
 }
 
-// Checked is the result of `runtime check`: the descriptions that were looked at and what was wrong with them.
+// Checked is the result of `runtime check`: the descriptions that were looked at, what was wrong with them, and
+// any non-fatal notices (such as an earlier place shadowing a plugin description).
 type Checked struct {
 	Labels   []string
 	Problems []string
+	Notices  []string
 }
 
-// Check checks the description in file; with no file, every description with a marker line found in the three
-// places (the project, home, the user's root directory), the ones a same-named file in an earlier place shadows
-// included.
+func shadowNotice(label, name string) string {
+	if len(label) > 0 && label[len(label)-1] < 128 {
+		return fmt.Sprintf("%s 的 %s.md 盖住了插件版", label, name)
+	}
+	return fmt.Sprintf("%s的 %s.md 盖住了插件版", label, name)
+}
+
+// Check checks the description in file; with no file, every description with a marker line found in the four
+// places (the project, home, the user's root directory, the plugin), the ones a same-named file in an earlier
+// place shadows included.
 func Check(file string, env home.Env, cwd string) (Checked, error) {
 	p, err := PluginFrom(env)
 	if err != nil {
@@ -393,9 +402,18 @@ func Check(file string, env home.Env, cwd string) (Checked, error) {
 	}
 	docs := Found(env, cwd)
 	if len(docs) == 0 {
-		return Checked{}, nexterr.Plain("项目、home、用户根目录的 %s/ 里都没有带标记行的运行环境说明；%s", DataDir, SetupHint)
+		return Checked{}, nexterr.Plain("项目、home、用户根目录、插件的 %s/ 里都没有带标记行的运行环境说明；%s", DataDir, SetupHint)
+	}
+	pluginNames := map[string]bool{}
+	for _, d := range docs {
+		if d.Place.Label == PluginPlaceLabel {
+			pluginNames[d.Name] = true
+		}
 	}
 	for _, d := range docs {
+		if d.Place.Label != PluginPlaceLabel && pluginNames[d.Name] {
+			res.Notices = append(res.Notices, shadowNotice(d.Place.Label, d.Name))
+		}
 		label := d.Name + "（" + d.Path + "）"
 		b, err := os.ReadFile(d.Path)
 		if err != nil {

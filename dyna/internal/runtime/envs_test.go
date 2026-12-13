@@ -175,6 +175,75 @@ func TestOutsideAGitRepositoryTheProjectPlaceIsSkipped(t *testing.T) {
 	}
 }
 
+func TestPluginRuntimeDirIsFourthPlaceAndSupportsInheritanceAndShadowing(t *testing.T) {
+	p := t.TempDir()
+	writeFile(t, filepath.Join(p, rt.DataDir, rt.CapabilitiesFile), checkCapabilities)
+	writeFile(t, filepath.Join(p, rt.DataDir, "alpha.md"),
+		"# alpha\n\n标记：`ALPHA_V`\n\n## 定时任务\n\n插件 alpha 定时任务\n\n## 推送\n\n插件 alpha 推送\n")
+	writeFile(t, filepath.Join(p, rt.DataDir, "alpha-sub.md"),
+		"# alpha-sub\n\n标记：`ALPHA_V` + `SUB_V`\n基于：alpha\n\n## 推送\n\n插件 alpha-sub 推送\n")
+	writeFile(t, filepath.Join(p, rt.DataDir, "detail.md"), "# 细节参考\n\n没有标记行\n")
+
+	// Empty project/home/userRoot: plugin descriptions are found, inherited, and detail.md is ignored
+	baseEnv := map[string]string{rt.EnvPluginRoot: p, "IDEA_LOOP_HOME": noHome, "HOME": noUser, "ALPHA_V": "1"}
+	if r := dyna(baseEnv, "runtime", "name"); r.code != 0 || r.stdout != "alpha\n" {
+		t.Fatalf("plugin name: %+v", r)
+	}
+	if r := dyna(baseEnv, "runtime", "show", "推送"); r.code != 0 || !strings.Contains(r.stdout, "插件 alpha 推送") {
+		t.Fatalf("plugin show: %+v", r)
+	}
+	if r := dyna(baseEnv, "runtime", "inject", "runtime"); r.code != 0 || firstLine(r.stdout) != "当前运行环境：alpha" {
+		t.Fatalf("plugin inject runtime: %+v", r)
+	}
+	if r := dyna(baseEnv, "runtime", "inject", "reference"); r.code != 0 || !strings.Contains(r.stdout, "插件 alpha 推送") {
+		t.Fatalf("plugin inject reference: %+v", r)
+	}
+	if cur, err := rt.CurrentOf(envFunc(baseEnv), noCwd); err != nil || cur.Name != "alpha" || !strings.Contains(cur.Text, "插件 alpha 推送") {
+		t.Fatalf("plugin CurrentOf: cur=%+v err=%v", cur, err)
+	}
+
+	// Child inheriting from plugin base merges sections
+	subEnv := map[string]string{rt.EnvPluginRoot: p, "IDEA_LOOP_HOME": noHome, "HOME": noUser, "ALPHA_V": "1", "SUB_V": "1"}
+	if r := dyna(subEnv, "runtime", "name"); r.code != 0 || r.stdout != "alpha-sub\n" {
+		t.Fatalf("plugin child name: %+v", r)
+	}
+	if r := dyna(subEnv, "runtime", "show", "定时任务"); r.code != 0 || !strings.Contains(r.stdout, "插件 alpha 定时任务") {
+		t.Fatalf("plugin child inherited section: %+v", r)
+	}
+	if r := dyna(subEnv, "runtime", "show", "推送"); r.code != 0 || !strings.Contains(r.stdout, "插件 alpha-sub 推送") || strings.Contains(r.stdout, "插件 alpha 推送") {
+		t.Fatalf("plugin child overridden section: %+v", r)
+	}
+	if cur, err := rt.CurrentOf(envFunc(subEnv), noCwd); err != nil || cur.Name != "alpha-sub" || strings.Join(cur.Lineage, ",") != "alpha-sub,alpha" {
+		t.Fatalf("plugin child CurrentOf: cur=%+v err=%v", cur, err)
+	}
+
+	// Non-marker detail file in plugin dir is not a known environment
+	if r := dyna(map[string]string{rt.EnvPluginRoot: p, "IDEA_LOOP_HOME": noHome, "HOME": noUser, rt.EnvRuntime: "detail"}, "runtime", "name"); r.code != 1 || strings.Contains(r.stderr, "known: detail") {
+		t.Fatalf("detail.md should not be known: %+v", r)
+	}
+
+	// User root, home, and project each replace the plugin description whole (no cross-place merge)
+	u := userRootWith(t, map[string]string{"alpha.md": "# alpha\n\n标记：`ALPHA_V`\n\n## 推送\n\n用户根目录 alpha 推送\n"})
+	eUser := map[string]string{rt.EnvPluginRoot: p, "IDEA_LOOP_HOME": noHome, "HOME": u, "ALPHA_V": "1"}
+	if r := dyna(eUser, "runtime", "show", "推送"); r.code != 0 || !strings.Contains(r.stdout, "用户根目录 alpha 推送") {
+		t.Fatalf("user root beats plugin: %+v", r)
+	}
+	if r := dyna(eUser, "runtime", "show", "定时任务"); r.code != 1 || !strings.Contains(r.stderr, "没有「定时任务」一节") {
+		t.Fatalf("user root replaces plugin whole without merging: %+v", r)
+	}
+
+	h := homeWith(t, map[string]string{"alpha.md": "# alpha\n\n标记：`ALPHA_V`\n\n## 推送\n\nhome alpha 推送\n"})
+	eHome := map[string]string{rt.EnvPluginRoot: p, "IDEA_LOOP_HOME": h, "HOME": u, "ALPHA_V": "1"}
+	if r := dyna(eHome, "runtime", "inject", "reference"); r.code != 0 || !strings.Contains(r.stdout, "home alpha 推送") || strings.Contains(r.stdout, "插件 alpha") {
+		t.Fatalf("home beats plugin: %+v", r)
+	}
+
+	repo := projectWith(t, map[string]string{"alpha.md": "# alpha\n\n标记：`ALPHA_V`\n\n## 推送\n\n项目 alpha 推送\n"})
+	if r := reference(repo, eHome); r.code != 0 || !strings.Contains(r.stdout, "项目 alpha 推送") || strings.Contains(r.stdout, "插件 alpha") {
+		t.Fatalf("project beats plugin: %+v", r)
+	}
+}
+
 // ---- nothing found ----
 
 func TestWithNothingAnywhereTheThreeCommandsSayTheyCannotTell(t *testing.T) {
