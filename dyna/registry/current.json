@@ -1798,7 +1798,7 @@
       "command": "issues check",
       "module": "issues",
       "use": "check <docs> <state> <n>",
-      "summary": "只核对翻状态的前提，不写任何东西（--from：不读 issue，n 可以是 Linear 的号）",
+      "summary": "只核对翻状态的前提，不写任何东西（Linear 上自动读平台当前阶段与父子关系；--from / --parent 过渡保留一个版本，以平台为准）",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -1829,14 +1829,14 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "issue 现在的状态（给了就不读 issue）"
+          "description": "issue 现在的状态（GitHub 上给了就不读 issue；Linear 上过渡保留，以平台读到的为准）"
         },
         {
           "name": "parent",
           "kind": "flag",
           "required": false,
           "value": "bool",
-          "description": "这个 issue 有子 issue，按父 issue 核（只走 triage → in-progress）；Linear 上读不到父子关系，会话用 MCP 查出它有子 issue 时带上，和 --from 一起用；读 issue 时以 issue 为准"
+          "description": "这个 issue 有子 issue，按父 issue 核（只走 triage → in-progress）；GitHub 上读 issue 时以 issue 为准；Linear 上过渡保留，以平台读到的为准"
         },
         {
           "name": "skip-design",
@@ -1948,8 +1948,8 @@
           "name": "parent",
           "kind": "flag",
           "required": false,
-          "value": "int",
-          "description": "只留这个 issue 的子 issue"
+          "value": "string",
+          "description": "只留这个 issue 的子 issue（GitHub 号或 Linear key）"
         },
         {
           "name": "state",
@@ -1971,6 +1971,21 @@
           "required": false,
           "value": "bool",
           "description": "只留没被开着的 issue 挡着的"
+        }
+      ]
+    },
+    {
+      "command": "issues login",
+      "module": "issues",
+      "use": "login --linear [api-key]",
+      "summary": "把 Linear personal API key 存进系统钥匙串（不传参数时从标准输入读取，不回显、不落盘进仓库）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "api-key",
+          "kind": "positional",
+          "required": false
         }
       ]
     },
@@ -2208,7 +2223,7 @@
       "command": "issues set",
       "module": "issues",
       "use": "set <docs> <state> <n>...",
-      "summary": "翻 issue 的状态：先逐个核对，再写；done / canceled 先关 issue 再去 label，多仓库项目再把 home 上这个 issue 的分支合进 home 主分支并推送（docs/spec/index.md 冲突就重新生成，别的冲突停下、报出文件）；碰 UI 的 spec 定稿后翻 in-design，设计冻结后翻 todo；父 issue（有子 issue）只走 triage → in-progress（它的 spec 没有「需要 grill」「待定」才翻），不进 in-design / todo / in-review，子 issue 全关后由 reconcile 翻 done",
+      "summary": "翻 issue 的状态：先逐个核对，再写；GitHub 上 done / canceled 先关 issue 再去 label，Linear 上一次 issueUpdate 写齐状态与 label；多仓库项目关闭后再合 home 的 issue 分支；--repair 不核 Next（须带 --comment）直接写成目标阶段，用于修复 mismatch 或偏离表外的 issue；碰 UI 的 spec 定稿后翻 in-design，设计冻结后翻 todo；父 issue（有子 issue）只走 triage → in-progress，子 issue 全关后由 reconcile 翻 done",
       "caller": "session",
       "next": "dyna issues check <docs> <状态> <n>",
       "args": [
@@ -2233,7 +2248,14 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "翻状态时的评论（翻 backlog 必须写清停在哪；从 in-design 翻回 triage 必须写清推翻了 spec 的哪一句）"
+          "description": "翻状态时的评论（翻 backlog 必须写清停在哪；从 in-design 翻回 triage 必须写清推翻了 spec 的哪一句；带 --repair 时必须写明修复原因）"
+        },
+        {
+          "name": "repair",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "修复 mismatch 或偏离阶段表的 issue：不核 Next，必须带 --comment 写明原因，直接按对照表写成目标阶段"
         },
         {
           "name": "skip-design",

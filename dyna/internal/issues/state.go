@@ -242,7 +242,7 @@ func TransitionError(from, to string, t Transition) string {
 		from = resolved
 	}
 	if !contains(States, from) {
-		return fmt.Sprintf("issue 现在的状态「%s」不在状态机里（旧状态机留下的先跑 dyna issues migrate）", from)
+		return fmt.Sprintf("issue 现在的状态「%s」不在状态机里（旧状态机留下的先跑 dyna issues migrate，或用 --repair --comment=<原因> 修复）", from)
 	}
 	if from == to {
 		return fmt.Sprintf("issue 已经是「%s」", to)

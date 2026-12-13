@@ -43,6 +43,7 @@ test('setup asks which platform the issues are on, surveys it, and has a Linear 
   assert.match(eng('setup', 'references', 'survey.md'), /issue 在哪个平台/);
   const tpl = eng('setup', 'references', 'issue-tracker-linear.md');
   assert.match(tpl.match(/^# (.+)$/m)[1], /linear/i, 'the template names Linear in its first heading (what `dyna issues` reads as the platform)');
+  assert.match(tpl, /^\| 阶段 \| 写成 \| 也认作 \|/m, 'the template uses the new stage map table columns');
   assert.match(tpl, /^triage：用 \/ 跳过$/m);
   assert.doesNotMatch(tpl, /^## 仓库$/m);
   assert.match(tpl, /^## 分类 label$/m);
