@@ -181,7 +181,7 @@ func Command(d Deps) *cobra.Command {
 	open.Flags().String("base", "", "新分支从哪个 ref 起，如 origin/main；不给用仓库默认")
 	open.Flags().String("title", "", "标题，如「<仓库名>#<号> <标题>」")
 	open.Flags().String("group", "", "分组：triage、in-design、in-progress、in-review、done")
-	open.Flags().String("issue", "", "关联的 issue 号")
+	open.Flags().String("issue", "", "关联的 issue：GitHub 的号（12），或 Linear 的号（FA-123）、链接；Linear 的挂成 Linear issue")
 	open.Flags().String("agent", "", "chat 用哪个 agent；不给用控制台的默认 agent")
 	open.Flags().String("prompt", "", "在工作区里开 chat 并发出的第一条消息；不给就只开工作区")
 

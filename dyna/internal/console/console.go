@@ -40,7 +40,7 @@ type OpenOptions struct {
 	Base string
 	// Title and Group place it on the board; empty leaves the console's own.
 	Title, Group string
-	// Issue is the issue number to link, empty for none.
+	// Issue is the issue to link: a GitHub number, or a Linear key (FA-123) or URL; empty for none.
 	Issue string
 	// Prompt, when not empty, opens a chat in the workspace and sends it; Agent picks who runs the chat (empty is the
 	// console's default agent).
@@ -55,7 +55,9 @@ type Workspace struct {
 	// Group is the workflow's name for the board column it is in; empty when the column is not one of Groups.
 	Group string `json:"group"`
 	// Status is the console's own id for that column.
-	Status   string    `json:"status"`
+	Status string `json:"status"`
+	// Issue is the issue the workspace is linked to (a GitHub number or a Linear key), empty for none.
+	Issue    string    `json:"issue,omitempty"`
 	Sessions []Session `json:"sessions,omitempty"`
 }
 
