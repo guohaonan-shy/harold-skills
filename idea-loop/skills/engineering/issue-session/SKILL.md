@@ -26,14 +26,15 @@ argument-hint: "<issue 号>"
 
 1. **在哪**：开在项目 clone 里（调度这样开）的，第 4 步自己建 worktree；已在只给你用的 worktree 里就用它；跟别的会话共用的，停下告诉人。
 2. **认领**：读 issue 全文和评论（`dyna issues read <docs> $ARGUMENTS`；读哪条评论接上次，照 `idea-loop:issues` 的「评论」；子 issue 调它看「一组」），`dyna issues show <docs> $ARGUMENTS` 看状态、PR、spec、分支（triage 阶段 `branch: null` 是正常的）。按状态走：
-   - backlog：人在接手它。`dyna issues set <docs> triage $ARGUMENTS`，走 triage 会话。项目跳过 triage 的（`set triage` 被拒），`set todo` 再 `set in-progress`，走 todo 会话。
+   - backlog：人在接手它。`dyna issues set <docs> triage $ARGUMENTS`，走 triage 会话。项目 triage 为「不用」（`set triage` 被拒）则留在 backlog、在本会话照 triage 会话评估，完后照其第 3 步 `dyna issues set <docs> todo $ARGUMENTS --comment=<spec 已提交到 home <提交号>>`，去「收尾」。
    - triage：人在接着评估，走 triage 会话。
    - in-design：走设计会话（调度开出来的就是它）。
    - todo：`dyna issues set <docs> in-progress $ARGUMENTS`，走 todo 会话。
    - in-progress、in-review：别的会话已经在做，照 [references/already-running.md](references/already-running.md)。
+   - mismatch（状态与 label 组合不在对照表里）：把 `show` 列出的实际组合告诉人并停下；人指定阶段后跑 `dyna issues set <docs> <阶段> $ARGUMENTS --repair --comment=<原因>`，再按该阶段走。
    - 已关闭：停下说明。
 3. **归位**：用『会话管理』的「分组」把自己归到认领后状态对应的分组，标题改成「<仓库名>#<号> <标题>」；没有分组就跳过。
-4. **自己的 worktree**（开在 clone 里才做）：`dyna worktree add <号>-<slug> --repo <clone> --base <主分支>`，照『会话管理』的「进自己的 worktree」进去。triage 会话不切分支（加 `--detach`），设计会话同；spec、设计、工单提交到 home（`idea-loop:wiki-conventions` 的「知识库落地」）；todo 会话 `show` 给了分支加 `--branch <它>`。
+4. **自己的 worktree**（开在 clone 里才做）：`dyna worktree add <号>-<slug> --repo <clone> --base <主分支>`，照『会话管理』的「进自己的 worktree」进去（参数与分支见 [references/own-worktree.md](references/own-worktree.md)）。
 
 完成条件：会话在自己的 worktree 里、在当前路的分组里（没有分组就免），issue 状态是这条路认领成的那个。
 
@@ -65,12 +66,7 @@ bug 照 [playbook](references/bug-playbook.md) 走。home 里已有 spec 就读�
 
 ## 收尾
 
-issue 关了（done、canceled）、翻出了这一路（todo、in-design、triage），或先放着之后：
-
-1. 调 `idea-loop:retro`：人批完候选、批了的 issue 开完、决定记录提交到 home 之后，才往下走。
-2. 工作区里没有要留的改动、提交都已推上去；没推的先 `dyna git push`，要留的改动先问人。
-3. **收回资源**：`dyna worktree remove <自己的 worktree> --repo <clone>`，先停 worktree 里的进程，再删 worktree（连 `.tmp/`）和本地分支。被拒就回第 2 步。
-4. 用『会话管理』的「会话收尾」收尾自己，reason 写「#<号> done」这类一句话。
+issue 关了（done、canceled）、翻出了这一路（todo、in-design、triage），或先放着之后，照 [references/wrap-up.md](references/wrap-up.md) 做：先调 `idea-loop:retro`、推送改动、`dyna worktree remove` 收回资源，再用『会话管理』的「会话收尾」收尾自己。
 
 ## 边界
 

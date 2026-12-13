@@ -71,7 +71,7 @@ dyna seo verify-live <项目目录>/SEO.md <build 里的产物目录> --urls=.tm
    4. 回滚合并后用『推送』发：第一次「已回滚 #<PR 号>：<网址> <哪一项>」；第二次「第二次自查失败，已回滚，这条要你定」，后面接同样的「#<PR 号>：<网址> <哪一项>」。
    5. 原 issue 已是 done，状态机不允许翻回，所以另开一个 issue 接着做：`dyna issues show <docs> <原 issue 号>` 读它的 `categories` 和 `kind`，正文照 `idea-loop:issues` 的「正文」写（背景：原 issue 改的是什么、上线自查查的是什么；问题：原 issue 做了什么、哪个网址哪一项没过；证据：`failed` 的原文；影响范围：这次改的网址；从哪发现：合并后的上线自查，原 issue 和原 PR 的链接，和 revert PR 的链接）。**不论是第几次**，正文里都单独写一行「由上线自查回滚而来」，下一次自查靠它认出这是第二次。去向：
       - 第一次：`dyna issues new <docs> <标题> <正文文件> --state=todo --priority=<原 issue 的 priority 标签，没有写 P1> --kind=<原 issue 的 kind> --type=<原 issue 的 seo 子类，如 seo/pages>`。
-      - 第二次：不开成 todo，不进调度的队列。`new` 不带 `--state`（开成 backlog，其余参数同上），再 `dyna issues set <docs> triage <新 issue 号>` 翻 triage，等人在 triage 里定。项目的 `ISSUE_TRACKER.md` 写了跳过 triage、`set` 不让翻的：留在 backlog，同样不会被重做。
+      - 第二次：不开成 todo，不进调度的队列。`new` 不带 `--state`（开成 backlog，其余参数同上），再 `dyna issues set <docs> triage <新 issue 号>` 翻 triage，等人在 triage 里定。项目的 triage 为「不用」、`set` 不让翻的：留在 backlog，同样不会被重做。
    6. 原 issue 上评论「已回滚，后续见 #<新 issue 号>」（`dyna issues note`）。新 issue 开不成（`gh` 失败）的，把原因告诉人，评论照写，写「没能开新 issue」。
 4. **自查本身没跑成**（命令退出码 1：网址对不上产物里的页面、清单读不出网址）：不回滚，把命令的原因告诉人，用『推送』提醒。网址写错是 PR 描述的问题，人订正后重跑这一节。
 

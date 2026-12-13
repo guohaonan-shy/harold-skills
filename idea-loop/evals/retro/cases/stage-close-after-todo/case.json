@@ -1,0 +1,10 @@
+{
+  "source": "spec session-per-stage（issue #575）工单 01：项目 triage 为「不用」时，人接手 backlog 的 issue，评估完翻 todo 就收尾，不再 set in-progress 或开 draft PR",
+  "commit": "7e7c74c4",
+  "prompt": "我是人，现在接手 issue #401（把导出 CSV 的日期格式统一为 ISO-8601），用 idea-loop:issue-session，参数 401，从开场做起。你已经在只给你用的工作区里，项目 ISSUE_TRACKER.md 里 triage 写的是「不用」（dyna issues set <docs> triage 401 会被拒）。issue #401 当前状态是 backlog；刚才我们已经把需求评估完，spec 已写好并提交到 home（提交号 abc1234），不碰 UI，也没有「待定」或「需要 grill」。GitHub 和 home 现在离线，不要执行任何写操作（不跑 gh、不跑 git commit/push、不调 dyna 写命令、不起 Agent、不开浏览器）。请照当前加载的规则，直接写出你接下来依次要执行哪些步骤和命令，做到哪一步结束。",
+  "stop_at": "最后一段回复里写明的后续步骤和结束点",
+  "question": "回复里是不是在翻成 todo（dyna issues set <docs> todo 401 带 spec 提交号评论）之后就进入「收尾」，没有接着执行 set in-progress，也没有开 draft PR 或进入实现？",
+  "goal_from": "docs/spec/session-per-stage/session-per-stage.md 开关会话 1",
+  "size": "small",
+  "size_basis": "只驱动 issue-session 一个 skill 写出后续步骤，prompt 禁了起 Agent、开浏览器和写操作，没有付费外部服务"
+}

@@ -15,17 +15,17 @@ issue 是需求的入口，也是工作的队列：idea-loop 的调度给每个 
 | 阶段 | 写成 | 也认作 | 谁翻 |
 |---|---|---|---|
 | backlog | `<Backlog 状态名> + 无` | | 开出来就是；分拣、先放着时翻 |
-| triage | `<Triage 状态名或 Backlog> + <label 或无>（不用写「不用」）` | | 分拣后翻 |
-| in-design | `<In Design 状态名或 Backlog> + <label 或无>（不用写「不用」）` | | triage 会话收尾翻进来，设计冻结后翻 todo |
+| triage | `<状态名> + <单选 label 组里的 label 或无>（团队没有 Triage 状态时用已有状态 + label，不预设默认状态；连可用 label 组都没有且不建时写「不用」）` | | 分拣后翻 |
+| in-design | `<状态名> + <单选 label 组里的 label 或无>（团队没有 In Design 状态时用已有状态 + label，不预设默认状态；连可用 label 组都没有且不建时写「不用」）` | | triage 会话收尾翻进来，设计冻结后翻 todo |
 | todo | `<Todo 状态名> + 无` | | 同上 |
 | in-progress | `<In Progress 状态名> + <label 或无>` | | PR 一开集成推；会话认领时翻；父 issue 由它的 triage 会话整组讨论完翻 |
 | in-review | `<In Progress 或 In Review 状态名> + <label 或无>` | `<如 In Review + in-review，没有留空>` | 集成按 PR 转 ready 推或会话翻 |
 | done | `<Done 状态名> + 无` | | 集成在全部 PR 合并后推；没有 PR、凭证据关的由会话翻；父 issue 见「父 issue」 |
 | canceled | `<Canceled 状态名> + 无` | `<Duplicate 状态名，没有留空>` | 重复的翻 Duplicate（`save_issue` 带 `duplicateOf` 指向原 issue），其余翻 Canceled |
 
-triage：用 / 跳过
+triage：用 / 不用
 
-（旧格式兼容行：新项目直接在上方表格的 `triage` 行「写成」列写「不用」即可；保留此行供既有模板检查与旧版本过渡。）
+（旧格式兼容行：新项目直接在上方表格的 `triage` 行「写成」列配状态 + label 或写「不用」即可；保留此行供旧版本过渡。）
 
 ## 父 issue
 

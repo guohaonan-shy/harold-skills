@@ -33,7 +33,7 @@ backlog 里的 issue 没人验证过。你把它们交给 `idea-loop:issue-triag
    | canceled | `dyna issues set <docs> canceled <号> --comment=<理由>` |
    | 留在 backlog | 什么都不做 |
 
-   项目跳过 triage 的（`ISSUE_TRACKER.md` 写了「triage：跳过」），没有 triage 这一行。
+   项目 triage 为「不用」的（见 `idea-loop:issues` 的「状态」节），没有 triage 这一行。
    - **不替人拒需求**：canceled 只来自重复、命中「不做」清单、复现不出三种；子代理建议 canceled 而理由不在这三种里的，改翻 triage。拿不准值不值得做的翻 triage，不 canceled，交给人评估。
    - **疑似 P0**：结论里标了「疑似 P0」的，照建议去向翻，优先级写 P1；P0 由人改。
 5. **推送**：只在两种情况，用『推送』能力点名这几个号：有留在 backlog 的 issue（子代理评论里写了「还要你补」），或有疑似 P0。都没有，不推送。

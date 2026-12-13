@@ -70,7 +70,7 @@ test('in-design: the state table says what it is and the flip table says who fli
   assert.match(body, /\| in-design \| todo \|[^|\n]*冻结摘要[^|\n]*\|/, 'in-design → todo needs the freeze summary');
   assert.match(body, /\| in-design \| triage \|[^|\n]*评论[^|\n]*\|/, 'in-design → triage needs a comment');
   assert.match(body, /\| in-progress \| in-design \|[^|\n]*\|/, 'in-progress → in-design');
-  assert.match(body, /不用 in-design|不翻 in-design/, 'a project that skips triage does not use in-design');
+  assert.match(body, /`?in-design`?\s*不用|不用\s*`?in-design`?/, 'a project that disables in-design does design in todo session');
 });
 
 test('each platform reference states status, type, module and how a PR attaches to the issue', () => {
@@ -109,7 +109,7 @@ for (const [name, file, section] of [
 test('the repo ISSUE_TRACKER.md has a choice for triage the command line can read (and does not skip triage)', { skip: !hasRepoTracker && 'this repository has no ISSUE_TRACKER.md' }, () => {
   const md = read(repoTracker);
   assert.doesNotMatch(md, /^triage：跳过\s*$/m);
-  assert.ok(md.match(/^triage：(用|跳过)\s*$/m));
+  assert.ok(md.match(/^triage：(用|不用|跳过)\s*$/m));
 });
 
 test('the issues SKILL.md points at its own reference for category and spec details', () => {

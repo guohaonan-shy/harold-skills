@@ -27,9 +27,9 @@ issue 是需求的入口，也是工作的队列：idea-loop 的调度给每个 
 | done | closed，completed | 全部 PR 合并；已被做掉、验证为不存在（带证据评论） |
 | canceled | closed，not planned | 不做；重复 |
 
-triage：用 / 跳过
+triage：用 / 不用
 
-（选一个写在这一行：「triage：用」，或「triage：跳过」——跳过的项目不用 triage 与 in-design，backlog 直接到 todo，grill 与设计在 todo 的会话里做。）
+（选一个写在这一行：「triage：用」，或「triage：不用」——「不用」的含义见 `idea-loop:issues` 的「状态」节。）
 
 ## 优先级
 

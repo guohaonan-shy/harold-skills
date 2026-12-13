@@ -8,7 +8,7 @@
 
 | 字段 | Linear 上 |
 |---|---|
-| 状态 | 团队的 workflow state，名字取 `ISSUE_TRACKER.md` 的状态表。不用 label 表达状态 |
+| 状态 | 阶段在平台上写成什么取 `ISSUE_TRACKER.md` 的对照表，可以是 workflow state，也可以是状态 + 单选 label 组里的 label |
 | 类型 | 单选 label 组里的 Bug / Feature / Improvement，组名取 `ISSUE_TRACKER.md` 的「分类」 |
 | 模块 | 另一组 label（或普通 label），名字取 `ISSUE_TRACKER.md` 的「分类」，父类名就是 label 名 |
 | 优先级 | Linear 自带的 priority，对照见「优先级」 |
@@ -61,15 +61,12 @@
 
 ## 调度与分拣怎么取
 
-- **派发候选**：先取指派给本人的，再取未指派的，指派给别人的不取。
-  1. `list_issues`（`team`、`state`: 当前要派的状态名、`assignee`: `"me"`、`fields`: `priority`、`createdAt`、`labels`、`parentId`），结果是新的在前，要翻到最后一页（`cursor` 直到 `hasNextPage` 为 false）才取全；去掉三种：blocked by 还没关的（每个 `get_issue` 带 `includeRelations: true`）；不在 triage 的父 issue（`list_issues` 按 `parentId` 查到子 issue 的；在 triage 的照普通 issue 取，它的 triage 会话讨论整组）；`parentId` 有值、而父 issue 不是 in-progress 的（`get_issue` 父 issue，`fields` 带 `status`，对着状态表），父 issue 是 in-progress 的子 issue 照普通 issue 取。本人名下不论优先级全保留，按 P0 → P1 → P2 → P3 → 没有排，同级按 `createdAt` 早的在前。
-  2. 这一步剩下的是空的（没有指派给本人、又没被去掉的），才取未指派的：`list_issues` 同上，`assignee` 换成 `"null"`，`fields` 加 `updatedAt`；同样去掉那三种；取 `triage` 候选时未指派的只留 `P0 / P1`（`priority` 为 1 或 2），`P2 / P3 / 没有` 留在 triage 队列不自动派，`in-design` 与 `todo` 不过滤；按 P0 → P1 → P2 → P3 → 没有排，同级按 `updatedAt` 早的在前。Linear 不给「进入当前状态的时间」，`updatedAt`（最近一次改动，评论、改字段、翻状态都算）是最接近「在当前状态里放了多久没动」的字段。
 - **分拣取 backlog**：`list_issues`（`state`: backlog 的名字、`orderBy`: `createdAt`），结果是新的在前，翻到最后一页（`cursor` 直到 `hasNextPage` 为 false），从末尾取最早的 15 个；最近一条评论是分拣写的、含「还要你补」，之后没人更新的，跳过、不占这 15 个的名额。
 
 ## 要知道的几件事
 
-- **Triage 团队可能没开**：没开的，`ISSUE_TRACKER.md` 写「triage：跳过」，backlog 直接到 todo。
+- **Triage / In Design 团队可能没开**：团队没有对应 workflow state 时，可在 `ISSUE_TRACKER.md` 对照表里写成「状态 + 单选 label 组里的 label」；确实不用的阶段写「不用」（含义见 `issues` 技能的「状态」节）。
 - **PR 带 issue 的号**；PR 合并才算 done，跟 GitHub 一致。
 - **不读不写**：Linear 的 Project、Cycle、Estimate。放量父 issue 和放量挡路只在 GitHub 项目上用，Linear 上要挡用 blocked by。
 - Linear 的 PR 与 issue 是多对多的，idea-loop 仍按一个 issue 一个会话、每个改到的仓库一个 PR 用（单仓库项目就是一个 PR）。
-- `issues` 里写 GitHub issue 的命令（`set`、`new`、`sub`、`candidates`、`reconcile` 这些）在 Linear 项目上会被拒绝；`backlog`、`read`、`note`、`priority`、`type` 也不跑。都改用上面的工具，翻状态前仍先跑 `check --from`。例外是 `dyna issues new … --repo=<owner/repo>`：它自己点名了一个 GitHub 仓库（比如把插件的问题开到插件仓库），Linear 项目也能用。
+- Linear 项目上 `list`、`candidates`、`queues`、`reconcile`、`show`、`check` 照常跑；仍被拒绝的命令是 `new`、`priority`、`kind`、`type`、`note`、`sub`、`block`、`backlog`、`labels`、`migrate`（这些改用上面的工具；翻状态前仍先跑 `check --from`）。例外是 `dyna issues new … --repo=<owner/repo>`：它自己点名了一个 GitHub 仓库（比如把插件的问题开到插件仓库），Linear 项目也能用。
