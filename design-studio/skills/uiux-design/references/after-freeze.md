@@ -7,8 +7,8 @@
 1. 核对每一行末尾都标了去处（`只这一页`、`项目`、`个人`、`候选`）；未标清的先问人定去处。
 2. 把去处为「项目」和「个人」的条目合并成**最多 5 条**修改建议，**旧文新文并排**给人看，停下等人明确点头再写（未点头前不改写任何目标文件）：
    - 属于「项目」的，人点头后调 `design-studio:design-modeling` 写入项目 `DESIGN.md` 的 `## Taste`；
-   - 属于「个人」的，人点头后照 `design-studio:taste` 的 `references/taste-file.md` 写入个人品味文件（`TASTE.md`，未传路径则注明「没给 `TASTE.md` 的路径，没写」且不新建）；若写入了个人品味文件，把它的路径补进 `canvas/freeze.json` 的 `files`。
-3. 人没空看、或当前没法直接改 `DESIGN.md`（例如它在代码仓库里、手上没有分支）时，写成设计法候选（照 `design-studio:design-modeling` 的 `references/candidate.md`，放进冻结记录的「设计法候选」一节）：「并进」写 `Taste` 或个人品味文件（`TASTE.md`），人已经点过头的注明「已点头」，留待后续清扫处理。
+   - 属于「个人」的，人点头后调 `design-studio:taste`（看「5. 记」）写入个人品味文件（`TASTE.md`，未传路径则注明「没给 `TASTE.md` 的路径，没写」且不新建）；若写入了个人品味文件，把它的路径补进 `canvas/freeze.json` 的 `files`。
+3. 人没空看、或当前没法直接改 `DESIGN.md`（例如它在代码仓库里、手上没有分支）时，调 `design-studio:design-modeling`（看「设计法候选的形态」）写成设计法候选，放进冻结记录的「设计法候选」一节：「并进」写 `Taste` 或个人品味文件（`TASTE.md`），人已经点过头的注明「已点头」，留待后续清扫处理。
 
 完成条件：`intent.md` 的「已排除」每行都有去处；属于「项目」「个人」的建议已旧新并排给人看，未获点头的目标文件未被改写；写入了个人品味文件的已记进 `freeze.json` 的 `files`。
 
