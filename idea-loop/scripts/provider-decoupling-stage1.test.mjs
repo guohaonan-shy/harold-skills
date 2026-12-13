@@ -44,9 +44,9 @@ test('Antigravity and Codex manifests match Claude manifests and share one skill
   for (const f of ['.mcp.json', 'mcp_config.json']) assert.ok(!existsSync(join(pluginRoot, f)), `${f}: the plugin starts no MCP server`);
 });
 
-test('all 10 agents have minimal provider-agnostic frontmatter and zero ${CLAUDE_PLUGIN_ROOT}', () => {
+test('all 11 agents have minimal provider-agnostic frontmatter and zero ${CLAUDE_PLUGIN_ROOT}', () => {
   const agentFiles = readdirSync(join(pluginRoot, 'agents')).filter((f) => f.endsWith('.md')).sort();
-  assert.equal(agentFiles.length, 10);
+  assert.equal(agentFiles.length, 11);
   for (const f of agentFiles) {
     const doc = read('agents', f);
     const fm = frontmatter(doc);
