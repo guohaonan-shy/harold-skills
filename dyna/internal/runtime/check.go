@@ -279,8 +279,6 @@ func isTableSeparator(line string) bool {
 	return true
 }
 
-// castingTableRoles finds Markdown tables in the 「子代理」 section whose first header column names 角色,
-// and returns the role names listed in their first data column. hasTable is false when no such table exists.
 func castingTableRoles(section string) (roles map[string]bool, hasTable bool) {
 	lines := strings.Split(section, "\n")
 	fenced := make([]bool, len(lines))
