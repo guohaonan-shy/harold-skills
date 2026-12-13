@@ -1,13 +1,3 @@
-/**
- * Guard for the post-run cost reporting contract across ai-eval.
- *
- * All ai-eval skills run evaluations, baselines, judges, and replays directly without pausing
- * beforehand for cost approval, and report actual spend (model calls, judge sessions, approximate
- * cost) when handing back results. Non-cost human approvals (editing samples/expectations/scorers,
- * releasing accidental flakes, and triaging baseline triggers) remain mandatory.
- *
- * 跑：`node --test ai-eval/scripts/post-run-cost.test.mjs`
- */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
