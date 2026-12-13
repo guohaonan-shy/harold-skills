@@ -53,30 +53,27 @@ agent 里只写它拿到什么、交付什么、写了哪些文件。调用方�
 
 完成条件：调用方能照着这些起它、收它，不需要读 agent 正文；agent 正文里没有轮次、停止判定和写死的项目路径。
 
-## frontmatter 钉死执行参数
+## frontmatter 只留身份与必要硬边界
 
 ```yaml
 name: <slug>
 description: <职业身份 + 它交付什么；只在特定条件下才起的，写明条件>
-model: <haiku | sonnet | opus | fable>
-effort: <low | medium | high | xhigh>
-maxTurns: <按工作量；跑一次就结束的窄任务 15 左右，要抓取或多轮的 30–45>
-tools: <白名单；不用连接器的 agent 才写>
-disallowedTools: <用到连接器的 agent 写这个，不写 tools>
+maxTurns: <按需选填；按工作量定，跑一次就结束的窄任务 15 左右，要抓取或多轮的 30–45>
+disallowedTools: <按需选填；用禁用清单去掉不该有的工具>
 ```
 
-- description 跟正文开头一致：职业身份和交付。调用方按名字起它，所以流程、交付格式、模型选择的理由都不进去。
-- 权限用 frontmatter 表达，正文不再复述「你只读代码」这类话：不用连接器的 agent 用 `tools` 白名单；用到连接器的 agent 不写 `tools:`，写 `disallowedTools` 禁掉不该有的。连接器是会话里任何提供工具的 MCP 服务；它被别处的配置改名时，白名单按全名匹配，agent 一个工具都拿不到。
-- 模型按工作类型选：判断与综合用 opus / fable，按规程执行用 sonnet，只找位置用 haiku。
-- 要预加载的 skill 写进 `skills:`，全文会在启动时注入。设了 `disable-model-invocation: true` 的 skill 预加载不了。
+- 必填只有 `name` 和 `description`，与运行环境解耦；`maxTurns` 与 `disallowedTools` 按需选填。
+- description 跟正文开头一致：职业身份和交付。调用方按名字起它，所以流程、交付格式、选角理由都不进去。
+- 模型、思考强度、工具范围与工作区隔离不写进 frontmatter，统一交由运行环境的 `## 子代理` 选角表按角色管（`dyna runtime show 子代理`）；只读与职责边界同时在正文正向写清。
+- 需要硬禁写或禁派发、以及用到连接器的 agent 只写 `disallowedTools`（禁用清单），不写 `tools:` 白名单：连接器是会话里任何提供工具的 MCP 服务，改名时工具白名单会按全名失配。
 
-完成条件：换一个人读 frontmatter，就知道它跑在什么模型上、能碰什么。
+完成条件：frontmatter 只含与运行环境无关的身份与必要硬边界（不含 `model`、`effort`、`tools`），description 与正文开头一致。
 
 ## 剪
 
 逐句照 `idea-loop:writing-for-agents` 的「剪枝」过；agent 定义里特别看：
 
-- 禁止清单：能用 `tools` 或 `disallowedTools` 表达的挪到 frontmatter，剩下的改写成要它做的事。
+- 禁止清单：能用禁用清单（`disallowedTools`）表达的硬禁用按需挪到 frontmatter，其余改写成要它做的事。
 - 写给维护者的话（为什么当初这么定、哪天谁签的字）：挪进 ADR 或 README。
 - 能查到的事实（目录结构、命令用法）：删，或换成去哪查。
 - 带日期的事实与版本号：放进参考文件，正文只写去哪查。
@@ -89,9 +86,9 @@ disallowedTools: <用到连接器的 agent 写这个，不写 tools>
 
 ## 改调用方那一侧
 
-调用它的 skill 要写清：起它时给什么、每个任务什么时候交给它、收到交付后做什么（请评审、判断停不停、摆给人）、什么情况下再起一个。agent 怎么做任务留在 agent 里。
+调用它的 skill 要写清：起它时给什么、每个任务什么时候交给它、收到交付后做什么（请评审、判断停不停、摆给人）、什么情况下再起一个。新角色需要非默认的模型、思考强度或工作区隔离时，在运行环境的 `## 子代理` 选角表登记，不写回 agent 定义。agent 怎么做任务留在 agent 里。
 
-完成条件：调用方 skill 和 agent 定义各说各的，没有一段话在两边都出现。
+完成条件：调用方 skill 和 agent 定义各说各的，没有一段话在两边都出现；非默认选角或隔离已登记在运行环境的 `## 子代理` 选角表。
 
 ## 交回给人
 

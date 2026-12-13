@@ -89,7 +89,7 @@ description: 设计档案（docs/design/prod/）的结构、校验、查询、�
 |---|---|
 | 写一个对象文件 | [references/writing.md](references/writing.md) |
 | 拍档案截图（单屏、比主视口高不分段、长页面、段内交互、滚动驱动的段） | [references/shooting.md](references/shooting.md) |
-| 查档案 | MCP 工具 `design_*`（用法见工具的 description）；命令行与返回字段见 [references/query.md](references/query.md) |
+| 查档案 | 命令行与返回字段见 [references/query.md](references/query.md) |
 | 校验、读懂校验报错、判断 `delta/` 写完没有 | [references/check.md](references/check.md) |
 | 截图标注、UI 流程图、动图怎么做 | [references/visuals.md](references/visuals.md) |
 | 对账设计档案：拿 `prod/` 去对线上的界面 | [references/reconcile.md](references/reconcile.md) |

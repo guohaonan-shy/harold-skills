@@ -107,12 +107,39 @@ func TestDispatchFollowsAWrittenTableOnly(t *testing.T) {
 	}
 }
 
-func TestDispatchReadsHyphensBackticksExtraColumnsFirstRowWins(t *testing.T) {
-	md := periodsMD("| 6:30 - 12:00 | `todo` | 4 | 备注 |", "| 11:00–13:00 | triage | 1 |", "| 23:00—01:00 | todo | 2 |")
-	for at, want := range map[string]string{"06:30": "todo 4", "11:30": "todo 4", "12:30": "triage 1", "00:30": "todo 2"} {
+func TestDispatchReadsHyphensBackticksExtraColumnsAndTouchingPeriods(t *testing.T) {
+	md := periodsMD("| 6:30 - 11:00 | `todo` | 4 | 备注 |", "| 11:00–13:00 | triage | 1 |", "| 23:00—01:00 | todo | 2 |")
+	for at, want := range map[string]string{"06:30": "todo 4", "10:59": "todo 4", "11:00": "triage 1", "12:30": "triage 1", "00:30": "todo 2"} {
 		d, n := picks(t, md, at)
 		if got := fmt.Sprint(d, " ", n); got != want {
 			t.Errorf("%s: %s want %s", at, got, want)
+		}
+	}
+}
+
+func TestDispatchRefusesOverlappingPeriods(t *testing.T) {
+	cases := []struct {
+		rows []string
+		want []string
+	}{
+		{
+			rows: []string{"| 08:00–16:30 | triage, in-design | 2 |", "| 07:00–09:00 | todo | 1 |"},
+			want: []string{"08:00–16:30", "07:00–09:00", "重叠"},
+		},
+		{
+			rows: []string{"| 22:00–08:00 | todo | 1 |", "| 07:30–12:00 | triage | 2 |"},
+			want: []string{"22:00–08:00", "07:30–12:00", "重叠"},
+		},
+	}
+	for _, tc := range cases {
+		_, err := ParseDispatch(periodsMD(tc.rows...))
+		if err == nil {
+			t.Fatalf("expected overlap error for %v", tc.rows)
+		}
+		for _, w := range tc.want {
+			if !strings.Contains(err.Error(), w) {
+				t.Errorf("overlap error %q missing %q", err.Error(), w)
+			}
 		}
 	}
 }

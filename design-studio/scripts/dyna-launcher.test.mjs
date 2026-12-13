@@ -221,14 +221,14 @@ test('that launcher fails to upgrade: it is still not written over, a hook is no
 
 // ---------- where it is, and who calls it ----------
 
-test('the launcher is not in bin/, the directory a plugin puts on PATH, and the hooks and MCP configs call it by path', () => {
+test('the launcher is not in bin/, the directory a plugin puts on PATH, and the hooks call it by path', () => {
   assert.equal(existsSync(join(pluginRoot, 'bin')), false);
   const commands = [];
   const visit = (v, k) => {
     if (k === 'command' && typeof v === 'string') commands.push(v);
     else if (v && typeof v === 'object') for (const [key, child] of Object.entries(v)) visit(child, key);
   };
-  for (const f of ['hooks/hooks.json', 'hooks.json', '.mcp.json', 'mcp_config.json']) {
+  for (const f of ['hooks/hooks.json', 'hooks.json']) {
     const before = commands.length;
     visit(JSON.parse(readFileSync(join(pluginRoot, f), 'utf8')));
     assert.ok(commands.length > before, f);

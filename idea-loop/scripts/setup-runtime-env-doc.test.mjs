@@ -5,7 +5,7 @@
  * - SKILL.md 「home」: a pointer to references/runtime-env.md plus the completion condition naming the runtime; it
  *   stays a pointer (the steps are in the reference).
  * - references/runtime-env.md: the two steps, each ending in a completion condition made of what can be checked
- *   (the name written to `runtime/selected`; `dyna runtime check` passing, then committed or excluded).
+ *   (the name saved via `dyna env set runtime`; `dyna runtime check` passing, then committed or excluded).
  * - the three places a description can live (project, home, user root) are named in the order dyna looks in them, with
  *   no plugin copy to read and no local override.
  * - step 2 runs when no description is found (or the human wants an environment that is not listed), looks at the
@@ -79,7 +79,7 @@ test('the three places are named in the order dyna looks in them, and nothing re
   assert.doesNotMatch(ref, /\$\{CLAUDE_PLUGIN_ROOT\}\/runtime\/\*|runtime\/\*\.md` 和/, 'step 1 does not read the plugin for descriptions');
 });
 
-test('step 1 lists the descriptions of all three places with their markers, says what is found now, asks, writes `runtime/selected` beside the description', () => {
+test('step 1 lists the descriptions of all three places with their markers, says what is found now, asks, and writes the pick via `dyna env set runtime`', () => {
   const s = section(ref, '1\\. 选运行环境');
   assert.match(s, /读三处的 `runtime\/\*\.md`/);
   assert.match(s, /标记：/);
@@ -88,8 +88,8 @@ test('step 1 lists the descriptions of all three places with their markers, says
   assert.match(s, /有标记的环境[^\n]*自己认得出/);
   assert.match(s, /人选的只在[^\n]*兜底/);
   assert.match(s, /『向人提问』/);
-  assert.match(s, /那份说明所在那一处的 `runtime\/selected`/);
-  assert.match(s, /dyna home commit [^\n]*selected/);
+  assert.match(s, /dyna env set runtime <名>/);
+  assert.doesNotMatch(ref, /\bselected\b/, 'runtime-env.md no longer mentions selected');
 });
 
 test('step 2 runs when no description is found, looks at the current environment, reads the human\'s documentation, asks where to put it, writes per capability from the template, has each section approved, checks, commits or excludes', () => {
@@ -122,7 +122,8 @@ test('no file of setup mentions handoff or a runtime of the plugin\'s own', () =
 
 test('the README says how setup picks and adds a runtime, and mentions runtime check and runtime record', () => {
   assert.match(readme, /`references\/runtime-env\.md`/);
-  assert.match(readme, /`runtime\/selected` beside the description/);
+  assert.match(readme, /`dyna env set runtime`/);
+  assert.doesNotMatch(readme, /runtime\/selected/);
   assert.match(readme, /`dyna runtime check` has to pass before it is committed/);
   assert.match(readme, /`dyna runtime check \[<file>\]` checks a description/);
   assert.match(readme, /`dyna runtime record`/);
