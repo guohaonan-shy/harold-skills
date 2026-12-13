@@ -402,6 +402,25 @@ test('parseAblationVerdict parses valid 0-10 scores and rejects malformed or out
   assert.equal(ablationVerdictsBySide(v, 'B').ablated.score, 6);
 });
 
+test('parseAblationVerdict closes a judge JSON that only lacks its last braces, and reads the same scores as the whole one', () => {
+  const body = '{"A":{"score":7,"answer":"是","cite":"A 原文"},"B":{"score":3.5,"answer":"否","cite":"B 缺失"}}';
+  const whole = parseAblationVerdict(body);
+  assert.deepEqual(whole, { A: { score: 7, answer: 'yes', cite: 'A 原文' }, B: { score: 3.5, answer: 'no', cite: 'B 缺失' } });
+  for (const text of [
+    body.slice(0, -1),
+    body.slice(0, -2),
+    `评分完成。\n\`\`\`json\n${body.slice(0, -1)}\n\`\`\``,
+  ]) {
+    assert.deepEqual(parseAblationVerdict(text), whole, text);
+  }
+});
+
+test('parseAblationVerdict still gives null when closing the braces would not make a verdict', () => {
+  assert.equal(parseAblationVerdict('{"A":{"score":7,"cite":"x"}'), null, 'B missing');
+  assert.equal(parseAblationVerdict('{"A":{"score":7,"cite":"x"},"B":{"score":3,"cite":"B 第'), null, 'cut off in a string');
+  assert.equal(parseAblationVerdict('{"A":{"score":11},"B":{"score":5}'), null, 'out of range stays rejected');
+});
+
 test('median, summarizeScores, and decideAblationVerdict enforce the pre-registered keep/prune threshold', () => {
   assert.equal(median([9, 5, 7]), 7);
   assert.equal(median([8, 6, 9, 7]), 7.5);
@@ -546,6 +565,8 @@ if (pd) {
       done('LOW_QUALITY: section stripped');
     }
   }
+} else if (process.env.FAKE_CLAUDE_JUDGE_BAD === '1') {
+  done('我也无法打分。');
 } else {
   const a = /产物 A[\\s\\S]*?(?=产物 B)/.exec(prompt)?.[0] ?? '';
   const b = /产物 B[\\s\\S]*/.exec(prompt)?.[0] ?? '';
@@ -800,16 +821,20 @@ test('e2e ablation: invalid CLI flags, missing target, or bad judge score exit w
     assert.match(missing.stderr, /不存在/);
     assert.deepEqual(missing.calls, []);
 
-    // unreadable judge output -> exit 4 (inconclusive)
-    const badJudge = runAblationCli(env, [
+    // Codex prints text no score can be read from -> the judge falls back to Claude, and the terminal says why
+    const ablateArgs = [
       '--ablate', 'skills/engineering/setup/references/seo/steps.md',
       '--case', 'demo-case',
       '--runs', '1',
-    ], {
-      FAKE_BEHAVIOR: 'zero-read-tie',
-      FAKE_TARGET_REL: 'skills/engineering/setup/references/seo/steps.md',
-      FAKE_CODEX_BAD: '1',
-    });
+    ];
+    const ablateEnv = { FAKE_BEHAVIOR: 'zero-read-tie', FAKE_TARGET_REL: 'skills/engineering/setup/references/seo/steps.md', FAKE_CODEX_BAD: '1' };
+    const fellBack = runAblationCli(env, ablateArgs, ablateEnv);
+    assert.equal(fellBack.status, 0, fellBack.stdout + fellBack.stderr);
+    assert.match(fellBack.stdout, /Codex 没给出判定（输出解析不出判定），评委退回 Claude/);
+    assert.deepEqual(fellBack.calls.slice(-2), ['codex', 'judge']);
+
+    // neither judge gives a readable score -> exit 4 (inconclusive)
+    const badJudge = runAblationCli(env, ablateArgs, { ...ablateEnv, FAKE_CLAUDE_JUDGE_BAD: '1' });
     assert.equal(badJudge.status, 4, badJudge.stdout + badJudge.stderr);
   } finally {
     rmSync(env.root, { recursive: true, force: true });

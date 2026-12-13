@@ -357,7 +357,7 @@ products lettered A and B in a random order each time; the order is recorded as 
 pre-change / post-change when the answers are read, and `result.json`, the terminal report and the review loop entry all say who
 judged (`judge: codex` or `judge: claude`). It uses no Claude quota (the cost estimate printed up front still follows the old
 formula and says the judge runs on Codex). When no Codex is found, the runner prints 没找到 Codex，评委用 Claude before it starts
-and judges with `claude -p` as before (a Codex that gives nothing at judging time falls back the same way, said out loud); a
+and judges with `claude -p` as before (a Codex that gives nothing at judging time, or text no verdict can be read from, falls back the same way, said out loud; `codex.stdout.txt` stays in the judge dir. A judge JSON that only lacks its closing `}` at the end is read after adding them, for the replay and the ablation scoring alike; one cut off inside a string or still missing a side stays unread); a
 replay is an acceptance check, not a gate, so it falls back instead of stopping, and the entry shows it (with `RETRO_CLAUDE_BIN` set to a stand-in `claude` and `RETRO_CODEX_BIN` not set, the runner does not look for a real Codex at all: the stand-in judges). **The input is only the human's
 words**: each run is given exactly the case's `prompt` (nothing added, no note that it is a test, no stop point: an agent that hands
 its work to the human ends its turn, and the timeout is the backstop) and works in `<tmp dir>/<random>/<project name>`, a path with

@@ -20,7 +20,7 @@ import { validateCase } from '../evals/retro/cases.mjs';
 import {
   homeAgentsMd, homeCopyEntries, homeProjectName, homeRemote, homeSourceOf, projectListLine, registerProject, withHome,
   BROWSER_MCP_SERVER, RULES_FILE, RULE_SECTIONS, RULES_MEMORY_FILE, rulesMemoryMd, sectionsOf, withDyna,
-  decideOutcome, parseVerdict, relabelLarge, buildArtifact, buildWorkerPrompt, buildJudgePrompt,
+  decideOutcome, parseVerdict, parseAblationVerdict, codexJudgeOutcome, relabelLarge, buildArtifact, buildWorkerPrompt, buildJudgePrompt,
   estimateCostUsd, fileBody, parseOverrides, settleVerdicts, productsInOrder, verdictsBySide, exercisedBy, applyExercised, replayChildEnv,
 } from '../evals/retro/replay.mjs';
 
@@ -91,6 +91,33 @@ test('parseVerdict gives null when the judge did not answer both sides', () => {
   assert.equal(parseVerdict('我觉得都可以'), null);
   assert.equal(parseVerdict('{"A":{"answer":"是","cite":"x"}}'), null);
   assert.equal(parseVerdict('{"A":{"answer":"也许","cite":"x"},"B":{"answer":"是","cite":"y"}}'), null);
+});
+
+test('parseVerdict closes a judge JSON that only lacks its last braces, and reads the same verdict as the whole one', () => {
+  const body = '{"A":{"answer":"是","cite":"产物 A 第 2 段"},"B":{"answer":"否","cite":"产物 B 没提到"}}';
+  const whole = parseVerdict(body);
+  assert.deepEqual(whole, { A: { answer: 'yes', cite: '产物 A 第 2 段' }, B: { answer: 'no', cite: '产物 B 没提到' } });
+  for (const text of [
+    body.slice(0, -1),
+    body.slice(0, -2),
+    `我读完了两份产物。\n\`\`\`json\n${body.slice(0, -1)}\n\`\`\`\n`,
+  ]) {
+    assert.deepEqual(parseVerdict(text), whole, text);
+  }
+});
+
+test('parseVerdict still gives null when closing the braces would not make a verdict', () => {
+  assert.equal(parseVerdict('{"A":{"answer":"是","cite":"x"}'), null);
+  assert.equal(parseVerdict('{"A":{"answer":"是","cite":"x"},"B":{"answer":"否","cite":"产物 B 第'), null);
+});
+
+test('the Codex judge is used only when its text reads as a verdict; otherwise the judge falls back to Claude', () => {
+  const good = '{"A":{"answer":"是","cite":"x"},"B":{"answer":"否","cite":"y"}}';
+  assert.deepEqual(codexJudgeOutcome({ text: null, why: '没有输出' }, parseVerdict), { use: false, why: '没有输出' });
+  assert.deepEqual(codexJudgeOutcome({ text: '我觉得都可以' }, parseVerdict), { use: false, why: '输出解析不出判定' });
+  assert.deepEqual(codexJudgeOutcome({ text: good }, parseVerdict), { use: true, text: good });
+  // the ablation scoring goes through the same decision with its own parser
+  assert.deepEqual(codexJudgeOutcome({ text: good }, parseAblationVerdict), { use: false, why: '输出解析不出判定' });
 });
 
 test('a small case that started an agent is relabelled large, with the reason written into its basis', () => {
