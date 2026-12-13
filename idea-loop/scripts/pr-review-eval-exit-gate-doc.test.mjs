@@ -39,8 +39,7 @@ test('global-verify.md and pr-review SKILL.md block cross-model review on signif
 test('verifier.md requires bilateral frozen evals, forbids ad-hoc case creation, and reports regression data and spend', () => {
   assert.match(verifier, /证明修好/);
   assert.match(verifier, /证明没退化/);
-  assert.match(verifier, /eval-run/);
-  assert.match(verifier, /eval-replay/);
+  assert.match(verifier, /调 `ai-eval:eval-run` \/ `ai-eval:eval-replay`/);
   assert.match(verifier, /临场编/);
   assert.match(verifier, /没退化无证据/);
   assert.match(verifier, /显著退步/);

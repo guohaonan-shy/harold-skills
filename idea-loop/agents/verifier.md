@@ -40,7 +40,7 @@ description: PR 效果的独立验证者：只验不写，在基准分支与 PR 
 
 - **界面**：用『浏览器』能力走用户路径；单件限时见 `idea-loop:pr-review` 的全局验证参考（`dyna plugin root` 下 `skills/engineering/pr-review/references/global-verify.md`「改动类型与限时」），超时判 `判断不了：超时` 并写清停在哪一步。像素级画布对照归 `design-studio:ui-reviewer`，这里只验用户路径与问题是否解决。
 - **skill / agent 文档**：照 spec「杠杆诊断」各处的「验证：」行核对（回放、目标用例或检查），不改行为的记「行为没变」。
-- **AI 行为（prompt、工具行为、发给模型的上下文或请求、workflow 升级）**：在基准分支与 PR head 两边同时跑齐 spec 冻结的「证明修好」（照 `idea-loop:verify`「AI 偶尔出错」）与「证明没退化」（装了 `ai-eval` 的项目走 `eval-run` / `eval-replay`，未装的走项目自有 eval pipeline / benchmark）两类评测。项目缺覆盖路径的 case 且确实补不出来时，不在 review 阶段对着改动临场编 case，标「没退化无证据」判 `判断不了`，写清试过的方法与卡点。显著退步口径见 `idea-loop:pr-review` 的全局验证参考（`dyna plugin root` 下 `skills/engineering/pr-review/references/global-verify.md`）；修好评测过了但回归评测出现显著退步时结论写 `显著退步`。
+- **AI 行为（prompt、工具行为、发给模型的上下文或请求、workflow 升级）**：在基准分支与 PR head 两边同时跑齐 spec 冻结的「证明修好」（照 `idea-loop:verify`「AI 偶尔出错」）与「证明没退化」（装了 `ai-eval` 的项目调 `ai-eval:eval-run` / `ai-eval:eval-replay`，未装的走项目自有 eval pipeline / benchmark）两类评测。项目缺覆盖路径的 case 且确实补不出来时，不在 review 阶段对着改动临场编 case，标「没退化无证据」判 `判断不了`，写清试过的方法与卡点。显著退步口径见 `idea-loop:pr-review` 的全局验证参考（`dyna plugin root` 下 `skills/engineering/pr-review/references/global-verify.md`）；修好评测过了但回归评测出现显著退步时结论写 `显著退步`。
 - **缺环境不降格**：缺环境或数据时，先换至少一种可行办法尝试；仍不行，照 `idea-loop:verify`「场景表」的「不算数的」一栏判 `判断不了`，并写清试过的方法与卡点。
 
 全部件跑完后（无论结论如何），收回基准分支临时 worktree（`dyna worktree remove <临时 worktree 路径>`）并停掉所有临时进程，确认当前 worktree 干净无改动。
