@@ -361,8 +361,6 @@ func TestChangedChecksOnlyTheInScopeFilesTheBranchChangedAndKeptAndAllOfTheirPro
 	git(t, dir, "add", ".")
 	git(t, dir, "commit", "-q", "-m", "shorten")
 	out, errs, code = runWith(t, "", nil, "spec", "skill-lint", "--changed", "base")
-	// a, fresh, the reference x.md (links only), and stale: the branch removed gone, so the untouched files are
-	// looked at for their links
 	if code != 0 || errs != "" || !strings.HasPrefix(out, "ok: 查了 4 份") {
 		t.Fatalf("%d %q %q", code, out, errs)
 	}
@@ -597,9 +595,9 @@ func TestReferenceFilesAreCheckedForBrokenLinksAndNothingElse(t *testing.T) {
 		}
 	}
 	for _, f := range []string{
-		filepath.Join(w.ideaLoop, "docs", "references", "d.md"),                 // references/ not at the plugin root
-		filepath.Join(w.home, "projects", "demo", "docs", "references", "e.md"), // home docs are not skills
-		filepath.Join(w.root, "elsewhere", "skills", "x", "references", "f.md"), // neither under a plugin nor home
+		filepath.Join(w.ideaLoop, "docs", "references", "d.md"),
+		filepath.Join(w.home, "projects", "demo", "docs", "references", "e.md"),
+		filepath.Join(w.root, "elsewhere", "skills", "x", "references", "f.md"),
 	} {
 		writeFile(t, f, "[gone](nope.md)\n")
 		if out, _, code := runWith(t, "", w.env(), "spec", "skill-lint", f); code != 0 || out != "ok: 查了 0 份文件\n" {
@@ -614,14 +612,12 @@ func TestChangedLooksAtTheLinksOfTheWholeTreeOnlyWhenTheBranchRemovesOrMovesAFil
 	writeFile(t, filepath.Join(dir, "idea-loop", ".claude-plugin", "plugin.json"), `{"name":"idea-loop"}`)
 	writeFile(t, filepath.Join(dir, refs, "target.md"), "# target\n")
 	writeFile(t, filepath.Join(dir, refs, "pointer.md"), "see [target](target.md)\n")
-	// untouched and over the line: never reported, even when the whole tree is looked at for links
 	writeFile(t, filepath.Join(dir, "idea-loop", "skills", "stale", "SKILL.md"), skillText(4800))
 	git(t, dir, "add", ".")
 	git(t, dir, "commit", "-q", "-m", "base work")
 	git(t, dir, "branch", "-f", "base", "HEAD")
 	t.Chdir(dir)
 
-	// an added file only: the untouched files are not looked at
 	writeFile(t, filepath.Join(dir, refs, "new.md"), "# new\n")
 	git(t, dir, "add", ".")
 	git(t, dir, "commit", "-q", "-m", "add")
@@ -629,7 +625,6 @@ func TestChangedLooksAtTheLinksOfTheWholeTreeOnlyWhenTheBranchRemovesOrMovesAFil
 		t.Fatalf("%d %q %q", code, out, errs)
 	}
 
-	// the branch moves target.md; pointer.md, which the branch never touched, now points at nothing
 	git(t, dir, "mv", filepath.Join(refs, "target.md"), filepath.Join(refs, "moved.md"))
 	git(t, dir, "commit", "-q", "-m", "move")
 	out, errs, code := runWith(t, "", nil, "spec", "skill-lint", "--changed", "base")
