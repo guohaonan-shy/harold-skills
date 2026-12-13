@@ -1,10 +1,7 @@
 /**
  * Tripwire — implement 修复轮按错因分流：重派一律新起执行方，只有核对 `landed` 时的机械收尾退回才续聊原执行方。
  *
- * 续聊会把上一轮的错误假设和沉没成本带进修复轮。这些检查钉住说这件事的句子：stop-and-resume.md 的「重派」
- * 默认新起、带上半成品分支和决定 / 退回摘要，不再「先叫回原执行方 / 叫不回就新起」；pending 不记 agent id；
- * SKILL.md 与 landing-branches.md 把「机械收尾 / ff 不了 → 发后续消息退回」和「逻辑 / 存量补修 → 新起」分开写；
- * 执行方的「接着做」以新起接手半成品分支为主路径，机械退回只补机械项；README 同步。
+ * 续聊会把上一轮的错误假设和沉没成本带进修复轮；机械收尾不牵涉判断，续聊省得重新对齐。
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
