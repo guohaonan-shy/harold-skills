@@ -249,6 +249,34 @@ func TestEachBlockLabelMistakeIsOneFinding(t *testing.T) {
 	}
 }
 
+// A ">" inside a quoted attribute value (a block name like "Login > form") is part of the value, not the end of the tag.
+func TestAQuotedGreaterThanInATagDoesNotEndIt(t *testing.T) {
+	html := newCanvas(
+		`<template id="a--m" data-name="登录页 > 登录框 · 手机 390 · 默认" data-page="login" data-state="a" data-w="390"><p>a</p></template>`,
+		`<template id="b--w" data-name='Login > form · watch' data-page="login" data-device="watch" data-state="b" data-w="200"><p>b</p></template>`,
+		`<template id="c--m" data-name="Login > form · mobile 390" data-page="login" data-device="mobile" data-state="c" data-w="390"><style>.x { height: 100vh }</style><link rel="stylesheet" title="a > b" href="block.css"><script data-note="a > b">innerWidth</script><p>c</p></template>`,
+	)
+	root := t.TempDir()
+	put(t, root, "canvas/block.css", ".y { width: 100vw }")
+	file := put(t, root, "canvas/v1.html", html)
+	fs := Lint(html, file)
+	if got := findingsOf(fs, "canvas-block-unlabeled"); len(got) != 1 || got[0].Block != "a--m" || !strings.Contains(got[0].Detail, "data-device") {
+		t.Errorf("unlabeled: %+v", got)
+	}
+	if got := findingsOf(fs, "canvas-device-invalid"); len(got) != 1 || got[0].Block != "b--w" {
+		t.Errorf("device: %+v", got)
+	}
+	if got := findingsOf(fs, "canvas-viewport-unit"); len(got) != 2 {
+		t.Errorf("the block's own style and the stylesheet its link names: %+v", got)
+	}
+	if got := findingsOf(fs, "canvas-window-size-script"); len(got) != 1 || got[0].Block != "c--m" || got[0].Detail != "innerWidth" {
+		t.Errorf("script: %+v", got)
+	}
+	if !isNewCanvas(`<script data-note="a > b" src="canvas.js"></script>`) {
+		t.Error("a canvas script with a quoted > before src is still the canvas script")
+	}
+}
+
 func TestABlockWithNoneOfTheThreeLabelsIsNotADesignAndIsNotUnlabeled(t *testing.T) {
 	html := newCanvas(`<template id="palette" data-name="Palette"><div style="background:#0f766e">Teal</div></template>`, `<template id="notes"><p>Variant notes</p></template>`)
 	if fs := Lint(html, ""); len(fs) != 0 {

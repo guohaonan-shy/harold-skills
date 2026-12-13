@@ -17,14 +17,18 @@ import (
 // silently shows another device's layout. So for a new canvas the lint checks, block by block, those window reads,
 // the block labels, and the existing rules; an old canvas (no canvas.js) is linted exactly as before.
 
+// inTag is the rest of an opening tag up to its ">": a ">" inside a quoted attribute value (a block named
+// "Login > form") is part of the value, not the tag's end.
+const inTag = `(?:[^>"']|"[^"]*"|'[^']*')*`
+
 var (
-	reCanvasScript = jsx.Re(`<script\b[^>]*\bsrc\s*=\s*["']?[^"'\s>]*\bcanvas\.js\b`, "i")
-	reTemplate     = jsx.Re(`<template\b([^>]*)>([\s\S]*?)</template>`, "i")
+	reCanvasScript = jsx.Re(`<script\b`+inTag+`\bsrc\s*=\s*["']?[^"'\s>]*\bcanvas\.js\b`, "i")
+	reTemplate     = jsx.Re(`<template\b(`+inTag+`)>([\s\S]*?)</template>`, "i")
 	reAttr         = jsx.Re(`([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))`, "")
-	reScriptBody   = jsx.Re(`<script\b[^>]*>([\s\S]*?)</script>`, "i")
+	reScriptBody   = jsx.Re(`<script\b`+inTag+`>([\s\S]*?)</script>`, "i")
 	reSrc          = jsx.Re(`\bsrc\s*=`, "i")
 	reSetup        = jsx.Re(`\btaste\s*\.\s*setup\s*\(\s*(?:"([^"]*)"|'([^']*)'|`+"`([^`$]*)`"+`)`, "")
-	reLinkTag      = jsx.Re(`<link\b[^>]*>`, "i")
+	reLinkTag      = jsx.Re(`<link\b`+inTag+`>`, "i")
 	reStylesheet   = jsx.Re(`\brel\s*=\s*["']?stylesheet\b`, "i")
 	reHref         = jsx.Re(`\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))`, "i")
 	reRemote       = jsx.Re(`^(?:[a-z][a-z0-9+.-]*:|//)`, "i")
