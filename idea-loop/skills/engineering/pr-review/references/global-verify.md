@@ -4,7 +4,7 @@
 
 ## 验证轮次与工作目录
 
-- 轮次 `<N>` 取 `dyna pr loop next <loop> verify`（与即将进行的第 `<N>` 轮 review 对齐；`dyna pr loop next <loop> review` 会核对 `<loop>` 里已有第 `<N>` 轮的 `verify` 条目，没有就拒绝）。
+- 轮次 `<N>` 取 `dyna pr loop next <loop> verify`，返回即将进行的评审轮次（同轮验证有「不成立」、修复后复验时仍归属该轮并追加记录，保留每次尝试的历史，下一轮评审不会被旧复验记录放行；`dyna pr loop next <loop> review` 会核对 `<loop>` 里已有第 `<N>` 轮的 `verify` 条目，没有就拒绝）。
 - 原始记录目录：`.tmp/pr-review/<PR 号>/verify-<N>/`。
 
 ## 给验证者的输入
@@ -34,7 +34,7 @@
 
 - **不占两轴评审的 20 分钟预算**：全局验证在跨模型评审之前独立完成。
 - **走界面的件**：单件限时 **8 分钟**，超时记「判断不了：超时」并写清停在哪一步。
-- **AI 行为类**：每件照 `idea-loop:verify` 默认各跑 20 遍，不设时限，将实际耗时与花费记进 `verify` 条目。
+- **AI 行为类**：每件照 `idea-loop:verify` 的默认遍数跑，不设时限，将实际耗时与花费记进 `verify` 条目。
 
 ## 核对交回与记进 review loop
 
