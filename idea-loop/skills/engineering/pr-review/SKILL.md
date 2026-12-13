@@ -3,9 +3,9 @@ name: pr-review
 description: 在一个 open 的 PR 上跑一轮两轴 review（Spec / Standards）并处理人的批示，或在人说合并时归档并合并它。implement 全部落地后、人说再跑一轮、人说合并时用。
 ---
 
-**一次调用跑一轮**（`prs.md` 里这个 issue 的 PR；多仓库每个改到的仓库一个，一轮一起看）：先全局验证（[`references/global-verify.md`](references/global-verify.md)），再跑两轴评审（[`references/run-a-round.md`](references/run-a-round.md)，标准见 [`references/review-standards.md`](references/review-standards.md)）、交汇报并处理批示；修复归 `idea-loop:implementer`，合并照 [`references/merge.md`](references/merge.md)。
+**一次调用跑一轮**（`prs.md` 里这个 issue 的 PR；多仓库每个改到的仓库一个，一轮一起看）：先全局验证，再两轴评审（标准见 [`references/review-standards.md`](references/review-standards.md)）、交汇报并处理批示；修复归 `idea-loop:implementer`，合并照 [`references/merge.md`](references/merge.md)。
 
-开工先调 `idea-loop:pr`。照规则与停下边界见 `references/review-standards.md`「依据：只认四种」与 `~/home/AGENTS.md`。往来都在会话里，PR 上不开 thread。改 spec、工单单独提交到 home（`docs(spec): …` / `docs(tickets): …`，照 `idea-loop:wiki-conventions`）。
+开工先调 `idea-loop:pr`。照规则与停下边界见 `references/review-standards.md`「依据：只认四种」与 `~/home/AGENTS.md`。往来都在会话里，PR 上不开 thread。改 spec、工单单独提交到 home（`docs(spec): …` / `docs(tickets): …`，照 `idea-loop:wiki-conventions`「知识库落地」）。
 
 `<loop>` 指 `.tmp/review-loop/<PR 号>.md`；**设计产物**指 `<项目目录>/docs/design/tmp/<spec-slug>/` 下除 `research/` 以外的东西。
 
@@ -31,7 +31,7 @@ description: 在一个 open 的 PR 上跑一轮两轴 review（Spec / Standards�
 2. 照 [`references/run-a-round.md`](references/run-a-round.md) 跑机械检查、并行起 Spec / Standards 两个跨模型评审进程、核实候选、写汇报（过 `dyna pr candidates submit`；全局验证「判断不了」并入「要你决定」）。有设计产物时照『子代理』多起 `design-studio:ui-reviewer`，先读 [`references/ui-walkthrough.md`](references/ui-walkthrough.md)。
 3. 汇报原样追加进 `<loop>`。
 4. 处理照规则的条目（「处理条目」），不等人。
-5. 补全「已按规则处理」每行的 `〔链接〕` 并同步 `<loop>`；未落地修复写「已派修，提交随后补上」。
+5. 补全「已按规则处理」每行的 `〔链接〕` 并同步 `<loop>`；未落地修复写「已派修，提交随后补上」。第 1 轮另列 implement 期间开的存量问题 issue，照下面的「Review 汇报」。
 6. 照 [`references/review-report.md`](references/review-report.md)「在会话里给人看」发出汇报。
 7. 用『推送』能力（`dyna runtime show 推送`）通知轮次、照规则数、要你决定数及未完成的轴或检查。
 
@@ -58,7 +58,7 @@ description: 在一个 open 的 PR 上跑一轮两轴 review（Spec / Standards�
 修复都走这一条，一处定义：
 
 1. **找归属工单**。Spec：引用的那张；Standards：对代码行做 blame 找引入提交，`dyna spec ticket-of <提交>` 读出；UI 走查：改了该状态或组件的工单（读「要建什么」或 blame 看 `Ticket:`）；找不到问人归哪张。
-2. 在那张工单的验收标准末尾追加 `- [ ] review 第 <N> 轮 <编号>（<日期>）：<应有的行为，或要遵守的规则原文>`（写行为，不抄审查者给的文件、行号；全局验证「不成立」的写 `全局验证第 <N> 轮`；设计变更那一格的写法见 `references/design-change.md`）。单独提交到 home，消息 `docs(tickets): <NN> — review 第 <N> 轮 <编号>`。
+2. 在那张工单的验收标准末尾追加 `- [ ] review 第 <N> 轮 <编号>（<日期>）：<应有的行为，或要遵守的规则原文>`（写行为，不抄审查者给的文件、行号；全局验证「不成立」的写 `全局验证第 <N> 轮`；设计变更写 `- [ ] 设计变更（<日期>）：<格> 照 canvas/v<定稿>.html 做，比对命令对这一版`）。单独提交到 home，消息 `docs(tickets): <NN> — review 第 <N> 轮 <编号>`（或 `— 设计变更`）。
 3. 派 `idea-loop:implementer` 做这张工单：派工、核对、落地、回收调 `idea-loop:implement`，看它的「派工」「核对与落地」「回收」。它只做没勾的格，提交带同一个 `Ticket:` trailer。同一张工单的几条一次写完再派，多张工单并行派；全部落地后推送。
 
 ## 设计变更
