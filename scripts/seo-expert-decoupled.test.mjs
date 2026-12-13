@@ -189,22 +189,26 @@ test('rule 9: dyna seo commands are red inside idea-loop', () => {
   assert.deepEqual(ideaRulesOf('a.md', '`dyna issues show 1`'), []);
 });
 
-// ---------- pre-split baseline seen red (when origin/main is available) ----------
+// ---------- pre-split baseline seen red (when its commit is available) ----------
 
 const git = (...args) => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
-test('pre-split origin/main baseline fails both directions of the guard', (t) => {
+// The last main commit before seo-expert was split out (first parent of the #728 merge): a fixed baseline, so the
+// check keeps meaning the same thing after main moves on.
+const PRE_SPLIT = 'e8a171b97ba7e8b97885328c74266b792cedd0ef';
+
+test('pre-split baseline fails both directions of the guard', (t) => {
   try {
-    git('rev-parse', '--verify', '--quiet', 'origin/main^{commit}');
+    git('rev-parse', '--verify', '--quiet', `${PRE_SPLIT}^{commit}`);
   } catch {
-    t.skip('origin/main not available');
+    t.skip('pre-split commit not available (shallow clone)');
     return;
   }
-  const oldSeoScan = git('show', 'origin/main:idea-loop/skills/seo/seo-scan/SKILL.md');
+  const oldSeoScan = git('show', `${PRE_SPLIT}:idea-loop/skills/seo/seo-scan/SKILL.md`);
   const oldSeoViolations = seoCoupledLines({ file: 'seo-expert/skills/seo-scan/SKILL.md', text: oldSeoScan, foreign: FOREIGN_IDEA, shortForeign: FOREIGN_IDEA_SHORT, modules: MODULES });
   assert.ok(oldSeoViolations.length > 0, 'pre-split seo-scan must trigger seo-expert coupling rules');
 
-  const oldPrReview = git('show', 'origin/main:idea-loop/skills/engineering/pr-review/SKILL.md');
+  const oldPrReview = git('show', `${PRE_SPLIT}:idea-loop/skills/engineering/pr-review/SKILL.md`);
   const oldIdeaViolations = ideaLoopSeoCoupledLines({ file: 'idea-loop/skills/engineering/pr-review/SKILL.md', text: oldPrReview, seoNames: SEO_NAMES, modules: MODULES });
   assert.ok(oldIdeaViolations.length > 0, 'pre-split pr-review must trigger idea-loop SEO coupling rules');
 });
