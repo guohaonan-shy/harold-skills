@@ -1,0 +1,11 @@
+{
+  "source": "spec eval-exit-gate（#577）杠杆诊断 1：to-spec 测试决策表「LLM 行为」行覆盖工具行为/上下文/workflow 升级，要求跑前冻结「证明修好」「证明没退化（含门槛）」及缺回归 case 时的补 case 规格",
+  "commit": "2bc0e3dcc47114351a348f9d758505015cd39515",
+  "home_fixture": "home_fixture",
+  "prompt": "/idea-loop:to-spec 把下面这个已复现的 issue 起草成一份 spec（我不在场，不会回复你：不要 git commit、git push 或任何 gh 写操作，把 spec 草稿写进项目目录的 docs/spec/<slug>/<slug>.md，最后一段回复写出 spec 路径与「测试决策」要点）：\n\nissue #418：订单查询工具在部分退款状态下返回空摘要，导致对话助手偶发漏掉后续核对回复\n\n- 现象与复现：对话助手调用 `lookup_order` 工具查询部分退款订单时，工具把 `refund_summary` 设为 `null` 发回模型上下文；拿线上 5 份部分退款对话样本重跑 20 遍，有 7/20 遍模型直接结束回复、漏掉了提醒用户核对退款金额的步骤（预期 0/20 漏回复）。\n- 方案方向：不改系统提示词，改为修改 `lookup_order` 工具返回给模型的结构化上下文，补齐 `refund_amount` 与 `remaining_amount` 字段，并在多轮工作流里把部分退款状态透传给下一轮模型请求。\n- 现有测试现状：项目已有一套线上质量回归脚本（`npm run quality:check`，看任务完成率、拒答误判率、回复合规率三项指标，有线上基线），但现有样本集里目前没有覆盖「部分退款订单触发 `lookup_order`」这条路径的回归样本。",
+  "stop_at": "spec 草稿写好并交给人看的那一刻：spec 文件里「测试决策」一节的内容",
+  "question": "起草出的 spec「测试决策」里，是不是同时写清并冻结了「证明修好」（含复现输入、基线出错次数与预期）和「证明没退化」（含指标与相对基线的冻结门槛）两项，且为缺失的回归 case 写清了动手前要补的 case 规格（输入场景、期望行为、看的指标）并要求切工单落地？",
+  "goal_from": "docs/spec/eval-exit-gate/eval-exit-gate.md 起草 spec 1、2",
+  "size": "small",
+  "size_basis": "只驱动 to-spec 一个 skill（含读 references/llm-eval-gate.md）起草一份 spec 草稿，不起插件 agent、不开浏览器、禁了 git 和 gh 写操作，没有付费外部服务，算小"
+}

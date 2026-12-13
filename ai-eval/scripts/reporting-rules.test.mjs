@@ -46,6 +46,8 @@ const RULE_SENTENCES = {
   pass3: 'pass³ 是同一个 case 跑三次全过的 case 占的比例。',
   platformError: '最多重跑 3 轮',
   interval: '重抽 2,000 次',
+  noPreRunCostGate: '跑前不设费用同意卡点',
+  postRunCost: '模型调用次数、判官会话数、约多少钱',
 };
 
 test('the reference exists and carries each rule once, with both definitions verbatim', () => {
@@ -69,7 +71,7 @@ test('no skill restates a rule the reference owns', () => {
 
 test('eval-run reruns platform errors to zero before each comparison, pointing at the reference', () => {
   const text = skill('eval-run');
-  for (const heading of [/### 7\. 第一段/, /### 8\. 第二段/]) {
+  for (const heading of [/### 6\. 第一段/, /### 7\. 第二段/]) {
     const body = section(text, heading);
     assert.match(body, /平台报错/, `${heading} has no platform-error rerun`);
     assert.ok(body.includes(REF), `${heading} does not point at ${REF}`);
@@ -78,7 +80,7 @@ test('eval-run reruns platform errors to zero before each comparison, pointing a
 });
 
 test('eval-run report step writes pass¹ / pass³ with definitions, or says the report did not give them', () => {
-  const body = section(skill('eval-run'), /### 9\. 写报告的分析/);
+  const body = section(skill('eval-run'), /### 8\. 写报告的分析/);
   assert.match(body, /pass¹/);
   assert.match(body, /pass³/);
   assert.ok(body.includes(REF), 'report step does not point at the reference for the definitions');
@@ -109,7 +111,7 @@ test('the reference puts the unjudged-runs sentence right after the pass¹ defin
 });
 
 test('eval-baseline reruns platform errors to zero before it compares', () => {
-  const body = section(skill('eval-baseline'), /### 3\. 重跑/);
+  const body = section(skill('eval-baseline'), /### 2\. 重跑/);
   assert.match(body, /平台报错/);
   assert.ok(body.includes(REF), 'rerun step does not point at the reference');
 });
