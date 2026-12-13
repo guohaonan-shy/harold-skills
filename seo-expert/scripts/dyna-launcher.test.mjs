@@ -27,7 +27,6 @@ function pluginWith(range = RANGE) {
   return root;
 }
 
-/** Runs the launcher with HOME at `home` and nothing of this machine's own dyna on PATH; `path` goes in front of it. */
 function launch(root, home, args, { path = '', env = {}, input, cwd } = {}) {
   const PATH = [path, '/usr/bin', '/bin', '/usr/sbin', '/sbin'].filter(Boolean).join(':');
   const r = spawnSync(join(root, 'libexec', 'dyna'), args, { encoding: 'utf8', input, cwd, env: { PATH, HOME: home, ...env } });
