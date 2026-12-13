@@ -20,7 +20,7 @@ imaginer 每轮给人找候选参考时读。设计库是真实产品的界面�
 
 ## 库：Mobbin
 
-工具是 Mobbin MCP 的三个搜索：`search_screens` / `search_flows` / `search_sections`（插件自带，手动配的同一个服务也一样；前缀随配置不同，按短名找）。没有「按 id 取详情」「找相似」这类工具，搜索结果里就带着图的地址。
+工具是 Mobbin MCP 的三个搜索：`search_screens` / `search_flows` / `search_sections`（由运行环境配置；前缀随配置不同，按短名找）。没有「按 id 取详情」「找相似」这类工具，搜索结果里就带着图的地址。
 
 | 问的是 | 层 | 调用 | 平台 |
 |---|---|---|---|

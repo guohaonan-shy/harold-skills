@@ -583,13 +583,13 @@ idea-loop/
 
 ## The design side
 
-The design skills and agents, the two checks on written design files and the two design MCP servers are the plugin
+The design skills and agents and the two checks on written design files are the plugin
 `design-studio`, which works without this one. What stays here is the engineering around a design: the in-design
 state and the session that runs it, the freeze summary in the spec and the tickets, `ui-measure` (implementation against
 canvas) and the UI-ticket reference, the review rounds' walkthrough, the archive step of the merge, setup's design module, and the
 replay cases (`evals/retro/cases/refine-merge-*`).
 
-`dyna design`, `dyna ui` and `dyna mcp design-archive` are one command line shared by both plugins. The browser is the
+`dyna design` and `dyna ui` are one command line shared by both plugins. The browser is the
 "browser" capability, done as the current runtime says (`dyna runtime show 浏览器`).
 
 There is no pre-merge hook: the design archive is a step of `pr-review`'s merge flow
