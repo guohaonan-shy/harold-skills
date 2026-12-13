@@ -40,8 +40,8 @@ const BANNED_PATTERNS = [
 const NON_SETUP_BANNED_PATTERNS = [
   { name: 'status:* wildcard label', re: /`status:\*`/ },
   { name: 'NOT_PLANNED', re: /\bNOT_PLANNED\b/ },
-  { name: 'Not planned', re: /\bNot planned\b/ },
-  { name: 'Closed as completed', re: /\bClosed as completed\b/ },
+  { name: 'not planned', re: /\bnot planned\b/i, skipGithubWriteCol: true },
+  { name: 'closed as completed', re: /\bclosed as completed\b/i, skipGithubWriteCol: true },
 ];
 
 test('skills and agents use stage names only: no integration-push, --from=, status:* labels, platform state names or save_issue state flips', () => {
@@ -59,8 +59,13 @@ test('skills and agents use stage names only: no integration-push, --from=, stat
         if (re.test(line)) hits.push(`${rel}:${i + 1}: ${name}`);
       }
       if (!isSetupDoc) {
-        for (const { name, re } of NON_SETUP_BANNED_PATTERNS) {
-          if (re.test(line)) hits.push(`${rel}:${i + 1}: ${name}`);
+        const lineWithoutGithubWriteCol =
+          rel === 'skills/engineering/issues/references/github.md' && line.startsWith('|')
+            ? line.split('|').slice(0, 4).join('|')
+            : line;
+        for (const { name, re, skipGithubWriteCol } of NON_SETUP_BANNED_PATTERNS) {
+          const target = skipGithubWriteCol ? lineWithoutGithubWriteCol : line;
+          if (re.test(target)) hits.push(`${rel}:${i + 1}: ${name}`);
         }
       }
       // Creating a new issue on Linear uses save_issue; it is not a stage flip.
