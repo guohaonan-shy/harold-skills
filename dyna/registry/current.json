@@ -3712,7 +3712,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "关联的 issue 号"
+          "description": "关联的 issue：GitHub 的号（12），或 Linear 的号（FA-123）、链接；Linear 的挂成 Linear issue"
         },
         {
           "name": "json",
