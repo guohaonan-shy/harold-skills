@@ -42,8 +42,13 @@ test('no skill, reference, or README pauses for pre-run cost approval', () => {
   assert.deepEqual(hits, [], `found pre-run cost approval gates:\n${hits.join('\n')}`);
 });
 
-test('all ai-eval skills require post-run actual cost reporting', () => {
-  const skillsWithBreakdown = [
+test('reporting-rules.md is the single source of truth for post-run cost reporting, and skills point at it without restating breakdown', () => {
+  const ref = read('references/reporting-rules.md');
+  assert.match(ref, /## 跑完报实际花费/);
+  assert.match(ref, /跑前不设费用同意卡点/);
+  assert.match(ref, /模型调用次数、判官会话数、约多少钱/);
+
+  const skillsWithPointer = [
     'eval-run',
     'eval-baseline',
     'eval-judge',
@@ -51,13 +56,19 @@ test('all ai-eval skills require post-run actual cost reporting', () => {
     'eval-replay',
     'eval-setup',
   ];
-  for (const name of skillsWithBreakdown) {
+  for (const name of skillsWithPointer) {
     const text = skill(name);
     assert.match(text, /实际花费/, `${name} must require reporting 实际花费`);
-    assert.match(text, /模型调用次数/, `${name} must include 模型调用次数 in cost reporting`);
-    assert.match(text, /判官会话数/, `${name} must include 判官会话数 in cost reporting`);
-    assert.match(text, /约多少钱/, `${name} must include 约多少钱 in cost reporting`);
+    assert.match(text, /reporting-rules\.md.*跑完报实际花费/, `${name} must point at reporting-rules.md「跑完报实际花费」`);
+    assert.doesNotMatch(text, /模型调用次数/, `${name} must not restate 模型调用次数; point at reporting-rules.md instead`);
+    assert.doesNotMatch(text, /判官会话数/, `${name} must not restate 判官会话数; point at reporting-rules.md instead`);
+    assert.doesNotMatch(text, /约多少钱/, `${name} must not restate 约多少钱; point at reporting-rules.md instead`);
   }
+  assert.doesNotMatch(
+    skill('eval-run'),
+    /## 不绕过的规矩[\s\S]*实际花费/,
+    'eval-run must not duplicate the post-run cost rule in 不绕过的规矩',
+  );
   assert.match(skill('eval-samples'), /实际花费/, 'eval-samples must note post-run 实际花费 for baseline reruns');
   assert.match(
     read('skills/eval-run/references/diagnose-and-report.md'),

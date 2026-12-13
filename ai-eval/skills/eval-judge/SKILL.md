@@ -58,7 +58,7 @@ node <插件目录>/scripts/judge-settle.mjs --results-dir <结果目录>
 <EVAL.md「判官配置」写的上传命令> --experiment <实验 id> --dir <结果目录>
 ```
 
-完成条件：上游拿到的每个样本，要么有还原后的评分，要么在 `unevaluated` 里；结果目录的每个任务有 `.json` 和 `.input.md` 两份文件，已存进 bucket；交回里写清实际花费（模型调用次数、判官会话数、约多少钱或 token 用量）。
+完成条件：上游拿到的每个样本，要么有还原后的评分，要么在 `unevaluated` 里；结果目录的每个任务有 `.json` 和 `.input.md` 两份文件，已存进 bucket；交回里写清实际花费（口径见 `<插件目录>/references/reporting-rules.md`「跑完报实际花费」）。
 
 ## 看判官判得对不对
 

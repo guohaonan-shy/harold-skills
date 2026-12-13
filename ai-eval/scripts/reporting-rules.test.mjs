@@ -46,6 +46,8 @@ const RULE_SENTENCES = {
   pass3: 'pass³ 是同一个 case 跑三次全过的 case 占的比例。',
   platformError: '最多重跑 3 轮',
   interval: '重抽 2,000 次',
+  noPreRunCostGate: '跑前不设费用同意卡点',
+  postRunCost: '模型调用次数、判官会话数、约多少钱',
 };
 
 test('the reference exists and carries each rule once, with both definitions verbatim', () => {

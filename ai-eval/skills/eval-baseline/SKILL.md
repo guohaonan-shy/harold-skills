@@ -33,7 +33,7 @@ description: 管基线：人决定的候选全量上线、旧组删掉之后，�
 
 ### 2. 重跑
 
-按 `EVAL.md`「跑基线」的顺序直接运行：`run`、`recall`、`build`、`write --dry-run` 再 `write`、`triggers`（目标项目旧命令仍要求 `--approved` 参数时，照项目命令说明传非空原因或提醒更新 `EVAL.md`，不因此停下等费用同意）。起 `run` 与 `recall` 之后告诉人在等什么、大约多久，用后台命令加 Monitor 等；失败后原样再跑一遍，只补缺的。`build` 之前先把平台报错重跑到零（命令在 `EVAL.md`「跑基线」，规则见 `<插件目录>/references/reporting-rules.md`「平台报错先重跑」）。
+按 `EVAL.md`「跑基线」的顺序直接运行：`run`、`recall`、`build`、`write --dry-run` 再 `write`、`triggers`（费用与 `--approved` 口径见 `<插件目录>/references/reporting-rules.md`「跑完报实际花费」）。起 `run` 与 `recall` 之后告诉人在等什么、大约多久，用后台命令加 Monitor 等；失败后原样再跑一遍，只补缺的。`build` 之前先把平台报错重跑到零（命令在 `EVAL.md`「跑基线」，规则见 `<插件目录>/references/reporting-rules.md`「平台报错先重跑」）。
 
 `write` 拒绝时停下，把拒绝的原话交给人：AI 任务的 dataset 里留着上一版基线的条目时它拒绝写，刷新 dataset 的代码还没有（`EVAL.md`「放量与升基线」的已知缺口）。不删 PostHog 里的条目绕过去。
 
@@ -59,7 +59,7 @@ description: 管基线：人决定的候选全量上线、旧组删掉之后，�
 
 ### 4. 交回
 
-写明：做了哪一种、新基线的 id、受影响的用户任务、实际花费（模型调用次数、判官会话数、约多少钱）、触发清单里人判了什么。并提醒：还在跑的实验如果比的是旧基线，放量前要先对新基线重比（`eval-run` 的步骤 9 会查）。
+写明：做了哪一种、新基线的 id、受影响的用户任务、实际花费（口径见 `<插件目录>/references/reporting-rules.md`「跑完报实际花费」）、触发清单里人判了什么。并提醒：还在跑的实验如果比的是旧基线，放量前要先对新基线重比（`eval-run` 的步骤 9 会查）。
 
 完成条件：回复里有上面各项。
 
