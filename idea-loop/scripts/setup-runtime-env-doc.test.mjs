@@ -4,25 +4,26 @@
  *
  * - SKILL.md 「home」: a pointer to references/runtime-env.md plus the completion condition naming the runtime; it
  *   stays a pointer (the steps are in the reference).
- * - references/runtime-env.md: no longer says the plugin carries no runtime descriptions; names the four places in
- *   the order dyna looks in them (project, home, user root, plugin), first match wins whole with no merging across
+ * - references/runtime-env.md: names the four lookup places in the order dyna searches them (project, home, user root,
+ *   plugin) without claiming the plugin carries no runtime descriptions; first match wins whole with no merging across
  *   places and no local override.
- * - step 1 lists descriptions across all four places with their markers, says what `dyna runtime name` finds, asks
+ * - step 1 lists descriptions across all four places with their markers, reports what `dyna runtime name` finds, asks
  *   when needed, and saves the pick via `dyna env set runtime`.
- * - step 2 splits clearly into two branches, each with its own completion condition:
- *   1. plugin already ships the description: do not generate from the template; verify `dyna runtime check` passes and
- *      prompt to remove any same-named shadowing copy in project, home, or user root.
+ * - step 2 splits into two branches, each with its own completion condition:
+ *   1. plugin ships the description: do not generate from the template; verify `dyna runtime check` passes and prompt
+ *      to remove any same-named shadowing copy in project, home, or user root.
  *   2. plugin does not ship it (or the human wants an unlisted runtime): inspect the current environment (tools,
- *      environment variables, command help), take documentation in all three forms (link, file, pasted text), ask
+ *      environment variables, command help), accept documentation in all three forms (link, file, pasted text), ask
  *      where to put it, write from the capability template, get section approval, run `dyna runtime check <file>`,
  *      and commit or exclude.
- * - no file of setup names `handoff` or a specific runtime (the preflight table included): the list of runtimes is
- *   whatever the descriptions say, not a list written into setup.
- * - the README describes the four places, the plugin-bundled branch (verify `dyna runtime check` + shadowing notice),
- *   `dyna env set runtime`, and mentions `runtime check` and `runtime record`, and no longer `handoff`, in the runtime row.
+ * - no file of setup names `handoff` or a specific runtime (the preflight table included): the list of runtimes comes
+ *   from the descriptions, not a hardcoded list in setup.
+ * - the README describes the four lookup places, the plugin-bundled branch (verify `dyna runtime check` + shadowing
+ *   notice), `dyna env set runtime`, and lists `runtime check` and `runtime record` (without `handoff`) in the runtime
+ *   row.
  *
- * `SETUP_DOCS_ROOT` points the test at another copy of skills/engineering/setup, `README_PATH` at another README
- * (the text before the change), to see that these checks fail on it.
+ * `SETUP_DOCS_ROOT` overrides the skills/engineering/setup directory and `README_PATH` overrides the README path so
+ * these checks can run against alternate fixtures.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
