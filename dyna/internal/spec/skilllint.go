@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"go.yaml.in/yaml/v3"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/hookio"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
@@ -43,13 +44,14 @@ var adapterLayer = map[string]string{
 }
 
 var (
-	skillFile  = regexp.MustCompile(`(^|/)skills/(.+/)?SKILL\.md$`)
-	agentFile  = regexp.MustCompile(`(^|/)agents/[^/]+\.md$`)
-	agentsFile = regexp.MustCompile(`(^|/)AGENTS\.md$`)
-	inlineCode = regexp.MustCompile("`([^`\n]+)`")
-	fenceOpen  = regexp.MustCompile("^\\s*(`{3,}|~{3,})")
-	refLinkDef = regexp.MustCompile(`^[ ]{0,3}\[[^\]]+\]:[ \t]+(.+)$`)
-	uriScheme  = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
+	skillFile    = regexp.MustCompile(`(^|/)skills/(.+/)?SKILL\.md$`)
+	skillRefFile = regexp.MustCompile(`(^|/)skills/.+/references/.+\.md$`)
+	agentFile    = regexp.MustCompile(`(^|/)agents/[^/]+\.md$`)
+	agentsFile   = regexp.MustCompile(`(^|/)AGENTS\.md$`)
+	inlineCode   = regexp.MustCompile("`([^`\n]+)`")
+	fenceOpen    = regexp.MustCompile("^\\s*(`{3,}|~{3,})")
+	refLinkDef   = regexp.MustCompile(`^[ ]{0,3}\[[^\]]+\]:[ \t]+(.+)$`)
+	uriScheme    = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
 	// hostCommand is an inline code span that starts as a `gh <subcommand>` or `git <subcommand>` command. Options
 	// (each with at most one value: `-C <dir>`, `--repo <repo>`, `-c k=v`, `--no-pager`) may sit between the command
 	// name and the subcommand, as in `git -C <dir> pull`; options with nothing after them (`git --version`) are not.
@@ -68,8 +70,17 @@ func IsAgentsFile(path string) bool {
 	return agentsFile.MatchString(filepath.ToSlash(path))
 }
 
+// IsSkillRefFile reports whether path is a Markdown reference file under a skill's references/ directory.
+func IsSkillRefFile(path string) bool {
+	return skillRefFile.MatchString(filepath.ToSlash(path))
+}
+
 func isSkillFile(path string) bool {
 	return skillFile.MatchString(filepath.ToSlash(path))
+}
+
+func isAgentFile(path string) bool {
+	return agentFile.MatchString(filepath.ToSlash(path))
 }
 
 // Problem is one thing the lint found in a file: the sentence to say, and where.
@@ -134,6 +145,21 @@ func lintScope(path, homeDir string) (ok bool, pluginRoot, pluginName string) {
 	return false, "", ""
 }
 
+// refScope says whether a skill reference file is in scope (under a plugin root or under home).
+func refScope(path, homeDir string) (ok bool, pluginRoot string) {
+	if !IsSkillRefFile(path) {
+		return false, ""
+	}
+	real := realPath(path)
+	if root, _ := pluginRootOf(real); root != "" {
+		return true, root
+	}
+	if homeDir != "" && within(realPath(homeDir), real) {
+		return true, ""
+	}
+	return false, ""
+}
+
 // LintText is what the lint says about the text of one file. relToPlugin is the file's path under the plugin root,
 // which tells the adapter layer from other files; inIdeaLoop switches the inline-command tripwire on.
 func LintText(display, text, relToPlugin string, inIdeaLoop bool) []Problem {
@@ -193,11 +219,25 @@ type mdLink struct {
 }
 
 // LintMarkdownLinks checks relative Markdown links (inline links/images and reference definitions) in text,
-// resolving them against filepath.Dir(filePath) and reporting targets that do not exist on disk.
-func LintMarkdownLinks(display, filePath, text string) []Problem {
+// banning file: URIs, reporting targets that do not exist on disk, and (when pluginRoot != "") reporting targets
+// that resolve (after symlink expansion) outside pluginRoot.
+func LintMarkdownLinks(display, filePath, text, pluginRoot string) []Problem {
 	baseDir := filepath.Dir(filePath)
+	realRoot := ""
+	if pluginRoot != "" {
+		realRoot = realPath(pluginRoot)
+	}
 	var out []Problem
 	for _, l := range extractMarkdownLinks(text) {
+		trimmed := strings.TrimSpace(l.target)
+		if strings.HasPrefix(strings.ToLower(trimmed), "file:") {
+			out = append(out, Problem{
+				File: display,
+				Line: l.line,
+				Text: fmt.Sprintf("%s:%d 禁止使用 file: 链接 %s", display, l.line, l.target),
+			})
+			continue
+		}
 		rel, ok := relativeTargetPath(l.target)
 		if !ok {
 			continue
@@ -209,6 +249,17 @@ func LintMarkdownLinks(display, filePath, text string) []Problem {
 				Line: l.line,
 				Text: fmt.Sprintf("%s:%d 断链 %s（目标不存在）", display, l.line, l.target),
 			})
+			continue
+		}
+		if realRoot != "" {
+			realTarget := realPath(resolved)
+			if realTarget != realRoot && !within(realRoot, realTarget) {
+				out = append(out, Problem{
+					File: display,
+					Line: l.line,
+					Text: fmt.Sprintf("%s:%d 链接越出插件根目录 %s", display, l.line, l.target),
+				})
+			}
 		}
 	}
 	return out
@@ -441,6 +492,211 @@ func relativeTargetPath(raw string) (string, bool) {
 	return t, true
 }
 
+// repoRootOf walks up from start looking for a .git directory or file (worktree) and returns its parent directory.
+func repoRootOf(start string) string {
+	for dir := start; ; dir = filepath.Dir(dir) {
+		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+			return dir
+		}
+		if filepath.Dir(dir) == dir {
+			return ""
+		}
+	}
+}
+
+func hasFileExt(base string) bool {
+	if base == "" || base == "." || base == ".." {
+		return false
+	}
+	dot := strings.LastIndexByte(base, '.')
+	return dot > 0 && dot < len(base)-1
+}
+
+// normalizeBacktickToken strips surrounding punctuation and query/fragment suffixes from a whitespace-delimited
+// token inside an inline backtick code span, returning ("", false) when it is not a candidate relative path.
+func normalizeBacktickToken(raw string) (string, bool) {
+	t := strings.Trim(raw, "'\"(),;[]")
+	if t == "" {
+		return "", false
+	}
+	if i := strings.IndexAny(t, "#?"); i >= 0 {
+		t = t[:i]
+	}
+	if t == "" || !strings.Contains(t, "/") {
+		return "", false
+	}
+	if uriScheme.MatchString(t) ||
+		strings.HasPrefix(t, "//") ||
+		strings.HasPrefix(t, "#") ||
+		strings.HasPrefix(t, "/") ||
+		strings.HasPrefix(t, "~/") ||
+		strings.HasPrefix(t, "-") {
+		return "", false
+	}
+	if strings.ContainsAny(t, "<>{}$*") {
+		return "", false
+	}
+	isUpward := strings.HasPrefix(t, "../")
+	if !isUpward {
+		if strings.HasSuffix(t, "/") || !hasFileExt(filepath.Base(t)) {
+			return "", false
+		}
+	}
+	return t, true
+}
+
+// LintBacktickPaths scans inline backtick spans in the Markdown body (skipping fenced code blocks) for tokens
+// that point to a concrete file (with extension) or start with ../, exist on disk relative to the current file,
+// plugin root, or repository root, and resolve outside pluginRoot.
+func LintBacktickPaths(display, filePath, text, pluginRoot string) []Problem {
+	if pluginRoot == "" {
+		return nil
+	}
+	realFile := realPath(filePath)
+	fileDir := filepath.Dir(realFile)
+	realRoot := realPath(pluginRoot)
+	repoRoot := repoRootOf(realRoot)
+
+	body := skilldoc.Body(text)
+	first := strings.Count(text[:len(text)-len(body)], "\n") + 1
+	var out []Problem
+	fence := ""
+	for i, line := range strings.Split(body, "\n") {
+		if fence != "" {
+			trimmed := strings.TrimSpace(line)
+			if strings.HasPrefix(trimmed, fence) && strings.Trim(trimmed, fence[:1]) == "" {
+				fence = ""
+			}
+			continue
+		}
+		if m := fenceOpen.FindStringSubmatch(line); m != nil {
+			fence = m[1]
+			continue
+		}
+		lineNum := first + i
+		for _, m := range inlineCode.FindAllStringSubmatch(line, -1) {
+			for _, field := range strings.Fields(m[1]) {
+				tok, ok := normalizeBacktickToken(field)
+				if !ok {
+					continue
+				}
+				if backtickPathEscapes(tok, fileDir, realRoot, repoRoot) {
+					out = append(out, Problem{
+						File: display,
+						Line: lineNum,
+						Text: fmt.Sprintf("%s:%d 反引号路径越出插件根目录 %s", display, lineNum, tok),
+					})
+				}
+			}
+		}
+	}
+	return out
+}
+
+func backtickPathEscapes(tok, fileDir, realPluginRoot, repoRoot string) bool {
+	bases := []string{fileDir, realPluginRoot}
+	if repoRoot != "" && repoRoot != realPluginRoot {
+		bases = append(bases, repoRoot)
+	}
+	relPath := filepath.FromSlash(tok)
+	for _, base := range bases {
+		cand := filepath.Join(base, relPath)
+		if _, err := os.Stat(cand); err != nil {
+			continue
+		}
+		realCand := realPath(cand)
+		if realCand == realPluginRoot || within(realPluginRoot, realCand) {
+			return false
+		}
+		return true
+	}
+	return false
+}
+
+// extractFrontmatter splits leading YAML frontmatter bounded by --- lines.
+// Returns the raw YAML text inside the fence and true when a closing --- fence is present.
+func extractFrontmatter(text string) (string, bool) {
+	s := strings.ReplaceAll(text, "\r\n", "\n")
+	if !strings.HasPrefix(s, "---\n") {
+		return "", false
+	}
+	rest := s[len("---\n"):]
+	if strings.HasPrefix(rest, "---") && (len(rest) == 3 || rest[3] == '\n') {
+		return "", true
+	}
+	idx := strings.Index(rest, "\n---")
+	if idx < 0 {
+		return "", false
+	}
+	after := idx + len("\n---")
+	if after < len(rest) && rest[after] != '\n' {
+		return "", false
+	}
+	return rest[:idx], true
+}
+
+var forbiddenPluginAgentFields = []string{"model", "effort", "tools"}
+
+// LintFrontmatter validates YAML frontmatter for SKILL.md and agents/*.md files:
+// valid YAML mapping, non-empty name and description, name matching the skill directory or agent filename,
+// and (for plugin-internal agents) no model / effort / tools keys.
+func LintFrontmatter(display, filePath, text string, inPlugin bool) []Problem {
+	fmRaw, ok := extractFrontmatter(text)
+	if !ok {
+		return []Problem{{File: display, Text: fmt.Sprintf("%s 缺少 YAML frontmatter", display)}}
+	}
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(fmRaw), &doc); err != nil {
+		return []Problem{{File: display, Text: fmt.Sprintf("%s frontmatter 不是合法 YAML：%v", display, err)}}
+	}
+	var mapping *yaml.Node
+	if len(doc.Content) > 0 {
+		if doc.Content[0].Kind != yaml.MappingNode {
+			return []Problem{{File: display, Text: fmt.Sprintf("%s frontmatter 必须是合法 YAML 键值对对象", display)}}
+		}
+		mapping = doc.Content[0]
+	}
+	fields := map[string]*yaml.Node{}
+	if mapping != nil {
+		for i := 0; i+1 < len(mapping.Content); i += 2 {
+			fields[mapping.Content[i].Value] = mapping.Content[i+1]
+		}
+	}
+	var out []Problem
+	nameVal := ""
+	if n, exists := fields["name"]; exists && n.Kind == yaml.ScalarNode {
+		nameVal = strings.TrimSpace(n.Value)
+	}
+	if nameVal == "" {
+		out = append(out, Problem{File: display, Text: fmt.Sprintf("%s frontmatter 缺少非空 name 字段", display)})
+	} else {
+		wantName := ""
+		if isSkillFile(filePath) {
+			wantName = filepath.Base(filepath.Dir(filePath))
+		} else if isAgentFile(filePath) {
+			wantName = strings.TrimSuffix(filepath.Base(filePath), ".md")
+		}
+		if wantName != "" && nameVal != wantName {
+			out = append(out, Problem{File: display, Text: fmt.Sprintf("%s frontmatter 的 name=%q 与路径期望 %q 不一致", display, nameVal, wantName)})
+		}
+	}
+	descVal := ""
+	if d, exists := fields["description"]; exists && d.Kind == yaml.ScalarNode {
+		descVal = strings.TrimSpace(d.Value)
+	}
+	if descVal == "" {
+		out = append(out, Problem{File: display, Text: fmt.Sprintf("%s frontmatter 缺少非空 description 字段", display)})
+	}
+	if inPlugin && isAgentFile(filePath) {
+		for _, k := range forbiddenPluginAgentFields {
+			if _, exists := fields[k]; exists {
+				out = append(out, Problem{File: display, Text: fmt.Sprintf("%s 插件内 agent 定义禁止在 frontmatter 中写 %s（由启动方选择）", display, k)})
+			}
+		}
+	}
+	return out
+}
+
 // lintFile lints one file when it is in scope; checked says whether it was.
 func lintFile(display, path, homeDir string) (problems []Problem, checked bool, err error) {
 	if IsAgentsFile(path) {
@@ -448,9 +704,20 @@ func lintFile(display, path, homeDir string) (problems []Problem, checked bool, 
 		if err != nil {
 			return nil, false, fmt.Errorf("读不到「%s」：%v", display, err)
 		}
+		root, _ := pluginRootOf(realPath(path))
 		var out []Problem
 		out = append(out, LintAgentsBytes(display, len(raw))...)
-		out = append(out, LintMarkdownLinks(display, path, string(raw))...)
+		out = append(out, LintMarkdownLinks(display, path, string(raw), root)...)
+		return out, true, nil
+	}
+	if ok, root := refScope(path, homeDir); ok {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			return nil, false, fmt.Errorf("读不到「%s」：%v", display, err)
+		}
+		text := string(raw)
+		out := LintMarkdownLinks(display, path, text, root)
+		out = append(out, LintBacktickPaths(display, path, text, root)...)
 		return out, true, nil
 	}
 	ok, root, name := lintScope(path, homeDir)
@@ -469,16 +736,16 @@ func lintFile(display, path, homeDir string) (problems []Problem, checked bool, 
 	}
 	text := string(raw)
 	out := LintText(display, text, rel, name == idealoopPlugin)
-	if isSkillFile(path) {
-		out = append(out, LintMarkdownLinks(display, path, text)...)
-	}
+	out = append(out, LintFrontmatter(display, path, text, root != "")...)
+	out = append(out, LintMarkdownLinks(display, path, text, root)...)
+	out = append(out, LintBacktickPaths(display, path, text, root)...)
 	return out, true, nil
 }
 
 func skillLintCommand(d Deps) *cobra.Command {
 	c := &cobra.Command{
 		Use:           "skill-lint [file]...",
-		Short:         "skill、agent 定义与 AGENTS.md 的结构检查：SKILL.md / agent 定义主体（去掉 frontmatter）超过 4500 字报；idea-loop 插件正文写行内 gh / git 命令报；AGENTS.md 超 6 KB 告警、超 8 KB 报；SKILL.md 与 AGENTS.md 的相对路径 Markdown 断链报；--hook 从 PostToolUse 事件取被写的文件，--changed <base-ref> 只查 <base-ref>...HEAD 里改到的",
+		Short:         "skill、agent 定义、skill 参考文件与 AGENTS.md 的结构检查：SKILL.md / agent 定义主体超 4500 字、frontmatter 缺失/非法或 name 错配、插件内 agent 写 model/effort/tools 报；idea-loop 插件正文写行内 gh / git 命令报；插件内 skills/ 与 agents/ 反引号具体文件或 ../ 相对路径越出插件根报；AGENTS.md 超 6 KB 告警、超 8 KB 报；受检 Markdown 相对链接断链、越出插件根（含符号链接）与 file: 链接报（参考文件仅查链接与越界）；--hook 从 PostToolUse 事件取被写的文件，--changed <base-ref> 只查 <base-ref>...HEAD 里改到的",
 		Args:          cobra.ArbitraryArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -557,7 +824,7 @@ func (d Deps) changedFiles(base string) ([]lintTarget, error) {
 	}
 	var out []lintTarget
 	for _, f := range strings.Split(raw, "\n") {
-		if f != "" && (IsLintedFile(f) || IsAgentsFile(f)) {
+		if f != "" && (IsLintedFile(f) || IsAgentsFile(f) || IsSkillRefFile(f)) {
 			out = append(out, lintTarget{display: f, path: filepath.Join(strings.TrimSpace(top), f)})
 		}
 	}

@@ -3,6 +3,7 @@ package spec_test
 import (
 	"bytes"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -32,7 +33,11 @@ func event(path string) string {
 
 // skillText is a SKILL.md whose body is n characters long.
 func skillText(n int) string {
-	return "---\nname: x\ndescription: x\n---\n" + strings.Repeat("字", n)
+	return skillTextNamed("x", n)
+}
+
+func skillTextNamed(name string, n int) string {
+	return "---\nname: " + name + "\ndescription: " + name + "\n---\n" + strings.Repeat("字", n)
 }
 
 // workspace is a plugin named idea-loop and one named other, side by side, and a home that holds a project.
@@ -118,12 +123,12 @@ func TestHookCoversTheProjectsInHomeAndAgentDefinitionsAndNothingElse(t *testing
 		t.Fatalf("a skill outside home with no plugin root above it: %d %q", code, errs)
 	}
 	agent := filepath.Join(w.ideaLoop, "agents", "a.md")
-	writeFile(t, agent, skillText(4501))
+	writeFile(t, agent, skillTextNamed("a", 4501))
 	if errs, code := w.hook(t, agent); code != 2 || !strings.Contains(errs, agent) {
 		t.Fatalf("an agent definition of a plugin: %d %q", code, errs)
 	}
 	homeAgent := filepath.Join(w.home, "projects", "demo", ".claude", "agents", "a.md")
-	writeFile(t, homeAgent, skillText(4501))
+	writeFile(t, homeAgent, skillTextNamed("a", 4501))
 	if errs, code := w.hook(t, homeAgent); code != 2 {
 		t.Fatalf("an agent definition in home: %d %q", code, errs)
 	}
@@ -165,7 +170,11 @@ func TestHookOutsideThePluginsVersionRangeIsOneLineAndExitZero(t *testing.T) {
 const ghLine = "先看 `gh issue view 1 --comments` 的输出\n"
 
 func tripwireSkill(body string) string {
-	return "---\nname: x\ndescription: x\nallowed-tools: Bash(gh issue:*), Bash(git status:*)\n---\n" + body
+	return tripwireSkillNamed("x", body)
+}
+
+func tripwireSkillNamed(name, body string) string {
+	return "---\nname: " + name + "\ndescription: " + name + "\nallowed-tools: Bash(gh issue:*), Bash(git status:*)\n---\n" + body
 }
 
 func TestHookReportsAnInlineHostCommandInAnIdeaLoopFileWithFileAndLine(t *testing.T) {
@@ -183,7 +192,7 @@ func TestHookReportsAnInlineHostCommandInAnIdeaLoopFileWithFileAndLine(t *testin
 		}
 	}
 	gitLine := filepath.Join(w.ideaLoop, "agents", "a.md")
-	writeFile(t, gitLine, tripwireSkill("用 `git checkout -B x` 切\n"))
+	writeFile(t, gitLine, tripwireSkillNamed("a", "用 `git checkout -B x` 切\n"))
 	if errs, code := w.hook(t, gitLine); code != 2 || !strings.Contains(errs, "git checkout -B x") {
 		t.Fatalf("a git command in an agent definition: %d %q", code, errs)
 	}
@@ -298,10 +307,10 @@ func TestFilesGivenOnTheCommandLineAreAllListedAndTheExitIsOne(t *testing.T) {
 	cmdline := filepath.Join(w.ideaLoop, "skills", "b", "SKILL.md")
 	clean := filepath.Join(w.ideaLoop, "skills", "c", "SKILL.md")
 	other := filepath.Join(w.root, "elsewhere", "skills", "d", "SKILL.md")
-	writeFile(t, long, skillText(4600))
-	writeFile(t, cmdline, tripwireSkill(ghLine))
-	writeFile(t, clean, skillText(10))
-	writeFile(t, other, skillText(9000))
+	writeFile(t, long, skillTextNamed("a", 4600))
+	writeFile(t, cmdline, tripwireSkillNamed("b", ghLine))
+	writeFile(t, clean, skillTextNamed("c", 10))
+	writeFile(t, other, skillTextNamed("d", 9000))
 	out, errs, code := runWith(t, "", w.env(), "spec", "skill-lint", long, cmdline, clean, other)
 	if code != 1 || errs != "" {
 		t.Fatalf("%d %q %q", code, out, errs)
@@ -336,9 +345,9 @@ func TestChangedChecksOnlyTheInScopeFilesTheBranchChangedAndKeptAndAllOfTheirPro
 	git(t, dir, "branch", "-f", "base", "HEAD")
 	// on the branch: one over the line (changed), one over the line already and not touched, one removed,
 	// a reference file over the line, and a clean one
-	writeFile(t, filepath.Join(dir, "idea-loop", "skills", "a", "SKILL.md"), skillText(4501)+"\n`gh pr list`\n")
+	writeFile(t, filepath.Join(dir, "idea-loop", "skills", "a", "SKILL.md"), skillTextNamed("a", 4501)+"\n`gh pr list`\n")
 	writeFile(t, filepath.Join(dir, "idea-loop", "skills", "a", "references", "x.md"), skillText(9000))
-	writeFile(t, filepath.Join(dir, "idea-loop", "skills", "fresh", "SKILL.md"), skillText(30))
+	writeFile(t, filepath.Join(dir, "idea-loop", "skills", "fresh", "SKILL.md"), skillTextNamed("fresh", 30))
 	git(t, dir, "rm", "-q", "-r", "idea-loop/skills/gone")
 	git(t, dir, "add", ".")
 	git(t, dir, "commit", "-q", "-m", "branch work")
@@ -357,11 +366,11 @@ func TestChangedChecksOnlyTheInScopeFilesTheBranchChangedAndKeptAndAllOfTheirPro
 		}
 	}
 
-	writeFile(t, filepath.Join(dir, "idea-loop", "skills", "a", "SKILL.md"), skillText(100))
+	writeFile(t, filepath.Join(dir, "idea-loop", "skills", "a", "SKILL.md"), skillTextNamed("a", 100))
 	git(t, dir, "add", ".")
 	git(t, dir, "commit", "-q", "-m", "shorten")
 	out, errs, code = runWith(t, "", nil, "spec", "skill-lint", "--changed", "base")
-	if code != 0 || errs != "" || !strings.HasPrefix(out, "ok: 查了 2 份") {
+	if code != 0 || errs != "" || !strings.HasPrefix(out, "ok: 查了 3 份") {
 		t.Fatalf("%d %q %q", code, out, errs)
 	}
 	if _, errs, code := runWith(t, "", nil, "spec", "skill-lint", "--changed", "no-such-ref"); code == 0 || errs == "" {
@@ -558,5 +567,276 @@ func TestChangedChecksRootAndSubdirAgentsBudgetAndBrokenLinks(t *testing.T) {
 		if strings.Contains(out, not) {
 			t.Errorf("%s should not be reported: %q", not, out)
 		}
+	}
+}
+
+func TestFrontmatterValidationForSkillsAndAgents(t *testing.T) {
+	w := newWorkspace(t)
+
+	// Missing frontmatter
+	noFM := filepath.Join(w.ideaLoop, "skills", "nofm", "SKILL.md")
+	writeFile(t, noFM, "# No frontmatter\n")
+	out, errs, code := runWith(t, "", w.env(), "spec", "skill-lint", noFM)
+	if code != 1 || errs != "" || !strings.Contains(out, "frontmatter") {
+		t.Fatalf("missing frontmatter: %d %q %q", code, out, errs)
+	}
+	if herr, hcode := w.hook(t, noFM); hcode != 2 || !strings.Contains(herr, "frontmatter") {
+		t.Fatalf("hook missing frontmatter: %d %q", hcode, herr)
+	}
+
+	// Invalid YAML frontmatter
+	badYAML := filepath.Join(w.ideaLoop, "skills", "badyaml", "SKILL.md")
+	writeFile(t, badYAML, "---\nname: [unclosed\n---\nbody\n")
+	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", badYAML)
+	if code != 1 || errs != "" || !strings.Contains(out, "YAML") {
+		t.Fatalf("invalid yaml: %d %q %q", code, out, errs)
+	}
+
+	// Non-mapping YAML frontmatter
+	listYAML := filepath.Join(w.ideaLoop, "skills", "listyaml", "SKILL.md")
+	writeFile(t, listYAML, "---\n- a\n- b\n---\nbody\n")
+	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", listYAML)
+	if code != 1 || errs != "" || !strings.Contains(out, "YAML") {
+		t.Fatalf("non-mapping yaml: %d %q %q", code, out, errs)
+	}
+
+	// Empty name and description
+	emptyFields := filepath.Join(w.ideaLoop, "skills", "empty", "SKILL.md")
+	writeFile(t, emptyFields, "---\nname: \"\"\ndescription: \"  \"\n---\nbody\n")
+	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", emptyFields)
+	if code != 1 || errs != "" || !strings.Contains(out, "name") || !strings.Contains(out, "description") {
+		t.Fatalf("empty name/description: %d %q %q", code, out, errs)
+	}
+
+	// Name mismatch for SKILL.md and agents/*.md
+	mismatchSkill := filepath.Join(w.ideaLoop, "skills", "real-dir", "SKILL.md")
+	writeFile(t, mismatchSkill, "---\nname: wrong-name\ndescription: ok\n---\nbody\n")
+	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", mismatchSkill)
+	if code != 1 || errs != "" || !strings.Contains(out, "wrong-name") || !strings.Contains(out, "real-dir") {
+		t.Fatalf("skill name mismatch: %d %q %q", code, out, errs)
+	}
+
+	mismatchAgent := filepath.Join(w.ideaLoop, "agents", "helper.md")
+	writeFile(t, mismatchAgent, "---\nname: other-agent\ndescription: ok\n---\nbody\n")
+	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", mismatchAgent)
+	if code != 1 || errs != "" || !strings.Contains(out, "other-agent") || !strings.Contains(out, "helper") {
+		t.Fatalf("agent name mismatch: %d %q %q", code, out, errs)
+	}
+
+	// Plugin-internal agent with forbidden fields model / effort / tools
+	forbiddenAgent := filepath.Join(w.ideaLoop, "agents", "worker.md")
+	writeFile(t, forbiddenAgent, "---\nname: worker\ndescription: ok\nmodel: sonnet\neffort: high\ntools: Read, Write\n---\nbody\n")
+	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", forbiddenAgent)
+	if code != 1 || errs != "" {
+		t.Fatalf("plugin agent forbidden fields: %d %q %q", code, out, errs)
+	}
+	for _, field := range []string{"model", "effort", "tools"} {
+		if !strings.Contains(out, field) {
+			t.Errorf("missing forbidden field %q in %q", field, out)
+		}
+	}
+	if herr, hcode := w.hook(t, forbiddenAgent); hcode != 2 || !strings.Contains(herr, "model") {
+		t.Fatalf("hook plugin agent forbidden fields: %d %q", hcode, herr)
+	}
+
+	// User agent under ~/home (outside any plugin root) IS allowed to set model / effort / tools
+	homeAgent := filepath.Join(w.home, "projects", "demo", ".claude", "agents", "custom.md")
+	writeFile(t, homeAgent, "---\nname: custom\ndescription: ok\nmodel: sonnet\neffort: medium\ntools: Read\n---\nbody\n")
+	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", homeAgent)
+	if code != 0 || errs != "" || !strings.HasPrefix(out, "ok: 查了 1 份") {
+		t.Fatalf("home agent should allow model/effort/tools: %d %q %q", code, out, errs)
+	}
+	if herr, hcode := w.hook(t, homeAgent); hcode != 0 || herr != "" {
+		t.Fatalf("hook home agent should allow model/effort/tools: %d %q", hcode, herr)
+	}
+}
+
+func TestMarkdownLinksCoverAgentsAndReferencesAndCatchPluginEscapeAndFileURI(t *testing.T) {
+	w := newWorkspace(t)
+	outside := filepath.Join(w.root, "outside.md")
+	writeFile(t, outside, "# outside\n")
+	writeFile(t, filepath.Join(w.root, "docs", "guide.md"), "# guide\n")
+
+	skillDir := filepath.Join(w.ideaLoop, "skills", "x")
+	refDir := filepath.Join(skillDir, "references")
+	refFile := filepath.Join(refDir, "guide.md")
+	nestedRef := filepath.Join(refDir, "sub", "nested.md")
+	writeFile(t, filepath.Join(refDir, "ok.md"), "# ok\n")
+
+	// Reference file: long (>4500 chars), has inline `gh pr list`, no frontmatter, valid relative link -> clean!
+	writeFile(t, refFile, "# Guide\n\nSee [ok](ok.md) and `gh pr list`.\n"+strings.Repeat("字", 5000)+"\n")
+	out, errs, code := runWith(t, "", w.env(), "spec", "skill-lint", refFile)
+	if code != 0 || errs != "" || !strings.HasPrefix(out, "ok: 查了 1 份") {
+		t.Fatalf("clean reference file should pass without char/command/frontmatter errors: %d %q %q", code, out, errs)
+	}
+	if herr, hcode := w.hook(t, refFile); hcode != 0 || herr != "" {
+		t.Fatalf("hook clean reference file: %d %q", hcode, herr)
+	}
+
+	// Broken link in agent definition
+	agentFile := filepath.Join(w.ideaLoop, "agents", "worker.md")
+	writeFile(t, agentFile, "---\nname: worker\ndescription: worker\n---\nSee [missing](../skills/x/nope.md).\n")
+	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", agentFile)
+	if code != 1 || errs != "" || !strings.Contains(out, agentFile+":5 断链 ../skills/x/nope.md") {
+		t.Fatalf("agent broken link: %d %q %q", code, out, errs)
+	}
+	if herr, hcode := w.hook(t, agentFile); hcode != 2 || !strings.Contains(herr, "断链") {
+		t.Fatalf("hook agent broken link: %d %q", hcode, herr)
+	}
+
+	// Broken link, plugin root escape, symlink escape, and file: link in nested reference file
+	symlinkEscape := filepath.Join(refDir, "sub", "escape-link.md")
+	if err := os.MkdirAll(filepath.Dir(symlinkEscape), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, symlinkEscape); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, nestedRef, strings.Join([]string{
+		"# Nested",
+		"Broken [gone](missing.md).",
+		"Escape [out](../../../../../outside.md).",
+		"Symlink [sym](escape-link.md).",
+		"FileURI [f](file:///etc/hosts).",
+		"Valid [ok](../ok.md).",
+	}, "\n")+"\n")
+	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", nestedRef)
+	if code != 1 || errs != "" {
+		t.Fatalf("nested ref errors: %d %q %q", code, out, errs)
+	}
+	for _, want := range []string{
+		nestedRef + ":2 断链 missing.md",
+		nestedRef + ":3 链接越出插件根目录 ../../../../../outside.md",
+		nestedRef + ":4 链接越出插件根目录 escape-link.md",
+		nestedRef + ":5 禁止使用 file: 链接 file:///etc/hosts",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in %q", want, out)
+		}
+	}
+	if strings.Contains(out, "../ok.md") {
+		t.Errorf("valid relative link reported: %q", out)
+	}
+	if herr, hcode := w.hook(t, nestedRef); hcode != 2 || !strings.Contains(herr, "链接越出插件根目录") || !strings.Contains(herr, "file:") {
+		t.Fatalf("hook nested ref: %d %q", hcode, herr)
+	}
+
+	// Repo root AGENTS.md: valid relative link passes, file: link fails
+	agentsMD := filepath.Join(w.root, "AGENTS.md")
+	writeFile(t, agentsMD, "# Root\n\nSee [guide](docs/guide.md) and [local](file:///tmp/a.md).\n")
+	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", agentsMD)
+	if code != 1 || errs != "" || !strings.Contains(out, agentsMD+":3 禁止使用 file: 链接 file:///tmp/a.md") || strings.Contains(out, "docs/guide.md") {
+		t.Fatalf("root AGENTS.md file: link: %d %q %q", code, out, errs)
+	}
+	if herr, hcode := w.hook(t, agentsMD); hcode != 2 || !strings.Contains(herr, "file:///tmp/a.md") {
+		t.Fatalf("hook root AGENTS.md file: link: %d %q", hcode, herr)
+	}
+}
+
+func TestChangedChecksReferenceFileLinksWithoutCharOrCommandLimits(t *testing.T) {
+	dir, _ := repo(t)
+	writeFile(t, filepath.Join(dir, "idea-loop", ".claude-plugin", "plugin.json"), `{"name":"idea-loop"}`)
+	writeFile(t, filepath.Join(dir, "outside.md"), "# outside\n")
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-q", "-m", "base plugin")
+	git(t, dir, "branch", "-f", "base", "HEAD")
+
+	ref := filepath.Join(dir, "idea-loop", "skills", "a", "references", "doc.md")
+	writeFile(t, ref, "# Doc\n\n[bad](nope.md) and [out](../../../../outside.md) and `gh pr list`\n"+strings.Repeat("字", 5000)+"\n")
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-q", "-m", "add ref")
+	t.Chdir(dir)
+
+	out, errs, code := runWith(t, "", nil, "spec", "skill-lint", "--changed", "base")
+	if code != 1 || errs != "" {
+		t.Fatalf("%d %q %q", code, out, errs)
+	}
+	for _, want := range []string{
+		"idea-loop/skills/a/references/doc.md:3 断链 nope.md",
+		"idea-loop/skills/a/references/doc.md:3 链接越出插件根目录 ../../../../outside.md",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in %q", want, out)
+		}
+	}
+	for _, not := range []string{"主体", "行内命令", "frontmatter"} {
+		if strings.Contains(out, not) {
+			t.Errorf("reference file should not report %q: %q", not, out)
+		}
+	}
+}
+
+func TestBacktickRelativePathEscapingPluginRoot(t *testing.T) {
+	w := newWorkspace(t)
+	// Mark w.root as a git repository root so repo-root relative paths resolve against it.
+	writeFile(t, filepath.Join(w.root, ".git", "HEAD"), "ref: refs/heads/main\n")
+	writeFile(t, filepath.Join(w.root, "dyna", "internal", "seo", "og", "og.go"), "package og\n")
+	writeFile(t, filepath.Join(w.root, "scripts", "no-project-leak.test.mjs"), "// test\n")
+	writeFile(t, filepath.Join(w.root, "docs", "guide.md"), "# guide\n")
+	writeFile(t, filepath.Join(w.root, ".tmp", "scratch.txt"), "tmp\n")
+	writeFile(t, filepath.Join(w.root, ".github", "workflows", "ci.yml"), "name: ci\n")
+	writeFile(t, filepath.Join(w.root, "README.md"), "# repo\n")
+
+	refDir := filepath.Join(w.ideaLoop, "skills", "og", "references")
+	writeFile(t, filepath.Join(refDir, "ok.md"), "# ok\n")
+	refFile := filepath.Join(refDir, "layouts.md")
+
+	// Positive cases: repo-root concrete file and explicit upward ../ escape
+	writeFile(t, refFile, strings.Join([]string{
+		"# Layouts",
+		"范围写在 `dyna/internal/seo/og/og.go` 的变量 `titleSize`。",
+		"显式向上逃逸 `../../../../docs/guide.md` 与 `../scripts/no-project-leak.test.mjs`。",
+		"合法插件内路径 `ok.md`、`references/ok.md`。",
+		"豁免的通用目录 `.tmp/`、`docs/`、`scripts/`、`.github/workflows/`、`dyna/`。",
+		"豁免的裸文件名 `README.md` 与不存在的路径 `foo/bar/nonexistent.go`。",
+		"```",
+		"代码块内 `dyna/internal/seo/og/og.go` 和 `../../../../docs/guide.md` 不报",
+		"```",
+		"~~~",
+		"波浪代码块内 `dyna/internal/seo/og/og.go` 不报",
+		"~~~",
+	}, "\n")+"\n")
+
+	out, errs, code := runWith(t, "", w.env(), "spec", "skill-lint", refFile)
+	if code != 1 || errs != "" {
+		t.Fatalf("backtick escape: %d %q %q", code, out, errs)
+	}
+	for _, want := range []string{
+		refFile + ":2 反引号路径越出插件根目录 dyna/internal/seo/og/og.go",
+		refFile + ":3 反引号路径越出插件根目录 ../../../../docs/guide.md",
+		refFile + ":3 反引号路径越出插件根目录 ../scripts/no-project-leak.test.mjs",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in %q", want, out)
+		}
+	}
+	for _, not := range []string{"ok.md", ".tmp/", ".github/workflows/", "README.md", "nonexistent.go", ":4 ", ":5 ", ":6 ", ":8 ", ":11 "} {
+		if strings.Contains(out, not) {
+			t.Errorf("unexpected %q in %q", not, out)
+		}
+	}
+	if herr, hcode := w.hook(t, refFile); hcode != 2 || !strings.Contains(herr, "dyna/internal/seo/og/og.go") {
+		t.Fatalf("hook backtick escape: %d %q", hcode, herr)
+	}
+
+	// Same check applies to SKILL.md and agents/*.md inside plugin
+	skillMD := filepath.Join(w.ideaLoop, "skills", "og", "SKILL.md")
+	writeFile(t, skillMD, "---\nname: og\ndescription: og\n---\n看 `dyna/internal/seo/og/og.go`。\n")
+	if herr, hcode := w.hook(t, skillMD); hcode != 2 || !strings.Contains(herr, "dyna/internal/seo/og/og.go") {
+		t.Fatalf("hook SKILL.md backtick escape: %d %q", hcode, herr)
+	}
+
+	agentMD := filepath.Join(w.ideaLoop, "agents", "worker.md")
+	writeFile(t, agentMD, "---\nname: worker\ndescription: worker\n---\n看 `dyna/internal/seo/og/og.go`。\n")
+	if herr, hcode := w.hook(t, agentMD); hcode != 2 || !strings.Contains(herr, "dyna/internal/seo/og/og.go") {
+		t.Fatalf("hook agent backtick escape: %d %q", hcode, herr)
+	}
+
+	// Maintenance doc (root AGENTS.md) is exempt from plugin-root backtick escape check
+	agentsMD := filepath.Join(w.root, "AGENTS.md")
+	writeFile(t, agentsMD, "# Root\n\nSee `dyna/internal/seo/og/og.go`.\n")
+	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", agentsMD)
+	if code != 0 || errs != "" {
+		t.Fatalf("root AGENTS.md should not trigger backtick plugin escape: %d %q %q", code, out, errs)
 	}
 }

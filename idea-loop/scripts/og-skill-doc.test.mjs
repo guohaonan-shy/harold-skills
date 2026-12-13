@@ -25,8 +25,6 @@ const read = (...p) => readFileSync(path(...p), 'utf8');
 const SKILL = read('skills', 'seo', 'og', 'SKILL.md');
 const LAYOUTS = read('skills', 'seo', 'og', 'references', 'layouts.md');
 const TEMPLATES = read('skills', 'seo', 'og', 'references', 'templates.md');
-// The Go code is not under SEO_DOCS_ROOT (that points at a copy of the plugin text only): resolve it from the repo this test lives in.
-const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ASSETS = path('skills', 'seo', 'og', 'assets');
 const onDisk = () => readdirSync(ASSETS).filter((f) => f.endsWith('.html') && !f.startsWith('_')).map((f) => f.slice(0, -5)).sort();
 
@@ -127,21 +125,13 @@ test('the layout notes keep no copy of the default title sizes, and point at the
   assert.match(LAYOUTS, /dyna seo og/);
 });
 
-// A pointer in the docs reads `<file>` 的变量 `<name>`. The file and the variable have to exist in the code, whatever they are called today.
-test('the file and variable the docs name for the default title sizes exist in the code as a variable declaration', () => {
+// Plugin references must not hardcode repo-internal Go source paths or upward escapes outside the plugin root;
+// default title sizes are described semantically via `dyna seo og`.
+test('the layout and template docs describe default title sizes via dyna seo og without repo-internal source paths', () => {
   for (const [label, text] of [['layouts.md', LAYOUTS], ['templates.md', TEMPLATES]]) {
-    const m = text.match(/`(dyna\/[\w./-]+\.go)` 的变量 `(\w+)`/);
-    if (!m) {
-      // No file-and-variable pointer: say whether the name the doc does use is in the code at all.
-      const old = text.match(/代码里[^`\n]*`(\w+)`/)?.[1];
-      const ogDir = join(repoRoot, 'dyna', 'internal', 'seo', 'og');
-      const declared = old && readdirSync(ogDir).filter((f) => f.endsWith('.go')).some((f) => new RegExp(`^var ${old}\\b`, 'm').test(readFileSync(join(ogDir, f), 'utf8')));
-      assert.fail(`${label} does not point at a Go file and a variable as \`<file>\` 的变量 \`<name>\`${old && !declared ? `; the variable it names, ${old}, is not declared anywhere under dyna/internal/seo/og` : ''}`);
-    }
-    const [, file, name] = m;
-    const code = join(repoRoot, file);
-    assert.ok(existsSync(code), `${label} names ${file}, which is not in the repo`);
-    assert.match(readFileSync(code, 'utf8'), new RegExp(`^var ${name}\\b`, 'm'), `${label} names the variable ${name}, which ${file} does not declare (\`var ${name}\`)`);
+    assert.match(text, /`dyna seo og`/, `${label} should point to dyna seo og for default title sizes`);
+    assert.doesNotMatch(text, /`dyna\/[\w./-]+\.go`/, `${label} must not hardcode a repo-internal Go source path`);
+    assert.doesNotMatch(text, /\.\.\/scripts\//, `${label} must not hardcode an upward path escaping the plugin root`);
   }
 });
 
