@@ -22,8 +22,8 @@ test('global-verify.md points AI behaviour to verifier as single source of truth
   assert.match(aiRow, /idea-loop:verifier/);
   assert.doesNotMatch(aiRow, /eval-run|eval-replay|临场编/);
   assert.match(globalVerify, /没退化无证据/);
-  assert.match(globalVerify, /模型调用次数/);
-  assert.match(globalVerify, /判官会话数/);
+  assert.match(globalVerify, /耗时与实际花费（口径见 `idea-loop:verifier` 交回）/);
+  assert.doesNotMatch(globalVerify, /模型调用次数|判官会话数|约多少钱/);
 });
 
 test('global-verify.md and pr-review SKILL.md block cross-model review on significant regression and stop for human even at night', () => {
@@ -46,6 +46,7 @@ test('verifier.md requires bilateral frozen evals, forbids ad-hoc case creation,
   assert.match(verifier, /95% 区间或 p 值/);
   assert.match(verifier, /模型调用次数/);
   assert.match(verifier, /判官会话数/);
+  assert.match(verifier, /约多少钱/);
 });
 
 test('night-mode.md explicitly stops for human on significant regression instead of settling by recommendation', () => {
@@ -57,6 +58,7 @@ test('night-mode.md explicitly stops for human on significant regression instead
 test('deliver.md includes eval exit conclusion, actual spend, and post-merge eval-baseline checkbox', () => {
   assert.match(deliver, /评测准出/);
   assert.match(deliver, /实际花费/);
+  assert.doesNotMatch(deliver, /模型调用次数|判官会话数|约多少钱/);
   assert.match(deliver, /ai-eval:eval-baseline/);
   assert.match(deliver, /升基线/);
 });
