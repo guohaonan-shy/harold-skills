@@ -421,7 +421,7 @@ func monthlyOf(plan string) (string, bool) {
 func parseOpenSeo(lines []string) (OpenSEO, error) {
 	kv := pairs(lines)
 	if _, ok := kv["单次额度"]; ok {
-		return OpenSEO{}, fmt.Errorf("SEO.md「OpenSEO」写的是旧的「单次额度」：额度现在按周算，改成「套餐额度」和「每周分配」两项。跑 `/idea-loop:setup`（SEO 模块）迁移")
+		return OpenSEO{}, fmt.Errorf("SEO.md「OpenSEO」写的是旧的「单次额度」：额度现在按周算，改成「套餐额度」和「每周分配」两项。跑 `/seo-expert:seo-setup` 迁移")
 	}
 	o := OpenSEO{ProjectID: firstTick(kv["项目"])}
 	if m := digitsRe.FindString(kv["余额下限"]); m != "" {
