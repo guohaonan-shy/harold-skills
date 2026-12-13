@@ -208,7 +208,6 @@ func Resolve(key string, opts ResolveOptions) (Resolved, error) {
 		res.ConfigValue = DisplayValue(v)
 	}
 
-	// Layer 1: command-line flag override
 	if opts.FlagOverride != nil {
 		_, disp, err := Validate(spec.Name, *opts.FlagOverride, opts.Runtime)
 		if err != nil {
@@ -220,7 +219,6 @@ func Resolve(key string, opts ResolveOptions) (Resolved, error) {
 		return res, nil
 	}
 
-	// Layer 2: environment variable IDEA_LOOP_<KEY>
 	lookupEnv := opts.LookupEnv
 	if lookupEnv == nil && opts.Lookup != nil {
 		lookupEnv = func(k string) (string, bool) {
@@ -241,7 +239,6 @@ func Resolve(key string, opts ResolveOptions) (Resolved, error) {
 		}
 	}
 
-	// Layer 3: marker (runtime only)
 	if spec.HasMarker && opts.Runtime.MatchMarker != nil {
 		if name, notes, ok := opts.Runtime.MatchMarker(); ok && strings.TrimSpace(name) != "" {
 			res.Value = name
@@ -252,7 +249,6 @@ func Resolve(key string, opts ResolveOptions) (Resolved, error) {
 		}
 	}
 
-	// Layer 4: env.json
 	if res.HasConfig {
 		res.Value = res.ConfigValue
 		res.HasValue = true
@@ -260,7 +256,6 @@ func Resolve(key string, opts ResolveOptions) (Resolved, error) {
 		return res, nil
 	}
 
-	// Layer 5: default
 	res.Source = SourceDefault
 	if spec.HasDefault {
 		res.Value = spec.Default

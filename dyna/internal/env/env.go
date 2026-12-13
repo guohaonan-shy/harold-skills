@@ -233,7 +233,6 @@ func ParsePeriods(raw string) ([]Period, string, error) {
 		}
 		p := Period{Start: clock(from), End: clock(to), Dispatch: what, PerRound: n}
 
-		// Mark minutes [from, to) (wrapping midnight when from > to) to catch overlaps.
 		mark := func(lo, hi int) error {
 			for m := lo; m < hi; m++ {
 				if prev := owner[m]; prev != 0 {

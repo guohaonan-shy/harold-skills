@@ -25,8 +25,6 @@ type importConflict struct {
 	legacy   string
 }
 
-// runImport migrates legacy DISPATCH.md and runtime/selected into <home>/env.json, removes all legacy files,
-// and commits home changes in a single commit. Any validation error or key conflict aborts without touching disk.
 func runImport(d Deps) error {
 	if d.LoadLegacy == nil {
 		fmt.Fprintln(d.out(), "没有要迁移的")

@@ -123,7 +123,6 @@ func NewRoot(io IO) *cobra.Command {
 	return root
 }
 
-// envCommand wires the `env` module with home directory, runtime lookup/marker matching, and home.Commit.
 func envCommand(io IO, lookupEnv home.LookupEnvFunc) *cobra.Command {
 	e := io.Env
 	if e == nil {
