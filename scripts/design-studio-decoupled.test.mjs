@@ -19,10 +19,11 @@ const FOREIGN = ['dreaming', 'issue-session', 'ui-measure'];
 const MODULES = ['design', 'ui', 'mcp', 'home', 'issues', 'runtime', 'test', 'version'];
 const rulesOf = (file, text) => coupledLines({ file, text, foreign: FOREIGN, modules: MODULES }).map((v) => v.rule);
 
-test('rule 1: idea-loop\'s name in any spelling is red, with the file and the line', () => {
+test('rule 1: idea-loop\'s name or home path in any spelling is red, with the file and the line', () => {
   assert.deepEqual(coupledLines({ file: 'a.md', text: 'x\n装了 Idea-Loop 再来\n', foreign: [], modules: [] }), [{ file: 'a.md', line: 2, rule: 1, text: '装了 Idea-Loop 再来' }]);
   assert.deepEqual(rulesOf('libexec/dyna', 'IDEA_LOOP_HOME=x'), [1]);
-  assert.deepEqual(rulesOf('a.md', 'an idea, a loop'), []);
+  for (const text of ['读 ~/home/TASTE.md', '默认放 `~/home`', '路径是 ~/home/projects/app']) assert.deepEqual(rulesOf('a.md', text), [1], text);
+  for (const text of ['an idea, a loop', '~/homebrew/bin', '~/home-dir/x']) assert.deepEqual(rulesOf('a.md', text), [], text);
 });
 
 test('rule 2: an issue state is red; `status:` followed by anything else is not', () => {

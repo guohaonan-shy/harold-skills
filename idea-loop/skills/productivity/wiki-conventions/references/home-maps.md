@@ -14,6 +14,7 @@ home（`~/home`）里有两份给 agent 看的地图：设备地图写在 `~/hom
 home 里每一层放什么：
 
 - `AGENTS.md`（本文件）：设备地图、项目清单，以及人写的跨项目规矩。
+- `TASTE.md`：人的跨项目设计品味（标杆、Always / Acceptable / Never），只由人点头修改。
 - `memory/`：跨项目的记忆，`memory/MEMORY.md` 是它的索引。
 - `projects/<名字>/`：`AGENTS.md` 是这个项目的项目地图，指出它的知识放在哪几层（会话开在已登记项目里时已经注入）；`memory/MEMORY.md` 是这个项目自己的记忆索引。
 - `runtime/`：这台设备的运行环境说明，`<运行环境>.md` 一份，`selected` 写默认用哪个；开场已注入当前环境的做法，`dyna runtime show` 取到的是同一份，不用另读。
