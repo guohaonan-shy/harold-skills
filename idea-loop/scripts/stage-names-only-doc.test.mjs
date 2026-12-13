@@ -24,7 +24,6 @@ function walkMd(dir, out = []) {
 const EXCLUDED_FILES = new Set([
   'skills/engineering/setup/references/issue-tracker.md',
   'skills/engineering/setup/references/issue-tracker-linear.md',
-  // Pending cleanup in the sibling session-per-stage work; remove once that lands.
   'skills/engineering/issue-dispatch/SKILL.md',
 ]);
 
@@ -51,7 +50,7 @@ test('skills and agents use stage names only: no integration-push, --from=, stat
       for (const { name, re } of BANNED_PATTERNS) {
         if (re.test(line)) hits.push(`${rel}:${i + 1}: ${name}`);
       }
-      // Creating a new issue on Linear still uses save_issue until non-stage commands move to dyna.
+      // Creating a new issue on Linear uses save_issue; it is not a stage flip.
       const isLinearCreateRow = rel === 'skills/engineering/issues/references/linear.md' && line.startsWith('| 开 issue |');
       if (!isLinearCreateRow && /\bsave_issue\b/.test(line) && /\bstate\b/.test(line)) {
         hits.push(`${rel}:${i + 1}: save_issue with state`);
@@ -93,4 +92,13 @@ test('pr-review merge checks stage before flipping done and runs merge-issue whe
   const report = read('skills', 'engineering', 'pr-review', 'references', 'review-report.md');
   assert.match(report, /DEVELOPMENT\.md[^\n]*测试设施都测不了[^\n]*要你定[^\n]*QA/);
   assert.match(report, /由人在平台上翻状态，会话不翻/);
+});
+
+test('github.md, draft-spec.md and README.md defer stage labels and close reasons to the project tracker table', () => {
+  const github = read('skills', 'engineering', 'issues', 'references', 'github.md');
+  assert.doesNotMatch(github, /status:<该状态>|`status:\*`/);
+  const draftSpec = read('skills', 'engineering', 'issue-session', 'references', 'draft-spec.md');
+  assert.doesNotMatch(draftSpec, /Not planned/);
+  const readme = read('README.md');
+  assert.doesNotMatch(readme, /Closed as completed/);
 });

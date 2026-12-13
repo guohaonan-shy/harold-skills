@@ -14,6 +14,6 @@
 | 评论 | issue 评论，第一行是 `<!-- idea-loop -->` 标记（旧评论以「🤖 idea-loop：」开头，照认） | `gh issue view --comments` | `gh issue comment`，或 `gh issue close --comment` |
 
 - **PR 挂 issue 写 `Refs`，不写 `Closes`**：issue 的 done 由合并步骤翻，不靠 PR 一合并就关。不带仓库的 `Refs #<号>` 只在 issue 自己的仓库里认，别的仓库的 PR（多仓库项目）写全 `Refs <owner>/<repo>#<号>`。
-- **指派人与优先级**：`dyna issues candidates` 按指派人排候选。本人是 `gh api user` 的登录；指派给别人的不派；未指派的先按优先级（`P0 → P1 → P2 → P3 → 无`）排，同一优先级里按在该状态（todo，`--state=triage` 或 `--state=in-design` 时是那个状态）里停留的时间排，时间取 issue events 里最后一次加上 `status:<该状态>` 的时刻，没有这条事件就用创建时间，只对与别的未指派 issue 同一优先级的读 events。在 `--state=triage` 下，本人名下的候选不论优先级都保留，未指派的只保留 `P0 / P1`（未指派的 `P2 / P3 / 无优先级` 留在 triage 队列，也不查它们的 events）；`todo` 与 `in-design` 不过滤。
+- **指派人与优先级**：`dyna issues candidates` 按指派人排候选。本人是 `gh api user` 的登录；指派给别人的不派；未指派的先按优先级（`P0 → P1 → P2 → P3 → 无`）排，同一优先级里按在该状态（todo，`--state=triage` 或 `--state=in-design` 时是那个状态）里停留的时间排，时间取 issue events 里最后一次加上该阶段对应 label（见项目 `ISSUE_TRACKER.md` 的状态表）的时刻，没有这条事件就用创建时间，只对与别的未指派 issue 同一优先级的读 events。在 `--state=triage` 下，本人名下的候选不论优先级都保留，未指派的只保留 `P0 / P1`（未指派的 `P2 / P3 / 无优先级` 留在 triage 队列，也不查它们的 events）；`todo` 与 `in-design` 不过滤。
 - 列表接口会混进 PR（带 `pull_request` 字段），命令跳过它们。
-- 人在 GitHub 上直接开的 issue 没有 `status:*`，就是 backlog。旧的中文 `status:*` label 调度认不出，`dyna issues migrate` 换成 `ISSUE_TRACKER.md` 状态表的。
+- 人在 GitHub 上直接开的 issue 按项目 `ISSUE_TRACKER.md` 的状态表归入 backlog；旧的中文阶段 label 调度认不出，`dyna issues migrate` 换成 `ISSUE_TRACKER.md` 状态表的。
