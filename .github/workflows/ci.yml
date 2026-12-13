@@ -56,6 +56,13 @@ jobs:
         run: go -C dyna build -o ../.tmp/dyna ./cmd/dyna
       - name: node tests
         run: .tmp/dyna test exec -- node --test '*/scripts/*.test.mjs' 'scripts/*.test.mjs'
+      - name: runtime check
+        run: |
+          repo="$PWD"
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          mkdir -p "$tmp/home" "$tmp/work"
+          (cd "$tmp/work" && HOME="$tmp" IDEA_LOOP_HOME="$tmp/home" IDEA_LOOP_PLUGIN_ROOT="$repo/idea-loop" "$repo/.tmp/dyna" runtime check)
       - name: skill-lint
         if: github.event_name == 'pull_request'
         run: .tmp/dyna spec skill-lint --changed origin/${{ github.base_ref }}

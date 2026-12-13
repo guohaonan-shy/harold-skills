@@ -5,10 +5,10 @@
 // There are two kinds of text. The plugin's data is <plugin>/runtime/capabilities.md (the capability list, the
 // fallbacks and the template a description is written from); it is read from the plugin directory at call time
 // (IDEA_LOOP_PLUGIN_ROOT, set by the plugin's bin/dyna), so changing it only needs a new plugin, not a new dyna.
-// The descriptions of environments (one `## <capability>` section per capability) are the machine's own: the
-// plugin ships none. dyna looks for them in three places, the project first, then home, then the user's root
-// directory (see Places). A session that matches no description is told dyna does not recognise it, and the
-// capability list's fallbacks apply.
+// The descriptions of environments (one `## <capability>` section per capability) are looked for in four places:
+// the project first, then home, then the user's root directory, then the plugin's own runtime/ directory (see
+// Places). A session that matches no description is told dyna does not recognise it, and the capability list's
+// fallbacks apply.
 package runtime
 
 import (
@@ -30,8 +30,9 @@ const (
 	EnvRuntime = "IDEA_LOOP_RUNTIME"
 )
 
-// DataDir is the directory that holds runtime data: under the plugin (the capability list) and, with descriptions
-// in it, in each of the three places. CapabilitiesFile is the plugin's file in it.
+// DataDir is the directory that holds runtime data: under the plugin (the capability list and any bundled
+// descriptions) and, with descriptions in it, in each of the other three places. CapabilitiesFile is the plugin's
+// file in it.
 const (
 	DataDir          = "runtime"
 	CapabilitiesFile = "capabilities.md"
@@ -60,7 +61,7 @@ func (p Plugin) read(rel ...string) (string, error) {
 	return p.readFile(filepath.Join(append([]string{p.Root}, rel...)...))
 }
 
-// readFile is read for a file anywhere (a description in one of the three places), with the same trimming.
+// readFile is read for a file anywhere (a description in one of the four places), with the same trimming.
 func (p Plugin) readFile(path string) (string, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -138,6 +139,11 @@ func CurrentOf(env home.Env, cwd string) (Current, error) {
 // environment dyna cannot tell is not an error (a hook that fails leaves the session with nothing): the sections
 // say so and point at setup.
 func Inject(section string, env home.Env, cwd string) (string, error) {
+	return InjectWithLookup(section, env, home.ResolveLookupEnv(nil, env), cwd)
+}
+
+// InjectWithLookup is Inject with a presence-aware environment lookup.
+func InjectWithLookup(section string, env home.Env, lookup home.LookupEnvFunc, cwd string) (string, error) {
 	known := false
 	for _, s := range Sections {
 		known = known || s == section
@@ -149,9 +155,13 @@ func Inject(section string, env home.Env, cwd string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	det, err := Detect(env, cwd)
+	det, legacy, err := detect(env, home.ResolveLookupEnv(lookup, env), cwd, true)
 	if err != nil {
 		return "", err
+	}
+	prefix := ""
+	if len(legacy) > 0 {
+		prefix = legacySelectedNotice(legacy) + "\n\n"
 	}
 	if section == "runtime" {
 		body, err := p.read(DataDir, CapabilitiesFile)
@@ -163,20 +173,20 @@ func Inject(section string, env home.Env, cwd string) (string, error) {
 			name = det.Name
 		}
 		// the template is for writing a description, not for a session that uses one
-		return "当前运行环境：" + name + "\n以下是运行环境的能力清单，开场注入，不必再取。\n\n" + strings.TrimSpace(withoutSection(body, TemplateTitle)) + "\n", nil
+		return prefix + "当前运行环境：" + name + "\n以下是运行环境的能力清单，开场注入，不必再取。\n\n" + strings.TrimSpace(withoutSection(body, TemplateTitle)) + "\n", nil
 	}
 	notes := ""
 	for _, n := range det.Notes {
 		notes += n + "\n"
 	}
 	if det.None() {
-		return notes + "没有运行环境说明，" + SetupHint + "\n", nil
+		return prefix + notes + "没有运行环境说明，" + SetupHint + "\n", nil
 	}
 	body, err := p.readDescription(det.Name, det.Path, env, cwd)
 	if err != nil {
 		return "", err
 	}
-	return notes + "以下是运行环境「" + det.Name + "」的做法全文，开场注入，不必再取。\n\n" + body + "\n", nil
+	return prefix + notes + "以下是运行环境「" + det.Name + "」的做法全文，开场注入，不必再取。\n\n" + body + "\n", nil
 }
 
 // sectionOf is the `## <title>` section of a markdown text, heading line and its `###` subsections included, up
@@ -252,6 +262,11 @@ func (p Plugin) Overview() (string, error) {
 // Show is the section for one capability in the current environment's description. An environment dyna cannot tell
 // is an error: the caller asked for a how-to and has none, so it takes the capability list's fallback.
 func Show(capability string, env home.Env, cwd string) (string, error) {
+	return ShowWithLookup(capability, env, home.ResolveLookupEnv(nil, env), cwd)
+}
+
+// ShowWithLookup is Show with a presence-aware environment lookup.
+func ShowWithLookup(capability string, env home.Env, lookup home.LookupEnvFunc, cwd string) (string, error) {
 	p, err := PluginFrom(env)
 	if err != nil {
 		return "", err
@@ -267,7 +282,7 @@ func Show(capability string, env home.Env, cwd string) (string, error) {
 	if !known {
 		return "", nexterr.Plain("没有「%s」这个能力；能力清单：%s（不带能力跑 `dyna runtime show` 看清单和退路）", capability, strings.Join(caps, " / "))
 	}
-	det, err := Detect(env, cwd)
+	det, err := DetectWithLookup(env, lookup, cwd)
 	if err != nil {
 		return "", err
 	}

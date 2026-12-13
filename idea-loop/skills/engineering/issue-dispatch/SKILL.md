@@ -7,13 +7,13 @@ description: issue 的调度者：一台设备一个，每 30 分钟一轮，按
 
 人通常不在场：要人决定的事写进汇报，接着做完这一轮。
 
-一个 issue 一个会话（`idea-loop:issue-session`）。看此刻落在哪个时段，时段的「派什么」写着一个或几个状态：默认白天派 `triage` 和 `in-design`，两种会话各有自己的名额；`triage` 会话陪人评估（grill、起草 spec），`in-design` 会话做设计，做完翻 todo；夜里派 `todo`，会话认领 in-progress，在夜间模式里从 spec 一路做到 PR review 完，停在等人说合并；两段空档不派。时段、每轮最多新开几个、各状态同时开着最多几个，都写在 home 的 `DISPATCH.md`（`dyna home dispatch` 读，没有这份文件就用默认），整台设备一张表。你只负责交出去：会话开起来之后的讨论由人和会话做。
+一个 issue 一个会话（`idea-loop:issue-session`）。看此刻落在哪个时段，时段的「派什么」写着一个或几个状态：默认白天派 `triage` 和 `in-design`，两种会话各有自己的名额；`triage` 会话陪人评估（grill、起草 spec），`in-design` 会话做设计，做完翻 todo；夜里派 `todo`，会话认领 in-progress，在夜间模式里从 spec 一路做到 PR review 完，停在等人说合并；两段空档不派。时段、每轮最多新开几个、各状态同时开着最多几个，都由 `dyna env` 存在 home 的 `env.json` 里（`dyna home dispatch` 读，默认值在 dyna 里；改时段和上限用 `dyna env set`），整台设备一份设置。你只负责交出去：会话开起来之后的讨论由人和会话做。
 
 跟运行环境有关的三处：怎么一轮一轮跑、怎么数开着的会话、怎么交出 issue。照『会话管理』里的「调度」（`dyna runtime show 会话管理`）；下文用到「会话管理」「推送」等能力，做法都在那里。缺会话管理，停下，在汇报里说明，这一轮什么都不做。
 
 ## 前提与边界
 
-- 你开在 home（`~/home`）里，只读：只在起调度时提交 `DISPATCH.md`。对各项目的本地 clone 只快进更新（拉不下来就跳过这个项目），不建 worktree（会话开在 clone 里，自己建），不切分支、不改文件、不提交，工作区里的任何改动都不丢弃（不 reset、不 stash）。
+- 你开在 home（`~/home`）里，只读：只在起调度迁旧配置时用 `dyna env set` 写入并提交删节后的 `ISSUE_TRACKER.md`。对各项目的本地 clone 只快进更新（拉不下来就跳过这个项目），不建 worktree（会话开在 clone 里，自己建），不切分支、不改文件、不提交，工作区里的任何改动都不丢弃（不 reset、不 stash）。
 - 项目取自 `dyna home projects`：`docs` 是它的知识库目录（下文 `<docs>`），`repo` 是 `owner/repo`，取斜杠后那段当 `<仓库名>`（会话标题「<仓库名>#<号>」、判别同号会话、交出命令的 `--repo` 都用它，与侧边栏里现有会话标题一致），`cloneDir` 是本地 clone（`<clone>`）。
 - issue 的状态只走 `issues`；**Linear 项目**（项目目录里 `ISSUE_TRACKER.md` 第一个标题写 Linear）里读 issue 用 MCP，做法是 `idea-loop:issues` 的 Linear 做法（调它），下文标「Linear 项目」的几处照它。你不收尾别的会话：会话自己归位、自己收尾；只在开会话这一步移动它开出的会话。
 

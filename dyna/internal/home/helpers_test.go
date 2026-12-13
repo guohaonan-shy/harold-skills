@@ -150,8 +150,9 @@ func (w world) runWith(cwd, stdin string, extra map[string]string, args ...strin
 	var out, errb bytes.Buffer
 	code := app.Run(args, app.IO{
 		Stdin: strings.NewReader(stdin), Stdout: &out, Stderr: &errb, Cwd: cwd,
-		Env: func(k string) string { return vars[k] },
-		Now: func() time.Time { return time.Date(2026, 11, 19, 10, 20, 30, 0, time.UTC) },
+		Env:       func(k string) string { return vars[k] },
+		LookupEnv: func(k string) (string, bool) { v, ok := vars[k]; return v, ok },
+		Now:       func() time.Time { return time.Date(2026, 11, 19, 10, 20, 30, 0, time.UTC) },
 	})
 	return result{out.String(), errb.String(), code}
 }

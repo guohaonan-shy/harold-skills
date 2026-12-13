@@ -228,7 +228,7 @@ func TestCheckTakesABoldNoAfterTheItemNameAsTheAnswerNotAsANewItemName(t *testin
 
 func TestTheModuleHelpDoesNotSayTheInjectionCarriesTheWholeCapabilitiesFile(t *testing.T) {
 	r := dyna(checkEnv(fakePlugin(t), ""), "runtime", "--help")
-	if r.code != 0 || strings.Contains(r.all(), "注入它的全文") || !strings.Contains(r.all(), "不带「能力模板」一节") || !strings.Contains(r.all(), "三处找得到的全部说明") {
+	if r.code != 0 || strings.Contains(r.all(), "注入它的全文") || strings.Contains(r.all(), "插件不带任何运行环境的说明") || !strings.Contains(r.all(), "不带「能力模板」一节") || !strings.Contains(r.all(), "四处找得到的全部说明") {
 		t.Fatalf("%+v", r)
 	}
 }
@@ -303,6 +303,55 @@ func TestCheckWithNoFileAndNoDescriptionAtAllIsAnErrorThatPointsAtSetup(t *testi
 	root := fakePlugin(t)
 	if r := dyna(checkEnv(root, ""), "runtime", "check"); r.code != 1 || !strings.Contains(r.all(), "/idea-loop:setup") {
 		t.Fatalf("%+v", r)
+	}
+}
+
+func TestCheckWithNoFileChecksPluginDescriptionsAndInheritance(t *testing.T) {
+	root := fakePlugin(t)
+	writeFile(t, filepath.Join(root, rt.DataDir, "fake.md"), fakeGood)
+	writeFile(t, filepath.Join(root, rt.DataDir, "fake-sub.md"),
+		"# fake-sub\n\n标记：`FAKE_SESSION` + `FAKE_SUB`\n基于：fake\n\n## 推送\n\n- **推一句话**：`sub push`\n")
+	writeFile(t, filepath.Join(root, rt.DataDir, "detail.md"), "# 细节参考\n\n没有标记行\n")
+
+	r := dyna(checkEnv(root, ""), "runtime", "check")
+	if r.code != 0 || len(lines(r.stdout)) != 1 || !strings.Contains(r.stdout, "核了 2 份") || strings.Contains(r.stdout, "detail") {
+		t.Fatalf("%+v", r)
+	}
+}
+
+func TestCheckWithNoFileNoticesWhenEarlierPlaceShadowsPluginWithoutChangingExitCode(t *testing.T) {
+	root := fakePlugin(t)
+	writeFile(t, filepath.Join(root, rt.DataDir, "fake.md"), fakeGood)
+
+	h := homeWith(t, map[string]string{"fake.md": fakeGood})
+	rHome := dyna(checkEnv(root, h), "runtime", "check")
+	if rHome.code != 0 || !strings.Contains(rHome.stdout, "通过") || !strings.Contains(rHome.stdout, "home 的 fake.md 盖住了插件版") {
+		t.Fatalf("home shadows valid: %+v", rHome)
+	}
+
+	repo := projectWith(t, map[string]string{"fake.md": fakeGood})
+	rProj := dynaIn(repo, checkEnv(root, ""), "runtime", "check")
+	if rProj.code != 0 || !strings.Contains(rProj.stdout, "通过") || !strings.Contains(rProj.stdout, "项目的 fake.md 盖住了插件版") {
+		t.Fatalf("project shadows valid: %+v", rProj)
+	}
+
+	u := userRootWith(t, map[string]string{"fake.md": fakeGood})
+	eUser := checkEnv(root, "")
+	eUser["HOME"] = u
+	rUser := dyna(eUser, "runtime", "check")
+	if rUser.code != 0 || !strings.Contains(rUser.stdout, "通过") || !strings.Contains(rUser.stdout, "用户根目录的 fake.md 盖住了插件版") {
+		t.Fatalf("user root shadows valid: %+v", rUser)
+	}
+
+	hBad := homeWith(t, map[string]string{"fake.md": "# fake\n\n标记：`FAKE_SESSION`\n\n## 推送\n\n- **推一句话**：`x`\n"})
+	rBad := dyna(checkEnv(root, hBad), "runtime", "check")
+	if rBad.code != 1 || !strings.Contains(rBad.stdout, "「定时任务」") || !strings.Contains(rBad.stdout, "home 的 fake.md 盖住了插件版") {
+		t.Fatalf("home shadows invalid: %+v", rBad)
+	}
+
+	rFile := dyna(checkEnv(root, h), "runtime", "check", filepath.Join(h, "runtime", "fake.md"))
+	if rFile.code != 0 || strings.Contains(rFile.stdout, "盖住了插件版") {
+		t.Fatalf("explicit file should not emit shadowing notice: %+v", rFile)
 	}
 }
 
