@@ -62,3 +62,15 @@ test('review-loop.md says what the marker\'s tier field is: light or heavy, unse
   assert.match(loop, /idea-loop-entry \{"kind":"review","round":1,"tier":"light"\}/);
   assert.match(loop, /`tier`[^\n]*`"light"`[^\n]*`"heavy"`[^\n]*没写的旧条目算重档/);
 });
+
+test('review-standards.md and the README describe both tiers: heavy isolates the axes, light runs one process Spec then Standards, both report apart', () => {
+  const standards = read('PR_REVIEW_STANDARDS_REF', 'review-standards.md');
+  const opening = standards.split('\n## ')[0];
+  assert.match(opening, /重档[^\n]*两个[^\n]*进程[^\n]*彼此看不到/);
+  assert.match(opening, /轻档[^\n]*一个进程[^\n]*先审 Spec 再审 Standards/);
+  assert.match(opening, /分开汇报/);
+  const readme = readFileSync(process.env.IDEA_LOOP_README_REF || join(refs, '..', '..', '..', '..', 'README.md'), 'utf8');
+  const axes = readme.slice(readme.indexOf('**Two axes, reported apart**'), readme.indexOf('**What the agents settle themselves'));
+  assert.match(axes, /heavy tier[^.]*own question/);
+  assert.match(axes, /light tier[^.]*one process[^.]*Spec[^.]*then[^.]*Standards/);
+});

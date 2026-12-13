@@ -158,8 +158,8 @@ it worked, but carried one person's words from GitHub back into the session they
   `blob/<branch>/<file>?raw=true` so clicking an image opens it full size instead of downloading it
   (`skills/engineering/pr/references/delivery-evidence.md`). Knowledge-base images — spec figures, frozen canvases — stay in `docs/`.
 - **Two axes, reported apart** (`skills/engineering/pr-review/references/review-standards.md`). The reviewer runs the repo's
-  declared checks and keeps only diagnostics on changed lines (`dyna pr diagnostics filter`), and lists the SKILL.md files and agent definitions whose body length changed, before → after (`dyna pr skill-growth <merge-base>`, facts only; Standards judges the growth); Standards also audits added/modified code comments in the PR diff only (with a 5-item allowlist and 4 violation categories); each
-  Codex process sees only its own question. A behavioural Spec finding that cannot be reproduced
+  declared checks and keeps only diagnostics on changed lines (`dyna pr diagnostics filter`), and lists the SKILL.md files and agent definitions whose body length changed, before → after (`dyna pr skill-growth <merge-base>`, facts only; Standards judges the growth); Standards also audits added/modified code comments in the PR diff only (with a 5-item allowlist and 4 violation categories); in the heavy tier
+  each Codex process sees only its own question, in the light tier one process reviews Spec, then Standards, and returns them as two separate arrays. A behavioural Spec finding that cannot be reproduced
   and drawn, or a Standards finding whose rule text or code is not where it claims, is discarded by
   `dyna pr candidates submit` and listed in one folded line; a finding that stands but is missing a
   part or speaks in code terms is sent back for rewording before the report is shown.
