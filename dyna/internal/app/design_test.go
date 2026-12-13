@@ -10,7 +10,7 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 )
 
-func TestRegistryHasTheDesignArchiveMcpAndTestCommandsWithTheirCallers(t *testing.T) {
+func TestRegistryHasTheDesignArchiveAndTestCommandsWithTheirCallers(t *testing.T) {
 	out, errs, code := run(nil, "registry", "--json")
 	if code != 0 {
 		t.Fatal(errs)
@@ -35,8 +35,10 @@ func TestRegistryHasTheDesignArchiveMcpAndTestCommandsWithTheirCallers(t *testin
 		"design archive sections screen":    registry.CallerSession,
 		"design archive sections cover":     registry.CallerSession,
 		"design archive sections pinned":    registry.CallerSession,
-		"mcp design-archive":                registry.CallerSession,
 		"test fixture design-archive":       registry.CallerTest,
+	}
+	if _, ok := have["mcp design-archive"]; ok {
+		t.Errorf("the registry still has %q", "mcp design-archive")
 	}
 	for name, caller := range want {
 		c, ok := have[name]
@@ -83,7 +85,7 @@ func TestTheFixtureNeedsExactlyOneDirectory(t *testing.T) {
 	}
 }
 
-func TestQueryAndMcpAnswerThroughTheCommandTree(t *testing.T) {
+func TestQueryAnswersThroughTheCommandTree(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "archive")
 	if _, errs, code := run(nil, "test", "fixture", "design-archive", dir); code != 0 {
 		t.Fatal(errs)
