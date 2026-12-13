@@ -1,17 +1,13 @@
 /**
- * Guard — a test's comments say what the test protects, not how it came to be. A comment that names the work
- * item it came from, retells the old behaviour before the change, or cites which review pass asked for it is
- * development history: it belongs in the commit message or the PR description (pr-review's review-standards,
- * "Diff 注释审计", violation 2). New tests are written by copying old ones, so one such comment left behind
- * turns into the next one.
+ * Guard — a test's comments and names say what the test protects, not how it came to be. A comment or a test
+ * name that names the work item it came from, retells the old behaviour before the change, or cites which review
+ * pass asked for it is development history: it belongs in the commit message or the PR description (pr-review's
+ * review-standards, "Diff 注释审计", violation 2). New tests are written by copying old ones, so one such line
+ * left behind turns into the next one.
  *
- * Every committed *.test.mjs is scanned: its comment lines (a line that starts with //, /* or * once the leading
- * blanks are gone) against HISTORY below, and its test names (a line that starts with test(, it( or describe()
- * against the numbered patterns in NUMBERED; a work-item number or a review pass counts in English or in
- * Chinese. A test name may say "before:" as plain English, so that pattern is for comments only. A bare issue
- * number and a bare spec slug are not checked: they may be an issue link, or the name of the document a test
- * reads. A name written on its own line under test( is not recognised. This file names the patterns in its own
- * comments and examples, so it leaves itself out.
+ * Where the line is drawn: a test name may say "before:" as plain English, so that pattern holds for comments
+ * only. A bare issue number and a bare spec slug are allowed: they may be an issue link, or the name of the
+ * document a test reads. This file names the patterns in its own comments and examples, so it leaves itself out.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
