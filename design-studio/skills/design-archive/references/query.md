@@ -6,13 +6,11 @@
 dyna design archive query <项目目录> <入口> <参数> [--delta <设计名>]
 ```
 
-同样的七个入口也是只读 MCP 工具 `design_page` / `design_state` / `design_journey` / `design_diff` / `design_refs` / `design_keyword` / `design_affected`（各问什么、什么时候用，以工具的 description 为准），返回同一份 JSON。
-
 退出码：名字对不上时 1，stderr 说清这个名字其实是别的类型的对象（「`NavBar` 是组件，不是页面」），或这一类现有哪些对象（分段对不上时列出这一页现有的段）；`keyword` 一条都没命中同样是 1；`affected` 的提交 git 认不出也是 1。用法错误、`diff` 带了 `--delta` 是 2。
 
 ## 每个入口返回什么
 
-命令行打印 JSON；MCP 工具（`design_<入口>`）原样转发同一份 JSON。
+命令行打印 JSON。
 
 | 入口 | 参数 | 返回什么 |
 |---|---|---|
@@ -36,7 +34,3 @@ dyna design archive query <项目目录> <入口> <参数> [--delta <设计名>]
 
 - 进得去：`{ reachable: true, entry: { state, url, preconditions }, steps: [边…] }`。`steps` 里 `user` 边带 `component` / `locate` / `action`，`system` 边带 `trigger` / `how`，都可能带 `motion`；入口节点本身 `steps` 为空。最短路径相同时取 id 较小的入口、先写的边。
 - 进不去：`{ reachable: false, verdict: '进不去', blocked: [边 + missing + tried…], undeclared }`。`blocked` 是这个状态的入边和它上游（走到入口能到达的状态为止）所有带 `blocked` 的边；一条都没有时 `undeclared: true`，表示没有路径也没人解释，校验规则 1 会报它。
-
-## MCP 工具
-
-插件自己的 `.mcp.json` 启动 `design-archive`，目标项目零配置。入参是入口的参数（`name`、`spec`、`text` 或 `commit`；`design_refs` 的 `name` 也接 `<页面>#<段>` 与 `#<类型>`），除 `design_diff` 外都可选带 `delta`（设计名）。项目目录取会话工作目录所在项目的（代码 worktree 里认 `origin`，home 里每次调用带 `project` 参数，值是 home 项目清单里的名字）；`design_affected` 的代码根是项目的代码仓库。名字对不上、认不出项目、缺参数，都返回错误结果（`isError`，原因写在文本里）。

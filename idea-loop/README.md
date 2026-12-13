@@ -285,7 +285,7 @@ the skill text and a launcher.
   goes red (`scripts/dyna-version.test.mjs`, `scripts/plugin-version.test.mjs`, repository root). A PR that changes
   a command exports the current snapshot `dyna/registry/current.json` again (`go test` checks it against the command
   tree). `scripts/dyna-scan.test.mjs` reads every `dyna <module> <command>` written in the skills, agents, this
-  README and `hooks/hooks.json` (and design-studio's, with its MCP configs) against the current snapshot and goes red on a command or flag that is
+  README and `hooks/hooks.json` (and design-studio's) against the current snapshot and goes red on a command or flag that is
   not there and on a hook-only command written outside `hooks.json`. The lower bound of `dyna-version` is raised
   only by the release, to a version it has published, so a binary below it is one the launcher can upgrade to (see
   `bin/dyna` above); whether that version is released (has an archived snapshot) is checked by the release
@@ -300,7 +300,7 @@ the skill text and a launcher.
   gates, the DESIGN.md lint), `dreaming` (the proposal table), `git` and `worktree` (landing, and `guard --hook` against a hand-written
   `git worktree remove`), `home` (project directory, commit, map, index, ADR numbering, the four user-level config changes, the memory and
   glossary checks), `issues` (status flips, labels, blocked-by, reading and opening issues, `guard --hook` that stops a hand-written
-  `gh issue edit` of a `status:*` label), `mcp` (the design archive's MCP server), `pr` (description, review loop, evidence, candidates),
+  `gh issue edit` of a `status:*` label), `pr` (description, review loop, evidence, candidates),
   `retro` (pool, digest, the replay runner's fixed-path install), `runtime`, `seo`, `serve`, `spec`, `test` (what the plugin's own
   tests use) and `ui` (measure, compare, the shared browser's lock). `dyna <module> --help` lists a module's commands. There is no script of
   this plugin to call by path any more: what `scripts/` once held is these commands, tested by `go test` in `dyna/`.
@@ -547,7 +547,8 @@ idea-loop/
     ├── seo-writing-rules-doc.test.mjs # tripwire: `seo-writing` keeps the general writing rules in `references/style.md` (each inventoried rule has its place), numbers are layered in `data-study.md`, the comparison reference holds the one staleness period (2 months) that `page-optimizer` reads, the brief has a premise check, an unanswered list and the analysis three questions, and `rule-changes.md` has its four gates
     ├── seo-writing-loop-doc.test.mjs # tripwire: `seo-writing`'s revision-loop step (lint → writing judge → fix → back to lint, three rounds, hosted never stops), the judge's rubric reference (13 dimensions, `local` / `premise`), where a `premise` goes, when `cover` / `og` run (after the loop, not again)
     ├── seo-blog-workflow-readme-doc.test.mjs # tripwire: both READMEs describe the blog workflow (brief → writing loop → images → publish, `premise` back to triage in night mode too), the keys and `DESIGN.md` components a project writes, `cover`, `og` and the writing lint in the skills tables, and the files they name exist (`SEO_DOCS_ROOT` points it at the text before the change)
-    ├── seo-connector-tools-doc.test.mjs # tripwire: the six seo direction agents have no `tools:` and `disallowedTools: Edit, NotebookEdit, Agent`, no agent's `tools:` line or body names a plugin-prefixed connector tool, no skill does either and seo-scan's `allowed-tools` is the four `mcp__openseo__` full names, the plugin declares no MCP server and the capability template has an 「OpenSEO MCP」 item, the two OpenSEO stops (seo-scan's and the SEO module's step 1) point at the runtime's 「装与设置」 item 「OpenSEO MCP」 and never say 插件自带, seo-scan's opening 「认 OpenSEO」 step judges by the short names `whoami` + `get_project_context` and has no 被顶替 branch (the one stop is "not connected"), the SEO module's step 1 and the references have none either, Mobbin's tool names in the runtime reference are short names, agent-builder's template writes `disallowedTools` for connector agents, and the README rows (`SEO_DOCS_ROOT` points it at the text before the change)
+    ├── provider-decoupling-stage1.test.mjs # tripwire: Antigravity and Codex manifests match Claude manifests on one skills/ + agents/ source of truth, all 10 agents carry minimal provider-agnostic frontmatter (no `model:`, `effort:`, `tools:`, or `${CLAUDE_PLUGIN_ROOT}`), dreaming and its agent delegate to runtime `子代理`, `agent-builder` teaches provider-agnostic frontmatter (no `model:`, `effort:`, `tools:`, hardcoded model names, or `skills:` preloading) and points execution config and caller-side registration to runtime `## 子代理`, and Antigravity `hooks.json` works end-to-end (`STAGE1_DOCS_ROOT` points it at another copy)
+    ├── seo-connector-tools-doc.test.mjs # tripwire: the six seo direction agents have no `tools:` and `disallowedTools: Edit, NotebookEdit, Agent`, no agent's `tools:` line or body names a plugin-prefixed connector tool, no skill does either and seo-scan's `allowed-tools` is the four `mcp__openseo__` full names, the plugin declares no MCP server and the capability template has an 「OpenSEO MCP」 item, the two OpenSEO stops (seo-scan's and the SEO module's step 1) point at the runtime's 「装与设置」 item 「OpenSEO MCP」 and never say 插件自带, seo-scan's opening 「认 OpenSEO」 step judges by the short names `whoami` + `get_project_context` and has no 被顶替 branch (the one stop is "not connected"), the SEO module's step 1 and the references have none either, Mobbin's tool names in the runtime reference are short names, agent-builder's template writes `disallowedTools` (no `tools:` whitelist), and the README rows (`SEO_DOCS_ROOT` points it at the text before the change)
     ├── ui-measure-skill-doc.test.mjs # tripwire: the ui-measure skill sends to `dyna ui measure --help` for the conventions and does not repeat them
     ├── retro-destination-recommend-doc.test.mjs # tripwire on retro's two files: the candidate pool reference recommends 默认进候选池 for the 1st / 2nd time and 开 issue from the 3rd (the human still chooses; a bare "approve" follows the recommendation), no "不给推荐" left, and SKILL.md step 4 no longer says it leaves the destination alone nor repeats the count
     ├── retro-case.test.mjs              # the replay-case format: a missing commit / prompt / stop point / yes-no question / size / size basis is each reported by name, and so is a prompt that gives away it is a test; the shipped cases are well-formed
@@ -585,13 +586,13 @@ idea-loop/
 
 ## The design side
 
-The design skills and agents, the two checks on written design files and the two design MCP servers are the plugin
+The design skills and agents and the two checks on written design files are the plugin
 `design-studio`, which works without this one. What stays here is the engineering around a design: the in-design
 state and the session that runs it, the freeze summary in the spec and the tickets, `ui-measure` (implementation against
 canvas) and the UI-ticket reference, the review rounds' walkthrough, the archive step of the merge, setup's design module, and the
 replay cases (`evals/retro/cases/refine-merge-*`).
 
-`dyna design`, `dyna ui` and `dyna mcp design-archive` are one command line shared by both plugins. The browser is the
+`dyna design` and `dyna ui` are one command line shared by both plugins. The browser is the
 "browser" capability, done as the current runtime says (`dyna runtime show 浏览器`).
 
 There is no pre-merge hook: the design archive is a step of `pr-review`'s merge flow

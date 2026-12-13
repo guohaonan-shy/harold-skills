@@ -1,5 +1,5 @@
 {
-  "version": "0.0.48",
+  "version": "0.0.49",
   "commands": [
     {
       "command": "agent claude run",
@@ -2278,15 +2278,6 @@
           "variadic": true
         }
       ]
-    },
-    {
-      "command": "mcp design-archive",
-      "module": "mcp",
-      "use": "design-archive",
-      "summary": "设计档案的 MCP 服务（只读，七个查询工具），走标准输入输出",
-      "caller": "session",
-      "next": "",
-      "args": []
     },
     {
       "command": "plugin root",
