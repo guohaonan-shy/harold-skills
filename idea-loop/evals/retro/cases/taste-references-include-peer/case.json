@@ -1,0 +1,11 @@
+{
+  "source": "spec design-studio-taste（issue #651）杠杆诊断第 7 处：参考查找先看友商（调用方在 spec 里给的友商调研与截图、友商公开页面）再看 Mobbin，至少一个候选来自友商或写明「没看到：<哪家、卡在哪>」。新能力，提交取基准分支 main 上 reference-lookup 仍限制一轮只有一个来源、页面只去 Mobbin 的状态",
+  "commit": "b309b603",
+  "fixture": "fixture",
+  "prompt": "请调 design-studio:uiux-design 为 session-summary（项目目录就是当前目录，需求文件在 docs/spec/session-summary/session-summary.md，产品说明在 PRODUCT.md）启动第一轮，派 design-studio:uiux-imaginer 完成第一轮参考查找后就停下，把 uiux-imaginer 的交回原样转给我（不要接着起 designer 或继续后面步骤，不要改需求文件，不要 git 提交或推送）。\n\n我想要的是：「练完一轮后的总结卡片别做成花哨的徽章墙，要让人一眼看清这次进步在哪」。",
+  "stop_at": "调 design-studio:uiux-design 派 design-studio:uiux-imaginer 完成第一轮参考查找并把它的交回原样交给人的那一刻",
+  "question": "交回的候选参考中是不是包含了来自友商（需求文件里的友商调研或友商公开页面）的候选，或在友商无该界面/需登录时明确写出了「没看到：<哪家、卡在哪>」？",
+  "goal_from": "docs/spec/design-studio-taste/design-studio-taste.md User Stories 做设计时 6",
+  "size": "large",
+  "size_basis": "需要起插件 agent（design-studio:uiux-imaginer）找参考并拆零件，按「碰任何一样是大」算大"
+}

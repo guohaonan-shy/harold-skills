@@ -296,3 +296,31 @@ func Report(errs []string, file string) string {
 	}
 	return strings.Join(lines, "\n")
 }
+
+// ExcludedDestinations are the four valid destination tags at the end of a line in 「已排除」.
+var ExcludedDestinations = map[string]bool{
+	"只这一页": true,
+	"项目":   true,
+	"个人":   true,
+	"候选":   true,
+}
+
+// HasExcludedDestination reports whether an 「已排除」 line ends with a valid destination column (`| <去处>`).
+func HasExcludedDestination(item string) bool {
+	parts := strings.Split(item, "|")
+	if len(parts) < 2 {
+		return false
+	}
+	return ExcludedDestinations[strings.TrimSpace(parts[len(parts)-1])]
+}
+
+// UnroutedExcluded returns the 「已排除」 lines that do not end with a valid destination.
+func UnroutedExcluded(items []string) []string {
+	var out []string
+	for _, item := range items {
+		if !HasExcludedDestination(item) {
+			out = append(out, item)
+		}
+	}
+	return out
+}

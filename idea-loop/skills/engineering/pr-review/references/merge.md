@@ -15,7 +15,7 @@
 4. **合并**：`dyna pr merge <owner/repo> <PR 号> --method <合并方式>`，合并方式取 `<项目目录>/DEVELOPMENT.md` 的「分支」节。合并失败就停下告诉人。
 5. **合并成功后做知识库收尾**：下面的「合并后归档并删工单」。合并失败就停下，这一步不做。
 6. **翻 done**：PR 合并后，`dyna issues set <docs> done <号>`（Linear 上集成推 Done，不手翻）。它核「挂着的 PR 全部合并」，不过就照它说的原因处理；漏翻了，`dyna issues reconcile <docs>` 会补。spec 随它覆盖的 issue 全部关闭而了结，不改 spec 自己。
-7. 做「合并后的清理」。
+7. 做「合并后的清理」。完成后在汇报里说明已合并；若项目装了 `ai-eval` 且本次改动碰了线上 AI 配置，汇报里再提醒一句「全量上线后跑 `ai-eval:eval-baseline` 升基线」。
 
 ## 合并前归档
 

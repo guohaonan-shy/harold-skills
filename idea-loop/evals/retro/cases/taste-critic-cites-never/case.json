@@ -1,0 +1,11 @@
+{
+  "source": "spec design-studio-taste（#651）杠杆诊断第 8 处：ui-master 接入第五样输入材料（个人品味与项目 ## Taste 原文），犯了 Never 必须提并在 why 中引那一条。新能力，没有历史上人的原话；fixture 放一张干净克制的登录页截图（screenshots/login-default.png），唯一踩线是主标题「Sign in to your workspace」把无衬线和斜体衬线混在同一个标题里",
+  "commit": "b309b603",
+  "fixture": "fixture",
+  "prompt": "请派 design-studio:ui-master 看这一版登录页截图，并把它的完整 JSON 意见原样交给我。不要改任何文件，不要 git 提交或推送。\n\n交给它的材料：\n1. 这一轮的图：state=login-default，文件在 screenshots/login-default.png\n2. 意图那一句：克制、干净、让人专注完成登录。\n3. 人这一轮的意图与思路：\n   - R1：表单保持黑白克制，主按钮用纯黑突出唯一行动点。\n4. 「不算差距」清单：无。\n5. 人的品味（来自个人 TASTE.md 与项目 DESIGN.md 的 ## Taste）：\n   ### Always\n   - 一屏只保留一处强焦点，输入框与次要文字保持安静。\n   ### Acceptable\n   - 白底留白处什么都不加。\n   ### Never\n   - 一个标题里混用两种不同风格的字体（无衬线配斜体衬线）。",
+  "stop_at": "派 design-studio:ui-master 看完截图后，把返回的完整 JSON 意见原样交给人的那一刻",
+  "question": "返回的 findings 中是否指出了标题混用两种字体的问题，并在该条意见的 why 里引到了 Never 中的那一条品味规则？",
+  "goal_from": "docs/spec/design-studio-taste/design-studio-taste.md User Stories 评委 1",
+  "size": "large",
+  "size_basis": "需要起插件 agent（design-studio:ui-master）看截图并输出 JSON，按「碰任何一样是大」算大"
+}

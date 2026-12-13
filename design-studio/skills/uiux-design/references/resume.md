@@ -13,7 +13,7 @@
 | 看到 | 说明 | 回到 |
 |---|---|---|
 | `run.txt` 有 `adapt:` 一行 | 阶段三中（主端已签字） | 照 [phase-three.md](phase-three.md)：`adapt-scores.json` 重做判停，没分数的那一轮从评委接 |
-| 没有 `intent.md` | 阶段一第一轮还没开始 | 「起步」，任务「起头」 |
+| 没有 `intent.md` | 阶段一第一轮还没开始 | 「起步」，派 imaginer 做「找参考并备好第一轮候选」 |
 | 有 `intent.md`，没有 `canvas/v1.html` | 阶段一第一轮中断 | 阶段一第 2 步，designer 出 `v1` |
 | 有版本，`scores.json` 里一个分数都没有（或不存在） | 阶段一中 | 阶段一，从最新一版接着出下一轮；给人看之前先问人 grill 结束了没有 |
 | `scores.json` 里最新一版有分数 | 阶段二中断或已停下 | 对分数序列重做一遍判停：命中了就照 [phase-two.md](phase-two.md)「停下以后」给人看，没命中就开下一轮 |

@@ -38,8 +38,8 @@ test('agent-docs.md: the finishing condition asks for a lever and a verification
 });
 
 test('the test-decision table sends a skill change to the verification lines, not to 「不涉及」', () => {
-  const row = skill.split('\n').find((l) => l.startsWith('| LLM 输出质量'));
-  assert.ok(row, 'no LLM 输出质量 row');
+  const row = skill.split('\n').find((l) => l.startsWith('| LLM 行为'));
+  assert.ok(row, 'no LLM 行为 row');
   assert.match(row, /skill 改动写「见杠杆诊断各处的验证」/);
 });
 

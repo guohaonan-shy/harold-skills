@@ -58,7 +58,7 @@ func reproCommand(d Deps) *cobra.Command {
 				fmt.Fprintf(d.out(), "%s：有跑过的命令和输出\n", file)
 				return nil
 			}
-			s, err := d.open("repro", arg(args, 0), "")
+			s, err := d.open(cmd, "repro", arg(args, 0), "")
 			if err != nil {
 				return err
 			}

@@ -19,10 +19,11 @@ const FOREIGN = ['dreaming', 'issue-session', 'ui-measure'];
 const MODULES = ['design', 'ui', 'mcp', 'home', 'issues', 'runtime', 'test', 'version'];
 const rulesOf = (file, text) => coupledLines({ file, text, foreign: FOREIGN, modules: MODULES }).map((v) => v.rule);
 
-test('rule 1: idea-loop\'s name in any spelling is red, with the file and the line', () => {
+test('rule 1: idea-loop\'s name or home path in any spelling is red, with the file and the line', () => {
   assert.deepEqual(coupledLines({ file: 'a.md', text: 'x\n装了 Idea-Loop 再来\n', foreign: [], modules: [] }), [{ file: 'a.md', line: 2, rule: 1, text: '装了 Idea-Loop 再来' }]);
   assert.deepEqual(rulesOf('libexec/dyna', 'IDEA_LOOP_HOME=x'), [1]);
-  assert.deepEqual(rulesOf('a.md', 'an idea, a loop'), []);
+  for (const text of ['读 ~/home/TASTE.md', '默认放 `~/home`', '路径是 ~/home/projects/app']) assert.deepEqual(rulesOf('a.md', text), [1], text);
+  for (const text of ['an idea, a loop', '~/homebrew/bin', '~/home-dir/x']) assert.deepEqual(rulesOf('a.md', text), [], text);
 });
 
 test('rule 2: an issue state is red; `status:` followed by anything else is not', () => {
@@ -115,7 +116,7 @@ test('design-studio names nothing of idea-loop (rules 1 to 4)', () => {
 });
 
 test('idea-loop points only at skills and agents design-studio has, and no longer under their old names (rule 5)', () => {
-  assert.equal(studio.length, 9, 'four skills and five agents');
+  assert.equal(studio.length, 10, 'five skills and five agents');
   const scanned = ['skills', 'agents', 'runtime', 'README.md', 'AGENTS.md'].map((p) => join('idea-loop', p)).flatMap(filesOf);
   const bad = scanned.flatMap((file) => badPointers({ file, text: read(file), names: studio }));
   assert.deepEqual(bad.map(show), [], `\n${bad.map(show).join('\n')}`);

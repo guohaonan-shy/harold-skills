@@ -122,7 +122,7 @@ func TestRegistryJSONHasEveryIssuesCommandWithItsParts(t *testing.T) {
 			flags = append(flags, a.Name)
 		}
 	}
-	if strings.Join(flags, ",") != "comment,skip-design" {
+	if strings.Join(flags, ",") != "comment,repair,skip-design" {
 		t.Fatal(flags)
 	}
 	if have["issues guard"].Caller != registry.CallerHook {

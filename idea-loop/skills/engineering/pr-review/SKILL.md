@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: 在一个 open 的 PR 上跑一轮两轴 review（Spec / Standards）并处理人的批示，或在人说合并时归档并合并它。implement 全部落地后、人说再跑一轮、人说合并时用。
+description: PR review 与合并（含归档与翻状态）：在 open 的 PR 上跑两轴 review 并处理批示，或把 PR 归档、合并并翻 issue 状态。implement 全部落地后、人说再跑一轮，或人一说「合并」「审核报告看完了」合并 PR 时立刻先调它。
 ---
 
 **一次调用跑一轮**（`prs.md` 里这个 issue 的 PR；多仓库每个改到的仓库一个，一轮一起看）：先全局验证，再两轴评审（标准见 [`references/review-standards.md`](references/review-standards.md)）、交汇报并处理批示；修复归 `idea-loop:implementer`，合并照 [`references/merge.md`](references/merge.md)。
@@ -21,9 +21,9 @@ description: 在一个 open 的 PR 上跑一轮两轴 review（Spec / Standards�
 
 1. 按分档决定是否重验；需要验时照『子代理』能力起 `idea-loop:verifier`，核对两边原始记录与提交号一致（缺则退回补一次，仍缺记「判断不了」）。
 2. 结论记进 `<loop>` 为本轮 `verify` 条目（`dyna pr loop next <loop> verify`）。
-3. 有「不成立」的件：不起跨模型评审，直接照「回工单」修，落地推送后回「前提」；无「不成立」才进「跑一轮」（「判断不了」写进本轮汇报「要你决定」）。
+3. 有「不成立」的件照「回工单」修（落地推送后回「前提」）、有「显著退步」的件停下交人判（细则见 `references/global-verify.md`），均不起跨模型评审；其余进「跑一轮」（「判断不了」写进本轮汇报「要你决定」）。
 
-完成条件：`<loop>` 已有本轮 `verify` 条目，且无「不成立」才进「跑一轮」。
+完成条件：`<loop>` 已有本轮 `verify` 条目，且无「不成立」和未放行的「显著退步」才进「跑一轮」。
 
 ## 跑一轮
 
