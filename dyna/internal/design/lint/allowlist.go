@@ -9,8 +9,6 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/jsx"
 )
 
-// reSpecCanvas matches a canvas HTML file inside a requirement's temporary directory:
-// docs/design/tmp/<spec-slug>/canvas/<file>.html (not canvas/assets/ or legacy preview dirs).
 var reSpecCanvas = jsx.Re(`(?:^|/)docs/design/tmp/[^/]+/canvas/[^/]+\.html?$`, "")
 
 func intentPathForCanvas(file string) string {
@@ -36,8 +34,6 @@ func knownRuleID(id string) bool {
 	return false
 }
 
-// allowedRulesForCanvas reads the same requirement's intent.md (if present) and returns every registered
-// rule id allowed by a decision of the form "<block> | 放行 <rule-id> | 「quote」" with a non-empty quote.
 func allowedRulesForCanvas(file string) map[string]bool {
 	p := intentPathForCanvas(file)
 	if p == "" {

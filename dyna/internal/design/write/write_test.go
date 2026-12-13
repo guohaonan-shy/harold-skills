@@ -726,7 +726,6 @@ func TestArchiveListsOnlyUnroutedExcludedInDryRunAndRealArchiveWithoutBlocking(t
 	root := repo(t, files)
 	before := snapshot(t, root)
 
-	// 1. --dry-run lists only the unrouted line, exit 0, writes nothing
 	stdout, stderr, code := cli(root, slug, "--dry-run")
 	if code != 0 {
 		t.Fatalf("dry-run code %d: %s", code, stderr)
@@ -735,7 +734,6 @@ func TestArchiveListsOnlyUnroutedExcludedInDryRunAndRealArchiveWithoutBlocking(t
 	notMatches(t, `顶部栏 \| 大横幅`, stdout)
 	eq(t, snapshot(t, root), before)
 
-	// 2. Real archive lists the same reminder, exit 0, and completes archiving (empties tmp)
 	stdout, stderr, code = cli(root, slug)
 	if code != 0 {
 		t.Fatalf("archive code %d: %s", code, stderr)
@@ -747,7 +745,6 @@ func TestArchiveListsOnlyUnroutedExcludedInDryRunAndRealArchiveWithoutBlocking(t
 		t.Fatal("tmp should be emptied after real archive")
 	}
 
-	// 3. When every excluded item has a valid destination, no excluded hint is emitted
 	filesAllRouted := requirement(true)
 	filesAllRouted[tmp+"/intent.md"] = strings.Join([]string{
 		"# 意图",

@@ -348,33 +348,27 @@ func TestIntentAllowlistSkipsAllowedRuleWithQuoteAndBlocksOtherwise(t *testing.T
 	gradCanvas := put(t, root, "docs/design/tmp/spec-a/canvas/page.html", `<style>h1{background-clip:text}</style><h1>Title</h1>`)
 	otherSpecCanvas := put(t, root, "docs/design/tmp/spec-b/canvas/page.html", `<style>h1{background-clip:text}</style><h1>Title</h1>`)
 
-	// 1. Without intent.md: blocked by gradient-text (exit 2)
 	if out, _, code := execute("", gradCanvas); code != 2 || !strings.Contains(out, "[gradient-text]") {
 		t.Fatalf("expected gradient-text block before allowlist, got code=%d out=%q", code, out)
 	}
 
-	// 2. With valid allowlist entry (known rule + non-empty quote): allowed (exit 0)
 	put(t, root, "docs/design/tmp/spec-a/intent.md", intentDoc("- 首屏标题 | 放行 gradient-text | 「双色渐变更好看」"))
 	if out, _, code := execute("", gradCanvas); code != 0 || strings.Contains(out, "gradient-text") {
 		t.Fatalf("expected gradient-text allowed, got code=%d out=%q", code, out)
 	}
-	// Hook mode respects the same allowlist
 	if out, errs, code := execute(event(gradCanvas), "--hook"); code != 0 || errs != "" || out != "" {
 		t.Fatalf("expected hook silent when allowed, got code=%d out=%q errs=%q", code, out, errs)
 	}
 
-	// 3. Another requirement's canvas is NOT affected by spec-a's allowlist
 	if out, _, code := execute("", otherSpecCanvas); code != 2 || !strings.Contains(out, "[gradient-text]") {
 		t.Fatalf("expected other spec still blocked, got code=%d out=%q", code, out)
 	}
 
-	// 4. Other rules on the same canvas are still blocked
 	multiCanvas := put(t, root, "docs/design/tmp/spec-a/canvas/multi.html", `<style>h1{background-clip:text;color:#000}</style><h1>Title</h1>`)
 	if out, _, code := execute("", multiCanvas); code != 2 || strings.Contains(out, "[gradient-text]") || !strings.Contains(out, "[pure-black]") {
 		t.Fatalf("expected pure-black blocked and gradient-text skipped, got code=%d out=%q", code, out)
 	}
 
-	// 5. Deleting the quote restores blocking (empty 3rd column, empty quotes, or missing 3rd column)
 	for _, badDecision := range []string{
 		"- 首屏标题 | 放行 gradient-text | ",
 		"- 首屏标题 | 放行 gradient-text | 「」",
@@ -386,7 +380,6 @@ func TestIntentAllowlistSkipsAllowedRuleWithQuoteAndBlocksOtherwise(t *testing.T
 		}
 	}
 
-	// 6. Unknown rule id is ignored and does not allow anything
 	put(t, root, "docs/design/tmp/spec-a/intent.md", intentDoc("- 首屏标题 | 放行 not-a-real-rule | 「我就想要」"))
 	if out, _, code := execute("", gradCanvas); code != 2 || !strings.Contains(out, "[gradient-text]") {
 		t.Fatalf("unknown rule id should still block gradient-text, got code=%d out=%q", code, out)
