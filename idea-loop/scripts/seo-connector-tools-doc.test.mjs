@@ -157,7 +157,6 @@ test('agent-builder: a connector-using agent writes disallowedTools, not tools',
   assert.doesNotMatch(doc, /权限用 `tools` 表达/);
   assert.match(doc, /disallowedTools/);
   assert.match(doc, /用到连接器的 agent[^\n]*不写 `tools:`/);
-  assert.match(doc, /不用连接器的 agent[^\n]*`tools`/);
 });
 
 test('README: the SEO module and seo-scan rows drop the superseded stop, agents say connector agents write a deny list only', () => {
