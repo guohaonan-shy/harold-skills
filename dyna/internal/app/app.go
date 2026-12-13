@@ -17,7 +17,6 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/agent"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/designmd"
-	designmcp "github.com/guohaonan-shy/harold-skills/dyna/internal/design/mcp"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/dreaming"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/env"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/git"
@@ -104,7 +103,7 @@ func NewRoot(io IO) *cobra.Command {
 	lookupEnv := home.ResolveLookupEnv(io.LookupEnv, io.Env)
 
 	root.AddCommand(issues.Command(issues.Deps{Env: io.Env, Stdin: io.Stdin, Stdout: io.Stdout, GH: io.GH, Git: io.Git}))
-	root.AddCommand(design.CommandWith(design.Deps{Env: io.Env, DesignMD: io.DesignMD}), mcpCommand(io), testcmd.CommandWith(testcmd.Deps{Env: io.Env, Cwd: io.Cwd}))
+	root.AddCommand(design.CommandWith(design.Deps{Env: io.Env, DesignMD: io.DesignMD}), testcmd.CommandWith(testcmd.Deps{Env: io.Env, Cwd: io.Cwd}))
 	root.AddCommand(home.Command(home.Deps{Env: io.Env, LookupEnv: lookupEnv, Stdin: io.Stdin, Stdout: io.Stdout, Cwd: io.Cwd, Now: io.Now}))
 	root.AddCommand(envCommand(io, lookupEnv))
 	root.AddCommand(spec.Command(spec.Deps{Stdout: io.Stdout, Home: func() string { return home.Dir(io.Env) }}))
@@ -223,17 +222,6 @@ func loadLegacyEnv(e home.Env, cwd string) (env.LegacyImport, error) {
 	}
 
 	return out, nil
-}
-
-// mcpCommand is the `mcp` module: servers the plugin's .mcp.json starts.
-func mcpCommand(io IO) *cobra.Command {
-	g := registry.Group("mcp", "MCP 服务器：插件的 .mcp.json 起它们，走标准输入输出")
-	env := io.Env
-	if env == nil {
-		env = home.OSEnv
-	}
-	g.AddCommand(designmcp.CommandWith(designmcp.Deps{Env: env}))
-	return g
 }
 
 // prDeps is the pr module's dependencies: what the process already has, and what a test put in IO.PR.
