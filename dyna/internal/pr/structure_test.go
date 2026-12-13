@@ -215,23 +215,16 @@ func TestAProblemWithSeveralItemsNeedsAGroupForEachOrAWordOnTheOnesMissing(t *te
 func TestUnverifiedLineRequiresWhatWasTriedAndWhereItGotStuck(t *testing.T) {
 	body := set(t, "", "problem", twoProblems)
 	one := "- **之前**：额度少两次。\n  **之后**：额度少一次。\n\n" + view
-	// #664 pre-fix style: a single bare sentence with neither tried method nor blocker
 	se := refused(t, body, "evidence", one+"\n\n没验成：旧写法会不会真漏加载", "试过.*卡点")
 	if se.NeedsMenu {
 		t.Fatal("refusal for incomplete 没验成 must not ask for the view menu")
 	}
-	// even when before/after groups cover all problems, a bare 没验成 line is still refused
 	full := "- **之前**：额度少两次。\n  **之后**：额度少一次。\n- **之前**：旧报告还在。\n  **之后**：旧报告清掉了。\n\n" + view
 	refused(t, body, "evidence", full+"\n\n没验成：旧写法会不会真漏加载", "试过.*卡点")
-	// missing blocker only
 	refused(t, body, "evidence", one+"\n\n没验成：旧写法会不会真漏加载；试过：隔离环境跑 5 次", "卡点")
-	// missing tried method only
 	refused(t, body, "evidence", one+"\n\n没验成：旧写法会不会真漏加载；卡在：没有测试账号", "试过")
-	// empty tried value before blocker
 	refused(t, body, "evidence", one+"\n\n没验成：旧写法会不会真漏加载；试过：；卡在：没有测试账号", "试过")
-	// empty blocker value
 	refused(t, body, "evidence", one+"\n\n没验成：旧写法会不会真漏加载；试过：隔离环境跑 5 次；卡在：", "卡点")
-	// complete single line, bulleted line, bold markers, reversed order, and with 行为没变 all pass
 	for _, good := range []string{
 		one + "\n\n没验成：旧写法会不会真漏加载；试过：隔离环境跑 5 次会话；卡在：测试账号登录态过期（合并后补）",
 		one + "\n\n- **没验成**：旧写法会不会真漏加载｜**试过**：无头模式和本机环境各试一次｜**卡在**：缺少真实凭据",
@@ -242,7 +235,6 @@ func TestUnverifiedLineRequiresWhatWasTriedAndWhereItGotStuck(t *testing.T) {
 			t.Errorf("want pass for %q, got %v", good, err)
 		}
 	}
-	// multiple 没验成 lines: one valid and one bare still fails
 	multi := one + "\n\n- 没验成：真麦克风录音；试过：无头浏览器和假麦克风各跑一次；卡在：无头进程没有音频设备\n- 没验成：路由回归"
 	refused(t, body, "evidence", multi, "路由回归")
 }
@@ -488,7 +480,6 @@ func TestTheFiveFourthRoundDescriptionsGoThroughSectionBySectionAndTheRefsLineSu
 					continue
 				}
 				content := secs[n]
-				// fourth-round samples predate #673's requirement that 没验成 state 试过 and 卡在
 				if n == "evidence" && strings.Contains(content, "没验成：") {
 					refused(t, body, n, content, "试过.*卡点")
 					content += "；试过：本机环境尝试复现；卡在：历史样本缺对应环境"

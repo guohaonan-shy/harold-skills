@@ -175,7 +175,6 @@ func TestBodySetRefusesBareUnverifiedLineAndAllowsCompleteOne(t *testing.T) {
 	s := newSession(t)
 	s.gh.body = "Refs o/r#664"
 	dir := t.TempDir()
-	// #664 pre-fix style evidence with a bare 没验成 line
 	bad := "- **之前**：旧写法漏加载。\n  **之后**：新写法加载正常。\n\n```text\n15/15\n```\n\n没验成：旧写法会不会真漏加载"
 	badFile := write(t, filepath.Join(dir, "bad.md"), bad)
 	_, errs, code := s.run("pr", "body", "set", "o/r", "5", "evidence", badFile)
@@ -186,7 +185,6 @@ func TestBodySetRefusesBareUnverifiedLineAndAllowsCompleteOne(t *testing.T) {
 	if s.gh.body != "Refs o/r#664" {
 		t.Fatal("nothing may be written:", s.gh.body)
 	}
-	// with tried method and blocker, dyna pr body set writes normally
 	good := "- **之前**：旧写法漏加载。\n  **之后**：新写法加载正常。\n\n```text\n15/15\n```\n\n没验成：旧写法会不会真漏加载；试过：隔离环境跑 5 次、换默认配置再跑 5 次；卡在：缺少真实测试账号"
 	goodFile := write(t, filepath.Join(dir, "good.md"), good)
 	out, errs, code := s.run("pr", "body", "set", "o/r", "5", "evidence", goodFile)
