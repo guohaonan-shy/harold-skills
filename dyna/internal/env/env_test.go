@@ -87,7 +87,6 @@ func TestValidateRuntime(t *testing.T) {
 
 func TestValidatePeriodsAndOverlap(t *testing.T) {
 	rt := fakeRT(nil, "")
-	// Valid default and touching periods (including midnight-crossing touching)
 	valid := []struct {
 		in   string
 		want string
@@ -102,7 +101,6 @@ func TestValidatePeriodsAndOverlap(t *testing.T) {
 		}
 	}
 
-	// Overlapping periods
 	overlaps := []struct {
 		in   string
 		seg1 string
@@ -123,7 +121,6 @@ func TestValidatePeriodsAndOverlap(t *testing.T) {
 		}
 	}
 
-	// Malformed periods
 	bad := []string{
 		"",
 		"09:00–09:00 triage 1",
@@ -159,13 +156,11 @@ func TestReadWriteFileAndCorruptionErrorsNameKey(t *testing.T) {
 	homeDir := t.TempDir()
 	rt := fakeRT([]string{"claude-desktop", "orca"}, "")
 
-	// Missing file returns empty map without error.
 	m, err := env.ReadFile(homeDir, rt)
 	if err != nil || len(m) != 0 {
 		t.Fatalf("missing file: (%v, %v)", m, err)
 	}
 
-	// Write unsorted keys, verify alphabetical order and typed JSON (int for cap, string for 不设/runtime).
 	err = env.WriteFile(homeDir, map[string]any{
 		"runtime":                  "orca",
 		"dispatch.cap.triage":      10,
@@ -188,7 +183,6 @@ func TestReadWriteFileAndCorruptionErrorsNameKey(t *testing.T) {
 		t.Fatalf("ReadFile: (%#v, %v)", got, err)
 	}
 
-	// Corrupted cases must name the offending key.
 	corrupt := []struct {
 		body    string
 		wantKey string
@@ -212,7 +206,6 @@ func TestReadWriteFileAndCorruptionErrorsNameKey(t *testing.T) {
 		}
 	}
 
-	// Broken JSON syntax.
 	if err := os.WriteFile(filepath.Join(homeDir, env.FileName), []byte("{bad"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +220,6 @@ func TestResolveFiveLayersPrecedence(t *testing.T) {
 	rtMarker := fakeRT([]string{"claude-desktop", "orca", "codex"}, "orca")
 	envMap := func(m map[string]string) env.Lookup { return func(k string) string { return m[k] } }
 
-	// Layer 5: default
 	res, err := env.Resolve("dispatch.cap.triage", env.ResolveOptions{HomeDir: homeDir, Lookup: envMap(nil), Runtime: rtNoMarker})
 	if err != nil || res.Value != "6" || res.Source != env.SourceDefault {
 		t.Fatalf("default cap: %+v %v", res, err)
@@ -237,7 +229,6 @@ func TestResolveFiveLayersPrecedence(t *testing.T) {
 		t.Fatalf("unset runtime: %+v %v", res, err)
 	}
 
-	// Layer 4: env.json
 	if err := env.WriteFile(homeDir, map[string]any{"runtime": "claude-desktop", "dispatch.cap.triage": 10}); err != nil {
 		t.Fatal(err)
 	}
@@ -246,13 +237,11 @@ func TestResolveFiveLayersPrecedence(t *testing.T) {
 		t.Fatalf("config runtime: %+v %v", res, err)
 	}
 
-	// Layer 3: marker beats config (runtime only)
 	res, err = env.Resolve("runtime", env.ResolveOptions{HomeDir: homeDir, Lookup: envMap(nil), Runtime: rtMarker})
 	if err != nil || res.Value != "orca" || res.Source != env.SourceMarker || !res.HasConfig || res.ConfigValue != "claude-desktop" {
 		t.Fatalf("marker runtime: %+v %v", res, err)
 	}
 
-	// Layer 2: env var beats marker & config
 	res, err = env.Resolve("runtime", env.ResolveOptions{
 		HomeDir: homeDir,
 		Lookup:  envMap(map[string]string{"IDEA_LOOP_RUNTIME": "codex"}),
@@ -262,7 +251,6 @@ func TestResolveFiveLayersPrecedence(t *testing.T) {
 		t.Fatalf("env runtime: %+v %v", res, err)
 	}
 
-	// Layer 1: flag beats env var
 	flagVal := "claude-desktop"
 	res, err = env.Resolve("runtime", env.ResolveOptions{
 		HomeDir:      homeDir,
@@ -274,7 +262,6 @@ func TestResolveFiveLayersPrecedence(t *testing.T) {
 		t.Fatalf("flag runtime: %+v %v", res, err)
 	}
 
-	// Invalid env var errors and names the variable, never falls back.
 	_, err = env.Resolve("dispatch.cap.triage", env.ResolveOptions{
 		HomeDir: homeDir,
 		Lookup:  envMap(map[string]string{"IDEA_LOOP_DISPATCH_CAP_TRIAGE": "abc"}),

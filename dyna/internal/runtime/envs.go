@@ -362,16 +362,17 @@ func detect(e home.Env, lookup home.LookupEnvFunc, cwd string, allowLegacy bool)
 	pick := func(d Doc, notes ...string) Detection { return Detection{Name: d.Name, Path: d.Path, Notes: notes} }
 
 	if forced, ok := lookup(EnvRuntime); ok {
-		if strings.TrimSpace(forced) == "" {
+		trimmed := strings.TrimSpace(forced)
+		if trimmed == "" {
 			return Detection{}, legacy, nexterr.Plain("环境变量 %s=%q 不合法：运行环境名不能为空", EnvRuntime, forced)
 		}
-		if d, ok := find(forced); ok {
+		if d, ok := find(trimmed); ok {
 			return pick(d), legacy, nil
 		}
 		if len(docs) == 0 {
-			return Detection{}, legacy, nexterr.Plain("%s=%s is not a known runtime: there is no runtime description; %s", EnvRuntime, forced, SetupHint)
+			return Detection{}, legacy, nexterr.Plain("%s=%s is not a known runtime: there is no runtime description; %s", EnvRuntime, trimmed, SetupHint)
 		}
-		return Detection{}, legacy, nexterr.Plain("%s=%s is not a known runtime; known: %s", EnvRuntime, forced, docNames(docs))
+		return Detection{}, legacy, nexterr.Plain("%s=%s is not a known runtime; known: %s", EnvRuntime, trimmed, docNames(docs))
 	}
 
 	if d, notes, ok := matchMarkers(docs, e); ok {

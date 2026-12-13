@@ -229,7 +229,6 @@ func TestEnvRuntimeDoesNotBeatAMarkerThatHasAValue(t *testing.T) {
 }
 
 func TestLegacySelectedFilesRefuseNameAndShowButInjectExitsZeroWithFirstParagraphNotice(t *testing.T) {
-	// Home's legacy selected
 	h := homeWith(t, map[string]string{"desk.md": deskDoc, "selected": "desk\n"})
 	e := env("IDEA_LOOP_HOME", h)
 	if r := dyna(e, "runtime", "name"); r.code != 1 || !strings.Contains(r.stderr, "已改由 dyna env 管") || !strings.Contains(r.stderr, "dyna env import") {
@@ -249,14 +248,12 @@ func TestLegacySelectedFilesRefuseNameAndShowButInjectExitsZeroWithFirstParagrap
 		}
 	}
 
-	// Project's legacy selected also triggers transition notice
 	repo := projectWith(t, map[string]string{"selected": "desk\n"})
 	h2 := homeWith(t, map[string]string{"desk.md": deskDoc})
 	if r := dynaIn(repo, env("IDEA_LOOP_HOME", h2), "runtime", "name"); r.code != 1 || !strings.Contains(r.stderr, "dyna env import") {
 		t.Fatalf("name with project selected: %+v", r)
 	}
 
-	// User root's legacy selected also triggers transition notice
 	u := userRootWith(t, map[string]string{"selected": "desk\n"})
 	if r := dyna(env("IDEA_LOOP_HOME", h2, "HOME", u), "runtime", "name"); r.code != 1 || !strings.Contains(r.stderr, "dyna env import") {
 		t.Fatalf("name with user-root selected: %+v", r)
@@ -302,16 +299,28 @@ func TestEmptyForcedNameErrorsInsteadOfFallingBack(t *testing.T) {
 	if r := dyna(env("IDEA_LOOP_HOME", h, "ZED_SESSION", "abc"), "runtime", "name"); r.code != 0 || r.stdout != "zed\n" {
 		t.Fatalf("unset %s should fall through to marker: %+v", rt.EnvRuntime, r)
 	}
-	for _, cmd := range [][]string{
-		{"runtime", "name"},
-		{"runtime", "show", "推送"},
-		{"runtime", "inject", "runtime"},
-		{"runtime", "inject", "reference"},
-	} {
-		r := dyna(env("IDEA_LOOP_HOME", h, rt.EnvRuntime, "", "ZED_SESSION", "abc"), cmd...)
-		if r.code != 1 || !strings.Contains(r.stderr, rt.EnvRuntime) {
-			t.Errorf("%v with empty %s: code=%d stdout=%q stderr=%q", cmd, rt.EnvRuntime, r.code, r.stdout, r.stderr)
+	for _, val := range []string{"", "   "} {
+		for _, cmd := range [][]string{
+			{"runtime", "name"},
+			{"runtime", "show", "推送"},
+			{"runtime", "inject", "runtime"},
+			{"runtime", "inject", "reference"},
+		} {
+			r := dyna(env("IDEA_LOOP_HOME", h, rt.EnvRuntime, val, "ZED_SESSION", "abc"), cmd...)
+			if r.code != 1 || !strings.Contains(r.stderr, rt.EnvRuntime) {
+				t.Errorf("%v with %s=%q: code=%d stdout=%q stderr=%q", cmd, rt.EnvRuntime, val, r.code, r.stdout, r.stderr)
+			}
 		}
+	}
+
+	if r := dyna(env("IDEA_LOOP_HOME", h, rt.EnvRuntime, " zed ", "ZED_SESSION", ""), "runtime", "name"); r.code != 0 || r.stdout != "zed\n" {
+		t.Fatalf("trimmed forced name: %+v", r)
+	}
+	if r := dyna(env("IDEA_LOOP_HOME", h, rt.EnvRuntime, " zed "), "runtime", "show", "推送"); r.code != 0 || r.stdout != "## 推送\n\nzed 的推送做法\n" {
+		t.Fatalf("trimmed forced show: %+v", r)
+	}
+	if r := dyna(env("IDEA_LOOP_HOME", h, rt.EnvRuntime, " zed "), "runtime", "inject", "runtime"); r.code != 0 || firstLine(r.stdout) != "当前运行环境：zed" {
+		t.Fatalf("trimmed forced inject: %+v", r)
 	}
 }
 

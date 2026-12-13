@@ -101,7 +101,6 @@ func TestEnvSetUnsetCommitsAndNoOp(t *testing.T) {
 	}
 	headAfterSet := gitRun(t, w.home, "rev-parse", "HEAD")
 
-	// set same value again -> 没有变化, exit 0, no new commit
 	out, errs, code = w.run(nil, "env", "set", "dispatch.cap.triage", "10")
 	if code != 0 || !strings.Contains(out, "没有变化") {
 		t.Fatalf("same set: code=%d out=%q err=%q", code, out, errs)
@@ -110,7 +109,6 @@ func TestEnvSetUnsetCommitsAndNoOp(t *testing.T) {
 		t.Fatalf("expected no new commit on same value")
 	}
 
-	// unset restores default and commits
 	out, errs, code = w.run(nil, "env", "unset", "dispatch.cap.triage")
 	if code != 0 {
 		t.Fatalf("unset failed: code=%d out=%q err=%q", code, out, errs)
@@ -121,7 +119,6 @@ func TestEnvSetUnsetCommitsAndNoOp(t *testing.T) {
 	}
 	headAfterUnset := gitRun(t, w.home, "rev-parse", "HEAD")
 
-	// unset an already-unset key -> 没有变化, exit 0, no new commit
 	out, errs, code = w.run(nil, "env", "unset", "dispatch.cap.triage")
 	if code != 0 || !strings.Contains(out, "没有变化") {
 		t.Fatalf("unset unset-key: code=%d out=%q err=%q", code, out, errs)
@@ -133,7 +130,6 @@ func TestEnvSetUnsetCommitsAndNoOp(t *testing.T) {
 
 func TestEnvSetInvalidValuesLeaveFileAndGitUntouched(t *testing.T) {
 	w := newEnvWorld(t, true)
-	// Seed a valid env.json first so we can check byte-for-byte immutability.
 	_, errs, code := w.run(nil, "env", "set", "dispatch.cap.triage", "8")
 	if code != 0 {
 		t.Fatalf("seed set failed: %s", errs)
@@ -187,19 +183,16 @@ func TestEnvGetLayersInvalidEnvAndList(t *testing.T) {
 		t.Fatalf("set runtime failed: %s", errs)
 	}
 
-	// Config layer
 	out, errs, code := w.run(nil, "env", "get", "runtime")
 	if code != 0 || !strings.Contains(out, "claude-desktop") || !strings.Contains(out, env.SourceConfig) {
 		t.Fatalf("get runtime (config): code=%d out=%q err=%q", code, out, errs)
 	}
 
-	// Marker layer beats config
 	out, errs, code = w.run(map[string]string{"ORCA_APP_VERSION": "1.4.277"}, "env", "get", "runtime")
 	if code != 0 || !strings.Contains(out, "orca") || !strings.Contains(out, env.SourceMarker) {
 		t.Fatalf("get runtime (marker): code=%d out=%q err=%q", code, out, errs)
 	}
 
-	// Env var layer beats marker
 	out, errs, code = w.run(map[string]string{
 		"ORCA_APP_VERSION":  "1.4.277",
 		"IDEA_LOOP_RUNTIME": "claude-desktop",
@@ -208,13 +201,11 @@ func TestEnvGetLayersInvalidEnvAndList(t *testing.T) {
 		t.Fatalf("get runtime (env): code=%d out=%q err=%q", code, out, errs)
 	}
 
-	// Invalid env var errors and names variable
 	_, errs, code = w.run(map[string]string{"IDEA_LOOP_DISPATCH_CAP_TRIAGE": "abc"}, "env", "get", "dispatch.cap.triage")
 	if code == 0 || !strings.Contains(errs, "IDEA_LOOP_DISPATCH_CAP_TRIAGE") {
 		t.Fatalf("invalid env var: code=%d err=%q", code, errs)
 	}
 
-	// list shows every closed key with effective value, source, and default
 	out, errs, code = w.run(map[string]string{"ORCA_APP_VERSION": "1.4.277"}, "env", "list")
 	if code != 0 {
 		t.Fatalf("list failed: code=%d err=%q", code, errs)
@@ -230,7 +221,6 @@ func TestEnvGetLayersInvalidEnvAndList(t *testing.T) {
 }
 
 func TestEnvSetWriteSucceedsButCommitFailsKeepsFile(t *testing.T) {
-	// Home directory is not a git repo -> WriteFile succeeds, home.Commit fails.
 	w := newEnvWorld(t, false)
 	_, errs, code := w.run(nil, "env", "set", "dispatch.cap.triage", "10")
 	if code == 0 {
@@ -279,7 +269,6 @@ func TestEnvImportEndToEnd(t *testing.T) {
 	gitRun(t, w.home, "commit", "-q", "-m", "add legacy files")
 	headBefore := gitRun(t, w.home, "rev-parse", "HEAD")
 
-	// Before import: readers refuse with transition notice.
 	if _, errs, code := w.run(nil, "home", "dispatch", "--at=09:00"); code != 1 || !strings.Contains(errs, "dyna env import") {
 		t.Fatalf("home dispatch before import: code=%d err=%q", code, errs)
 	}
@@ -292,14 +281,12 @@ func TestEnvImportEndToEnd(t *testing.T) {
 		t.Fatalf("env import failed: code=%d out=%q err=%q", code, out, errs)
 	}
 
-	// All legacy files (home + user root) must be deleted.
 	for _, p := range []string{dispatchPath, homeSelectedPath, userSelectedPath} {
 		if _, err := os.Stat(p); !os.IsNotExist(err) {
 			t.Errorf("legacy file %s still exists (err=%v)", p, err)
 		}
 	}
 
-	// Home has exactly one new commit and a clean working tree.
 	headAfter := gitRun(t, w.home, "rev-parse", "HEAD")
 	if headAfter == headBefore {
 		t.Fatal("expected a home commit from env import")
@@ -311,7 +298,6 @@ func TestEnvImportEndToEnd(t *testing.T) {
 		t.Fatalf("home working tree not clean after import:\n%s", st)
 	}
 
-	// env.json has migrated keys (home selected wins over user-root selected).
 	raw, err := os.ReadFile(filepath.Join(w.home, env.FileName))
 	if err != nil {
 		t.Fatal(err)
@@ -330,7 +316,6 @@ func TestEnvImportEndToEnd(t *testing.T) {
 		}
 	}
 
-	// After import: home dispatch matches original DISPATCH.md semantics, runtime name returns claude-desktop.
 	out, errs, code = w.run(nil, "home", "dispatch", "--at=09:00")
 	if code != 0 {
 		t.Fatalf("home dispatch after import: code=%d err=%q", code, errs)
@@ -363,14 +348,12 @@ func TestEnvImportEndToEnd(t *testing.T) {
 }
 
 func TestEnvImportBoundaries(t *testing.T) {
-	// 1. No legacy files -> 没有要迁移的, exit 0
 	w := newEnvWorld(t, true)
 	out, errs, code := w.run(nil, "env", "import")
 	if code != 0 || !strings.Contains(out, "没有要迁移的") {
 		t.Fatalf("no legacy files: code=%d out=%q err=%q", code, out, errs)
 	}
 
-	// 2. Conflict between env.json and legacy files -> refuse, list conflicting keys and both values, touch nothing
 	_, errs, code = w.run(nil, "env", "set", "dispatch.cap.triage", "10")
 	if code != 0 {
 		t.Fatalf("seed set: %s", errs)
@@ -411,7 +394,6 @@ func TestEnvImportBoundaries(t *testing.T) {
 		t.Fatal("unexpected commit on conflict")
 	}
 
-	// 3. Overlapping periods or bad format in DISPATCH.md -> refuse and touch nothing
 	w2 := newEnvWorld(t, true)
 	badDispatchPath := filepath.Join(w2.home, "DISPATCH.md")
 	writeFile(t, badDispatchPath, "| 时段 | 派什么 | 每轮最多新开 |\n|---|---|---|\n| 08:00–16:30 | triage, in-design | 2 |\n| 07:00–09:00 | todo | 1 |\n")
@@ -439,7 +421,6 @@ func TestEnvImportBoundaries(t *testing.T) {
 func TestEnvWiredReadersAndOverrides(t *testing.T) {
 	w := newEnvWorld(t, true)
 
-	// set dispatch.cap.triage 10 -> home dispatch immediately reflects 10
 	if _, errs, code := w.run(nil, "env", "set", "dispatch.cap.triage", "10"); code != 0 {
 		t.Fatalf("set triage cap: %s", errs)
 	}
@@ -451,13 +432,11 @@ func TestEnvWiredReadersAndOverrides(t *testing.T) {
 		t.Fatalf("home dispatch did not reflect set cap:\n%s", out)
 	}
 
-	// Bad env var -> exit 1 naming the variable
 	_, errs, code = w.run(map[string]string{"IDEA_LOOP_DISPATCH_CAP_TRIAGE": "abc"}, "home", "dispatch", "--at=10:00")
 	if code != 1 || !strings.Contains(errs, "IDEA_LOOP_DISPATCH_CAP_TRIAGE") {
 		t.Fatalf("bad env var on home dispatch: code=%d err=%q", code, errs)
 	}
 
-	// set runtime claude-desktop -> runtime name follows priority (env > marker > config)
 	if _, errs, code := w.run(nil, "env", "set", "runtime", "claude-desktop"); code != 0 {
 		t.Fatalf("set runtime: %s", errs)
 	}
@@ -469,6 +448,12 @@ func TestEnvWiredReadersAndOverrides(t *testing.T) {
 	}
 	if out, errs, code := w.run(map[string]string{"ORCA_APP_VERSION": "1.4.277", "IDEA_LOOP_RUNTIME": "claude-desktop"}, "runtime", "name"); code != 0 || strings.TrimSpace(out) != "claude-desktop" {
 		t.Fatalf("runtime name (env): code=%d out=%q err=%q", code, out, errs)
+	}
+	if out, errs, code := w.run(map[string]string{"IDEA_LOOP_RUNTIME": " orca "}, "runtime", "name"); code != 0 || strings.TrimSpace(out) != "orca" {
+		t.Fatalf("runtime name (trimmed env): code=%d out=%q err=%q", code, out, errs)
+	}
+	if out, errs, code := w.run(map[string]string{"IDEA_LOOP_RUNTIME": " orca "}, "env", "get", "runtime"); code != 0 || !strings.Contains(out, "orca") || !strings.Contains(out, env.SourceEnv) {
+		t.Fatalf("env get runtime (trimmed env): code=%d out=%q err=%q", code, out, errs)
 	}
 }
 
@@ -535,14 +520,16 @@ func TestEnvEmptyEnvVarDistinguishesUnsetFromEmpty(t *testing.T) {
 		}
 	}
 
-	for _, cmd := range [][]string{
-		{"env", "get", "runtime"},
-		{"env", "list"},
-		{"runtime", "name"},
-	} {
-		_, errs, code := w.run(map[string]string{"ORCA_APP_VERSION": "1.4.277", "IDEA_LOOP_RUNTIME": ""}, cmd...)
-		if code == 0 || !strings.Contains(errs, "IDEA_LOOP_RUNTIME") {
-			t.Errorf("%v with empty IDEA_LOOP_RUNTIME: code=%d err=%q", cmd, code, errs)
+	for _, val := range []string{"", "   "} {
+		for _, cmd := range [][]string{
+			{"env", "get", "runtime"},
+			{"env", "list"},
+			{"runtime", "name"},
+		} {
+			_, errs, code := w.run(map[string]string{"ORCA_APP_VERSION": "1.4.277", "IDEA_LOOP_RUNTIME": val}, cmd...)
+			if code == 0 || !strings.Contains(errs, "IDEA_LOOP_RUNTIME") {
+				t.Errorf("%v with IDEA_LOOP_RUNTIME=%q: code=%d err=%q", cmd, val, code, errs)
+			}
 		}
 	}
 }
