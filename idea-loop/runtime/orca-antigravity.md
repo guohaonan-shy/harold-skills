@@ -1,0 +1,61 @@
+# orca-antigravity
+
+标记：`ORCA_APP_VERSION` + `ANTIGRAVITY_APP_DATA_DIR`
+基于：orca
+
+Orca 里的 Antigravity (`agy`) 会话。继承 `orca.md` 的定时任务、浏览器、人的浏览器、发布审阅页、推送与发文件给人，仅覆写与 Claude Code 不同的能力小节。
+
+## 会话内循环
+
+用 Antigravity 内置 `schedule` 工具（单次 `DurationSeconds` 或周期 `CronExpression`；取消用 `manage_task`）：
+
+- **设一个循环**：`schedule`，传 `CronExpression`（分钟避开 0 和 30）与 `Prompt`。
+- **列出循环**：`manage_task`（`Action: "list"`）。
+- **取消一个循环**：`manage_task`（`Action: "kill"`、`TaskId`）。
+
+## 会话管理
+
+同 `orca`：一律用 `dyna session`，仅读记录与收尾不同。本会话 id 读 `echo $ORCA_AGENT_SESSION_ID`，本工作区为 `$PWD`。
+
+- **列会话**：同 `orca`（`dyna session list --json`）。
+- **开一个 issue 会话**：同 `orca`（`dyna session open … --json`，沿用 Orca 默认配置，成功后 `dyna runtime record`）。
+- **给别的会话发消息**：同 `orca`（`dyna session send` / `wait` / `read`）。
+- **读一个会话的记录**：别的会话用 `dyna session read <会话 id> --json`；本会话转录位于 `~/.gemini/antigravity-cli/brain/<conversation-id>/.system_generated/logs/transcript.jsonl`。
+- **进自己的 worktree**：同 `orca`（`dyna worktree add --path "$PWD" --branch "$(git branch --show-current)"`）。
+- **会话收尾**：retro、汇报、记录做完后执行 `P="$PWD"; cd ~ && dyna session close "$P"`；Antigravity 会话结束后由 Orca 自然回收，不传 `--end-self`、不依赖 `CLAUDE_PID`。
+- **分组**：同 `orca`（`dyna session set --workspace "$PWD" --group <分组> --title "<仓库名>#<号> <标题>" --json`）。
+- **怎么一轮一轮跑**：同 `orca`。
+- **怎么数开着的会话**：同 `orca`。
+- **怎么交出 issue**：同 `orca`。
+
+## 子代理
+
+默认走 Antigravity 原生 `invoke_subagent`（Gemini 同族，`Workspace: "inherit"`，不建 Orca 子工作区）。`Model` 档位契约：`flash` 用于轻量只读探路与分拣，`inherit` 继承主会话用于主力对账、审查、设计与代码实现。并行改代码的角色由任务书配合 `dyna worktree add` / `dyna worktree remove` 隔离分支。仅人显式要求跨 provider 或指定外部模型时，按 `orca` 的例外路径走 `orca orchestration worker-start --worktree current`。
+
+| 角色（`design-steward`/`ui-reviewer`/`ui-master`/`designer`/`uiux-imaginer` 属 `design-studio`，其余属 `idea-loop`） | 隔离 worktree | Antigravity（原生 `invoke_subagent`） | 说明 |
+|---|---|---|---|
+| `explorer` / 其它只读小任务 | 否 | `Model: "flash"`，`Workspace: "inherit"`（探路优先 `TypeName: "research"`） | 探路与轻量汇总 |
+| `issue-triager` | 否（共用批次） | `Model: "flash"`，`Workspace: "inherit"` | backlog 分拣复现 |
+| `technical-auditor` / `page-optimizer` / `keyword-miner` / `backlink-analyst` / `geo-analyst` / `results-analyst` | 否 | `Model: "inherit"`，`Workspace: "inherit"` | SEO 方向分析 |
+| `adr-reconciler` / `design-steward` / `ui-reviewer` / `ui-master` / `designer` / `uiux-imaginer` | 否 | `Model: "inherit"`，`Workspace: "inherit"` | 对账、审查与设计 |
+| `implementer` | **是**（非 Orca） | `Model: "inherit"`，`Workspace: "inherit"`；`dyna worktree add` 建独立 worktree，落地后 `dyna worktree remove` 收回 | 工单实现与验证 |
+| `memory-mechanizer` | **是**（非 Orca） | `Model: "inherit"`，`Workspace: "inherit"`；任务书即全部说明，`dyna worktree add` 建独立 worktree，收完 PR 后 `dyna worktree remove` 收回 | 记忆规矩机械化 |
+
+- **派一个子代理**：默认用原生 `invoke_subagent`（按表传 `Model` 与 `Workspace: "inherit"`；改代码角色在任务书里用 `dyna worktree add` / `remove` 隔离分支）。例外跨 provider 同 `orca`。
+- **给子代理发后续消息**：默认用原生 `send_message` 传子代理会话 id；例外走 Orca 编排同 `orca`。
+
+## 向人提问
+
+- **问一个单选题**：用 Antigravity 原生 `ask_question`（2–4 个选项，推荐项放首位并加 `(Recommended)`；编排 worker 走 `orca orchestration ask`）。
+
+## 调用 MCP
+
+- **调一个 MCP 工具**：直接调会话已挂载的 `mcp_<server>_<tool>` 原生工具（Orca 共享 MCP 已直接注入，无需延迟加载）。
+
+## 装与设置
+
+- **MCP**：用户级配置在 `~/.gemini/config/mcp_config.json`；Orca 共享 MCP 在 Orca 设置界面添加并用 `orca mcp list --json` 检查。
+- **Playwright MCP**：由 Orca 共享 MCP 提供（`orca mcp list --json` 含 `playwright`）；独立 `agy` 会话在 `~/.gemini/config/mcp_config.json` 配 `npx -y @playwright/mcp --headless --isolated`。
+- **Mobbin MCP**：同 `orca`（属 `design-studio`，可选，在 Orca MCP 设置界面配 `mobbin`）。
+- **OpenSEO MCP**：同 `orca`（可选，在 Orca MCP 设置界面配 `openseo`）。
+- **允许规则**：Antigravity 插件用 `agy plugin install <path>` 安装；命令行权限与批准策略由运行宿主管理，这边只打印规则、不替人改配置。
