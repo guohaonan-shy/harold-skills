@@ -135,6 +135,20 @@ type orcaWorktree struct {
 	DisplayName     string `json:"displayName"`
 	WorkspaceStatus string `json:"workspaceStatus"`
 	IsArchived      bool   `json:"isArchived"`
+	// LinkedIssue is the GitHub issue number, LinkedLinearIssue the Linear key (FA-123).
+	LinkedIssue       json.Number `json:"linkedIssue"`
+	LinkedLinearIssue string      `json:"linkedLinearIssue"`
+}
+
+// linearKey is a Linear issue: its key (FA-123) or its URL; a GitHub issue is a bare number.
+var linearKey = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*-[0-9]+$|^https://linear\.app/`)
+
+// issueFlag is the `worktree create` flag that links issue: Orca's --issue takes only a GitHub number.
+func issueFlag(issue string) string {
+	if linearKey.MatchString(issue) {
+		return "--linear-issue"
+	}
+	return "--issue"
 }
 
 func (o Orca) workspace(w orcaWorktree) Workspace {
@@ -144,7 +158,17 @@ func (o Orca) workspace(w orcaWorktree) Workspace {
 		Title:  w.DisplayName,
 		Group:  o.groupOf(w.WorkspaceStatus),
 		Status: w.WorkspaceStatus,
+		Issue:  firstNonEmpty(w.LinkedLinearIssue, w.LinkedIssue.String()),
 	}
+}
+
+func firstNonEmpty(vs ...string) string {
+	for _, v := range vs {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 type orcaOutcome struct {
@@ -209,7 +233,7 @@ func (o Orca) Open(op OpenOptions) (Opened, error) {
 	}
 	args = append(args, "--no-parent")
 	if op.Issue != "" {
-		args = append(args, "--issue", op.Issue)
+		args = append(args, issueFlag(op.Issue), op.Issue)
 	}
 	if op.Prompt != "" {
 		agent := op.Agent
