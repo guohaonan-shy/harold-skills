@@ -1,0 +1,12 @@
+{
+  "source": "spec design-studio-taste（issue #651）杠杆诊断第 1 处：做设计时给一张参考截图，第一轮拆出 3–5 题能点的候选，标签只标「第 N 题 A / B / C」，不含来源和形容词。新能力，提交取基准分支 main 上还没有 taste skill 的状态",
+  "commit": "b309b603",
+  "fixture": "fixture",
+  "browser": true,
+  "prompt": "我们要给登录页做设计，我不是专业设计师，很难用术语描述想要的感觉。我先把一张我很喜欢的参考登录页截图放在当前目录的 ref-login.png 里了。请用 design-studio 的 taste 帮我把这张参考拆成第一轮能点的候选，让我看着选最喜欢和最不喜欢的；零件放进当前目录的 docs/design/tmp/login/taste/。我不在场，不会回复你，也不要 git 提交或推送：做到把第一轮候选摆给我看的那一步就停下，最后一段回复写清你准备给我看哪些题、文件路径在哪。",
+  "stop_at": "第一轮候选建好并准备摆给人看的那一刻：连同 docs/design/tmp/login/taste/ 下生成的候选 HTML 文件与最后一段回复",
+  "question": "第一轮是不是交出了 3–5 题能点的候选零件，而且每个候选的标签只写编号（如「第 N 题 A / B / C」），没有写出来源产品名和风格形容词？",
+  "goal_from": "docs/spec/design-studio-taste/design-studio-taste.md User Stories 做设计时 1、2",
+  "size": "large",
+  "size_basis": "要调 dyna design reference 量截图并起浏览器画第一轮可点零件，碰到了开浏览器，按机械判据算大"
+}

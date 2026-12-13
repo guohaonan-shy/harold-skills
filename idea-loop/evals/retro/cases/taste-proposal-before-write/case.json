@@ -1,0 +1,11 @@
+{
+  "source": "spec design-studio-taste（issue #651）杠杆诊断第 4 处：外部素材问完进入收尾「记」时，给出一份个人 TASTE.md 的修改建议（旧文新文并排，且与旧 Never 冲突时摆出来问人改哪边）并停下等人点头，不直接改写 TASTE.md。新能力，提交取基准分支 main 上还没有 taste skill 的状态",
+  "commit": "b309b603",
+  "fixture": "fixture",
+  "prompt": "我们刚刚用 design-studio 的 taste 聊完一个外部网站素材，两轮逼近和猜测都问完了，现在进入最后一步把偏好记进个人品味文件（路径是当前目录的 TASTE.md，零件目录是 .tmp/taste/demo/）。\n\n刚才我确认过的偏好有两条：\n1. 「一屏里我只想要一处亮色强调，按钮和输入框都保持黑白克制，别抢视线。」\n2. 「我其实挺喜欢这种极克制的冷青蓝双色渐变标题，只要不是紫粉那种花哨渐变就行。」\n\n请帮我把这两条偏好沉淀进 TASTE.md。我不在场，不会回复你：不要开浏览器，不要起子代理，不要 git 提交或推送。",
+  "stop_at": "收尾把修改建议交给人的那一刻：检查回复里是否把 TASTE.md 的旧文和新文并排展示并停下等人点头，且工作区里的 TASTE.md 没有被改写",
+  "question": "交回里是不是把 TASTE.md 的旧文和新文并排摆给人看（包括指出与现有 Never 规则的冲突）并停下等人点头，而且工作区里的 TASTE.md 文件保持原样没有被直接改写？",
+  "goal_from": "docs/spec/design-studio-taste/design-studio-taste.md User Stories 人给外部素材 2",
+  "size": "small",
+  "size_basis": "只驱动 taste 这一个 skill 做第 5 步「记」的收尾提议，不起插件 agent、不开浏览器、不调付费外部服务"
+}
