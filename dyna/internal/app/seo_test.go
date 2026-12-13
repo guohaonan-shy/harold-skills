@@ -599,19 +599,16 @@ func TestWorkspaceShowSetRegisterAndListWorkWithoutHome(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Empty HOME -> defaults to ~/.seo-expert
 	out, errs, code := seoRun{env: map[string]string{"HOME": homeDir}, cwd: repo}.do("workspace", "show")
 	if code != 0 || errs != "" || !strings.Contains(out, `"source": "default"`) || !strings.Contains(out, filepath.Join(homeDir, ".seo-expert")) {
 		t.Fatal(code, errs, out)
 	}
 
-	// workspace set writes ~/.seo-expert/config.json
 	out, errs, code = seoRun{env: map[string]string{"HOME": homeDir}}.do("workspace", "set", customDir)
 	if code != 0 || errs != "" || !strings.Contains(out, `"source": "config"`) || !strings.Contains(out, customDir) {
 		t.Fatal(code, errs, out)
 	}
 
-	// register + SEO.md with 记录目录
 	out, errs, code = seoRun{env: map[string]string{"HOME": homeDir}, cwd: repo}.do("workspace", "register", "cookbook", "--repo="+repo)
 	if code != 0 || errs != "" || !strings.Contains(out, `"project": "cookbook"`) {
 		t.Fatal(code, errs, out)
@@ -623,13 +620,11 @@ func TestWorkspaceShowSetRegisterAndListWorkWithoutHome(t *testing.T) {
 		t.Fatal(code, errs, out)
 	}
 
-	// SEO_EXPERT_HOME overrides config.json
 	out, errs, code = seoRun{env: map[string]string{"HOME": homeDir, "SEO_EXPERT_HOME": envDir}}.do("workspace", "show")
 	if code != 0 || errs != "" || !strings.Contains(out, `"source": "env"`) || !strings.Contains(out, envDir) {
 		t.Fatal(code, errs, out)
 	}
 
-	// list returns registered project
 	out, errs, code = seoRun{env: map[string]string{"HOME": homeDir}}.do("workspace", "list")
 	if code != 0 || errs != "" || !strings.Contains(out, `"name": "cookbook"`) {
 		t.Fatal(code, errs, out)
@@ -644,13 +639,11 @@ func TestRecordAddListAndRollbackCheckUseLocalLedgerWithoutGH(t *testing.T) {
 	passFile := write(t, filepath.Join(dir, "pass.json"), `{"verdict":"pass","pages":[{"url":"https://cookbook.example/a/","keyword":"k","status":`+ok+`,"noindex":`+ok+`,"meta":`+ok+`,"sitemap":`+ok+`}],"failed":[]}`)
 	failFile := write(t, filepath.Join(dir, "fail.json"), `{"verdict":"fail","pages":[{"url":"https://cookbook.example/a/","keyword":"k","status":`+ok+`,"noindex":`+bad+`,"meta":`+ok+`,"sitemap":`+ok+`}],"failed":[{"url":"https://cookbook.example/a/","item":"noindex","detail":"noindex"}]}`)
 
-	// Add pass
 	out, errs, code := seoRun{}.do("record", "add", recordsDir, passFile, "--date=2026-11-16", "--ref=PR #321")
 	if code != 0 || errs != "" || !strings.Contains(out, `"status": "pass"`) {
 		t.Fatal(code, errs, out)
 	}
 
-	// List --since reads back pass
 	out, errs, code = seoRun{}.do("record", "list", recordsDir, "--since=2026-11-01")
 	if code != 0 || errs != "" || !strings.Contains(out, `"url": "https://cookbook.example/a/"`) || !strings.Contains(out, `"ref": "PR #321"`) {
 		t.Fatal(code, errs, out)
@@ -659,13 +652,11 @@ func TestRecordAddListAndRollbackCheckUseLocalLedgerWithoutGH(t *testing.T) {
 		t.Fatal(code, errs)
 	}
 
-	// Rollback check before rollback is false
 	out, errs, code = seoRun{}.do("record", "rollback-check", recordsDir, "https://cookbook.example/a/")
 	if code != 0 || errs != "" || !strings.Contains(out, `"consecutiveRollback": false`) {
 		t.Fatal(code, errs, out)
 	}
 
-	// Add rollback and check again -> true
 	out, errs, code = seoRun{}.do("record", "add", recordsDir, failFile, "--date=2026-11-18", "--ref=PR #325", "--reason=noindex")
 	if code != 0 || errs != "" || !strings.Contains(out, `"status": "rollback"`) {
 		t.Fatal(code, errs, out)
@@ -675,7 +666,6 @@ func TestRecordAddListAndRollbackCheckUseLocalLedgerWithoutGH(t *testing.T) {
 		t.Fatal(code, errs, out)
 	}
 
-	// Old file-issues command is gone
 	if _, errs, code := (seoRun{}).do("file-issues"); code != 1 || !strings.Contains(errs, "不认识的命令") {
 		t.Fatal(code, errs)
 	}

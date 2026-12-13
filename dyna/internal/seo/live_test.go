@@ -484,7 +484,6 @@ func TestBuildAndAppendChangeRecordWritesLocalJSONLAndListsBySinceAndStatus(t *t
 		t.Fatal(err)
 	}
 
-	// Default ListChanges returns pass rows only
 	rows, err := ListChanges(recordsDir, "2026-11-01", "")
 	if err != nil {
 		t.Fatal(err)
@@ -493,7 +492,6 @@ func TestBuildAndAppendChangeRecordWritesLocalJSONLAndListsBySinceAndStatus(t *t
 		t.Fatalf("unexpected pass rows since 2026-11-01: %+v", rows)
 	}
 
-	// status=all returns both pass and rollback rows since 2026-11-01
 	allRows, err := ListChanges(recordsDir, "2026-11-01", "all")
 	if err != nil {
 		t.Fatal(err)
@@ -524,13 +522,11 @@ func TestCheckConsecutiveRollbackTracksLatestStatusPerURLWithoutGH(t *testing.T)
 	urlB := "https://cookbook.example/blog/meal-prep/"
 	urlC := "https://cookbook.example/pricing"
 
-	// Missing file -> false
 	res, err := CheckConsecutiveRollback(recordsDir, []string{urlA})
 	if err != nil || res.ConsecutiveRollback || res.URLs[0].FromRollback {
 		t.Fatalf("empty ledger: %+v %v", res, err)
 	}
 
-	// Pass -> false
 	p1, _ := BuildChangeRecord(resultOf("pass", "k"), "pass", "2026-11-10", "PR #1", "")
 	_, _ = AppendChangeRecord(recordsDir, p1)
 	res, err = CheckConsecutiveRollback(recordsDir, []string{urlA})
@@ -538,7 +534,6 @@ func TestCheckConsecutiveRollbackTracksLatestStatusPerURLWithoutGH(t *testing.T)
 		t.Fatalf("after pass: %+v %v", res, err)
 	}
 
-	// Rollback -> true for urlA and urlB, false for urlC
 	rb, _ := BuildChangeRecord(resultOf("fail", "k"), "rollback", "2026-11-12", "PR #2", "noindex")
 	_, _ = AppendChangeRecord(recordsDir, rb)
 	res, err = CheckConsecutiveRollback(recordsDir, []string{urlA, urlC})
@@ -546,7 +541,6 @@ func TestCheckConsecutiveRollbackTracksLatestStatusPerURLWithoutGH(t *testing.T)
 		t.Fatalf("after rollback: %+v %v", res, err)
 	}
 
-	// Subsequent pass resets consecutive rollback back to false
 	p2, _ := BuildChangeRecord(resultOf("pass", "k"), "pass", "2026-11-14", "PR #3", "")
 	_, _ = AppendChangeRecord(recordsDir, p2)
 	res, err = CheckConsecutiveRollback(recordsDir, []string{urlA, urlB})

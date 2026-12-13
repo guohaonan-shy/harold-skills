@@ -339,7 +339,6 @@ func LocateProject(cwd, projectName string, e Env) (WorkspaceResult, error) {
 		return res, nil
 	}
 
-	// Stable iteration order when matching by path or remote.
 	names := make([]string, 0, len(pf.Projects))
 	for name := range pf.Projects {
 		names = append(names, name)
@@ -352,7 +351,6 @@ func LocateProject(cwd, projectName string, e Env) (WorkspaceResult, error) {
 		checkDir = top
 	}
 
-	// First pass: exact/ancestor repo path match.
 	for _, name := range names {
 		entry := pf.Projects[name]
 		if entry.Repo == "" {
@@ -365,7 +363,6 @@ func LocateProject(cwd, projectName string, e Env) (WorkspaceResult, error) {
 		}
 	}
 
-	// Second pass: normalized git origin remote match (handles worktrees of the same repo).
 	if remote := gitOriginRemote(checkDir); remote != "" {
 		for _, name := range names {
 			entry := pf.Projects[name]

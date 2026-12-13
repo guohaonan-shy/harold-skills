@@ -66,7 +66,6 @@ func TestLocateProjectReadsCustomRecordsDirOrDefaultsToRecords(t *testing.T) {
 	}
 	env := mapEnv(map[string]string{"HOME": homeDir})
 
-	// Project without 记录目录 → defaults to records
 	writeFile(t, filepath.Join(customDir, "projects", "site-a", "SEO.md"), "## 站点\n- 域名：`a.example`\n")
 	resA, err := LocateProject("", "site-a", env)
 	if err != nil {
@@ -77,7 +76,6 @@ func TestLocateProjectReadsCustomRecordsDirOrDefaultsToRecords(t *testing.T) {
 		t.Fatalf("unexpected site-a: %+v", resA)
 	}
 
-	// Project with 记录目录：`docs/records` → overrides default
 	writeFile(t, filepath.Join(customDir, "projects", "site-b", "SEO.md"), "## 站点\n- 域名：`b.example`\n- 记录目录：`docs/records`\n")
 	resB, err := LocateProject("", "site-b", env)
 	if err != nil {
@@ -117,19 +115,16 @@ func TestRegisterAndLocateProjectByRepoSubdirAndGitRemoteWorktree(t *testing.T) 
 		t.Fatalf("unexpected register result: %+v", reg)
 	}
 
-	// Lookup from repo subdirectory
 	sub, err := LocateProject(filepath.Join(repo, "apps", "site"), "", env)
 	if err != nil || sub.Project != "cookbook" {
 		t.Fatalf("subdir lookup failed: %+v %v", sub, err)
 	}
 
-	// Lookup from a separate worktree sharing the same origin remote
 	fromWT, err := LocateProject(wt, "", env)
 	if err != nil || fromWT.Project != "cookbook" {
 		t.Fatalf("worktree remote lookup failed: %+v %v", fromWT, err)
 	}
 
-	// Unregistered directory returns workspace info with empty project
 	other := filepath.Join(base, "other")
 	if err := os.MkdirAll(other, 0o755); err != nil {
 		t.Fatal(err)
@@ -139,7 +134,6 @@ func TestRegisterAndLocateProjectByRepoSubdirAndGitRemoteWorktree(t *testing.T) 
 		t.Fatalf("unmatched lookup: %+v %v", unmatched, err)
 	}
 
-	// ListProjects includes cookbook
 	list, err := ListProjects(env)
 	if err != nil || len(list) != 1 || list[0].Name != "cookbook" || list[0].Remote != "github.com/acme/cookbook" {
 		t.Fatalf("list: %+v %v", list, err)
