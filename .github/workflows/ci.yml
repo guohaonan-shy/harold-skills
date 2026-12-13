@@ -2,6 +2,7 @@ name: ci
 
 # 每个 PR 和 main 上的每次推送跑 REVIEW.md「验证命令」里的机械检查：
 # dyna 的格式、vet、编译、Go 测试，插件小脚本的 node 测试，改到的 SKILL.md / agent 定义的结构。
+# main 推送时额外跑连真 Linear 测试 workspace 的端到端测试（缺 secret 时跳过）。
 # 浏览器测试（IDEA_LOOP_BROWSER_TESTS）不在这里跑。idea-loop 的 implement / pr-review 用 `dyna pr checks` 读这里的结论。
 
 on:
@@ -66,3 +67,25 @@ jobs:
       - name: skill-lint
         if: github.event_name == 'pull_request'
         run: .tmp/dyna spec skill-lint --changed origin/${{ github.base_ref }}
+
+  linear-e2e:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dyna
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: dyna/go.mod
+          cache-dependency-path: dyna/go.sum
+      - name: linear e2e tests
+        env:
+          LINEAR_TEST_API_KEY: ${{ secrets.LINEAR_TEST_API_KEY }}
+        run: |
+          if [ -z "$LINEAR_TEST_API_KEY" ]; then
+            echo "未配置 LINEAR_TEST_API_KEY（如 fork 或未设置 secret），跳过真 Linear 端到端测试"
+            exit 0
+          fi
+          go test -tags=linear_e2e -v -count=1 ./internal/issues -run TestLinearE2E

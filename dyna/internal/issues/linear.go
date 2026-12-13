@@ -235,19 +235,19 @@ func (m *LinearTeamMeta) StageGroupLabelIDs(sm *StageMap) map[string]bool {
 }
 
 const queryTeamMeta = `query($key: String!) {
-  teams(filter: { key: { eq: $key } }) {
+  teams(first: 1, filter: { key: { eq: $key } }) {
     nodes {
       id
       key
       name
-      states(first: 250) {
+      states(first: 100) {
         nodes {
           id
           name
           type
         }
       }
-      labels(first: 250) {
+      labels(first: 100) {
         nodes {
           id
           name
@@ -260,7 +260,7 @@ const queryTeamMeta = `query($key: String!) {
       }
     }
   }
-  issueLabels(first: 250, filter: { team: { null: true } }) {
+  issueLabels(first: 100, filter: { team: { null: true } }) {
     nodes {
       id
       name
@@ -514,7 +514,7 @@ const linearIssueFields = `
     name
     type
   }
-  labels(first: 100) {
+  labels(first: 25) {
     nodes {
       id
       name
@@ -535,7 +535,7 @@ const linearIssueFields = `
     id
     identifier
   }
-  children(first: 250) {
+  children(first: 50) {
     nodes {
       id
       identifier
@@ -544,7 +544,7 @@ const linearIssueFields = `
       }
     }
   }
-  inverseRelations(first: 100) {
+  inverseRelations(first: 25) {
     nodes {
       type
       issue {
@@ -565,7 +565,7 @@ const queryIssueByID = `query($id: String!) {
 
 const queryOpenIssues = `query($teamKey: String!, $after: String) {
   issues(
-    first: 100
+    first: 20
     after: $after
     filter: {
       team: { key: { eq: $teamKey } }

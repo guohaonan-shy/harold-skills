@@ -236,7 +236,7 @@ func (s *fakeLinearServer) gql() issues.LinearGraphQL {
 	return func(query string, vars map[string]any) ([]byte, error) {
 		s.queries = append(s.queries, query)
 		switch {
-		case strings.Contains(query, "teams(filter:"):
+		case strings.Contains(query, "teams("):
 			key, _ := vars["key"].(string)
 			nodes := []map[string]any{}
 			if strings.EqualFold(key, s.teamKey) {
