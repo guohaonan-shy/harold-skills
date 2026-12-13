@@ -282,7 +282,6 @@ func TestAnUnknownGroupIsRefusedBeforeOrcaIsCalledAndDefaultGroupsMapWithoutATab
 }
 
 func TestInDesignStatusIDReadsFromDynaEnvAndIgnoresMarkdownTable(t *testing.T) {
-	// Even if a runtime description still carries a markdown table with a different id, Orca ignores it.
 	tableMD := "# orca\n\n标记：`ORCA_APP_VERSION`\n\n| in-design | `status-99` |\n\n## 会话管理\n\n- **列会话**：`dyna session list --json`\n"
 	w := newWorld(t, map[string]string{"orca.md": tableMD}, map[string]string{"ORCA_APP_VERSION": "1.4.302"})
 	w.answer("worktree-set", map[string]any{"worktree": orcaRow("/ws/x", "x", "x", "status-7")}, 0)
@@ -292,7 +291,6 @@ func TestInDesignStatusIDReadsFromDynaEnvAndIgnoresMarkdownTable(t *testing.T) {
 		t.Fatalf("default ignoring markdown table: %+v %q", r, w.calls())
 	}
 
-	// Custom value in env.json drives both `session set` and `session list`.
 	w2 := orcaWorld(t)
 	write(t, filepath.Join(w2.env["IDEA_LOOP_HOME"], "env.json"), `{"orca.status.in-design": "status-9"}`+"\n")
 	w2.answer("worktree-set", map[string]any{"worktree": orcaRow("/ws/x", "x", "x", "status-9")}, 0)
@@ -320,7 +318,6 @@ func TestInDesignStatusIDReadsFromDynaEnvAndIgnoresMarkdownTable(t *testing.T) {
 		t.Fatalf("custom list mapping: %+v", got.Workspaces)
 	}
 
-	// Environment variable overrides env.json.
 	w3 := orcaWorld(t, "IDEA_LOOP_ORCA_STATUS_IN_DESIGN", "status-11")
 	write(t, filepath.Join(w3.env["IDEA_LOOP_HOME"], "env.json"), `{"orca.status.in-design": "status-9"}`+"\n")
 	w3.answer("worktree-set", map[string]any{"worktree": orcaRow("/ws/x", "x", "x", "status-11")}, 0)
