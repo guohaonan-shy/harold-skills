@@ -446,6 +446,11 @@ func ReadDispatchFile(e Env) (string, error) {
 // ReadDispatchFromEnv resolves dispatch settings via dyna env (five-layer precedence) and evaluates the schedule
 // at `at` (or now when nil). If legacy <home>/DISPATCH.md still exists, it refuses with the migration hint.
 func ReadDispatchFromEnv(e Env, at *string, now time.Time) (Dispatched, error) {
+	return ReadDispatchFromEnvLookup(e, ResolveLookupEnv(nil, e), at, now)
+}
+
+// ReadDispatchFromEnvLookup resolves dispatch settings using a presence-aware environment lookup.
+func ReadDispatchFromEnvLookup(e Env, lookup LookupEnvFunc, at *string, now time.Time) (Dispatched, error) {
 	homeDir := Dir(e)
 	legacyPath := filepath.Join(homeDir, DispatchFile)
 	if st, err := os.Stat(legacyPath); err == nil && !st.IsDir() {
@@ -468,9 +473,9 @@ func ReadDispatchFromEnv(e Env, at *string, now time.Time) (Dispatched, error) {
 		return Dispatched{}, err
 	}
 	opts := env.ResolveOptions{
-		HomeDir:  homeDir,
-		Lookup:   env.Lookup(e),
-		FileData: fileData,
+		HomeDir:   homeDir,
+		LookupEnv: env.LookupEnvFunc(ResolveLookupEnv(lookup, e)),
+		FileData:  fileData,
 	}
 
 	resolveStr := func(key string) (string, error) {

@@ -116,6 +116,24 @@ func TestHomeDispatchRefusesLegacyDISPATCHmdAndBadInputs(t *testing.T) {
 	if d.Caps.Triage == nil || *d.Caps.Triage != 12 {
 		t.Fatalf("expected env var override caps.triage=12, got %+v", d.Caps)
 	}
+
+	write(t, w2.home, "env.json", `{"dispatch.skip": "Foo,bar"}`+"\n")
+	r = w2.runWith(w2.root, "", map[string]string{"IDEA_LOOP_DISPATCH_SKIP": ""}, "home", "dispatch", "--at=10:00")
+	if r.code != 0 {
+		t.Fatalf("empty IDEA_LOOP_DISPATCH_SKIP: %+v", r)
+	}
+	var dSkip dispatchJSON
+	if err := json.Unmarshal([]byte(r.out), &dSkip); err != nil {
+		t.Fatal(err)
+	}
+	if dSkip.Skip == nil || len(dSkip.Skip) != 0 {
+		t.Fatalf("expected empty skip override [], got %#v", dSkip.Skip)
+	}
+
+	r = w2.runWith(w2.root, "", map[string]string{"IDEA_LOOP_DISPATCH_CAP_TRIAGE": ""}, "home", "dispatch", "--at=10:00")
+	if r.code != 1 || r.out != "" || !strings.Contains(r.err, "IDEA_LOOP_DISPATCH_CAP_TRIAGE") {
+		t.Fatalf("empty cap env var: %+v", r)
+	}
 }
 
 func TestHomeDispatchWithoutAtUsesTheClock(t *testing.T) {

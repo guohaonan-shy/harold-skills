@@ -51,12 +51,13 @@ const (
 
 // IO is everything the process touches, so tests can run it in memory.
 type IO struct {
-	Stdin  io.Reader
-	Stdout io.Writer
-	Stderr io.Writer
-	Env    home.Env
-	GH     func(dir string) issues.GH
-	Git    func(dir string) issues.GH
+	Stdin     io.Reader
+	Stdout    io.Writer
+	Stderr    io.Writer
+	Env       home.Env
+	LookupEnv home.LookupEnvFunc
+	GH        func(dir string) issues.GH
+	Git       func(dir string) issues.GH
 	// Cwd is the directory the session runs in; empty means the process's. Now is the clock; nil means time.Now.
 	Cwd string
 	Now func() time.Time
@@ -68,7 +69,7 @@ type IO struct {
 
 // OSIO is the real process.
 func OSIO() IO {
-	return IO{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr, Env: home.OSEnv}
+	return IO{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr, Env: home.OSEnv, LookupEnv: home.OSLookupEnv}
 }
 
 // NewRoot is the command tree.
@@ -100,10 +101,12 @@ func NewRoot(io IO) *cobra.Command {
 	root.RunE = func(cmd *cobra.Command, args []string) error { return cmd.Help() }
 	root.SetFlagErrorFunc(flagError)
 
+	lookupEnv := home.ResolveLookupEnv(io.LookupEnv, io.Env)
+
 	root.AddCommand(issues.Command(issues.Deps{Env: io.Env, Stdin: io.Stdin, Stdout: io.Stdout, GH: io.GH, Git: io.Git}))
 	root.AddCommand(design.CommandWith(design.Deps{Env: io.Env, DesignMD: io.DesignMD}), mcpCommand(io), testcmd.CommandWith(testcmd.Deps{Env: io.Env, Cwd: io.Cwd}))
-	root.AddCommand(home.Command(home.Deps{Env: io.Env, Stdin: io.Stdin, Stdout: io.Stdout, Cwd: io.Cwd, Now: io.Now}))
-	root.AddCommand(envCommand(io))
+	root.AddCommand(home.Command(home.Deps{Env: io.Env, LookupEnv: lookupEnv, Stdin: io.Stdin, Stdout: io.Stdout, Cwd: io.Cwd, Now: io.Now}))
+	root.AddCommand(envCommand(io, lookupEnv))
 	root.AddCommand(spec.Command(spec.Deps{Stdout: io.Stdout, Home: func() string { return home.Dir(io.Env) }}))
 	root.AddCommand(git.Command(git.Deps{Stdout: io.Stdout}))
 	root.AddCommand(worktree.Command(worktree.Deps{Stdin: io.Stdin, Stdout: io.Stdout}))
@@ -114,7 +117,7 @@ func NewRoot(io IO) *cobra.Command {
 	root.AddCommand(retro.Command(retro.Deps{Env: io.Env, Stdout: io.Stdout}))
 	root.AddCommand(agent.Command(agent.Deps{Env: io.Env, Stdout: io.Stdout, Stderr: io.Stderr}))
 	root.AddCommand(seo.Command(seo.Deps{Env: io.Env, Stdin: io.Stdin, Stdout: io.Stdout, GH: io.GH, Cwd: io.Cwd, Now: io.Now}))
-	root.AddCommand(rt.Command(rt.Deps{Env: io.Env, Stdin: io.Stdin, Stdout: io.Stdout, Stderr: io.Stderr, Now: io.Now, Cwd: io.Cwd}))
+	root.AddCommand(rt.Command(rt.Deps{Env: io.Env, LookupEnv: lookupEnv, Stdin: io.Stdin, Stdout: io.Stdout, Stderr: io.Stderr, Now: io.Now, Cwd: io.Cwd}))
 	root.AddCommand(session.Command(session.Deps{Env: io.Env, Stdout: io.Stdout, Cwd: io.Cwd}))
 	root.AddCommand(pluginroot.Command(pluginroot.Deps{Env: io.Env, Stdout: io.Stdout}))
 	root.AddCommand(registryCommand(io), versionCommand(io))
@@ -122,7 +125,7 @@ func NewRoot(io IO) *cobra.Command {
 }
 
 // envCommand wires the `env` module with home directory, runtime lookup/marker matching, and home.Commit.
-func envCommand(io IO) *cobra.Command {
+func envCommand(io IO, lookupEnv home.LookupEnvFunc) *cobra.Command {
 	e := io.Env
 	if e == nil {
 		e = home.OSEnv
@@ -135,9 +138,10 @@ func envCommand(io IO) *cobra.Command {
 		return wd
 	}
 	return env.Command(env.Deps{
-		Env:     env.Lookup(e),
-		HomeDir: func() string { return home.Dir(e) },
-		Stdout:  io.Stdout,
+		Env:       env.Lookup(e),
+		LookupEnv: env.LookupEnvFunc(lookupEnv),
+		HomeDir:   func() string { return home.Dir(e) },
+		Stdout:    io.Stdout,
 		Runtime: env.RuntimeSource{
 			KnownNames: func() []string { return rt.KnownNames(e, cwd()) },
 			MatchMarker: func() (string, []string, bool) {

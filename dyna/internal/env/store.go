@@ -162,6 +162,7 @@ func WriteFile(homeDir string, data map[string]any) error {
 type ResolveOptions struct {
 	HomeDir      string
 	Lookup       Lookup
+	LookupEnv    LookupEnvFunc
 	Runtime      RuntimeSource
 	FlagOverride *string
 	// FileData, when non-nil, avoids re-reading env.json across multiple keys.
@@ -220,11 +221,18 @@ func Resolve(key string, opts ResolveOptions) (Resolved, error) {
 	}
 
 	// Layer 2: environment variable IDEA_LOOP_<KEY>
-	if opts.Lookup != nil {
-		if envVal := opts.Lookup(spec.EnvVar); envVal != "" {
+	lookupEnv := opts.LookupEnv
+	if lookupEnv == nil && opts.Lookup != nil {
+		lookupEnv = func(k string) (string, bool) {
+			v := opts.Lookup(k)
+			return v, v != ""
+		}
+	}
+	if lookupEnv != nil {
+		if envVal, ok := lookupEnv(spec.EnvVar); ok {
 			_, disp, err := Validate(spec.Name, envVal, opts.Runtime)
 			if err != nil {
-				return Resolved{}, fmt.Errorf("环境变量 %s=%s 不合法：%v", spec.EnvVar, envVal, err)
+				return Resolved{}, fmt.Errorf("环境变量 %s=%q 不合法：%v", spec.EnvVar, envVal, err)
 			}
 			res.Value = disp
 			res.HasValue = true

@@ -17,10 +17,11 @@ import (
 
 // Deps is what the commands reach outside the process through.
 type Deps struct {
-	Env    home.Env
-	Stdin  io.Reader
-	Stdout io.Writer
-	Stderr io.Writer
+	Env       home.Env
+	LookupEnv home.LookupEnvFunc
+	Stdin     io.Reader
+	Stdout    io.Writer
+	Stderr    io.Writer
 	// Now is the clock `record` stamps entries with; nil means time.Now.
 	Now func() time.Time
 	// Cwd is the directory the session runs in (the project place is found from it); empty means the process's.
@@ -40,6 +41,10 @@ func (d Deps) env() home.Env {
 		return home.OSEnv
 	}
 	return d.Env
+}
+
+func (d Deps) lookupEnv() home.LookupEnvFunc {
+	return home.ResolveLookupEnv(d.LookupEnv, d.Env)
 }
 
 func (d Deps) out() io.Writer {
@@ -91,7 +96,7 @@ func Command(d Deps) *cobra.Command {
 	root.Long = moduleLong
 
 	name := leaf("name", "打印当前运行环境的名字；IDEA_LOOP_RUNTIME 给了不认识的名字就报错退出 1（列出认识的名字），认不出运行环境（没有说明、没有标记有值、没人选）也报错退出 1 并提示跑 /idea-loop:setup，不猜", registry.CallerSession, func(cmd *cobra.Command, args []string) error {
-		det, err := Detect(d.env(), d.cwd())
+		det, err := DetectWithLookup(d.env(), d.lookupEnv(), d.cwd())
 		if err != nil {
 			return err
 		}
@@ -119,7 +124,7 @@ func Command(d Deps) *cobra.Command {
 				cwd = ev.Cwd
 			}
 		}
-		text, err := Inject(args[0], d.env(), cwd)
+		text, err := InjectWithLookup(args[0], d.env(), d.lookupEnv(), cwd)
 		if err != nil {
 			return err
 		}
@@ -144,7 +149,7 @@ func Command(d Deps) *cobra.Command {
 				text, err = p.Overview()
 			}
 		} else {
-			text, err = Show(args[0], d.env(), d.cwd())
+			text, err = ShowWithLookup(args[0], d.env(), d.lookupEnv(), d.cwd())
 		}
 		if err != nil {
 			return err

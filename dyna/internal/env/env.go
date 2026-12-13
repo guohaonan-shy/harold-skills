@@ -26,6 +26,9 @@ const (
 // Lookup reads an environment variable. Matches home.Env's underlying signature.
 type Lookup func(string) string
 
+// LookupEnvFunc reads an environment variable and reports whether it was set.
+type LookupEnvFunc func(string) (string, bool)
+
 // RuntimeSource supplies runtime description knowledge without importing internal/runtime.
 type RuntimeSource struct {
 	KnownNames  func() []string

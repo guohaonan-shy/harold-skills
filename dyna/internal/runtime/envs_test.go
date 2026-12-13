@@ -295,10 +295,23 @@ func TestAForcedNameIsAcceptedWhenADescriptionHasItAndRefusedOtherwiseWithTheKno
 	}
 }
 
-func TestAnEmptyForcedNameCountsAsUnset(t *testing.T) {
-	h := homeWith(t, map[string]string{"zed.md": zedDoc})
-	if r := dyna(env("IDEA_LOOP_HOME", h, rt.EnvRuntime, "", "ZED_SESSION", "abc"), "runtime", "name"); r.stdout != "zed\n" {
-		t.Fatal(r)
+func TestEmptyForcedNameErrorsInsteadOfFallingBack(t *testing.T) {
+	h := homeWith(t, map[string]string{"zed.md": zedDoc, "desk.md": deskDoc})
+	writeFile(t, filepath.Join(h, "env.json"), `{"runtime": "desk"}`+"\n")
+
+	if r := dyna(env("IDEA_LOOP_HOME", h, "ZED_SESSION", "abc"), "runtime", "name"); r.code != 0 || r.stdout != "zed\n" {
+		t.Fatalf("unset %s should fall through to marker: %+v", rt.EnvRuntime, r)
+	}
+	for _, cmd := range [][]string{
+		{"runtime", "name"},
+		{"runtime", "show", "推送"},
+		{"runtime", "inject", "runtime"},
+		{"runtime", "inject", "reference"},
+	} {
+		r := dyna(env("IDEA_LOOP_HOME", h, rt.EnvRuntime, "", "ZED_SESSION", "abc"), cmd...)
+		if r.code != 1 || !strings.Contains(r.stderr, rt.EnvRuntime) {
+			t.Errorf("%v with empty %s: code=%d stdout=%q stderr=%q", cmd, rt.EnvRuntime, r.code, r.stdout, r.stderr)
+		}
 	}
 }
 

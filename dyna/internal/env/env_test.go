@@ -284,3 +284,85 @@ func TestResolveFiveLayersPrecedence(t *testing.T) {
 		t.Fatalf("expected invalid env var error naming variable, got %v", err)
 	}
 }
+
+func TestResolveEmptyEnvVarPresence(t *testing.T) {
+	homeDir := t.TempDir()
+	rtMarker := fakeRT([]string{"claude-desktop", "orca"}, "orca")
+	lookupMap := func(m map[string]string) env.LookupEnvFunc {
+		return func(k string) (string, bool) {
+			v, ok := m[k]
+			return v, ok
+		}
+	}
+
+	if err := env.WriteFile(homeDir, map[string]any{
+		"dispatch.skip":            "Foo,bar",
+		"dispatch.cap.triage":      10,
+		"dispatch.cap.in-design":   5,
+		"dispatch.cap.in-progress": 2,
+		"dispatch.cap.in-review":   3,
+		"dispatch.periods":         "08:00–16:00 triage 2",
+		"runtime":                  "claude-desktop",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	res, err := env.Resolve("dispatch.skip", env.ResolveOptions{
+		HomeDir:   homeDir,
+		LookupEnv: lookupMap(map[string]string{}),
+		Runtime:   rtMarker,
+	})
+	if err != nil || res.Value != "Foo,bar" || res.Source != env.SourceConfig {
+		t.Fatalf("unset dispatch.skip: %+v %v", res, err)
+	}
+
+	res, err = env.Resolve("dispatch.skip", env.ResolveOptions{
+		HomeDir:   homeDir,
+		LookupEnv: lookupMap(map[string]string{"IDEA_LOOP_DISPATCH_SKIP": ""}),
+		Runtime:   rtMarker,
+	})
+	if err != nil || res.Value != "" || !res.HasValue || res.Source != env.SourceEnv || !res.HasConfig || res.ConfigValue != "Foo,bar" {
+		t.Fatalf("empty IDEA_LOOP_DISPATCH_SKIP: %+v %v", res, err)
+	}
+
+	all, err := env.ResolveAll(env.ResolveOptions{
+		HomeDir:   homeDir,
+		LookupEnv: lookupMap(map[string]string{"IDEA_LOOP_DISPATCH_SKIP": ""}),
+		Runtime:   rtMarker,
+	})
+	if err != nil {
+		t.Fatalf("ResolveAll with empty skip: %v", err)
+	}
+	foundSkip := false
+	for _, item := range all {
+		if item.Key == "dispatch.skip" {
+			foundSkip = true
+			if item.Value != "" || item.Source != env.SourceEnv {
+				t.Fatalf("ResolveAll dispatch.skip: %+v", item)
+			}
+		}
+	}
+	if !foundSkip {
+		t.Fatal("ResolveAll missing dispatch.skip")
+	}
+
+	nonEmptyKeys := []string{
+		"dispatch.cap.triage",
+		"dispatch.cap.in-design",
+		"dispatch.cap.in-progress",
+		"dispatch.cap.in-review",
+		"dispatch.periods",
+		"runtime",
+	}
+	for _, key := range nonEmptyKeys {
+		envName := env.EnvVarName(key)
+		_, err := env.Resolve(key, env.ResolveOptions{
+			HomeDir:   homeDir,
+			LookupEnv: lookupMap(map[string]string{envName: ""}),
+			Runtime:   rtMarker,
+		})
+		if err == nil || !strings.Contains(err.Error(), envName) {
+			t.Errorf("%s with empty %s: want error naming variable, got %v", key, envName, err)
+		}
+	}
+}

@@ -71,11 +71,12 @@ func (w envWorld) run(extra map[string]string, args ...string) (stdout, stderr s
 	}
 	var out, errb bytes.Buffer
 	code = app.Run(args, app.IO{
-		Stdin:  strings.NewReader(""),
-		Stdout: &out,
-		Stderr: &errb,
-		Env:    func(k string) string { return m[k] },
-		Cwd:    w.cwd,
+		Stdin:     strings.NewReader(""),
+		Stdout:    &out,
+		Stderr:    &errb,
+		Env:       func(k string) string { return m[k] },
+		LookupEnv: func(k string) (string, bool) { v, ok := m[k]; return v, ok },
+		Cwd:       w.cwd,
 	})
 	return out.String(), errb.String(), code
 }
@@ -468,5 +469,80 @@ func TestEnvWiredReadersAndOverrides(t *testing.T) {
 	}
 	if out, errs, code := w.run(map[string]string{"ORCA_APP_VERSION": "1.4.277", "IDEA_LOOP_RUNTIME": "claude-desktop"}, "runtime", "name"); code != 0 || strings.TrimSpace(out) != "claude-desktop" {
 		t.Fatalf("runtime name (env): code=%d out=%q err=%q", code, out, errs)
+	}
+}
+
+func TestEnvEmptyEnvVarDistinguishesUnsetFromEmpty(t *testing.T) {
+	w := newEnvWorld(t, true)
+	for _, args := range [][]string{
+		{"env", "set", "dispatch.skip", "Foo,bar"},
+		{"env", "set", "dispatch.cap.triage", "10"},
+		{"env", "set", "runtime", "claude-desktop"},
+	} {
+		if _, errs, code := w.run(nil, args...); code != 0 {
+			t.Fatalf("%v failed: %s", args, errs)
+		}
+	}
+
+	out, errs, code := w.run(map[string]string{"IDEA_LOOP_DISPATCH_SKIP": ""}, "env", "get", "dispatch.skip", "--json")
+	if code != 0 {
+		t.Fatalf("env get dispatch.skip with empty env: code=%d err=%q", code, errs)
+	}
+	var got env.Resolved
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Value != "" || !got.HasValue || got.Source != env.SourceEnv {
+		t.Fatalf("unexpected resolved skip: %+v", got)
+	}
+
+	out, errs, code = w.run(map[string]string{"IDEA_LOOP_DISPATCH_SKIP": ""}, "env", "list", "--json")
+	if code != 0 {
+		t.Fatalf("env list with empty skip: code=%d err=%q", code, errs)
+	}
+	var items []env.Resolved
+	if err := json.Unmarshal([]byte(out), &items); err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range items {
+		if item.Key == "dispatch.skip" && (item.Value != "" || item.Source != env.SourceEnv) {
+			t.Fatalf("env list dispatch.skip: %+v", item)
+		}
+	}
+
+	out, errs, code = w.run(map[string]string{"IDEA_LOOP_DISPATCH_SKIP": ""}, "home", "dispatch", "--at=10:00")
+	if code != 0 {
+		t.Fatalf("home dispatch with empty skip: code=%d err=%q", code, errs)
+	}
+	var disp struct {
+		Skip []string `json:"skip"`
+	}
+	if err := json.Unmarshal([]byte(out), &disp); err != nil {
+		t.Fatal(err)
+	}
+	if disp.Skip == nil || len(disp.Skip) != 0 {
+		t.Fatalf("home dispatch skip want [], got %#v", disp.Skip)
+	}
+
+	for _, cmd := range [][]string{
+		{"env", "get", "dispatch.cap.triage"},
+		{"env", "list"},
+		{"home", "dispatch", "--at=10:00"},
+	} {
+		_, errs, code := w.run(map[string]string{"IDEA_LOOP_DISPATCH_CAP_TRIAGE": ""}, cmd...)
+		if code == 0 || !strings.Contains(errs, "IDEA_LOOP_DISPATCH_CAP_TRIAGE") {
+			t.Errorf("%v with empty IDEA_LOOP_DISPATCH_CAP_TRIAGE: code=%d err=%q", cmd, code, errs)
+		}
+	}
+
+	for _, cmd := range [][]string{
+		{"env", "get", "runtime"},
+		{"env", "list"},
+		{"runtime", "name"},
+	} {
+		_, errs, code := w.run(map[string]string{"ORCA_APP_VERSION": "1.4.277", "IDEA_LOOP_RUNTIME": ""}, cmd...)
+		if code == 0 || !strings.Contains(errs, "IDEA_LOOP_RUNTIME") {
+			t.Errorf("%v with empty IDEA_LOOP_RUNTIME: code=%d err=%q", cmd, code, errs)
+		}
 	}
 }

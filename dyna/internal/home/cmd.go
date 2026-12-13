@@ -24,9 +24,10 @@ const EnvPluginRoot = "IDEA_LOOP_PLUGIN_ROOT"
 
 // Deps is what the commands reach outside the process through, so tests can stand in for it.
 type Deps struct {
-	Env    Env
-	Stdin  io.Reader
-	Stdout io.Writer
+	Env       Env
+	LookupEnv LookupEnvFunc
+	Stdin     io.Reader
+	Stdout    io.Writer
 	// Cwd is the directory the session runs in; empty means the process's.
 	Cwd string
 	// Now is the clock; nil means time.Now.
@@ -38,6 +39,10 @@ func (d Deps) env() Env {
 		return OSEnv
 	}
 	return d.Env
+}
+
+func (d Deps) lookupEnv() LookupEnvFunc {
+	return ResolveLookupEnv(d.LookupEnv, d.Env)
 }
 
 func (d Deps) out() io.Writer {
@@ -137,7 +142,7 @@ func Command(d Deps) *cobra.Command {
 				v, _ := cmd.Flags().GetString("at")
 				at = &v
 			}
-			res, err := ReadDispatchFromEnv(d.env(), at, d.now())
+			res, err := ReadDispatchFromEnvLookup(d.env(), d.lookupEnv(), at, d.now())
 			if err != nil {
 				return err
 			}

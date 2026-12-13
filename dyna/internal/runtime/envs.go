@@ -334,11 +334,17 @@ func legacySelectedNotice(paths []string) string {
 // (<home>/env.json); otherwise none. If any legacy runtime/selected file still exists in the three Places, Detect
 // refuses with the migration hint.
 func Detect(e home.Env, cwd string) (Detection, error) {
-	det, _, err := detect(e, cwd, false)
+	det, _, err := detect(e, home.ResolveLookupEnv(nil, e), cwd, false)
 	return det, err
 }
 
-func detect(e home.Env, cwd string, allowLegacy bool) (Detection, []string, error) {
+// DetectWithLookup is Detect with a presence-aware environment lookup.
+func DetectWithLookup(e home.Env, lookup home.LookupEnvFunc, cwd string) (Detection, error) {
+	det, _, err := detect(e, home.ResolveLookupEnv(lookup, e), cwd, false)
+	return det, err
+}
+
+func detect(e home.Env, lookup home.LookupEnvFunc, cwd string, allowLegacy bool) (Detection, []string, error) {
 	legacy := LegacySelectedFiles(e, cwd)
 	if !allowLegacy && len(legacy) > 0 {
 		return Detection{}, legacy, nexterr.Plain("%s", legacySelectedNotice(legacy))
@@ -355,7 +361,10 @@ func detect(e home.Env, cwd string, allowLegacy bool) (Detection, []string, erro
 	}
 	pick := func(d Doc, notes ...string) Detection { return Detection{Name: d.Name, Path: d.Path, Notes: notes} }
 
-	if forced := e(EnvRuntime); forced != "" {
+	if forced, ok := lookup(EnvRuntime); ok {
+		if strings.TrimSpace(forced) == "" {
+			return Detection{}, legacy, nexterr.Plain("环境变量 %s=%q 不合法：运行环境名不能为空", EnvRuntime, forced)
+		}
 		if d, ok := find(forced); ok {
 			return pick(d), legacy, nil
 		}

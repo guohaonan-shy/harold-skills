@@ -17,6 +17,7 @@ import (
 // Deps is what the env commands reach outside the process through.
 type Deps struct {
 	Env        Lookup
+	LookupEnv  LookupEnvFunc
 	HomeDir    func() string
 	Stdout     io.Writer
 	Runtime    RuntimeSource
@@ -24,11 +25,17 @@ type Deps struct {
 	LoadLegacy func() (LegacyImport, error)
 }
 
-func (d Deps) env() Lookup {
-	if d.Env == nil {
-		return os.Getenv
+func (d Deps) lookupEnv() LookupEnvFunc {
+	if d.LookupEnv != nil {
+		return d.LookupEnv
 	}
-	return d.Env
+	if d.Env == nil {
+		return os.LookupEnv
+	}
+	return func(k string) (string, bool) {
+		v := d.Env(k)
+		return v, v != ""
+	}
 }
 
 func (d Deps) out() io.Writer {
@@ -86,9 +93,9 @@ func Command(d Deps) *cobra.Command {
 			return fmt.Errorf("usage: dyna env get <键>")
 		}
 		res, err := Resolve(args[0], ResolveOptions{
-			HomeDir: d.homeDir(),
-			Lookup:  d.env(),
-			Runtime: d.Runtime,
+			HomeDir:   d.homeDir(),
+			LookupEnv: d.lookupEnv(),
+			Runtime:   d.Runtime,
 		})
 		if err != nil {
 			return err
@@ -178,9 +185,9 @@ func Command(d Deps) *cobra.Command {
 
 	listCmd := leaf("list", "列出全部设备设置的生效值、来源和默认值", func(cmd *cobra.Command, args []string) error {
 		items, err := ResolveAll(ResolveOptions{
-			HomeDir: d.homeDir(),
-			Lookup:  d.env(),
-			Runtime: d.Runtime,
+			HomeDir:   d.homeDir(),
+			LookupEnv: d.lookupEnv(),
+			Runtime:   d.Runtime,
 		})
 		if err != nil {
 			return err
