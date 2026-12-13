@@ -228,6 +228,59 @@ func Known(env home.Env, cwd string) []Doc {
 	return docs
 }
 
+// KnownNames returns the sorted names of all known runtime environments.
+func KnownNames(env home.Env, cwd string) []string {
+	docs := Known(env, cwd)
+	names := make([]string, len(docs))
+	for i, d := range docs {
+		names[i] = d.Name
+	}
+	return names
+}
+
+// MatchMarkers finds the most specific known runtime whose marker variables are all non-empty in env.
+// When multiple environments tie for specificity, the first by name wins and notes explains the tie.
+func MatchMarkers(env home.Env, cwd string) (Doc, []string, bool) {
+	return matchMarkers(Known(env, cwd), env)
+}
+
+func matchMarkers(docs []Doc, env home.Env) (Doc, []string, bool) {
+	var marked []Doc
+	maxSpec := 0
+	for _, d := range docs {
+		if len(d.Markers) == 0 {
+			continue
+		}
+		allSet := true
+		for _, v := range d.Markers {
+			if env(v) == "" {
+				allSet = false
+				break
+			}
+		}
+		if !allSet {
+			continue
+		}
+		if len(d.Markers) > maxSpec {
+			maxSpec = len(d.Markers)
+			marked = []Doc{d}
+		} else if len(d.Markers) == maxSpec {
+			marked = append(marked, d)
+		}
+	}
+	if len(marked) == 0 {
+		return Doc{}, nil, false
+	}
+	if len(marked) == 1 {
+		return marked[0], nil, true
+	}
+	var parts []string
+	for _, d := range marked {
+		parts = append(parts, d.Name+"（"+d.Marker+"）")
+	}
+	return marked[0], []string{"运行环境说明的标记同时有值：" + strings.Join(parts, "、") + "；按名字排序取第一份，用了 " + marked[0].Name + "。"}, true
+}
+
 func docNames(docs []Doc) string {
 	names := make([]string, len(docs))
 	for i, d := range docs {
@@ -285,38 +338,8 @@ func Detect(env home.Env, cwd string) (Detection, error) {
 		return Detection{}, nexterr.Plain("%s=%s is not a known runtime; known: %s", EnvRuntime, forced, docNames(docs))
 	}
 
-	var marked []Doc
-	maxSpec := 0
-	for _, d := range docs {
-		if len(d.Markers) == 0 {
-			continue
-		}
-		allSet := true
-		for _, v := range d.Markers {
-			if env(v) == "" {
-				allSet = false
-				break
-			}
-		}
-		if !allSet {
-			continue
-		}
-		if len(d.Markers) > maxSpec {
-			maxSpec = len(d.Markers)
-			marked = []Doc{d}
-		} else if len(d.Markers) == maxSpec {
-			marked = append(marked, d)
-		}
-	}
-	if len(marked) > 0 {
-		if len(marked) == 1 {
-			return pick(marked[0]), nil
-		}
-		var parts []string
-		for _, d := range marked {
-			parts = append(parts, d.Name+"（"+d.Marker+"）")
-		}
-		return pick(marked[0], "运行环境说明的标记同时有值："+strings.Join(parts, "、")+"；按名字排序取第一份，用了 "+marked[0].Name+"。"), nil
+	if d, notes, ok := matchMarkers(docs, env); ok {
+		return pick(d, notes...), nil
 	}
 
 	for _, pl := range Places(env, cwd) {

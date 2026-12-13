@@ -18,6 +18,7 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/designmd"
 	designmcp "github.com/guohaonan-shy/harold-skills/dyna/internal/design/mcp"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/dreaming"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/env"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/git"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/issues"
@@ -100,6 +101,7 @@ func NewRoot(io IO) *cobra.Command {
 	root.AddCommand(issues.Command(issues.Deps{Env: io.Env, Stdin: io.Stdin, Stdout: io.Stdout, GH: io.GH, Git: io.Git}))
 	root.AddCommand(design.CommandWith(design.Deps{Env: io.Env, DesignMD: io.DesignMD}), mcpCommand(io), testcmd.CommandWith(testcmd.Deps{Env: io.Env, Cwd: io.Cwd}))
 	root.AddCommand(home.Command(home.Deps{Env: io.Env, Stdin: io.Stdin, Stdout: io.Stdout, Cwd: io.Cwd, Now: io.Now}))
+	root.AddCommand(envCommand(io))
 	root.AddCommand(spec.Command(spec.Deps{Stdout: io.Stdout, Home: func() string { return home.Dir(io.Env) }}))
 	root.AddCommand(git.Command(git.Deps{Stdout: io.Stdout}))
 	root.AddCommand(worktree.Command(worktree.Deps{Stdin: io.Stdin, Stdout: io.Stdout}))
@@ -115,6 +117,40 @@ func NewRoot(io IO) *cobra.Command {
 	root.AddCommand(pluginroot.Command(pluginroot.Deps{Env: io.Env, Stdout: io.Stdout}))
 	root.AddCommand(registryCommand(io), versionCommand(io))
 	return root
+}
+
+// envCommand wires the `env` module with home directory, runtime lookup/marker matching, and home.Commit.
+func envCommand(io IO) *cobra.Command {
+	e := io.Env
+	if e == nil {
+		e = home.OSEnv
+	}
+	cwd := func() string {
+		if io.Cwd != "" {
+			return io.Cwd
+		}
+		wd, _ := os.Getwd()
+		return wd
+	}
+	return env.Command(env.Deps{
+		Env:     env.Lookup(e),
+		HomeDir: func() string { return home.Dir(e) },
+		Stdout:  io.Stdout,
+		Runtime: env.RuntimeSource{
+			KnownNames: func() []string { return rt.KnownNames(e, cwd()) },
+			MatchMarker: func() (string, []string, bool) {
+				doc, notes, ok := rt.MatchMarkers(e, cwd())
+				if !ok {
+					return "", nil, false
+				}
+				return doc.Name, notes, true
+			},
+		},
+		Commit: func(message string, files []string) ([]string, error) {
+			res, err := home.Commit(message, files, cwd(), e)
+			return res.Lines, err
+		},
+	})
 }
 
 // mcpCommand is the `mcp` module: servers the plugin's .mcp.json starts.

@@ -1219,6 +1219,80 @@
       ]
     },
     {
+      "command": "env get",
+      "module": "env",
+      "use": "get <key>",
+      "summary": "打印一个键的生效值和来源（命令行 / 环境变量 / 标记 / 配置 / 默认）；环境变量非法或 env.json 损坏时报错退出 1",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "key",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "以 JSON 输出"
+        }
+      ]
+    },
+    {
+      "command": "env list",
+      "module": "env",
+      "use": "list",
+      "summary": "列出全部设备设置的生效值、来源和默认值",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "以 JSON 输出"
+        }
+      ]
+    },
+    {
+      "command": "env set",
+      "module": "env",
+      "use": "set <key> <value>",
+      "summary": "校验并写入 home 的 env.json，然后当场提交到 home；值没变时不写不提交",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "key",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "value",
+          "kind": "positional",
+          "required": true
+        }
+      ]
+    },
+    {
+      "command": "env unset",
+      "module": "env",
+      "use": "unset <key>",
+      "summary": "从 home 的 env.json 删掉这个键（回到默认值），并提交到 home；未设过时不写不提交",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "key",
+          "kind": "positional",
+          "required": true
+        }
+      ]
+    },
+    {
       "command": "git commit",
       "module": "git",
       "use": "commit [文件]...",
