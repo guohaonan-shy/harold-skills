@@ -14,7 +14,7 @@ const read = (...p) => readFileSync(join(repoRoot, ...p), 'utf8');
 const filesIn = (dir, ext) =>
   readdirSync(join(repoRoot, dir), { recursive: true }).filter((n) => ext.test(n)).map((n) => join(repoRoot, dir, n));
 
-test('两个插件里指 evidence 形态的地方用现在的名字：「UI 流程图」「截图标注」，不再写「UI flow」「UI 页面标注」（#438 工单 02，review 第 2 轮 S1）', () => {
+test('两个插件里指 evidence 形态的地方用现在的名字：「UI 流程图」「截图标注」，不再写「UI flow」「UI 页面标注」', () => {
   const files = ['idea-loop/skills', 'design-studio/skills'].flatMap((d) => filesIn(d, /(?<!\.test)\.(md|mjs|json)$/));
   const hits = files.filter((f) => /UI flow|UI 页面标注/.test(readFileSync(f, 'utf8'))).map((f) => relative(repoRoot, f));
   assert.deepEqual(hits, [], `还写着旧形态名：${hits.join(', ')}`);
