@@ -14,6 +14,7 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/repos"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/spec"
 )
 
@@ -64,6 +65,16 @@ type session struct {
 	gh      GH
 	git     GH
 	out     io.Writer
+	env     home.Env
+}
+
+// closeHook is what runs after an issue of a multi-repository project (ISSUE_TRACKER.md has the 「仓库」 table)
+// closes: home's issue branch of it is merged into home's main branch. nil for any other project.
+func (s *session) closeHook() func(n int) ([]string, error) {
+	if !repos.IsTable(ReadTracker(s.docs)) {
+		return nil
+	}
+	return func(n int) ([]string, error) { return home.MergeIssueBranch(s.project.Project, n, s.env) }
 }
 
 func (s *session) println(lines ...string) {
@@ -101,6 +112,7 @@ func (d Deps) open(cmd string, docs string, repoFlag string) (*session, error) {
 		gh:      InRepo(d.runGH(docs), project.Repo),
 		git:     d.runGit(project.CloneDir),
 		out:     d.out(),
+		env:     d.env(),
 	}, nil
 }
 
@@ -282,7 +294,7 @@ func Command(d Deps) *cobra.Command {
 	check.Flags().Bool("skip-design", false, "没装 design 插件时跳过「设计已冻结」的核对")
 	check.Flags().Bool("parent", false, "这个 issue 有子 issue，按父 issue 核（只走 triage → in-progress）；Linear 上读不到父子关系，会话用 MCP 查出它有子 issue 时带上，和 --from 一起用；读 issue 时以 issue 为准")
 
-	set := leaf("set <docs> <state> <n>...", "翻 issue 的状态：先逐个核对，再写；done / canceled 先关 issue 再去 label；碰 UI 的 spec 定稿后翻 in-design，设计冻结后翻 todo；父 issue（有子 issue）只走 triage → in-progress（它的 spec 没有「需要 grill」「待定」才翻），不进 in-design / todo / in-review，子 issue 全关后由 reconcile 翻 done", sess,
+	set := leaf("set <docs> <state> <n>...", "翻 issue 的状态：先逐个核对，再写；done / canceled 先关 issue 再去 label，多仓库项目再把 home 上这个 issue 的分支合进 home 主分支并推送（docs/spec/index.md 冲突就重新生成，别的冲突停下、报出文件）；碰 UI 的 spec 定稿后翻 in-design，设计冻结后翻 todo；父 issue（有子 issue）只走 triage → in-progress（它的 spec 没有「需要 grill」「待定」才翻），不进 in-design / todo / in-review，子 issue 全关后由 reconcile 翻 done", sess,
 		"dyna issues check <docs> <状态> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open("set", arg(args, 0), "")
 			if err != nil {
@@ -303,6 +315,7 @@ func Command(d Deps) *cobra.Command {
 				}
 				numbers = append(numbers, n)
 			}
+			opts.OnClose = s.closeHook()
 			lines, err := SetState(s.gh, s.docs, args[1], numbers, opts)
 			s.println(lines...)
 			return err
@@ -557,13 +570,13 @@ func Command(d Deps) *cobra.Command {
 		})
 	candidates.Flags().String("state", "todo", "todo、triage 或 in-design")
 
-	reconcile := leaf("reconcile <docs>", "PR 全合并 → done；PR 全 ready → in-review；in-progress 的父 issue 子 issue 全关 → done；每个开着的、有子 issue 的放量父 issue（kind:rollout）把它所在 Project 里新进的、还没被它挡的开着的同仓库 issue 补标成被它挡着，写出补了哪些（在做的单列）；旧 label、两个 status label、在 in-design / todo / in-review 的父 issue 报问题", sess,
+	reconcile := leaf("reconcile <docs>", "PR 全合并 → done（多仓库项目跟 set 一样合 home 的 issue 分支）；PR 全 ready → in-review；in-progress 的父 issue 子 issue 全关 → done；每个开着的、有子 issue 的放量父 issue（kind:rollout）把它所在 Project 里新进的、还没被它挡的开着的同仓库 issue 补标成被它挡着，写出补了哪些（在做的单列）；旧 label、两个 status label、在 in-design / todo / in-review 的父 issue 报问题", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open("reconcile", arg(args, 0), "")
 			if err != nil {
 				return err
 			}
-			done, problems, err := Reconcile(s.gh)
+			done, problems, err := Reconcile(s.gh, s.docs, s.closeHook())
 			s.println(done...)
 			if err != nil {
 				return err

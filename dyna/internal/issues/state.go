@@ -196,7 +196,8 @@ type PR struct {
 // Transition is what TransitionError needs besides the two states.
 type Transition struct {
 	Spec       *string // the text of the spec that covers the issue; nil when there is none
-	PRs        []PR    // needed only for → done
+	PRs        []PR    // needed for → done, and for → in-review in a multi-repository project
+	MultiRepo  bool    // the project's ISSUE_TRACKER.md has a 「仓库」 table: one PR in each changed repository
 	Comment    string
 	SkipDesign bool
 	SkipTriage bool
@@ -298,6 +299,17 @@ func TransitionError(from, to string, t Transition) string {
 			why += "；" + evidenceHint
 		}
 		return why
+	}
+	if to == "in-review" && t.MultiRepo {
+		var drafts []string
+		for _, p := range t.PRs {
+			if p.State == "draft" {
+				drafts = append(drafts, fmt.Sprintf("%s#%d", p.Repo, p.Number))
+			}
+		}
+		if len(drafts) > 0 {
+			return "还有 PR 是 draft：" + strings.Join(drafts, "、") + "——多仓库项目每个改到的仓库一个 PR，全部转 ready 才翻 in-review"
+		}
 	}
 	if to == "done" && t.OpenSubs > 0 {
 		return fmt.Sprintf("还有 %d 个子 issue 开着：spec 覆盖了的由 PR 的 Refs 行一起关，没覆盖的留在父 issue 下，父 issue 翻 triage 接着评估", t.OpenSubs)
