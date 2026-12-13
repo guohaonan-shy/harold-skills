@@ -38,15 +38,15 @@ test('Antigravity and Codex manifests match Claude manifests and share one skill
   const skillsJson = JSON.parse(read('skills.json'));
   assert.deepEqual(
     skillsJson.entries.map((e) => e.path),
-    ['skills/engineering', 'skills/productivity', 'skills/seo'],
+    ['skills/engineering', 'skills/productivity'],
   );
 
   for (const f of ['.mcp.json', 'mcp_config.json']) assert.ok(!existsSync(join(pluginRoot, f)), `${f}: the plugin starts no MCP server`);
 });
 
-test('all 11 agents have minimal provider-agnostic frontmatter and zero ${CLAUDE_PLUGIN_ROOT}', () => {
+test('all 5 agents have minimal provider-agnostic frontmatter and zero ${CLAUDE_PLUGIN_ROOT}', () => {
   const agentFiles = readdirSync(join(pluginRoot, 'agents')).filter((f) => f.endsWith('.md')).sort();
-  assert.equal(agentFiles.length, 11);
+  assert.equal(agentFiles.length, 5);
   for (const f of agentFiles) {
     const doc = read('agents', f);
     const fm = frontmatter(doc);
@@ -100,7 +100,7 @@ test('Antigravity hooks.json executes SessionStart, PreToolUse, and PostToolUse 
   assert.equal(hook.SessionStart.length, 3);
   assert.equal(hook.PreToolUse[0].matcher, 'run_command');
   assert.equal(hook.PostToolUse[0].matcher, 'write_file|edit_file');
-  assert.equal(hook.PostToolUse[1].matcher, 'run_command');
+  assert.equal(hook.PostToolUse.length, 1);
 
   const bin = dynaBinary();
   const root = tmp('world');

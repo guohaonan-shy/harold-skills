@@ -4,7 +4,7 @@ issue 会话认领到 bug 时照这份走：先说清什么算对、复现、找
 
 ## 怎么认 bug
 
-issue 类型是 bug（`kind:bug`）的；没打类型的，现有行为跟写下来的预期（spec、设计规范、文案、人说过的话）对不上就是 bug，当场打上类型（照 `idea-loop:issues`）。父 issue 不算。带 `type:seo/*` 的 bug 同样走。
+issue 类型是 bug（`kind:bug`）的；没打类型的，现有行为跟写下来的预期（spec、设计规范、文案、人说过的话）对不上就是 bug，当场打上类型（照 `idea-loop:issues`）。父 issue 不算。
 
 ## 步骤
 

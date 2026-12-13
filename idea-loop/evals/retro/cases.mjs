@@ -38,7 +38,7 @@
  *               has. For a case whose input is a file the commit never had (a project's voice file with its exemplars): the file travels with
  *               the case instead of needing a commit of its own. A plain relative folder name, no `..`, and the folder has to exist
  *   home_fixture optional: like `fixture`, but the files go into the temporary home's project directory (`projects/<name>/`) instead of the code
- *               repository: for a case whose input is a file the project keeps in home, not in its code (SEO.md, a project's own DESIGN.md next to it).
+ *               repository: for a case whose input is a file the project keeps in home, not in its code (a project's own DESIGN.md or PRODUCT.md).
  *               Both sides get it, in the starting state; the case must give the runner a home that has the project (a case with `home_commit`, or
  *               an old one whose plugin reads home). Same rules for the name as `fixture`
  *   source      optional: where in which session the decision came from

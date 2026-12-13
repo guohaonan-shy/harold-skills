@@ -23,7 +23,7 @@ import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
-const PLUGINS = ['idea-loop', 'design-studio'];
+const PLUGINS = ['idea-loop', 'design-studio', 'seo-expert'];
 
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {
@@ -42,7 +42,7 @@ function skillDirs(plugin) {
 export function foreignReferenceReads(text, ownSlug) {
   const hits = [];
   // "`idea-loop:<other>` 的 `references/…`"
-  const byName = /(?:idea-loop|design-studio):([a-z][a-z0-9-]*)`?\s*的\s*`?\[?`?references\/[\w./-]*/g;
+  const byName = /(?:idea-loop|design-studio|seo-expert):([a-z][a-z0-9-]*)`?\s*的\s*`?\[?`?references\/[\w./-]*/g;
   for (const m of text.matchAll(byName)) {
     if (m[1] !== ownSlug) hits.push([m[1], m[0]]);
   }
@@ -56,7 +56,7 @@ export function foreignReferenceReads(text, ownSlug) {
 
 /** Skills whose own text (SKILL.md and its references) names `idea-loop:<agent>`, as a Set of slugs. */
 export function startersOf(agent, skillTexts) {
-  const named = new RegExp(`(?:idea-loop|design-studio):${agent}(?![a-z0-9-])`);
+  const named = new RegExp(`(?:idea-loop|design-studio|seo-expert):${agent}(?![a-z0-9-])`);
   return new Set(skillTexts.filter(({ text }) => named.test(text)).map(({ slug }) => slug));
 }
 
@@ -189,8 +189,8 @@ test('every skill reference an agent definition reads exists and belongs to a sk
     for (const file of readdirSync(agentsDir).filter((f) => f.endsWith('.md'))) {
       const agent = file.replace(/\.md$/, '');
       const text = readFileSync(join(agentsDir, file), 'utf8');
-      // `dyna plugin root`, which an agent's paths start from, is idea-loop's directory
-      problems.push(...agentReferenceProblems(agent, withoutSanctioned(text, agent), startersOf(agent, texts), (p) => existsSync(join(repoRoot, 'idea-loop', p))));
+      const exists = (p) => existsSync(join(repoRoot, plugin, p)) || (plugin === 'design-studio' && existsSync(join(repoRoot, 'idea-loop', p)));
+      problems.push(...agentReferenceProblems(agent, withoutSanctioned(text, agent), startersOf(agent, texts), exists));
     }
   }
   assert.deepEqual(problems, []);

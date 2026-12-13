@@ -1,5 +1,5 @@
 /**
- * Tripwire — the skills and references of idea-loop and design-studio stay project-agnostic.
+ * Tripwire — the skills and references of idea-loop, design-studio and seo-expert stay project-agnostic.
  *
  * idea-loop was generalized out of one real product, and its references kept quoting that
  * product's decisions as if they were law (its accent color, its retired identity, its motion
@@ -23,8 +23,9 @@ import { fileURLToPath } from 'node:url';
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const IDEA_LOOP = ['skills', 'agents', 'docs', 'README.md', 'AGENTS.md', 'bin', 'dyna-version', 'runtime'].map((p) => join('idea-loop', p));
 const DESIGN_STUDIO = ['skills', 'agents', 'README.md', 'libexec', 'dyna-version'].map((p) => join('design-studio', p));
+const SEO_EXPERT = ['skills', 'agents', 'README.md', 'libexec', 'dyna-version'].map((p) => join('seo-expert', p));
 // the command line lives next to the plugins and ships with the same promise: nothing of a real project
-const SCANNED = [...IDEA_LOOP, ...DESIGN_STUDIO, 'dyna'];
+const SCANNED = [...IDEA_LOOP, ...DESIGN_STUDIO, ...SEO_EXPERT, 'dyna'];
 
 const TELLS = [
   /toeflair|tofelair|\btoefl\b/i,

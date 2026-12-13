@@ -1,6 +1,6 @@
 package pr
 
-// A PR description is five sections for the person who decides the merge, plus one for SEO.
+// A PR description is five sections for the person who decides the merge.
 //
 // The reader opens the PR with no context: the work was delegated, and they may only half remember the spec. They
 // need what is wrong now, what this changes, proof that it changed, what merging risks, and what is left for them.
@@ -13,7 +13,6 @@ package pr
 //	evidence   证据           before / after of the same operation on the base branch and on this one, one pair per problem
 //	risk       合并风险       the gate (双向 / 单向), the reach, up to three things to watch
 //	your-todo  要你做的事      what only a person can do: checkboxes, then 说「合并」即可
-//	live-check 上线自查的网址   SEO changes only: one live URL and its target word per line, checked after the merge goes live
 //
 // Writing a section checks its shape (structure.go): a missing view, an unpaired before / after, a risk without
 // its gate, a to-do that is not a to-do, a code-level name where only a person reads. The description of a PR
@@ -31,24 +30,23 @@ import (
 
 // Titles are the headings of the sections.
 var Titles = map[string]string{
-	"problem":    "问题",
-	"outline":    "概要",
-	"evidence":   "证据",
-	"risk":       "合并风险",
-	"your-todo":  "要你做的事",
-	"live-check": "上线自查的网址",
+	"problem":   "问题",
+	"outline":   "概要",
+	"evidence":  "证据",
+	"risk":      "合并风险",
+	"your-todo": "要你做的事",
 }
 
 // Sections are the section keys in the order they appear.
-var Sections = []string{"problem", "outline", "evidence", "risk", "your-todo", "live-check"}
+var Sections = []string{"problem", "outline", "evidence", "risk", "your-todo"}
 
 // legacySections are sections a description may still carry between markers from an earlier layout: the ten-section
 // report (一句话, 怎么修, 怎么验证, 能否回滚, 夜里替你定的, 等你定的, 参考, and the 顺带开的 issue list that had
-// become part of 能否回滚) and the older ones before it. None is read any more, so the next write drops them all
-// without a word; the issues filed on the way are not part of the description at all.
+// become part of 能否回滚), the retired SEO live-check section, and the older ones before it. None is read any more, so
+// the next write drops them all without a word; the issues filed on the way are not part of the description at all.
 var legacySections = []string{
 	"summary", "changes", "verification", "rollback", "night-decided", "night-waiting", "reference", "issues",
-	"review", "links", "before-merge", "after-merge", "before-after", "decisions",
+	"review", "links", "before-merge", "after-merge", "before-after", "decisions", "live-check",
 }
 
 // maxBody is the longest PR description GitHub takes, in UTF-16 units.

@@ -172,7 +172,7 @@ func TestPlanAndWeeklyAllocationReadAsNumbersAndAPartLeftOutIsNotAllocated(t *te
 func TestTheOldPerRunQuotaKeyIsRefusedWithTheWayToMigrate(t *testing.T) {
 	for _, md := range []string{"## OpenSEO\n- 单次额度：technical 200，pages 300\n", strings.Replace(testSeoMd, "- 套餐额度", "- 单次额度：pages 300\n- 套餐额度", 1)} {
 		_, err := ParseSeoMd(md)
-		if err == nil || !strings.Contains(err.Error(), "单次额度") || !strings.Contains(err.Error(), "/idea-loop:setup") {
+		if err == nil || !strings.Contains(err.Error(), "单次额度") || !strings.Contains(err.Error(), "/seo-expert:seo-setup") {
 			t.Errorf("%v", err)
 		}
 	}
@@ -235,5 +235,20 @@ func TestParseJSONOutputKeepsTheKeyOrderAndNulls(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in\n%s", want, out)
 		}
+	}
+}
+
+func TestSiteRecordsDirReadsOptionalKeyOrNilWhenAbsent(t *testing.T) {
+	if s := mustParse(t, "## 站点\n- 域名：`a.example`\n"); s.Site.RecordsDir != nil {
+		t.Fatalf("expected nil when omitted, got %q", *s.Site.RecordsDir)
+	}
+	if s := mustParse(t, "## 站点\n- 记录目录：无\n"); s.Site.RecordsDir != nil {
+		t.Fatalf("expected nil for 无, got %q", *s.Site.RecordsDir)
+	}
+	if s := mustParse(t, "## 站点\n- 记录目录：`docs/records`\n"); str1(s.Site.RecordsDir) != "docs/records" {
+		t.Fatalf("got %q", str1(s.Site.RecordsDir))
+	}
+	if s := mustParse(t, "## 站点\n- 记录目录：docs/records\n"); str1(s.Site.RecordsDir) != "docs/records" {
+		t.Fatalf("got %q", str1(s.Site.RecordsDir))
 	}
 }
