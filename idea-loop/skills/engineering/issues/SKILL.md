@@ -32,8 +32,8 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 | 状态 | 意思 |
 |---|---|
 | backlog | 新进来、没验证（每周由 `idea-loop:issue-triage` 分拣）；或人说先放着 |
-| triage | 验证过，要人评估（grill、起草 spec）；做完翻 todo，碰 UI 的翻 in-design |
-| in-design | 碰 UI 的 spec 已定稿，设计会话在做设计；冻结后翻 todo |
+| triage | 验证过，要人评估（grill、起草 spec）；做完翻 todo，碰 UI 重档翻 in-design |
+| in-design | 碰 UI 做设计（重档或 todo 交回）；冻结或写轻档摘要后翻 todo |
 | todo | 可以被调度派成会话 |
 | in-progress | 会话在做，spec 提交后开 draft PR |
 | in-review | PR 转 ready，等人看 |
@@ -44,15 +44,15 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 |---|---|---|
 | （新开） | backlog | agent 或人开的；没有 `status:*` 的开着的 GitHub issue 也算 |
 | backlog | triage / todo / done / canceled | `idea-loop:issue-triage` 按子代理建议直接翻；不要人评估的直接 todo |
-| triage | in-design | triage 会话把碰 UI 的 spec 定稿后收尾，spec 还没有冻结摘要 |
-| triage | todo | 人评估完：spec 里没有「需要 grill」「待定」，碰 UI 的设计已冻结 |
+| triage | in-design | triage 会话碰 UI 走重档，spec 定稿且无冻结或轻档摘要 |
+| triage | todo | 人评估完：spec 无「需要 grill」「待定」，碰 UI 已有冻结或轻档摘要 |
 | triage | in-progress | 父 issue 专有：整组讨论完，spec 里没有「需要 grill」「待定」 |
-| in-design | todo | 设计冻结，冻结摘要写进了 spec |
+| in-design | todo | 设计完成，冻结摘要或轻档摘要已进 spec |
 | in-design | triage | 做设计时发现推翻了 spec 的一句：评论写清是哪一句，回 triage 接着 grill |
 | todo | in-progress | 调度派出的会话认领；spec 提交后开 draft PR |
 | in-progress | in-review | PR 转 ready，第一轮 Review 汇报交给人 |
 | in-progress | triage | todo 会话起草 spec 时冒出要人定的：评论停在哪，人在 triage 里定 |
-| in-progress | in-design | todo 会话发现 spec 已定稿、碰 UI、设计没冻结：评论停在哪 |
+| in-progress | in-design | todo 会话发现 spec 定稿、碰 UI 且无冻结或轻档摘要：评论停在哪 |
 | in-review | in-progress | 人批了要改、会话回去改 |
 | in-review | done | PR 合并；父 issue 还有子 issue 开着的不能翻 |
 | in-progress | done | 父 issue 专有：子 issue 全关了，`reconcile` 翻 |
@@ -61,7 +61,7 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 | 任意开着的 | canceled | 人决定不做 |
 
 - 项目没开 triage 的（`ISSUE_TRACKER.md` 的状态表写了「triage：跳过」），不翻 triage，也不用 in-design：backlog 直接翻 todo，grill 与设计在 todo 会话里做。
-- 前提由 `dyna issues set` 核：triage、in-progress → in-design，spec 不能还有「> 需要 grill」或「### 待定」，要碰 UI、还没有冻结摘要；in-design → todo 要有冻结摘要，triage → todo 碰 UI 的也一样（没装设计插件时带 `--skip-design`，并在汇报里写明跳过了设计）；in-design → triage 要带 `--comment`；→ done，挂着的 PR 合并，或没有活着的 PR 且带非空 `--comment`（证据关闭，评论写出处和核对的提交）。
+- 前提由 `dyna issues set` 核：triage、in-progress → in-design，spec 无「> 需要 grill」或「### 待定」、碰 UI、无冻结或轻档摘要（改重档先删轻档摘要）；in-design → todo 与碰 UI 的 triage → todo 需冻结或轻档摘要（没装设计插件带 `--skip-design` 并在汇报写明）；in-design → triage 带 `--comment`；→ done，挂着的 PR 合并，或无活 PR 且带非空 `--comment`（证据关闭，写出处与核对提交）。
 - **一个 issue 几个 PR**：多仓库项目（`ISSUE_TRACKER.md` 有「仓库」一节）每个改到的仓库一个 PR，都挂这个 issue；全部 ready 才 in-review，全部合并才 done。`dyna issues show / set / reconcile` 把「仓库」表里每个仓库的 PR 都算上。
 - done、canceled 之后不再翻；重开是人的事。
 

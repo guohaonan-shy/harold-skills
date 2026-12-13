@@ -32,12 +32,12 @@ Orca 里的 Antigravity (`agy`) 会话。继承 `orca.md` 的定时任务、浏�
 
 默认走 Antigravity 原生 `invoke_subagent`（Gemini 同族，`Workspace: "inherit"`，不建 Orca 子工作区）。`Model` 档位契约：`flash` 用于轻量只读探路与分拣，`inherit` 继承主会话用于主力对账、审查、设计与代码实现。并行改代码的角色由任务书配合 `dyna worktree add` / `dyna worktree remove` 隔离分支。仅人显式要求跨 provider 或指定外部模型时，按 `orca` 的例外路径走 `orca orchestration worker-start --worktree current`。
 
-| 角色（`design-steward`/`ui-reviewer`/`ui-master`/`designer`/`uiux-imaginer` 属 `design-studio`，其余属 `idea-loop`） | 隔离 worktree | Antigravity（原生 `invoke_subagent`） | 说明 |
+| 角色（`design-steward`/`ui-reviewer`/`ui-master`/`uiux-imaginer` 属 `design-studio`，其余属 `idea-loop`） | 隔离 worktree | Antigravity（原生 `invoke_subagent`） | 说明 |
 |---|---|---|---|
 | `explorer` / 其它只读小任务 | 否 | `Model: "flash"`，`Workspace: "inherit"`（探路优先 `TypeName: "research"`） | 探路与轻量汇总 |
 | `issue-triager` | 否（共用批次） | `Model: "flash"`，`Workspace: "inherit"` | backlog 分拣复现 |
 | `technical-auditor` / `page-optimizer` / `keyword-miner` / `backlink-analyst` / `geo-analyst` / `results-analyst` | 否 | `Model: "inherit"`，`Workspace: "inherit"` | SEO 方向分析 |
-| `adr-reconciler` / `design-steward` / `ui-reviewer` / `ui-master` / `designer` / `uiux-imaginer` | 否 | `Model: "inherit"`，`Workspace: "inherit"` | 对账、审查与设计 |
+| `adr-reconciler` / `design-steward` / `ui-reviewer` / `ui-master` / `uiux-imaginer` | 否 | `Model: "inherit"`，`Workspace: "inherit"` | 对账、审查与设计 |
 | `verifier` | 否 | `Model: "inherit"`，`Workspace: "inherit"` | PR 独立全局验证 |
 | `implementer` | **是**（非 Orca） | `Model: "inherit"`，`Workspace: "inherit"`；`dyna worktree add` 建独立 worktree，落地后 `dyna worktree remove` 收回 | 工单实现与验证 |
 | `memory-mechanizer` | **是**（非 Orca） | `Model: "inherit"`，`Workspace: "inherit"`；任务书即全部说明，`dyna worktree add` 建独立 worktree，收完 PR 后 `dyna worktree remove` 收回 | 记忆规矩机械化 |

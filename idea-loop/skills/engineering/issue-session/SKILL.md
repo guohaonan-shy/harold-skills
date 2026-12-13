@@ -10,8 +10,8 @@ argument-hint: "<issue 号>"
 
 | 会话 | 谁开的 | 认领成 | 做完 |
 |---|---|---|---|
-| triage 会话 | 人或调度 | triage | 跟人 grill、起草 spec，碰 UI 的 `set in-design`、其余 `set todo`，收尾 |
-| 设计会话 | 调度 | in-design | 设计做到冻结，`set todo`，收尾 |
+| triage 会话 | 人或调度 | triage | grill、起草 spec；碰 UI 判档（轻档 `set todo`，重档 `set in-design`），其余 `set todo`，收尾 |
+| 设计会话 | 调度 | in-design | 重档冻结或改轻档，`set todo`，收尾 |
 | todo 会话 | 调度 | in-progress，PR 转 ready 后 in-review | 读 spec（没有就起草），实现，review，合并，done，收尾 |
 
 任务里写了「夜间模式」：人不在，整个会话照 [references/night-mode.md](references/night-mode.md) 做。
@@ -40,16 +40,16 @@ argument-hint: "<issue 号>"
 ## triage 会话
 
 1. **先 grill，再起草**：输入是 issue 全文和分拣贴的证据评论；bug 照 [playbook](references/bug-playbook.md) 走。照 [references/draft-spec.md](references/draft-spec.md) 的「先跟人谈清」：查清事实，有要人定的调 `idea-loop:grill` 谈清，再调 `idea-loop:to-spec` 写 spec、自校验、提交到 home；关掉、先放着也照它。
-2. **设计**：父 issue、不碰 UI、已有冻结摘要的 spec 跳过。碰 UI（有「前端交互」，需要精细 UI 设计）、定稿而没有冻结摘要的：`dyna issues set <docs> in-design $ARGUMENTS --comment=<spec 已提交到 home <提交号>>`，去「收尾」，设计由设计会话做。
+2. **设计**：父 issue、不碰 UI 或已有摘要跳过；有「前端交互」照 [design-session.md](references/design-session.md) 判档：轻档写摘要去第 3 步；重档写档位并 `dyna issues set <docs> in-design $ARGUMENTS --comment=<home 提交号>`，收尾。
 3. **交给调度**：父 issue 调 `idea-loop:issues`，看它的「一组」整理完翻 in-progress，去「收尾」；其余 `dyna issues set <docs> todo $ARGUMENTS --comment=<spec 已提交到 home <提交号>>`，去「收尾」。被拒时，照它说的还差什么回去补。
 
 ## 设计会话
 
-照 [references/design-session.md](references/design-session.md) 调 `design-studio:uiux-design`。完成条件：冻结摘要进了 spec、提交到 home。再 `dyna issues set <docs> todo $ARGUMENTS --comment=<设计已冻结，home 提交号>`，去「收尾」。
+照 [references/design-session.md](references/design-session.md) 调 `design-studio:uiux-design`。完成条件：冻结或轻档摘要提交到 home。`dyna issues set <docs> todo $ARGUMENTS --comment=<home 提交号>`，收尾。
 
 ## todo 会话
 
-bug 照 [playbook](references/bug-playbook.md) 走。home 里已有 spec 就读它；没有就调 `idea-loop:to-spec` 起草，上下文是 issue 全文和评论，再照 [references/draft-spec.md](references/draft-spec.md) 做，提交到 home。要把 issue 交回的（起草中冒出了要人定的；碰 UI 而没冻结）照 [references/hand-back.md](references/hand-back.md) 翻状态，去「收尾」。spec 就绪后去「实现」。
+bug 照 [playbook](references/bug-playbook.md) 走。home 里已有 spec 就读它；没有就调 `idea-loop:to-spec` 起草，上下文是 issue 全文和评论，再照 [references/draft-spec.md](references/draft-spec.md) 做，提交到 home。要把 issue 交回的（起草中冒出了要人定的；碰 UI 无摘要）照 [references/hand-back.md](references/hand-back.md) 翻状态，去「收尾」。spec 就绪后去「实现」。
 
 ## 实现
 

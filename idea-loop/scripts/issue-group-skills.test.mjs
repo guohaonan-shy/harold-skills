@@ -85,15 +85,17 @@ test('issue-session：triage 会话读证据评论、调 to-spec 起草并照 dr
   assert.match(handBack, /issues set <docs> triage \$ARGUMENTS --comment=/,'todo 会话把冒出要人定的翻回 triage，做法在 hand-back.md');
 });
 
-test('issue-session：triage 会话碰 UI 的 spec 定稿后 set in-design 收尾，设计交给设计会话；design-handoff 已删', () => {
+test('issue-session：triage 会话碰 UI 走 design-session.md 判档，轻档写摘要去第 3 步，重档 set in-design 收尾；design-handoff 不存在', () => {
   const md = skill('issue-session');
   const triage = md.slice(md.indexOf('## triage 会话'), md.indexOf('## 设计会话'));
   const step = triage.split('\n').find((l) => /^2\.\s+\*\*设计\*\*/.test(l));
   assert.ok(step, 'triage 会话有第 2 步「设计」');
+  assert.match(step, /references\/design-session\.md/);
+  assert.match(step, /判档/);
   assert.match(step, /issues set <docs> in-design \$ARGUMENTS --comment=/);
   assert.match(step, /收尾/);
-  assert.doesNotMatch(step, /uiux-imagine|uiux-design|design-handoff/, 'triage 会话不再带人做设计');
-  assert.ok(!existsSync(join(root, 'skills/engineering/issue-session/references/design-handoff.md')), 'design-handoff.md 已删');
+  assert.doesNotMatch(step, /uiux-imagine|design-handoff/, 'triage 会话不含退役名字');
+  assert.ok(!existsSync(join(root, 'skills/engineering/issue-session/references/design-handoff.md')), 'design-handoff.md 不存在');
 });
 
 test('issue-session：设计会话一节——调 uiux-design，冻结提交到 home 后 set todo、收尾；推翻 spec 的一句 set triage 带评论', () => {
@@ -114,7 +116,7 @@ test('issue-session：设计会话一节——调 uiux-design，冻结提交到 
   const todo = md.slice(md.indexOf('## todo 会话'), md.indexOf('## 实现'));
   assert.match(todo, /references\/hand-back\.md/, 'todo 会话把交回的做法放在参考里');
   const handBack = readFileSync(join(root, 'skills/engineering/issue-session/references/hand-back.md'), 'utf8');
-  assert.match(handBack, /碰 UI[^\n]*没有冻结摘要[^\n]*\n?[^\n]*issues set <docs> in-design \$ARGUMENTS --comment=/, 'todo 会话碰 UI 没冻结、spec 已定稿：翻 in-design');
+  assert.match(handBack, /碰 UI[^\n]*没有冻结摘要也没有轻档摘要[^\n]*\n?[^\n]*issues set <docs> in-design \$ARGUMENTS --comment=/, 'todo 会话碰 UI 无冻结/轻档摘要、spec 已定稿：翻 in-design');
   assert.match(handBack, /issues set <docs> triage \$ARGUMENTS --comment=/, '要人定的仍翻回 triage');
 });
 

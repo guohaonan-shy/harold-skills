@@ -38,14 +38,15 @@ Claude Code 自带 `CronCreate` / `CronList` / `CronDelete`（先 `ToolSearch` �
 
 ## 子代理
 
-默认走 Claude Code 原生 `Agent` 工具（同族、不建 Orca 子工作区、不开额外标签页）；仅并行改代码建非 Orca 隔离 git worktree，其余在当前 worktree 运行。仅人显式要求跨 provider 或指定外部模型时，才走 `orca orchestration worker-start --worktree current`（不加 `--keep-open`，跑完自关）。
+默认走 Claude Code 原生 `Agent` 工具（同族、不建 Orca 子工作区、不开额外标签页）；仅并行改代码建非 Orca 隔离 git worktree，其余在当前 worktree 运行。仅表中标明跨 provider（如 `ui-master`）或人显式要求跨 provider / 指定外部模型时，才走 `orca orchestration worker-start --worktree current`（不加 `--keep-open`，跑完自关）。
 
-| 角色（`design-steward`/`ui-reviewer`/`ui-master`/`designer`/`uiux-imaginer` 属 `design-studio`，其余属 `idea-loop`） | 隔离 worktree | Claude（原生 `Agent`） | 说明 |
+| 角色（`design-steward`/`ui-reviewer`/`ui-master`/`uiux-imaginer` 属 `design-studio`，其余属 `idea-loop`） | 隔离 worktree | Claude（原生 `Agent`） | 说明 |
 |---|---|---|---|
 | `explorer` / 其它只读小任务 | 否 | `model: "haiku"` | 探路与轻量汇总 |
 | `issue-triager` | 否（共用批次） | `model: "sonnet"` | backlog 分拣复现 |
 | `technical-auditor` / `page-optimizer` / `keyword-miner` / `backlink-analyst` / `geo-analyst` / `results-analyst` | 否 | `model: "sonnet"` | SEO 方向分析 |
-| `adr-reconciler` / `design-steward` / `ui-reviewer` / `ui-master` / `designer` / `uiux-imaginer` | 否 | 继承主会话（`opus`） | 对账、审查与设计 |
+| `adr-reconciler` / `design-steward` / `ui-reviewer` / `uiux-imaginer` | 否 | 继承主会话（`opus`） | 对账、审查与设计 |
+| `ui-master` | 否 | 跨 provider 走 Orca 编排：`Fable`，`effort: high` | 设计评委（与主会话分模型，避免共用盲点） |
 | `verifier` | 否 | 继承主会话（`opus`） | PR 独立全局验证 |
 | `implementer` | **是**（非 Orca） | 继承主会话（`opus`）+ `isolation: "worktree"` | 工单实现与验证 |
 | `memory-mechanizer` | **是**（非 Orca） | 继承主会话（`opus`）+ `isolation: "worktree"`（或 `dyna worktree add`） | 记忆规矩机械化 |

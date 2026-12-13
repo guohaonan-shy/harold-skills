@@ -1,7 +1,7 @@
 /**
- * Tripwire — implement's and pr-review's 「设计变更」 delegate to design-studio's design-change-sync, which says which version
+ * Tripwire — implement's and pr-review's 「设计变更」 delegate to design-studio's uiux-design (「定稿后再改」), which says which version
  * of the canvas counts. idea-loop does the rest: shows the human, commits, and appends the cell to the ticket, whose
- * wording is written once, in pr-review's 「回工单」.
+ * wording is written once, in pr-review's 「回工单」. Light track bypasses this entry and marks picked.json instead.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -28,9 +28,11 @@ function section(doc, title) {
 }
 
 for (const [name, doc] of [['implement', implement], ['pr-review', prReview]]) {
-  test(`${name}: the design-change section points at design-change-sync and does not restate the cell`, () => {
+  test(`${name}: the design-change section points at uiux-design (定稿后再改) and does not restate the cell`, () => {
     const text = section(doc, '设计变更') + '\n' + (name === 'implement' ? implementDesignChange : prReviewDesignChange);
-    assert.match(text, /design-studio:design-change-sync/, `${name} does not call design-change-sync`);
+    assert.match(text, /design-studio:uiux-design/, `${name} does not call uiux-design`);
+    assert.match(text, /定稿后再改/, `${name} does not name 定稿后再改`);
+    assert.match(text, /picked\.json/, `${name} does not state the light-track picked.json path`);
     assert.doesNotMatch(text, /v<N\+\d+>/, 'the section pins a specific attempt');
     assert.doesNotMatch(text, /canvas\/v</, 'the cell text lives only in 回工单');
     assert.match(text, /没装 design-studio/, 'what happens without design-studio');
@@ -45,7 +47,7 @@ test('the cell a design change appends to its ticket is written in one place, pr
   assert.equal([prReview, implement, prReviewDesignChange, implementDesignChange].join('\n').match(cell).length, 1);
 });
 
-test('pr-review\'s design change shows the human, then commits what design-change-sync handed back, then the code', () => {
+test('pr-review\'s design change shows the human, then commits what uiux-design handed back, then the code', () => {
   const steps = ['**没装 design-studio**', '**委托**', '**摆给人**', '**提交**', '**代码跟上**'].map((s) => prReviewDesignChange.indexOf(s));
   assert.ok(steps.every((at, i) => at > (steps[i - 1] ?? -1)), `steps out of order: ${steps}`);
   assert.match(prReviewDesignChange, /「知识库落地」[^\n]*`commit` 到 home/);

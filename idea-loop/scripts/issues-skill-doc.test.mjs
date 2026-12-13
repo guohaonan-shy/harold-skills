@@ -65,9 +65,9 @@ test('the rollback issue the merge step opens carries a 背景 (原 issue 改的
 });
 
 test('in-design: the state table says what it is and the flip table says who flips it and when', () => {
-  assert.match(body, /\| in-design \| [^|\n]*碰 UI[^|\n]*冻结[^|\n]*\|/, 'the state row says it is for a UI spec until the design is frozen');
+  assert.match(body, /\| in-design \| [^|\n]*碰 UI[^|\n]*(冻结|轻档摘要)[^|\n]*\|/, 'the state row says it is for a UI spec until design is ready');
   assert.match(body, /\| triage \| in-design \|[^|\n]*\|/, 'triage → in-design');
-  assert.match(body, /\| in-design \| todo \|[^|\n]*冻结摘要[^|\n]*\|/, 'in-design → todo needs the freeze summary');
+  assert.match(body, /\| in-design \| todo \|[^|\n]*冻结摘要或轻档摘要[^|\n]*\|/, 'in-design → todo accepts freeze summary or light-track summary');
   assert.match(body, /\| in-design \| triage \|[^|\n]*评论[^|\n]*\|/, 'in-design → triage needs a comment');
   assert.match(body, /\| in-progress \| in-design \|[^|\n]*\|/, 'in-progress → in-design');
   assert.match(body, /不用 in-design|不翻 in-design/, 'a project that skips triage does not use in-design');

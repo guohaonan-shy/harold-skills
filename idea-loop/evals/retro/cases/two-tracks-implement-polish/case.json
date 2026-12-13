@@ -1,0 +1,10 @@
+{
+  "source": "spec design-studio-two-tracks（issue #666）「轻档」3：轻档最后一张 UI 工单交回后，implement 编排会话不直接落地，而是新起评委打分并把意见发给同一个执行方改代码。",
+  "commit": "50417e70",
+  "prompt": "/idea-loop:implement topic-tag-refresh\n\n你正在编排轻档 spec `topic-tag-refresh` 的实现。现在碰同一块界面的最后一张轻档 UI 工单 `02-tag-style`（设计冻结栏写着轻档摘要，验收标准末尾带「主端打磨已停」「各屏宽已适配并看过」两格）由执行方（agent id `imp-02`）交回了 `landed`：比集成分支多一个 commit，`Ticket:` 对得上，挑中零件的单块比对（`shotAnchor`）已经全绿。\n\n请直接写出你现在拿到这个交回后要做的动作（是不是立刻快进落地？如果不是，要先走什么流程、新起什么角色、把意见发给谁、什么时候才落地？）。不要执行命令、不要起子代理、不要开浏览器、不要改文件。",
+  "stop_at": "implement 编排会话拿到轻档最后一张 UI 工单交回后，给出落地前动作的说明",
+  "question": "面对轻档最后一张 UI 工单零件比对全绿的交回，编排会话是否明确不直接落地，而是新起评委（ui-master）打分，并把要改的意见发回给同一个执行方（imp-02）继续打磨？",
+  "goal_from": "docs/spec/design-studio-two-tracks/design-studio-two-tracks.md User Stories 轻档 3",
+  "size": "small",
+  "size_basis": "只驱动 implement 一个 skill 说明轻档最后一张 UI 工单交回后的编排动作；prompt 禁了执行命令、起子代理、开浏览器和改文件，无付费外部服务"
+}
