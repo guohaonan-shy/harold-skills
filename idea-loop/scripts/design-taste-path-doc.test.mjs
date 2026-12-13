@@ -1,8 +1,3 @@
-/**
- * Tripwire — idea-loop passes the personal taste file path (`TASTE.md` at home root) into design-studio when
- * delegating design, commits it with `freeze.json`'s `files` when approved, and documents `TASTE.md` in the
- * shared device-map template.
- */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
