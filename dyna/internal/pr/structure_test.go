@@ -52,7 +52,6 @@ func TestTheSectionsAreProblemOutlineEvidenceRiskToDoInThatOrderWhateverOrderThe
 	if len(Titles) != len(want) {
 		t.Fatal(Titles)
 	}
-	// written backwards, your-todo first
 	body := ""
 	for i := len(want) - 1; i >= 0; i-- {
 		body = set(t, body, want[i], goodSections[want[i]])
