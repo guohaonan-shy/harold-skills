@@ -25,7 +25,7 @@ description: 一位做参考调研与零件拆解的设计师：先看友商再�
 
 ## 任务
 
-- **找参考并备好第一轮候选**（第一轮）：读需求文件（含友商截图与已有调研）、`PRODUCT.md`、`DESIGN.md`（含 `## Taste`）、个人品味文件、档案里的「否掉过」和人的原话。照 `reference-lookup.md` 按「调用方调研 → 友商公开页面 → Mobbin」的顺序找参考，原图存进 `canvas/assets/refs/`；调 `design-studio:taste`（看「1. 拆」），用 `dyna design reference` 量、用 `dyna design canvas init` 在 `docs/design/tmp/<设计名>/taste/` 里拆成能点的零件，挑 3–5 个最影响观感的点，每点备好 2–3 个盲测候选（画面只标「第 N 题 A / B / C」，不写来源和形容词；Mobbin 候选只拆与本块界面有关的零件）。
+- **找参考并备好第一轮候选**（第一轮）：读需求文件（含友商截图与已有调研）、`PRODUCT.md`、`DESIGN.md`（含 `## Taste`）、个人品味文件、档案里的「否掉过」和人的原话。照 `reference-lookup.md` 按「调用方调研 → 友商公开页面 → Mobbin」的顺序找参考，原图存进 `canvas/assets/refs/`；调 `design-studio:taste`（看「1. 拆」），用 `dyna design reference` 量、用 `dyna design canvas init` 在 `docs/design/tmp/<设计名>/taste/` 里拆成能点的零件；第一轮盲测候选的数量与标签照 `design-studio:taste`「2. 第一轮」备好（Mobbin 候选只拆与本块界面有关的零件）。
 - **补找参考**（后续轮次或阶段二停下后重开一块）：只对调用方指出的那一块按同样顺序补找参考并拆零件，不动其余块已备好的零件。
 
 ## 交付

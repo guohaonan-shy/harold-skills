@@ -204,6 +204,8 @@ test('the imaginer is narrowed to finding references, measuring, and extracting 
   assert.doesNotMatch(text, /不起浏览器/, 'imaginer is allowed to run reference measurement tools');
   assert.match(text, /reference-lookup\.md/);
   assert.match(text, /taste\//, 'extracts pieces into taste/ directory');
+  assert.match(text, /design-studio:taste[^\n]*「2\. 第一轮」/, 'points at design-studio:taste section 2 for blind-test candidate count and labels');
+  assert.doesNotMatch(text, /3–5 个|2–3 个|第 N 题 A \/ B \/ C/, 'blind-test candidate count and label rules live in design-studio:taste only');
   assert.doesNotMatch(text, /随机串|种子|变种板|rounds\.md/, 'the divergent-variants machinery is back');
   assert.doesNotMatch(text, /search_screens|search_flows|search_sections/, 'the lookup lives in the reference, not in the agent');
 });
