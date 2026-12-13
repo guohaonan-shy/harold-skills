@@ -414,12 +414,19 @@ func TestLiveResultJSONKeepsTheOldKeyOrder(t *testing.T) {
 	}
 }
 
-// ---- the record a passed check leaves on its issue ----
+// ---- local changes.jsonl ledger & consecutive rollback check ----
 
 func okItem() *Obj {
 	o := NewObj()
 	o.Set("ok", true)
 	o.Set("detail", "")
+	return o
+}
+
+func failItem(detail string) *Obj {
+	o := NewObj()
+	o.Set("ok", false)
+	o.Set("detail", detail)
 	return o
 }
 
@@ -429,7 +436,11 @@ func resultOf(verdict string, keyword0 any) any {
 		o.Set("url", url)
 		o.Set("keyword", kw)
 		for _, k := range LiveItems {
-			o.Set(k, okItem())
+			if verdict == "fail" && k == "noindex" {
+				o.Set(k, failItem("noindex"))
+			} else {
+				o.Set(k, okItem())
+			}
 		}
 		return o
 	}
@@ -440,158 +451,106 @@ func resultOf(verdict string, keyword0 any) any {
 	return r
 }
 
-func TestTheMarkerWrittenIntoTheCommentReadsBack(t *testing.T) {
-	body, err := LiveComment(resultOf("pass", "weeknight dinner ideas"), "2026-11-16", "321")
+func TestBuildAndAppendChangeRecordWritesLocalJSONLAndListsBySinceAndStatus(t *testing.T) {
+	recordsDir := filepath.Join(t.TempDir(), "records")
+
+	rec1, err := BuildChangeRecord(resultOf("pass", "weeknight dinner ideas"), "", "2026-10-01", "PR #10", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	recs := ParseMarkers(body)
-	if len(recs) != 1 || recs[0].Get("mergedOn") != "2026-11-16" {
-		t.Fatal(recs)
+	if rec1.Status != "pass" || len(rec1.Pages) != 2 {
+		t.Fatalf("unexpected rec1: %+v", rec1)
 	}
-	want := `{"mergedOn":"2026-11-16","pages":[{"url":"https://cookbook.example/blog/weeknight-dinners/","keyword":"weeknight dinner ideas","status":true,"noindex":true,"meta":true,"sitemap":true},{"url":"https://cookbook.example/blog/meal-prep/","keyword":"meal prep for two","status":true,"noindex":true,"meta":true,"sitemap":true}]}`
-	if stringify(recs[0]) != want {
-		t.Fatal(stringify(recs[0]))
+	if _, err := AppendChangeRecord(recordsDir, rec1); err != nil {
+		t.Fatal(err)
 	}
-}
 
-func TestTheCommentSaysTheCheckAndShowsEachURLForAPersonTheMarkerIsAHiddenHTMLComment(t *testing.T) {
-	body, _ := LiveComment(resultOf("pass", "weeknight dinner ideas"), "2026-11-16", "321")
-	for _, want := range []string{"上线自查", "#321", "weeknight dinner ideas", "<!-- seo-live-check: {"} {
-		if !strings.Contains(body, want) {
-			t.Errorf("%q missing from\n%s", want, body)
-		}
-	}
-	if strings.Count(body, "-->") != 1 {
-		t.Fatal("only one comment terminator: the JSON cannot close it early")
-	}
-	if !strings.HasPrefix(body, "上线自查：全过（2 个网址，合并日 2026-11-16，PR #321）\n\n| 网址 | 目标词 |") {
-		t.Fatal(body)
-	}
-}
-
-func TestAValueThatWouldCloseTheHTMLCommentCannotTheMarkerStillReadsBack(t *testing.T) {
-	kw := `a --> b <script> & "quotes"`
-	body, err := LiveComment(resultOf("pass", kw), "2026-11-16", "")
+	rec2, err := BuildChangeRecord(resultOf("pass", nil), "pass", "2026-11-16", "PR #321", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	pages := ParseMarkers(body)[0].Get("pages").([]any)
-	if get(pages[0], "keyword") != kw {
-		t.Fatal(get(pages[0], "keyword"))
-	}
-	if strings.Contains(body[strings.Index(body, "<!-- seo-live-check"):len(body)-3], "-->") {
-		t.Fatal("the marker's JSON holds a bare -->")
-	}
-}
-
-func TestATargetWordThatWasNotWrittenReadsBackAsNull(t *testing.T) {
-	body, _ := LiveComment(resultOf("pass", nil), "2026-11-16", "")
-	pages := ParseMarkers(body)[0].Get("pages").([]any)
-	if get(pages[0], "keyword") != nil {
-		t.Fatal(get(pages[0], "keyword"))
-	}
-}
-
-func TestTextWithoutAMarkerAndAMarkerThatIsNotJSONReadAsNothing(t *testing.T) {
-	for _, s := range []string{"🤖 idea-loop：上线自查没做", "<!-- seo-live-check: {not json} -->", ""} {
-		if got := ParseMarkers(s); len(got) != 0 {
-			t.Errorf("%q: %v", s, got)
-		}
-	}
-}
-
-func TestRecordOfOnlyTakesAPassedCheck(t *testing.T) {
-	for _, v := range []string{"fail", "not-live"} {
-		if _, err := RecordOf(resultOf(v, "x"), "2026-11-16"); err == nil || !strings.Contains(err.Error(), "全过") {
-			t.Errorf("%s: %v", v, err)
-		}
-	}
-	if _, err := RecordOf(resultOf("pass", "x"), "16 Nov"); err == nil || !strings.Contains(err.Error(), "YYYY-MM-DD") {
+	if _, err := AppendChangeRecord(recordsDir, rec2); err != nil {
 		t.Fatal(err)
 	}
-}
 
-func TestLiveChangesListsEachPageOfEachClosedIssueThatCarriesTheMarkerOneRowPerURL(t *testing.T) {
-	body, _ := LiveComment(resultOf("pass", "weeknight dinner ideas"), "2026-11-16", "")
-	rows := LiveChanges([]IssueWithComments{
-		{12, "SEO（已有页面优化）：改标题", []string{"🤖 idea-loop：开工了", "🤖 idea-loop：\n" + body}},
-		{13, "没有自查", []string{"随便说两句"}},
-		{14, "没有评论", nil},
-	}, "")
-	if len(rows) != 2 {
-		t.Fatal(rows)
-	}
-	want := `{"issue":12,"title":"SEO（已有页面优化）：改标题","url":"https://cookbook.example/blog/weeknight-dinners/","keyword":"weeknight dinner ideas","mergedOn":"2026-11-16","status":true,"noindex":true,"meta":true,"sitemap":true}`
-	if stringify(rows[0]) != want {
-		t.Fatal(stringify(rows[0]))
-	}
-}
-
-func TestLiveChangesSinceKeepsTheChangesMergedOnOrAfterThatDay(t *testing.T) {
-	old, _ := LiveComment(resultOf("pass", "x"), "2026-10-01", "")
-	fresh, _ := LiveComment(resultOf("pass", "x"), "2026-11-10", "")
-	rows := LiveChanges([]IssueWithComments{{1, "a", []string{old}}, {2, "b", []string{fresh}}}, "2026-11-01")
-	seen := map[float64]bool{}
-	for _, r := range rows {
-		seen[r.Get("issue").(float64)] = true
-	}
-	if !reflect.DeepEqual(seen, map[float64]bool{2: true}) {
-		t.Fatal(seen)
-	}
-}
-
-func TestMarkerIsTheSameTextTheCommentPutsInTheComment(t *testing.T) {
-	rec, _ := RecordOf(resultOf("pass", "x"), "2026-11-16")
-	body, _ := LiveComment(resultOf("pass", "x"), "2026-11-16", "")
-	if !strings.Contains(body, Marker(rec)) {
-		t.Fatal(body)
-	}
-}
-
-func TestAnIssueWhoseBodyCarriesTheRollbackSentenceCameFromARollback(t *testing.T) {
-	if RollbackLine != "由上线自查回滚而来" {
-		t.Fatal(RollbackLine)
-	}
-	for body, want := range map[string]bool{
-		"## 问题\n\n改了 /blog/meal-prep/ 的 title，上线后带了 noindex\n\n## 从哪发现\n\n合并后的上线自查，" + RollbackLine + "。原 issue #12。": true,
-		RollbackLine: true,
-		"## 背景\n\n原 issue 改的是 /blog/meal-prep/ 的 title；上线自查查的是状态码、noindex、meta、sitemap\n\n## 问题\n\n上线后带了 noindex\n\n## 从哪发现\n\n" + RollbackLine: true,
-		"## 问题\n\n/blog/meal-prep/ 的 title 太长，被截断": false,
-		"由上线自查回退而来":                                false,
-		"":                                         false,
-	} {
-		if got := CameFromRollback(body); got != want {
-			t.Errorf("%q: %v", body, got)
-		}
-	}
-}
-
-func TestFromRollbackReadsTheIssueBodyThroughGhAndDoesNotGuess(t *testing.T) {
-	var calls [][]string
-	gh := func(body string) func([]string) (string, error) {
-		return func(args []string) (string, error) {
-			calls = append(calls, args)
-			return `{"body":` + stringify(body) + `}`, nil
-		}
-	}
-	if got, err := FromRollback(gh("从哪发现：上线自查。"+RollbackLine), "12"); err != nil || !got {
-		t.Fatal(got, err)
-	}
-	if !reflect.DeepEqual(calls[0], []string{"issue", "view", "12", "--json", "body"}) {
-		t.Fatal(calls[0])
-	}
-	if got, _ := FromRollback(gh("## 问题\n\n页面 title 太长"), "13"); got {
-		t.Fatal("an ordinary body")
-	}
-	nullBody := func(args []string) (string, error) { return `{"body":null}`, nil }
-	if got, err := FromRollback(nullBody, "14"); err != nil || got {
-		t.Fatal("an issue with no body is an ordinary one")
-	}
-	if _, err := FromRollback(nullBody, "FA-577"); err == nil || !strings.Contains(err.Error(), "issue 号") {
+	rec3, err := BuildChangeRecord(resultOf("fail", "weeknight dinner ideas"), "", "2026-11-18", "PR #325", "noindex detected")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := FromRollback(func([]string) (string, error) { return "", fmt.Errorf("gh: not found") }, "12"); err == nil || !strings.Contains(err.Error(), "not found") {
+	if rec3.Status != "rollback" || rec3.Pages[0].Noindex {
+		t.Fatalf("unexpected rec3: %+v", rec3)
+	}
+	if _, err := AppendChangeRecord(recordsDir, rec3); err != nil {
 		t.Fatal(err)
+	}
+
+	// Default ListChanges returns pass rows only
+	rows, err := ListChanges(recordsDir, "2026-11-01", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 2 || rows[0].Date != "2026-11-16" || rows[0].Ref != "PR #321" || rows[0].Keyword != nil || !rows[0].Checks.Noindex {
+		t.Fatalf("unexpected pass rows since 2026-11-01: %+v", rows)
+	}
+
+	// status=all returns both pass and rollback rows since 2026-11-01
+	allRows, err := ListChanges(recordsDir, "2026-11-01", "all")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(allRows) != 4 || allRows[2].Status != "rollback" || allRows[2].Reason != "noindex detected" || allRows[2].Checks.Noindex {
+		t.Fatalf("unexpected all rows: %+v", allRows)
+	}
+}
+
+func TestBuildChangeRecordValidatesStatusVerdictAndDate(t *testing.T) {
+	if _, err := BuildChangeRecord(resultOf("not-live", "x"), "", "2026-11-16", "", ""); err == nil || !strings.Contains(err.Error(), "not-live") {
+		t.Fatalf("not-live should be refused: %v", err)
+	}
+	if _, err := BuildChangeRecord(resultOf("fail", "x"), "pass", "2026-11-16", "", ""); err == nil || !strings.Contains(err.Error(), "全过") {
+		t.Fatalf("fail marked as pass should be refused: %v", err)
+	}
+	if _, err := BuildChangeRecord(resultOf("pass", "x"), "invalid", "2026-11-16", "", ""); err == nil {
+		t.Fatal("invalid status should be refused")
+	}
+	if _, err := BuildChangeRecord(resultOf("pass", "x"), "pass", "16 Nov", "", ""); err == nil || !strings.Contains(err.Error(), "YYYY-MM-DD") {
+		t.Fatalf("bad date: %v", err)
+	}
+}
+
+func TestCheckConsecutiveRollbackTracksLatestStatusPerURLWithoutGH(t *testing.T) {
+	recordsDir := filepath.Join(t.TempDir(), "records")
+	urlA := "https://cookbook.example/blog/weeknight-dinners/"
+	urlB := "https://cookbook.example/blog/meal-prep/"
+	urlC := "https://cookbook.example/pricing"
+
+	// Missing file -> false
+	res, err := CheckConsecutiveRollback(recordsDir, []string{urlA})
+	if err != nil || res.ConsecutiveRollback || res.URLs[0].FromRollback {
+		t.Fatalf("empty ledger: %+v %v", res, err)
+	}
+
+	// Pass -> false
+	p1, _ := BuildChangeRecord(resultOf("pass", "k"), "pass", "2026-11-10", "PR #1", "")
+	_, _ = AppendChangeRecord(recordsDir, p1)
+	res, err = CheckConsecutiveRollback(recordsDir, []string{urlA})
+	if err != nil || res.ConsecutiveRollback || res.URLs[0].LastStatus != "pass" {
+		t.Fatalf("after pass: %+v %v", res, err)
+	}
+
+	// Rollback -> true for urlA and urlB, false for urlC
+	rb, _ := BuildChangeRecord(resultOf("fail", "k"), "rollback", "2026-11-12", "PR #2", "noindex")
+	_, _ = AppendChangeRecord(recordsDir, rb)
+	res, err = CheckConsecutiveRollback(recordsDir, []string{urlA, urlC})
+	if err != nil || !res.ConsecutiveRollback || !res.URLs[0].FromRollback || res.URLs[0].LastRef != "PR #2" || res.URLs[1].FromRollback {
+		t.Fatalf("after rollback: %+v %v", res, err)
+	}
+
+	// Subsequent pass resets consecutive rollback back to false
+	p2, _ := BuildChangeRecord(resultOf("pass", "k"), "pass", "2026-11-14", "PR #3", "")
+	_, _ = AppendChangeRecord(recordsDir, p2)
+	res, err = CheckConsecutiveRollback(recordsDir, []string{urlA, urlB})
+	if err != nil || res.ConsecutiveRollback || res.URLs[0].FromRollback || res.URLs[1].FromRollback {
+		t.Fatalf("after subsequent pass: %+v %v", res, err)
 	}
 }

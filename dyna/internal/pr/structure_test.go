@@ -38,12 +38,12 @@ func refused(t *testing.T, body, name, content, want string) *StructureError {
 
 // ---- the section table ----
 
-func TestTheSectionsAreProblemOutlineEvidenceRiskToDoLiveCheckInThatOrderWhateverOrderTheyWereWrittenIn(t *testing.T) {
-	want := []string{"problem", "outline", "evidence", "risk", "your-todo", "live-check"}
+func TestTheSectionsAreProblemOutlineEvidenceRiskToDoInThatOrderWhateverOrderTheyWereWrittenIn(t *testing.T) {
+	want := []string{"problem", "outline", "evidence", "risk", "your-todo"}
 	if strings.Join(Sections, ",") != strings.Join(want, ",") {
 		t.Fatal(Sections)
 	}
-	titles := []string{"问题", "概要", "证据", "合并风险", "要你做的事", "上线自查的网址"}
+	titles := []string{"问题", "概要", "证据", "合并风险", "要你做的事"}
 	for i, n := range want {
 		if Titles[n] != titles[i] {
 			t.Errorf("%s: %q", n, Titles[n])
@@ -52,7 +52,7 @@ func TestTheSectionsAreProblemOutlineEvidenceRiskToDoLiveCheckInThatOrderWhateve
 	if len(Titles) != len(want) {
 		t.Fatal(Titles)
 	}
-	// written backwards, the live-check URL first
+	// written backwards, your-todo first
 	body := ""
 	for i := len(want) - 1; i >= 0; i-- {
 		body = set(t, body, want[i], goodSections[want[i]])
@@ -69,12 +69,11 @@ func TestTheSectionsAreProblemOutlineEvidenceRiskToDoLiveCheckInThatOrderWhateve
 
 // goodSections is one section per name that passes every check.
 var goodSections = map[string]string{
-	"problem":    "学生重试失败的题会被多扣一次。\n\n| 谁 | 现象 |\n|---|---|\n| 学生 A | 点一次重试，额度少两次 |",
-	"outline":    "重试只重新分析这一题。\n\n" + view,
-	"evidence":   "- **之前**：点重试，额度少两次。\n  **之后**：点重试，额度少一次。\n\n" + view,
-	"risk":       "**门**：双向。撤销合并即可。\n**影响面**：分析页。",
-	"your-todo":  "说「合并」即可。",
-	"live-check": "https://cookbook.example/blog/a 目标词：weeknight dinner ideas",
+	"problem":   "学生重试失败的题会被多扣一次。\n\n| 谁 | 现象 |\n|---|---|\n| 学生 A | 点一次重试，额度少两次 |",
+	"outline":   "重试只重新分析这一题。\n\n" + view,
+	"evidence":  "- **之前**：点重试，额度少两次。\n  **之后**：点重试，额度少一次。\n\n" + view,
+	"risk":      "**门**：双向。撤销合并即可。\n**影响面**：分析页。",
+	"your-todo": "说「合并」即可。",
 }
 
 // ---- old sections ----
@@ -341,10 +340,6 @@ func TestSkillNamesSlashCommandsDynaCommandsAndOrdinaryWordsPassTheNamingCheck(t
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-}
-
-func TestTheLiveCheckStaysAUrlAndItsTargetWordNotCode(t *testing.T) {
-	refused(t, "", "live-check", "`apps/site/src/content/blog/a.md`", "say it in words")
 }
 
 // ---- no word count ----

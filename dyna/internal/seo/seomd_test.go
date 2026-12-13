@@ -237,3 +237,18 @@ func TestParseJSONOutputKeepsTheKeyOrderAndNulls(t *testing.T) {
 		}
 	}
 }
+
+func TestSiteRecordsDirReadsOptionalKeyOrNilWhenAbsent(t *testing.T) {
+	if s := mustParse(t, "## 站点\n- 域名：`a.example`\n"); s.Site.RecordsDir != nil {
+		t.Fatalf("expected nil when omitted, got %q", *s.Site.RecordsDir)
+	}
+	if s := mustParse(t, "## 站点\n- 记录目录：无\n"); s.Site.RecordsDir != nil {
+		t.Fatalf("expected nil for 无, got %q", *s.Site.RecordsDir)
+	}
+	if s := mustParse(t, "## 站点\n- 记录目录：`docs/records`\n"); str1(s.Site.RecordsDir) != "docs/records" {
+		t.Fatalf("got %q", str1(s.Site.RecordsDir))
+	}
+	if s := mustParse(t, "## 站点\n- 记录目录：docs/records\n"); str1(s.Site.RecordsDir) != "docs/records" {
+		t.Fatalf("got %q", str1(s.Site.RecordsDir))
+	}
+}

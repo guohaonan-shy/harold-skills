@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guohaonan-shy/harold-skills/dyna/internal/issues"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 )
 
@@ -24,13 +23,12 @@ import (
 type seoRun struct {
 	env   map[string]string
 	stdin string
-	gh    func(dir string) issues.GH
 	cwd   string
 }
 
 func (r seoRun) do(args ...string) (stdout, stderr string, code int) {
 	var out, errb bytes.Buffer
-	code = Run(append([]string{"seo"}, args...), IO{Stdin: strings.NewReader(r.stdin), Stdout: &out, Stderr: &errb, Env: envOf(r.env), GH: r.gh, Cwd: r.cwd})
+	code = Run(append([]string{"seo"}, args...), IO{Stdin: strings.NewReader(r.stdin), Stdout: &out, Stderr: &errb, Env: envOf(r.env), Cwd: r.cwd})
 	return out.String(), errb.String(), code
 }
 
@@ -73,10 +71,11 @@ func TestRegistryHasEverySeoCommandMarkedForSessionsWithTheArgumentsTheOldScript
 		t.Fatal(err)
 	}
 	want := []string{
-		"seo allocate", "seo check", "seo compare-audits", "seo due", "seo file-issues", "seo gaps", "seo merged-volume",
-		"seo og html", "seo og layouts", "seo og md5", "seo og render", "seo parse", "seo provenance", "seo record body",
-		"seo record from-rollback", "seo record list", "seo scope", "seo sync-context", "seo verify-live", "seo writing lint",
-		"seo writing map",
+		"seo allocate", "seo check", "seo compare-audits", "seo due", "seo gaps", "seo merged-volume",
+		"seo og html", "seo og layouts", "seo og md5", "seo og render", "seo parse", "seo provenance",
+		"seo record add", "seo record list", "seo record rollback-check", "seo scope", "seo sync-context",
+		"seo verify-live", "seo workspace list", "seo workspace register", "seo workspace set", "seo workspace show",
+		"seo writing lint", "seo writing map",
 	}
 	var have []string
 	for _, c := range reg.Commands {
@@ -106,24 +105,28 @@ func TestRegistryHasEverySeoCommandMarkedForSessionsWithTheArgumentsTheOldScript
 		return strings.Join(fs, ",")
 	}
 	for name, want := range map[string]string{
-		"seo allocate":     "context,spent,today",
-		"seo check":        "desc-max,desc-min,filter,hook,strict,title-max,title-min",
-		"seo scope":        "base,files,image-dir",
-		"seo og layouts":   "assets",
-		"seo og html":      "assets",
-		"seo og render":    "assets,html",
-		"seo og md5":       "url",
-		"seo writing lint": "config,format,lang,seo-md",
-		"seo writing map":  "site",
-		"seo file-issues":  "date,dry-run",
-		"seo verify-live":  "interval,max-wait,urls,wait",
-		"seo record body":  "merged,pr",
-		"seo record list":  "since",
-		"seo provenance":   "branch",
-		"seo parse":        "",
-		"seo due":          "",
-		"seo gaps":         "",
-		"seo sync-context": "",
+		"seo allocate":              "context,spent,today",
+		"seo check":                 "desc-max,desc-min,filter,hook,strict,title-max,title-min",
+		"seo scope":                 "base,files,image-dir",
+		"seo og layouts":            "assets",
+		"seo og html":               "assets",
+		"seo og render":             "assets,html",
+		"seo og md5":                "url",
+		"seo writing lint":          "config,format,lang,seo-md",
+		"seo writing map":           "site",
+		"seo verify-live":           "interval,max-wait,urls,wait",
+		"seo record add":            "date,reason,ref,status",
+		"seo record list":           "since,status",
+		"seo record rollback-check": "",
+		"seo workspace show":        "cwd,project",
+		"seo workspace set":         "",
+		"seo workspace register":    "remote,repo",
+		"seo workspace list":        "",
+		"seo provenance":            "branch",
+		"seo parse":                 "",
+		"seo due":                   "",
+		"seo gaps":                  "",
+		"seo sync-context":          "",
 	} {
 		if got := flags(name); got != want {
 			t.Errorf("%s flags: %q, want %q", name, got, want)
@@ -182,22 +185,13 @@ type hookWorld struct {
 	env  map[string]string
 }
 
-// hookRepo is a fake home that registers example-app (its directory in home holds SEO.md when seoMd, and a docs/ — that
-// is what "moved" means), and a code repository with that origin and a built site.
+// hookRepo is a fake seo-expert workspace that registers example-app (its directory in the workspace holds SEO.md when
+// seoMd), and a code repository with that origin and a built site.
 func hookRepo(t *testing.T, seoMd, bad, moved, inRepo bool) hookWorld {
 	t.Helper()
 	base := realTemp(t)
-	home := filepath.Join(base, "home")
+	wsDir := filepath.Join(base, "seo-ws")
 	root := filepath.Join(base, "code")
-	write(t, filepath.Join(home, "AGENTS.md"), "# 设备\n\n## 项目\n\nexample-app（一个例子）: ~/projects/example-app. Clone from https://github.com/acme/example-app if missing.\n")
-	if moved {
-		if err := os.MkdirAll(filepath.Join(home, "projects", "example-app", "docs"), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if seoMd {
-			write(t, filepath.Join(home, "projects", "example-app", "SEO.md"), hookSeoMd)
-		}
-	}
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -206,6 +200,15 @@ func hookRepo(t *testing.T, seoMd, bad, moved, inRepo bool) hookWorld {
 		cmd.Dir = root
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%v %s", err, out)
+		}
+	}
+	if moved {
+		write(t, filepath.Join(wsDir, "seo-projects.json"), `{"projects":{"example-app":{"remote":"github.com/acme/example-app"}}}`+"\n")
+		if err := os.MkdirAll(filepath.Join(wsDir, "projects", "example-app"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if seoMd {
+			write(t, filepath.Join(wsDir, "projects", "example-app", "SEO.md"), hookSeoMd)
 		}
 	}
 	if inRepo {
@@ -217,7 +220,7 @@ func hookRepo(t *testing.T, seoMd, bad, moved, inRepo bool) hookWorld {
 	}
 	write(t, filepath.Join(root, "site/dist/index.html"), page(title))
 	write(t, filepath.Join(root, "app/dist/index.html"), "app build")
-	return hookWorld{root: root, env: map[string]string{"IDEA_LOOP_HOME": home, "HOME": base, "IDEA_LOOP_SEO_HOOK_DIR": t.TempDir()}}
+	return hookWorld{root: root, env: map[string]string{"SEO_EXPERT_HOME": wsDir, "HOME": base, "IDEA_LOOP_SEO_HOOK_DIR": t.TempDir()}}
 }
 
 func (w hookWorld) hook(event, cwd, id string, extra map[string]any) (string, int) {
@@ -259,7 +262,7 @@ func TestHookTheSiteBuildThatLeftAnErrorIsReportedBackWithExitTwo(t *testing.T) 
 	}
 	rebuilt(t, w, "")
 	errs, code := w.hook("PostToolUse", w.root, "t1", nil)
-	if code != 2 || !strings.Contains(errs, "Missing <title>") || !strings.Contains(errs, "seo-writing/references/checks.md") || strings.Contains(errs, "idea-loop:seo-check") || !strings.HasPrefix(errs, "构建产物 "+filepath.Join(w.root, "site/dist")+" 有 SEO error") || !strings.HasSuffix(errs, "改完重新构建；每条规则的理由见 idea-loop 插件的 skills/seo/seo-writing/references/checks.md。\n") {
+	if code != 2 || !strings.Contains(errs, "Missing <title>") || !strings.Contains(errs, "seo-writing/references/checks.md") || strings.Contains(errs, "idea-loop:seo-check") || !strings.HasPrefix(errs, "构建产物 "+filepath.Join(w.root, "site/dist")+" 有 SEO error") || !strings.HasSuffix(errs, "改完重新构建；每条规则的理由见 seo-expert 插件的 skills/seo-writing/references/checks.md。\n") {
 		t.Fatal(code, errs)
 	}
 }
@@ -584,146 +587,96 @@ func TestVerifyLiveNoURLsAnUnreadableSeoMdOrAURLWithoutAPageInTheBuildExitOneWit
 	}
 }
 
-// ---- the commands that write or read GitHub for a project in home ----
+// ---- workspace resolution and local changes.jsonl ledger ----
 
-type ghLog struct{ calls [][]string }
-
-func (l *ghLog) factory(answers map[string]string) func(dir string) issues.GH {
-	return func(dir string) issues.GH {
-		return func(args []string) (string, error) {
-			l.calls = append(l.calls, args)
-			for prefix, answer := range answers {
-				if strings.HasPrefix(strings.Join(args, " "), prefix) {
-					return answer, nil
-				}
-			}
-			return "", nil
-		}
-	}
-}
-
-// projectHome is a fake home with project example-app (repo o/r), whose docs/ and ISSUE_TRACKER.md are returned.
-func projectHome(t *testing.T) (docs string, env map[string]string) {
-	t.Helper()
+func TestWorkspaceShowSetRegisterAndListWorkWithoutHome(t *testing.T) {
 	base := realTemp(t)
-	home := filepath.Join(base, "home")
-	write(t, filepath.Join(home, "AGENTS.md"), "# 设备\n\n## 项目\n\nexample-app（一个例子）: ~/code/example-app. Clone from https://github.com/o/r if missing.\n")
-	docs = filepath.Join(home, "projects", "example-app", "docs")
-	if err := os.MkdirAll(docs, 0o755); err != nil {
+	homeDir := filepath.Join(base, "home-user")
+	customDir := filepath.Join(base, "custom-ws")
+	envDir := filepath.Join(base, "env-ws")
+	repo := filepath.Join(base, "repo")
+	if err := os.MkdirAll(repo, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	write(t, filepath.Join(home, "projects", "example-app", "ISSUE_TRACKER.md"), "# Issue tracker：GitHub\n\n## 分类 label\n\n- `bug`：缺陷\n- `seo`：搜索流量\n  - `technical`：技术\n")
-	return docs, map[string]string{"IDEA_LOOP_HOME": home, "HOME": base}
-}
 
-const findingJSON = `[{"direction":"technical","kind":"missing-meta-description","title":"页面没有 meta description","targets":["https://cookbook.example/a"],"evidence":{"what":"get_audit_pages limit 1000","when":"2026-10-20","values":"metaDescription 为空"},"repro":"get_audit_pages，看 metaDescription 为空的行","fix":"每页写一句描述","acceptance":["页面 head 里有 meta description"]},{"direction":"geo","uncollected":"没有 AI 可见性跟踪"},{"direction":"pages","kind":"low-ctr","title":"CTR 只有 1.1%","evidence":"x","repro":"y","acceptance":["z"]}]`
-
-func TestFileIssuesDryRunOpensNothingAndLiveRunOpensTheIssuesInTheProjectsRepoWithItsType(t *testing.T) {
-	docs, env := projectHome(t)
-	findings := write(t, filepath.Join(t.TempDir(), "findings.json"), findingJSON)
-	log := &ghLog{}
-	gh := log.factory(map[string]string{"issue list": "[]", "issue create": "https://github.com/o/r/issues/41\n", "issue view": `{"labels":[]}`})
-	out, errs, code := seoRun{env: env, gh: gh}.do("file-issues", docs, findings, "--dry-run", "--date=2026-11-06")
-	if code != 0 || errs != "" {
-		t.Fatal(code, errs)
-	}
-	var r struct {
-		Created []struct {
-			Number *int
-			Title  string
-		}
-		Rejected []struct{ Title, Reason string }
-		Untyped  bool
-	}
-	if err := json.Unmarshal([]byte(out), &r); err != nil || len(r.Created) != 1 || r.Created[0].Number != nil || r.Created[0].Title != "SEO（技术 SEO 与索引）：页面没有 meta description" ||
-		len(r.Rejected) != 1 || r.Rejected[0].Title != "CTR 只有 1.1%" || !strings.Contains(r.Rejected[0].Reason, "分子分母") || r.Untyped {
-		t.Fatal(out, err)
-	}
-	for _, c := range log.calls {
-		if c[1] == "create" || c[1] == "edit" || c[1] == "comment" {
-			t.Fatal("a dry run writes nothing:", c)
-		}
-		if c[2] != "-R" || c[3] != "o/r" {
-			t.Fatalf("every gh call is aimed at the project's repo: %v", c)
-		}
-	}
-	log.calls = nil
-	out, errs, code = seoRun{env: env, gh: gh}.do("file-issues", docs, findings, "--date=2026-11-06")
-	if code != 0 || errs != "" || !strings.Contains(out, `"number": 41`) {
+	// Empty HOME -> defaults to ~/.seo-expert
+	out, errs, code := seoRun{env: map[string]string{"HOME": homeDir}, cwd: repo}.do("workspace", "show")
+	if code != 0 || errs != "" || !strings.Contains(out, `"source": "default"`) || !strings.Contains(out, filepath.Join(homeDir, ".seo-expert")) {
 		t.Fatal(code, errs, out)
 	}
-	var sawLabel bool
-	for _, c := range log.calls {
-		if c[1] == "edit" && strings.Contains(strings.Join(c, " "), "--add-label type:seo/technical") {
-			sawLabel = true
-		}
-		if c[1] == "create" && strings.Contains(strings.Join(c, " "), "--label") {
-			t.Fatal("no status label at creation")
-		}
-	}
-	if !sawLabel {
-		t.Fatal(log.calls)
-	}
-}
 
-func TestFileIssuesRefusesUsageADocsOutsideHomeAndAFindingsFileThatIsNotAList(t *testing.T) {
-	docs, env := projectHome(t)
-	findings := write(t, filepath.Join(t.TempDir(), "findings.json"), findingJSON)
-	if _, errs, code := (seoRun{env: env}).do("file-issues", docs); code != 1 || !strings.Contains(errs, "usage") {
-		t.Fatal(code, errs)
-	}
-	if _, errs, code := (seoRun{env: env}).do("file-issues", docs, findings, "--date=yesterday"); code != 1 || !strings.Contains(errs, "usage") {
-		t.Fatal(code, errs)
-	}
-	object := write(t, filepath.Join(t.TempDir(), "o.json"), `{"a":1}`)
-	if _, errs, code := (seoRun{env: env}).do("file-issues", docs, object); code != 1 || !strings.Contains(errs, "不是发现清单") {
-		t.Fatal(code, errs)
-	}
-	outside := t.TempDir()
-	if _, errs, code := (seoRun{env: env}).do("file-issues", outside, findings); code != 1 || errs == "" {
-		t.Fatal("a docs outside home stops with the project map's sentence:", code, errs)
-	}
-}
-
-func TestRecordListAndFromRollbackReadTheProjectsRepositoryNotWhateverRepositoryDocsSitsIn(t *testing.T) {
-	docs, env := projectHome(t)
-	log := &ghLog{}
-	gh := log.factory(map[string]string{"issue list": "[]", "issue view": `{"body":"x"}`})
-	out, errs, code := seoRun{env: env, gh: gh}.do("record", "list", docs)
-	if code != 0 || errs != "" || out != "[]\n" {
+	// workspace set writes ~/.seo-expert/config.json
+	out, errs, code = seoRun{env: map[string]string{"HOME": homeDir}}.do("workspace", "set", customDir)
+	if code != 0 || errs != "" || !strings.Contains(out, `"source": "config"`) || !strings.Contains(out, customDir) {
 		t.Fatal(code, errs, out)
 	}
-	if got := strings.Join(log.calls[0], " "); !strings.HasPrefix(got, "issue list -R o/r --state closed --label type:seo") {
-		t.Fatal(got)
-	}
-	out, errs, code = seoRun{env: env, gh: gh}.do("record", "from-rollback", docs, "12")
-	if code != 0 || errs != "" || out != `{"issue":12,"fromRollback":false}`+"\n" {
+
+	// register + SEO.md with 记录目录
+	out, errs, code = seoRun{env: map[string]string{"HOME": homeDir}, cwd: repo}.do("workspace", "register", "cookbook", "--repo="+repo)
+	if code != 0 || errs != "" || !strings.Contains(out, `"project": "cookbook"`) {
 		t.Fatal(code, errs, out)
 	}
-	if got := strings.Join(log.calls[1], " "); !strings.HasPrefix(got, "issue view -R o/r 12 --json body") {
-		t.Fatal(got)
+	write(t, filepath.Join(customDir, "projects", "cookbook", "SEO.md"), "## 站点\n- 域名：`cookbook.example`\n- 记录目录：`docs/records`\n")
+
+	out, errs, code = seoRun{env: map[string]string{"HOME": homeDir}, cwd: repo}.do("workspace", "show")
+	if code != 0 || errs != "" || !strings.Contains(out, filepath.Join(customDir, "projects", "cookbook", "docs", "records")) {
+		t.Fatal(code, errs, out)
 	}
-	if _, errs, code := (seoRun{env: env, gh: gh}).do("record", "list", docs, "--since=Nov"); code != 1 || !strings.Contains(errs, "--since") {
-		t.Fatal(code, errs)
+
+	// SEO_EXPERT_HOME overrides config.json
+	out, errs, code = seoRun{env: map[string]string{"HOME": homeDir, "SEO_EXPERT_HOME": envDir}}.do("workspace", "show")
+	if code != 0 || errs != "" || !strings.Contains(out, `"source": "env"`) || !strings.Contains(out, envDir) {
+		t.Fatal(code, errs, out)
 	}
-	if _, _, code := (seoRun{env: env, gh: gh}).do("record", "from-rollback", docs, "FA-577"); code != 1 {
-		t.Fatal("not an issue number")
+
+	// list returns registered project
+	out, errs, code = seoRun{env: map[string]string{"HOME": homeDir}}.do("workspace", "list")
+	if code != 0 || errs != "" || !strings.Contains(out, `"name": "cookbook"`) {
+		t.Fatal(code, errs, out)
 	}
 }
 
-func TestRecordBodyWritesTheCommentOfAPassedCheckAndRefusesAFailedOne(t *testing.T) {
+func TestRecordAddListAndRollbackCheckUseLocalLedgerWithoutGH(t *testing.T) {
 	dir := t.TempDir()
-	item := `{"ok":true,"detail":""}`
-	result := write(t, filepath.Join(dir, "r.json"), `{"verdict":"pass","pages":[{"url":"https://cookbook.example/a/","keyword":"k","status":`+item+`,"noindex":`+item+`,"meta":`+item+`,"sitemap":`+item+`}],"failed":[]}`)
-	out, errs, code := seoRun{}.do("record", "body", result, "--merged=2026-11-16", "--pr=321")
-	if code != 0 || errs != "" || !strings.HasPrefix(out, "上线自查：全过（1 个网址，合并日 2026-11-16，PR #321）") || !strings.Contains(out, "<!-- seo-live-check: {") {
+	recordsDir := filepath.Join(dir, "records")
+	ok := `{"ok":true,"detail":""}`
+	bad := `{"ok":false,"detail":"noindex"}`
+	passFile := write(t, filepath.Join(dir, "pass.json"), `{"verdict":"pass","pages":[{"url":"https://cookbook.example/a/","keyword":"k","status":`+ok+`,"noindex":`+ok+`,"meta":`+ok+`,"sitemap":`+ok+`}],"failed":[]}`)
+	failFile := write(t, filepath.Join(dir, "fail.json"), `{"verdict":"fail","pages":[{"url":"https://cookbook.example/a/","keyword":"k","status":`+ok+`,"noindex":`+bad+`,"meta":`+ok+`,"sitemap":`+ok+`}],"failed":[{"url":"https://cookbook.example/a/","item":"noindex","detail":"noindex"}]}`)
+
+	// Add pass
+	out, errs, code := seoRun{}.do("record", "add", recordsDir, passFile, "--date=2026-11-16", "--ref=PR #321")
+	if code != 0 || errs != "" || !strings.Contains(out, `"status": "pass"`) {
 		t.Fatal(code, errs, out)
 	}
-	failed := write(t, filepath.Join(dir, "f.json"), `{"verdict":"fail","pages":[],"failed":[]}`)
-	if _, errs, code := (seoRun{}).do("record", "body", failed, "--merged=2026-11-16"); code != 1 || !strings.Contains(errs, "全过") {
+
+	// List --since reads back pass
+	out, errs, code = seoRun{}.do("record", "list", recordsDir, "--since=2026-11-01")
+	if code != 0 || errs != "" || !strings.Contains(out, `"url": "https://cookbook.example/a/"`) || !strings.Contains(out, `"ref": "PR #321"`) {
+		t.Fatal(code, errs, out)
+	}
+	if _, errs, code := (seoRun{}).do("record", "list", recordsDir, "--since=Nov"); code != 1 || !strings.Contains(errs, "--since") {
 		t.Fatal(code, errs)
 	}
-	if _, errs, code := (seoRun{}).do("record", "body", result); code != 1 || !strings.Contains(errs, "YYYY-MM-DD") {
+
+	// Rollback check before rollback is false
+	out, errs, code = seoRun{}.do("record", "rollback-check", recordsDir, "https://cookbook.example/a/")
+	if code != 0 || errs != "" || !strings.Contains(out, `"consecutiveRollback": false`) {
+		t.Fatal(code, errs, out)
+	}
+
+	// Add rollback and check again -> true
+	out, errs, code = seoRun{}.do("record", "add", recordsDir, failFile, "--date=2026-11-18", "--ref=PR #325", "--reason=noindex")
+	if code != 0 || errs != "" || !strings.Contains(out, `"status": "rollback"`) {
+		t.Fatal(code, errs, out)
+	}
+	out, errs, code = seoRun{}.do("record", "rollback-check", recordsDir, "https://cookbook.example/a/")
+	if code != 0 || errs != "" || !strings.Contains(out, `"consecutiveRollback": true`) {
+		t.Fatal(code, errs, out)
+	}
+
+	// Old file-issues command is gone
+	if _, errs, code := (seoRun{}).do("file-issues"); code != 1 || !strings.Contains(errs, "不认识的命令") {
 		t.Fatal(code, errs)
 	}
 }

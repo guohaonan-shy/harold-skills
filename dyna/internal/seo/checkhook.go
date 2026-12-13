@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/hookio"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/jsstr"
 )
@@ -145,15 +144,15 @@ func ErrorsOnly(report string) string {
 
 // HookDeps is what the hook reaches outside the process through.
 type HookDeps struct {
-	Env    home.Env
+	Env    Env
 	Stdin  io.Reader
 	Stdout io.Writer
 	Now    func() time.Time
 }
 
-func (h HookDeps) env() home.Env {
+func (h HookDeps) env() Env {
 	if h.Env == nil {
-		return home.OSEnv
+		return OSEnv
 	}
 	return h.Env
 }
@@ -184,9 +183,9 @@ type hookTarget struct {
 }
 
 // target is the build output directory and check arguments SEO.md declares for the project around cwd, or nil. SEO.md
-// is in the project's directory in home; the output directory it names is relative to the code repository (the
-// worktree the build ran in). A project that has not moved into home, or one that cannot be recognised, has no SEO.md
-// to read: nil, and every command passes untouched.
+// is in the project's directory inside the seo-expert workspace; the output directory it names is relative to the code
+// repository (the worktree the build ran in). A project that is not registered in the workspace has no SEO.md to read:
+// nil, and every command passes untouched.
 func (h HookDeps) target(cwd string) *hookTarget {
 	if cwd == "" {
 		return nil
@@ -201,11 +200,11 @@ func (h HookDeps) target(cwd string) *hookTarget {
 		return nil
 	}
 	root := jsstr.Trim(string(out))
-	found := home.Locate(cwd, h.env(), "")
-	if !found.OK {
+	found, err := LocateProject(cwd, "", h.env())
+	if err != nil || found.Project == "" {
 		return nil
 	}
-	seo, err := ReadSeoMd(filepath.Join(found.ProjectDir, "SEO.md"))
+	seo, err := ReadSeoMd(found.SeoMd)
 	if err != nil || seo.Build.DistDir == nil {
 		return nil
 	}
@@ -306,6 +305,6 @@ func (h HookDeps) Run() error {
 	return ev.PostToolFeedback(h.Stdout, strings.Join([]string{
 		fmt.Sprintf("构建产物 %s 有 SEO error：", t.dist),
 		ErrorsOnly(stdout),
-		"改完重新构建；每条规则的理由见 idea-loop 插件的 skills/seo/seo-writing/references/checks.md。",
+		"改完重新构建；每条规则的理由见 seo-expert 插件的 skills/seo-writing/references/checks.md。",
 	}, "\n"))
 }
