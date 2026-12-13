@@ -585,10 +585,10 @@ func TestReferenceFilesAreCheckedForBrokenLinksAndNothingElse(t *testing.T) {
 	}
 
 	for _, f := range []string{
-		filepath.Join(w.ideaLoop, "references", "conventions.md"),              // a plugin-level reference
-		filepath.Join(w.ideaLoop, "skills", "x", "SKILL-MECHANICS.md"),         // another note beside a SKILL.md
-		filepath.Join(w.ideaLoop, "skills", "x", "references", "deep", "b.md"), // nested under references/
-		filepath.Join(w.ideaLoop, "agents", "a.md"),                            // an agent definition
+		filepath.Join(w.ideaLoop, "references", "conventions.md"),
+		filepath.Join(w.ideaLoop, "skills", "x", "SKILL-MECHANICS.md"),
+		filepath.Join(w.ideaLoop, "skills", "x", "references", "deep", "b.md"),
+		filepath.Join(w.ideaLoop, "agents", "a.md"),
 		filepath.Join(w.home, "projects", "demo", "skills", "x", "references", "c.md"),
 	} {
 		writeFile(t, f, "[gone](nope.md)\n")
