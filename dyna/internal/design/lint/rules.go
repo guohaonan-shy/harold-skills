@@ -51,8 +51,9 @@ var (
 	reStyle   = jsx.Re(`<style[\s\S]*?</style>`, "i")
 	reTag     = jsx.Re(`<[^>]+>`, "")
 	reBlock   = jsx.Re(`<style[^>]*>([\s\S]*?)</style>`, "i")
-	reInline  = jsx.Re(`style\s*=\s*"([^"]*)"`, "i")
-	reSpaces  = jsx.Re(`\s+`, "")
+	// HTML allows style="…", style='…' and a bare style=…; the leading space keeps data-style and the like out
+	reInline = jsx.Re(`(?:^|\s)style\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`+"`"+`]+))`, "i")
+	reSpaces = jsx.Re(`\s+`, "")
 )
 
 // visibleText strips script/style/comments, then tags, to the user-visible text.
@@ -73,7 +74,7 @@ func cssText(html string) string {
 		parts = append(parts, m[1])
 	}
 	for _, m := range reInline.FindAllStringSubmatch(html, -1) {
-		parts = append(parts, m[1])
+		parts = append(parts, m[1]+m[2]+m[3])
 	}
 	return strings.Join(parts, "\n")
 }

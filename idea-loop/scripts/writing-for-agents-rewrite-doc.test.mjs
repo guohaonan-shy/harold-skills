@@ -4,9 +4,7 @@
  * and the 规矩的归属 table. They live in the skill's own reference file; the main file keeps one pointer that
  * says when to read it.
  *
- * Spec skill-rewrite, ticket 01. Before: the skill had no checklist, no command classification, the main body
- * was 4675 characters (no room for a new branch), and no table said which skill owns which shared rule — so
- * each rewrite re-decided those per file. These checks pin where the four things live and the shape each must
+ * With them written down once, a rewrite does not re-decide them per file. These checks pin where the four things live and the shape each must
  * keep; whether a rewrite applying them reads better is judged by review's Standards axis.
  */
 import { test } from 'node:test';

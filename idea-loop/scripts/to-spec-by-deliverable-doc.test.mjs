@@ -2,10 +2,9 @@
  * Tripwire — to-spec's template is written for the downstream agents (tickets, explorer, implementer, review): seven
  * sections, each opening with a line saying what it gives them; what only a human would read is gone from it.
  *
- * Spec spec-for-agents (issue #451), ticket 02. Before: the template named a human as the reader and carried a verdict
- * line per issue, reproduction figures, a root-cause sub-section, an opening sequence diagram, backend / front-end-internal
- * sub-sections and a story tree per scenario, none of which any downstream agent reads (the spec's problem statement lists
- * who reads what). These checks pin: the seven sections, each with a 「给下游什么」 line; the kept pieces (the opening
+ * Nothing in the template is there for a human reader alone: no verdict line per issue, reproduction figures, root-cause
+ * sub-section, opening sequence diagram, backend / front-end-internal sub-sections or story tree per scenario, since no
+ * downstream agent reads them. These checks pin: the seven sections, each with a 「给下游什么」 line; the kept pieces (the opening
  * 「需要 grill」, 「前端交互」, 「待定」, seams, the other entrances of the same behaviour); the dropped ones are not asked for;
  * step 5 is 「交 spec」: the human reads a paragraph in the conversation (现状 → 目标 → 要你定), not the spec; and a spec
  * written from the template's own lines is read correctly by the command line (what still waits for a human, whether it

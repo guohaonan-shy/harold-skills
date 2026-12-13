@@ -147,7 +147,7 @@ import { checkCasesDir, loadCases, revealingWordsIn, validateCase } from './case
 import { appendReplayResults, describeExercised, reviewLoopPath, summarizeResults } from './queue.mjs';
 import {
   DEFAULT_ABLATION_RUNS, DEFAULT_ABLATION_THRESHOLD, ablationVerdictsBySide, aggregateReadAudits, applyExercised, auditTranscriptReads,
-  buildAblationJudgePrompt, buildArtifact, buildJudgePrompt, buildWorkerPrompt, decideAblationVerdict, decideOutcome, estimateAblationCostUsd,
+  buildAblationJudgePrompt, buildArtifact, buildJudgePrompt, buildWorkerPrompt, codexJudgeOutcome, decideAblationVerdict, decideOutcome, estimateAblationCostUsd,
   estimateCostUsd, exercisedBy, fileBody, formatAblationReport, homeAgentsMd, homeCopyEntries, homeProjectName, homeRemote, homeSourceOf,
   normalizeAblationTarget, parseAblationVerdict, parseOverrides, parseVerdict, productsInOrder, projectMapMd, registerProject, relabelLarge,
   removeMarkdownSection, replayChildEnv, BROWSER_MCP_SERVER, RULES_FILE, RULES_MEMORY_FILE, rulesMemoryMd, sectionsOf, settleVerdicts,
@@ -876,11 +876,12 @@ async function executeReplay(opts, t, c, { runLarge = false } = {}) {
     writeFileSync(promptFile, judgePrompt);
     process.stdout.write('— 判定（Codex）…');
     const cx = await runCodexJudge({ codex, promptFile, cwd: judgeDir, outPath: join(judgeDir, 'codex.stdout.txt'), timeoutMs: opts.timeoutMin * 60_000, env: childEnv });
-    if (cx.text) {
-      judgeText = cx.text;
+    const use = codexJudgeOutcome(cx, parseVerdict);
+    if (use.use) {
+      judgeText = use.text;
       console.log(' 完成（不占 Claude 额度）');
     } else {
-      console.log(` Codex 没给出判定（${cx.why}），评委退回 Claude`);
+      console.log(` Codex 没给出判定（${use.why}），评委退回 Claude`);
       judge = 'claude';
     }
   }
@@ -1217,11 +1218,12 @@ async function executeAblationTrial(opts, t, c, { ablated, pluginDiff, pluginRel
     writeFileSync(promptFile, judgePrompt);
     process.stdout.write(`  [第 ${trialIndex} 次] 盲测评分（Codex）…`);
     const cx = await runCodexJudge({ codex, promptFile, cwd: judgeDir, outPath: join(judgeDir, 'codex.stdout.txt'), timeoutMs: timeoutMin * 60_000, env: childEnv });
-    if (cx.text) {
-      judgeText = cx.text;
+    const use = codexJudgeOutcome(cx, parseAblationVerdict);
+    if (use.use) {
+      judgeText = use.text;
       console.log(' 完成（不占 Claude 额度）');
     } else {
-      console.log(` Codex 没给出判定（${cx.why}），评委退回 Claude`);
+      console.log(` Codex 没给出判定（${use.why}），评委退回 Claude`);
       judge = 'claude';
     }
   }

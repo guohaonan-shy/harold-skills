@@ -2,11 +2,8 @@
  * Tripwire — the pr skill is written from its reader: one deliverable, the PR description, with a table of
  * its sections and what each gives the reader; the Review 汇报 and the review loop file belong to pr-review.
  *
- * Spec who-decides, ticket 03 (issue #80) split the pr skill by deliverable (the PR description on GitHub, and
- * one Review 汇报 in the conversation kept in the review-loop file). Spec pr-five-sections, ticket 02 (issue
- * #452) cut the description to five sections (问题, 概要, 证据, 合并风险, 要你做的事; an SEO PR adds 上线自查的网址)
- * and moved the Review 汇报 and the review loop file, with everything about showing them, into pr-review. These
- * checks pin: the one section table (three columns, no empty cell, the script section names in order), the
+ * The description has five sections (问题, 概要, 证据, 合并风险, 要你做的事; an SEO PR adds 上线自查的网址); the
+ * Review 汇报 and the review loop file, with everything about showing them, are pr-review's. These checks pin: the one section table (three columns, no empty cell, the script section names in order), the
  * template headings, the references of both skills, nothing of the old structure left in pr, the 汇报 item
  * format pointing at home's 一道题 instead of restating it, no pointer at the removed files or names, the
  * shared writing rules cited from evidence and verify rather than restated, and the 「视图菜单」 section dyna prints.

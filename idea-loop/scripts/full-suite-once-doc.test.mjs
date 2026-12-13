@@ -1,7 +1,7 @@
 /**
  * Tripwire — with no checks on the PR, the full suite runs once per head, and three places say it the same way.
  *
- * Spec skill-structure-checks, ticket 03. implement's 「等 CI」 records the local run with `dyna pr full-suite record`;
+ * implement's 「等 CI」 records the local run with `dyna pr full-suite record`;
  * pr-review's mechanical checks (run-a-round.md and review-standards.md) `show` the head first and reuse a green
  * record as `复用 <head> 的本机结果`; the repository's REVIEW.md says in its first sentence where the full suite runs.
  * The commands themselves are tested in dyna/internal/pr (fullsuite_test.go).

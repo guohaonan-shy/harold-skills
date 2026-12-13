@@ -265,7 +265,7 @@ test('design-change-sync: the judge gives opinions, the human decides; no stop t
   assert.match(sync, /--context/);
 });
 
-// Primary end first, other sizes after the sign-off (ticket 07): phase one and two work on one viewport only, and a
+// Primary end first, other sizes after the sign-off: phase one and two work on one viewport only, and a
 // phase three adapts the signed version to the rest, so the sizes stop pulling one design in two directions.
 const judge = read('agents', 'ui-master.md');
 
@@ -334,7 +334,7 @@ test('the judge scores a phase-three viewport by "consistent with the primary, u
   assert.match(judge, /1–10/);
 });
 
-// Review round 4 of spec uiux-refine-merge (S1, C1, C3, C4): the restart table picks one phase, and the places that use
+// The restart table picks one phase, and the places that use
 // another skill say so in the plugin's wording.
 test('restart: the phase-three marker is looked at first and the first hit stops, so an interrupted phase three (latest adapt version has only an adapt score) goes back to phase three', () => {
   const resume = ref('resume.md');
@@ -356,7 +356,7 @@ test('阶段三 says where each score comes from, not a command that merges them
   assert.doesNotMatch(ref('phase-three.md'), /jq /, 'phase-three.md: a merge command is back');
 });
 
-// Review round 5 of spec uiux-refine-merge (S1, S2): phase three counts its own stop sequence and picks the judge opinion
+// Phase three counts its own stop sequence and picks the judge opinion
 // by why it stopped.
 test('阶段三 counts its stop sequence from this adaptation\'s first version; scores left by an earlier adaptation do not count', () => {
   const three = ref('phase-three.md');

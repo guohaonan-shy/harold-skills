@@ -257,6 +257,19 @@ export function applyExercised(decision, exercised) {
  * {"A": {"answer": "是|否", "cite": "出处"}, "B": {...}}. Takes the last such object in the text.
  */
 export function parseVerdict(text) {
+  return readJudgeJson(text, (obj) => {
+    const out = {};
+    for (const k of ['A', 'B']) {
+      const answer = normalizeAnswer(obj?.[k]?.answer);
+      if (!answer) return null;
+      out[k] = { answer, cite: String(obj[k].cite ?? '') };
+    }
+    return out;
+  });
+}
+
+/** Only missing closing braces are ever added: a broader repair would turn a judge answer that was really cut off into a verdict. */
+function readJudgeJson(text, read) {
   const s = String(text ?? '');
   const candidates = [];
   for (let i = s.indexOf('{'); i >= 0; i = s.indexOf('{', i + 1)) {
@@ -270,15 +283,46 @@ export function parseVerdict(text) {
     }
   }
   for (const obj of candidates.reverse()) {
-    const out = {};
-    for (const k of ['A', 'B']) {
-      const answer = normalizeAnswer(obj?.[k]?.answer);
-      if (!answer) break;
-      out[k] = { answer, cite: String(obj[k].cite ?? '') };
-    }
-    if (out.A && out.B) return out;
+    const out = read(obj);
+    if (out) return out;
   }
-  return null;
+  const closed = closeTrailingBraces(s);
+  if (!closed) return null;
+  try {
+    return read(JSON.parse(closed)) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** A text ending inside a string was cut off, not just left unclosed, so it is not closed; nor is an open array, which no verdict has. */
+function closeTrailingBraces(s) {
+  const start = s.indexOf('{');
+  if (start < 0) return null;
+  const body = s.slice(start).replace(/\s*(```\s*)?$/, '');
+  const open = [];
+  let inString = false;
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    if (inString) {
+      if (ch === '\\') i++;
+      else if (ch === '"') inString = false;
+    } else if (ch === '"') inString = true;
+    else if (ch === '{' || ch === '[') open.push(ch);
+    else if (ch === '}' || ch === ']') open.pop();
+  }
+  if (inString || !open.length || open.includes('[')) return null;
+  return body + '}'.repeat(open.length);
+}
+
+/**
+ * Whether the runner takes the Codex judge's answer: only when Codex printed text and `parse` reads a verdict from it. Otherwise
+ * `{use: false, why}` and the judge falls back to Claude; `why` is Codex's own reason for printing nothing, or that it could not be read.
+ */
+export function codexJudgeOutcome(cx, parse) {
+  if (!cx?.text) return { use: false, why: cx?.why ?? '没有输出' };
+  if (!parse(cx.text)) return { use: false, why: '输出解析不出判定' };
+  return { use: true, text: cx.text };
 }
 
 /** The case as it should be written back after a "small" run started an agent or opened a browser. */
@@ -750,29 +794,16 @@ function parseScore(value) {
 
 /** Parse the last JSON object in judge text that gives a valid 0-10 score for both anonymous products A and B. */
 export function parseAblationVerdict(text) {
-  const s = String(text ?? '');
-  const candidates = [];
-  for (let i = s.indexOf('{'); i >= 0; i = s.indexOf('{', i + 1)) {
-    for (let j = s.lastIndexOf('}'); j > i; j = s.lastIndexOf('}', j - 1)) {
-      try {
-        candidates.push(JSON.parse(s.slice(i, j + 1)));
-        break;
-      } catch {
-        /* try a shorter slice */
-      }
-    }
-  }
-  for (const obj of candidates.reverse()) {
+  return readJudgeJson(text, (obj) => {
     const out = {};
     for (const k of ['A', 'B']) {
       const score = parseScore(obj?.[k]?.score);
-      if (score === null) break;
+      if (score === null) return null;
       const answer = normalizeAnswer(obj?.[k]?.answer) ?? null;
       out[k] = { score, answer, cite: String(obj?.[k]?.cite ?? '') };
     }
-    if (out.A && out.B) return out;
-  }
-  return null;
+    return out;
+  });
 }
 
 /** Turn anonymous A/B ablation verdict back into `{ baseline, ablated }` given which letter the ablated product had. */

@@ -163,7 +163,7 @@ func specCheckHook(stdin io.Reader, stdout io.Writer) error {
 func checkCommand(d Deps) *cobra.Command {
 	c := &cobra.Command{
 		Use:           "check <docs>",
-		Short:         "列出 docs/spec/ 下的 spec（JSON），报旧平铺布局、缺 spec 文件、还留着 status 行、七节缺了或顺序错、改 agent 文档却没有「杠杆诊断」的问题；--hook 从 PostToolUse 事件取被写的文件，只查它是不是 spec、结构对不对",
+		Short:         "列出 docs/spec/ 下的 spec（JSON），报旧平铺布局、缺 spec 文件、还留着 status 行、七节缺了或顺序错、改 agent 文档却没有「杠杆诊断」的问题；多仓库项目（ISSUE_TRACKER.md 有「仓库」表）还报 spec 缺「涉及仓库」、工单缺「仓库」行、仓库名不在表里；--hook 从 PostToolUse 事件取被写的文件，只查它是不是 spec、结构对不对",
 		Args:          cobra.ArbitraryArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,

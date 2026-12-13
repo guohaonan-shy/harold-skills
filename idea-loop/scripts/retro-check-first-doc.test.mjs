@@ -1,9 +1,8 @@
 /**
  * Tripwire — retro's section 3 first asks whether a correction can be judged mechanically.
  *
- * Spec skill-structure-checks, ticket 04. Before: the destination table in section 3 ended with a row
- * 「能机械判定 → 优先做成检查」, one destination among three, so a correction that a check could hold got
- * written as a prose rule. Now: the first step before the table asks 「能不能机械判定」; when it can, the
+ * The first step before the destination table asks 「能不能机械判定」, so a correction that a check could hold
+ * is not written as a prose rule; when it can, the
  * destination is a check, the 旧文 is the deleted text and the 验证 is the check's name seen red on the
  * historical error. The table keeps only the destinations for what a check cannot hold.
  */

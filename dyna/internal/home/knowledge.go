@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/repos"
 )
 
 // The fifth item of `home config`: moving one project's idea-loop bootstrap files and docs/ out of its code
@@ -503,10 +504,14 @@ func trackerNote(template string) (string, error) {
 	return "", fmt.Errorf("setup 模板里没有「分类 label」一节的说明（%s）", TrackerTemplateFile)
 }
 
-// migrateTracker is home's ISSUE_TRACKER.md: the 「仓库」 section gone, and — when the repository's AGENTS.md has an
-// 「issue 分类」 section — the 「分类 label」 section as the template's note followed by that section's entries.
+// migrateTracker is home's ISSUE_TRACKER.md: the old one-line 「仓库」 section gone (a 「仓库」 table, which makes the
+// project a multi-repository one, stays), and — when the repository's AGENTS.md has an 「issue 分类」 section — the
+// 「分类 label」 section as the template's note followed by that section's entries.
 func migrateTracker(tracker, agents, pluginRoot string) (string, error) {
-	text, _ := replaceSection(tracker, "仓库", "")
+	text := tracker
+	if !repos.IsTable(tracker) {
+		text, _ = replaceSection(tracker, repos.Heading, "")
+	}
 	entries := typesFromAgents(agents)
 	if len(entries) == 0 {
 		return text, nil

@@ -10,7 +10,7 @@
 
 ## 扫描范围
 
-知识库（`docs/`）、`GLOSSARY.md`、`REVIEW.md` 在项目目录，代码在代码 worktree：写进文档的代码物去 worktree 里查，文档的改动落在项目目录。主要：`docs/spec/` 的每份 spec 与它的 `tickets/`、`docs/adr/`。次要：`docs/domain/`、代码 worktree 里各插件的 references（参考手册）、`GLOSSARY.md`、`REVIEW.md`。`adr-reconciler` 与无人值守 dreaming **仍绝不直接修改业务仓库里的 `CLAUDE.md`、`AGENTS.md` 或代码**（业务仓库的 `AGENTS.md` 体积/断链与 `SKILL.md` 字数体检由 [per-project.md](per-project.md) 跑只读 `dyna spec skill-lint` 并在超标时开去重 backlog issue；代码存量注释清理归 `pr-review` diff 审查，不在 dreaming 范围内）。`docs/design/` 与 `DESIGN.md` 不对账。
+知识库（`docs/`）、`GLOSSARY.md`、`REVIEW.md` 在项目目录，代码在代码 worktree：写进文档的代码物去 worktree 里查，文档的改动落在项目目录。主要：`docs/spec/` 的每份 spec 与它的 `tickets/`、`docs/adr/`。次要：`docs/domain/`、代码 worktree 里各插件的 references（参考手册）、`GLOSSARY.md`、`REVIEW.md`。`adr-reconciler` 与无人值守 dreaming **仍绝不直接修改业务仓库里的 `CLAUDE.md`、`AGENTS.md` 或代码**（业务仓库的 `AGENTS.md` 体积/断链与 `SKILL.md` 字数体检由 [per-project.md](per-project.md) 跑只读 `dyna spec skill-lint` 并在超标时开去重 backlog issue；dreaming 不清代码注释；成片的存量注释违规，开一个 issue 做一次定向清理）。`docs/design/` 与 `DESIGN.md` 不对账。
 
 ## 判定可证伪
 

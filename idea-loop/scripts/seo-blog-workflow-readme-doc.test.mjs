@@ -1,6 +1,5 @@
 /**
- * Pins that the two plugin descriptions tell a person how the blog workflow goes (spec split-blog-publisher,
- * ticket 07): brief with images → writing loop → publish; the two image skills (`cover`, `og`); the writing
+ * Pins that the two plugin descriptions tell a person how the blog workflow goes: brief with images → writing loop → publish; the two image skills (`cover`, `og`); the writing
  * lint; and what a project writes to use it (`SEO.md` 「写作」 / 「配图」 keys, `DESIGN.md` components).
  * The files, scripts and keys the sections name are checked to exist, so a rename in one place that the
  * descriptions miss turns this red.

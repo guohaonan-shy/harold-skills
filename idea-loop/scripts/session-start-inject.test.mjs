@@ -2,8 +2,7 @@
  * The SessionStart hook injects two sections at the start of every main session: the capability list (runtime/capabilities.md), and the whole description of the current runtime (`<name>.md`, found in the project, in home or in `~/.idea-loop/`).
  * The tests run the commands registered in hooks.json through a shell, exactly as the host does, and read stdout.
  *
- * Spec session-start-inject-rules, ticket 01. Spec dyna-app-layer-cleanup, ticket 03: the plugin carries no description of any
- * runtime, so every test here writes its own sample description into a temporary home and says nothing about what a real
+ * The plugin carries no description of any runtime, so every test here writes its own sample description into a temporary home and says nothing about what a real
  * runtime's description holds.
  */
 import { test } from 'node:test';
