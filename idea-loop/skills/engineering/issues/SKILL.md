@@ -20,13 +20,13 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 | 优先级 | P0 / P1 / P2 / P3，最多一个，没有即无（GitHub：`priority:P0`–`P3`）。P0 = 线上坏了、安全或核心主路径阻塞，拿不准不判；P1–P3 判据见 `ISSUE_TRACKER.md` |
 | blocked by | 挡着它的 issue |
 | 父 issue | 它所在的一组（见「一组」）；没有就是单独一个 |
-| 相关（relates to） | 看着相关但不到父子或挡路程度（或拿不准）的无向关联，设一次两端可见 |
+| 相关（relates to） | 无向关联（强度分界见「blocked by、相关与先放着」） |
 | 挂着的 PR | 这个 issue 的 PR，状态是 draft / ready / merged |
 | 评论 | 停在哪、等什么、为什么关；写法和认法见「评论」 |
 
 ## 一组
 
-改同一处（同一段 prompt、页面、模块、文件）或方案会互相推翻的归成一组：一个父 issue + 多个子 issue。父 issue 是一次性批次，triage 讨论完翻 in-progress 后不再调度，子 issue 全关后自动 done，优先级取开着的子 issue 最高者。细则、改组与放量父 issue 读 [references/group.md](references/group.md)。版本用 milestone，模块用分类。
+按「blocked by、相关与先放着」归成一组的用父子关系：一个父 issue + 多个子 issue。父 issue 是一次性批次，triage 讨论完翻 in-progress 后不再调度，子 issue 全关后自动 done，优先级取开着的子 issue 最高者。细则、改组与放量父 issue 读 [references/group.md](references/group.md)。版本用 milestone，模块用分类。
 
 ## 状态
 
@@ -90,7 +90,7 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 
 ## blocked by、相关与先放着
 
-三种关系按强度分界：改同一处或方案互斥 → **父子**（见「一组」）；必须等对方先定 → **blocked by**；弱相关或拿不准 → **相关（relates to）**（无向，两端可见，不挡调度）。
+三种关系按强度分界：改同一处（同一段 prompt、页面、模块、文件）或方案会互相推翻 → **父子**（见「一组」）；必须等对方先定或先合并 → **blocked by**；看着相关但不到前两种程度（或拿不准） → **相关（relates to）**（无向，设一次两端可见，不挡调度）。
 
 不设「被挡」的状态：
 
