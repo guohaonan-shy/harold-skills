@@ -32,8 +32,8 @@ function section(doc, title, level = 2) {
   return rest.slice(0, end < 0 ? undefined : end).join('\n');
 }
 
-/** The official order, then the two extensions the plugin adds after it. */
-const ORDER = ['Overview', 'Colors', 'Typography', 'Layout', 'Elevation & Depth', 'Shapes', 'Motion', 'Voice & Content Strategy', 'Components', "Do's and Don'ts", 'Responsive Behavior', 'Known Gaps'];
+/** The official order, with Taste between Do's and Don'ts and the two extensions. */
+const ORDER = ['Overview', 'Colors', 'Typography', 'Layout', 'Elevation & Depth', 'Shapes', 'Motion', 'Voice & Content Strategy', 'Components', "Do's and Don'ts", 'Taste', 'Responsive Behavior', 'Known Gaps'];
 
 /** SKILL.md body = after the frontmatter, same measure as AGENTS.md. */
 function body(doc) {
