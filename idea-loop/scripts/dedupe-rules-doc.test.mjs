@@ -50,7 +50,7 @@ test('issue-triage and issue-triager only point at issues\' Linear way; the comm
     assert.doesNotMatch(para, /dyna issues (backlog|read|note|set|priority|type)|check <docs>/, 'the command names live in linear.md');
   }
   const linear = read('skills', 'engineering', 'issues', 'references', 'linear.md');
-  for (const cmd of ['set', 'new', 'candidates', 'reconcile', 'backlog', 'read', 'note', 'priority', 'type']) assert.ok(linear.includes(`\`${cmd}\``), `linear.md names the ${cmd} command`);
+  for (const cmd of ['new', 'priority', 'kind', 'type', 'note', 'sub', 'block', 'backlog', 'labels', 'migrate']) assert.ok(linear.includes(`\`${cmd}\``), `linear.md names the ${cmd} command`);
   assert.match(linear, /翻状态前仍先跑 `check --from`/);
 });
 
