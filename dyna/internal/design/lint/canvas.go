@@ -31,7 +31,6 @@ var (
 	reQueryGroup   = jsx.Re(`\(([^()]*)\)`, "")
 	reQueryValue   = jsx.Re(`[\d.]+[a-z%]*`, "i")
 	reQueryWord    = jsx.Re(`[a-z][a-z-]*`, "i")
-	reInlineOther  = jsx.Re(`(?:^|\s)style\s*=\s*(?:'([^']*)'|([^\s"'=<>`+"`"+`]+))`, "i")
 	reViewportUnit = jsx.Re(`(?:\b\d+(?:\.\d+)?|\.\d+)[sld]?v(?:w|h|i|b|min|max)\b`, "i")
 	reFixed        = jsx.Re(`position\s*[:=]\s*["']?fixed\b`, "i")
 	reURL          = jsx.Re(`url\(\s*(?:"[^"]*"|'[^']*'|[^)]*)\)`, "i")
@@ -280,10 +279,7 @@ func windowFindings(b block, page, file string) []Finding {
 	for _, m := range reScriptBody.FindAllStringSubmatch(b.inner, -1) {
 		script = append(script, m[1])
 	}
-	css := cssText(b.inner) // style blocks and double-quoted inline styles, as the existing rules read them
-	for _, m := range reInlineOther.FindAllStringSubmatch(b.inner, -1) {
-		css += "\n" + m[1] + m[2] // HTML also allows style='…' and a bare style=…
-	}
+	css := cssText(b.inner) // style blocks and inline styles in every quoting, as the existing rules read them
 	for _, m := range reMediaAttr.FindAllStringSubmatch(b.inner, -1) {
 		css += "\n@media " + m[1] + m[2] + " {}"
 	}

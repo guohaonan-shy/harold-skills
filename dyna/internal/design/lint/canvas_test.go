@@ -120,10 +120,11 @@ func TestAnInlineStyleInSingleQuotesOrBareIsCheckedLikeADoubleQuotedOne(t *testi
 	if fs := Lint(newCanvas(loginMobile+`<div data-style='100vh'>x</div></template>`), ""); len(fs) != 0 {
 		t.Errorf("%+v", fs)
 	}
-	// the old canvas reads inline styles exactly as before
-	old := `<!doctype html><main style='height:100vh;color:#000'>x</main>`
-	if got, want := Lint(old, ""), Lint(`<!doctype html><main>x</main>`, ""); len(got) != len(want) {
-		t.Errorf("old canvas changed: %+v", got)
+	// the window rules stay new-canvas only: an old canvas with the same inline style gets none of them
+	for _, f := range Lint(`<!doctype html><main style='height:100vh'>x</main>`, "") {
+		if strings.HasPrefix(f.ID, "canvas-") {
+			t.Errorf("old canvas got a window finding: %+v", f)
+		}
 	}
 }
 

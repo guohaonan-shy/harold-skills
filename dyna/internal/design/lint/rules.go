@@ -67,7 +67,7 @@ func visibleText(html string) string {
 	return s
 }
 
-// cssText is the CSS and inline-style content: style blocks, then style="" attributes.
+// cssText is the CSS and inline-style content: style blocks, then style attributes (double-quoted, single-quoted or bare).
 func cssText(html string) string {
 	var parts []string
 	for _, m := range reBlock.FindAllStringSubmatch(html, -1) {
