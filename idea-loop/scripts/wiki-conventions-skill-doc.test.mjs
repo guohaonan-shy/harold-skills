@@ -75,8 +75,8 @@ test('the trimmed sections and parked references are gone, and the directory tab
   assert.deepEqual(table.filter((l) => /<[^>]*slug[^>]*>|NN-/.test(l)), []);
 });
 
-// ---- glossary folded in (docs/spec/skill-rewrite, ticket 03) ----
-// The glossary skill is gone: what goes in, the format, who writes, who reads, and wiring a project to it live in
+// ---- glossary ----
+// There is no glossary skill: what goes in, the format, who writes, who reads, and wiring a project to it live in
 // wiki-conventions' own references/glossary.md, behind one pointer section (名字 「术语表」) that says when to read it.
 const pluginFiles = () => ['skills', 'agents'].flatMap((d) => mdFiles(join(pluginRoot, d)));
 const bodyOf = (raw) => raw.replace(/^---\n[\s\S]*?\n---\n/, '');

@@ -1,9 +1,9 @@
-// Skill wording says where things are in one way (docs/spec/skills-read-home, ticket 05): the project directory
+// Skill wording says where things are in one way: the project directory
 // (`<home>/projects/<名字>/`) holds `docs/` and the bootstrap files; the code stays in the code worktree. The term is
 // defined once, in wiki-conventions「项目目录」; the places that start a subagent hand it the project directory in the
 // prompt; the multi-repository branches are gone (one issue changes one repository); the issue categories live in
-// ISSUE_TRACKER.md「分类 label」. Ticket 05 started with skills/engineering and skills/productivity; ticket 06 widened
-// the scan to all of skills/ and agents/ (every subagent definition reads the project directory from its caller's prompt).
+// ISSUE_TRACKER.md「分类 label」. The scan covers all of skills/ and agents/ (every subagent definition reads the project
+// directory from its caller's prompt).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';

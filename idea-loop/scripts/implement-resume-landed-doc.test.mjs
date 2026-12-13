@@ -1,7 +1,7 @@
 /**
  * Tripwire — implement 「账本」: after a session break, executor worktrees that are already done land first.
  *
- * Spec implement-resume-landed, ticket 01. When the orchestrator re-enters and `git worktree list` shows an
+ * When the orchestrator re-enters and `git worktree list` shows an
  * executor worktree that pending does not record, it must first check whether the branch already holds one
  * finished commit for a ticket (a `Ticket:` line, one commit ahead of the integration branch, all acceptance
  * boxes ticked or deferred): such a worktree counts as a returned `landed` and goes through 「核对与落地」.

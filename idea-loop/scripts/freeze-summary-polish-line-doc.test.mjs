@@ -1,11 +1,10 @@
 /**
  * Tripwire — the freeze summary's fourth item is one name everywhere: the 「一行打磨摘要」 that issue-session
  * writes into the spec from design-studio's freeze.json (references/design-session.md). to-ticket copies it into a ticket's 「设计冻结」 field and the
- * implementer reads it back from there. The old two-skill flow called that item 「一行 ledger 摘要」 and described it as
- * the thing that stops a rejected option being implemented again; the ledger is gone, and the rejected options now live
- * in the intent file's 「已排除」 and 「人的决定」, so the implementer is pointed there.
+ * implementer reads it back from there. Nothing calls it a ledger summary. What stops a rejected option being
+ * implemented again is the intent file's 「已排除」 and 「人的决定」, so the implementer is pointed there.
  *
- * Spec uiux-refine-merge, ticket 06 (addendum). These checks read the text; they cannot see whether an executor follows it.
+ * These checks read the text; they cannot see whether an executor follows it.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
