@@ -340,8 +340,10 @@ func TransitionError(from, to string, t Transition) string {
 		if t.Spec == nil {
 			return "没有 spec 的 issues: 列着这个 issue——设计冻结在 spec 里，写好才翻 todo"
 		}
-		if !spec.HasFreezeSummary(*t.Spec) && !t.SkipDesign {
-			return "spec 的「实现决策」里还没有「冻结摘要」——设计冻结、摘要写进 spec 才翻 todo；没装 design 插件时带 --skip-design，并在汇报里写明跳过了设计"
+		if !t.SkipDesign {
+			if why := designSummaryError(*t.Spec, true); why != "" {
+				return why
+			}
 		}
 	}
 	if from == "triage" && to == "todo" {
@@ -351,8 +353,10 @@ func TransitionError(from, to string, t Transition) string {
 		if human := spec.ForHuman(*t.Spec); len(human) > 0 {
 			return "spec 里还有等人定的：" + strings.Join(human, "；")
 		}
-		if spec.TouchesUI(*t.Spec) && !spec.HasFreezeSummary(*t.Spec) && !t.SkipDesign {
-			return "spec 碰 UI，「实现决策」里还没有「冻结摘要」——先设计；没装 design 插件时带 --skip-design，并在汇报里写明跳过了设计"
+		if spec.TouchesUI(*t.Spec) && !t.SkipDesign {
+			if why := designSummaryError(*t.Spec, false); why != "" {
+				return why
+			}
 		}
 	}
 	if to == "done" && !evidenceDone && !parentDone {
@@ -366,8 +370,31 @@ func TransitionError(from, to string, t Transition) string {
 	return ""
 }
 
+// designSummaryError checks that a UI spec carries either a 「冻结摘要」 (heavy track) or a complete
+// 「轻档摘要」 (light track). "" when satisfied.
+func designSummaryError(md string, fromInDesign bool) string {
+	if spec.HasFreezeSummary(md) {
+		return ""
+	}
+	light := spec.LightSummary(md)
+	if light.Complete() {
+		return ""
+	}
+	if light.Present {
+		quoted := make([]string, len(light.Missing))
+		for i, m := range light.Missing {
+			quoted[i] = "「" + m + "」"
+		}
+		return "spec 的「轻档摘要」缺少" + strings.Join(quoted, "、") + "——「画布」「选定的块」「人的原话」三项都写全才翻 todo"
+	}
+	if fromInDesign {
+		return "spec 的「实现决策」里还没有「冻结摘要」（重档）或「轻档摘要」（轻档）——设计冻结写进「冻结摘要」，或改走轻档挑定零件写进「轻档摘要」才翻 todo；没装 design 插件时带 --skip-design，并在汇报里写明跳过了设计"
+	}
+	return "spec 碰 UI，「实现决策」里还没有「冻结摘要」（重档）或「轻档摘要」（轻档）——走重档进 in-design 设计冻结，或走轻档挑定零件写进「轻档摘要」；没装 design 插件时带 --skip-design，并在汇报里写明跳过了设计"
+}
+
 // inDesignError is why an issue may not go into in-design: its spec has to be there, final, touch UI and have no
-// freeze summary yet. "" when it may.
+// freeze or light summary yet. "" when it may.
 func inDesignError(t Transition) string {
 	if t.Spec == nil {
 		return "没有 spec 的 issues: 列着这个 issue——进 in-design 的是定稿的 spec，写好才翻"
@@ -380,6 +407,9 @@ func inDesignError(t Transition) string {
 	}
 	if spec.HasFreezeSummary(*t.Spec) {
 		return "spec 已有冻结摘要，设计做完了，直接翻 todo"
+	}
+	if spec.LightSummary(*t.Spec).Present {
+		return "spec 已有轻档摘要——要改走重档，先删轻档摘要"
 	}
 	return ""
 }

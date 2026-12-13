@@ -23,6 +23,7 @@ type sp struct {
 	Issues string
 	UI     string
 	Freeze bool
+	Light  *string
 	Grill  bool
 	Fork   bool
 	Status string
@@ -49,7 +50,14 @@ func specText(o sp) string {
 	sb.WriteString("\n## 实现决策\n")
 	if o.Freeze {
 		sb.WriteString("\n### 冻结摘要\n- 画布\n")
-	} else {
+	}
+	if o.Light != nil {
+		sb.WriteString("\n### 轻档摘要\n")
+		if *o.Light != "" {
+			sb.WriteString(*o.Light + "\n")
+		}
+	}
+	if !o.Freeze && o.Light == nil {
 		sb.WriteString("\n无分歧。\n")
 	}
 	if o.Fork {
@@ -216,6 +224,40 @@ func TestSetInDesignRefusesASpecWithNothingToDesignAndOneAlreadyFrozen(t *testin
 	refused(t, run(p, f, "set", p.docs, "in-design", "1"), `已有冻结摘要`)
 	eq(t, len(writes(f.calls)), 0)
 	eq(t, f.issues[1].Labels, []string{"status:triage"})
+}
+
+func TestCheckAndSetRecognizeLightSummary(t *testing.T) {
+	strp := func(s string) *string { return &s }
+	fullLight := "- 画布：docs/design/tmp/retry/canvas/picked.html\n- 选定的块：重试按钮 · 桌面 1440 · 默认\n- 人的原话：「就用第二个」"
+	missingQuote := "- 画布：docs/design/tmp/retry/canvas/picked.html\n- 选定的块：重试按钮 · 桌面 1440 · 默认"
+
+	specPath := filepath.Join("spec", "retry", "retry.md")
+	p := docsWith(t, map[string]string{"retry": specText(sp{Issues: "[1]", UI: "- 点重试", Light: strp(missingQuote)})}, nil, "")
+	f := newFake(open(1, "status:triage"))
+	f.labels = []string{"status:triage", "status:in-design", "status:todo"}
+	f.strict = true
+
+	// Incomplete light summary: check and set both refuse and name the missing field.
+	refused(t, run(p, f, "check", p.docs, "todo", "1"), `人的原话`)
+	refused(t, run(p, f, "set", p.docs, "todo", "1"), `人的原话`)
+
+	// Any light summary blocks entering in-design until removed.
+	refused(t, run(p, f, "check", p.docs, "in-design", "1"), `要改走重档，先删轻档摘要`)
+
+	// Complete light summary lets triage → todo pass.
+	must(t, os.WriteFile(filepath.Join(p.docs, specPath), []byte(specText(sp{Issues: "[1]", UI: "- 点重试", Light: strp(fullLight)})), 0o644))
+	eq(t, run(p, f, "check", p.docs, "todo", "1").code, 0)
+	eq(t, run(p, f, "set", p.docs, "todo", "1").lines(), []string{"#1: triage → todo"})
+	eq(t, f.issues[1].Labels, []string{"status:todo"})
+
+	// Removing light summary allows entering in-design, and complete light summary allows in-design → todo.
+	f2 := newFake(open(1, "status:triage"))
+	f2.labels = []string{"status:triage", "status:in-design", "status:todo"}
+	f2.strict = true
+	must(t, os.WriteFile(filepath.Join(p.docs, specPath), []byte(specText(sp{Issues: "[1]", UI: "- 点重试"})), 0o644))
+	eq(t, run(p, f2, "set", p.docs, "in-design", "1").lines(), []string{"#1: triage → in-design"})
+	must(t, os.WriteFile(filepath.Join(p.docs, specPath), []byte(specText(sp{Issues: "[1]", UI: "- 点重试", Light: strp(fullLight)})), 0o644))
+	eq(t, run(p, f2, "set", p.docs, "todo", "1").lines(), []string{"#1: in-design → todo"})
 }
 
 func TestInDesignBackToTriageNeedsACommentAndTheCommentIsPosted(t *testing.T) {

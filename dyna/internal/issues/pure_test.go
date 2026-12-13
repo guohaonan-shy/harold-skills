@@ -11,6 +11,7 @@ type specOpts struct {
 	Issues string
 	UI     string
 	Freeze bool
+	Light  *string
 	Grill  bool
 	Fork   bool
 	Status string
@@ -38,7 +39,14 @@ func specMd(o specOpts) string {
 	sb.WriteString("\n## 实现决策\n")
 	if o.Freeze {
 		sb.WriteString("\n### 冻结摘要\n- 画布\n")
-	} else {
+	}
+	if o.Light != nil {
+		sb.WriteString("\n### 轻档摘要\n")
+		if *o.Light != "" {
+			sb.WriteString(*o.Light + "\n")
+		}
+	}
+	if !o.Freeze && o.Light == nil {
 		sb.WriteString("\n无分歧。\n")
 	}
 	if o.Fork {
@@ -49,7 +57,9 @@ func specMd(o specOpts) string {
 }
 
 const uiLine = "- 点重试 → 只重跑这一题"
+const fullLightSummary = "- 画布：docs/design/tmp/retry/canvas/picked.html\n- 选定的块：重试按钮 · 桌面 1440 · 默认\n- 人的原话：「就用这个按钮样式」"
 
+func strp(s string) *string  { return &s }
 func mdp(o specOpts) *string { s := specMd(o); return &s }
 
 func mustMatch(t *testing.T, re, s string) {
@@ -207,6 +217,52 @@ func TestInDesignToTodoNeedsTheFreezeSummary(t *testing.T) {
 	}
 	// triage → todo keeps asking for the freeze summary of a spec that touches UI
 	mustMatch(t, `冻结摘要.*--skip-design`, TransitionError("triage", "todo", Transition{Spec: mdp(specOpts{UI: uiLine})}))
+}
+
+func TestLightSummaryGateForTodo(t *testing.T) {
+	// Complete light summary passes both triage → todo and in-design → todo.
+	for _, from := range []string{"triage", "in-design"} {
+		if why := TransitionError(from, "todo", Transition{Spec: mdp(specOpts{UI: uiLine, Light: strp(fullLightSummary)})}); why != "" {
+			t.Errorf("%s → todo with full light summary: %s", from, why)
+		}
+	}
+
+	// Missing fields are named explicitly.
+	incomplete := []struct {
+		name string
+		body string
+		want string
+	}{
+		{"missing quote", "- 画布：a\n- 选定的块：b", "人的原话"},
+		{"missing canvas", "- 选定的块：b\n- 人的原话：「c」", "画布"},
+		{"missing block", "- 画布：a\n- 人的原话：「c」", "选定的块"},
+		{"heading only", "", "画布.*选定的块.*人的原话"},
+	}
+	for _, from := range []string{"triage", "in-design"} {
+		for _, c := range incomplete {
+			why := TransitionError(from, "todo", Transition{Spec: mdp(specOpts{UI: uiLine, Light: strp(c.body)})})
+			mustMatch(t, c.want, why)
+		}
+	}
+
+	// Neither summary: refusal mentions both 冻结摘要 and 轻档摘要.
+	for _, from := range []string{"triage", "in-design"} {
+		why := TransitionError(from, "todo", Transition{Spec: mdp(specOpts{UI: uiLine})})
+		mustMatch(t, `冻结摘要`, why)
+		mustMatch(t, `轻档摘要`, why)
+	}
+}
+
+func TestInDesignRefusesLightSummaryUntilRemoved(t *testing.T) {
+	for _, from := range []string{"triage", "in-progress"} {
+		for _, body := range []string{fullLightSummary, ""} {
+			why := TransitionError(from, "in-design", Transition{Spec: mdp(specOpts{UI: uiLine, Light: strp(body)})})
+			mustMatch(t, `要改走重档，先删轻档摘要`, why)
+		}
+		if why := TransitionError(from, "in-design", Transition{Spec: mdp(specOpts{UI: uiLine})}); why != "" {
+			t.Errorf("%s → in-design without light summary: %s", from, why)
+		}
+	}
 }
 
 func TestInDesignBackToTriageNeedsAComment(t *testing.T) {
