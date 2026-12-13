@@ -197,6 +197,7 @@ type analysis struct {
 	pluginFiles, agents   map[string]int
 	scope                 PluginScope
 	matchers              []*regexp.Regexp
+	refFiles              []string
 	skills, references    map[string]int
 	skillOrder            []string
 	dynaCalls, dynaErrors map[string]int
@@ -291,9 +292,9 @@ func endsWait(records []retro.Record, all bool) []bool {
 
 // analyze makes one pass over records. The main log counts only its own records (not a subagent's); a subagent log
 // (all = true) is all subagent records.
-func analyze(records []retro.Record, all bool, scope PluginScope) analysis {
+func analyze(records []retro.Record, all bool, scope PluginScope, refFiles []string) analysis {
 	a := analysis{
-		scope: scope, matchers: scope.matchers(), pluginFiles: map[string]int{}, agents: map[string]int{},
+		scope: scope, matchers: scope.matchers(), refFiles: refFiles, pluginFiles: map[string]int{}, agents: map[string]int{},
 		toolCalls: map[string]int{}, toolErrors: map[string]int{},
 		skills: map[string]int{}, references: map[string]int{}, dynaCalls: map[string]int{}, dynaErrors: map[string]int{}, bypass: map[string]int{},
 	}
@@ -469,7 +470,7 @@ func ReadSessionWith(path string, d Deps, scope PluginScope) (Session, error) {
 
 // readTranscript reads a session log and its subagent logs.
 func readTranscript(path, text string, records []retro.Record, d Deps, scope PluginScope) Session {
-	main := analyze(records, false, scope)
+	main := analyze(records, false, scope, d.refFiles)
 	if main.sessionID == "" {
 		main.sessionID = sessionIDOfFile(path)
 	}
@@ -482,7 +483,7 @@ func readTranscript(path, text string, records []retro.Record, d Deps, scope Plu
 		if err != nil {
 			continue
 		}
-		subs = append(subs, analyze(retro.ParseJSONL(string(b)), true, scope))
+		subs = append(subs, analyze(retro.ParseJSONL(string(b)), true, scope, d.refFiles))
 		versionTexts = append(versionTexts, string(b))
 	}
 	return build(main, subs, len(subs), versionTexts, d)

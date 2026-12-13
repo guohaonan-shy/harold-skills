@@ -114,7 +114,6 @@ func TestOnlyTheFilesUnderTheRootOrRelDirCountAndNotTheTailOfALongerPathOrADirec
 		bash("b1", "cat /other"+root+"/"+rootSkil),                         // the tail of a longer path: not this root
 		bash("b2", "ls "+root+"/skills/engineering/demo"),                  // a directory
 		bash("b3", "ls "+root+"/skills/"),                                  // a directory with a slash
-		bash("b4", "cat "+root+"/skills/*/SKILL.md"),                       // a glob stops at the star: no file named
 		bash("b5", "cat ./idea-loop/"+rootSkil+" && echo done"),            // ./ before it, an operator after it: counts
 		bash("b6", `grep x "`+root+`/`+rootRef+`" '`+root+`/agents/a.md'`), // quoted, two files in one command: both count
 		bash("b7", "cat "+root+"/"+rootSkil+" "+root+"/"+rootSkil),         // twice in one command is one read: counts once
@@ -125,6 +124,33 @@ func TestOnlyTheFilesUnderTheRootOrRelDirCountAndNotTheTailOfALongerPathOrADirec
 	want := map[string]int{rootSkil: 2, rootRef: 1, "agents/a.md": 1} // SKILL.md from b5 and b7
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v\nwant %v", got, want)
+	}
+}
+
+// A wildcard path reads what the shell expands it to: the files under the root it points at, and only those.
+func TestABashWildcardPathCountsTheFilesUnderTheRootItPointsAtAndNoOthers(t *testing.T) {
+	dir := t.TempDir()
+	for _, f := range []string{"skills/top/SKILL.md", rootSkil, rootRef, ".git/skills/x/SKILL.md"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, f)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, f), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	steps := []step{asStep(amsg("m1", opus, usage(1, 1, 1, 1),
+		bash("b1", "cat "+dir+"/skills/*/SKILL.md"),                    // one level under skills/: top's SKILL.md, not demo's two levels down
+		bash("b2", "cat idea-loop/skills/**/more.md "+dir+"/"+rootRef), // a glob and the literal path of the same file: one read
+		bash("b3", "cat "+dir+"/.git/*/x/SKILL.md"),                    // .git is not listed
+	), "")}
+	scope := scopeOf(t, []string{dir}, []string{"idea-loop"})
+	for name, s := range map[string]Session{
+		"stream":      readWith(t, streamOf(steps, nil), scope),
+		"session log": readTranscriptWith(t, steps, scope),
+	} {
+		if want := map[string]int{"skills/top/SKILL.md": 1, rootRef: 1}; !reflect.DeepEqual(s.PluginFiles, want) {
+			t.Errorf("%s: plugin files = %v, want %v", name, s.PluginFiles, want)
+		}
 	}
 }
 

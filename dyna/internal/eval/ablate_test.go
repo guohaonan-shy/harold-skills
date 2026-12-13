@@ -466,6 +466,45 @@ func TestRetroAblationUnit(t *testing.T) {
 		}
 	})
 
+	// A Bash path with a wildcard reads the target files it points at, once each, and none of the rest.
+	globPlugin := t.TempDir()
+	globTargets := []string{"skills/engineering/demo/SKILL.md", "skills/engineering/demo/guide.md", "skills/engineering/other/SKILL.md"}
+	for _, f := range globTargets {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(globPlugin, f)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(globPlugin, f), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	globAudit := func(t *testing.T, command string, targets []string) ReadAudit {
+		t.Helper()
+		seq := 0
+		tr := traceOfEvents(t, []map[string]any{ablateToolEvent(&seq, "Bash", map[string]any{"command": command}, nil)}, []string{globPlugin}, []string{"idea-loop"})
+		return AuditTranscriptReads(tr, targets)
+	}
+
+	t.Run("auditTranscriptReads counts one read for each target file a Bash wildcard path points at, none for the rest", func(t *testing.T) {
+		audit := globAudit(t, "cat idea-loop/skills/*/demo/*.md", globTargets)
+		want := map[string]int{"skills/engineering/demo/SKILL.md": 1, "skills/engineering/demo/guide.md": 1, "skills/engineering/other/SKILL.md": 0}
+		if !reflect.DeepEqual(audit.ByFile, want) || audit.TotalReads != 2 {
+			t.Fatalf("unexpected audit: %+v", audit)
+		}
+	})
+
+	t.Run("auditTranscriptReads: bracket words read like the shell: an invalid range is no glob and does not throw, a class never matches `/`, POSIX classes count", func(t *testing.T) {
+		target := []string{"skills/engineering/demo/SKILL.md"}
+		for command, want := range map[string]int{
+			"grep -Fn '[z-a]' idea-loop/skills/engineering/demo/SKILL.md": 1,
+			"head -n 1 idea-loop/skills[!x]engineering/demo/SKILL.md":     0,
+			"head -n 1 idea-loop/skills/[[:alpha:]]*/demo/SKILL.md":       1,
+		} {
+			if got := globAudit(t, command, target).ByFile[target[0]]; got != want {
+				t.Errorf("%s: %d reads, want %d", command, got, want)
+			}
+		}
+	})
+
 	t.Run("aggregateReadAudits surfaces per-file counts and zeroReadFiles across N baseline runs", func(t *testing.T) {
 		seq := 0
 		run1 := AuditTranscriptReads(traceOfEvents(t, []map[string]any{

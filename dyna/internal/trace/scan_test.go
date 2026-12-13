@@ -378,6 +378,24 @@ func TestReferencesAreListedFromTheNewestPluginVersionAndCountTheReadsOfMainSess
 	}
 }
 
+// A main session that reads a reference by a wildcard path read it: it is not listed as never read.
+func TestAReferenceAMainSessionReadByAWildcardPathCountsAsRead(t *testing.T) {
+	h := newScanHome(t)
+	cache := filepath.Join(h.root, ".claude", "plugins", "cache", "harold-skills", "idea-loop")
+	refs := filepath.Join(cache, "0.2.0", "skills", "engineering", "demo", "references")
+	touch(t, filepath.Join(refs, "more.md"))
+	touch(t, filepath.Join(refs, "other.txt")) // not a reference
+	h.session("p", "s", app(1), ago(day),
+		asst("m1", opus, "2026-01-01T00:00:05Z", usage(1, 1, 1, 1), bashOf("b1", "cat "+refs+"/*.md "+refs+"/more.md")), // the glob and the literal path: one read
+		asst("m2", opus, "2026-01-01T00:00:06Z", usage(1, 1, 1, 1), bashOf("b2", "head ~/.claude/plugins/cache/*/idea-loop/*/skills/*/demo/references/m?re.md")),
+		asst("m3", opus, "2026-01-01T00:00:07Z", usage(1, 1, 1, 1), bashOf("b3", "cat "+refs+"/*.txt references/*.md")), // points at no reference
+	)
+	res := h.scan(ScanOptions{Since: "7d"})
+	if want := []Reference{{Path: "skills/engineering/demo/references/more.md", Skill: "demo", Reads: 2}}; !reflect.DeepEqual(res.References, want) {
+		t.Fatalf("references = %+v, want %+v", res.References, want)
+	}
+}
+
 func TestWithoutAPluginCacheTheReferencesAreEmptyAndTheSummarySaysSo(t *testing.T) {
 	h := newScanHome(t)
 	h.session("p", "s", app(1), ago(day), replies(1)...)
