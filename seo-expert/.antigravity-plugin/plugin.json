@@ -1,7 +1,7 @@
 {
   "name": "seo-expert",
   "displayName": "SEO Expert",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Standalone SEO toolkit: workspace and SEO.md setup, multi-direction audits and scans, content writing and image generation, outreach, post-build SEO checks, and pre-merge / post-deploy publish gates.",
   "author": {
     "name": "Harold"
