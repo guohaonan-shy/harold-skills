@@ -310,7 +310,6 @@ test('auditTranscriptReads counts Read, Bash (full & project-relative), Grep, an
   ]);
 });
 
-// Spec replay-glob-changed-files, ticket 01
 test('auditTranscriptReads counts one read for each target file a Bash wildcard path points at, none for the rest', () => {
   const targets = ['skills/engineering/demo/SKILL.md', 'skills/engineering/demo/guide.md', 'skills/engineering/other/SKILL.md'];
   const audit = auditTranscriptReads([tool('Bash', { command: 'cat idea-loop/skills/*/demo/*.md' })], targets, { roots: ROOTS, projectRelDirs: ['idea-loop'] });

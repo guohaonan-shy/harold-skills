@@ -204,7 +204,7 @@ test('issue 会话「边界」和 PR 汇报写法读 review 标准时写从插�
   assert.ok(existsSync(join(pluginRoot, STANDARDS_PATH.replace('<插件根目录>/', ''))), '写的位置不存在');
 });
 
-test('spec drafting decides what becomes a 待定 by the user rule 「思考与决策」「停下问我」, not by 「依据冲突或没有」 (#280 ticket 02, review round 1)', () => {
+test('spec drafting decides what becomes a 待定 by the user rule 「思考与决策」「停下问我」, not by 「依据冲突或没有」', () => {
   const toSpec = bodyOf(read('skills', 'engineering', 'to-spec', 'SKILL.md'));
   const decisions = toSpec.split('## 实现决策')[1]?.split('\n## ')[0] ?? '';
   assert.match(decisions, /「思考与决策」/);

@@ -4,10 +4,6 @@
  * the triage session hands the human the paragraph to-spec's step 5 writes in the conversation, and a night todo session
  * writes it into its last reply; home's fixed text and evidence's description name 「交 spec 的那段话」 where they named
  * the spec as a thing the human reads.
- *
- * Spec spec-for-agents (issue #451), ticket 02. Before: to-spec's template put a verdict line per issue under the
- * title, draft-spec's 「结论行」 section and self-check asked for it, design-handoff (now deleted: the triage session hands UI specs to the design session) told the human the three things in a
- * few sentences of its own, and home-rules / evidence listed 「spec」 among what the human reads.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

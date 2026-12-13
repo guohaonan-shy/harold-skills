@@ -1,11 +1,11 @@
 /**
  * Doc test — large replay cases are run on the spot by the orchestrator of `idea-loop:implement`, once the PR is open.
  *
- * Spec replay-run-large-now, ticket 02 (there is no night queue and no scheduled task any more). The runner's behaviour
+ * There is no night queue and no scheduled task for large cases. The runner's behaviour
  * is covered end to end in retro-run-large.test.mjs and retro-install.test.mjs; this test reads the documents and catches
  * a sentence being dropped: implement's 「没活了就停下」 names the large cases waiting to run, tells the human three things,
  * does not wait for a nod, runs `--run-large` in the background and handles the result with `replay-result.md`;
- * issue-session no longer has the night's result paragraph; setup removes the old scheduled task and the queue directory;
+ * issue-session has no paragraph about a night's result; setup deletes a replay scheduled task and queue directory a device may still have;
  * and no document outside the decision records still tells anyone to use the queue. It cannot tell whether a session
  * then does what the text says.
  */
@@ -90,8 +90,8 @@ test('setup 「规则回放 runner」 installs the runner only; its reference re
 });
 
 test('implementer: a large case is only written and committed; the result of `--run-large` is the orchestrator\'s', () => {
-  // the rule-ticket steps moved out of agents/implementer.md into references/rule-tickets.md (spec
-  // implementer-start-point-non-destructive, ticket 02): the positive sentences are read there, the queue words stay out of both
+  // the rule-ticket steps live in references/rule-tickets.md, not in agents/implementer.md: the positive sentences are
+  // read there, the queue words stay out of both
   const def = readFileSync(join(pluginRoot, 'agents', 'implementer.md'), 'utf8');
   const doc = read('skills', 'engineering', 'implement', 'references', 'rule-tickets.md');
   assert.match(doc, /大用例待跑：<用例>/);

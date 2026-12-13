@@ -1,11 +1,9 @@
 /**
- * Tripwire — the writers of the PR description follow the five sections (spec pr-five-sections, ticket 03).
+ * Tripwire — the writers of the PR description follow the five sections.
  *
  * The PR description has five sections: 问题, 概要, 证据, 合并风险, 要你做的事 (plus 上线自查的网址 for SEO).
- * 「参考」, 「夜里替你定的」 and 「等你定的」 are gone. Before: implement filled the `reference` section at the start of
- * a run and updated its execution record at every stop, the night mode wrote the two night sections, the morning
- * summary counted the 「夜里替你定的」 lines in the PR description. These checks pin that none of those four files
- * names the removed sections any more, that the implementer does the same operation on both branches for every
+ * There is no 「参考」, 「夜里替你定的」 or 「等你定的」 section. These checks pin that none of the four writers (implement,
+ * its execution record, the night mode, the morning summary) names those sections, that the implementer does the same operation on both branches for every
  * problem and hands the result back, and that home's fixed text writes a question as problem · options · recommendation.
  * Whether a model follows them is not decided here.
  */

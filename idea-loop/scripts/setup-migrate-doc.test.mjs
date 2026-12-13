@@ -1,5 +1,5 @@
 /**
- * Tripwire — setup's 「迁移」 section hands the steps to references/migrate.md (docs/spec/migrate-to-home, ticket 04).
+ * Tripwire — setup's 「迁移」 section hands the steps to references/migrate.md.
  *
  * - SKILL.md 「迁移」: a pointer to references/migrate.md and a completion condition (the project is `inHome: true`,
  *   memories and user-level skills are 「已是」 or refused, the deleting PR is open); the steps are not in the body and

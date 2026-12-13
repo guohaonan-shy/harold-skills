@@ -1,5 +1,5 @@
 /**
- * Tripwire — dreaming-home goes through the project list after the memory pass (docs/spec/skills-read-home, ticket 07).
+ * Tripwire — dreaming-home goes through the project list after the memory pass.
  *
  * The behaviour lives in skill text, so these checks pin what a reader has to be able to follow:
  * - SKILL.md has the 「逐个对账项目」 section between the memory pass and the flow, with the four steps, the skip rule, the

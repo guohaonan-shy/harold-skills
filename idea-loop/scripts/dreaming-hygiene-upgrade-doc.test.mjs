@@ -67,7 +67,8 @@ test('docs-reconcile supports mechanized-rule condensation and zero-cost static 
   assert.match(docsReconcile, /提名消融/);
   assert.match(docsReconcile, /retro-replay\.mjs --ablate/);
   assert.match(docsReconcile, /绝不在每周 dreaming 里直接跑付费的 `retro-replay` 消融回放/);
-  assert.match(docsReconcile, /代码存量注释清理归 `pr-review` diff 审查，不在 dreaming 范围内/);
+  assert.match(docsReconcile, /dreaming 不清代码注释；成片的存量注释违规，开一个 issue 做一次定向清理/);
+  assert.doesNotMatch(docsReconcile, /pr-review\/references\//);
 });
 
 test('proposal-table includes 提名消融 in 文档 closed set and documents execution for skill-lint 报警 and 提名消融', () => {

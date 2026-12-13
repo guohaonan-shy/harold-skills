@@ -1,11 +1,9 @@
 /**
  * Tripwire — the `cover` skill (seo group) and the lines that point at it.
  *
- * Spec split-blog-publisher, ticket 03 (and blog-publisher-rules-to-plugin, ticket 05: DESIGN.md in two places, the blog-cover
- * component in sets by the article's own type value, what a template-rendered and a generated cover may say). What an agent
- * running `cover` reads has to agree with what the scripts
+ * What an agent running `cover` reads has to agree with what the scripts
  * return and with the files around it: the `SEO.md` keys it names are keys `dyna seo parse` returns, the DESIGN.md it
- * looks for is found the way the ticket says, every reference it points at exists, its description routes only,
+ * looks for is looked for in the two places the skill names, every reference it points at exists, its description routes only,
  * and the plugin READMEs list it.
  *
  * SEO_DOCS_ROOT points the test at another copy of the plugin (e.g. the text before the change), to see it fail there.

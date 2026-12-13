@@ -1,5 +1,5 @@
 /**
- * Tripwire — the design process directory is located from the project directory (docs/spec/skills-read-home, ticket 06).
+ * Tripwire — the design process directory is located from the project directory.
  *
  * `${CLAUDE_PROJECT_DIR}` in skill text becomes the main checkout in a worktree session, and is empty in a Bash
  * environment; neither is where the design files are. The behaviour is skill text, so this reads the text: it catches someone

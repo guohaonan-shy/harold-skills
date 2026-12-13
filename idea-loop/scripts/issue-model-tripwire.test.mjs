@@ -1,15 +1,14 @@
 /**
- * Tripwire — the old issue model must not come back (spec issue-model, ticket 05).
+ * Tripwire — the old issue model must not come back: no spec `status` (草稿 … 完成) written by `spec-status.mjs`, none
+ * of the eight Chinese `status:*` labels, no scheduled task ("整合") grouping issues under a root issue.
  *
- * Before: a spec carried its own `status` (草稿 … 完成) written by `spec-status.mjs`, an issue carried one of
- * eight Chinese `status:*` labels, and a cloud scheduled task ("整合") hung issues that touched the same place
- * under a root issue. Now an issue's status is the only state (backlog / triage / in-design / todo /
+ * An issue's status is the only state (backlog / triage / in-design / todo /
  * in-progress / in-review / done / canceled), a spec is a document read by `dyna spec`, and nothing groups issues.
  *
- * 1. Every text file of the plugin is scanned: no `spec-status`, none of the eight old state names, no
+ * 1. Every text file of the plugin is scanned: no `spec-status`, none of those eight Chinese state names, no
  *    "整合" / consolidation, and the consolidation prompt file is gone. Exempt: `*.test.mjs` (they assert
  *    the absence) and the `prompt` field of a retro replay case (it records what a human typed back then).
- * 2. setup no longer installs the consolidation task, and asks whether the team uses triage.
+ * 2. setup installs no consolidation task, and asks whether the team uses triage.
  * 3. dreaming / adr-reconciler judge "spec is done" by its issues being closed, not by a spec status.
  * 4. wiki-conventions has no `status` at all (only ADRs carry one, described where they are written).
  */
