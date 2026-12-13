@@ -7,7 +7,7 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 
 状态改只走命令：`<docs>` 指 `<项目目录>/docs/`（`idea-loop:wiki-conventions` 的「项目目录」）。命令先核前提再写，拒绝时说原因和能翻成什么，照办。
 
-字段在平台上怎么表达：GitHub 用命令，读 [references/github.md](references/github.md)；Linear 用 MCP，读 [references/linear.md](references/linear.md)。两边翻状态的前提都由 `dyna issues check` 核。平台看项目目录 `ISSUE_TRACKER.md` 首个标题。
+字段在平台上怎么表达：阶段只走 `dyna issues`，两个平台同一套命令，平台上写成什么由项目 `ISSUE_TRACKER.md` 的对照表定；其余字段 GitHub 读 [references/github.md](references/github.md)、Linear 读 [references/linear.md](references/linear.md)。平台看项目目录 `ISSUE_TRACKER.md` 首个标题。
 
 ## 实体
 
@@ -42,7 +42,7 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 
 | 从 | 到 | 谁、什么时候 |
 |---|---|---|
-| （新开） | backlog | agent 或人开的；没有 `status:*` 的开着的 GitHub issue 也算 |
+| （新开） | backlog | agent 或人开的 |
 | backlog | triage / todo / done / canceled | `idea-loop:issue-triage` 按子代理建议直接翻；不要人评估的直接 todo |
 | triage | in-design | triage 会话把碰 UI 的 spec 定稿后收尾，spec 还没有冻结摘要 |
 | triage | todo | 人评估完：spec 里没有「需要 grill」「待定」，碰 UI 的设计已冻结 |
@@ -101,7 +101,7 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 
 ## 命令
 
-参数用 `dyna issues --help`、`dyna issues <命令> --help` 查。读 issue 全文和评论（GitHub）：`dyna issues read <docs> <号>`；Linear 用 MCP。`--help` 查不到的：`set` 的 done、canceled 同时关闭 issue；Linear 上怎么翻、怎么开见 linear 参考。
+参数用 `dyna issues --help`、`dyna issues <命令> --help` 查。读 issue 全文和评论（GitHub）：`dyna issues read <docs> <号>`；Linear 用 MCP。`--help` 查不到的：`set` 的 done、canceled 同时关闭 issue；Linear 上怎么开、怎么改优先级与分类见 linear 参考。
 
 PR 正文怎么挂到 issue，见两份 reference。
 

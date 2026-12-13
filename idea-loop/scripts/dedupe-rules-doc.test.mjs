@@ -64,8 +64,9 @@ test('issue-triage and issue-triager only point at issues\' Linear way; the comm
     assert.doesNotMatch(para, /dyna issues (backlog|read|note|set|priority|type)|check <docs>/, 'the command names live in linear.md');
   }
   const linear = read('skills', 'engineering', 'issues', 'references', 'linear.md');
-  for (const cmd of ['set', 'new', 'candidates', 'reconcile', 'backlog', 'read', 'note', 'priority', 'type']) assert.ok(linear.includes(`\`${cmd}\``), `linear.md names the ${cmd} command`);
-  assert.match(linear, /翻状态前仍先跑 `check --from`/);
+  for (const cmd of ['new', 'candidates', 'reconcile', 'backlog', 'read', 'note', 'priority', 'type']) assert.ok(linear.includes(`\`${cmd}\``), `linear.md names the ${cmd} command`);
+  assert.match(linear, /阶段统一走 `dyna issues`/);
+  assert.doesNotMatch(linear, /check --from/);
 });
 
 test('wiki-conventions keeps the slug and link rule short and the details in a reference; the flat-layout migration states goals, not git commands', () => {

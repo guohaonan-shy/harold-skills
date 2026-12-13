@@ -18,7 +18,7 @@ argument-hint: "<issue 号>"
 
 运行环境的能力（会话管理、推送等）照『<能力>』（`dyna runtime show <能力>`），下文只写能力名。
 
-**Linear 项目**读写 issue、翻状态（认领、翻回 triage、先放着都算）用 MCP，照 `idea-loop:issues` 的 Linear 做法（调它）；`dyna issues set` 在那里被拒，翻前跑 `dyna issues check <docs> <状态> <号> --from=<现在>`。`<docs>` 指 `<项目目录>/docs/`（项目目录：`idea-loop:wiki-conventions` 的「项目目录」），`<主分支>` 取 `<项目目录>/DEVELOPMENT.md` 的「分支」节；没有 `DEVELOPMENT.md`，停下告诉人跑 `/idea-loop:setup`。
+**Linear 项目**读 issue 全文与评论、写评论、开 issue、改优先级与分类照 `idea-loop:issues` 的 Linear 做法（调它）；阶段照常用 `dyna issues`。`<docs>` 指 `<项目目录>/docs/`（项目目录：`idea-loop:wiki-conventions` 的「项目目录」），`<主分支>` 取 `<项目目录>/DEVELOPMENT.md` 的「分支」节；没有 `DEVELOPMENT.md`，停下告诉人跑 `/idea-loop:setup`。
 
 **多仓库项目**（`ISSUE_TRACKER.md` 有「仓库」表）：开场、实现、收尾照 [references/multi-repo.md](references/multi-repo.md)。
 
@@ -57,7 +57,7 @@ bug 照 [playbook](references/bug-playbook.md) 走。home 里已有 spec 就读�
 
 1. **接分支，开 draft PR**：照 [references/branch-and-pr.md](references/branch-and-pr.md)。完成条件：工作区站在 `issue/<号>-<slug>` 上，draft PR 已开（已有就跳过）。
 2. **切工单**：spec 的 `<docs>/spec/<slug>/tickets/` 下已经有工单就跳过切票；没有就调 `idea-loop:to-ticket` 切。
-3. **做**：调 `idea-loop:implement` 把工单做完；implement 全部落地后调 `idea-loop:pr-review`。要人拍板的就停下等人。人说合并时由 pr-review 合并；PR 合并后 issue 应已是 done，不是就 `dyna issues set <docs> done $ARGUMENTS`，然后去「收尾」。Linear 项目的 done 由集成推，核一次，不是就提醒人。转 ready、进 in-review 在这两个 skill 里。
+3. **做**：调 `idea-loop:implement` 把工单做完；implement 全部落地后调 `idea-loop:pr-review`。要人拍板的就停下等人。人说合并时由 pr-review 合并；PR 合并后 issue 应已是 done，不是就 `dyna issues set <docs> done $ARGUMENTS`，然后去「收尾」。转 ready、进 in-review 在这两个 skill 里。
 
 ## 先放着
 

@@ -73,14 +73,16 @@ test('in-design: the state table says what it is and the flip table says who fli
   assert.match(body, /不用 in-design|不翻 in-design/, 'a project that skips triage does not use in-design');
 });
 
-test('each platform reference states status, type, module and how a PR attaches to the issue', () => {
+test('opening pointer routes stages through dyna issues on both platforms; platform references state non-stage fields and PR attachment', () => {
+  const opening = body.split(/^## /m)[0];
+  assert.match(opening, /阶段只走 `dyna issues`/);
+  assert.doesNotMatch(opening, /Linear 用 MCP/);
   const github = read(skillDir, 'references', 'github.md');
   const linear = read(skillDir, 'references', 'linear.md');
   for (const text of [github, linear]) {
     for (const word of ['状态', '类型', '模块', '挂着的 PR']) assert.ok(text.includes(word), word);
   }
-  assert.match(github, /`status:in-design`/, 'github.md lists the in-design label');
-  assert.match(linear, /in-design/, 'linear.md says who flips in-design');
+  assert.match(github, /ISSUE_TRACKER\.md` 的状态表，只由 `dyna issues set` 写/);
   assert.match(github, /Refs <owner>\/<repo>#<号>/);
   assert.match(linear, /\[<号>\]/);
   assert.match(linear, /Linear: <号>/);
