@@ -27,7 +27,6 @@ func newEnvWorld(t *testing.T, withGit bool) envWorld {
 	if err := os.MkdirAll(filepath.Join(h, "runtime"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	// Provide two runtime descriptions in home/runtime/
 	writeFile(t, filepath.Join(h, "runtime", "orca.md"), "# orca\n\n标记：`ORCA_APP_VERSION`\n\n## 定时任务\n\n无\n")
 	writeFile(t, filepath.Join(h, "runtime", "claude-desktop.md"), "# claude-desktop\n\n标记：没有\n\n## 定时任务\n\n无\n")
 	if withGit {
@@ -84,7 +83,6 @@ func (w envWorld) run(extra map[string]string, args ...string) (stdout, stderr s
 func TestEnvSetUnsetCommitsAndNoOp(t *testing.T) {
 	w := newEnvWorld(t, true)
 
-	// set dispatch.cap.triage 10
 	out, errs, code := w.run(nil, "env", "set", "dispatch.cap.triage", "10")
 	if code != 0 {
 		t.Fatalf("set failed: code=%d out=%q err=%q", code, out, errs)
@@ -288,7 +286,6 @@ func TestEnvImportEndToEnd(t *testing.T) {
 		t.Fatalf("runtime name before import: code=%d err=%q", code, errs)
 	}
 
-	// Run import
 	out, errs, code := w.run(nil, "env", "import")
 	if code != 0 {
 		t.Fatalf("env import failed: code=%d out=%q err=%q", code, out, errs)
