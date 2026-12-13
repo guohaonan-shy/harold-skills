@@ -2,7 +2,7 @@
  * Tripwire — the pr skill is written from its reader: one deliverable, the PR description, with a table of
  * its sections and what each gives the reader; the Review 汇报 and the review loop file belong to pr-review.
  *
- * The description has five sections (问题, 概要, 证据, 合并风险, 要你做的事; an SEO PR adds 上线自查的网址); the
+ * The description has five sections (问题, 概要, 证据, 合并风险, 要你做的事); the
  * Review 汇报 and the review loop file, with everything about showing them, are pr-review's. These checks pin: the one section table (three columns, no empty cell, the script section names in order), the
  * template headings, the references of both skills, nothing of the old structure left in pr, the 汇报 item
  * format pointing at home's 一道题 instead of restating it, no pointer at the removed files or names, the
@@ -45,12 +45,12 @@ test('the pr skill has exactly one section table, every row with a name, what it
     assert.equal(cells.length, 3, `一行三列：${cells.join(' | ')}`);
     assert.ok(cells.every((c) => c.length > 0), `没有空格：${cells.join(' | ')}`);
   }
-  assert.deepEqual(tables[0].map((r) => r[0].replace(/`[^`]*`/g, '').trim()), ['问题', '概要', '证据', '合并风险', '要你做的事', '上线自查的网址']);
+  assert.deepEqual(tables[0].map((r) => r[0].replace(/`[^`]*`/g, '').trim()), ['问题', '概要', '证据', '合并风险', '要你做的事']);
 });
 
 test('the description table carries the script section names in order', () => {
   const [description] = sectionTables(skill);
-  assert.deepEqual(description.map((r) => r[0].match(/`([^`]*)`/)?.[1]), ['problem', 'outline', 'evidence', 'risk', 'your-todo', 'live-check']);
+  assert.deepEqual(description.map((r) => r[0].match(/`([^`]*)`/)?.[1]), ['problem', 'outline', 'evidence', 'risk', 'your-todo']);
 });
 
 test('the pr skill names only the PR description, and none of the old section names or the review-report sections are left in it', () => {
@@ -88,10 +88,10 @@ test('the Review 汇报 has its section table in pr-review and writes the 要你
   }
 });
 
-test('the PR description template has the five sections in order, then the SEO one, and none of the sections that were folded away', () => {
+test('the PR description template has the five sections in order, and none of the sections that were folded away', () => {
   const text = readFileSync(join(prDir, 'references', 'description.md'), 'utf8');
   const heads = [...text.matchAll(/^## (.+)$/gm)].map((m) => m[1]);
-  assert.deepEqual(heads, ['问题', '概要', '证据', '合并风险', '要你做的事', '上线自查的网址']);
+  assert.deepEqual(heads, ['问题', '概要', '证据', '合并风险', '要你做的事']);
   assert.doesNotMatch(text, /\*\*切法\*\*/);
 });
 

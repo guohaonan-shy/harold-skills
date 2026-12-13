@@ -15,7 +15,7 @@ const read = (...p) => readFileSync(join(root, ...p), 'utf8');
 const body = (text) => text.replace(/^---[\s\S]*?---\n/, '');
 
 const SCANNED = ['skills', 'agents'];
-const BOOTSTRAP = '(?:DEVELOPMENT|REVIEW|CODING_STANDARDS|PRODUCT|ISSUE_TRACKER|GLOSSARY|DESIGN|SEO)\\.md';
+const BOOTSTRAP = '(?:DEVELOPMENT|REVIEW|CODING_STANDARDS|PRODUCT|ISSUE_TRACKER|GLOSSARY|DESIGN)\\.md';
 
 function files(path, out = []) {
   for (const name of readdirSync(path)) {
@@ -48,7 +48,7 @@ test('wiki-conventions defines the project directory once: what is in it, where 
   const sec = md.slice(md.indexOf('## 项目目录'), md.indexOf('## 知识库落地'));
   assert.ok(sec.length > 0, 'a 项目目录 section before 知识库落地');
   assert.match(sec, /<home>\/projects\/<名字>\//);
-  for (const f of ['docs/', 'DEVELOPMENT.md', 'REVIEW.md', 'CODING_STANDARDS.md', 'PRODUCT.md', 'ISSUE_TRACKER.md', 'GLOSSARY.md', 'DESIGN.md', 'SEO.md']) {
+  for (const f of ['docs/', 'DEVELOPMENT.md', 'REVIEW.md', 'CODING_STANDARDS.md', 'PRODUCT.md', 'ISSUE_TRACKER.md', 'GLOSSARY.md', 'DESIGN.md']) {
     assert.ok(sec.includes(f), `${f} listed as inside the project directory`);
   }
   assert.match(sec, /AGENTS\.md[^。\n]*CLAUDE\.md/, 'the code repository keeps AGENTS.md / CLAUDE.md');
@@ -123,23 +123,5 @@ test('every subagent definition takes the project directory from the prompt of i
     if (!/没有项目目录|缺项目目录/.test(text)) missing.push(`${relative(root, f)}: does not say what to do when the prompt has none`);
   }
   assert.deepEqual(missing, []);
-  assert.equal(agentMds.length, 11, 'eleven agent definitions; a new one must be added to this check');
-});
-
-test('the SEO direction agents and seo-scan agree on what the prompt carries: SEO.md and the project directory are two of its lines', () => {
-  // the prompt template lives in seo-scan's findings reference (main #397 moved it out of the SKILL.md body)
-  const scan = read('skills/seo/seo-scan/references/findings.md');
-  assert.match(scan, /SEO\.md：<项目目录>\/SEO\.md\n项目目录：<项目目录绝对路径>/);
-  // the six lines are listed once, in that template; the six direction agents point at it
-  for (const a of ['geo-analyst', 'keyword-miner', 'technical-auditor', 'page-optimizer', 'backlink-analyst', 'results-analyst']) {
-    const text = read(`agents/${a}.md`);
-    assert.match(text, /提示的各行照 findings\.md 的「提示模板」。\*\*项目目录\*\*读调用方在 prompt 里给的项目目录/, a);
-    assert.doesNotMatch(text, /提示里有六行/, a);
-  }
-});
-
-test('an SEO PR is judged against 内容路径 only: docs/ and SEO.md live in the project directory, not in the code PR', () => {
-  assert.match(read('skills/engineering/pr-review/references/seo-auto-merge.md'), /「内容路径」；`docs\/` 和 `SEO\.md` 在项目目录里，不在代码 PR 里/);
-  assert.doesNotMatch(read('skills/engineering/setup/references/seo/seo-md.md'), /只有 `docs\/` 和 `SEO\.md` 算内容/);
-  assert.doesNotMatch(read('skills/engineering/setup/references/seo/steps.md'), /加 `docs\/`、根目录 `SEO\.md`/);
+  assert.equal(agentMds.length, 5, 'five agent definitions; a new one must be added to this check');
 });

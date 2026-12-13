@@ -1,15 +1,14 @@
 {
   "name": "idea-loop",
   "displayName": "Idea Loop",
-  "version": "0.2.0-beta.42",
+  "version": "0.2.0-beta.43",
   "description": "Harold's idea-to-merge loop for real engineering: grilling, specs and tickets, ticket-by-ticket implementation, two-axis PR review, and a docs/ knowledge base that outlives each change. The human decides; agents do the rest.",
   "author": {
     "name": "Harold"
   },
   "skills": [
     "./skills/engineering/",
-    "./skills/productivity/",
-    "./skills/seo/"
+    "./skills/productivity/"
   ],
   "keywords": [
     "docs",
@@ -25,8 +24,6 @@
     "browser",
     "glossary",
     "subagent",
-    "github-app",
-    "seo",
-    "openseo"
+    "github-app"
   ]
 }

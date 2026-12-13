@@ -1765,13 +1765,13 @@ test('prepareHome of a case with home_fixture: its files are in the home project
   tgit(project, 'remote', 'add', 'origin', 'git@github.com:acme/Demo-App.git');
   const casesRoot = join(root, 'evals');
   mkdirSync(join(casesRoot, 'cases', 'c', 'home_fixture'), { recursive: true });
-  writeFileSync(join(casesRoot, 'cases', 'c', 'home_fixture', 'SEO.md'), '## 配图\n- OG 版式目录：`design/og`\n');
+  writeFileSync(join(casesRoot, 'cases', 'c', 'home_fixture', 'DESIGN.md'), '## 组件\n- 按钮样式：`primary`\n');
   const plugin = join(root, 'plugin');
   mkdirSync(join(plugin, 'hooks'), { recursive: true });
   writeFileSync(join(plugin, 'hooks', 'hooks.json'), '{"hooks":{"SessionStart":[{"command":"dyna home map --hook"}]}}');
   for (const side of ['before', 'after']) {
     const home = prepareHome({ c: { name: 'c', commit, home_fixture: 'home_fixture' }, side, t: { repo, casesRoot }, project, name: projectName(repo), plugin });
-    assert.equal(readFileSync(join(home.dir, 'projects', 'demo-app', 'SEO.md'), 'utf8'), '## 配图\n- OG 版式目录：`design/og`\n', `${side}: SEO.md is in the project directory in home`);
+    assert.equal(readFileSync(join(home.dir, 'projects', 'demo-app', 'DESIGN.md'), 'utf8'), '## 组件\n- 按钮样式：`primary`\n', `${side}: DESIGN.md is in the project directory in home`);
     assert.ok(walkFiles(home.dir).includes('projects/demo-app/DEVELOPMENT.md'), `${side}: what the commit had is still there`);
     assert.equal(tgit(home.dir, 'rev-parse', 'HEAD'), home.base);
     assert.equal(tgit(home.dir, 'status', '--porcelain'), '', `${side}: committed in the starting state, not something the run wrote`);
@@ -1789,7 +1789,7 @@ test('prepareHome: the project directory in home has a docs/ folder even when th
   tgit(project, 'remote', 'add', 'origin', 'git@github.com:acme/Demo-App.git');
   const casesRoot = join(root, 'evals');
   mkdirSync(join(casesRoot, 'cases', 'c', 'home_fixture'), { recursive: true });
-  writeFileSync(join(casesRoot, 'cases', 'c', 'home_fixture', 'SEO.md'), '## 站点\n');
+  writeFileSync(join(casesRoot, 'cases', 'c', 'home_fixture', 'DESIGN.md'), '## 颜色\n');
   const plugin = join(root, 'plugin');
   mkdirSync(join(plugin, 'hooks'), { recursive: true });
   writeFileSync(join(plugin, 'hooks', 'hooks.json'), '{"hooks":{"SessionStart":[{"command":"dyna home map --hook"}]}}');
