@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/console"
@@ -235,6 +236,114 @@ func onlyNo(section string) bool {
 // SessionCapability is the capability whose how-to is `dyna session`, wherever dyna drives the console.
 const SessionCapability = "会话管理"
 
+// SubagentCapability is the capability whose casting table (when present) must cover every role under agents/.
+const SubagentCapability = "子代理"
+
+// Agents are the role names defined as *.md files directly under <plugin>/agents/, sorted.
+// A missing agents/ directory returns nil without error.
+func (p Plugin) Agents() ([]string, error) {
+	entries, err := os.ReadDir(filepath.Join(p.Root, "agents"))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, nexterr.Plain("读不到插件 agents/ 目录：%v", err)
+	}
+	var out []string
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") {
+			continue
+		}
+		out = append(out, strings.TrimSuffix(e.Name(), ".md"))
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+var tableSepCell = regexp.MustCompile(`^:?-{3,}:?$`)
+
+func isTableSeparator(line string) bool {
+	t := strings.TrimSpace(line)
+	if !strings.HasPrefix(t, "|") {
+		return false
+	}
+	cells := strings.Split(strings.Trim(t, "|"), "|")
+	if len(cells) == 0 {
+		return false
+	}
+	for _, c := range cells {
+		if !tableSepCell.MatchString(strings.TrimSpace(c)) {
+			return false
+		}
+	}
+	return true
+}
+
+// castingTableRoles finds Markdown tables in the 「子代理」 section whose first header column names 角色,
+// and returns the role names listed in their first data column. hasTable is false when no such table exists.
+func castingTableRoles(section string) (roles map[string]bool, hasTable bool) {
+	lines := strings.Split(section, "\n")
+	fenced := make([]bool, len(lines))
+	in := false
+	for i, l := range lines {
+		t := strings.TrimSpace(l)
+		if strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
+			in = !in
+			fenced[i] = true
+			continue
+		}
+		fenced[i] = in
+	}
+	roles = map[string]bool{}
+	for i := 0; i < len(lines)-1; i++ {
+		if fenced[i] || fenced[i+1] {
+			continue
+		}
+		head := strings.TrimSpace(lines[i])
+		if !strings.HasPrefix(head, "|") || !isTableSeparator(lines[i+1]) {
+			continue
+		}
+		hcells := strings.Split(strings.Trim(head, "|"), "|")
+		if len(hcells) == 0 || !strings.Contains(hcells[0], "角色") {
+			continue
+		}
+		hasTable = true
+		for j := i + 2; j < len(lines); j++ {
+			if fenced[j] {
+				break
+			}
+			row := strings.TrimSpace(lines[j])
+			if !strings.HasPrefix(row, "|") {
+				break
+			}
+			cells := strings.Split(strings.Trim(row, "|"), "|")
+			if len(cells) == 0 {
+				continue
+			}
+			first := strings.TrimSpace(cells[0])
+			spans := codeSpan.FindAllStringSubmatch(first, -1)
+			if len(spans) > 0 {
+				for _, m := range spans {
+					name := strings.TrimSpace(m[1])
+					name = strings.TrimPrefix(name, "idea-loop:")
+					if name != "" {
+						roles[name] = true
+					}
+				}
+				continue
+			}
+			for _, part := range strings.FieldsFunc(first, func(r rune) bool { return r == '/' || r == '、' }) {
+				name := strings.TrimSpace(part)
+				name = strings.TrimPrefix(name, "idea-loop:")
+				if name != "" {
+					roles[name] = true
+				}
+			}
+		}
+	}
+	return roles, hasTable
+}
+
 var codeSpan = regexp.MustCompile("`([^`\n]+)`")
 
 // consoleCommands are the commands in a section's code (inline spans and fenced lines) that call the command line
@@ -276,7 +385,7 @@ func consoleCall(cli string) *regexp.Regexp {
 
 // CheckDescription is what is wrong with one description, a line per problem, each naming its section (and item).
 // label is how the description is called in the lines.
-func CheckDescription(label, text string, caps []string, tmpl map[string][]TemplateItem) []string {
+func CheckDescription(label, text string, caps []string, tmpl map[string][]TemplateItem, agents ...string) []string {
 	var out []string
 	add := func(format string, a ...any) { out = append(out, label+"："+fmt.Sprintf(format, a...)) }
 
@@ -306,6 +415,15 @@ func CheckDescription(label, text string, caps []string, tmpl map[string][]Templ
 		}
 		if onlyNo(section) {
 			continue
+		}
+		if c == SubagentCapability && len(agents) > 0 {
+			if roles, hasTable := castingTableRoles(section); hasTable {
+				for _, a := range agents {
+					if !roles[a] {
+						add("「%s」：角色选角表缺 `%s`（插件 `agents/` 下有这个角色）", c, a)
+					}
+				}
+			}
 		}
 		answers := itemsOf(section)
 		for _, it := range tmpl[c] {
@@ -343,10 +461,14 @@ func Check(file string, env home.Env, cwd string) (Checked, error) {
 	if err != nil {
 		return Checked{}, err
 	}
+	agents, err := p.Agents()
+	if err != nil {
+		return Checked{}, err
+	}
 	knownDocs := Known(env, cwd)
 	checkOne := func(label, name, path, raw string, extraDir string) []string {
 		if BaseOf(raw) == "" {
-			return CheckDescription(label, raw, caps, tmpl)
+			return CheckDescription(label, raw, caps, tmpl, agents...)
 		}
 		var problems []string
 		if _, ok := MarkerOf(raw); !ok {
@@ -377,7 +499,7 @@ func Check(file string, env home.Env, cwd string) (Checked, error) {
 			problems = append(problems, label+"："+err.Error())
 			return problems
 		}
-		return append(problems, CheckDescription(label, merged, caps, tmpl)...)
+		return append(problems, CheckDescription(label, merged, caps, tmpl, agents...)...)
 	}
 
 	var res Checked

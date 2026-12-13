@@ -385,3 +385,98 @@ func TestTheCapabilityTableAndTheFallbacksAreTheOnesThatWereThereBeforeTheTempla
 		t.Fatalf("%v", got)
 	}
 }
+
+// ---- subagent casting table coverage ----
+
+const checkCapabilitiesWithSubagent = `这是能力清单。
+
+## 能力清单
+
+| 能力 | 通用流程要它做什么 | 做不到时 |
+|---|---|---|
+| 子代理 | 按角色起子代理 | 退路 |
+| 推送 | 提醒人 | 退路 |
+
+## 退路
+
+走退路。
+
+## 能力模板
+
+### 子代理
+
+- **派一个子代理**：传入：角色；拿回：交回；做不到时：退路。
+
+### 推送
+
+- **推一句话**：传入：一句话；拿回：已推出；做不到时：退路。
+`
+
+func fakePluginWithAgents(t *testing.T, agents ...string) string {
+	t.Helper()
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, rt.DataDir, rt.CapabilitiesFile), checkCapabilitiesWithSubagent)
+	for _, a := range agents {
+		writeFile(t, filepath.Join(root, "agents", a+".md"), "---\nname: "+a+"\ndescription: test\n---\n\nbody\n")
+	}
+	return root
+}
+
+func TestCheckRequiresEveryPluginAgentInSubagentCastingTable(t *testing.T) {
+	root := fakePluginWithAgents(t, "explorer", "implementer", "verifier")
+	missingVerifier := "# env\n\n标记：`ENV_VAR`\n\n## 子代理\n\n### 角色选角表\n\n" +
+		"| 角色 | 隔离 worktree | 模型 |\n|---|---|---|\n" +
+		"| `explorer` | 否 | flash |\n" +
+		"| `implementer` | 是 | inherit |\n\n" +
+		"- **派一个子代理**：照上表。\n\n" +
+		"## 推送\n\n- **推一句话**：`env push`\n"
+	file := filepath.Join(t.TempDir(), "env.md")
+	writeFile(t, file, missingVerifier)
+
+	// Red: verifier is missing from the casting table
+	r := dyna(checkEnv(root, ""), "runtime", "check", file)
+	if r.code != 1 || !strings.Contains(r.all(), "「子代理」") || !strings.Contains(r.all(), "verifier") {
+		t.Fatalf("expected missing verifier error, got: %+v", r)
+	}
+
+	// Green: add verifier row (and also verify slash-separated cells and plugin-prefixed names work)
+	withVerifier := strings.Replace(missingVerifier,
+		"| `implementer` | 是 | inherit |\n",
+		"| `implementer` | 是 | inherit |\n| `verifier` | 否 | inherit |\n", 1)
+	writeFile(t, file, withVerifier)
+	if r := dyna(checkEnv(root, ""), "runtime", "check", file); r.code != 0 {
+		t.Fatalf("expected pass after adding verifier, got: %+v", r)
+	}
+}
+
+func TestCheckSkipsCastingTableCheckWhenSubagentSectionHasNoTable(t *testing.T) {
+	root := fakePluginWithAgents(t, "explorer", "verifier")
+	noTable := "# desk\n\n标记：没有\n\n## 子代理\n\n- **派一个子代理**：直接用原生工具。\n\n## 推送\n\n- **推一句话**：`desk push`\n"
+	file := filepath.Join(t.TempDir(), "desk.md")
+	writeFile(t, file, noTable)
+	if r := dyna(checkEnv(root, ""), "runtime", "check", file); r.code != 0 {
+		t.Fatalf("description without casting table should pass, got: %+v", r)
+	}
+}
+
+func TestCheckValidatesCastingTableAfterBaseInheritanceMerge(t *testing.T) {
+	root := fakePluginWithAgents(t, "explorer", "verifier")
+	baseMissing := "# base\n\n标记：`BASE_VAR`\n\n## 子代理\n\n### 角色选角表\n\n" +
+		"| 角色 | 模型 |\n|---|---|\n" +
+		"| `explorer` | flash |\n\n" +
+		"- **派一个子代理**：照上表。\n\n" +
+		"## 推送\n\n- **推一句话**：`base push`\n"
+	child := "# child\n\n标记：`BASE_VAR` + `CHILD_VAR`\n基于：base\n\n## 推送\n\n- **推一句话**：`child push`\n"
+
+	h := homeWith(t, map[string]string{"base.md": baseMissing, "child.md": child})
+	r := dyna(checkEnv(root, h), "runtime", "check", filepath.Join(h, "runtime", "child.md"))
+	if r.code != 1 || !strings.Contains(r.all(), "「子代理」") || !strings.Contains(r.all(), "verifier") {
+		t.Fatalf("inherited casting table missing verifier should fail, got: %+v", r)
+	}
+
+	baseFull := strings.Replace(baseMissing, "| `explorer` | flash |\n", "| `explorer` / `verifier` | inherit |\n", 1)
+	writeFile(t, filepath.Join(h, "runtime", "base.md"), baseFull)
+	if r := dyna(checkEnv(root, h), "runtime", "check", filepath.Join(h, "runtime", "child.md")); r.code != 0 {
+		t.Fatalf("inherited casting table with verifier should pass, got: %+v", r)
+	}
+}
