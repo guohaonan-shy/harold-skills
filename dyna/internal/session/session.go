@@ -15,6 +15,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/console"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/env"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
@@ -23,8 +24,9 @@ import (
 
 // Deps is what the commands reach outside the process through.
 type Deps struct {
-	Env    home.Env
-	Stdout io.Writer
+	Env       home.Env
+	LookupEnv home.LookupEnvFunc
+	Stdout    io.Writer
 	// Cwd is the directory the session runs in (the project's runtime place is found from it); empty is the process's.
 	Cwd string
 }
@@ -51,10 +53,20 @@ func (d Deps) cwd() string {
 	return wd
 }
 
-// implementations are the consoles dyna drives, by the runtime they serve; status is the description's group table.
-var implementations = map[string]func(status map[string]string, env home.Env) console.Console{
-	"orca": func(status map[string]string, env home.Env) console.Console {
-		return console.Orca{Status: status, Env: env}
+// implementations are the consoles dyna drives, by the runtime they serve.
+var implementations = map[string]func(e home.Env, lookup home.LookupEnvFunc) (console.Console, error){
+	"orca": func(e home.Env, lookup home.LookupEnvFunc) (console.Console, error) {
+		res, err := env.Resolve(env.KeyOrcaStatusInDesign, env.ResolveOptions{
+			HomeDir:   home.Dir(e),
+			LookupEnv: env.LookupEnvFunc(home.ResolveLookupEnv(lookup, e)),
+		})
+		if err != nil {
+			return nil, err
+		}
+		return console.Orca{
+			Status: map[string]string{"in-design": res.Value},
+			Env:    e,
+		}, nil
 	},
 }
 
@@ -70,14 +82,23 @@ func Implemented() []string {
 
 // Pick is the console for this session: the implementation named by the runtime, or by the first runtime it is
 // based on that has one.
-func Pick(env home.Env, cwd string) (console.Console, string, error) {
-	cur, err := runtime.CurrentOf(env, cwd)
+func Pick(e home.Env, cwd string) (console.Console, string, error) {
+	return PickWith(e, nil, cwd)
+}
+
+// PickWith is like Pick, using lookup for environment variable presence checks when resolving dyna env keys.
+func PickWith(e home.Env, lookup home.LookupEnvFunc, cwd string) (console.Console, string, error) {
+	cur, err := runtime.CurrentOf(e, cwd)
 	if err != nil {
 		return nil, "", err
 	}
 	for _, name := range cur.Lineage {
 		if newConsole, ok := implementations[name]; ok {
-			return newConsole(console.StatusTable(cur.Text), env), name, nil
+			c, err := newConsole(e, lookup)
+			if err != nil {
+				return nil, "", err
+			}
+			return c, name, nil
 		}
 	}
 	return nil, "", nexterr.Plain("运行环境「%s」没有 dyna 的会话管理实现（有实现的：%s）：dyna session 用不了，会话管理照能力清单的退路做（dyna runtime show）",
@@ -87,7 +108,7 @@ func Pick(env home.Env, cwd string) (console.Console, string, error) {
 func leaf(use, short string, run func(c console.Console, cmd *cobra.Command, args []string) error, d Deps) *cobra.Command {
 	cmd := &cobra.Command{Use: use, Short: short, SilenceUsage: true, SilenceErrors: true}
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
-		c, _, err := Pick(d.env(), d.cwd())
+		c, _, err := PickWith(d.env(), d.LookupEnv, d.cwd())
 		if err != nil {
 			return err
 		}
@@ -147,7 +168,7 @@ const moduleLong = `会话管理：开工作区和 chat、给会话发消息、�
 
 由哪个控制台做，跟着运行环境走（dyna runtime name；说明开头写「基于：<名>」的，往上找到第一个有实现的）。现在有实现的：orca。运行环境没有实现的，每条命令都报错退出 1，会话管理照能力清单的退路做。
 
-分组：triage、in-design、in-progress、in-review、done。它们在控制台里对应的看板列 id 读运行环境说明里的对照表（一行「| <分组> | ` + "`<id>`" + ` |」）；人加的列（in-design）只有说明知道。
+分组：triage、in-design、in-progress、in-review、done。人加的列（in-design）在 Orca 里对应的看板列 id 读 dyna env 的 orca.status.in-design 键（默认 status-7），其余四个用控制台默认列。
 
 每条命令加 --json 打印机器可读的结果。`
 

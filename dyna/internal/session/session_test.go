@@ -37,10 +37,8 @@ cat "$FAKE_DIR/$key.json" 2>/dev/null || echo '{"ok":true,"result":{}}'
 exit 0
 `
 
-// orcaMD is a runtime description of the Orca kind with the group table; in-design is a column a person added.
+// orcaMD is a minimal Orca runtime description without any markdown board-column table.
 const orcaMD = "# orca\n\n标记：`ORCA_APP_VERSION`\n\n" +
-	"| 分组 | `--workspace-status` 的 id |\n|---|---|\n| triage | `todo` |\n| in-design | `status-7`（人加的列） |\n" +
-	"| in-progress | `in-progress` |\n| in-review | `in-review` |\n| done | `completed` |\n\n" +
 	"## 会话管理\n\n- **列会话**：`dyna session list --json`\n"
 
 type world struct {
@@ -258,23 +256,78 @@ func TestOpenWhoseGroupingFailsSaysWhereTheWorkspaceAndChatAreAndExitsOne(t *tes
 	}
 }
 
-func TestAnUnknownGroupOrOneTheDescriptionLeavesOutIsRefusedBeforeOrcaIsCalled(t *testing.T) {
+func TestAnUnknownGroupIsRefusedBeforeOrcaIsCalledAndDefaultGroupsMapWithoutATable(t *testing.T) {
 	w := orcaWorld(t)
 	r := w.dyna(noCwd, "session", "set", "--workspace", "/ws/x", "--group", "doing", "--json")
 	if r.code != 1 || !strings.Contains(r.stderr, "doing") || len(w.calls()) != 0 {
 		t.Fatalf("%+v %q", r, w.calls())
 	}
-	w2 := newWorld(t, map[string]string{"orca.md": "# orca\n\n标记：`ORCA_APP_VERSION`\n\n## 会话管理\n\n没有\n"}, map[string]string{"ORCA_APP_VERSION": "1"})
-	r = w2.dyna(noCwd, "session", "set", "--workspace", "/ws/x", "--group", "in-design", "--json")
-	if r.code != 1 || !strings.Contains(r.stderr, "in-design") || !strings.Contains(r.stderr, "对照表") || len(w2.calls()) != 0 {
-		t.Fatalf("%+v", r)
+
+	defaults := []struct{ group, status string }{
+		{"triage", "todo"},
+		{"in-design", "status-7"},
+		{"in-progress", "in-progress"},
+		{"in-review", "in-review"},
+		{"done", "completed"},
 	}
-	// Orca's own columns need no table
-	w2.answer("worktree-set", map[string]any{"worktree": orcaRow("/ws/x", "x", "x", "completed")}, 0)
-	r = w2.dyna(noCwd, "session", "set", "--workspace", "/ws/x", "--group", "done", "--json")
-	want := [][]string{{"worktree", "set", "--worktree", "path:/ws/x", "--workspace-status", "completed", "--json"}}
-	if r.code != 0 || !reflect.DeepEqual(w2.calls(), want) || !strings.Contains(r.stdout, `"group": "done"`) {
-		t.Fatalf("%+v %q", r, w2.calls())
+	for _, tc := range defaults {
+		w2 := orcaWorld(t)
+		w2.answer("worktree-set", map[string]any{"worktree": orcaRow("/ws/x", "x", "x", tc.status)}, 0)
+		r = w2.dyna(noCwd, "session", "set", "--workspace", "/ws/x", "--group", tc.group, "--json")
+		want := [][]string{{"worktree", "set", "--worktree", "path:/ws/x", "--workspace-status", tc.status, "--json"}}
+		if r.code != 0 || !reflect.DeepEqual(w2.calls(), want) || !strings.Contains(r.stdout, `"group": "`+tc.group+`"`) {
+			t.Fatalf("%s: %+v %q", tc.group, r, w2.calls())
+		}
+	}
+}
+
+func TestInDesignStatusIDReadsFromDynaEnvAndIgnoresMarkdownTable(t *testing.T) {
+	// Even if a runtime description still carries a markdown table with a different id, Orca ignores it.
+	tableMD := "# orca\n\n标记：`ORCA_APP_VERSION`\n\n| in-design | `status-99` |\n\n## 会话管理\n\n- **列会话**：`dyna session list --json`\n"
+	w := newWorld(t, map[string]string{"orca.md": tableMD}, map[string]string{"ORCA_APP_VERSION": "1.4.302"})
+	w.answer("worktree-set", map[string]any{"worktree": orcaRow("/ws/x", "x", "x", "status-7")}, 0)
+	r := w.dyna(noCwd, "session", "set", "--workspace", "/ws/x", "--group", "in-design", "--json")
+	wantDefault := [][]string{{"worktree", "set", "--worktree", "path:/ws/x", "--workspace-status", "status-7", "--json"}}
+	if r.code != 0 || !reflect.DeepEqual(w.calls(), wantDefault) {
+		t.Fatalf("default ignoring markdown table: %+v %q", r, w.calls())
+	}
+
+	// Custom value in env.json drives both `session set` and `session list`.
+	w2 := orcaWorld(t)
+	write(t, filepath.Join(w2.env["IDEA_LOOP_HOME"], "env.json"), `{"orca.status.in-design": "status-9"}`+"\n")
+	w2.answer("worktree-set", map[string]any{"worktree": orcaRow("/ws/x", "x", "x", "status-9")}, 0)
+	r = w2.dyna(noCwd, "session", "set", "--workspace", "/ws/x", "--group", "in-design", "--json")
+	wantCustom := [][]string{{"worktree", "set", "--worktree", "path:/ws/x", "--workspace-status", "status-9", "--json"}}
+	if r.code != 0 || !reflect.DeepEqual(w2.calls(), wantCustom) || !strings.Contains(r.stdout, `"group": "in-design"`) {
+		t.Fatalf("custom env.json set: %+v %q", r, w2.calls())
+	}
+
+	w2.answer("worktree-list", map[string]any{"worktrees": []any{
+		orcaRow("/ws/custom", "issue/9-a", "app#9 A", "status-9"),
+		orcaRow("/ws/old", "issue/7-b", "app#7 B", "status-7"),
+	}}, 0)
+	w2.answer("agent-list", map[string]any{"agents": []any{}}, 0)
+	r = w2.dyna(noCwd, "session", "list", "--json")
+	if r.code != 0 {
+		t.Fatalf("custom env.json list: %+v", r)
+	}
+	var got struct {
+		Workspaces []struct{ Path, Group, Status string }
+	}
+	decode(t, r, &got)
+	if len(got.Workspaces) != 2 || got.Workspaces[0].Group != "in-design" || got.Workspaces[0].Status != "status-9" ||
+		got.Workspaces[1].Group != "" || got.Workspaces[1].Status != "status-7" {
+		t.Fatalf("custom list mapping: %+v", got.Workspaces)
+	}
+
+	// Environment variable overrides env.json.
+	w3 := orcaWorld(t, "IDEA_LOOP_ORCA_STATUS_IN_DESIGN", "status-11")
+	write(t, filepath.Join(w3.env["IDEA_LOOP_HOME"], "env.json"), `{"orca.status.in-design": "status-9"}`+"\n")
+	w3.answer("worktree-set", map[string]any{"worktree": orcaRow("/ws/x", "x", "x", "status-11")}, 0)
+	r = w3.dyna(noCwd, "session", "set", "--workspace", "/ws/x", "--group", "in-design", "--json")
+	wantEnv := [][]string{{"worktree", "set", "--worktree", "path:/ws/x", "--workspace-status", "status-11", "--json"}}
+	if r.code != 0 || !reflect.DeepEqual(w3.calls(), wantEnv) {
+		t.Fatalf("env var override: %+v %q", r, w3.calls())
 	}
 }
 

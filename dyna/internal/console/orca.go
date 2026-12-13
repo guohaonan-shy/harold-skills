@@ -24,9 +24,15 @@ import (
 // OrcaWaitMax is the longest single `orca agent wait` Orca accepts, in seconds.
 const OrcaWaitMax = 600
 
-// orcaDefaultStatus are Orca's own board columns; a column a person added (in-design) has a machine-specific id that
-// only the runtime description knows.
-var orcaDefaultStatus = map[string]string{"triage": "todo", "in-progress": "in-progress", "in-review": "in-review", "done": "completed"}
+// orcaDefaultStatus are Orca's board columns, including the default id for the custom in-design column (overridable
+// via dyna env key orca.status.in-design).
+var orcaDefaultStatus = map[string]string{
+	"triage":      "todo",
+	"in-design":   "status-7",
+	"in-progress": "in-progress",
+	"in-review":   "in-review",
+	"done":        "completed",
+}
 
 // Orca drives Orca through its command line.
 type Orca struct {
@@ -116,7 +122,7 @@ func (o Orca) status(group string) (string, error) {
 	if id := orcaDefaultStatus[group]; id != "" {
 		return id, nil
 	}
-	return "", nexterr.Plain("运行环境说明的分组对照表里没有 %s 对应的看板状态 id（这一列是人加的，id 跟机器有关）：在说明的对照表里加一行「| %s | `<id>` |」", group, group)
+	return "", nexterr.Plain("没有 %s 对应的看板状态 id：用 `dyna env set` 配置", group)
 }
 
 func (o Orca) groupOf(status string) string {
@@ -451,11 +457,13 @@ func (o Orca) Set(workspace, group, title string) (Workspace, error) {
 	if title != "" {
 		args = append(args, "--display-name", title)
 	}
+	var statusID string
 	if group != "" {
 		id, err := o.status(group)
 		if err != nil {
 			return Workspace{}, err
 		}
+		statusID = id
 		args = append(args, "--workspace-status", id)
 	}
 	if len(args) == 4 {
@@ -469,7 +477,7 @@ func (o Orca) Set(workspace, group, title string) (Workspace, error) {
 	}
 	if r.Worktree.Path == "" {
 		// an older Orca answers without the row: say what was asked
-		return Workspace{Path: workspace, Title: title, Group: group, Status: o.Status[group]}, nil
+		return Workspace{Path: workspace, Title: title, Group: group, Status: statusID}, nil
 	}
 	return o.workspace(r.Worktree), nil
 }
@@ -509,21 +517,4 @@ func detached(name string, args ...string) error {
 		return err
 	}
 	return cmd.Process.Release()
-}
-
-var statusRow = regexp.MustCompile("^\\|\\s*([a-z-]+)\\s*\\|[^|`]*`([^`]+)`")
-
-// StatusTable reads the group → board-column id table from a runtime description: rows whose first cell is a group
-// name and whose second cell starts with the id in backticks (`| in-design | \`status-7\`（…） |`).
-func StatusTable(text string) map[string]string {
-	out := map[string]string{}
-	for _, line := range strings.Split(text, "\n") {
-		m := statusRow.FindStringSubmatch(strings.TrimSpace(line))
-		if m != nil && IsGroup(m[1]) {
-			if _, seen := out[m[1]]; !seen {
-				out[m[1]] = m[2]
-			}
-		}
-	}
-	return out
 }

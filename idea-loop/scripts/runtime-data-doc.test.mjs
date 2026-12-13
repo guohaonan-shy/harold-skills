@@ -84,6 +84,7 @@ test('the runtime directory holds capabilities.md, bundled Orca descriptions and
   const mic = read('fake-mic.md');
 
   assert.match(orca, /^标记：`ORCA_APP_VERSION`/m);
+  assert.match(orca, /看板状态[\s\S]*status-7[\s\S]*dyna env set orca\.status\.in-design/);
   assert.match(agy, /^标记：`ORCA_APP_VERSION` \+ `ANTIGRAVITY_APP_DATA_DIR`/m);
   assert.match(agy, /^基于：orca$/m);
   assert.doesNotMatch(mic, /^标记：/m, 'detail reference must not carry a marker line');
