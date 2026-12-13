@@ -68,7 +68,7 @@ test('the reference lookup calls Mobbin\'s tools by their short names and treats
 });
 
 test('plugin docs carry no design-archive MCP tool names', () => {
-  const mcpTool = /\bdesign_(?:page|state|journey|diff|refs|keyword|affected)\b/;
+  const mcpTool = /\bdesign_(?:page|state|journey|diff|refs|keyword|affected)\b|\bdesign_\*/;
   const hits = [];
   for (const file of walkMarkdown(pluginRoot)) {
     const lines = read(file).split('\n');

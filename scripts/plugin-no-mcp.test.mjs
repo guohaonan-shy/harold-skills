@@ -4,9 +4,6 @@
  * External MCP services (OpenSEO, Mobbin) are configured by the runtime so every provider shares one connection
  * and users without a subscription are not prompted to log in; a plugin's own capabilities are exposed through
  * the `dyna` command line rather than wrapped in an MCP server.
- *
- * Every top-level plugin directory (one carrying a Claude Code, Antigravity or Codex manifest) is scanned for
- * `.mcp.json`, `mcp_config.json`, or a `mcpServers` field in any of the three manifests.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -136,4 +133,10 @@ test('no plugin in this repository ships MCP config files or declares mcpServers
   assert.ok(plugins.length >= 4, `expected at least 4 plugins, found ${plugins.join(', ')}`);
   const violations = findPluginMcpViolations(repoRoot);
   assert.deepEqual(violations, [], `\n${violations.join('\n')}`);
+});
+
+test('idea-loop README no longer lists the removed dyna mcp module or design-studio MCP configs', () => {
+  const readme = readFileSync(join(repoRoot, 'idea-loop', 'README.md'), 'utf8');
+  assert.doesNotMatch(readme, /design-studio's,\s*with its MCP configs/i);
+  assert.doesNotMatch(readme, /`mcp`\s*\([^)]*MCP server\)/i);
 });

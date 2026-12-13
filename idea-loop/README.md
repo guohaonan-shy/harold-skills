@@ -285,7 +285,7 @@ the skill text and a launcher.
   goes red (`scripts/dyna-version.test.mjs`, `scripts/plugin-version.test.mjs`, repository root). A PR that changes
   a command exports the current snapshot `dyna/registry/current.json` again (`go test` checks it against the command
   tree). `scripts/dyna-scan.test.mjs` reads every `dyna <module> <command>` written in the skills, agents, this
-  README and `hooks/hooks.json` (and design-studio's, with its MCP configs) against the current snapshot and goes red on a command or flag that is
+  README and `hooks/hooks.json` (and design-studio's) against the current snapshot and goes red on a command or flag that is
   not there and on a hook-only command written outside `hooks.json`. The lower bound of `dyna-version` is raised
   only by the release, to a version it has published, so a binary below it is one the launcher can upgrade to (see
   `bin/dyna` above); whether that version is released (has an archived snapshot) is checked by the release
@@ -300,7 +300,7 @@ the skill text and a launcher.
   gates, the DESIGN.md lint), `dreaming` (the proposal table), `git` and `worktree` (landing, and `guard --hook` against a hand-written
   `git worktree remove`), `home` (project directory, commit, map, index, ADR numbering, the four user-level config changes, the memory and
   glossary checks), `issues` (status flips, labels, blocked-by, reading and opening issues, `guard --hook` that stops a hand-written
-  `gh issue edit` of a `status:*` label), `mcp` (the design archive's MCP server), `pr` (description, review loop, evidence, candidates),
+  `gh issue edit` of a `status:*` label), `pr` (description, review loop, evidence, candidates),
   `retro` (pool, digest, the replay runner's fixed-path install), `runtime`, `seo`, `serve`, `spec`, `test` (what the plugin's own
   tests use) and `ui` (measure, compare, the shared browser's lock). `dyna <module> --help` lists a module's commands. There is no script of
   this plugin to call by path any more: what `scripts/` once held is these commands, tested by `go test` in `dyna/`.
