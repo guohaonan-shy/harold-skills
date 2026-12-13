@@ -27,7 +27,7 @@
 | 代码逻辑、接口、命令行 | 「逻辑、接口、命令行」 |
 | 界面 | 「界面」，用『浏览器』能力走用户路径；冻结画布像素对照仍归 `design-studio:ui-reviewer` |
 | skill、agent 文档 | 照 spec「杠杆诊断」各处「验证：」行跑（回放、目标用例、检查），不改行为的写「行为没变」 |
-| AI 行为（prompt、工具行为、发给模型的上下文或请求、workflow 升级） | 双边跑齐 spec 冻结的两类评测：①「证明修好」（照 `idea-loop:verify`「AI 偶尔出错」）；②「证明没退化」（装了 `ai-eval` 的项目走 `eval-run` / `eval-replay`，未装的走项目自有 eval pipeline / benchmark）。项目缺覆盖路径的 case 且确实补不出来时，不在 review 阶段对着改动临场编 case，标「没退化无证据」作「判断不了」并写清试过的方法与卡点 |
+| AI 行为（prompt、工具行为、发给模型的上下文或请求、workflow 升级） | 照 `idea-loop:verifier`「逐件双边验证」的 AI 行为规则双边跑齐 spec 冻结的修好与没退化评测、处置缺样本 |
 | 声称更快、更省的 | 「性能、速度、省 token」 |
 
 限时规则：

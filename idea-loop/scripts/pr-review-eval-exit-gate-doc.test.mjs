@@ -1,17 +1,3 @@
-/**
- * Tripwire — PR global verification, independent verifier, night mode, delivery and merge
- * enforce the eval exit gate for LLM behaviour and AI workflow changes.
- *
- * Covers:
- * - global-verify.md: AI behaviour runs both fix-proof and regression suites on base vs PR head,
- *   flags significant regression without starting cross-model review (stopping even at night),
- *   marks missing-case gaps as 「没退化无证据」 instead of inventing cases, and logs actual spend.
- * - verifier.md: bilateral runs of both frozen suites, no ad-hoc case invention, significant
- *   regression details and actual spend in hand-back.
- * - night-mode.md: explicit exception stopping for human on 「指标显著退步」.
- * - deliver.md & merge.md: eval exit conclusion and spend in evidence, post-merge baseline reminder
- *   when the project uses ai-eval and touched live AI config.
- */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -28,16 +14,14 @@ const nightMode = read('skills', 'engineering', 'issue-session', 'references', '
 const deliver = read('skills', 'engineering', 'pr-review', 'references', 'deliver.md');
 const merge = read('skills', 'engineering', 'pr-review', 'references', 'merge.md');
 
-test('global-verify.md extends AI behaviour to bilateral fix-proof and regression evals, missing-case handling, and spend logging', () => {
+test('global-verify.md points AI behaviour to verifier as single source of truth, routes missing-case gaps, and logs spend', () => {
   const aiRow = globalVerify.split('\n').find((l) => l.startsWith('| AI 行为'));
   assert.ok(aiRow, 'global-verify.md has an AI 行为 row');
   assert.match(aiRow, /工具行为/);
   assert.match(aiRow, /workflow 升级/);
-  assert.match(aiRow, /证明修好/);
-  assert.match(aiRow, /证明没退化/);
-  assert.match(aiRow, /eval-run/);
-  assert.match(aiRow, /eval-replay/);
-  assert.match(aiRow, /没退化无证据/);
+  assert.match(aiRow, /idea-loop:verifier/);
+  assert.doesNotMatch(aiRow, /eval-run|eval-replay|临场编/);
+  assert.match(globalVerify, /没退化无证据/);
   assert.match(globalVerify, /模型调用次数/);
   assert.match(globalVerify, /判官会话数/);
 });
