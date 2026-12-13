@@ -15,7 +15,16 @@ Linear 项目（`ISSUE_TRACKER.md` 第一个标题写 Linear）照 `idea-loop:is
 
 ## 五步，命中一项就停
 
-1. **查重**：用关键词在开着的 issue 里搜，有同一个问题 → 建议 canceled，写「跟 #N 重复」。
+1. **查重与查关系**：用关键词在开着的 issue 里搜，分三种结果：
+   - **同一个问题**：建议 `canceled`，写「跟 #N 重复」，直接停下。
+   - **不是同一个，但有关联**：按下面三种强度记下关联类型、目标号和一句依据，**继续**往下走完第 2–5 步；把依据写进评论，并在交回 JSON 里带上 `relations`。
+   - **无关联**：继续第 2 步，交回 JSON 省略 `relations`（或 `[]`）。
+
+   | 类型 | 什么时候 |
+   |---|---|
+   | `group` | 改同一处（同一段 prompt、页面、模块、文件），或一个的方案会推翻另一个 |
+   | `blocked_by` | 当前 issue 必须等目标 issue 先定或先合并 |
+   | `related` | 看着相关，但不到前两种程度，或拿不准 |
 2. **「不做」清单**：`<docs>/records/out-of-scope/` 里命中 → 建议 canceled，附那一份的路径。
 3. **是否已实现**：查代码、已合并的 PR、`<docs>/adr/` → 建议 done，附出处（文件和行，或 PR 号）。issue 写的现状也要核过再信。
 4. **复现**：调 `idea-loop:verify`（每个 issue 都先调，没调就是还没复现），在它的场景表里找这个 issue 对应的一行，做到第 3 步就下结论。手上的证据落在那一行「不算数的」一栏里，就是没复现：评论和交回的 `conclusion` 都写「没复现」或「判断不了」，不写「属实」。为复现写的测试不提交；测试代码、日志、测试输出、截图都放 `.tmp/triage/<号>/`，只读回判断要用的一两行。起浏览器前跑 `dyna runtime show 浏览器`。评论里写：
@@ -57,13 +66,13 @@ Linear 项目（`ISSUE_TRACKER.md` 第一个标题写 Linear）照 `idea-loop:is
 
 把评论正文写进 `.tmp/triage/<号>/comment.md`，`dyna issues note <docs> <号> .tmp/triage/<号>/comment.md` 贴上（标记由命令加，见 `idea-loop:issues` 的「评论」），它打印出这条评论的地址（`#<号>: 已评论 <链接>`）。Linear 项目取 `save_comment` 返回的评论地址。内容：结论、证据、建议去向与理由；issue 正文缺必填节的，把查到的补在评论里。判不了的评论分两栏：「已查清」（已经确认的）和「还要你补」（要人补什么，具体到一个问题）。
 
-交回一行 JSON，别的不写；`comment` 填上面取到的评论地址，不自己拼：
+交回一行 JSON，别的不写；`comment` 填上面取到的评论地址，不自己拼。查到非重复关联时带上 `relations` 数组（无关联时省略或写 `[]`）：
 
 ```json
-{"issue": 12, "conclusion": "<一句话结论>", "comment": "<评论链接>", "route": "todo|triage|done|canceled|backlog", "priority": "P1|P2|P3|null"}
+{"issue": 12, "conclusion": "<一句话结论>", "comment": "<评论链接>", "route": "todo|triage|done|canceled|backlog", "priority": "P1|P2|P3|null", "relations": [{"type": "group|blocked_by|related", "target": 7, "reason": "<一句依据>"}]}
 ```
 
 ## 边界
 
 - 一个 issue、一条评论。别的问题路上发现了，写在评论末尾一句，不开 issue。
-- issue 的状态不碰；分类只走 `dyna issues type` 和 `dyna issues kind`。
+- 只读边界：不改代码、不翻状态、不写父子 / 挡路 / 相关关系、不开父 issue；关联提议只写进评论与交回 JSON 的 `relations`，由上游统一落地。分类只走 `dyna issues type` 和 `dyna issues kind`。

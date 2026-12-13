@@ -13,6 +13,7 @@
 | 模块 | 另一组 label（或普通 label），名字取 `ISSUE_TRACKER.md` 的「分类」，父类名就是 label 名 |
 | 优先级 | Linear 自带的 priority，对照见「优先级」 |
 | blocked by | issue relation「blocked by」 |
+| 相关（relates to） | issue relation「related」（无向，设一次两端可见） |
 | 父子关系 | 平台原生的 sub-issue：子 issue 的 `parentId` 是父 issue。读 `get_issue`（`fields` 带 `parentId`）；某 issue 的子 issue 用 `list_issues`（`parentId`: 它的号），查到的不是空的，它就是父 issue |
 | 挂着的 PR | PR 标题前缀 `[<号>]`，正文第一行 `Linear: <号>`；平台据此把 PR 挂到 issue 上 |
 | 评论 | comment，不加前缀也不加标记 |
@@ -30,7 +31,7 @@
 
 | 操作 | 工具与参数 |
 |---|---|
-| 读 issue | `get_issue`（`id`: `<号>`；要挡路的关系加 `includeRelations: true`，要标签和优先级 `fields` 里带 `labels`、`priority`） |
+| 读 issue | `get_issue`（`id`: `<号>`；要挡路或相关关系加 `includeRelations: true`，要标签和优先级 `fields` 里带 `labels`、`priority`） |
 | 读评论 | `list_comments`（`issueId`: `<号>`）；读最近几条 idea-loop 写的评论，接上上次停在哪、分支叫什么 |
 | 列某状态的 issue | `list_issues`（`team`、`state`: 那个状态的名字、`orderBy`: `createdAt`、`limit`；`fields` 带 `priority`、`createdAt`、`labels`）；多页用返回的 `cursor` 接着取。**结果是新的在前**，要最早的，得一页页翻到最后一页（带 `cursor` 取，直到 `hasNextPage` 为 false）再从末尾往前数 |
 | 翻状态 | 先 `dyna issues check … --from=…`（父 issue 加 `--parent`），再 `save_issue`（`id`: `<号>`、`state`: 目标状态的名字） |
@@ -43,6 +44,7 @@
 | 打模块 | `save_issue`（`id`、`addLabels`: [模块 label 名]，换模块时 `removeLabels` 去掉旧的）；`list_issue_labels`（`team`）看有哪些 |
 | 优先级 | `save_issue`（`id`、`priority`），见下表 |
 | blocked by | 读：`get_issue` 带 `includeRelations: true`；写：`save_issue`（`id`、`blockedBy`: [挡路的号]） |
+| 相关（relates to） | 读：`get_issue` 带 `includeRelations: true`；写：`save_issue`（`id`、`relatedTo`: [相关的号] / `removeRelatedTo`: [取消相关的号]） |
 | 挂、摘子 issue | 挂：`save_issue`（`id`: 子 issue 的号、`parentId`: 父 issue 的号）；摘：`save_issue`（`id`: 子 issue 的号、`parentId`: null）。父 issue 已是 in-progress 时不挂，新发现的问题单独开 issue；也不摘它最后一个子 issue，先把父 issue 关成 done 或 canceled。挂、摘之后照 [group.md](group.md)「改组」改父 issue 正文、留依据评论 |
 | 开 issue | 先 `dyna issues body <docs> <正文文件>` 过了（打印「正文齐了」，不过会退出 1 并说缺哪节），再 `save_issue`（`team`、`title`、`description`: 正文、`state`: backlog 的名字；有了类型、模块、优先级一并给 `labels`、`priority`）。开之前 `list_issues`（`team`、`query`: 标题关键词）查重，已有同一个问题的用那一条 |
 | 列团队、团队设置 | `list_teams`；`get_team`（`query`: 团队 key，看开没开 Triage）；`list_issue_statuses`（`team`）；`list_issue_labels`（`team`、`includeGroups: true`） |
@@ -72,4 +74,4 @@
 - **PR 带 issue 的号**；PR 合并才算 done，跟 GitHub 一致。
 - **不读不写**：Linear 的 Project、Cycle、Estimate。放量父 issue 和放量挡路只在 GitHub 项目上用，Linear 上要挡用 blocked by。
 - Linear 的 PR 与 issue 是多对多的，idea-loop 仍按一个 issue 一个会话、每个改到的仓库一个 PR 用（单仓库项目就是一个 PR）。
-- `issues` 里写 GitHub issue 的命令（`set`、`new`、`sub`、`candidates`、`reconcile` 这些）在 Linear 项目上会被拒绝；`backlog`、`read`、`note`、`priority`、`type` 也不跑。都改用上面的工具，翻状态前仍先跑 `check --from`。例外是 `dyna issues new … --repo=<owner/repo>`：它自己点名了一个 GitHub 仓库（比如把插件的问题开到插件仓库），Linear 项目也能用。
+- `issues` 里写 GitHub issue 的命令（`set`、`new`、`sub`、`related`、`candidates`、`reconcile` 这些）在 Linear 项目上会被拒绝；`backlog`、`read`、`note`、`priority`、`type` 也不跑。都改用上面的工具，翻状态前仍先跑 `check --from`。例外是 `dyna issues new … --repo=<owner/repo>`：它自己点名了一个 GitHub 仓库（比如把插件的问题开到插件仓库），Linear 项目也能用。
