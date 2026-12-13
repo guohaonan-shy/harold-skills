@@ -1,11 +1,7 @@
 /**
  * Tripwire — one page of operator baselines (`runtime/worker-contract.md`) reaches every sub-agent at every depth.
  *
- * The page is short (body ≤ 15 lines) and carries the clauses every sub-agent needs: pass the page on as the first
- * line of any further kickoff, never ask the human, no gates beyond the stated done-criteria, report only what was
- * run, and — when it touches code — the Diff comment audit of pr-review. Every place that starts a sub-agent puts
- * that first line in the kickoff: the capability template and the bundled runtimes' 「子代理」 sections, and each
- * idea-loop orchestrator. The agent definitions no longer restate the generic "no talking to the human" line.
+ * Temporary and nested sub-agents never see the role definitions, so a baseline written only there misses them.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
