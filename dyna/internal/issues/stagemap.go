@@ -409,7 +409,6 @@ func (m *StageMap) validate() error {
 	seen := map[string]owner{}
 	closedStates := map[string]owner{}
 
-	// Register closed stages before open stages so open stages using a closed state are rejected.
 	for _, s := range []string{"done", "canceled"} {
 		r := m.Rules[s]
 		if r.Unused {

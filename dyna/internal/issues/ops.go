@@ -459,8 +459,7 @@ func (e *closeRelabelError) Unwrap() error { return e.err }
 
 // move moves #n to state. done / canceled close first (the comment goes with the close) and drop the label only
 // once the close went through: a gh call that fails then leaves the issue as it was, not open with no label,
-// which reads as backlog. If the issue is already closed (an interrupted previous close whose label cleanup failed),
-// only the label cleanup runs. The open states replace the label set in a single call, then comment.
+// which reads as backlog. The open states relabel, then comment.
 func move(gh GH, it Issue, state, comment string) error {
 	body := ""
 	if comment != "" {
