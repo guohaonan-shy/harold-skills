@@ -11,7 +11,7 @@ spec 只给下游 agent 读（切工单、探路、实现、review），节的�
 
 1. **开工**：issue tracker 怎么用在项目目录的 `ISSUE_TRACKER.md`，没有就告诉人先跑 `/idea-loop:setup`。调 `idea-loop:wiki-conventions` 和 `idea-loop:issues`。`<docs>` 指 `<项目目录>/docs/`（`idea-loop:wiki-conventions` 的「项目目录」）。先跑 `dyna spec check <docs>`，报的问题照 `idea-loop:issues` 处理。结构报告（缺节、七节顺序错、缺「杠杆诊断」）只管这次写的 spec，别的不处理、不挡路。完成条件：除老 spec 的结构报告外，它没有未处理的报告。
 
-2. **落 raw**：上下文里有跟人的讨论才写，进 `<docs>/raw/<topic>/<YYYY-MM-DD>-<slug>.md`，frontmatter 和正文照 [`references/raw-template.md`](references/raw-template.md)。
+2. **落 raw**：上下文里有跟人的讨论才写，照 [`references/raw-template.md`](references/raw-template.md)。
 
 3. **探代码并谈 seam**：没探过就先探，探到 spec 要写的每条现状都能说清在哪、什么时候查的（调 `idea-loop:verify` 核），下游照它找代码。改给 agent 读的文档（skill、参考、agent 定义、`AGENTS.md`）时再读 [`references/agent-docs.md`](references/agent-docs.md)。项目目录有 `GLOSSARY.md` 就照 `idea-loop:wiki-conventions` 的「术语表」读它来命名；这一块有 ADR 就守它。
    seam 是测试观察行为的公共边界，测试从这里喂输入、读输出。优先复用已有的，用能用的最高一层，越少越好，理想是一个；要新的就提在尽可能高的位置，每个带一行「它能抓到什么、漏掉什么」。人在场就摆给人确认，不在场自己定。写进「测试决策」。
@@ -24,7 +24,7 @@ spec 只给下游 agent 读（切工单、探路、实现、review），节的�
 
 5. **交 spec**：在会话里给人写一段「现状 → 目标 → 要你定」：现状是用户在哪遇到什么问题，目标是改完用户得到什么，要你定是要人定的每件事，各写成一道题，写法照 home 固定文案的「要我定的事写成一道题」（没有就写没有）；证据照 `idea-loop:evidence`。再点名还剩的标记：开头的 `> 需要 grill`、「实现决策」里的 `### 待定` 原样留在 spec 里，它们在 triage 会话里定，定完删掉，issue 翻 todo 时命令会核（`idea-loop:issues` 的「状态」）；人在场就在这里接着定。最后跑 `dyna spec index <docs>`。完成条件：会话里有现状、目标、要你定，还剩的标记都点了名，索引已刷新。
 
-6. **提交并收工**：spec 提交到 home，告诉人它到了哪个状态；怎么提交、接着往下走见 [`references/land-on-main.md`](references/land-on-main.md)（调用方说了由它提交的，这步留给它）。完成条件：spec 已进 home，人知道它到了哪个状态。
+6. **提交并收工**：照 [`references/land-on-main.md`](references/land-on-main.md)。完成条件：spec 已进 home，人知道它到了哪个状态。
 
 工单归 `idea-loop:to-ticket`，ADR 归 `/idea-loop:dreaming`，这里只写 spec。
 
@@ -81,7 +81,7 @@ spec 只给下游 agent 读（切工单、探路、实现、review），节的�
 | 纯逻辑、数据转换、状态机 | TDD 单元测试 | |
 | API 契约（路由、schema、序列化） | TDD API 测试 | |
 | DB schema、迁移、并发与事务语义 | 真 DB 测试 | |
-| LLM 输出质量（prompt 改动） | eval，门槛对线上基线、不写绝对值；装了 `ai-eval` 的项目，跑流水线的改动走 eval-run，多轮对话里的一步走 eval-replay | 改了哪些 prompt、要加或改哪些 eval；skill 改动写「见杠杆诊断各处的验证」 |
+| LLM 行为（prompt、工具行为、发给模型的上下文或请求、workflow 升级） | eval pipeline / benchmark（装了 `ai-eval` 走 `eval-run`/`eval-replay`，否则走项目自有评测命令），门槛对线上基线、不写绝对值 | 跑前冻结「证明修好」「证明没退化（含门槛）」及缺 case 规格，先读 [`references/llm-eval-gate.md`](references/llm-eval-gate.md)；skill 改动写「见杠杆诊断各处的验证」 |
 | 视觉正确性 | UI 实现环（`idea-loop:ui-measure`，逐格比对冻结画布） | |
 | 端到端用户路径 | 浏览器端到端测试 | |
 
