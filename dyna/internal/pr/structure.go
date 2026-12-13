@@ -335,8 +335,6 @@ func unverifiedFieldValue(body string, loc, other []int) string {
 	return strings.Trim(body[loc[1]:end], " \t\r\n*；;，,。.|｜（）():：")
 }
 
-// unverifiedProblems checks every 没验成 line outside code blocks: each item must state both what was tried
-// (试过：…) and where it got stuck (卡在：… / 卡点：…).
 func unverifiedProblems(content string) (count int, problems []string) {
 	for _, l := range proseLines(content) {
 		m := unverifiedLineRe.FindStringSubmatch(l)
