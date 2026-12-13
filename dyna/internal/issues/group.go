@@ -203,8 +203,8 @@ func newParent(gh GH, title, body, state string, subs []int, kind string) (int, 
 
 func subCommand(d Deps) *cobra.Command {
 	group := registry.Group("sub", "父子 issue：挂、摘、列（包 GitHub 的 sub-issues）；挂和摘之后父 issue 的优先级取开着的子 issue 里最高的")
-	many := func(name string, args []string) (*session, int, []int, error) {
-		s, err := d.open("sub", arg(args, 0), "")
+	many := func(cmd *cobra.Command, name string, args []string) (*session, int, []int, error) {
+		s, err := d.open(cmd, "sub", arg(args, 0), "")
 		if err != nil {
 			return nil, 0, nil, err
 		}
@@ -227,7 +227,7 @@ func subCommand(d Deps) *cobra.Command {
 	}
 	run := func(name, verb string, op func(GH, int, int) error, check func(GH, int, []int) error) func(*cobra.Command, []string) error {
 		return func(cmd *cobra.Command, args []string) error {
-			s, p, kids, err := many(name, args)
+			s, p, kids, err := many(cmd, name, args)
 			if err != nil {
 				return err
 			}
@@ -256,7 +256,7 @@ func subCommand(d Deps) *cobra.Command {
 		run("remove", "摘离", RemoveSub, CheckRemoveSubs))
 	list := leaf("list <docs> <parent>", "列：JSON，父 issue 下的子 issue（开着的和关了的）", registry.CallerSession, "dyna issues show <docs> <n>",
 		func(cmd *cobra.Command, args []string) error {
-			s, err := d.open("sub", arg(args, 0), "")
+			s, err := d.open(cmd, "sub", arg(args, 0), "")
 			if err != nil {
 				return err
 			}

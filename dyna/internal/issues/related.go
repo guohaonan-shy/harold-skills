@@ -97,8 +97,8 @@ func ListRelated(gh GH, repo string, n int) ([]RelatedIssue, error) {
 
 func relatedCommand(d Deps) *cobra.Command {
 	group := registry.Group("related", "相关关系：标、去、列（包 GitHub 的 relatesTo，无向，设一次两端可见）")
-	many := func(name string, args []string) (*session, int, []int, error) {
-		s, err := d.open("related", arg(args, 0), "")
+	many := func(cmd *cobra.Command, name string, args []string) (*session, int, []int, error) {
+		s, err := d.open(cmd, "related", arg(args, 0), "")
 		if err != nil {
 			return nil, 0, nil, err
 		}
@@ -124,7 +124,7 @@ func relatedCommand(d Deps) *cobra.Command {
 	}
 	add := leaf("add <docs> <n> <other>...", "标：#n 与 #<other> 相关（无向，设一次两端可见）", registry.CallerSession, "dyna issues related list <docs> <n>",
 		func(cmd *cobra.Command, args []string) error {
-			s, n, others, err := many("add", args)
+			s, n, others, err := many(cmd, "add", args)
 			if err != nil {
 				return err
 			}
@@ -138,7 +138,7 @@ func relatedCommand(d Deps) *cobra.Command {
 		})
 	remove := leaf("remove <docs> <n> <other>...", "去：取消 #n 与 #<other> 的相关关系", registry.CallerSession, "dyna issues related list <docs> <n>",
 		func(cmd *cobra.Command, args []string) error {
-			s, n, others, err := many("remove", args)
+			s, n, others, err := many(cmd, "remove", args)
 			if err != nil {
 				return err
 			}
@@ -152,7 +152,7 @@ func relatedCommand(d Deps) *cobra.Command {
 		})
 	list := leaf("list <docs> <n>", "列：JSON，与 #n 相关的 issue", registry.CallerSession, "dyna issues show <docs> <n>",
 		func(cmd *cobra.Command, args []string) error {
-			s, err := d.open("related", arg(args, 0), "")
+			s, err := d.open(cmd, "related", arg(args, 0), "")
 			if err != nil {
 				return err
 			}

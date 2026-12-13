@@ -41,14 +41,23 @@ func LinearRefusal(cmd string) string {
 	return fmt.Sprintf("「%s」写的是 GitHub 上的 issue，而这个项目的 issue 在 Linear 上（ISSUE_TRACKER.md 第一个标题写了 Linear）：改用 Linear MCP，做法见 idea-loop:issues 的 references/linear.md", cmd)
 }
 
-// GithubOnly are the commands that only make sense on GitHub.
-var GithubOnly = map[string]bool{"labels": true, "type": true, "set": true, "candidates": true, "reconcile": true, "migrate": true, "new": true, "priority": true, "kind": true, "list": true, "backlog": true, "note": true, "sub": true, "related": true}
+// GithubOnly are the commands that only make sense on GitHub (non-stage writes/reads stay on Linear MCP).
+var GithubOnly = map[string]bool{"labels": true, "type": true, "migrate": true, "new": true, "priority": true, "kind": true, "backlog": true, "note": true, "sub": true, "block": true, "related": true}
 
 var skipRe = regexp.MustCompile(`(?im)^\s*(?:[-*]\s*)?(?:\|\s*)?(?:\*\*)?triage(?:\*\*)?\s*(?:[：:]|\|)\s*(?:\*\*)?跳过`)
 
-// SkipsTriage: whether the project does without the triage state: a line `triage：跳过` (a list item, a bold
-// label or a table row also do). The template's own `triage：用 / 跳过` is not a choice yet.
-func SkipsTriage(md string) bool { return skipRe.MatchString(md) }
+// SkipsTriage: whether the project does without the triage state: either the stage map marks triage as 「不用」,
+// or a legacy line `triage：跳过` (a list item, a bold label or a table row also do). The template's own
+// `triage：用 / 跳过` is not a choice yet.
+func SkipsTriage(md string) bool {
+	if skipRe.MatchString(md) {
+		return true
+	}
+	if sm, err := ParseStageMap(md); err == nil && sm != nil && sm.Rules["triage"].Unused {
+		return true
+	}
+	return false
+}
 
 // ---------- categories ----------
 
