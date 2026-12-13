@@ -66,7 +66,7 @@ node <插件目录>/scripts/coverage.mjs --describe describe.json [--markdown]
 
 ### 6. 基线
 
-新样本在基线里没有输出：用 Skill 工具调 `ai-eval:eval-baseline`，按「加了样本」处理（整批重跑，要先报规模等同意）。只补期望、加 scorer 的，按「新能力补分」处理，不重跑模型。
+新样本在基线里没有输出：用 Skill 工具调 `ai-eval:eval-baseline`，按「加了样本」处理（直接整批重跑，跑完在交回里报实际花费）。只补期望、加 scorer 的，按「新能力补分」处理，不重跑模型。
 
 完成条件：基线行已经覆盖新样本，或补分已写回；做不到的（比如 `write` 被拒）写进交回，不绕过。
 
