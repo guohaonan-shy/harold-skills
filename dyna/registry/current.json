@@ -1259,7 +1259,7 @@
       "command": "home commit",
       "module": "home",
       "use": "commit <message> <file>...",
-      "summary": "只提交列出的文件到 home 的主分支再推送；docs 里有重名 slug 或死链就拒绝",
+      "summary": "只提交列出的文件到它们所在的 home checkout 的当前分支再推送（home 本身是主分支，home 的 worktree 是它的 issue 分支）；docs 里有重名 slug 或死链就拒绝",
       "caller": "session",
       "next": "",
       "args": [
@@ -1441,6 +1441,28 @@
       ]
     },
     {
+      "command": "home merge-issue",
+      "module": "home",
+      "use": "merge-issue <号>",
+      "summary": "多仓库项目的 issue 关闭后，把 home 上它的 issue 分支合进 home 主分支并推送（不经 dyna issues set / reconcile 关闭的，如 Linear 集成、MCP 关的，用它）：能快进就快进，否则合并提交；docs/spec/index.md 冲突就重新生成，别的冲突停下、主分支不动、报出文件；人在 home 里 git merge 那条分支、解完冲突 git add 后重跑它，它提交并推送；已合过、没有分支、单仓库项目什么都不做。<号> 是 GitHub 的号或 Linear 的号（ENG-123）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "号",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "project",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "项目名（在 home 目录里，或不在项目的仓库里时要带）"
+        }
+      ]
+    },
+    {
       "command": "home projects",
       "module": "home",
       "use": "projects",
@@ -1453,7 +1475,7 @@
       "command": "home where",
       "module": "home",
       "use": "where",
-      "summary": "打印当前项目在 home 里的目录（JSON）；在 home 本身里要带 --project",
+      "summary": "打印当前项目在 home 里的目录（JSON）；在 home 本身里要带 --project；在 home 的 worktree（多仓库项目的 issue 工作区）里，目录是那个 worktree 里的一份",
       "caller": "session",
       "next": "",
       "args": [
@@ -1982,7 +2004,7 @@
       "command": "issues reconcile",
       "module": "issues",
       "use": "reconcile <docs>",
-      "summary": "PR 全合并 → done；PR 全 ready → in-review；in-progress 的父 issue 子 issue 全关 → done；每个开着的、有子 issue 的放量父 issue（kind:rollout）把它所在 Project 里新进的、还没被它挡的开着的同仓库 issue 补标成被它挡着，写出补了哪些（在做的单列）；旧 label、两个 status label、在 in-design / todo / in-review 的父 issue 报问题",
+      "summary": "PR 全合并 → done（多仓库项目跟 set 一样合 home 的 issue 分支）；PR 全 ready → in-review；in-progress 的父 issue 子 issue 全关 → done；每个开着的、有子 issue 的放量父 issue（kind:rollout）把它所在 Project 里新进的、还没被它挡的开着的同仓库 issue 补标成被它挡着，写出补了哪些（在做的单列）；旧 label、两个 status label、在 in-design / todo / in-review 的父 issue 报问题",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -1997,7 +2019,7 @@
       "command": "issues set",
       "module": "issues",
       "use": "set <docs> <state> <n>...",
-      "summary": "翻 issue 的状态：先逐个核对，再写；done / canceled 先关 issue 再去 label；碰 UI 的 spec 定稿后翻 in-design，设计冻结后翻 todo；父 issue（有子 issue）只走 triage → in-progress（它的 spec 没有「需要 grill」「待定」才翻），不进 in-design / todo / in-review，子 issue 全关后由 reconcile 翻 done",
+      "summary": "翻 issue 的状态：先逐个核对，再写；done / canceled 先关 issue 再去 label，多仓库项目再把 home 上这个 issue 的分支合进 home 主分支并推送（docs/spec/index.md 冲突就重新生成，别的冲突停下、报出文件）；碰 UI 的 spec 定稿后翻 in-design，设计冻结后翻 todo；父 issue（有子 issue）只走 triage → in-progress（它的 spec 没有「需要 grill」「待定」才翻），不进 in-design / todo / in-review，子 issue 全关后由 reconcile 翻 done",
       "caller": "session",
       "next": "dyna issues check <docs> <状态> <n>",
       "args": [
@@ -3538,10 +3560,317 @@
       ]
     },
     {
+      "command": "session chat",
+      "module": "session",
+      "use": "chat",
+      "summary": "在已有工作区里开一个 chat 并发出 --prompt，打印会话 id",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "agent",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "用哪个 agent；不给用控制台的默认 agent"
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "打印 JSON"
+        },
+        {
+          "name": "prompt",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "第一条消息"
+        },
+        {
+          "name": "workspace",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "工作区路径"
+        }
+      ]
+    },
+    {
+      "command": "session close",
+      "module": "session",
+      "use": "close <工作区路径>",
+      "summary": "收工作区：照 dyna worktree remove 停掉里面的进程、删 worktree 和分支（有没提交的改动就拒绝，--force 才删）；--end-self 再结束本会话。先 cd 出工作区再跑",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "工作区路径",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "end-self",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "收完再结束本会话（会话收尾用）"
+        },
+        {
+          "name": "force",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "有没提交的改动也删"
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "打印 JSON"
+        },
+        {
+          "name": "repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "主 checkout 的目录；不给就从工作区自己找"
+        }
+      ]
+    },
+    {
+      "command": "session list",
+      "module": "session",
+      "use": "list",
+      "summary": "列没归档的工作区（路径、分支、标题、分组、看板列 id）和各自的会话（id、状态）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "group",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "只列这个分组的"
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "打印 JSON"
+        },
+        {
+          "name": "limit",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "最多几个（0 不限）"
+        }
+      ]
+    },
+    {
+      "command": "session open",
+      "module": "session",
+      "use": "open",
+      "summary": "开一个工作区（--repo 的 worktree），给了 --prompt 就在里面开一个 chat 并发出它；再按 --title、--group 归位。打印工作区（路径、分支、标题、分组）和 chat 的会话 id；开了但归位没成也退出 1，报错里有路径和会话 id",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "agent",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "chat 用哪个 agent；不给用控制台的默认 agent"
+        },
+        {
+          "name": "base",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "新分支从哪个 ref 起，如 origin/main；不给用仓库默认"
+        },
+        {
+          "name": "branch",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "分支；只有 origin 有时先在本地建出来；不给由控制台定"
+        },
+        {
+          "name": "group",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "分组：triage、in-design、in-progress、in-review、done"
+        },
+        {
+          "name": "issue",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "关联的 issue 号"
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "打印 JSON"
+        },
+        {
+          "name": "name",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "工作区的名字（也是目录名）"
+        },
+        {
+          "name": "project",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "issue 所在的项目（dyna home projects 的名字）：多仓库项目（ISSUE_TRACKER.md 有「仓库」表）的工作区开在 home 上、从 home 的主分支起，要给 --branch；其余开在项目的 clone 上"
+        },
+        {
+          "name": "prompt",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "在工作区里开 chat 并发出的第一条消息；不给就只开工作区"
+        },
+        {
+          "name": "repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "主 checkout 的目录（工作区是它的 worktree）；给了 --project 就不用给"
+        },
+        {
+          "name": "title",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "标题，如「<仓库名>#<号> <标题>」"
+        }
+      ]
+    },
+    {
+      "command": "session read",
+      "module": "session",
+      "use": "read <会话 id|self>",
+      "summary": "读一个会话的对话（最新的在最后）和它这一轮的状态",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "打印 JSON"
+        },
+        {
+          "name": "limit",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "最新的几条"
+        }
+      ]
+    },
+    {
+      "command": "session send",
+      "module": "session",
+      "use": "send <会话 id|self> <原文>",
+      "summary": "给一个会话发一条消息（会话忙就排在这一轮后面），打印 request id，交给 wait 等这一轮结束",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "原文",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "打印 JSON"
+        }
+      ]
+    },
+    {
+      "command": "session set",
+      "module": "session",
+      "use": "set",
+      "summary": "把工作区移到 --group、标题改成 --title（只给一个就只改一个）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "group",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "分组：triage、in-design、in-progress、in-review、done"
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "打印 JSON"
+        },
+        {
+          "name": "title",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "标题"
+        },
+        {
+          "name": "workspace",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "工作区路径（自己的就是 $PWD）"
+        }
+      ]
+    },
+    {
+      "command": "session wait",
+      "module": "session",
+      "use": "wait <request id>",
+      "summary": "等 send 发出的那条消息所在的一轮结束：反复等，每次最多控制台允许的上限，直到结束或 --limit 用完。结束退出 0（outcome 是 success 才是答了，读回复用 read）；--limit 用完退出 2（status timed_out）；控制台说不清的（status 写原因）退出 1",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "打印 JSON"
+        },
+        {
+          "name": "limit",
+          "kind": "flag",
+          "required": false,
+          "value": "duration",
+          "description": "最多等多久，如 30m"
+        }
+      ]
+    },
+    {
       "command": "spec check",
       "module": "spec",
       "use": "check <docs>",
-      "summary": "列出 docs/spec/ 下的 spec（JSON），报旧平铺布局、缺 spec 文件、还留着 status 行、七节缺了或顺序错、改 agent 文档却没有「杠杆诊断」的问题；--hook 从 PostToolUse 事件取被写的文件，只查它是不是 spec、结构对不对",
+      "summary": "列出 docs/spec/ 下的 spec（JSON），报旧平铺布局、缺 spec 文件、还留着 status 行、七节缺了或顺序错、改 agent 文档却没有「杠杆诊断」的问题；多仓库项目（ISSUE_TRACKER.md 有「仓库」表）还报 spec 缺「涉及仓库」、工单缺「仓库」行、仓库名不在表里；--hook 从 PostToolUse 事件取被写的文件，只查它是不是 spec、结构对不对",
       "caller": "session",
       "next": "",
       "args": [
@@ -3965,6 +4294,15 @@
       ]
     },
     {
+      "command": "worktree embed",
+      "module": "worktree",
+      "use": "embed <spec 文件>",
+      "summary": "多仓库项目进实现时：给 spec「涉及仓库」的每个仓库在 spec 所在的 home worktree 里建 <工作区>/<仓库名> 的 worktree，分支同工作区的分支，从「仓库」表的主分支起；已建的不重复建；仓库名写进 home 的 info/exclude。打印每个仓库 worktree 的路径",
+      "caller": "session",
+      "next": "dyna worktree embed <工作区>/projects/<名字>/docs/spec/<slug>/<slug>.md",
+      "args": []
+    },
+    {
       "command": "worktree guard",
       "module": "worktree",
       "use": "guard [command]",
@@ -4007,7 +4345,7 @@
       "command": "worktree remove",
       "module": "worktree",
       "use": "remove <路径>",
-      "summary": "删 worktree：先停掉当前目录在里面的进程（调用者自己和它的上级除外）、解锁、再删 worktree、再删它的分支（--keep-branch 保留）；里面有没提交的改动就拒绝（--force 才删）",
+      "summary": "删 worktree：先停掉当前目录在里面的进程（调用者自己和它的上级除外）、解锁、再删 worktree、再删它的分支（--keep-branch 保留）；里面有没提交的改动就拒绝（--force 才删）。里面嵌着别的仓库的 worktree（dyna worktree embed 建的）先删它们和它们的分支，任一个有没提交的改动或没推上去的提交就拒绝。home 上多仓库 issue 的分支有既不在 origin 也不在主分支上的提交时拒绝（--keep-branch 留着分支才删）",
       "caller": "session",
       "next": "dyna worktree list --repo <主 checkout>",
       "args": [

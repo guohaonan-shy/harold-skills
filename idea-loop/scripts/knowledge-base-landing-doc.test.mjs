@@ -73,6 +73,33 @@ test('wiki-conventions「知识库落地」: commit straight to home, only the l
   assert.match(rule, /代码 PR 里只有代码/);
 });
 
+test('wiki-conventions「知识库落地」: a multi-repository project lands on the issue branch, dyna merges it into main on close; one-repository projects still commit to main', () => {
+  // the rule says which branch; the merge itself sits behind the pointer
+  const md = read('skills/productivity/wiki-conventions/SKILL.md');
+  const at = md.indexOf('## 知识库落地');
+  const rule = md.slice(at, md.indexOf('\n## ', at + 5));
+  assert.match(rule, /提交到 home 的 main/);
+  assert.match(rule, /多仓库项目落在 issue 分支上[^\n]*关闭时 dyna 合进 main/);
+  assert.match(rule, /完成条件[^\n]*多仓库项目：issue 分支上/);
+  assert.match(md, /\*\*主会话开在 home 的 worktree 里\*\*[^\n]*合进 main[^\n]*\[references\/home-worktree\.md\]/);
+  const ref = read('skills/productivity/wiki-conventions/references/home-worktree.md');
+  assert.match(ref, /done 或 canceled[^\n]*合进 home 的主分支并推送/);
+  assert.match(ref, /docs\/spec\/index\.md/);
+  assert.match(ref, /没合进/);
+  assert.match(ref, /--keep-branch/);
+});
+
+test('a Linear multi-repository issue closed without dyna issues set: who runs dyna home merge-issue, at which step; a conflict stop is rerun with it', () => {
+  // Linear's integration or MCP closes the issue, so dyna's close never runs
+  const linear = read('skills/engineering/issues/references/linear.md');
+  assert.match(linear, /多仓库项目[^\n]*dyna home merge-issue <号>/);
+  assert.match(linear, /pr-review[^\n]*合并[^\n]*Done[^\n]*merge-issue|merge-issue[^\n]*pr-review[^\n]*合并/);
+  assert.match(linear, /save_issue[^\n]*(Canceled|canceled)[^\n]*merge-issue|merge-issue[^\n]*save_issue/);
+  const ref = read('skills/productivity/wiki-conventions/references/home-worktree.md');
+  assert.match(ref, /Linear[^\n]*dyna home merge-issue/);
+  assert.match(ref, /解完冲突[^\n]*重跑[^\n]*merge-issue|merge-issue[^\n]*重跑/);
+});
+
 test('an issue session cuts no branch for triage: the spec goes to home, the branch comes with the first code', () => {
   // 「接分支，开 draft PR」的做法在 issue-session 的参考里，SKILL.md 只留一行指针
   const session = read('skills/engineering/issue-session/SKILL.md') + read('skills/engineering/issue-session/references/branch-and-pr.md');

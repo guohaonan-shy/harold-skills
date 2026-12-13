@@ -80,8 +80,6 @@ func refused(t *testing.T, r result, re string) {
 	mustMatch(t, re, r.err)
 }
 
-const githubTracker = "# Issue tracker：GitHub\n\n## 仓库\n\n这一节是旧版留下的，脚本不再读：\n\n| 仓库 | 本地路径 | 主分支 | 管什么 |\n|---|---|---|---|\n| o/r | ~/code/r | main | 知识库、worker |\n| o/api | ~/code/api | main | 接口 |\n"
-
 const typesTracker = "# Issue tracker：GitHub\n\n## 分类 label\n\nGitHub 上打成 `type:<父类>`。\n\n- `billing`：计费\n- `seo`：搜索流量\n  - `backlink`：外链\n  - `blog`\n- `uiux`：界面与交互\n\n保留的 label：`Idea`、`test infra`\n\n## 别的\n- `not-a-type`\n"
 
 const linearTracker = "# Issue tracker：Linear\n\n## 团队\n\nFish（key `FA`），issue 号形如 `FA-123`\n\n"
@@ -264,25 +262,6 @@ func TestAnIssueWithTwoPRsSetDoneListsTheOneNotMergedAfterBothMergeReconcileClos
 		t.Fatalf("%+v", f.issues[242])
 	}
 	mustMatch(t, markerThen(`PR o/r#10、o/r#20 都已合并`), commentsOn(f.calls, 242)[0])
-}
-
-func TestOnlyTheProjectsOwnRepoIsSearchedForPRs(t *testing.T) {
-	p := docsWith(t, nil, str(githubTracker), "")
-	f := newFake(open(5, "status:in-review"))
-	f.prs["o/r"] = []*fPR{pr(1, "Refs #5", "MERGED", false)}
-	f.prs["o/api"] = []*fPR{pr(2, "Refs o/r#5", "OPEN", false)}
-	eq(t, run(p, f, "set", p.docs, "done", "5").lines(), []string{"#5: in-review → done（关闭，completed）"})
-	repos := map[string]bool{}
-	for _, c := range f.raw {
-		if c[0] == "pr" {
-			for k, a := range c {
-				if a == "--repo" {
-					repos[c[k+1]] = true
-				}
-			}
-		}
-	}
-	eq(t, repos, map[string]bool{"o/r": true})
 }
 
 func TestReconcileFlipsAnInProgressIssueWhosePRsAllTurnedReadyToInReview(t *testing.T) {
