@@ -433,13 +433,11 @@ func TestCheckRequiresEveryPluginAgentInSubagentCastingTable(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "env.md")
 	writeFile(t, file, missingVerifier)
 
-	// Red: verifier is missing from the casting table
 	r := dyna(checkEnv(root, ""), "runtime", "check", file)
 	if r.code != 1 || !strings.Contains(r.all(), "「子代理」") || !strings.Contains(r.all(), "verifier") {
 		t.Fatalf("expected missing verifier error, got: %+v", r)
 	}
 
-	// Green: add verifier row (and also verify slash-separated cells and plugin-prefixed names work)
 	withVerifier := strings.Replace(missingVerifier,
 		"| `implementer` | 是 | inherit |\n",
 		"| `implementer` | 是 | inherit |\n| `verifier` | 否 | inherit |\n", 1)
