@@ -1,6 +1,6 @@
 # 阶段二：自动打磨的一轮
 
-编排者进阶段二读。阶段二的做法都在这里：每轮的文件、交给评委和 designer 什么、判停表与怎么数、停下后怎么发页。不等人：停下才来找人。
+编排者进阶段二读。阶段二的做法都在这里：每轮的文件、交给评委和 designer 什么、判停表与怎么数、停下后给人看什么。不等人：停下才来找人。
 
 ## 每一轮的文件
 
@@ -10,7 +10,6 @@
 |---|---|---|
 | `notes.md` | designer | 这一版的流水账：做了什么、每处改动对上哪条意图条目或评委意见、遇到什么 |
 | `shots/` | designer | 这一版每个状态的截图 |
-| `self-check.json` | 你 | designer 交回的「自检说明」抄成 `[{ "state": "...", "anchor": "...", "what": "...", "why": "..." }]`，没有自检改动就写 `[]` |
 | `critic.json`、`context.json` | 你 | 评委的 JSON；`{ "states": [画布状态清单], "thoughts": [思路编号] }` |
 | `thoughts.md` | 你 | 一条意图条目一行 `<编号> \| <人的原话>`，编号按意图文件里的顺序 `1`、`2`……；原话分了几行，后面的行直接接着写 |
 
@@ -49,9 +48,8 @@
 
 ## 停下以后
 
-1. 取人上次看的那版：`canvas/work/seen.txt` 里的版本号（发页时写，见 [artifact-page.md](artifact-page.md)）。写两版比对的矩阵：`mode` 为 `canvas-diff`，`before` 是那一版、`after` 是最新一版的预览地址，状态取这一版的状态清单，不写 `changeSet`；矩阵怎么写，看 `dyna ui measure --help` 的「两版画布对比」。跑 `dyna ui measure <矩阵> --json`，输出存成 `canvas-diff.json`（有变化时退出码是 `2`，是正常的，读 `--json`）。
-2. 发页：`dyna design report --judge`，参数和发出的做法在 [artifact-page.md](artifact-page.md)。评委判了 `direction` 的意见，点名的那一块人在这次设计里说过不满意的（阶段一的话、意图文件里「已排除」的原话），写 `dissatisfied.json`：`[{ "opinion": <评委意见编号>, "quote": "<人的原话>" }]`，页面就推荐回意图 grill 重开这一块；没说过的，页面推荐保留。
-3. 对话里放链接、分数、哪条停的、最高分是哪一版，每个要人注意的项带一句推荐理由。
+1. **对照的那版**：人上次看的是这一段打磨开始前的那一版：`run.txt` 有 `base` 取 `base`，没有取 `first` 的前一版；中间各版人没看过。写两版比对的矩阵：`mode` 为 `canvas-diff`，`before` 是那一版、`after` 是最新一版，两边都是 `file://` 地址，状态取这一版的状态清单，不写 `changeSet`；矩阵怎么写，看 `dyna ui measure --help` 的「两版画布对比」。跑 `dyna ui measure <矩阵> --json`，输出存成 `canvas-diff.json`（有变化时退出码是 `2`，是正常的，读 `--json`）。
+2. **给人看**：照 `SKILL.md` 的「给人看」。要看的块是 `canvas-diff.json` 里变了的那几块（整块新增的也算）；对话里放分数、哪条停的、最高分是哪一版，块级的「变了什么」照 `canvas-diff.json` 一块一行，designer 自检改的那几处附它「自检说明」里的理由，由人定留还是撤。评委判了 `direction` 的意见写成一道题：点名的那一块人在这次设计里说过不满意的（阶段一的话、意图文件里「已排除」的原话），推荐回意图 grill 重开这一块，把那句原话摆在旁边；没说过的，推荐保留。每个要人注意的项带一句推荐理由。
 
 ## 人怎么回
 

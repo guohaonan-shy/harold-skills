@@ -44,7 +44,6 @@ test('the field names that hold the human\'s words say 原话', () => {
   assert.match(read('agents/uiux-imaginer.md'), /人的原话（逐字）/);
   assert.match(read('skills/design-change-sync/SKILL.md'), /\| 日期 \| 画布版本 \| 改了哪几格 \| 人的原话 \| 评委分 \|/);
   assert.match(read('skills/uiux-design/references/phase-two.md'), /`<编号> \\\| <人的原话>`/);
-  assert.match(read('skills/uiux-design/references/phase-two.md'), /"quote": "<人的原话>"/);
   assert.match(read('skills/uiux-design/references/intent-file.md'), /人的原话：/);
   assert.match(read('skills/design-archive/references/review-archive.md'), /「你的批示」，原话/);
   assert.match(read('skills/design-archive/references/review-walkthrough.md'), /「冻结后的变更」里人的原话/);

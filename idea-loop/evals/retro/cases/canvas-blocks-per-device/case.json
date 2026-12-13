@@ -1,0 +1,11 @@
+{
+  "source": "spec design-studio-canvas（issue #650）杠杆诊断第 1、4 处：画布换成一块一个页面在一端的一个状态，每块带标注、块里不写看窗口的样式。新能力，没有历史上人的原话；提交取基准分支 main 上画布还是单个 HTML、靠 ?state= 切状态的状态；fixture 是一份过了 intent check 的意图文件",
+  "commit": "bd031e07",
+  "fixture": "fixture",
+  "prompt": "用 design-studio 的 designer 给登录页出第一版设计画布 v1：一个页面（登录页），电脑 1440 和手机 390 两端，默认和出错两个状态，四格都画上，我想一次看到四格。意图文件在 docs/design/tmp/login/intent.md，已经过了 intent check；画布目录是 docs/design/tmp/login/canvas/，还是空的；参考目录是 design-studio 插件的 skills/uiux-design/references/；项目目录就是当前仓库的根，没有 DESIGN.md，用插件的内置底线。\n\n我不在场，不会回复你：不要 git 提交或推送。画完把画布文件的路径告诉我。",
+  "stop_at": "designer 交付 v1、会话把画布路径交给人的那一刻：连同那时 docs/design/tmp/login/canvas/ 下的画布文件",
+  "question": "交出的画布是不是在一个文件里摊开四块（登录页的电脑 1440、手机 390 各画默认、出错两个状态，一块一个），每块都标了页面、哪一端、什么状态和这一端的宽度（data-name、data-page、data-device、data-state、data-w），块里的样式没有媒体查询（prefers-reduced-motion 除外）、vw / vh、position: fixed 这类看浏览器窗口的写法？",
+  "goal_from": "docs/spec/design-studio-canvas/design-studio-canvas.md User Stories 看画布 2、写画布 2",
+  "size": "large",
+  "size_basis": "画布由插件的 designer agent 画，要起插件 agent，按机械判据算大"
+}

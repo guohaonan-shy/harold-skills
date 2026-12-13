@@ -41,7 +41,7 @@ const SKILLS = {
   'uiux-design': {
     where: /\*\*项目目录\*\*：没给就用当前仓库的根/,
     files: /`intent\.md`、`canvas\/` 都在 `<项目目录>\/docs\/design\/tmp\/<设计名>\/`/,
-    commands: /dyna (design intent check|design critic round|design report) "/,
+    commands: /dyna (design intent check|design critic round|design canvas init) "/,
   },
 };
 
