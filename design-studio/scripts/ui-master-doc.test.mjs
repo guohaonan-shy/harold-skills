@@ -54,3 +54,14 @@ test('the description names the job and the delivery only', () => {
   assert.ok(description.length < 60, `description grew: ${description}`);
   assert.doesNotMatch(description, /fable|JSON|critic-score|停|轮/);
 });
+
+test('the fifth input carries personal and project Taste with co-located usage, and narrows the DESIGN.md ignore rule', () => {
+  assert.match(body, /^5\.\s+\*\*.*品味.*\*\*/m, 'missing 5th input for taste');
+  assert.match(body, /TASTE\.md/);
+  assert.match(body, /## Taste/);
+  assert.match(body, /Never[^\n]*why/);
+  assert.match(body, /Always/);
+  assert.match(body, /Acceptable[^\n]*不算差距/);
+  assert.match(body, /与「不算差距」清单冲突/);
+  assert.match(body, /除了贴给你的品味/);
+});

@@ -7,6 +7,7 @@ import { dynaMentions } from './dyna-scan.mjs';
 
 const STATES = 'backlog|triage|in-design|todo|in-progress|in-review|done|canceled';
 const PLUGIN_NAME = /idea[-_]loop/i;
+const HOME_PATH = /~\/home(?![\w-])/;
 const ISSUE_STATE = new RegExp(`(?<![\\w-])in-design(?![\\w-])|status:(?:${STATES})(?![\\w-])`);
 
 const named = (names) => new RegExp(`(?<![\\w-])(?:${names.join('|')})(?![\\w-])`, 'g');
@@ -50,7 +51,7 @@ export function foreignNames(ideaLoopNames, ownNames) {
 
 /**
  * Rules 1 to 4, over one file of design-studio:
- *   1  idea-loop's name;
+ *   1  idea-loop's name or home path (`idea-loop`, `IDEA_LOOP_HOME`, `~/home`);
  *   2  an issue state: `in-design`, or `status:` with a state name right after it;
  *   3  a dyna command other than `design …` or `ui …`, in a markdown file's code, a .json file or a
  *      script (any other file but dyna-version; `modules` are dyna's, to tell a call there from prose);
@@ -61,7 +62,7 @@ export function coupledLines({ file, text, foreign, modules }) {
   const foreignName = foreign.length ? named(foreign) : null;
   text.split('\n').forEach((l, i) => {
     const add = (rule) => out.push({ file, line: i + 1, rule, text: l.trim().slice(0, 120) });
-    if (PLUGIN_NAME.test(l)) add(1);
+    if (PLUGIN_NAME.test(l) || HOME_PATH.test(l)) add(1);
     if (ISSUE_STATE.test(l)) add(2);
     if (foreignName && l.search(foreignName) >= 0) add(4);
   });

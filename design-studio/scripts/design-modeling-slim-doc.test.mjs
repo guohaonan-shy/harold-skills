@@ -9,9 +9,11 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runDyna } from './dyna-test-bin.mjs';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const skillDir = join(pluginRoot, 'skills', 'design-modeling');
@@ -110,9 +112,43 @@ test('under ### 正文: the chapter table stays, the omitted: line and the "前�
   assert.doesNotMatch(text, /前八章来自 Google 规范/);
 });
 
-test('the chapter table follows the official order: Motion, Voice & Content Strategy, Components, Do\'s and Don\'ts, then the two extensions', () => {
+test('the chapter table follows the official order with Taste between Do\'s and Don\'ts and the extensions', () => {
   const names = section(skill, '结构').split('\n').filter((l) => /^\| [A-Z]/.test(l)).map((l) => l.split('|')[1].trim());
-  assert.deepEqual(names, ['Overview', 'Colors', 'Typography', 'Layout', 'Elevation & Depth', 'Shapes', 'Motion', 'Voice & Content Strategy', 'Components', "Do's and Don'ts", 'Responsive Behavior（扩展）', 'Known Gaps（扩展）']);
+  assert.deepEqual(names, ['Overview', 'Colors', 'Typography', 'Layout', 'Elevation & Depth', 'Shapes', 'Motion', 'Voice & Content Strategy', 'Components', "Do's and Don'ts", 'Taste', 'Responsive Behavior（扩展）', 'Known Gaps（扩展）']);
+});
+
+test('admission layering places 个人品味 before 通用设计原则, and narrows 通用设计原则 to cross-person', () => {
+  const text = section(skill, '准入分层表');
+  const rows = text.split('\n').filter((l) => /^\| /.test(l) && !l.startsWith('| 层 ') && !l.startsWith('|---'));
+  const layers = rows.map((l) => l.split('|')[1].trim());
+  const personalIdx = layers.indexOf('个人品味');
+  const generalIdx = layers.indexOf('通用设计原则');
+  assert.ok(personalIdx >= 0, 'admission table lacks 个人品味');
+  assert.ok(generalIdx >= 0, 'admission table lacks 通用设计原则');
+  assert.ok(personalIdx < generalIdx, `个人品味 (${personalIdx}) must come before 通用设计原则 (${generalIdx})`);
+  assert.match(text, /换一个产品、换一个人都成立/, '通用设计原则 should require holding across both products and people');
+});
+
+test('chapters.md defines ## Taste between Do\'s and Don\'ts and Responsive Behavior with four blocks, boundary, and dedup check', () => {
+  const chapters = readFileSync(join(skillDir, 'references', 'chapters.md'), 'utf8');
+  const dosIdx = chapters.indexOf('## Do\'s and Don\'ts');
+  const tasteIdx = chapters.indexOf('## Taste');
+  const respIdx = chapters.indexOf('## Responsive Behavior');
+  assert.ok(tasteIdx > dosIdx && tasteIdx < respIdx, '## Taste must sit between Do\'s and Don\'ts and Responsive Behavior');
+  const tasteSec = section(chapters, 'Taste');
+  for (const h of ['### 标杆', '### Always', '### Acceptable', '### Never']) {
+    assert.ok(tasteSec.includes(h), `## Taste lacks ${h}`);
+  }
+  assert.match(tasteSec, /Do's and Don'ts/);
+  assert.match(tasteSec, /重复/);
+});
+
+test('write.md finds the active DESIGN.md before creating one, checks duplicate ## Taste, and SKILL.md lists taste closing as a writer', () => {
+  const ref = readFileSync(join(skillDir, 'references', 'write.md'), 'utf8');
+  assert.match(ref, /代码仓库/);
+  assert.match(ref, /## Taste/);
+  assert.match(section(skill, '谁写、谁读'), /taste|品味问法/);
+  assert.ok([...body(skill)].length <= 4500, `SKILL.md body exceeded 4500 chars: ${[...body(skill)].length}`);
 });
 
 test('one way in: nothing is written before the human agrees, and no caller is an exception', () => {
@@ -147,4 +183,136 @@ test('every reference SKILL.md points at exists', () => {
 test('a brand\'s outward-facing image recipes go in the Components chapter, and are called 出图配方', () => {
   assert.match(skill, /博客封面、OG 卡这类品牌对外图的出图配方算 Components 章的组件/);
   assert.doesNotMatch(skill, /冷读评委|封面配方|OG 配方|分享卡配方/);
+});
+
+function cachedDesignMdCli() {
+  if (process.env.DESIGN_MD_CLI) return process.env.DESIGN_MD_CLI;
+  const npxDir = join(homedir(), '.npm', '_npx');
+  if (!existsSync(npxDir)) return '';
+  for (const entry of readdirSync(npxDir)) {
+    const bin = join(npxDir, entry, 'node_modules', '.bin', 'design.md');
+    if (existsSync(bin)) return bin;
+  }
+  return '';
+}
+
+test('inserting ## Taste between Do\'s and Don\'ts and Responsive Behavior passes dyna design md lint (0 errors) and diff (no regression)', () => {
+  const baseMd = `---
+name: Demo App
+description: Calm utility interface
+version: 1.0.0
+colors:
+  primary: "#1d4ed8"
+  background: "#ffffff"
+typography:
+  body:
+    fontFamily: "Inter, sans-serif"
+    fontSize: "16px"
+    fontWeight: 400
+    lineHeight: "1.5"
+    letterSpacing: "0px"
+rounded:
+  md: "8px"
+spacing:
+  md: "16px"
+components:
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.background}"
+    typography: "{typography.body}"
+    rounded: "{rounded.md}"
+    padding: "{spacing.md}"
+---
+
+## Overview
+
+Calm, focused workspace built around one primary action per screen.
+
+## Colors
+
+- Primary \`{colors.primary}\` is reserved for primary actions; \`{colors.background}\` is the canvas surface.
+
+## Typography
+
+- Body \`{typography.body}\` is the default reading scale.
+
+## Layout
+
+- Base spacing unit is \`{spacing.md}\`.
+
+## Elevation & Depth
+
+- Flat surfaces separated by whitespace rather than drop shadows.
+
+## Shapes
+
+- Controls use \`{rounded.md}\` corners.
+
+## Motion
+
+- Transitions stay subtle and respect reduced-motion preferences.
+
+## Voice & Content Strategy
+
+- Short verb-led labels; errors explain what happened and the next step.
+
+## Components
+
+- Primary button \`button-primary\` uses \`{colors.primary}\` with \`{colors.background}\` label.
+
+## Do's and Don'ts
+
+- Do keep one primary action per screen.
+- Don't mix raw hex colors in prose; always reference tokens.
+
+## Responsive Behavior
+
+- Layouts stack cleanly below 768px with 44px minimum touch targets.
+
+## Known Gaps
+
+- Dark mode is not yet documented.
+`;
+
+  const tasteBlock = `
+## Taste
+
+### 标杆
+- Minimal workspace: monochrome chrome with one focused accent.
+
+### Always
+- Keep one focal highlight per viewport; inputs and secondary controls stay quiet.
+
+### Acceptable
+- Leaving generous empty whitespace on light backgrounds without decorative fills.
+
+### Never
+- Mixing two contrasting display font families inside a single heading.
+`;
+
+  const afterMd = baseMd.replace('\n## Responsive Behavior', `${tasteBlock}\n## Responsive Behavior`);
+  const dir = mkdtempSync(join(tmpdir(), 'design-md-taste-'));
+  try {
+    const beforePath = join(dir, 'before.md');
+    const afterPath = join(dir, 'DESIGN.md');
+    writeFileSync(beforePath, baseMd, 'utf8');
+    writeFileSync(afterPath, afterMd, 'utf8');
+
+    const cli = cachedDesignMdCli();
+    const env = cli ? { DESIGN_MD_CLI: cli } : {};
+
+    const lint = runDyna(['design', 'md', 'lint', afterPath], { env });
+    assert.equal(lint.status, 0, `lint failed (${lint.status}): ${lint.stdout}\n${lint.stderr}`);
+    const lintReport = JSON.parse(lint.stdout);
+    assert.equal(lintReport.summary.errors, 0, `expected 0 lint errors, got: ${lint.stdout}`);
+
+    const diff = runDyna(['design', 'md', 'diff', beforePath, afterPath], { env });
+    assert.equal(diff.status, 0, `diff failed (${diff.status}): ${diff.stdout}\n${diff.stderr}`);
+    const diffReport = JSON.parse(diff.stdout);
+    assert.equal(diffReport.regression, false, `expected no regression, got: ${diff.stdout}`);
+    assert.equal(diffReport.findings.delta.errors, 0);
+    assert.equal(diffReport.findings.delta.warnings, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

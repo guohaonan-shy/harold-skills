@@ -13,6 +13,7 @@
 调 `design-studio:uiux-design`，给它：
 
 - 设计名：`<spec-slug>`；需求文件：spec 的绝对路径；项目目录的绝对路径
+- 个人品味文件：home 根目录的 `TASTE.md`（`<home>/TASTE.md`，即项目目录上两级下的 `TASTE.md`；文件尚不存在也照传，人点头后由设计侧新建）
 - 起子代理、开浏览器、发页的做法：照 `dyna runtime show 子代理`、`dyna runtime show 浏览器`、`dyna runtime show 发布审阅页`
 
 做设计时发现推翻了 spec 里的某一句：摆给人，人认了就 `dyna issues set <docs> triage $ARGUMENTS --comment=<推翻的是哪一句>`，去 `../SKILL.md` 的「收尾」，人在 triage 会话里接着 grill。人说「这块界面先不做」，它把设计挪到 `docs/design/pending/`：你在 spec 里写一句指向那里的指针和人说的理由，`commit` 到 home（不列 `pending/`）。
@@ -34,7 +35,7 @@
    ```
 2. 「前端交互」的文字和「待补图」标记换成交互图：`interactions` 一个场景一张图，图下写它的 `note`。spec 里还留着「设计方向」小节的，删掉，免得有两份真值。
 3. 核对：五样齐，画布指针和每张图的路径都打得开，`dyna spec check <docs>` 没有报这份 spec。
-4. 照 `idea-loop:wiki-conventions` 的「知识库落地」一次 `commit` 到 home：spec 目录，加 `freeze.json` 的 `files`。消息 `design(<spec-slug>): 冻结`。画布不进代码分支。
+4. 照 `idea-loop:wiki-conventions` 的「知识库落地」一次 `commit` 到 home：spec 目录，加 `freeze.json` 的 `files`（含人点头改动个人 `TASTE.md` 后写入的那一项）。消息 `design(<spec-slug>): 冻结`。画布不进代码分支。
 
 ## 提交之后，按会话走
 
