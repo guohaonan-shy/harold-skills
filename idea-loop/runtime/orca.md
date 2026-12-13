@@ -46,6 +46,7 @@ Claude Code 自带 `CronCreate` / `CronList` / `CronDelete`（先 `ToolSearch` �
 | `issue-triager` | 否（共用批次） | `model: "sonnet"` | backlog 分拣复现 |
 | `technical-auditor` / `page-optimizer` / `keyword-miner` / `backlink-analyst` / `geo-analyst` / `results-analyst` | 否 | `model: "sonnet"` | SEO 方向分析 |
 | `adr-reconciler` / `design-steward` / `ui-reviewer` / `ui-master` / `designer` / `uiux-imaginer` | 否 | 继承主会话（`opus`） | 对账、审查与设计 |
+| `verifier` | 否 | 继承主会话（`opus`） | PR 独立全局验证 |
 | `implementer` | **是**（非 Orca） | 继承主会话（`opus`）+ `isolation: "worktree"` | 工单实现与验证 |
 | `memory-mechanizer` | **是**（非 Orca） | 继承主会话（`opus`）+ `isolation: "worktree"`（或 `dyna worktree add`） | 记忆规矩机械化 |
 

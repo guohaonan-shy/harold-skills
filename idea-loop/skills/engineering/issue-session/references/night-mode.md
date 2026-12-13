@@ -8,7 +8,7 @@
 
 - bug 复现之后关掉、回 backlog 还是往下走，照 [bug-playbook.md](bug-playbook.md) 的「复现之后的处置」表做，不等人；它「只问三种」的第 3 种（「只由我做」）照下面「只在这五类事上停」不替人定。
 - 起草 spec 冒出的「待定」「需要 grill」：照 [draft-spec.md](draft-spec.md) 里「AI 照推荐定」的写法自己定完，不翻回 triage。
-- 实现和 review 里：把「夜间模式，人不在，按推荐：<推荐原文>」当作这一条的批示记进 review loop 文件，之后照原来人批示后的处理走（`idea-loop:implement` 的「人回复后」、`idea-loop:pr-review` 的「处理条目」），不等人。
+- 实现和 review 里：把「夜间模式，人不在，按推荐：<推荐原文>」当作这一条的批示记进 review loop 文件，之后照原来人批示后的处理走（`idea-loop:implement` 的「人回复后」、`idea-loop:pr-review` 的「处理条目」），不等人。例外：全局验证标为「判断不了」的件留给人，夜里不替人定；全局验证「不成立」的照常回工单修。
 - 设计只在白天派（设计会话），夜里不做：spec 已定稿、碰 UI（有「前端交互」，需要精细 UI 设计）而设计没冻结，`dyna issues set <docs> in-design <号> --comment=<停在哪、spec 在 home 的提交号>` 翻过去，去「收尾」（夜里的收尾不起 retro，见下）；按 `DESIGN.md` 或已有组件可复用的局部 UI / a11y 修正不写「前端交互」，直接在夜间实现；spec 还有要人定的，照 [hand-back.md](hand-back.md) 翻回 triage。这是交回，不算停下等人。
 - `idea-loop:seo-writing` 的写作评委报出 `premise`（论点、章节或事实断言要变）：角度是人定的，推荐替代不了。已写的提交并 push，`dyna issues set <docs> triage <号> --comment=<写作评委原话和分支名>`，不按推荐改论点，去「收尾」。这是交回，不算停下等人。
 

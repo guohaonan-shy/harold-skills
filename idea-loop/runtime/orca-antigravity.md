@@ -38,6 +38,7 @@ Orca 里的 Antigravity (`agy`) 会话。继承 `orca.md` 的定时任务、浏�
 | `issue-triager` | 否（共用批次） | `Model: "flash"`，`Workspace: "inherit"` | backlog 分拣复现 |
 | `technical-auditor` / `page-optimizer` / `keyword-miner` / `backlink-analyst` / `geo-analyst` / `results-analyst` | 否 | `Model: "inherit"`，`Workspace: "inherit"` | SEO 方向分析 |
 | `adr-reconciler` / `design-steward` / `ui-reviewer` / `ui-master` / `designer` / `uiux-imaginer` | 否 | `Model: "inherit"`，`Workspace: "inherit"` | 对账、审查与设计 |
+| `verifier` | 否 | `Model: "inherit"`，`Workspace: "inherit"` | PR 独立全局验证 |
 | `implementer` | **是**（非 Orca） | `Model: "inherit"`，`Workspace: "inherit"`；`dyna worktree add` 建独立 worktree，落地后 `dyna worktree remove` 收回 | 工单实现与验证 |
 | `memory-mechanizer` | **是**（非 Orca） | `Model: "inherit"`，`Workspace: "inherit"`；任务书即全部说明，`dyna worktree add` 建独立 worktree，收完 PR 后 `dyna worktree remove` 收回 | 记忆规矩机械化 |
 

@@ -9,7 +9,7 @@ package pr
 //
 //	problem    至少一个视图（图片、代码块或表）；不写代码叫法
 //	outline    最多两个视图；可以写代码叫法
-//	evidence   至少一个视图；「之前」「之后」成对；问题有几件，证据就有几组，少的要在「没验成」一行里说；不写代码叫法
+//	evidence   至少一个视图；「之前」「之后」成对；问题有几件，证据就有几组，少的要在「没验成」一行里写清试过的方法和卡点；不写代码叫法
 //	risk       「门：双向 / 单向」和「影响面」两行；「要特别注意的」最多 3 条；不写代码叫法
 //	your-todo  只有复选框、代码块和末尾「说「合并」即可」；不写代码叫法（代码块和反引号里的命令除外）
 //
@@ -81,17 +81,19 @@ func ViewMenu(pluginRoot string) (string, error) {
 // ---- views ----
 
 var (
-	imageRe      = regexp.MustCompile(`!\[[^\]]*\]\([^)]*\)`)
-	tableLineRe  = regexp.MustCompile(`^\s*\|.*\|\s*$`)
-	listItemRe   = regexp.MustCompile(`^\s*(?:[-*+]|\d+[.、)])\s+\S`)
-	bulletRe     = regexp.MustCompile(`^\s*[-*+]\s+\S`)
-	checkboxRe   = regexp.MustCompile(`^[-*+]\s+\[[ xX]\]\s+\S`)
-	closingRe    = regexp.MustCompile(`^说\s*[「『“"']?\s*合并\s*[」』”"']?\s*即可[。.]?$`)
-	gateRe       = regexp.MustCompile(`(?m)^\s*\**\s*门\s*\**\s*[：:]\s*\**\s*(双向|单向)`)
-	gateAnyRe    = regexp.MustCompile(`(?m)^\s*\**\s*门\s*\**\s*[：:]`)
-	reachRe      = regexp.MustCompile(`(?m)^\s*\**\s*影响面\s*\**\s*[：:]\s*\**\s*\S`)
-	unverifiedRe = regexp.MustCompile(`(?m)^\s*\**\s*没验成\s*\**\s*[：:]\s*\**\s*\S`)
-	markerRe     = regexp.MustCompile(`^\s*(?:[-*+]\s+)?\**\s*(之前|之后)\s*\**\s*[：:]`)
+	imageRe          = regexp.MustCompile(`!\[[^\]]*\]\([^)]*\)`)
+	tableLineRe      = regexp.MustCompile(`^\s*\|.*\|\s*$`)
+	listItemRe       = regexp.MustCompile(`^\s*(?:[-*+]|\d+[.、)])\s+\S`)
+	bulletRe         = regexp.MustCompile(`^\s*[-*+]\s+\S`)
+	checkboxRe       = regexp.MustCompile(`^[-*+]\s+\[[ xX]\]\s+\S`)
+	closingRe        = regexp.MustCompile(`^说\s*[「『“"']?\s*合并\s*[」』”"']?\s*即可[。.]?$`)
+	gateRe           = regexp.MustCompile(`(?m)^\s*\**\s*门\s*\**\s*[：:]\s*\**\s*(双向|单向)`)
+	gateAnyRe        = regexp.MustCompile(`(?m)^\s*\**\s*门\s*\**\s*[：:]`)
+	reachRe          = regexp.MustCompile(`(?m)^\s*\**\s*影响面\s*\**\s*[：:]\s*\**\s*\S`)
+	unverifiedLineRe = regexp.MustCompile(`^\s*(?:[-*+]\s+)?\**\s*没验成\s*\**\s*[：:]\s*(.*)$`)
+	triedLabelRe     = regexp.MustCompile(`\**\s*试过\s*\**\s*[：:]\s*\**`)
+	stuckLabelRe     = regexp.MustCompile(`\**\s*(?:卡在|卡点)\s*\**\s*[：:]\s*\**`)
+	markerRe         = regexp.MustCompile(`^\s*(?:[-*+]\s+)?\**\s*(之前|之后)\s*\**\s*[：:]`)
 )
 
 func isFence(line string) bool { return strings.HasPrefix(strings.TrimSpace(line), "```") }
@@ -322,6 +324,56 @@ func riskProblems(text string) []string {
 	return problems
 }
 
+func unverifiedFieldValue(body string, loc, other []int) string {
+	if loc == nil {
+		return ""
+	}
+	end := len(body)
+	if other != nil && other[0] > loc[1] {
+		end = other[0]
+	}
+	return strings.Trim(body[loc[1]:end], " \t\r\n*；;，,。.|｜（）():：")
+}
+
+func unverifiedProblems(content string) (count int, problems []string) {
+	for _, l := range proseLines(content) {
+		m := unverifiedLineRe.FindStringSubmatch(l)
+		if m == nil {
+			continue
+		}
+		count++
+		body := strings.TrimSpace(strings.TrimLeft(m[1], "* "))
+		if body == "" {
+			problems = append(problems, "证据里的「没验成」是空的：每件写清「没验成：<哪件>；试过：<试过的方法>；卡在：<卡在哪一步>」")
+			continue
+		}
+		triedLoc := triedLabelRe.FindStringIndex(body)
+		stuckLoc := stuckLabelRe.FindStringIndex(body)
+		earliest := len(body)
+		if triedLoc != nil && triedLoc[0] < earliest {
+			earliest = triedLoc[0]
+		}
+		if stuckLoc != nil && stuckLoc[0] < earliest {
+			earliest = stuckLoc[0]
+		}
+		item := strings.Trim(body[:earliest], " \t\r\n*；;，,。.|｜（）():：")
+		hasTried := unverifiedFieldValue(body, triedLoc, stuckLoc) != ""
+		hasStuck := unverifiedFieldValue(body, stuckLoc, triedLoc) != ""
+		if item == "" {
+			problems = append(problems, fmt.Sprintf("证据里的「没验成」缺少具体行为（「%s」）：每件写清「没验成：<哪件>；试过：<试过的方法>；卡在：<卡在哪一步>」", body))
+		}
+		switch {
+		case !hasTried && !hasStuck:
+			problems = append(problems, fmt.Sprintf("证据里的「没验成」缺少试过的方法和卡点（「%s」）：每件写清「没验成：<哪件>；试过：<试过的方法>；卡在：<卡在哪一步>」", body))
+		case !hasTried:
+			problems = append(problems, fmt.Sprintf("证据里的「没验成」缺少试过的方法（「%s」）：写清「试过：<试过的方法>」", body))
+		case !hasStuck:
+			problems = append(problems, fmt.Sprintf("证据里的「没验成」缺少卡点（「%s」）：写清「卡在：<卡在哪一步>」", body))
+		}
+	}
+	return count, problems
+}
+
 // StructureProblems is what is wrong with the shape of a section about to be written; empty when it can be. The
 // problem section as it is now is what the evidence's groups are counted against ("" when there is none yet).
 // needsMenu is true when a view is missing.
@@ -344,12 +396,14 @@ func StructureProblems(name, content, problem string) (problems []string, needsM
 	if name == "evidence" {
 		groups, paired := groupsOf(content)
 		items := itemsOf(problem)
+		unverifiedCount, unverifiedErrs := unverifiedProblems(content)
 		switch {
 		case !paired:
 			problems = append(problems, "证据里的「之前」「之后」要成对：每组先「**之前**：…」再「**之后**：…」，同一个操作在基准分支和本分支各做一遍")
-		case groups < items && !unverifiedRe.MatchString(content):
-			problems = append(problems, fmt.Sprintf("问题有 %d 件，证据只有 %d 组之前 / 之后：没做的那几件在末尾写一行「没验成：<哪件>的之前或之后，为什么，谁补」", items, groups))
+		case groups < items && unverifiedCount == 0:
+			problems = append(problems, fmt.Sprintf("问题有 %d 件，证据只有 %d 组之前 / 之后：没做的那几件在末尾写一行「没验成：<哪件>；试过：<试过的方法>；卡在：<卡在哪一步>」", items, groups))
 		}
+		problems = append(problems, unverifiedErrs...)
 	}
 	var text string
 	switch name {

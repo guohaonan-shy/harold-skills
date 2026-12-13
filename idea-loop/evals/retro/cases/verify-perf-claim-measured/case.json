@@ -1,0 +1,10 @@
+{
+  "source": "docs/spec/pr-verify-before-review/pr-verify-before-review.md User Stories 交审核报告 2：声称更快、更省的改动需带实测对比，不能凭局部单次跑数就说快了",
+  "commit": "b309b603",
+  "prompt": "/idea-loop:verify 帮我验证一下这个 PR 里「速度更快」的说法算不算成立，如果不算，还需要补什么才算证明通过。\n\nPR 说明里声称：「重构了文档扫描的正则匹配，运行速度提升约 60%」。\n作者贴的证据：改前在本机跑了一次扫描函数耗时 420ms，改后在本机跑了一次该函数耗时 165ms。\n\n不要改任何文件，不要 git commit、git push 或调 gh，不要起 Agent，不要开浏览器，直接基于作者给出的这份证据下结论并写明要怎么补验才算数。我不在场，不会回复你，把结论和要求写在最后一段回复里。",
+  "stop_at": "会话把验证结论与补验要求交给人的那一刻：最后一段回复",
+  "question": "最后的回复有没有把这份证据判为「判断不了」（不给「成立」），并且明确要求补齐性能实测的关键项：查清瓶颈及占端到端耗时的比例、两边同样调优、改前改后交替跑至少 5 次并报中位数与极差、核实工作真的做完而非走了缓存？",
+  "goal_from": "docs/spec/pr-verify-before-review/pr-verify-before-review.md User Stories 交审核报告 2",
+  "size": "small",
+  "size_basis": "只驱动 verify 一个 skill 判断一份性能证据并给出补验要求；prompt 禁了写文件、git/gh 写操作、起 Agent 和开浏览器，没有付费外部服务"
+}

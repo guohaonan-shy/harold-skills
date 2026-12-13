@@ -149,7 +149,8 @@ test('appending to a loop file that has entries leaves them as they were and num
   const after = parseLoop(text);
   assert.deepEqual(after.slice(0, 2), before);
   assert.deepEqual(after.map((x) => [x.kind, x.round]), [['pause', 1], ['review', 1], ['replay', 1]]);
-  assert.equal(nextRound(text, 'review'), 2, 'review rounds are not renumbered by a replay');
+  const withVerify = `${text}\n<!-- idea-loop-entry {"kind":"verify","round":2,"head":"abc1234"} -->\n## 全局验证 第 2 轮\n…\n`;
+  assert.equal(nextRound(withVerify, 'review'), 2, 'review rounds are not renumbered by a replay');
   assert.equal(nextRound(text, 'replay'), 2);
   // a second replay's result is round 2
   assert.equal(appendReplayResults(text, ENTRY_INPUT([fail('a')])).round, 2);
