@@ -369,7 +369,6 @@ func ParseStageMap(md string) (*StageMap, error) {
 		return nil, fmt.Errorf("阶段对照表缺少阶段：%s", strings.Join(missing, "、"))
 	}
 
-	// Legacy `triage：跳过` compatibility
 	if legacySkip {
 		for _, s := range []string{"triage", "in-design"} {
 			r := rules[s]
@@ -411,7 +410,7 @@ func (m *StageMap) validate() error {
 	seen := map[string]owner{}
 	closedStates := map[string]owner{}
 
-	// First pass: register closed stages so we can also detect open stages using a closed state.
+	// Register closed stages before open stages so open stages using a closed state are rejected.
 	for _, s := range []string{"done", "canceled"} {
 		r := m.Rules[s]
 		if r.Unused {
@@ -448,7 +447,6 @@ func (m *StageMap) validate() error {
 		}
 	}
 
-	// Second pass: open stages
 	for _, s := range States {
 		if isClosedStage(s) {
 			continue
@@ -527,7 +525,6 @@ func (m *StageMap) Match(platformState string, labels []string) StageMatch {
 	}
 
 	normState := normalizePlatformState(platformState)
-	// Closed stages ignore labels.
 	for _, s := range []string{"done", "canceled"} {
 		r := m.Rules[s]
 		if r.Unused {
@@ -545,7 +542,6 @@ func (m *StageMap) Match(platformState string, labels []string) StageMatch {
 		}
 	}
 
-	// Open stages: extract stage-managed labels.
 	var stageLabels []string
 	for _, l := range labels {
 		if m.isStageLabel(l) {
