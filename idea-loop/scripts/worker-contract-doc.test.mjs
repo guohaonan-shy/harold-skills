@@ -91,6 +91,20 @@ test('both cross-model review templates of pr-review open with the read-the-page
   }
 });
 
+test('both statements of the pr-review read exception name the baseline page', () => {
+  const statements = {
+    'AGENTS.md': read('AGENTS.md').split('\n').find((l) => l.includes('例外一处')),
+    'SKILL-MECHANICS.md': read('skills', 'productivity', 'writing-for-agents', 'SKILL-MECHANICS.md')
+      .split('\n').find((l) => l.includes('review-standards.md') && l.includes('例外')),
+  };
+  for (const [file, line] of Object.entries(statements)) {
+    assert.ok(line, `${file} has no pr-review read exception`);
+    for (const reader of ['`issue-session`', '`pr`', '`implement`', '`runtime/worker-contract.md`']) {
+      assert.ok(line.includes(reader), `${file}: the exception lists ${reader}`);
+    }
+  }
+});
+
 test('no idea-loop agent definition restates the generic "不跟人对话" line', () => {
   const agents = readdirSync(join(pluginRoot, 'agents')).filter((f) => f.endsWith('.md'));
   assert.equal(agents.length, 5);
