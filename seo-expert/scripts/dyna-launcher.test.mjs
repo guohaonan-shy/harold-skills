@@ -226,7 +226,7 @@ test('build output with SEO errors triggers exit code 2 and reports the error th
   assert.equal(spawnSync('git', ['init', '-q'], { cwd: repo }).status, 0);
 
   const bin = put(dynaOf('0.0.51'), local(home));
-  const env = { ...offline(), SEO_EXPERT_HOME: workspaceDir, IDEA_LOOP_SEO_HOOK_DIR: hookDir };
+  const env = { ...offline(), SEO_EXPERT_HOME: workspaceDir, SEO_EXPERT_HOOK_DIR: hookDir };
   const reg = spawnSync(bin, ['seo', 'workspace', 'register', 'demo-site', '--repo', repo], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: home, ...env } });
   assert.equal(reg.status, 0, reg.stderr);
   const seoMd = join(workspaceDir, 'projects', 'demo-site', 'SEO.md');

@@ -27,7 +27,7 @@ import (
 )
 
 // assets is the plugin's own layouts, in this repository.
-var assets, _ = filepath.Abs(filepath.Join("..", "..", "..", "..", "idea-loop", "skills", "seo", "og", "assets"))
+var assets, _ = filepath.Abs(filepath.Join("..", "..", "..", "..", "seo-expert", "skills", "og", "assets"))
 
 var pixel, _ = base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
 
@@ -258,7 +258,7 @@ func TestLayoutsPrintsTheNamesAndTheAssetsComeFromThePluginRootOrTheFlag(t *test
 	if r.code != 0 || strings.TrimSpace(r.stdout) != strings.Join(layouts(t), "\n") {
 		t.Fatal(r)
 	}
-	root := filepath.Join(assets, "..", "..", "..", "..")
+	root := filepath.Join(assets, "..", "..", "..")
 	fromRoot := run(Deps{Env: func(k string) string {
 		if k == EnvPluginRoot {
 			return root

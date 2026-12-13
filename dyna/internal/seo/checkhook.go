@@ -16,7 +16,10 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/jsstr"
 )
 
-// EnvHookDir is where the PreToolUse half leaves the time a command started, keyed by the tool call.
+// EnvSeoHookDir is where the PreToolUse half leaves the time a command started, keyed by the tool call.
+const EnvSeoHookDir = "SEO_EXPERT_HOOK_DIR"
+
+// EnvHookDir is the legacy name for EnvSeoHookDir, kept as fallback.
 const EnvHookDir = "IDEA_LOOP_SEO_HOOK_DIR"
 
 // CheckOpts are what one run of the check is asked for.
@@ -165,10 +168,13 @@ func (h HookDeps) nowMs() float64 {
 }
 
 func (h HookDeps) stampDir() string {
+	if v := h.env()(EnvSeoHookDir); v != "" {
+		return v
+	}
 	if v := h.env()(EnvHookDir); v != "" {
 		return v
 	}
-	return filepath.Join(os.TempDir(), "idea-loop-seo-check")
+	return filepath.Join(os.TempDir(), "seo-expert-check")
 }
 
 var unsafeID = regexp.MustCompile(`[^A-Za-z0-9_-]`)

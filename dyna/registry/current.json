@@ -3265,7 +3265,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "版式目录；不给就用插件的 skills/seo/og/assets（IDEA_LOOP_PLUGIN_ROOT 由插件的 bin/dyna 设）"
+          "description": "版式目录；不给就用插件的 skills/og/assets（IDEA_LOOP_PLUGIN_ROOT 由插件的 libexec/dyna 设）"
         }
       ]
     },
@@ -3282,7 +3282,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "版式目录；不给就用插件的 skills/seo/og/assets（IDEA_LOOP_PLUGIN_ROOT 由插件的 bin/dyna 设）"
+          "description": "版式目录；不给就用插件的 skills/og/assets（IDEA_LOOP_PLUGIN_ROOT 由插件的 libexec/dyna 设）"
         }
       ]
     },
@@ -3331,7 +3331,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "版式目录；不给就用插件的 skills/seo/og/assets（IDEA_LOOP_PLUGIN_ROOT 由插件的 bin/dyna 设）"
+          "description": "版式目录；不给就用插件的 skills/og/assets（IDEA_LOOP_PLUGIN_ROOT 由插件的 libexec/dyna 设）"
         },
         {
           "name": "html",
