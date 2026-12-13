@@ -37,6 +37,13 @@ const BANNED_PATTERNS = [
   { name: 'In Progress', re: /\bIn Progress\b/ },
 ];
 
+const NON_SETUP_BANNED_PATTERNS = [
+  { name: 'status:* wildcard label', re: /`status:\*`/ },
+  { name: 'NOT_PLANNED', re: /\bNOT_PLANNED\b/ },
+  { name: 'Not planned', re: /\bNot planned\b/ },
+  { name: 'Closed as completed', re: /\bClosed as completed\b/ },
+];
+
 test('skills and agents use stage names only: no integration-push, --from=, status:* labels, platform state names or save_issue state flips', () => {
   const files = [...walkMd(join(root, 'skills')), ...walkMd(join(root, 'agents'))];
   const hits = [];
@@ -44,11 +51,17 @@ test('skills and agents use stage names only: no integration-push, --from=, stat
   for (const f of files) {
     const rel = relative(root, f).split('\\').join('/');
     if (EXCLUDED_FILES.has(rel)) continue;
+    const isSetupDoc = rel.startsWith('skills/engineering/setup/');
     const lines = readFileSync(f, 'utf8').split('\n');
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       for (const { name, re } of BANNED_PATTERNS) {
         if (re.test(line)) hits.push(`${rel}:${i + 1}: ${name}`);
+      }
+      if (!isSetupDoc) {
+        for (const { name, re } of NON_SETUP_BANNED_PATTERNS) {
+          if (re.test(line)) hits.push(`${rel}:${i + 1}: ${name}`);
+        }
       }
       // Creating a new issue on Linear uses save_issue; it is not a stage flip.
       const isLinearCreateRow = rel === 'skills/engineering/issues/references/linear.md' && line.startsWith('| 开 issue |');
