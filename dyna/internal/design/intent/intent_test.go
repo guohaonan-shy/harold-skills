@@ -255,3 +255,46 @@ func TestCommandNoPathOrAPathNobodyWroteIsAUsageError(t *testing.T) {
 		t.Fatal(code)
 	}
 }
+
+func TestCommandAcceptsBothOldAndNewExcludedFormats(t *testing.T) {
+	oldFile := intentAtHome(t, doc(map[string]string{
+		"已排除": "- 结果页 · 分数徽章 | 渐变奖章 | 「这个渐变太像模板了」\n- 深色首屏\n",
+	}))
+	if out, errs, code := check(oldFile); code != 0 || !strings.Contains(out, "green") {
+		t.Fatalf("old intent file should pass: code=%d out=%q errs=%q", code, out, errs)
+	}
+
+	newFile := intentAtHome(t, doc(map[string]string{
+		"已排除": "- 结果页 · 分数徽章 | 渐变奖章 | 「这个渐变太像模板了」 | 个人\n" +
+			"- 首页 · 顶部 | 大横幅 | 「太占空间」 | 只这一页\n" +
+			"- 卡片 | 荧光绿描边 | 「不配这个产品」 | 项目\n" +
+			"- 表单 | 全胶囊按钮 | 「再看看」 | 候选\n",
+	}))
+	if out, errs, code := check(newFile); code != 0 || !strings.Contains(out, "green") {
+		t.Fatalf("new intent file should pass: code=%d out=%q errs=%q", code, out, errs)
+	}
+}
+
+func TestUnroutedExcludedListsOnlyItemsWithoutValidDestination(t *testing.T) {
+	d, errs := Parse(doc(map[string]string{
+		"已排除": "- 结果页 | 渐变奖章 | 「像模板」 | 个人\n" +
+			"- 首页 | 大横幅 | 「占空间」 | 只这一页\n" +
+			"- 卡片 | 荧光绿 | 「不配」 | 项目\n" +
+			"- 表单 | 全胶囊 | 「待定」 | 候选\n" +
+			"- 标题 | 混排字体 | 「不喜欢混排」\n" +
+			"- 按钮 | 紫粉渐变 | 「刺眼」 | 随便\n" +
+			"- 深色首屏\n",
+	}))
+	if len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	got := UnroutedExcluded(d.Excluded)
+	want := []string{
+		"标题 | 混排字体 | 「不喜欢混排」",
+		"按钮 | 紫粉渐变 | 「刺眼」 | 随便",
+		"深色首屏",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
