@@ -122,7 +122,6 @@ func ensureLinearE2EEnv(t *testing.T, do issues.LinearGraphQL) *linearE2EEnv {
 	t.Helper()
 	lc := issues.NewLinearClient(do)
 
-	// 1. Ensure test team exists.
 	meta, err := lc.TeamMeta(linearE2ETeamKey)
 	if err != nil {
 		var created struct {
@@ -147,7 +146,6 @@ func ensureLinearE2EEnv(t *testing.T, do issues.LinearGraphQL) *linearE2EEnv {
 		}
 	}
 
-	// 2. Ensure required workflow states exist.
 	requiredStates := []struct {
 		name  string
 		stype string
@@ -186,7 +184,6 @@ func ensureLinearE2EEnv(t *testing.T, do issues.LinearGraphQL) *linearE2EEnv {
 		statesChanged = true
 	}
 
-	// 3. Ensure single-select label group `idea-loop` and its child labels exist.
 	var groupID string
 	for _, l := range meta.Labels {
 		if l.IsGroup && l.Name == "idea-loop" {
@@ -261,7 +258,7 @@ func ensureLinearE2EEnv(t *testing.T, do issues.LinearGraphQL) *linearE2EEnv {
 		}
 	}
 
-	// 4. Ensure reusable fixed test issues exist (including closed ones so we never leak new issues).
+	// Include closed issues so repeated runs reuse fixed test issues instead of leaking new ones.
 	type existingIssue struct {
 		ID         string `json:"id"`
 		Identifier string `json:"identifier"`
