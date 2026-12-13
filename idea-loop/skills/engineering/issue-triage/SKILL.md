@@ -23,14 +23,14 @@ backlog 里的 issue 没人验证过。你把它们交给 `idea-loop:issue-triag
 1. **备环境**：把 origin 取到最新，`dyna worktree add triage-<批次或 P0 的号> --detach --base <主分支>` 切一个游离在最新主分支上的 worktree，给子代理查代码、复现用（它打印路径）；中间物放它的 `.tmp/triage/<号>/`。
 2. **取一批**：`dyna issues backlog <docs> 15`。`全部`：不带上限列出全部，每批取还没处理过的最早 15 个。
 3. **派子代理**：每个 issue 起一个 `idea-loop:issue-triager`，给 issue 号、项目目录的绝对路径（`<docs>` 就在它下面）和上面 worktree 的绝对路径；**同时最多 5 个**，一个交回再补下一个。它们各自在 issue 上贴证据评论，交回一行 JSON（号、结论、评论链接、建议去向、建议优先级，以及可选的 `relations` 关联提议）。**等本批全部子代理交回后再进入第 4 步。**
-4. **汇总并落关系**：先把本批所有 `relations` 提议汇总消解，再统一写关系并留依据评论（Linear 项目照 `idea-loop:issues` 的 `references/linear.md` 用 Linear MCP 写 `parentId`、`blockedBy`、`relatedTo`）：
+4. **汇总并落关系**：先把本批所有 `relations` 提议汇总消解，再统一写关系并留依据评论（Linear 项目照 `idea-loop:issues` 的 Linear 做法用 MCP 写父子、挡路与相关关系）：
    - **汇总规则**：① 本批建议 `done` 或 `canceled`（且理由合规范）的 issue，不再为它建组或标挡路；② 同批互指或传递 `group`（如 A↔B、A–B–C）合并为同一组，只开一个父 issue；③ 同批双向 `blocked_by`（B 挡 C 且 C 挡 B）不建环，属同一处冲突的改按 `group` 归组，其余降为 `related`。
    - **落关系表**（每次落关系都在对应 issue 或父 issue 留依据评论）：
 
      | 关系 | 目标状态 | 执行 | 对翻状态的影响 |
      |---|---|---|---|
-     | `group` | 目标已有未进 `in-progress` 的父 issue | `dyna issues sub add <docs> <父号> <号>`，照 `idea-loop:issues` 的 `references/group.md` 更新父 issue 正文并留依据评论 | 当前 issue 翻 `triage` |
-     | `group` | 双方均无父 issue，且目标未进 `in-progress` / `in-review` | `dyna issues new <docs> <标题> <正文文件> --sub=<号>,<目标号>…` 新建 `triage` 父 issue（正文按 `group.md` 四节写清共同问题与冲突点），在父 issue 留依据评论 | 当前 issue 翻 `triage` |
+     | `group` | 目标已有未进 `in-progress` 的父 issue | `dyna issues sub add <docs> <父号> <号>`，照 `idea-loop:issues`「一组」更新父 issue 正文并留依据评论 | 当前 issue 翻 `triage` |
+     | `group` | 双方均无父 issue，且目标未进 `in-progress` / `in-review` | `dyna issues new <docs> <标题> <正文文件> --sub=<号>,<目标号>…` 新建 `triage` 父 issue（正文按 `idea-loop:issues`「一组」四节写清共同问题与冲突点），在父 issue 留依据评论 | 当前 issue 翻 `triage` |
      | `group` | 目标已在 `in-progress` / `in-review`，或其父 issue 已是 `in-progress` | 不建父 issue、不 `sub add`；改标 `dyna issues block add <docs> <号> <目标或该父号>`，评论写明对方正在进行中、待合并后重评 | 当前 issue 翻 `triage` |
      | `blocked_by` | 任意 | `dyna issues block add <docs> <号> <目标号>`，评论写依据 | 照自身建议去向翻（调度自动跳过被开着的 issue 挡着的） |
      | `related` | 任意 | `dyna issues related add <docs> <号> <目标号>`，评论写依据 | 不影响建议去向 |
@@ -52,7 +52,7 @@ backlog 里的 issue 没人验证过。你把它们交给 `idea-loop:issue-triag
 6. **推送**：只在两种情况，用『推送』能力点名这几个号：有留在 backlog 的 issue（子代理评论里写了「还要你补」），或有疑似 P0。都没有，不推送。
 7. **收尾**：`dyna worktree remove <路径>` 删掉第 1 步的 worktree。`全部` 还有没处理的，回第 2 步，一批接一批跑完。
 
-完成条件：这一批每一行都已落完关系并按建议去向处理了。
+完成条件：这一批每一行都按建议去向处理了，且所有非重复关联提议已落成平台原生关系。
 
 ## P0 当场复现
 
