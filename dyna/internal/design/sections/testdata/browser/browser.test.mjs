@@ -1163,7 +1163,7 @@ ${live ? "const w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => 
 const SCREEN_STATE = 's-login--entry';
 const screenUrl = (variant) => `data:text/html;charset=utf-8,${encodeURIComponent(screenPage(variant))}`;
 
-/** The way a single-screen state used to be shot: wait for the network, put the no-animation style in, shoot; the page's own time runs. */
+/** Control: a single-screen shot that does not freeze the page clock: wait for the network, put the no-animation style in, shoot; the page's own time runs. */
 async function oldWayShot(gap) {
   const p = await freshPage();
   try {

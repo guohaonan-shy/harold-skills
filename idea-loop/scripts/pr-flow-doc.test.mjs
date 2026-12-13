@@ -47,7 +47,7 @@ const touchedDocs = [
   ...mdFiles(skillDir('engineering', 'pr')),
   ...mdFiles(skillDir('engineering', 'pr-review')),
 ];
-// The command line's code those two scripts became (dyna/internal/pr, dyna/internal/dreaming), outside the plugin.
+// The command line's code for the PR loop and the dreaming table (dyna/internal/pr, dyna/internal/dreaming), outside the plugin.
 const touchedScripts = [join(root, '..', 'dyna', 'internal', 'dreaming', 'table.go'), join(root, '..', 'dyna', 'internal', 'pr', 'loop.go')];
 
 test('no skill or script of this slice names an old state, a spec status or spec-status', () => {

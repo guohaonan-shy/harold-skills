@@ -19,8 +19,7 @@ const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 const stopAndResume = read('skills/engineering/implement/references/stop-and-resume.md');
 const runARound = read('skills/engineering/pr-review/references/run-a-round.md');
 const standards = read('skills/engineering/pr-review/references/review-standards.md');
-// this repository's own REVIEW.md (moved to its project directory in home): the check that reads it is skipped
-// when it is not there
+// this repository's own REVIEW.md: the check that reads it runs only when the repository has the file
 const reviewFile = join(repoRoot, 'REVIEW.md');
 const hasReview = existsSync(reviewFile);
 const reviewMd = hasReview ? readFileSync(reviewFile, 'utf8') : '';

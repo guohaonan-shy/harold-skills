@@ -58,7 +58,7 @@ test('nothing else in the plugin or the repo still says the dispatcher gives out
     ...walk(join(pluginRoot, 'skills')).filter((f) => f.endsWith('.md')),
     ...walk(join(pluginRoot, 'agents')),
     join(pluginRoot, 'README.md'),
-    // the repo's own ISSUE_TRACKER.md, only while it is still in the repo (it moved to its project directory in home)
+    // the repo's own ISSUE_TRACKER.md, checked only when the repo has the file
     join(pluginRoot, '..', 'ISSUE_TRACKER.md'),
   ].filter((f) => existsSync(f));
   const hits = files.filter((f) => /调度卡片|调度会给它出会话卡片|给每个 todo 的 issue 出一张会话卡片|dispatcher card|session card/.test(readFileSync(f, 'utf8')));
