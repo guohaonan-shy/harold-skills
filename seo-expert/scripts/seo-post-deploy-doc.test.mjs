@@ -41,12 +41,16 @@ test('outcome pass: writes local change ledger and adds keywords to rank tracker
   assert.match(o, /份：排名追踪/);
 });
 
-test('outcome fail: checks consecutive rollback via local ledger, reverts merge, writes rollback record, stops for human on second failure', () => {
+test('outcome fail: checks consecutive rollback via local ledger, prepares verified rollback PR/branch for human merge confirmation, writes rollback record, stops for human on second failure', () => {
   const o = outcome(POST, '`fail`');
   assert.ok(o, 'fail outcome exists');
   assert.match(o, /dyna seo record rollback-check/);
   assert.match(o, /consecutiveRollback/);
-  assert.match(o, /无论首次还是连续二次失败均须回滚/);
+  assert.match(o, /无论首次还是连续二次失败均须准备回滚/);
+  assert.match(o, /不未经人确认直接合入主分支/);
+  assert.match(o, /回滚 PR/);
+  assert.match(o, /交给人确认合并与发布/);
+  assert.doesNotMatch(o, /并合入主分支/);
   assert.match(o, /-m 1/);
   assert.match(o, /dyna seo record add[^\n]*--status=rollback/);
   assert.match(o, /停下报告人工/);
