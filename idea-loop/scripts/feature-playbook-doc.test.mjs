@@ -31,15 +31,27 @@ test('feature playbook covers recognition rules, five steps with step-1 done con
   assert.match(recog, /工具、skill[^\n]*「用户」[^\n]*「友商」/);
 
   const stepsBlock = section(playbook, '步骤');
-  const steps = stepsBlock.split('\n').filter((l) => /^\d\. \*\*/.test(l));
-  assert.equal(steps.length, 5);
-  // step 1 is multi-line (sub-bullets including its own done condition); steps 2-5 carry 完成条件 on their line
-  assert.match(stepsBlock, /完成条件[^\n]*至少一个真实产品的出处[^\n]*照项目里的[^\n]*没找到/);
-  for (const s of steps.slice(1)) assert.match(s, /完成条件/, s.slice(0, 20));
+  const stepBlocks = stepsBlock.split(/\n(?=\d\. \*\*)/).filter((b) => /^\d\. \*\*/.test(b.trim()));
+  assert.equal(stepBlocks.length, 5);
+  for (const b of stepBlocks) assert.match(b, /完成条件/, b.slice(0, 20));
+  assert.match(stepsBlock, /人点名的产品[^\n]*直接竞品[^\n]*跨领域同类功能产品/);
+  assert.match(stepsBlock, /核心结构[^\n]*微交互与视觉/);
+  assert.match(stepsBlock, /两段式查法/);
+  assert.match(stepsBlock, /『人的浏览器』[^\n]*『浏览器』/);
+  assert.match(stepsBlock, /真实用户路径/);
+  assert.match(stepsBlock, /不自行注册[^\n]*不付费[^\n]*不绕过验证码/);
+  assert.match(stepsBlock, /未登录/);
+  assert.match(stepsBlock, /完成条件[^\n]*人点名产品[^\n]*核心功能分叉[^\n]*真实产品设计依据[^\n]*照项目里的[^\n]*没找到或受限/);
+  assert.match(stepsBlock, /待澄清问题与潜在坑/);
+  assert.match(stepsBlock, /不硬凑外部出处/);
   assert.match(stepsBlock, /已有同样做法的不查/);
   assert.match(stepsBlock, /各家一样/);
   assert.match(stepsBlock, /没找到：<搜了什么>/);
-  assert.match(stepsBlock, /粗线框/);
+  assert.match(stepsBlock, /阐明问题[^\n]*不再另做一轮竞品调研/);
+  assert.match(stepsBlock, /用完即弃的单文件低保真可交互 HTML 原型/);
+  assert.match(stepsBlock, /2–3 个方案变体切换/);
+  assert.match(stepsBlock, /不当设计真相/);
+  assert.match(stepsBlock, /\.tmp\/issue-session\//);
   assert.match(stepsBlock, /「已按规则处理」的四类/);
   assert.match(stepsBlock, /raw/);
 
@@ -47,7 +59,11 @@ test('feature playbook covers recognition rules, five steps with step-1 done con
   assert.match(todoNight, /第 1 步和第 5 步/);
   assert.match(todoNight, /hand-back\.md/);
   assert.match(todoNight, /night-mode\.md/);
-  assert.doesNotMatch(todoNight, /先查友商|已有同样做法|落进 raw|raw 链接/, 'todo/night section points to steps 1 & 5 without repeating their details');
+  assert.doesNotMatch(
+    todoNight,
+    /先查友商|已有同样做法|落进 raw|raw 链接|两段式|登录态|HTML 原型/,
+    'todo/night section points to steps 1 & 5 without repeating their details',
+  );
 });
 
 test('issue-session points at feature-playbook alongside bug-playbook on both triage and todo routes', () => {
@@ -89,5 +105,7 @@ test('setup home-rules.md has the exact standalone example verification rule', (
 test('README mentions feature-playbook and the verified/assumed option example rule', () => {
   const readme = read('README.md');
   assert.match(readme, /references\/feature-playbook\.md/);
+  assert.match(readme, /human-named products/);
+  assert.match(readme, /low-fi interactive HTML prototype/);
   assert.match(readme, /假设/);
 });
