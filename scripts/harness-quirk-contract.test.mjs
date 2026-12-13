@@ -52,14 +52,27 @@ function frontmatterTrueLine(text, key) {
   return -1;
 }
 
-/** Where openai.yaml makes the skill human-only on Codex; Codex reads the switch only under `policy:`. */
+/**
+ * Where openai.yaml makes the skill human-only on Codex. Codex reads the switch only as a direct child of `policy:`
+ * and only as the boolean `false`: a quoted "false" is a string, and a deeper key belongs to some other object.
+ */
 function implicitInvocationOffLine(text) {
   const lines = text.split('\n');
   let inPolicy = false;
+  let childIndent = null;
   for (let i = 0; i < lines.length; i++) {
+    if (/^\s*#/.test(lines[i])) continue;
     const line = withoutYamlComment(lines[i]);
-    if (/^\S/.test(line)) inPolicy = /^policy:\s*$/.test(line);
-    else if (inPolicy && /^\s+allow_implicit_invocation:\s*["']?false["']?\s*$/.test(line)) return i;
+    if (!line.trim()) continue;
+    const indent = line.match(/^ */)[0].length;
+    if (indent === 0) {
+      inPolicy = /^policy:\s*$/.test(line);
+      childIndent = null;
+      continue;
+    }
+    if (!inPolicy) continue;
+    childIndent ??= indent;
+    if (indent === childIndent && /^\s+allow_implicit_invocation:\s*false\s*$/.test(line)) return i;
   }
   return -1;
 }
@@ -220,6 +233,32 @@ test('Codex: a trailing YAML comment on either marker reads the same as without 
     assert.equal(hits.length, 2, hits.join('\n'));
     assert.match(hits[0], /^sample\/skills\/skill-only\/SKILL\.md:4  Codex\/invocation policy  disable-model-invocation: true # 只给人调  -> /);
     assert.match(hits[1], /^sample\/skills\/yaml-only\/agents\/openai\.yaml:4  Codex\/invocation policy  allow_implicit_invocation: false # 只给人调  -> /);
+  });
+});
+
+test('Codex: a whole-line comment or a blank line inside the policy block does not end it', () => {
+  withFixture({
+    'sample/.codex-plugin/plugin.json': manifest,
+    'sample/skills/comment/SKILL.md': humanOnlySkill,
+    'sample/skills/comment/agents/openai.yaml': 'policy:\n# 只给人调用\n  allow_implicit_invocation: false\n',
+    'sample/skills/blank/SKILL.md': humanOnlySkill,
+    'sample/skills/blank/agents/openai.yaml': 'policy:\n\n  allow_implicit_invocation: false\n',
+  }, (root) => assert.deepEqual(scan(root), []));
+});
+
+test('Codex: a quoted "false", or the switch nested one level deeper under policy, does not count', () => {
+  withFixture({
+    'sample/.codex-plugin/plugin.json': manifest,
+    'sample/skills/double/SKILL.md': humanOnlySkill,
+    'sample/skills/double/agents/openai.yaml': 'policy:\n  allow_implicit_invocation: "false"\n',
+    'sample/skills/single/SKILL.md': humanOnlySkill,
+    'sample/skills/single/agents/openai.yaml': "policy:\n  allow_implicit_invocation: 'false'\n",
+    'sample/skills/nested/SKILL.md': humanOnlySkill,
+    'sample/skills/nested/agents/openai.yaml': 'policy:\n  other:\n    allow_implicit_invocation: false\n',
+  }, (root) => {
+    const hits = scan(root);
+    assert.equal(hits.length, 3, hits.join('\n'));
+    for (const h of hits) assert.match(h, /SKILL\.md:4  Codex\/invocation policy  disable-model-invocation: true  -> /);
   });
 });
 
