@@ -193,8 +193,8 @@ test('rule 9: dyna seo commands are red inside idea-loop', () => {
 
 const git = (...args) => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
-// main just before #728 (seo-expert split) merged: the first parent of e75f067a. Pinned rather than read from the
-// moving remote main, because main has moved past the split and the old idea-loop/skills/seo/ paths are gone there (#739).
+// The last main commit before the seo-expert split (first parent of merge e75f067a). The old
+// idea-loop/skills/seo/ paths exist only up to this commit, so the baseline has to be a fixed commit, not a branch tip.
 const PRE_SPLIT = 'e8a171b97ba7e8b97885328c74266b792cedd0ef';
 
 test('pre-split baseline fails both directions of the guard', (t) => {
