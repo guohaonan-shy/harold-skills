@@ -34,13 +34,11 @@ func (m *memKeyring) Set(service, account, secret string) error {
 }
 
 func TestPlatformOverrideFlags(t *testing.T) {
-	// 1. GitHub project overridden with --linear refuses GitHub-only command.
 	ghProj := docsWith(t, nil, nil, "")
 	f := newFake(open(1, "status:todo"))
 	r := run(ghProj, f, "labels", ghProj.docs, "--linear")
 	refused(t, r, "Linear")
 
-	// 2. Linear project overridden with --github runs against GitHub fake gh.
 	linProj := docsWith(t, nil, str(linearTracker), "")
 	r = run(linProj, f, "show", linProj.docs, "1", "--github")
 	if r.code != 0 {
@@ -48,7 +46,6 @@ func TestPlatformOverrideFlags(t *testing.T) {
 	}
 	mustMatch(t, `"state":\s*"todo"`, r.out)
 
-	// 3. Passing both --github and --linear is refused.
 	r = run(ghProj, f, "show", ghProj.docs, "1", "--github", "--linear")
 	refused(t, r, "不能同时")
 }
@@ -57,7 +54,6 @@ func TestLinearLoginAndKeyResolution(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
 	kr := newMemKeyring()
 
-	// 1. Login via stdin stores secret in injected keyring without echoing it.
 	secret1 := "lin_api_from_stdin_secret"
 	r := runIO(p, func(io *app.IO) {
 		io.Stdin = strings.NewReader(secret1 + "\n")
@@ -74,7 +70,6 @@ func TestLinearLoginAndKeyResolution(t *testing.T) {
 		t.Fatalf("keyring Get = (%q, %v), want (%q, nil)", got, err, secret1)
 	}
 
-	// 2. Login via positional argument overwrites key without echoing.
 	secret2 := "lin_api_from_arg_secret"
 	r = runIO(p, func(io *app.IO) {
 		io.Keyring = kr
@@ -90,7 +85,6 @@ func TestLinearLoginAndKeyResolution(t *testing.T) {
 		t.Fatalf("keyring Get = (%q, %v), want (%q, nil)", got, err, secret2)
 	}
 
-	// 3. ResolveLinearAPIKey: LINEAR_API_KEY env var takes precedence over keyring.
 	envWithKey := func(k string) string {
 		if k == "LINEAR_API_KEY" {
 			return "lin_api_env_override"
@@ -102,14 +96,12 @@ func TestLinearLoginAndKeyResolution(t *testing.T) {
 		t.Fatalf("ResolveLinearAPIKey(env) = (%q, %v), want env override", resolved, err)
 	}
 
-	// 4. ResolveLinearAPIKey: falls back to keyring when env var is empty.
 	emptyEnv := func(string) string { return "" }
 	resolved, err = issues.ResolveLinearAPIKey(emptyEnv, kr)
 	if err != nil || resolved != secret2 {
 		t.Fatalf("ResolveLinearAPIKey(keyring) = (%q, %v), want %q", resolved, err, secret2)
 	}
 
-	// 5. ResolveLinearAPIKey: when both missing, returns clear instructions.
 	_, err = issues.ResolveLinearAPIKey(emptyEnv, newMemKeyring())
 	if err == nil {
 		t.Fatal("expected error when both LINEAR_API_KEY and keyring are missing")
@@ -120,7 +112,6 @@ func TestLinearLoginAndKeyResolution(t *testing.T) {
 		}
 	}
 
-	// 6. Login without --linear or with --github is refused; blank key is refused.
 	r = runIO(p, func(io *app.IO) { io.Keyring = kr }, "issues", "login")
 	refused(t, r, "--linear")
 
@@ -252,7 +243,6 @@ func TestLinearTeamMetaAndStageMapValidation(t *testing.T) {
 		t.Fatalf("ValidateAgainstTeam should pass for complete team meta, got: %v", err)
 	}
 
-	// Missing workflow state: drop "In Review"
 	metaMissingState := *meta
 	metaMissingState.States = nil
 	for _, s := range meta.States {
@@ -270,7 +260,6 @@ func TestLinearTeamMetaAndStageMapValidation(t *testing.T) {
 		}
 	}
 
-	// Missing label: drop "coding"
 	metaMissingLabel := *meta
 	metaMissingLabel.Labels = nil
 	for _, l := range meta.Labels {
@@ -495,7 +484,6 @@ func TestLinearClientSetStageSingleMutationAndErrors(t *testing.T) {
 		})
 	})
 
-	// A. in-progress -> in-review: single issueUpdate keeping Bug and replacing coding with in-review
 	iss := issues.LinearIssue{
 		ID:         "iss-714",
 		Identifier: "FA-714",
@@ -523,7 +511,6 @@ func TestLinearClientSetStageSingleMutationAndErrors(t *testing.T) {
 		t.Errorf("labelIds = %v, want [lbl-bug lbl-review]", got)
 	}
 
-	// B. Target stage with no label ("todo") removes any label in the stage group (including sibling on-hold) and keeps Bug
 	calls = nil
 	issHold := issues.LinearIssue{
 		ID:         "iss-714",
@@ -544,7 +531,6 @@ func TestLinearClientSetStageSingleMutationAndErrors(t *testing.T) {
 		t.Errorf("todo update mismatch: %+v", input)
 	}
 
-	// C. Removing the only label sends an empty non-nil slice so JSON marshals as [] rather than null
 	calls = nil
 	issOnlyStage := issues.LinearIssue{
 		ID:     "iss-714",
@@ -558,7 +544,6 @@ func TestLinearClientSetStageSingleMutationAndErrors(t *testing.T) {
 		t.Errorf("expected non-null empty labelIds array, got %s", string(rawInput))
 	}
 
-	// D. Closed stage ("done") also uses a single issueUpdate with Done stateId and drops stage group label
 	calls = nil
 	issReview := issues.LinearIssue{
 		ID: "iss-714",
@@ -578,7 +563,6 @@ func TestLinearClientSetStageSingleMutationAndErrors(t *testing.T) {
 		t.Errorf("done update mismatch: %+v", input)
 	}
 
-	// E. GraphQL error & success:false both return clear errors
 	gqlErrClient := issues.NewLinearClient(func(string, map[string]any) ([]byte, error) {
 		return []byte(`{"errors":[{"message":"Label not found"}]}`), nil
 	})
@@ -679,7 +663,6 @@ func TestLinearClientIssuePaginatesLabelsAndSetStagePreservesAll(t *testing.T) {
 		t.Fatalf("TeamMeta failed: %v", err)
 	}
 
-	// Build 25 business labels on page 1, 2 business labels on page 2, and 1 business label + stage label "coding" on page 3.
 	page1Nodes := make([]map[string]any, 0, 25)
 	wantKeptIDs := make([]string, 0, 28)
 	for i := 1; i <= 25; i++ {

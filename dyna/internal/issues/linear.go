@@ -110,8 +110,6 @@ func (c *LinearClient) doJSON(query string, variables map[string]any, out any) e
 	return nil
 }
 
-// ---------- team key & metadata ----------
-
 var (
 	teamKeyExplicitRe = regexp.MustCompile("(?i)\\bkey\\b\\s*[:：]?\\s*`?([A-Za-z][A-Za-z0-9]*)`?")
 	teamKeyIssueRefRe = regexp.MustCompile("`([A-Za-z][A-Za-z0-9]*)-\\d+`")
@@ -383,8 +381,6 @@ func (m *StageMap) ValidateAgainstTeam(meta *LinearTeamMeta) error {
 	}
 	return nil
 }
-
-// ---------- viewer & issue reads ----------
 
 // LinearUser is a Linear user (viewer or issue assignee).
 type LinearUser struct {
@@ -804,8 +800,6 @@ func (c *LinearClient) OpenIssues(teamKey string) ([]LinearIssue, error) {
 		after = resp.Issues.PageInfo.EndCursor
 	}
 }
-
-// ---------- writes: atomic stage update & comment ----------
 
 // PlanLinearStageUpdate resolves the target stage into a Linear workflow stateId and final labelIds list.
 // Non-stage labels on the issue are preserved; any label belonging to the stage map's managed label group
