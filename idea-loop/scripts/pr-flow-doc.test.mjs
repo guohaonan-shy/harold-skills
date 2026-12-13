@@ -133,14 +133,16 @@ test('implement: before dispatching it checks the PRs are there (opening any tha
 test('implement and implementer: a multi-repository ticket gets three inputs per repository and gives one commit per repository, one trailer', () => {
   const md = read('skills/engineering/implement/SKILL.md');
   assert.doesNotMatch(md, /## 多个仓库/, 'the multi-repository branch is a pointer, not a section of SKILL.md');
-  assert.match(section(md, '## 派工'), /多仓库项目，这张改的每个仓库三样：嵌入 worktree 和仓库 `AGENTS\.md` 的绝对路径、起点 SHA；每个仓库各一个 commit、trailer 相同才算交齐，核对、落地读 \[references\/multi-repo\.md\]/);
+  assert.match(section(md, '## 派工'), /多仓库项目：每个仓库另给的三样和交齐条件，连同核对、落地，读 \[references\/multi-repo\.md\]/);
   const multi = read('skills/engineering/implement/references/multi-repo.md');
+  const dispatch = multi.slice(multi.indexOf('## 派工'), multi.indexOf('## 核对'));
+  for (const item of ['嵌入 worktree 的绝对路径', '起点 SHA', '仓库 `AGENTS.md` 的绝对路径']) assert.ok(dispatch.includes(item), `multi-repo.md「派工」缺 ${item}`);
+  assert.match(dispatch, /每个仓库各交一个 commit，trailer 同一个 `Ticket:`/);
   assert.match(multi, /子代理不自动注入仓库的规矩[^\n]*绝对路径/);
   assert.match(multi, /逐个快进那个嵌入 worktree/);
   assert.match(multi, /idea-loop:pr` 的「开 draft PR」在这个仓库开一个/);
   const agent = read('agents/implementer.md');
   assert.match(agent, /多仓库项目另有每个仓库三样：嵌入 worktree 和 `AGENTS\.md` 的绝对路径、起点 SHA；有就先读 `multi-repo-tickets\.md`/);
-  assert.match(agent, /多仓库：每个要改的仓库各压一个 commit，trailer 相同/);
   const tickets = read('skills/engineering/implement/references/multi-repo-tickets.md');
   assert.match(tickets, /每个仓库压成一个 commit，trailer 一字不差相同/);
   assert.match(tickets, /没列的仓库一个提交也没有/);

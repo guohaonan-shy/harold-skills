@@ -40,12 +40,13 @@ scope 和工单照 spec 与 `idea-loop:to-ticket`：编排者不改 scope、不�
 
 每派一张：挑一个没人在听、也没分出去的端口；记下集成分支此刻的提交作起点 SHA；按运行环境的『子代理』能力（`dyna runtime show 子代理`）在独立 worktree 并行起 `idea-loop:implementer`，记下它返回的 agent id，**只给指针，不转述工单**：
 
+- 第一行：「先读 `<插件根目录>/runtime/worker-contract.md`」（操作者底线）
 - 项目目录的绝对路径，工单与 spec 在它里面的绝对路径（工单在 home 里，执行方的 worktree 读不到，也不进它的 commit）
 - 起点 SHA、集成分支名、PR 的基准分支名、分到的端口、集成分支 worktree 的绝对路径
 - tmp 绝对路径 `<项目目录>/docs/design/tmp/<spec-slug>/`（还不存在也照给）
 - 已落地的提交列表
 - 重派时：半成品分支（有就带）、决定或退回摘要
-- 多仓库项目，这张改的每个仓库三样：嵌入 worktree 和仓库 `AGENTS.md` 的绝对路径、起点 SHA；每个仓库各一个 commit、trailer 相同才算交齐，核对、落地读 [references/multi-repo.md](references/multi-repo.md)
+- 多仓库项目：每个仓库另给的三样和交齐条件，连同核对、落地，读 [references/multi-repo.md](references/multi-repo.md)
 
 一次处理一个交回：核对 → 落地 → 回收 → 补派。
 

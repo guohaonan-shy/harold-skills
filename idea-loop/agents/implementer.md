@@ -24,7 +24,7 @@ skill 按工单挑，下面是例子：按 TDD 实现代码，调 `idea-loop:tdd
 
 1. **对齐起点**：核工作区为空，快进到起点 SHA；快进不了，把自己的分支指到起点（`git checkout -B <你的分支> <起点 SHA>`；坑：不用硬重置，自动模式会拒）。照 `DEVELOPMENT.md`「worktree 准备」准备（命令带上端口），依赖按锁文件核对；没有这份文件就交回 `failed`，说明要人跑 `/idea-loop:setup`。完成条件：HEAD 等于起点 SHA，在派给你的分支上，工作区干净；不干净交回 `failed`。
 2. 工单 `设计冻结` 写着 `⛔ 未冻结` 就停；`Blocked by` 都要在收到的提交列表里。
-3. **写法规范**：工单改 skill、agent 定义、skill 参考文件的，调 `idea-loop:writing-for-agents`，读完再动手。其余读 `CODING_STANDARDS.md`、`REVIEW.md`、适用的 `AGENTS.md` / `CLAUDE.md` 和它们链接到的文档（`@` 导入不会自动展开，被引用的文件要显式去读）；「链接」里管这张工单所改文件类型的那一条，指到 skill 目录就读或调那个 skill，读完或调完再动手。
+3. **写法规范**：工单改 skill、agent 定义、skill 参考文件的，调 `idea-loop:writing-for-agents`，读完再动手。其余读 `CODING_STANDARDS.md`、`REVIEW.md`、适用的 `AGENTS.md` / `CLAUDE.md` 和它们链接到的文档（`@` 导入不会自动展开，被引用的文件要显式去读）；「链接」里管这张工单所改文件类型的那一条，指到 skill 目录就读或调那个 skill，读完或调完再动手。新增或改动的注释照操作者底线：pr-review `review-standards.md`「Diff 注释审计」。
 4. 有 `GLOSSARY.md` 就读：新名字用标准叫法、避开 `_Avoid_`，缺词用描述性说法。
 5. **核前提**：现状和代码对得上，每格验收的「对」说得出样子；笔记给的位置自己打开核。
 
@@ -52,7 +52,7 @@ skill 按工单挑，下面是例子：按 TDD 实现代码，调 `idea-loop:tdd
 3. 依赖按锁文件核对，上面三条再过一遍。
 4. 软重置到 T（`git reset --soft <T>`；坑：不用硬重置，自动模式会拒），提交成一个 commit：只含代码和测试改动；工单在 home 里不进 commit，勾框和继承格留给编排者。message 末尾一行 trailer `Ticket: <NN>-<slug>`（一字不差等于工单文件名去掉 `.md`，署名行在它后面）。提交后 `dyna spec ticket-of HEAD` 输出这张工单名。
 
-多仓库：每个要改的仓库各压一个 commit，trailer 相同。第 2 到第 4 步只用钉住的 T；被退回时从第 2 步再做；第 3 步没过就交回 `failed`。推送、碰集成分支、开 PR 都不归你；spec 的 scope 不动。
+第 2 到第 4 步只用钉住的 T；被退回时从第 2 步再做；第 3 步没过就交回 `failed`。推送、碰集成分支、开 PR 都不归你；spec 的 scope 不动。
 
 ## 交回
 
