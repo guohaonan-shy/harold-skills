@@ -16,7 +16,7 @@ dyna ui measure matrix.json --json  # 机读
 
 它驱动机器上的 Chrome 或 Chromium（找不到再用 Playwright 缓存里的 chromium，或用 `IDEA_LOOP_CHROME` 指定），项目里不用装 playwright。多份矩阵（语言 × 深浅色这类）一次交给同一条命令，不要每份各开一个进程；并行度、输出形状和每份矩阵各记各的上一轮，读 [references/multi-matrix.md](references/multi-matrix.md)。
 
-退出码：`0` 全绿，`2` 有发现。每条发现带 `id`（缺陷类型）、`severity`、位置（`cell` · `anchor` · `property`）、画布值与实现值（`expected` · `actual` · `delta` · `detail`）和 `why`。严重度是机械的：
+退出码：`0` 全绿，`2` 有发现，`1` 有格比不成（新画布里找不到块或找到几块、`block` 宽度对不上、画布一侧一个锚点都没有）：它点名哪一格、怎么改矩阵，照它改完重跑，这一格不算绿。每条发现带 `id`（缺陷类型）、`severity`、位置（`cell` · `anchor` · `property`）、画布值与实现值（`expected` · `actual` · `delta` · `detail`）和 `why`。严重度是机械的：
 
 - **P0 `missing-anchor`**：画布有这个锚点、实现的路由上没有。两边不在比同一个东西，这一格其余数字都不作数，先修它。
 - **P1 `position-drift` / `token-mismatch`**：测量层报的，点名了锚点和属性，改哪里是明确的。

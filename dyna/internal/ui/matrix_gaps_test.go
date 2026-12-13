@@ -37,6 +37,17 @@ func TestAReducedMotionThatIsNotReduceOrNoPreferenceIsRefusedNamingTheCell(t *te
 	}
 }
 
+// #650: a cell may name the block of a new canvas it compares against.
+func TestAMatrixCellReadsItsBlock(t *testing.T) {
+	var m Matrix
+	if err := json.Unmarshal([]byte(`{"cells":[{"name":"dark","state":"login","block":"login--mobile-dark"},{"name":"plain","state":"login"}]}`), &m); err != nil {
+		t.Fatal(err)
+	}
+	if m.Cells[0].Block != "login--mobile-dark" || m.Cells[1].Block != "" {
+		t.Fatalf("%+v", m.Cells)
+	}
+}
+
 func TestMarginAndGapAreNotMeasured(t *testing.T) {
 	for _, p := range measureStyles {
 		if strings.HasPrefix(p, "margin") || strings.Contains(strings.ToLower(p), "gap") {

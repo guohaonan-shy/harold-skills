@@ -71,6 +71,9 @@ type Cell struct {
 	State       string   `json:"state"`
 	Review      string   `json:"review"`
 	ShotAnchor  string   `json:"shotAnchor"`
+	// Block names the block of a new canvas this cell compares against (its id), when the state and the width alone
+	// do not pick one (dark and light, two languages). Its width is still checked. An old canvas has no blocks.
+	Block string `json:"block"`
 	// ReducedMotion puts both tabs under this prefers-reduced-motion ("reduce" or "no-preference"), written like
 	// colorScheme; not written, there is no emulation.
 	ReducedMotion json.RawMessage `json:"reducedMotion"`
@@ -208,8 +211,12 @@ func (c Cell) scheme() string {
 }
 
 // withState puts the cell's state into the URL as ?state=…, keeping the other parameters in their order.
-func withState(raw, state string) (string, error) {
-	if state == "" {
+func withState(raw, state string) (string, error) { return withParam(raw, "state", state) }
+
+// withParam puts one parameter into the URL (replacing any of that name), keeping the others in their order; an empty
+// value leaves the URL as it is.
+func withParam(raw, key, value string) (string, error) {
+	if value == "" {
 		return raw, nil
 	}
 	u, err := url.Parse(raw)
@@ -222,20 +229,20 @@ func withState(raw, state string) (string, error) {
 		if p == "" {
 			continue
 		}
-		name, value, _ := strings.Cut(p, "=")
-		n, _ := url.QueryUnescape(name)
-		if n == "state" {
+		rawName, rawValue, _ := strings.Cut(p, "=")
+		n, _ := url.QueryUnescape(rawName)
+		if n == key {
 			if !replaced {
-				pairs = append(pairs, "state="+formEscape(state))
+				pairs = append(pairs, formEscape(key)+"="+formEscape(value))
 				replaced = true
 			}
 			continue
 		}
-		v, _ := url.QueryUnescape(value)
+		v, _ := url.QueryUnescape(rawValue)
 		pairs = append(pairs, formEscape(n)+"="+formEscape(v))
 	}
 	if !replaced {
-		pairs = append(pairs, "state="+formEscape(state))
+		pairs = append(pairs, formEscape(key)+"="+formEscape(value))
 	}
 	u.RawQuery = strings.Join(pairs, "&")
 	if u.Path == "" && u.Opaque == "" && u.Host != "" {

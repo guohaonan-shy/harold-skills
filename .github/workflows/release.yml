@@ -11,6 +11,8 @@ name: release
 # 任一步失败就停在那一步、不推 release，并在本仓库开一个 triage issue（同标题开着就追加评论）。
 # 手动触发（热修）可要 dyna 升 minor / major，可选「只演练」：照常算计划、生成发版提交、出包，不推送、不打标签、不发 Release。
 # 用 GITHUB_TOKEN 推的提交不会再触发 CI：发版提交只动版本文件。手动发版的四步留在 DEVELOPMENT.md 作退路。
+# 另有一个独立 job（upstream-canvas）：dyna 内嵌的上游画布（ibelick/skills 的 skills/extract-taste）有新提交就开一个
+# triage issue（scripts/canvas-upstream.mjs）；它不等发版、发版也不等它，失败不算这次运行失败。
 
 on:
   schedule:
@@ -32,13 +34,32 @@ concurrency:
   cancel-in-progress: false
 
 # 推 main / release 和标签、发 Release 要 contents: write；开失败告警 issue 要 issues: write；
-# 读 main 上那个提交的 CI 结论要 actions: read。
+# 读 main 上那个提交的 CI 结论要 actions: read。上游画布检查只读 GitHub、开 issue。
 permissions:
   contents: write
   issues: write
   actions: read
 
 jobs:
+  upstream-canvas:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 上游画布有没有新提交
+        run: node scripts/canvas-upstream.mjs ${{ env.DRY_RUN == 'true' && '--dry-run' || '' }}
+
   release:
     runs-on: ubuntu-latest
     env:
