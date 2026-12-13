@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Taste Grill · Round 1</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: #fff; color: #0f172a; padding: 24px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .card { border: 1px solid #e4e4e7; border-radius: 10px; padding: 18px; }
+  .label { font-size: 12px; font-weight: 600; color: #52525b; margin-bottom: 12px; }
+  .stack { display: flex; flex-direction: column; gap: 10px; }
+  input { height: 42px; padding: 0 14px; font-size: 13px; }
+  button { height: 42px; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .a-inp { border-radius: 9999px; border: 1.5px solid #060606; background: #fff; color: #060606; }
+  .a-btn { border-radius: 9999px; border: 0; background: #060606; color: #fff; }
+  .b-inp { border-radius: 12px; border: 1.5px solid #2563eb; background: #eff6ff; color: #1e3a8a; }
+  .b-btn { border-radius: 12px; border: 0; background: #2563eb; color: #fff; }
+  .c-inp { border-radius: 4px; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; }
+  .c-btn { border-radius: 4px; border: 1px solid #cbd5e1; background: #fff; color: #0f172a; }
+</style>
+</head>
+<body>
+  <section id="Q1">
+    <h2>第 1 题</h2>
+    <div class="grid">
+      <div class="card">
+        <div class="label">第 1 题 A</div>
+        <div class="stack">
+          <input class="a-inp" value="alex@workspace.io">
+          <button class="a-btn">Continue</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="label">第 1 题 B</div>
+        <div class="stack">
+          <input class="b-inp" value="alex@workspace.io">
+          <button class="b-btn">Continue</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="label">第 1 题 C</div>
+        <div class="stack">
+          <input class="c-inp" value="alex@workspace.io">
+          <button class="c-btn">Continue</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</body>
+</html>

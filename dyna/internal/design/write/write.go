@@ -44,6 +44,7 @@ import (
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/archive"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/check"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/intent"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/frontmatter"
 )
 
@@ -825,6 +826,17 @@ func planArchive(root, slug string) (*planned, error) {
 	}
 	if missingSetting {
 		hints = append(hints, Hint{Kind: "index", Message: fmt.Sprintf("%s/index.md 的 frontmatter 还没有定主视口 / 主题 / 语言（viewport / theme / locale）；项目定一次，截图按它拍", Prod)})
+	}
+	if raw, err := os.ReadFile(filepath.Join(tmpDir, "intent.md")); err == nil {
+		doc, _ := intent.Parse(string(raw))
+		if unrouted := intent.UnroutedExcluded(doc.Excluded); len(unrouted) > 0 {
+			lines := make([]string, 0, len(unrouted)+1)
+			lines = append(lines, fmt.Sprintf("%s/intent.md 的「已排除」还有 %d 条未标注去处（只这一页 / 项目 / 个人 / 候选），清空后将丢失：", tmpRel, len(unrouted)))
+			for _, item := range unrouted {
+				lines = append(lines, "  - "+item)
+			}
+			hints = append(hints, Hint{Kind: "excluded", Message: strings.Join(lines, "\n")})
+		}
 	}
 
 	for p := range deletes {

@@ -7,6 +7,7 @@ designer 收到人的签字（全部或一部分）时从头读到「停下，�
 ```
 docs/design/tmp/<设计名>/
 ├── intent.md                   意图文件（随画布提交；参考点的截图在 canvas/assets/refs/）
+├── taste/                      阶段一拆出的候选零件（冻结时不提交，归档时随目录清掉）
 ├── page/                       旧审阅页留下的目录（早先开始的设计才有，冻结时清）
 ├── canvas/
 │   ├── canvas.js、annotate.js、LICENSE  画布脚本与许可（新画布才有，见 [canvas.md](canvas.md)）
@@ -34,7 +35,7 @@ docs/design/tmp/<设计名>/
 - **签字**：人的原话，静态与动效两次各记一次；人的方向修订；被分流回发散那一段的 note。
 - **冻结后的变更**：冻结之后每次设计变更记一行（行格式在 `design-studio:design-change-sync` 的「人定之后」，由那时的编排者记）。冻结时这一节写一行「无」。
 
-落完清掉 `tmp/<设计名>/page/`（有才有）、`tmp/<设计名>/canvas/work/`（版本与分数、人的决定已经在记录里）、`canvas/assets/refs/` 里意图文件没再引用的参考图，以及没签字的画布版本：静态和动效各只留签字的那一版。`intent.md` 和 `canvas/` 其余全部保留，它们要进 git。
+落完清掉 `tmp/<设计名>/page/`（有才有）、`tmp/<设计名>/canvas/work/`（版本与分数、人的决定已经在记录里）、`canvas/assets/refs/` 里意图文件没再引用的参考图，以及没签字的画布版本：静态和动效各只留签字的那一版。`taste/` 不提交、不进 `freeze.json` 的 `files`，归档时随整个 `tmp/<设计名>/` 清掉。`intent.md` 和 `canvas/` 其余全部保留，它们要进 git。
 
 ## 交互图
 
@@ -69,7 +70,7 @@ docs/design/tmp/<设计名>/
 - `matrix`：一格一项。设计给减弱动效单独定了样式的格加 `"reducedMotion": true`；要人看的格 `human` 写 `true`。
 - `tolerance`：沿用 `dyna ui measure --help` 的「默认容差」；没有按格覆盖的，`overrides` 写空数组。
 - `contract`：一条都没有写空数组。
-- `files`：冻结写了、要留下的文件和目录，不列 `page/`。
+- `files`：冻结写了、要留下的文件和目录，不列 `page/` 与 `taste/`；若冻结清点「已排除」时人点头写了个人品味文件（`TASTE.md`），把它的路径也记进 `files`。
 
 ## 停下，输出
 

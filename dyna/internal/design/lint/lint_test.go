@@ -336,3 +336,74 @@ func TestJSONHasTheKeysInTheOrderTheOldScriptWroteThem(t *testing.T) {
 		t.Fatalf("%q", out)
 	}
 }
+
+// ---- intent allowlist: human-approved rules in docs/design/tmp/<spec-slug>/intent.md ----
+
+func intentDoc(decisions string) string {
+	return "# 意图\n\n## 意图条目\n\n### 首屏标题\n意图：清晰有层次\n人的原话：\n> 标题用双色渐变\n\n## 人的决定\n\n" + decisions + "\n\n## 已排除\n\n无\n"
+}
+
+func TestIntentAllowlistSkipsAllowedRuleWithQuoteAndBlocksOtherwise(t *testing.T) {
+	root := t.TempDir()
+	gradCanvas := put(t, root, "docs/design/tmp/spec-a/canvas/page.html", `<style>h1{background-clip:text}</style><h1>Title</h1>`)
+	otherSpecCanvas := put(t, root, "docs/design/tmp/spec-b/canvas/page.html", `<style>h1{background-clip:text}</style><h1>Title</h1>`)
+
+	if out, _, code := execute("", gradCanvas); code != 2 || !strings.Contains(out, "[gradient-text]") {
+		t.Fatalf("expected gradient-text block before allowlist, got code=%d out=%q", code, out)
+	}
+
+	put(t, root, "docs/design/tmp/spec-a/intent.md", intentDoc("- 首屏标题 | 放行 gradient-text | 「双色渐变更好看」"))
+	if out, _, code := execute("", gradCanvas); code != 0 || strings.Contains(out, "gradient-text") {
+		t.Fatalf("expected gradient-text allowed, got code=%d out=%q", code, out)
+	}
+	if out, errs, code := execute(event(gradCanvas), "--hook"); code != 0 || errs != "" || out != "" {
+		t.Fatalf("expected hook silent when allowed, got code=%d out=%q errs=%q", code, out, errs)
+	}
+
+	if out, _, code := execute("", otherSpecCanvas); code != 2 || !strings.Contains(out, "[gradient-text]") {
+		t.Fatalf("expected other spec still blocked, got code=%d out=%q", code, out)
+	}
+
+	multiCanvas := put(t, root, "docs/design/tmp/spec-a/canvas/multi.html", `<style>h1{background-clip:text;color:#000}</style><h1>Title</h1>`)
+	if out, _, code := execute("", multiCanvas); code != 2 || strings.Contains(out, "[gradient-text]") || !strings.Contains(out, "[pure-black]") {
+		t.Fatalf("expected pure-black blocked and gradient-text skipped, got code=%d out=%q", code, out)
+	}
+
+	for _, badDecision := range []string{
+		"- 首屏标题 | 放行 gradient-text | ",
+		"- 首屏标题 | 放行 gradient-text | 「」",
+		"- 首屏标题 | 放行 gradient-text",
+	} {
+		put(t, root, "docs/design/tmp/spec-a/intent.md", intentDoc(badDecision))
+		if out, _, code := execute("", gradCanvas); code != 2 || !strings.Contains(out, "[gradient-text]") {
+			t.Fatalf("decision %q should not allow gradient-text, got code=%d out=%q", badDecision, code, out)
+		}
+	}
+
+	put(t, root, "docs/design/tmp/spec-a/intent.md", intentDoc("- 首屏标题 | 放行 not-a-real-rule | 「我就想要」"))
+	if out, _, code := execute("", gradCanvas); code != 2 || !strings.Contains(out, "[gradient-text]") {
+		t.Fatalf("unknown rule id should still block gradient-text, got code=%d out=%q", code, out)
+	}
+	if got := allowedRulesForCanvas(gradCanvas); len(got) != 0 {
+		t.Fatalf("unknown rule id should not be in allowlist, got %v", got)
+	}
+}
+
+func TestIntentAllowlistWorksOnNewCanvasAndCanvasRules(t *testing.T) {
+	root := t.TempDir()
+	html := `<!doctype html><script src="canvas.js"></script>
+<template id="hero" data-page="home" data-device="desktop" data-state="default" data-w="1440" data-name="Home · Desktop 1440 · Default">
+  <style>h1{background-clip:text;width:50vw}</style>
+  <h1>Title</h1>
+</template>`
+	file := put(t, root, "docs/design/tmp/spec-new/canvas/index.html", html)
+
+	if out, _, code := execute("", file); code != 2 || !strings.Contains(out, "[gradient-text]") || !strings.Contains(out, "[canvas-viewport-unit]") {
+		t.Fatalf("expected both rules before allowlist, got code=%d out=%q", code, out)
+	}
+
+	put(t, root, "docs/design/tmp/spec-new/intent.md", intentDoc("- 首屏 | 放行 gradient-text | 「渐变标题」\n- 首屏 | 放行 canvas-viewport-unit | 「视口单位演示」"))
+	if out, _, code := execute("", file); code != 0 || strings.Contains(out, "gradient-text") || strings.Contains(out, "canvas-viewport-unit") {
+		t.Fatalf("expected both rules allowed on new canvas, got code=%d out=%q", code, out)
+	}
+}

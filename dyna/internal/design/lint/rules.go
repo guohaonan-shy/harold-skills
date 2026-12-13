@@ -456,10 +456,13 @@ var rules = []rule{
 // Lint runs every rule over one HTML text. file is carried on each finding; on a new canvas (it loads canvas.js)
 // it is also where the local stylesheets the blocks link are found, relative to it.
 func Lint(html, file string) []Finding {
+	var findings []Finding
 	if isNewCanvas(html) {
-		return lintNewCanvas(html, file)
+		findings = lintNewCanvas(html, file)
+	} else {
+		findings = lintText(html, file)
 	}
-	return lintText(html, file)
+	return filterAllowed(findings, allowedRulesForCanvas(file))
 }
 
 // lintText runs the existing rules over one HTML text: the whole old canvas, or a new canvas outside its blocks.
