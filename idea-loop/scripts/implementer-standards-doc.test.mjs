@@ -2,12 +2,9 @@
  * Tripwire — the implementer's definition picks skills from the ticket, treats the spec as readable
  * background, and reads the target repo's written standards before it writes.
  *
- * Spec implementer-reuse-and-compact, ticket 01 (issue #147). Before: the definition hard-coded
- * three skills as the start-up skills, told the executor to read only the
- * spec's 测试决策, and never mentioned CODING_STANDARDS.md — so a ticket that rewrote a skill file was
- * built without the writing rules the review's Standards axis then judged it by. These checks pin the
- * sentences that carry the change: no skill is a must-call (since spec edge-case-known-limit ticket 02 the
- * stop-or-go line points at the user rules and the review standards), skills are picked by the
+ * A ticket is built with the same writing rules the review's Standards axis judges it by. These checks pin the
+ * sentences that say so: no skill is a must-call (the stop-or-go line points at the user rules and the review
+ * standards), skills are picked by the
  * ticket's content; the spec's scope is "the ticket decides"; "开工前" points at CODING_STANDARDS.md and
  * what it links to, worded the same way review-standards.md words it.
  */

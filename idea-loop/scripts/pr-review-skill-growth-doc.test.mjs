@@ -1,7 +1,7 @@
 /**
  * Tripwire — a pr-review round reads how much each SKILL.md and agent definition grew.
  *
- * Spec skill-structure-checks, ticket 02. The mechanical-checks list in run-a-round.md names
+ * The mechanical-checks list in run-a-round.md names
  * `dyna pr skill-growth <merge-base>`, whose output goes into checks.md as it is; the Standards axis judges it.
  * The command itself is tested in dyna/internal/pr (skillgrowth_test.go); this pins that the list says to run it.
  */

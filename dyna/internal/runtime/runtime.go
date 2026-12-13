@@ -90,6 +90,49 @@ func (p Plugin) readDescription(name, path string, env home.Env, cwd string) (st
 	return strings.TrimSpace(text), nil
 }
 
+// Current is the environment this session is in, as another module needs it: its name, the names it is based on
+// (itself first, then each `基于：` in turn), and its whole description with the bases merged in.
+type Current struct {
+	Name    string
+	Lineage []string
+	Text    string
+}
+
+// CurrentOf is Current for this session; an environment dyna cannot tell is an error (Detection.Unknown).
+func CurrentOf(env home.Env, cwd string) (Current, error) {
+	det, err := Detect(env, cwd)
+	if err != nil {
+		return Current{}, err
+	}
+	if det.None() {
+		return Current{}, det.Unknown()
+	}
+	docs := Known(env, cwd)
+	paths := map[string]string{}
+	bases := map[string]string{}
+	for _, d := range docs {
+		paths[d.Name], bases[d.Name] = d.Path, d.Base
+	}
+	lookup := func(name string) (string, bool) { p, ok := paths[name]; return p, ok }
+	read := func(p string) (string, error) {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return "", nexterr.Plain("读不到 %s：%v", p, err)
+		}
+		return string(b), nil
+	}
+	text, err := ResolveText(det.Name, det.Path, lookup, read)
+	if err != nil {
+		return Current{}, err
+	}
+	cur := Current{Name: det.Name, Text: text}
+	for name, seen := det.Name, map[string]bool{}; name != "" && !seen[name]; name = bases[name] {
+		seen[name] = true
+		cur.Lineage = append(cur.Lineage, name)
+	}
+	return cur, nil
+}
+
 // Inject is one section of the SessionStart injection. The hook output is cut at 10,000 characters, so the two
 // sections are two commands. An unknown section is an error; so is a forced name that is not known. An
 // environment dyna cannot tell is not an error (a hook that fails leaves the session with nothing): the sections

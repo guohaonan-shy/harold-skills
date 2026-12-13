@@ -35,7 +35,7 @@ test('the body names every state, the five required body sections, backlog / blo
   assert.match(body, /先放着/);
   assert.match(body, /blocked by/);
   assert.match(body, /--comment=/);
-  // the arguments are read from `--help`, not copied into the body (spec idea-loop-cli, ticket 16): the body only points there
+  // the arguments are read from `--help`, not copied into the body: the body only points there
   assert.match(body, /dyna issues --help/);
   assert.doesNotMatch(body, /^dyna issues (labels|type|show|check|set|candidates|reconcile|queues|migrate|body|priority|backlog|note) +</m, 'the command table is back');
   assert.doesNotMatch(body, /^issues open /m, 'issues open is gone');

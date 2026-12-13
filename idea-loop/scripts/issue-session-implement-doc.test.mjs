@@ -1,11 +1,10 @@
 /**
  * Tripwire — issue-session 「实现」 has no compact stop; it cuts tickets (skipping when they exist) and calls implement.
  *
- * Spec implementer-reuse-and-compact, ticket 03. History: the ticket first added a stop between to-ticket and
- * implement (PushNotification + a filled-in /compact instruction, wait for 「继续」); the human then decided to
- * drop it (spec 「进实现前压缩上下文」 was dropped, #153; implementation runs in the issue session itself, issue-consolidation ticket 05). What stays:
- * tickets already under the spec's tickets/ are not cut again (so re-typing /idea-loop:issue-session lands in
- * the right place), 「实现」 calls to-ticket → implement → pr-review as 「用 Skill 工具调 <插件>:<名字>」, and the
+ * Implementation runs in the issue session itself, with no stop to compact the context before it (no
+ * PushNotification, no filled-in /compact instruction, no wait for 「继续」). Tickets already under the spec's tickets/
+ * are not cut again (so re-typing /idea-loop:issue-session lands in the right place), and 「实现」 calls to-ticket →
+ * implement → pr-review as 「用 Skill 工具调 <插件>:<名字>」.
  *
  * Who commits the tickets: to-ticket's 「落盘」 does, after the human nods, the tickets are all written and
  * cutting flips no state (the executors' worktrees are cut from the current branch, so uncommitted

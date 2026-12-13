@@ -79,7 +79,7 @@ test('the runtime directory holds capabilities.md and nothing else: the plugin c
   assert.deepEqual(readdirSync(dir).sort(), ['capabilities.md']);
 });
 
-// spec runtime-ops-in-docs, ticket 02: the template is the one place that says what a description has to answer for each
+// The template is the one place that says what a description has to answer for each
 // capability; `dyna runtime check` reads it, and the two shipped descriptions pass it.
 test('the capability template has one ### per capability, in the list\'s order, and every item says what goes in, what comes back and what if not', () => {
   const start = capabilitiesMd.indexOf('\n## 能力模板\n');
