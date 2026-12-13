@@ -2,12 +2,7 @@
  * Tripwire — a ticket that stopped (`blocked` / `failed`) keeps its worktree and branch, and once the human has
  * decided a fresh implementer picks up that half-finished branch; a ticket that already landed is redone by a fresh one too.
  *
- * A fresh context leaves the last round's wrong assumptions behind; the half-finished branch keeps its work. These
- * checks pin the sentences that say so: the pending ledger records the worktree and branch (no agent id); 「卡住一张」
- * keeps them for the next implementer; 「重派」 starts a new one with the half-finished branch and the decision
- * pointer; landed tickets are redone by a fresh implementer; the implementer's definition points at 「接着做」, which
- * aligns first and squashes the half-finished branch in; the README says the same. Which send-backs still go to the
- * original implementer (mechanical ones only) is pinned in implement-fix-round-doc.test.mjs.
+ * A fresh context leaves the last round's wrong assumptions behind; the half-finished branch keeps its work.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

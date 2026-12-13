@@ -22,7 +22,6 @@ const landing = ref('landing-branches.md');
 const stopDefer = ref('stop-and-defer.md');
 const readme = read('README.md');
 
-/** The text under a `## ` heading up to the next `## ` heading. */
 function section(doc, title, label) {
   const lines = doc.split('\n');
   const start = lines.findIndex((l) => l.startsWith(`## ${title}`));
@@ -32,7 +31,6 @@ function section(doc, title, label) {
   return rest.slice(0, end < 0 ? undefined : end).join('\n');
 }
 
-/** From a bold marker to the next bold paragraph marker at line start (or the end). */
 function paragraph(doc, marker, label) {
   const start = doc.indexOf(marker);
   assert.ok(start >= 0, `${label} 缺「${marker}」`);
