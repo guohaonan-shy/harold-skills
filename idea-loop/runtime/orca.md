@@ -44,7 +44,6 @@ Claude Code 自带 `CronCreate` / `CronList` / `CronDelete`（先 `ToolSearch` �
 |---|---|---|---|
 | `explorer` / 其它只读小任务 | 否 | `model: "haiku"` | 探路与轻量汇总 |
 | `issue-triager` | 否（共用批次） | `model: "sonnet"` | backlog 分拣复现 |
-| `technical-auditor` / `page-optimizer` / `keyword-miner` / `backlink-analyst` / `geo-analyst` / `results-analyst` | 否 | `model: "sonnet"` | SEO 方向分析 |
 | `adr-reconciler` / `design-steward` / `ui-reviewer` / `ui-master` / `designer` / `uiux-imaginer` | 否 | 继承主会话（`opus`） | 对账、审查与设计 |
 | `verifier` | 否 | 继承主会话（`opus`） | PR 独立全局验证 |
 | `implementer` | **是**（非 Orca） | 继承主会话（`opus`）+ `isolation: "worktree"` | 工单实现与验证 |
@@ -99,7 +98,6 @@ Claude Code 自带 `CronCreate` / `CronList` / `CronDelete`（先 `ToolSearch` �
 - **MCP**：用户级 `claude mcp add --scope user …`，终端 `claude` 后 `/mcp` 授权，查 `claude mcp get <名字>`；或 Orca 设置界面登记共享 MCP（查 `orca mcp list --json`），不重复登记。
 - **Playwright MCP**：查 `claude mcp get playwright`（或 `orca mcp list --json`），需 `--headless --isolated`；修法 `claude mcp add --scope user playwright -- npx -y @playwright/mcp --headless --isolated`。
 - **Mobbin MCP**：属 `design-studio`（可选，找参考用，不随 `idea-loop` 带）。在 Orca MCP 设置界面加 HTTP 服务 `mobbin`（`https://api.mobbin.com/mcp`，全 provider 开启并 OAuth 登录），查 `orca mcp list --json`。
-- **OpenSEO MCP**：可选，SEO 分类用。在 Orca MCP 设置界面加 HTTP 服务 `openseo`（`https://app.openseo.so/mcp`，全 provider 开启并 OAuth 登录），查 `orca mcp list --json`（Claude 工具名 `mcp__openseo__<工具>`）。
 - **允许规则**：Orca 默认 `--dangerously-skip-permissions` 起 Claude；改逐条批准时规则打印给人加进 `~/.claude/settings.json` 的 `permissions.allow`。SSH 工作区：提醒开启 Settings → SSH → 编辑主机 → Advanced Connection → Allow this host's orca CLI to control Orca。
 - **把目录加成 Orca 的项目**：home 和各项目 clone 跑 `orca repo add --path <目录>`；查 `orca repo list`。
 - **看板状态**：Orca 看板设置（左下角「|ı|」→ 齿轮）把 Todo 改名 Triage，后加 Design 列给 `in-design`；从 `profiles/<profile>/profile-state.db` 的 `workspaceStatuses` 读出该列 id，与默认值 `status-7` 不同时跑 `dyna env set orca.status.in-design <id>` 写入。

@@ -21,9 +21,7 @@
     "browser",
     "glossary",
     "subagent",
-    "github-app",
-    "seo",
-    "openseo"
+    "github-app"
   ],
   "skills": "./skills/",
   "interface": {

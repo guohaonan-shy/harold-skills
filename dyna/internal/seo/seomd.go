@@ -25,6 +25,10 @@ var PageTypes = writing.PageTypes
 // does not say.
 const DefaultLiveWait = 30
 
+// DefaultRecordsDir is the project-relative directory where SEO records (changes.jsonl, reports, outreach) live when
+// SEO.md does not set 记录目录.
+const DefaultRecordsDir = "records"
+
 var seoSections = []string{"站点", "OpenSEO", "竞品", "重点页面", "构建与检查", "写作", "配图", "品牌", "内容原则", "分析"}
 
 const none = "无"
@@ -130,6 +134,7 @@ type Site struct {
 	Languages     []Language `json:"languages"`
 	SearchConsole *string    `json:"searchConsole"`
 	Bing          *string    `json:"bing"`
+	RecordsDir    *string    `json:"recordsDir,omitempty"`
 }
 
 // Weekly is the weekly allocation of OpenSEO credits.
@@ -327,7 +332,13 @@ func parseSite(lines []string) Site {
 			langs = append(langs, Language{Code: t[0], Prefix: t[1]})
 		}
 	}
-	return Site{Domain: firstTick(kv["域名"]), Languages: langs, SearchConsole: firstTick(kv["Search Console"]), Bing: firstTick(kv["Bing"])}
+	return Site{
+		Domain:        firstTick(kv["域名"]),
+		Languages:     langs,
+		SearchConsole: firstTick(kv["Search Console"]),
+		Bing:          firstTick(kv["Bing"]),
+		RecordsDir:    valueOf(kv["记录目录"]),
+	}
 }
 
 // parseWeekly reads `排名追踪 300；扫描 technical 200，pages 300；起草与验证 400`.
@@ -410,7 +421,7 @@ func monthlyOf(plan string) (string, bool) {
 func parseOpenSeo(lines []string) (OpenSEO, error) {
 	kv := pairs(lines)
 	if _, ok := kv["单次额度"]; ok {
-		return OpenSEO{}, fmt.Errorf("SEO.md「OpenSEO」写的是旧的「单次额度」：额度现在按周算，改成「套餐额度」和「每周分配」两项。跑 `/idea-loop:setup`（SEO 模块）迁移")
+		return OpenSEO{}, fmt.Errorf("SEO.md「OpenSEO」写的是旧的「单次额度」：额度现在按周算，改成「套餐额度」和「每周分配」两项。跑 `/seo-expert:seo-setup` 迁移")
 	}
 	o := OpenSEO{ProjectID: firstTick(kv["项目"])}
 	if m := digitsRe.FindString(kv["余额下限"]); m != "" {

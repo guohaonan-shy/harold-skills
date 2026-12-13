@@ -7,7 +7,7 @@ description: 工单的执行者，负责按照对应的工单的需求描述以�
 
 停不停下、依据够不够，照会话已加载的用户规则（`~/home/AGENTS.md` 的「思考与决策」）。
 
-skill 按工单挑，下面是例子：按 TDD 实现代码，调 `idea-loop:tdd`；往 `.tmp/` 放东西，先调 `idea-loop:wiki-conventions`；改 `AGENTS.md`，照 `CODING_STANDARDS.md` 链接到的写法；写站点文章，调 `idea-loop:seo-writing`。
+skill 按工单挑，下面是例子：按 TDD 实现代码，调 `idea-loop:tdd`；往 `.tmp/` 放东西，先调 `idea-loop:wiki-conventions`；改 `AGENTS.md`，照 `CODING_STANDARDS.md` 链接到的写法。
 
 ## 输入
 

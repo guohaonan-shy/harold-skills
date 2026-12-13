@@ -41,7 +41,7 @@ const run = (command, { root = pluginRoot, input = '', env = {} } = {}) =>
   spawnSync('sh', ['-c', command], { input, encoding: 'utf8', env: { PATH: process.env.PATH, CLAUDE_PLUGIN_ROOT: root, ...env } });
 
 test('hooks.json names no script of the plugin: every hook is the launcher with --hook', () => {
-  assert.ok(all.length >= 10);
+  assert.ok(all.length >= 8);
   for (const h of all) {
     assert.equal(h.type, 'command');
     assert.match(h.command, /^"\$\{CLAUDE_PLUGIN_ROOT\}\/bin\/dyna"( [a-z][a-z-]*)+ --hook$/, h.command);
@@ -49,12 +49,12 @@ test('hooks.json names no script of the plugin: every hook is the launcher with 
   assert.doesNotMatch(hooksText, /\.mjs|scripts\/|"node"|node "/, 'no old script path');
 });
 
-test('the events: SessionStart three commands, Bash PreToolUse two guards and the SEO check, the write hooks, Bash PostToolUse the SEO check', () => {
+test('the events: SessionStart three commands, Bash PreToolUse two guards, the write hooks', () => {
   const at = (event, matcher) => all.filter((h) => h.event === event && h.matcher === matcher).map((h) => h.command.replace('"${CLAUDE_PLUGIN_ROOT}/bin/dyna" ', ''));
   assert.deepEqual(at('SessionStart', null), ['runtime inject runtime --hook', 'runtime inject reference --hook', 'home map --hook']);
-  assert.deepEqual(at('PreToolUse', 'Bash'), ['issues guard --hook', 'worktree guard --hook', 'seo check --hook']);
+  assert.deepEqual(at('PreToolUse', 'Bash'), ['issues guard --hook', 'worktree guard --hook']);
   assert.deepEqual(at('PostToolUse', 'Write|Edit'), ['home glossary check --hook', 'spec skill-lint --hook', 'spec check --hook']);
-  assert.deepEqual(at('PostToolUse', 'Bash'), ['seo check --hook']);
+  assert.deepEqual(at('PostToolUse', 'Bash'), []);
   assert.deepEqual(Object.keys(hooks).sort(), ['PostToolUse', 'PreToolUse', 'SessionStart']);
 });
 
@@ -95,23 +95,21 @@ const preRun = (command, tool = 'Bash') => {
 };
 
 test('hand-written `git worktree remove` is stopped by the worktree guard and by nothing else', () => {
-  const [issues, worktree, seo] = preRun('git worktree remove ../x --force');
+  const [issues, worktree] = preRun('git worktree remove ../x --force');
   assert.equal(worktree.status, 2, worktree.stderr);
   assert.match(worktree.stderr, /dyna worktree remove/);
   assert.equal(issues.status, 0, issues.stderr);
-  assert.equal(seo.status, 0, seo.stderr);
 });
 
 test('hand-written `gh issue edit` of a status label is stopped by the issues guard and by nothing else', () => {
-  const [issues, worktree, seo] = preRun('gh issue edit 12 --add-label status:todo');
+  const [issues, worktree] = preRun('gh issue edit 12 --add-label status:todo');
   assert.equal(issues.status, 2, issues.stderr);
   assert.match(issues.stderr, /dyna issues set/);
   assert.equal(worktree.status, 0, worktree.stderr);
-  assert.equal(seo.status, 0, seo.stderr);
 });
 
-test('an ordinary Bash command, a `git worktree list` and another label are let through by all three', () => {
-  for (const command of ['ls -la', 'git worktree list', 'gh issue edit 12 --add-label type:seo']) {
+test('an ordinary Bash command, a `git worktree list` and another label are let through by both', () => {
+  for (const command of ['ls -la', 'git worktree list', 'gh issue edit 12 --add-label type:ui']) {
     for (const r of preRun(command)) assert.equal(r.status, 0, `${command}: ${r.stderr}`);
   }
 });

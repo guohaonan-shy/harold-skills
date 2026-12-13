@@ -8,8 +8,7 @@
   },
   "skills": [
     "./skills/engineering/",
-    "./skills/productivity/",
-    "./skills/seo/"
+    "./skills/productivity/"
   ],
   "keywords": [
     "docs",
@@ -25,8 +24,6 @@
     "browser",
     "glossary",
     "subagent",
-    "github-app",
-    "seo",
-    "openseo"
+    "github-app"
   ]
 }

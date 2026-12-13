@@ -25,8 +25,11 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/ui"
 )
 
-// EnvPluginRoot is the plugin's directory, set by the plugin's launcher (bin/dyna); the layouts are read from its
-// skills/seo/og/assets/ unless --assets names another directory.
+// EnvSeoExpertPluginRoot is the seo-expert plugin's directory, set by its launcher (libexec/dyna); the layouts are read
+// from its skills/og/assets/ unless --assets names another directory.
+const EnvSeoExpertPluginRoot = "SEO_EXPERT_PLUGIN_ROOT"
+
+// EnvPluginRoot is the fallback plugin directory environment variable when EnvSeoExpertPluginRoot is unset.
 const EnvPluginRoot = "IDEA_LOOP_PLUGIN_ROOT"
 
 // Width and Height are the size of an OG card.
@@ -109,16 +112,23 @@ func fail(code int, format string, a ...any) error {
 
 const usage = "用法：dyna seo og layouts | html <params.json> <out.html> | render <params.json> <out.png> [--html <out.html>] | md5 <file> [--url <url>]（layouts / html / render 可加 --assets <版式目录>）"
 
-// assets is the layouts' directory: --assets, else the plugin's skills/seo/og/assets.
+// assets is the layouts' directory: --assets, else $SEO_EXPERT_PLUGIN_ROOT/skills/og/assets (when present),
+// else pluginroot.Resolve/skills/og/assets.
 func (d Deps) assets(cmd *cobra.Command) (string, error) {
 	if a, _ := cmd.Flags().GetString("assets"); a != "" {
 		return a, nil
 	}
+	if seoRoot := strings.TrimSpace(d.env(EnvSeoExpertPluginRoot)); seoRoot != "" {
+		dir := filepath.Join(seoRoot, "skills", "og", "assets")
+		if st, err := os.Stat(dir); err == nil && st.IsDir() {
+			return dir, nil
+		}
+	}
 	root := pluginroot.Resolve(d.env)
 	if root == "" {
-		return "", fail(1, "不知道版式模板在哪：%s 没设（经插件的 bin/dyna 调用会自己设），也没给 --assets <目录>", EnvPluginRoot)
+		return "", fail(1, "不知道版式模板在哪：%s 与 %s 都没设（经插件的 libexec/dyna 调用会自己设），也没给 --assets <目录>", EnvSeoExpertPluginRoot, EnvPluginRoot)
 	}
-	return filepath.Join(root, "skills", "seo", "og", "assets"), nil
+	return filepath.Join(root, "skills", "og", "assets"), nil
 }
 
 func (d Deps) layouts(cmd *cobra.Command) (string, []string, error) {
@@ -327,7 +337,7 @@ func Command(d Deps) *cobra.Command {
 	md5c.Flags().String("url", "", "预览服务里这张图的地址")
 
 	for _, c := range []*cobra.Command{layouts, html, render} {
-		c.Flags().String("assets", "", "版式目录；不给就用插件的 skills/seo/og/assets（"+EnvPluginRoot+" 由插件的 bin/dyna 设）")
+		c.Flags().String("assets", "", "版式目录；不给就用插件的 skills/og/assets（"+EnvPluginRoot+" 由插件的 libexec/dyna 设）")
 	}
 	root.AddCommand(layouts, html, render, md5c)
 	return root

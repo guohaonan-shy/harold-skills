@@ -53,6 +53,16 @@
         "ref": "release"
       },
       "description": "Gate AI-pipeline changes by user task: run the candidate through the product's own pipeline on a fixed sample set, score it with deterministic asserts and Codex judges, compare against a stored baseline, and decide against the exit criteria in the project's own EVAL.md. Project facts live only in EVAL.md, which eval-setup generates. Depends on PostHog (samples and scorers) and Codex (judge)."
+    },
+    {
+      "name": "seo-expert",
+      "source": {
+        "source": "git-subdir",
+        "url": "guohaonan-shy/harold-skills",
+        "path": "seo-expert",
+        "ref": "release"
+      },
+      "description": "Standalone SEO toolkit: workspace and SEO.md setup, multi-direction audits and scans, content writing and image generation, outreach, post-build SEO checks, and pre-merge / post-deploy publish gates."
     }
   ]
 }
