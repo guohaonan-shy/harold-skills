@@ -47,10 +47,18 @@ type Period struct {
 type KeyKind string
 
 const (
-	KindRuntime KeyKind = "runtime"
-	KindCap     KeyKind = "cap"
-	KindPeriods KeyKind = "periods"
-	KindSkip    KeyKind = "skip"
+	KindRuntime  KeyKind = "runtime"
+	KindCap      KeyKind = "cap"
+	KindPeriods  KeyKind = "periods"
+	KindSkip     KeyKind = "skip"
+	KindStatusID KeyKind = "status-id"
+)
+
+const (
+	// KeyOrcaStatusInDesign is the dyna env key for Orca's custom in-design board column id.
+	KeyOrcaStatusInDesign = "orca.status.in-design"
+	// DefaultOrcaStatusInDesign is the default board column id for in-design in Orca.
+	DefaultOrcaStatusInDesign = "status-7"
 )
 
 // KeySpec describes one key in the closed set.
@@ -76,6 +84,7 @@ var (
 		{Name: "dispatch.cap.triage", Kind: KindCap, EnvVar: EnvVarName("dispatch.cap.triage"), Default: "6", HasDefault: true},
 		{Name: "dispatch.periods", Kind: KindPeriods, EnvVar: EnvVarName("dispatch.periods"), Default: "09:00–19:00 triage,in-design 3; 22:00–08:00 todo 1", HasDefault: true},
 		{Name: "dispatch.skip", Kind: KindSkip, EnvVar: EnvVarName("dispatch.skip"), Default: "", HasDefault: true},
+		{Name: KeyOrcaStatusInDesign, Kind: KindStatusID, EnvVar: EnvVarName(KeyOrcaStatusInDesign), Default: DefaultOrcaStatusInDesign, HasDefault: true},
 		{Name: "runtime", Kind: KindRuntime, EnvVar: EnvVarName("runtime"), HasDefault: false, HasMarker: true},
 	}
 
@@ -87,12 +96,13 @@ var (
 		return m
 	}()
 
-	clockRe  = regexp.MustCompile(`^(\d{1,2}):(\d{2})$`)
-	rangeRe  = regexp.MustCompile(`\s*[–—-]\s*`)
-	posIntRe = regexp.MustCompile(`^\d+$`)
-	namesRe  = regexp.MustCompile(`[,，、]`)
-	semiRe   = regexp.MustCompile(`[;；]`)
-	unsafeRe = regexp.MustCompile(`[/\\]|^\.\.?$`)
+	clockRe    = regexp.MustCompile(`^(\d{1,2}):(\d{2})$`)
+	rangeRe    = regexp.MustCompile(`\s*[–—-]\s*`)
+	posIntRe   = regexp.MustCompile(`^\d+$`)
+	namesRe    = regexp.MustCompile(`[,，、]`)
+	semiRe     = regexp.MustCompile(`[;；]`)
+	unsafeRe   = regexp.MustCompile(`[/\\]|^\.\.?$`)
+	statusIDRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 )
 
 // EnvVarName converts a dotted key to IDEA_LOOP_<UPPER_UNDERSCORE>.
@@ -154,6 +164,15 @@ func Validate(key, raw string, rt RuntimeSource) (any, string, error) {
 			return nil, "", err
 		}
 		return disp, disp, nil
+	case KindStatusID:
+		s := strings.TrimSpace(raw)
+		if s == "" {
+			return nil, "", fmt.Errorf("看板状态 id 不能为空")
+		}
+		if !statusIDRe.MatchString(s) {
+			return nil, "", fmt.Errorf("看板状态 id「%s」不合法：只允许字母、数字和 . _ -，且不能以符号开头", raw)
+		}
+		return s, s, nil
 	case KindRuntime:
 		name := strings.TrimSpace(raw)
 		if name == "" {

@@ -5,10 +5,10 @@
 // There are two kinds of text. The plugin's data is <plugin>/runtime/capabilities.md (the capability list, the
 // fallbacks and the template a description is written from); it is read from the plugin directory at call time
 // (IDEA_LOOP_PLUGIN_ROOT, set by the plugin's bin/dyna), so changing it only needs a new plugin, not a new dyna.
-// The descriptions of environments (one `## <capability>` section per capability) are the machine's own: the
-// plugin ships none. dyna looks for them in three places, the project first, then home, then the user's root
-// directory (see Places). A session that matches no description is told dyna does not recognise it, and the
-// capability list's fallbacks apply.
+// The descriptions of environments (one `## <capability>` section per capability) are looked for in four places:
+// the project first, then home, then the user's root directory, then the plugin's own runtime/ directory (see
+// Places). A session that matches no description is told dyna does not recognise it, and the capability list's
+// fallbacks apply.
 package runtime
 
 import (
@@ -30,8 +30,9 @@ const (
 	EnvRuntime = "IDEA_LOOP_RUNTIME"
 )
 
-// DataDir is the directory that holds runtime data: under the plugin (the capability list) and, with descriptions
-// in it, in each of the three places. CapabilitiesFile is the plugin's file in it.
+// DataDir is the directory that holds runtime data: under the plugin (the capability list and any bundled
+// descriptions) and, with descriptions in it, in each of the other three places. CapabilitiesFile is the plugin's
+// file in it.
 const (
 	DataDir          = "runtime"
 	CapabilitiesFile = "capabilities.md"
@@ -60,7 +61,7 @@ func (p Plugin) read(rel ...string) (string, error) {
 	return p.readFile(filepath.Join(append([]string{p.Root}, rel...)...))
 }
 
-// readFile is read for a file anywhere (a description in one of the three places), with the same trimming.
+// readFile is read for a file anywhere (a description in one of the four places), with the same trimming.
 func (p Plugin) readFile(path string) (string, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {

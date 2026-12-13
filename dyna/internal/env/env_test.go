@@ -30,6 +30,7 @@ func TestEnvVarName(t *testing.T) {
 		"dispatch.cap.in-review":   "IDEA_LOOP_DISPATCH_CAP_IN_REVIEW",
 		"dispatch.periods":         "IDEA_LOOP_DISPATCH_PERIODS",
 		"dispatch.skip":            "IDEA_LOOP_DISPATCH_SKIP",
+		"orca.status.in-design":    "IDEA_LOOP_ORCA_STATUS_IN_DESIGN",
 	}
 	for key, want := range cases {
 		if got := env.EnvVarName(key); got != want {
@@ -152,6 +153,22 @@ func TestValidateSkip(t *testing.T) {
 	}
 }
 
+func TestValidateOrcaStatusInDesign(t *testing.T) {
+	rt := fakeRT(nil, "")
+	for _, good := range []string{"status-7", "status-9", "  status-12  ", "custom_col.1"} {
+		v, disp, err := env.Validate("orca.status.in-design", good, rt)
+		want := strings.TrimSpace(good)
+		if err != nil || v != want || disp != want {
+			t.Errorf("orca.status.in-design=%q: got (%#v, %q, %v), want %q", good, v, disp, err, want)
+		}
+	}
+	for _, bad := range []string{"", "   ", "-status", "status 7", "`status-7`", "a/b"} {
+		if _, _, err := env.Validate("orca.status.in-design", bad, rt); err == nil {
+			t.Errorf("orca.status.in-design=%q: want error, got nil", bad)
+		}
+	}
+}
+
 func TestReadWriteFileAndCorruptionErrorsNameKey(t *testing.T) {
 	homeDir := t.TempDir()
 	rt := fakeRT([]string{"claude-desktop", "orca"}, "")
@@ -194,6 +211,8 @@ func TestReadWriteFileAndCorruptionErrorsNameKey(t *testing.T) {
 		{`{"dispatch.periods": "08:00–16:30 triage 2; 07:00–09:00 todo 1"}`, "dispatch.periods"},
 		{`{"runtime": "nope"}`, "runtime"},
 		{`{"runtime": 123}`, "runtime"},
+		{`{"orca.status.in-design": 7}`, "orca.status.in-design"},
+		{`{"orca.status.in-design": ""}`, "orca.status.in-design"},
 		{`{"dispatch.foo": 1}`, "dispatch.foo"},
 	}
 	for _, tc := range corrupt {
@@ -339,6 +358,7 @@ func TestResolveEmptyEnvVarPresence(t *testing.T) {
 		"dispatch.cap.in-progress",
 		"dispatch.cap.in-review",
 		"dispatch.periods",
+		"orca.status.in-design",
 		"runtime",
 	}
 	for _, key := range nonEmptyKeys {
