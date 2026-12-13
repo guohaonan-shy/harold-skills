@@ -186,7 +186,7 @@ func LinearCheck(lc *LinearClient, gh GH, docs, targetStage string, r spec.Issue
 // transition rules, spec and PRs before writing any of them. Once every issue passes, each is updated in a single
 // issueUpdate mutation; comments are posted after the stage update succeeds.
 func LinearSet(lc *LinearClient, gh GH, docs, targetStage string, refs []spec.IssueRef, o FlipOpts) ([]string, error) {
-	o.From = nil // set always reads the platform
+	o.From = nil
 	o.ParentSet = false
 	tracker := ReadTracker(docs)
 	sm, err := ParseStageMap(tracker)

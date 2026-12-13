@@ -10,7 +10,6 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/issues"
 )
 
-// fakeLinearServer is an in-memory mock of Linear's GraphQL API for CLI-level seam tests.
 type fakeLinearServer struct {
 	teamID   string
 	teamKey  string
@@ -18,10 +17,10 @@ type fakeLinearServer struct {
 	states   []issues.LinearState
 	labels   []issues.LinearLabel
 	viewer   issues.LinearViewer
-	issues   map[string]*fakeLinearIssue // keyed by identifier (e.g. "FA-1")
+	issues   map[string]*fakeLinearIssue
 
-	failUpdateOn  string // identifier on which issueUpdate returns error
-	failCommentOn string // issue ID or identifier on which commentCreate returns error
+	failUpdateOn  string
+	failCommentOn string
 
 	updateCalls  []map[string]any
 	commentCalls []map[string]any
@@ -38,7 +37,7 @@ type fakeLinearIssue struct {
 	StateID     string
 	LabelIDs    []string
 	ParentKey   string
-	BlockedBy   []string // identifiers
+	BlockedBy   []string
 	Assignee    *issues.LinearUser
 	Priority    int
 	CreatedAt   string
@@ -402,7 +401,6 @@ func TestLinearStillRefusesNonStageWriteCommands(t *testing.T) {
 			t.Errorf("%s: want refusal naming %q, got %s", cmd, cmd, r.err)
 		}
 	}
-	// new --repo=... exception still works on Linear projects
 	f := newFake()
 	r := run(p, f, "new", p.docs, "跨仓库问题", body, "--repo=plugin/repo")
 	eq(t, r.code, 0, r.err)
@@ -424,7 +422,6 @@ func TestLinearShow(t *testing.T) {
 	}
 	git := func([]string) (string, error) { return "main\nissue/FA-714-retry\n", nil }
 
-	// 1. Normal matched stage
 	r := runLinear(p, f, git, srv, "show", p.docs, "FA-714")
 	eq(t, r.code, 0, r.err)
 	var got map[string]any
@@ -444,7 +441,6 @@ func TestLinearShow(t *testing.T) {
 	prs, _ := got["prs"].([]any)
 	eq(t, len(prs), 2)
 
-	// 2. "Also" matched stage (In Review + in-review -> in-review)
 	r = runLinear(p, f, git, srv, "show", p.docs, "FA-715")
 	eq(t, r.code, 0, r.err)
 	got = nil
@@ -452,7 +448,6 @@ func TestLinearShow(t *testing.T) {
 	eq(t, got["state"], "in-review")
 	eq(t, got["open"], true)
 
-	// 3. Closed stage ignores label (Done + in-review -> done)
 	r = runLinear(p, f, git, srv, "show", p.docs, "FA-716")
 	eq(t, r.code, 0, r.err)
 	got = nil
@@ -460,7 +455,6 @@ func TestLinearShow(t *testing.T) {
 	eq(t, got["state"], "done")
 	eq(t, got["open"], false)
 
-	// 4. Mismatch outputs actualState and actualLabels
 	r = runLinear(p, f, git, srv, "show", p.docs, "FA-717")
 	eq(t, r.code, 0, r.err)
 	got = nil
@@ -473,7 +467,6 @@ func TestLinearShow(t *testing.T) {
 		t.Fatalf("want actualLabels with 2 entries, got %#v (%s)", got["actualLabels"], r.out)
 	}
 
-	// 5. Mismatch with no labels still emits actualLabels: []
 	r = runLinear(p, f, git, srv, "show", p.docs, "FA-718")
 	eq(t, r.code, 0, r.err)
 	got = nil
@@ -500,7 +493,6 @@ func TestLinearCheck(t *testing.T) {
 
 	f := newFake()
 
-	// 1. Works without --from: valid flip succeeds, invalid flip refused
 	r := runLinear(p, f, nil, srv, "check", p.docs, "in-review", "FA-714")
 	eq(t, r.code, 0, r.err)
 	eq(t, r.lines(), []string{"FA-714: in-progress → in-review 可以翻"})
@@ -508,7 +500,6 @@ func TestLinearCheck(t *testing.T) {
 	r = runLinear(p, f, nil, srv, "check", p.docs, "todo", "FA-714")
 	refused(t, r, `能翻成`)
 
-	// 2. Automatically detects parent relationship without --parent
 	r = runLinear(p, f, nil, srv, "check", p.docs, "in-design", "FA-10")
 	refused(t, r, `父 issue`)
 
@@ -516,7 +507,6 @@ func TestLinearCheck(t *testing.T) {
 	eq(t, r.code, 0, r.err)
 	eq(t, r.lines(), []string{"FA-10: triage → in-progress 可以翻"})
 
-	// 3. Transitional --from and --parent: platform wins, mismatch prints a notice without failing
 	r = runLinear(p, f, nil, srv, "check", p.docs, "in-review", "FA-714", "--from=todo")
 	eq(t, r.code, 0, r.err)
 	mustMatch(t, `提示.*--from`, r.out)
@@ -527,12 +517,10 @@ func TestLinearCheck(t *testing.T) {
 	mustMatch(t, `提示.*--parent`, r.out)
 	mustMatch(t, `FA-714: in-progress → in-review 可以翻`, r.out)
 
-	// Matching --from produces no notice
 	r = runLinear(p, f, nil, srv, "check", p.docs, "in-review", "FA-714", "--from=in-progress")
 	eq(t, r.code, 0, r.err)
 	eq(t, r.lines(), []string{"FA-714: in-progress → in-review 可以翻"})
 
-	// 4. Mismatch issue is refused and suggests --repair
 	r = runLinear(p, f, nil, srv, "check", p.docs, "in-progress", "FA-717")
 	refused(t, r, `mismatch`)
 	mustMatch(t, `--repair`, r.err)
@@ -548,7 +536,6 @@ func TestLinearSetAndRepair(t *testing.T) {
 
 	f := newFake()
 
-	// 1. Single issueUpdate atomically switches state+label while preserving non-stage labels
 	r := runLinear(p, f, nil, srv, "set", p.docs, "in-review", "FA-714")
 	eq(t, r.code, 0, r.err)
 	eq(t, len(srv.updateCalls), 1)
@@ -556,7 +543,6 @@ func TestLinearSetAndRepair(t *testing.T) {
 	rShow := runLinear(p, f, nil, srv, "show", p.docs, "FA-714")
 	eq(t, rShow.code, 0, rShow.err)
 	mustMatch(t, `"state":\s*"in-review"`, rShow.out)
-	// Bug label must be preserved, coding removed, in-review present
 	it714 := srv.findIssue("FA-714")
 	eq(t, len(it714.LabelIDs), 2)
 	hasBug, hasReview := false, false
@@ -572,13 +558,11 @@ func TestLinearSetAndRepair(t *testing.T) {
 		t.Fatalf("expected Bug + in-review on FA-714, got labelIDs=%v", it714.LabelIDs)
 	}
 
-	// 2. Multi-key pre-check: if FA-2 fails validation, FA-1 is NOT updated either
 	srv.updateCalls = nil
 	r = runLinear(p, f, nil, srv, "set", p.docs, "in-review", "FA-1", "FA-2")
 	refused(t, r, `FA-2`)
 	eq(t, len(srv.updateCalls), 0)
 
-	// 3. issueUpdate failure leaves platform unchanged and reports where it stopped
 	srv.failUpdateOn = "FA-1"
 	r = runLinear(p, f, nil, srv, "set", p.docs, "in-review", "FA-1")
 	refused(t, r, `FA-1`)
@@ -586,16 +570,13 @@ func TestLinearSetAndRepair(t *testing.T) {
 	eq(t, srv.findIssue("FA-1").LabelIDs, []string{"lbl-coding"})
 	srv.failUpdateOn = ""
 
-	// 4. Comment failure after stage update reports "状态已翻好，评论没发出"
 	srv.failCommentOn = "FA-1"
 	r = runLinear(p, f, nil, srv, "set", p.docs, "backlog", "FA-1", "--comment=暂停在第一步")
 	refused(t, r, `状态已翻好，评论没发出`)
-	// Stage itself is already updated to backlog (Backlog + no stage label)
 	eq(t, srv.findIssue("FA-1").StateID, "st-backlog")
 	eq(t, len(srv.findIssue("FA-1").LabelIDs), 0)
 	srv.failCommentOn = ""
 
-	// 5. Mismatch: normal set refused; --repair without --comment refused; --repair with --comment succeeds
 	srv.updateCalls = nil
 	srv.commentCalls = nil
 	r = runLinear(p, f, nil, srv, "set", p.docs, "in-progress", "FA-717")
@@ -622,20 +603,16 @@ func TestGitHubSetRepair(t *testing.T) {
 		open(2, "status:todo"),
 	)
 
-	// 1. Unknown status label refused on normal set
 	r := run(p, f, "set", p.docs, "in-progress", "1")
 	refused(t, r, `不在状态机里`)
 
-	// 2. --repair without --comment is refused
 	r = run(p, f, "set", p.docs, "in-progress", "1", "--repair")
 	refused(t, r, `--comment`)
 
-	// 3. --repair with --comment repairs #1 directly and preserves non-status labels
 	r = run(p, f, "set", p.docs, "in-progress", "1", "--repair", "--comment=修复异常标签")
 	eq(t, r.code, 0, r.err)
 	eq(t, f.issues[1].Labels, []string{"type:bug", "status:in-progress"})
 
-	// 4. --repair bypasses Next (todo -> in-review directly)
 	r = run(p, f, "set", p.docs, "in-review", "2", "--repair", "--comment=直接对齐")
 	eq(t, r.code, 0, r.err)
 	eq(t, f.issues[2].Labels, []string{"status:in-review"})
@@ -645,13 +622,10 @@ func TestLinearList(t *testing.T) {
 	p := docsWith(t, nil, str(linearStageTracker), "")
 	srv := newFakeLinearServer()
 
-	// Parent FA-10 in in-progress
 	srv.addIssue("FA-10", 10, "父任务", "In Progress", []string{"coding"})
-	// Blocker open FA-50 and closed FA-51
 	srv.addIssue("FA-50", 50, "挡路中", "In Progress", []string{"coding"})
 	srv.addIssue("FA-51", 51, "已关挡路", "Done", nil)
 
-	// todo issues
 	i1 := srv.addIssue("FA-20", 20, "顶级正常", "Todo", nil)
 	i1.Assignee = &issues.LinearUser{ID: "u-me", Name: "Harold", DisplayName: "harold"}
 
@@ -660,16 +634,14 @@ func TestLinearList(t *testing.T) {
 
 	i3 := srv.addIssue("FA-22", 22, "子任务正常", "Todo", nil)
 	i3.ParentKey = "FA-10"
-	i3.BlockedBy = []string{"FA-51"} // closed blocker does not count
+	i3.BlockedBy = []string{"FA-51"}
 
 	i4 := srv.addIssue("FA-23", 23, "子任务被挡", "Todo", nil)
 	i4.ParentKey = "FA-10"
 	i4.BlockedBy = []string{"FA-50"}
 
-	// Another stage (should not appear in --state todo)
 	srv.addIssue("FA-30", 30, "设计中", "Backlog", []string{"in-design"})
 
-	// 1. --state todo: all 4 sorted by number
 	r := runLinear(p, nil, nil, srv, "list", p.docs, "--state", "todo")
 	eq(t, r.code, 0, r.err)
 	var rows []issues.LinearListedIssue
@@ -686,7 +658,6 @@ func TestLinearList(t *testing.T) {
 	eq(t, rows[3].Number, "FA-23")
 	eq(t, rows[3].BlockedBy, 1)
 
-	// 2. --unblocked
 	r = runLinear(p, nil, nil, srv, "list", p.docs, "--state", "todo", "--unblocked")
 	eq(t, r.code, 0, r.err)
 	rows = nil
@@ -695,7 +666,6 @@ func TestLinearList(t *testing.T) {
 	eq(t, rows[0].Number, "FA-20")
 	eq(t, rows[1].Number, "FA-22")
 
-	// 3. --top-level
 	r = runLinear(p, nil, nil, srv, "list", p.docs, "--state", "todo", "--top-level")
 	eq(t, r.code, 0, r.err)
 	rows = nil
@@ -704,7 +674,6 @@ func TestLinearList(t *testing.T) {
 	eq(t, rows[0].Number, "FA-20")
 	eq(t, rows[1].Number, "FA-21")
 
-	// 4. --parent FA-10
 	r = runLinear(p, nil, nil, srv, "list", p.docs, "--state", "todo", "--parent", "FA-10")
 	eq(t, r.code, 0, r.err)
 	rows = nil
@@ -717,66 +686,56 @@ func TestLinearList(t *testing.T) {
 func TestLinearCandidatesAndQueues(t *testing.T) {
 	p := docsWith(t, nil, str(linearStageTracker), "")
 
-	// 1. queues on Linear returns the four working states
 	r := runLinear(p, nil, nil, nil, "queues", p.docs)
 	eq(t, r.code, 0, r.err)
 	mustMatch(t, `"states": \[\s*"triage",\s*"in-design",\s*"in-progress",\s*"in-review"\s*\]`, r.out)
 
-	// 2. candidates --state=todo: mine first, priority then updatedAt, blocked/parent/sub rules
 	srv := newFakeLinearServer()
 	me := &issues.LinearUser{ID: "u-me", Name: "Harold", DisplayName: "harold", Email: "harold@example.com"}
 	other := &issues.LinearUser{ID: "u-other", Name: "Alice", DisplayName: "alice", Email: "alice@example.com"}
 
-	// Blocker
 	srv.addIssue("FA-99", 99, "挡路", "In Progress", []string{"coding"})
-	// Parent in in-progress vs parent in triage
 	srv.addIssue("FA-100", 100, "进行中父", "In Progress", []string{"coding"})
 	srv.addIssue("FA-101", 101, "评估中父", "Backlog", []string{"triage"})
-	// Parent in todo (should NOT be picked in todo)
 	srv.addIssue("FA-102", 102, "待办父", "Todo", nil)
 	c102 := srv.addIssue("FA-103", 103, "待办父的子", "Todo", nil)
 	c102.ParentKey = "FA-102"
 
-	// Assigned to me: two P1 issues with different updatedAt (FA-202 updated earlier than FA-201)
 	m1 := srv.addIssue("FA-201", 201, "我的较新P1", "Todo", nil)
 	m1.Assignee = me
-	m1.Priority = 2 // P1
+	m1.Priority = 2
 	m1.UpdatedAt = "2026-12-10T10:00:00Z"
 
 	m2 := srv.addIssue("FA-202", 202, "我的较早P1", "Todo", nil)
 	m2.Assignee = me
-	m2.Priority = 2 // P1
+	m2.Priority = 2
 	m2.UpdatedAt = "2026-12-08T10:00:00Z"
 
 	m3 := srv.addIssue("FA-203", 203, "我的P0", "Todo", nil)
 	m3.Assignee = me
-	m3.Priority = 1 // P0
+	m3.Priority = 1
 	m3.UpdatedAt = "2026-12-12T10:00:00Z"
 
-	// Blocked mine (excluded)
 	mBlocked := srv.addIssue("FA-204", 204, "我的被挡", "Todo", nil)
 	mBlocked.Assignee = me
 	mBlocked.Priority = 1
 	mBlocked.BlockedBy = []string{"FA-99"}
 
-	// Sub of in-progress parent (included) vs sub of triage parent (excluded)
 	subOK := srv.addIssue("FA-205", 205, "进行中父的子", "Todo", nil)
 	subOK.Assignee = me
-	subOK.Priority = 3 // P2
+	subOK.Priority = 3
 	subOK.ParentKey = "FA-100"
 	subOK.UpdatedAt = "2026-12-09T00:00:00Z"
 
 	subHeld := srv.addIssue("FA-206", 206, "评估中父的子", "Todo", nil)
 	subHeld.Assignee = me
-	subHeld.Priority = 1 // P0
+	subHeld.Priority = 1
 	subHeld.ParentKey = "FA-101"
 
-	// Assigned to someone else (excluded)
 	o1 := srv.addIssue("FA-207", 207, "别人的", "Todo", nil)
 	o1.Assignee = other
 	o1.Priority = 1
 
-	// Unassigned P0 (excluded because mine is non-empty)
 	u1 := srv.addIssue("FA-208", 208, "未指派P0", "Todo", nil)
 	u1.Priority = 1
 
@@ -785,14 +744,13 @@ func TestLinearCandidatesAndQueues(t *testing.T) {
 	var cands []issues.LinearCandidate
 	must(t, json.Unmarshal([]byte(r.out), &cands))
 	eq(t, len(cands), 4)
-	eq(t, cands[0].Number, "FA-203") // P0
+	eq(t, cands[0].Number, "FA-203")
 	eq(t, *cands[0].Priority, "P0")
 	eq(t, *cands[0].Assignee, "me")
-	eq(t, cands[1].Number, "FA-202") // P1, earlier updatedAt
-	eq(t, cands[2].Number, "FA-201") // P1, later updatedAt
-	eq(t, cands[3].Number, "FA-205") // P2, sub of in-progress parent
+	eq(t, cands[1].Number, "FA-202")
+	eq(t, cands[2].Number, "FA-201")
+	eq(t, cands[3].Number, "FA-205")
 
-	// 3. candidates --state=triage: unassigned only P0/P1, sorted by priority then updatedAt, parent allowed
 	srvTriage := newFakeLinearServer()
 	t1 := srvTriage.addIssue("FA-301", 301, "未指派P1较新", "Backlog", []string{"triage"})
 	t1.Priority = 2
@@ -803,10 +761,10 @@ func TestLinearCandidatesAndQueues(t *testing.T) {
 	t2.UpdatedAt = "2026-12-09T00:00:00Z"
 
 	t3 := srvTriage.addIssue("FA-303", 303, "未指派P2忽略", "Backlog", []string{"triage"})
-	t3.Priority = 3 // P2 -> excluded in unassigned triage
+	t3.Priority = 3
 
 	t4 := srvTriage.addIssue("FA-304", 304, "未指派无优先级忽略", "Backlog", []string{"triage"})
-	t4.Priority = 0 // none -> excluded in unassigned triage
+	t4.Priority = 0
 
 	tParent := srvTriage.addIssue("FA-305", 305, "父任务P0", "Backlog", []string{"triage"})
 	tParent.Priority = 1
@@ -820,9 +778,9 @@ func TestLinearCandidatesAndQueues(t *testing.T) {
 	cands = nil
 	must(t, json.Unmarshal([]byte(r.out), &cands))
 	eq(t, len(cands), 3)
-	eq(t, cands[0].Number, "FA-305") // P0 parent in triage
-	eq(t, cands[1].Number, "FA-302") // P1 earlier updatedAt
-	eq(t, cands[2].Number, "FA-301") // P1 later updatedAt
+	eq(t, cands[0].Number, "FA-305")
+	eq(t, cands[1].Number, "FA-302")
+	eq(t, cands[2].Number, "FA-301")
 	if cands[0].Assignee != nil {
 		t.Fatalf("unassigned candidate should have nil assignee, got %v", *cands[0].Assignee)
 	}
@@ -832,27 +790,22 @@ func TestLinearReconcile(t *testing.T) {
 	p := docsWith(t, nil, str(linearStageTracker), "")
 	srv := newFakeLinearServer()
 
-	// 1. in-progress parent with all children closed -> done
 	srv.addIssue("FA-10", 10, "子全关父", "In Progress", []string{"coding"})
 	c11 := srv.addIssue("FA-11", 11, "子1", "Done", nil)
 	c11.ParentKey = "FA-10"
 	c12 := srv.addIssue("FA-12", 12, "子2", "Canceled", nil)
 	c12.ParentKey = "FA-10"
 
-	// 2. in-progress parent with an open child -> untouched
 	srv.addIssue("FA-20", 20, "子未关父", "In Progress", []string{"coding"})
 	c21 := srv.addIssue("FA-21", 21, "未关子", "Todo", nil)
 	c21.ParentKey = "FA-20"
 
-	// 3. normal in-progress issue with merged PR -> untouched (PR transitions left to Linear integration)
 	srv.addIssue("FA-30", 30, "普通任务", "In Progress", []string{"coding"})
 
-	// 4. parent in illegal stage (todo) -> reported in problems
 	srv.addIssue("FA-40", 40, "非法阶段父", "Todo", nil)
 	c41 := srv.addIssue("FA-41", 41, "子", "Todo", nil)
 	c41.ParentKey = "FA-40"
 
-	// 5. mismatch issue -> reported in problems
 	srv.addIssue("FA-50", 50, "失配任务", "Todo", []string{"in-review"})
 
 	f := newFake()
@@ -860,9 +813,7 @@ func TestLinearReconcile(t *testing.T) {
 
 	r := runLinear(p, f, nil, srv, "reconcile", p.docs)
 	eq(t, r.code, 0, r.err)
-	// gh must never be called for PR-based transitions on Linear reconcile
 	eq(t, len(f.raw), 0)
-	// Only FA-10 should be updated
 	eq(t, len(srv.updateCalls), 1)
 	eq(t, srv.findIssue("FA-10").StateID, "st-done")
 	eq(t, srv.findIssue("FA-20").StateID, "st-inprog")

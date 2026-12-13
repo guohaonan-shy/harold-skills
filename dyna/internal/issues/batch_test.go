@@ -261,9 +261,6 @@ func TestSubRemoveRefusesTakingTheLastSubIssueOffAnInProgressParentAndWritesNoth
 	eq(t, f.issues[4].SubOf, 0)
 }
 
-// In a Linear project check reads whether an issue has sub-issues directly from Linear (transitional --parent is
-// ignored in favour of platform truth).
-
 func TestCheckWithParentJudgesALinearIssueAsAParent(t *testing.T) {
 	ready := docsWith(t, map[string]string{"batch": specText(sp{Issues: "[FA-10]"})}, str(linearStageTracker), "")
 	forked := docsWith(t, map[string]string{"batch": specText(sp{Issues: "[FA-10]", Fork: true})}, str(linearStageTracker), "")
