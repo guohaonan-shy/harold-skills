@@ -11,7 +11,7 @@ OG 分享卡是文章被分享、被链接预览时露出的那张图，自带�
 
 - 图片目录、OG 字段、DESIGN.md 路径、版式目录：`dyna seo parse <项目目录>/SEO.md`，取输出的 `images`（`dir`、`ogField`、`designMd`、`ogAssets`）。没有 `SEO.md`、没有「配图」节、键是 `无`，都读成空。
 - 找 DESIGN.md：`images.designMd` 指定的路径，没指定就是 `DESIGN.md`；先相对项目目录找，没有再相对代码仓库根找。两边都有，用项目目录那份，交回写一句；项目目录里有几份又没指定，人在场就问，托管时当作没有。
-- 版式目录：`images.ogAssets` 有值，同样先相对项目目录、再相对代码仓库根找；找到了，第 3、4 步都带 `--assets <这个目录>`。没值，或两处都没有这个目录（交回写一句），用插件自带的版式，不带 `--assets`（默认版式随插件交付，经 `seo-expert` 启动器自动定位，也可显式 `--assets <插件根目录>/skills/og/assets` 指定）。
+- 版式目录：`images.ogAssets` 有值，同样先相对项目目录、再相对代码仓库根找；找到了，第 3、4 步都带 `--assets <这个目录>`。没值，或两处都没有这个目录（交回写一句），用插件自带的版式，不带 `--assets`（第 3、4 步经 `<插件根目录>/libexec/dyna` 启动器自动定位内置版式；未走启动器时显式带 `--assets <插件根目录>/skills/og/assets`）。
 - 从 DESIGN.md 取：front matter 的色板和字体 token，按角色对到 params 的 `colors`（`bg` 页面底色、`surface` 表面色、`ink` 正文色、`muted` 次要文字色、`accent` 品牌主色、`accentInk` 主色上的文字色）和 `font.family`（标题字阶的字体）；Components 章的「og-card」组件写了什么就用什么：版式名、`titleSize`、logo 文件路径。它没写的，退回默认。
 - `images.dir`、`images.ogField` 没写：人在场就问；托管时看同站已有文章里图片引用的目录、frontmatter 里放分享图的字段（出处写哪篇），找不到就把 PNG 放进 `/tmp/og/`、不动 frontmatter，交回里写明。
 
@@ -33,7 +33,7 @@ OG 分享卡是文章被分享、被链接预览时露出的那张图，自带�
 
 ## 3. 选版式
 
-`dyna seo og layouts` 列出版式（有项目的版式目录就带 `--assets <目录>`）。「og-card」出图配方指定了版式就用它；没指定用 `poster`，项目的版式目录里没有 `poster` 就用列出的第一个。插件自带三种的区别和什么文章用哪种看 [`references/layouts.md`](references/layouts.md)。
+`<插件根目录>/libexec/dyna seo og layouts` 列出版式（有项目的版式目录就带 `--assets <目录>`），未走启动器且用内置版式时带 `--assets <插件根目录>/skills/og/assets`。「og-card」出图配方指定了版式就用它；没指定用 `poster`，项目的版式目录里没有 `poster` 就用列出的第一个。插件自带三种的区别和什么文章用哪种看 [`references/layouts.md`](references/layouts.md)。
 
 完成条件：版式名在 `layouts` 的输出里。
 
@@ -49,10 +49,10 @@ OG 分享卡是文章被分享、被链接预览时露出的那张图，自带�
 字段全集见 `dyna seo og render --help`。渲染：
 
 ```
-dyna seo og render <params.json> <调用方给的输出目录，或图片目录，或 /tmp/og>/<文件名>.png [--assets <版式目录>]
+<插件根目录>/libexec/dyna seo og render <params.json> <调用方给的输出目录，或图片目录，或 /tmp/og>/<文件名>.png [--assets <版式目录>]
 ```
 
-用项目的版式目录时带 `--assets`，不然渲出来的是插件自带的版式。
+用项目的版式目录时带 `--assets`，不然经启动器渲出来的是插件自带的版式（未走启动器时显式带 `--assets <插件根目录>/skills/og/assets`）。
 
 | 退出码 | 意思 | 怎么办 |
 |---|---|---|

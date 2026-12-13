@@ -277,7 +277,6 @@ func TestLayoutsUsesSeoExpertPluginRootWithoutIdeaLoop(t *testing.T) {
 	seoRoot := filepath.Join(assets, "..", "..", "..")
 	want := strings.Join(layouts(t), "\n") + "\n"
 
-	// Isolated environment: only SEO_EXPERT_PLUGIN_ROOT is set (no HOME, no IDEA_LOOP_PLUGIN_ROOT, no --assets).
 	onlySeo := run(Deps{Env: func(k string) string {
 		if k == EnvSeoExpertPluginRoot {
 			return seoRoot
@@ -288,7 +287,6 @@ func TestLayoutsUsesSeoExpertPluginRootWithoutIdeaLoop(t *testing.T) {
 		t.Fatalf("expected exit 0 with built-in layouts, got %+v", onlySeo)
 	}
 
-	// SEO_EXPERT_PLUGIN_ROOT takes precedence over IDEA_LOOP_PLUGIN_ROOT when its skills/og/assets exists.
 	emptyIdea := t.TempDir()
 	preferSeo := run(Deps{Env: func(k string) string {
 		switch k {
