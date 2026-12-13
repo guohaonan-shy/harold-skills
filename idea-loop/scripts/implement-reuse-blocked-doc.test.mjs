@@ -1,12 +1,13 @@
 /**
- * Tripwire — a ticket that stopped (`blocked` / `failed`) goes back to its original implementer once the
- * human has decided; a ticket that already landed is still redone by a fresh one.
+ * Tripwire — a ticket that stopped (`blocked` / `failed`) keeps its worktree and branch, and once the human has
+ * decided a fresh implementer picks up that half-finished branch; a ticket that already landed is redone by a fresh one too.
  *
- * Calling the original implementer back keeps what it read and why it stopped. These checks pin the sentences
- * that say so: the pending ledger records the original implementer's agent id; "人回复后" calls it back with
- * SendMessage first and starts a new one only when that fails or no id was recorded; landed tickets are redone by
- * a fresh implementer; the opening does not say every implementer "is" a new context; the implementer's definition says it may be the one
- * called back and what to do first; the README says the same.
+ * A fresh context leaves the last round's wrong assumptions behind; the half-finished branch keeps its work. These
+ * checks pin the sentences that say so: the pending ledger records the worktree and branch (no agent id); 「卡住一张」
+ * keeps them for the next implementer; 「重派」 starts a new one with the half-finished branch and the decision
+ * pointer; landed tickets are redone by a fresh implementer; the implementer's definition points at 「接着做」, which
+ * aligns first and squashes the half-finished branch in; the README says the same. Which send-backs still go to the
+ * original implementer (mechanical ones only) is pinned in implement-fix-round-doc.test.mjs.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -33,66 +34,63 @@ function from(doc, marker, label) {
   return end < 0 ? rest : rest.slice(0, end);
 }
 
-test('the pending ledger records the original implementer\'s agent id', () => {
+test('the pending ledger records the half-finished worktree and branch, not an agent id', () => {
   const line = implement.split('\n').find((l) => l.includes('pending.md') && l.startsWith('- **等决定**'));
   assert.ok(line, '账本缺「等决定」那一条');
-  assert.match(line, /agent id/, '「等决定」每条要多记原执行方的 agent id');
-  assert.match(line, /『子代理』能力/, '要写明 agent id 是起它时『子代理』能力返回的那个');
+  assert.match(line, /半成品的 worktree 和分支/, '「等决定」每条要记半成品的 worktree 和分支');
+  assert.doesNotMatch(line, /agent id/, '「等决定」不再记原执行方的 agent id');
 });
 
-test('a stopped ticket\'s agent id is written into pending when it stops', () => {
+test('a stopped ticket keeps its worktree and branch for the next, freshly started implementer', () => {
   const stuck = from(implement, '## 卡住一张，别的接着做', 'implement/SKILL.md');
-  assert.match(stuck, /agent id/, '「卡住一张」记进 pending 时要带上它的 agent id');
+  assert.match(stuck, /\*\*worktree 和分支留着\*\*/, '「卡住一张」要把 worktree 和分支留着');
+  assert.match(stuck, /新起的执行方接着用/, '留着是给新起的执行方接着用');
+  assert.doesNotMatch(stuck, /agent id/, '「卡住一张」不再把 agent id 记进 pending');
 });
 
-test('人回复后 calls the original implementer back first, and starts a new one only as the fallback', () => {
+test('重派 after a decision starts a new implementer with the half-finished branch and the decision pointer', () => {
   const after = from(stopRef, '**人回复后**', 'implement/references/stop-and-resume.md');
-  const call = after.indexOf('给子代理发后续消息');
-  assert.ok(call >= 0, '「人回复后」缺：先按『子代理』能力的「给子代理发后续消息」叫回原执行方');
-  assert.match(after, /agent id/, '「人回复后」要说明靠 pending 里的 agent id 找回它');
-  assert.match(after, /worktree 还在/, '叫回的前提：它的 worktree 还在');
-  assert.match(after, /人的决定已写进工单[^。\n]*提交/, '消息只给指针：决定已写进工单 <路径>，提交 <SHA>');
-  assert.match(after, /集成分支最新提交|集成分支的最新提交/, '消息里要带集成分支最新提交，让它先合进来');
-  const fallback = after.search(/新起/);
-  assert.ok(fallback > call, '新起是兜底，要写在叫回原执行方之后');
-  assert.match(after, /报错|没记 id|没有 id/, '兜底的条件：后续消息报错，或没记 id');
+  assert.doesNotMatch(after, /叫回|叫不回/, '「重派」不再先叫回原执行方');
+  assert.match(after, /一律[^。\n]*新起/, '「重派」一律新起');
+  assert.match(after, /半成品分支/, '新起时带上半成品分支');
+  assert.match(after, /人的决定已写进工单[^。\n]*提交/, '指针：决定已写进工单 <路径>，提交 <SHA>');
+  assert.match(after, /集成分支此刻的最新提交|集成分支最新提交/, '起点取集成分支最新提交');
 });
 
 test('a landed ticket is still redone by a new implementer', () => {
   const after = from(stopRef, '**人回复后**', 'implement/references/stop-and-resume.md');
-  assert.match(after, /已经落地的工单[^。\n]*(照旧)?新起|落地[^。\n]*照旧新起/, '「人回复后」缺：已经落地的工单照旧新起');
+  assert.match(after, /已经落地的工单[^。\n]*新起/, '「重派」缺：已经落地的工单同样新起');
   assert.match(after, /人验反馈/, '要点名人验反馈属于落地后的返工');
 });
 
-test('the opening no longer says every ticket\'s implementer is a new context', () => {
+test('the opening says every dispatch is a fresh context', () => {
   const opening = from(implement, '## 前提', 'implement/SKILL.md');
-  assert.doesNotMatch(opening, /每张工单的执行方都是新上下文/, '「前提」还写着每张工单的执行方「都是」新上下文');
-  assert.match(opening, /第一次派出[^。\n]*新上下文/, '「前提」要改成：每张工单第一次派出时是新上下文');
-  assert.match(opening, /叫回/, '「前提」要提到卡住后可能被叫回');
+  assert.match(opening, /每次派出执行方都是新上下文/, '「前提」要写每次派出执行方都是新上下文');
+  assert.doesNotMatch(opening, /叫回/, '「前提」不再提卡住后叫回原执行方');
 });
 
-test('the implementer\'s definition points at 「接着做」, which says it may be called back and to merge the integration branch first', () => {
+test('the implementer\'s definition points at 「接着做」, which aligns first and squashes the half-finished branch in', () => {
   const start = implementer.indexOf('## 输入');
   const end = implementer.indexOf('\n## ', start + 1);
   const inputs = implementer.slice(start, end);
   const pointer = inputs.split('\n').find((l) => l.includes('stop-and-defer.md'));
   assert.ok(pointer, '「输入」缺指向 stop-and-defer.md 的那一条');
   assert.match(pointer, /「接着做」/, '指针要点名「接着做」');
+  assert.match(pointer, /半成品分支/, '指针要写明什么时候去读：带着半成品分支');
   assert.match(pointer, /不是第一次做/, '指针要写明什么时候去读：这张工单不是第一次做');
   const again = from(stopDefer, '## 接着做', 'stop-and-defer.md');
+  const half = again.split('\n').find((l) => l.includes('半成品分支') && l.includes('git merge --squash'));
+  assert.ok(half, '「接着做」缺半成品分支那一条');
+  assert.ok(half.indexOf('先对齐起点') < half.indexOf('git merge --squash'), '先对齐起点，再 squash 合进半成品');
   const line = again.split('\n').find((l) => l.includes('不是第一次做'));
   assert.ok(line, '「接着做」缺「这张工单不是第一次做」那一条');
-  assert.match(line, /发后续消息叫回来/, '要写明可能是同一个你被发后续消息叫回来');
-  assert.match(line, /集成分支的最新提交合进来/, '被叫回时先把集成分支的最新提交合进来');
-  assert.ok(line.indexOf('合进来') < line.indexOf('只做没勾'), '先合进来，再只做没勾的格');
   assert.match(line, /已勾的格重跑/, '已勾的格重跑当初的测试');
 });
 
 test('README describes the redispatch the same way', () => {
   const row = readme.split('\n').find((l) => l.startsWith('| `/idea-loop:implement`'));
   assert.ok(row, 'README 缺 implement 那一行');
-  assert.doesNotMatch(row, /dispatching fresh `idea-loop:implementer`s/, 'README 还写着只会派新的 implementer');
-  assert.match(row, /subagent follow-up messaging/, 'README 的 implement 行要说卡住的工单通过子代理后续消息叫回原 implementer');
-  assert.match(row, /agent id/, 'README 的 implement 行要说 pending 记 agent id');
-  assert.match(row, /already landed[^.;|]*fresh|fresh[^.;|]*already landed|landed[^.;|]*new one/i, 'README 要说已落地的工单照旧新起');
+  assert.match(row, /every redispatch[^;|]*fresh implementer/, 'README 的 implement 行要说每次重派都新起');
+  assert.match(row, /half-finished branch/, 'README 要说新起时带上半成品分支');
+  assert.match(row, /landed ticket is redone/, 'README 要说已落地的工单返工也新起');
 });

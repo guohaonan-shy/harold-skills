@@ -18,7 +18,7 @@ skill 按工单挑，下面是例子：按 TDD 实现代码，调 `idea-loop:tdd
 - tmp 绝对路径 `<项目目录>/docs/design/tmp/<spec-slug>/`（UI 工单用）
 - 前面已落地工单的提交列表
 - 多仓库项目另有每个仓库三样：嵌入 worktree 和 `AGENTS.md` 的绝对路径、起点 SHA；有就先读 `multi-repo-tickets.md`
-- 先跑 `dyna plugin root` 取插件根目录，参考文件在 `<插件根目录>/skills/engineering/implement/references/` 下（下文只写文件名）。带着上次的半成品分支，或这张工单不是第一次做：先读 `stop-and-defer.md` 的「接着做」
+- 先跑 `dyna plugin root` 取插件根目录，参考文件在 `<插件根目录>/skills/engineering/implement/references/` 下（下文只写文件名）。带着上次的半成品分支、这张工单不是第一次做，或被发后续消息退回：先读 `stop-and-defer.md` 的「接着做」
 
 ## 开工前
 
