@@ -323,21 +323,18 @@ func TestCheckWithNoFileNoticesWhenEarlierPlaceShadowsPluginWithoutChangingExitC
 	root := fakePlugin(t)
 	writeFile(t, filepath.Join(root, rt.DataDir, "fake.md"), fakeGood)
 
-	// home shadows plugin (both valid -> exit 0 + notice)
 	h := homeWith(t, map[string]string{"fake.md": fakeGood})
 	rHome := dyna(checkEnv(root, h), "runtime", "check")
 	if rHome.code != 0 || !strings.Contains(rHome.stdout, "通过") || !strings.Contains(rHome.stdout, "home 的 fake.md 盖住了插件版") {
 		t.Fatalf("home shadows valid: %+v", rHome)
 	}
 
-	// project shadows plugin (both valid -> exit 0 + notice)
 	repo := projectWith(t, map[string]string{"fake.md": fakeGood})
 	rProj := dynaIn(repo, checkEnv(root, ""), "runtime", "check")
 	if rProj.code != 0 || !strings.Contains(rProj.stdout, "通过") || !strings.Contains(rProj.stdout, "项目的 fake.md 盖住了插件版") {
 		t.Fatalf("project shadows valid: %+v", rProj)
 	}
 
-	// user root shadows plugin (both valid -> exit 0 + notice)
 	u := userRootWith(t, map[string]string{"fake.md": fakeGood})
 	eUser := checkEnv(root, "")
 	eUser["HOME"] = u
@@ -346,14 +343,12 @@ func TestCheckWithNoFileNoticesWhenEarlierPlaceShadowsPluginWithoutChangingExitC
 		t.Fatalf("user root shadows valid: %+v", rUser)
 	}
 
-	// home shadows plugin and has a problem -> exit 1 + both problem and notice
 	hBad := homeWith(t, map[string]string{"fake.md": "# fake\n\n标记：`FAKE_SESSION`\n\n## 推送\n\n- **推一句话**：`x`\n"})
 	rBad := dyna(checkEnv(root, hBad), "runtime", "check")
 	if rBad.code != 1 || !strings.Contains(rBad.stdout, "「定时任务」") || !strings.Contains(rBad.stdout, "home 的 fake.md 盖住了插件版") {
 		t.Fatalf("home shadows invalid: %+v", rBad)
 	}
 
-	// explicit file argument does not emit shadowing notice
 	rFile := dyna(checkEnv(root, h), "runtime", "check", filepath.Join(h, "runtime", "fake.md"))
 	if rFile.code != 0 || strings.Contains(rFile.stdout, "盖住了插件版") {
 		t.Fatalf("explicit file should not emit shadowing notice: %+v", rFile)
