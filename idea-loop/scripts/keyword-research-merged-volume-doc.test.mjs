@@ -1,7 +1,7 @@
 /**
  * Tripwire — keyword-research checks the metrics it is about to quote for a merged search volume.
  *
- * Spec seo-merged-volume-check, ticket 01. Google Ads gives synonyms one shared search volume, and
+ * Google Ads gives synonyms one shared search volume, and
  * `get_keyword_metrics` returns that number for every word of the group by default. `dyna seo merged-volume` finds
  * the groups; step 2 of keyword-research ("发现与指标") has to run it on the metrics answer, re-ask only the words in a
  * group with clickstream data, and say how the numbers are written. The rule lives in that one place: the miner's

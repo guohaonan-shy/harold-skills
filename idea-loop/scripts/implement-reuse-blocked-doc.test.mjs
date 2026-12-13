@@ -2,12 +2,10 @@
  * Tripwire — a ticket that stopped (`blocked` / `failed`) goes back to its original implementer once the
  * human has decided; a ticket that already landed is still redone by a fresh one.
  *
- * Spec implementer-reuse-and-compact, ticket 02. Before: after a stop the orchestrator always started a
- * new implementer from the half-finished branch, so everything the first one had read and why it stopped
- * had to be rediscovered. These checks pin the sentences that carry the change: the pending ledger
- * records the original implementer's agent id; "人回复后" calls it back with SendMessage first and starts
- * a new one only when that fails or no id was recorded; landed tickets keep the old path; the opening no
- * longer says every implementer "is" a new context; the implementer's definition says it may be the one
+ * Calling the original implementer back keeps what it read and why it stopped. These checks pin the sentences
+ * that say so: the pending ledger records the original implementer's agent id; "人回复后" calls it back with
+ * SendMessage first and starts a new one only when that fails or no id was recorded; landed tickets are redone by
+ * a fresh implementer; the opening does not say every implementer "is" a new context; the implementer's definition says it may be the one
  * called back and what to do first; the README says the same.
  */
 import { test } from 'node:test';

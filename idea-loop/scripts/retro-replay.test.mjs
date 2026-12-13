@@ -762,7 +762,7 @@ test('fileBody gives the text of a text file and a one-line note for a binary on
 });
 
 // ---------------------------------------------------------------------------------------------
-// Spec replay-run-large-now, ticket 05: did the post-change run use what the change touched?
+// Did the post-change run use what the change touched?
 // ---------------------------------------------------------------------------------------------
 
 const tool = (name, input, parent = null) => ({ type: 'assistant', parent_tool_use_id: parent, message: { content: [{ type: 'tool_use', id: 'x', name, input }] } });
@@ -801,7 +801,7 @@ test('exercisedBy: a Bash command that reads a changed file by its full path cou
   assert.deepEqual([r.status, r.via, r.name], ['hit', 'read', 'skills/engineering/demo/SKILL.md']);
 });
 
-// Spec replay-glob-changed-files, ticket 01: a Bash path with `*`, `?` or `[` that points at a changed file counts like a literal one
+// A Bash path with `*`, `?` or `[` that points at a changed file counts like a literal one
 test('exercisedBy: a Bash path with a wildcard that points at a changed file counts as a read, and says which file', () => {
   const read = (command) => {
     const r = exercisedBy([tool('Bash', { command })], CHANGE, { roots: ROOTS, projectRelDirs: ['idea-loop'] });
@@ -868,7 +868,7 @@ test('exercisedBy: nothing used, or only things the change did not touch: not us
   assert.deepEqual(exercisedBy([], CHANGE, { roots: ROOTS }), { status: 'miss', changed: 3 });
 });
 
-// Spec session-start-inject-rules, ticket 01: the hook puts three kinds of file in the session at the start, so a run
+// The hook puts three kinds of file in the session at the start, so a run
 // does not need to read or call them for the change to reach it.
 const INJECTED_FILES = [
   'runtime/capabilities.md',
@@ -883,7 +883,7 @@ test('exercisedBy: a change to an injected file counts as used with no read or c
   }
 });
 
-// Review round 1, S1: the hook injects only the reference of the session's own runtime.
+// The hook injects only the reference of the session's own runtime.
 test("exercisedBy: the other runtime's reference is not injected: a change only to it needs a read or a call", () => {
   const onlyMagi = { files: [INJECTED_FILES[2]], skills: [], agents: [] };
   assert.deepEqual(exercisedBy([], onlyMagi, { roots: ROOTS, runtime: 'claude-desktop' }), { status: 'miss', changed: 1 }, 'desktop session, only the magi reference changed, nothing read: not used');
@@ -1062,7 +1062,7 @@ test('e2e: a stand-in claude without RETRO_CODEX_BIN: the runner does not go loo
 });
 
 // ---------------------------------------------------------------------------------------------
-// The temporary home (工单 09): old cases get a home built out of the case commit, cases with `home_commit` get one cut from a home repository
+// The temporary home: old cases get a home built out of the case commit, cases with `home_commit` get one cut from a home repository
 // ---------------------------------------------------------------------------------------------
 
 const TG = ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false'];

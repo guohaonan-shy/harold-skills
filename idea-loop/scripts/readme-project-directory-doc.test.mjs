@@ -1,5 +1,4 @@
-// The plugin README describes the design handoff and the SEO auto-merge scope the way the skills do now
-// (docs/spec/skills-read-home, ticket 06, review round 2): design process files sit under the project directory
+// The plugin README describes the design handoff and the SEO auto-merge scope the way the skills do: design process files sit under the project directory
 // (`<项目目录>/docs/design/tmp/<spec-slug>/`), not under "the worktree root"; an auto-merged SEO PR is judged against
 // `内容路径` only, because `docs/` and `SEO.md` live in the project directory and are not in a code PR.
 import { test } from 'node:test';

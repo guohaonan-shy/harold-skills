@@ -1,13 +1,10 @@
 /**
- * Tripwire — ui-tickets.md says one thing about where the frozen canvas is. Since 0.2.0 (spec skills-read-home) the
+ * Tripwire — ui-tickets.md says one thing about where the frozen canvas is. The
  * canvas is committed to home, under <项目目录>/docs/design/tmp/, not on the code branch: neither it nor `delta/` is
  * in the implementer's worktree, and both are read and written through the tmp absolute path the dispatcher hands over.
  *
- * Spec ui-ticket-canvas-in-worktree, ticket 01 (issue #375). Before: 「输入」 said the canvas is committed on the
- * working branch ("worktree 里就有") while 「设计档案与最小差异」 said `tmp/` is not in version control and "你自己的
- * worktree 里没有它" — the implementer read two contradicting sentences. These checks pin the sentences that carry
- * the fix; they read the text and cannot see whether an executor follows it. The 0.1.x fix said "it is in your
- * worktree too"; on 0.2.0 the same intent (both sections agree) is pinned to the home location.
+ * 「输入」 and 「设计档案与最小差异」 both say it, so the implementer does not read two contradicting sentences. These
+ * checks pin those sentences; they read the text and cannot see whether an executor follows it.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

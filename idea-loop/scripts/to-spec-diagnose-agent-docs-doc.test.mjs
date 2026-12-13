@@ -1,11 +1,6 @@
 /**
  * Tripwire — when the issue is about a document an agent reads, to-spec diagnoses the document and lists
  * its callers before it drafts the 方案, and every change in the 方案 names the writing-for-agents lever.
- *
- * Spec writing-for-agents-pruning-layers, ticket 02 (issue #154). Before: step 3 of to-spec only said to
- * probe the code; #125's first spec ("just move it into references") was drafted with no diagnosis and no
- * caller list, and was rewritten twice after the human asked what writing-for-agents found and who
- * references the skill.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

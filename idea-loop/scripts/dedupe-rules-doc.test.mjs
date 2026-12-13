@@ -1,6 +1,6 @@
 /**
- * Tripwire — each rule that used to be written in several places is written once, in its owner, and the other places
- * point at it (docs/spec/skill-rewrite, ticket 16; the owners are the rows of writing-for-agents' 规矩的归属 table).
+ * Tripwire — each rule covered here is written once, in its owner, and the other places
+ * point at it (the owners are the rows of writing-for-agents' 规矩的归属 table).
  * The behaviour is skill text, so this reads the text: it catches a rule being written out again in a second place, or a
  * pointer being dropped. It cannot see whether an agent follows the pointer.
  *

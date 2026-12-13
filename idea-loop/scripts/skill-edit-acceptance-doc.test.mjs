@@ -3,9 +3,6 @@
  * cells, its executor CALLS `writing-for-agents` and hands back one 杠杆 line per changed file, and the orchestrator
  * runs `dyna spec skill-edit` on the hand-back before it lands the ticket.
  *
- * Spec skill-edit-acceptance, ticket 02 (issue #311). Before: to-ticket added no cell for such tickets; the
- * implementer's step 5 sent the executor to `writing-for-agents` through CODING_STANDARDS.md's links (two hops, and
- * a hand-back that only said 「读」 was accepted); the orchestrator's landed check never looked at that line.
  * These checks pin the sentences that carry the change; the command's own behaviour is tested in dyna/internal/ledger.
  */
 import { test } from 'node:test';

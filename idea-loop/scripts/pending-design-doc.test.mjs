@@ -1,8 +1,8 @@
 /**
- * Tripwire — shelved designs live in the project directory's docs/design/pending/<spec-slug>/ (0.2.0: the
+ * Tripwire — shelved designs live in the project directory's docs/design/pending/<spec-slug>/ (the
  * knowledge base is in the project directory in home, one per device, so there is no main checkout to pick).
  *
- * Spec refine-judge-advisor, ticket 08. The behaviour is skill text, so this reads the text: it
+ * The behaviour is skill text, so this reads the text: it
  * catches the row of wiki-conventions' directory map being dropped. How a design
  * is shelved and found again is design-studio's, tested there; the pointer in the spec is issue-session's.
  */

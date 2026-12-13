@@ -54,7 +54,7 @@ test('evidence opens with the reader model and carries the shared writing rules'
   const description = raw.match(/^description: (.*)$/m)[1];
   for (const w of ['证据', '截图', '流程图', '图表', '动图']) assert.match(description, new RegExp(w), `description 缺：${w}`);
 
-  // the body opens with one line saying home's 「证据」 is the overall rule (#438 ticket 02); then the reader model
+  // the body opens with one line saying home's 「证据」 is the overall rule; then the reader model
   const firstBlock = body.split(/\n## /)[0];
   assert.match(firstBlock, /不清楚实现细节/, '正文开头要写读者模型');
   assert.match(firstBlock, /快速/, '读者模型要写读者要的是快速看懂、拿到证据、决定');
