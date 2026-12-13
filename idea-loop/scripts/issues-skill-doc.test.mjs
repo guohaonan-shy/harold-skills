@@ -83,7 +83,7 @@ test('each platform reference states status, type, module and how a PR attaches 
   assert.match(body, /references\/linear\.md/);
 });
 
-// the repo's own ISSUE_TRACKER.md: the checks that read it run only when the repo has the file
+// the repo's ISSUE_TRACKER.md normally lives in the project directory in home, so a checkout may not have it
 const repoTracker = join(pluginRoot, '..', 'ISSUE_TRACKER.md');
 const hasRepoTracker = existsSync(repoTracker);
 
