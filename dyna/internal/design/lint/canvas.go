@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -21,6 +22,8 @@ var (
 	reTemplate     = jsx.Re(`<template\b([^>]*)>([\s\S]*?)</template>`, "i")
 	reAttr         = jsx.Re(`([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))`, "")
 	reScriptBody   = jsx.Re(`<script\b[^>]*>([\s\S]*?)</script>`, "i")
+	reSrc          = jsx.Re(`\bsrc\s*=`, "i")
+	reSetup        = jsx.Re(`\btaste\s*\.\s*setup\s*\(\s*(?:"([^"]*)"|'([^']*)'|`+"`([^`$]*)`"+`)`, "")
 	reLinkTag      = jsx.Re(`<link\b[^>]*>`, "i")
 	reStylesheet   = jsx.Re(`\brel\s*=\s*["']?stylesheet\b`, "i")
 	reHref         = jsx.Re(`\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))`, "i")
@@ -122,13 +125,155 @@ func lintNewCanvas(html, file string) []Finding {
 	}
 	outside.WriteString(html[last:])
 	findings := lintText(outside.String(), file)
+	attached, pageScript := pageScripts(html)
 	seen := map[string]bool{}
+	ids := map[string]bool{}
 	for _, b := range blocksOf(html) {
 		findings = append(findings, labelFindings(b, file, seen)...)
 		findings = append(findings, existingRulesOnBlock(b, html, file)...)
-		findings = append(findings, windowFindings(b, html, file)...)
+		findings = append(findings, windowFindings(b, html, file, attached[b.attrs["id"]])...)
+		ids[b.attrs["id"]] = true
+	}
+	for id, pieces := range attached {
+		if !ids[id] { // attached to no block on this page: it is the page's
+			pageScript = append(pageScript, pieces...)
+		}
+	}
+	sort.Slice(pageScript, func(i, j int) bool { return pageScript[i].at < pageScript[j].at })
+	once := map[string]bool{}
+	for _, h := range scriptHits(pageScript, html) {
+		if !once[h.id] {
+			once[h.id] = true
+			findings = append(findings, canvasFinding(file, h.id, block{}, jsx.Head(h.text, 60), h.line))
+		}
 	}
 	return findings
+}
+
+// script is a piece of the page's JavaScript and the byte offset it starts at in the page.
+type script struct {
+	text string
+	at   int
+}
+
+// pageScripts splits the page's own inline scripts (outside the blocks and comments; a src= script is not read):
+// each taste.setup('<block id>', …) call is that block's script, since canvas.js drops the scripts inside a block
+// and runs the attached one in its place; the rest is the page's.
+func pageScripts(html string) (attached map[string][]script, page []script) {
+	attached = map[string][]script{}
+	bare := []byte(blankComments(html))
+	for _, ix := range templateSpans(html) {
+		for i := ix[0]; i < ix[1]; i++ {
+			if bare[i] != '\n' {
+				bare[i] = ' '
+			}
+		}
+	}
+	for _, ix := range reScriptBody.FindAllStringSubmatchIndex(string(bare), -1) {
+		if reSrc.MatchString(html[ix[0]:ix[2]]) {
+			continue
+		}
+		body := []byte(html[ix[2]:ix[3]])
+		for _, c := range setupCalls(string(body)) {
+			attached[c.id] = append(attached[c.id], script{string(body[c.start:c.end]), ix[2] + c.start})
+			for i := c.start; i < c.end; i++ {
+				if body[i] != '\n' {
+					body[i] = ' '
+				}
+			}
+		}
+		page = append(page, script{string(body), ix[2]})
+	}
+	return attached, page
+}
+
+type setupCall struct {
+	id         string
+	start, end int
+}
+
+// setupCalls finds the taste.setup('<id>', …) calls in a script, from the call to its closing parenthesis, reading
+// past strings and comments so a parenthesis or a "taste.setup(" written in them does not count.
+func setupCalls(js string) []setupCall {
+	var out []setupCall
+	for i := 0; i < len(js); {
+		if next, ok := skipJSQuoted(js, i); ok {
+			i = next
+			continue
+		}
+		m := reSetup.FindStringSubmatchIndex(js[i:])
+		if m == nil || m[0] != 0 {
+			i++
+			continue
+		}
+		depth, j := 0, i+strings.IndexByte(js[i:], '(')
+		for ; j < len(js); j++ {
+			if next, ok := skipJSQuoted(js, j); ok {
+				j = next - 1
+				continue
+			}
+			if js[j] == '(' {
+				depth++
+			} else if js[j] == ')' {
+				depth--
+				if depth == 0 {
+					break
+				}
+			}
+		}
+		end := min(j+1, len(js))
+		id := ""
+		for g := 1; g <= 3; g++ {
+			if m[2*g] >= 0 {
+				id = js[i+m[2*g] : i+m[2*g+1]]
+			}
+		}
+		out = append(out, setupCall{id, i, end})
+		i = end
+	}
+	return out
+}
+
+// skipJSQuoted: when a string, template literal or comment starts at i, where it ends.
+func skipJSQuoted(js string, i int) (int, bool) {
+	switch {
+	case strings.HasPrefix(js[i:], "//"):
+		if n := strings.IndexByte(js[i:], '\n'); n >= 0 {
+			return i + n, true
+		}
+		return len(js), true
+	case strings.HasPrefix(js[i:], "/*"):
+		if n := strings.Index(js[i+2:], "*/"); n >= 0 {
+			return i + 2 + n + 2, true
+		}
+		return len(js), true
+	case js[i] == '"' || js[i] == '\'' || js[i] == '`':
+		for j := i + 1; j < len(js); j++ {
+			if js[j] == '\\' {
+				j++
+			} else if js[j] == js[i] {
+				return j + 1, true
+			}
+		}
+		return len(js), true
+	}
+	return i, false
+}
+
+// lineHit is a window read in a script, with its line in the page.
+type lineHit struct {
+	id, text string
+	line     int
+}
+
+func scriptHits(pieces []script, page string) []lineHit {
+	var out []lineHit
+	for _, p := range pieces {
+		for _, h := range windowReads("", p.text) {
+			out = append(out, lineHit{h.id, h.text, lineOf(page, p.at+h.at)})
+		}
+	}
+	return out
 }
 
 func canvasFinding(file, id string, b block, detail string, line int) Finding {
@@ -271,15 +416,16 @@ func queryFeatures(q string) []string {
 	return out
 }
 
-// windowFindings checks one block's styles, inline styles, media attributes, scripts, and the local stylesheets it
-// links: each rule once per source (the block's own markup, each linked file).
-func windowFindings(b block, page, file string) []Finding {
+// windowFindings checks one block's styles, inline styles, media attributes, scripts (its own and those the page
+// attaches to it), and the local stylesheets it links: each rule once per source (the block with its scripts, each
+// linked file).
+func windowFindings(b block, page, file string, attached []script) []Finding {
 	base := lineOf(page, b.start) - 1
 	var script []string
 	for _, m := range reScriptBody.FindAllStringSubmatch(b.inner, -1) {
 		script = append(script, m[1])
 	}
-	css := cssText(b.inner) // style blocks and inline styles in every quoting, as the existing rules read them
+	css := cssText(b.inner)
 	for _, m := range reMediaAttr.FindAllStringSubmatch(b.inner, -1) {
 		css += "\n@media " + m[1] + m[2] + " {}"
 	}
@@ -295,6 +441,12 @@ func windowFindings(b block, page, file string) []Finding {
 			line = base + lineOf(b.inner, i)
 		}
 		out = append(out, canvasFinding(file, h.id, b, jsx.Head(h.text, 60), line))
+	}
+	for _, h := range scriptHits(attached, page) {
+		if !once[h.id] {
+			once[h.id] = true
+			out = append(out, canvasFinding(file, h.id, b, jsx.Head(h.text, 60), h.line))
+		}
 	}
 	for _, tag := range findAll(b.inner, reLinkTag) {
 		if !reStylesheet.MatchString(tag.text) {

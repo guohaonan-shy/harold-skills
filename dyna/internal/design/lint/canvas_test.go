@@ -108,6 +108,68 @@ func TestEveryWindowReadingFormIsCaught(t *testing.T) {
 	}
 }
 
+// canvas.js drops the scripts inside a block and runs the one the page attaches with taste.setup('<block id>', …):
+// that script is the block's, so its window read is reported on that block; a page script attached to no block is
+// reported on the page
+func TestAScriptThePageAttachesToABlockIsCheckedAsThatBlocks(t *testing.T) {
+	dir := t.TempDir()
+	if _, _, err := newcanvas.Init(dir); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, "v1.html")
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	attach := `<script>taste.setup("` + newcanvas.ExampleID + `", root => { root.querySelector("main").style.width = innerWidth + "px"; });</script>` + "\n</body>"
+	page := strings.Replace(string(raw), "</body>", attach, 1)
+	if err := os.WriteFile(file, []byte(page), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := findingsOf(Lint(page, file), "canvas-window-size-script")
+	if len(got) != 1 || got[0].Severity != "P0" || got[0].Block != newcanvas.ExampleID || got[0].Detail != "innerWidth" || got[0].Line != lineOf(page, strings.Index(page, "innerWidth")) {
+		t.Fatalf("%+v", got)
+	}
+	if _, _, code := execute("", file); code != 2 {
+		t.Errorf("exit %d", code)
+	}
+
+	html := newCanvas(
+		loginMobile+`<p>x</p></template>`,
+		`<template id="note" data-w="390"><p>y</p></template>`,
+		`<script>
+  taste.setup('note', (root) => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    root.querySelector('p').style.height = '100vh' // "taste.setup('login--mobile'" in a string is not a call
+  })
+  taste.setup('login--mobile', (root) => { const f = () => root.firstElementChild.style.width = window.innerWidth + 'px'; f(); return () => {} })
+  addEventListener('resize', () => console.log(document.documentElement.clientWidth))
+</script>`,
+		`<script src="https://example.com/vendor.js?w=innerWidth"></script>`,
+	)
+	fs := Lint(html, "")
+	byBlock := map[string][]string{}
+	for _, f := range fs {
+		byBlock[f.Block] = append(byBlock[f.Block], f.ID)
+	}
+	if len(fs) != 3 || len(byBlock["note"]) != 1 || byBlock["note"][0] != "canvas-viewport-unit" ||
+		len(byBlock["login--mobile"]) != 1 || byBlock["login--mobile"][0] != "canvas-window-size-script" ||
+		len(byBlock[""]) != 1 || byBlock[""][0] != "canvas-window-size-script" {
+		t.Fatalf("%+v", fs)
+	}
+	// the block's own script and its attached one reading the window is still one finding on the block
+	twice := newCanvas(loginMobile+`<script>innerHeight</script></template>`, `<script>taste.setup('login--mobile', () => innerWidth)</script>`)
+	if got := findingsOf(Lint(twice, ""), "canvas-window-size-script"); len(got) != 1 || got[0].Block != "login--mobile" {
+		t.Fatalf("%+v", got)
+	}
+	// an old canvas is linted as before: its scripts get no window rule
+	for _, f := range Lint(`<!doctype html><script>taste.setup('a', () => innerWidth)</script><p>x</p>`, "") {
+		if strings.HasPrefix(f.ID, "canvas-") {
+			t.Errorf("old canvas got a window finding: %+v", f)
+		}
+	}
+}
+
 // HTML lets an inline style be single-quoted or bare; the window read is the same
 func TestAnInlineStyleInSingleQuotesOrBareIsCheckedLikeADoubleQuotedOne(t *testing.T) {
 	for _, body := range []string{`<main style='height:100vh'>x</main>`, `<main style=height:100vh>x</main>`, `<div style='position: fixed'>x</div>`} {
