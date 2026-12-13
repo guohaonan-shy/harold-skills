@@ -43,13 +43,12 @@ var adapterLayer = map[string]string{
 }
 
 var (
-	skillFile  = regexp.MustCompile(`(^|/)skills/(.+/)?SKILL\.md$`)
-	agentFile  = regexp.MustCompile(`(^|/)agents/[^/]+\.md$`)
-	agentsFile = regexp.MustCompile(`(^|/)AGENTS\.md$`)
-	// skillDocFile is any other Markdown file under a skills/ directory: a skill's references, templates, notes.
+	skillFile    = regexp.MustCompile(`(^|/)skills/(.+/)?SKILL\.md$`)
+	agentFile    = regexp.MustCompile(`(^|/)agents/[^/]+\.md$`)
+	agentsFile   = regexp.MustCompile(`(^|/)AGENTS\.md$`)
 	skillDocFile = regexp.MustCompile(`(^|/)skills/.+\.md$`)
 	// pluginRefFile is a Markdown file under a references/ directory; it is a plugin-level reference only when that
-	// references/ sits right under a plugin root, which lintScope checks.
+	// references/ sits right under a plugin root, which linkScope checks.
 	pluginRefFile = regexp.MustCompile(`(^|/)references/.+\.md$`)
 	inlineCode    = regexp.MustCompile("`([^`\n]+)`")
 	fenceOpen     = regexp.MustCompile("^\\s*(`{3,}|~{3,})")
@@ -80,7 +79,7 @@ func isSkillFile(path string) bool {
 // IsLinkOnlyFile: is this path a Markdown file the lint checks for broken relative links and nothing else, a skill's
 // reference (or any other Markdown file under skills/ that is not a SKILL.md) or a plugin-level reference? These are
 // allowed to be long and some of them name host commands on purpose, so the length line and the inline-command
-// tripwire are not theirs. By name only; lintScope decides whether the file is really in scope.
+// tripwire are not theirs. By name only; linkScope decides whether the file is really in scope.
 func IsLinkOnlyFile(path string) bool {
 	p := filepath.ToSlash(path)
 	if isSkillFile(p) {
@@ -151,8 +150,6 @@ func lintScope(path, homeDir string) (ok bool, pluginRoot, pluginName string) {
 	return false, "", ""
 }
 
-// linkScope says whether a link-only file is one the lint covers: a Markdown file under skills/ below a plugin root
-// or in home, or a Markdown file under the references/ directory right at a plugin root.
 func linkScope(path, homeDir string) bool {
 	if !IsLinkOnlyFile(path) {
 		return false
@@ -595,7 +592,6 @@ type lintTarget struct {
 	linksOnly     bool
 }
 
-// lintLinks checks only the relative links of a file in any of the lint's scopes; checked says whether it was.
 func lintLinks(display, path, homeDir string) (problems []Problem, checked bool, err error) {
 	if !IsAgentsFile(path) && !linkScope(path, homeDir) {
 		if ok, _, _ := lintScope(path, homeDir); !ok {
