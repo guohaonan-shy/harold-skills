@@ -1,6 +1,8 @@
 SKILL.md 的「步骤」「结论」译自 cursor/plugins
 （cursor-team-kit/skills/verify-this，commit 679fdaf，2026-05-28）。
-正文为中文翻译；场景表、「AI 偶尔出错」「判真假的规矩」两节是新写的；frontmatter 换成中文 description。
+场景表下「观察状态可以用来印证，不能拿来注入或强造症状」一句译自同一仓库 commit c6a1d76 的
+pstack/automations/benny/skills/reproduce-and-fix-issues/SKILL.md。
+正文为中文翻译；场景表（除上面那一句）、「AI 偶尔出错」「判真假的规矩」两节是新写的；frontmatter 换成中文 description。
 
 MIT License
 

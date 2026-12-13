@@ -6,6 +6,7 @@
 
 用户规则（`~/home/AGENTS.md`）「停下问我」里的每一题、实现卡住时的「要你决定」、review 汇报里的「要你决定」，都选这一题自己的推荐，接着做。
 
+- bug 复现之后关掉、回 backlog 还是往下走，照 [bug-playbook.md](bug-playbook.md) 的「复现之后的处置」表做，不等人；它「只问三种」的第 3 种（「只由我做」）照下面「只在这五类事上停」不替人定。
 - 起草 spec 冒出的「待定」「需要 grill」：照 [draft-spec.md](draft-spec.md) 里「AI 照推荐定」的写法自己定完，不翻回 triage。
 - 实现和 review 里：把「夜间模式，人不在，按推荐：<推荐原文>」当作这一条的批示记进 review loop 文件，之后照原来人批示后的处理走（`idea-loop:implement` 的「人回复后」、`idea-loop:pr-review` 的「处理条目」），不等人。
 - 设计只在白天派（设计会话），夜里不做：spec 已定稿、碰 UI（有「前端交互」，需要精细 UI 设计）而设计没冻结，`dyna issues set <docs> in-design <号> --comment=<停在哪、spec 在 home 的提交号>` 翻过去，去「收尾」（夜里的收尾不起 retro，见下）；按 `DESIGN.md` 或已有组件可复用的局部 UI / a11y 修正不写「前端交互」，直接在夜间实现；spec 还有要人定的，照 [hand-back.md](hand-back.md) 翻回 triage。这是交回，不算停下等人。
