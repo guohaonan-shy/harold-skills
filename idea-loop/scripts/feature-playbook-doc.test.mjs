@@ -31,6 +31,14 @@ test('feature playbook covers recognition rules, five steps with step-1 done con
   assert.match(recog, /工具、skill[^\n]*「用户」[^\n]*「友商」/);
 
   const stepsBlock = section(playbook, '步骤');
+  const stepsLead = stepsBlock.split(/\n(?=1\. \*\*)/)[0] ?? '';
+  assert.match(stepsLead, /triage 会话和跳过 triage 的 todo 会话走 1 到 5/);
+  assert.match(stepsLead, /todo 与夜间模式/);
+  assert.doesNotMatch(
+    stepsLead,
+    /自己起草|第 1 步|第 5 步/,
+    'steps lead points to 「todo 与夜间模式」 instead of duplicating the todo/night step scope',
+  );
   const stepBlocks = stepsBlock.split(/\n(?=\d\. \*\*)/).filter((b) => /^\d\. \*\*/.test(b.trim()));
   assert.equal(stepBlocks.length, 5);
   for (const b of stepBlocks) assert.match(b, /完成条件/, b.slice(0, 20));
