@@ -665,3 +665,128 @@ func TestLinearHTTPClientHeadersAndErrors(t *testing.T) {
 		t.Errorf("expected HTTP 401 error, got %v", err)
 	}
 }
+
+func TestLinearClientIssuePaginatesLabelsAndSetStagePreservesAll(t *testing.T) {
+	sm, err := issues.ParseStageMap(linearStageTracker)
+	if err != nil {
+		t.Fatalf("ParseStageMap failed: %v", err)
+	}
+	metaClient := issues.NewLinearClient(func(string, map[string]any) ([]byte, error) {
+		return fakeFATeamMetaResponse(), nil
+	})
+	meta, err := metaClient.TeamMeta("FA")
+	if err != nil {
+		t.Fatalf("TeamMeta failed: %v", err)
+	}
+
+	// Build 25 business labels on page 1, 2 business labels on page 2, and 1 business label + stage label "coding" on page 3.
+	page1Nodes := make([]map[string]any, 0, 25)
+	wantKeptIDs := make([]string, 0, 28)
+	for i := 1; i <= 25; i++ {
+		id := "lbl-biz-" + string(rune('a'+(i-1)))
+		name := "Biz-" + string(rune('A'+(i-1)))
+		page1Nodes = append(page1Nodes, map[string]any{"id": id, "name": name, "isGroup": false, "parent": nil})
+		wantKeptIDs = append(wantKeptIDs, id)
+	}
+	page2Nodes := []map[string]any{
+		{"id": "lbl-biz-26", "name": "Biz-26", "isGroup": false, "parent": nil},
+		{"id": "lbl-biz-27", "name": "Biz-27", "isGroup": false, "parent": nil},
+	}
+	page3Nodes := []map[string]any{
+		{"id": "lbl-biz-28", "name": "Biz-28", "isGroup": false, "parent": nil},
+		{"id": "lbl-coding", "name": "coding", "isGroup": false, "parent": map[string]any{"id": "lbl-grp", "name": "idea-loop"}},
+	}
+	wantKeptIDs = append(wantKeptIDs, "lbl-biz-26", "lbl-biz-27", "lbl-biz-28", "lbl-review")
+
+	var labelCursors []any
+	var updateInput map[string]any
+	client := issues.NewLinearClient(func(query string, vars map[string]any) ([]byte, error) {
+		switch {
+		case strings.Contains(query, "issueUpdate"):
+			updateInput = vars["input"].(map[string]any)
+			return json.Marshal(map[string]any{
+				"data": map[string]any{
+					"issueUpdate": map[string]any{"success": true},
+				},
+			})
+		case strings.Contains(query, "issue(id:") && strings.Contains(query, "$after"):
+			labelCursors = append(labelCursors, vars["after"])
+			switch vars["after"] {
+			case "lbl-cur-1":
+				return json.Marshal(map[string]any{
+					"data": map[string]any{
+						"issue": map[string]any{
+							"labels": map[string]any{
+								"nodes":    page2Nodes,
+								"pageInfo": map[string]any{"hasNextPage": true, "endCursor": "lbl-cur-2"},
+							},
+						},
+					},
+				})
+			case "lbl-cur-2":
+				return json.Marshal(map[string]any{
+					"data": map[string]any{
+						"issue": map[string]any{
+							"labels": map[string]any{
+								"nodes":    page3Nodes,
+								"pageInfo": map[string]any{"hasNextPage": false, "endCursor": "lbl-cur-3"},
+							},
+						},
+					},
+				})
+			default:
+				t.Fatalf("unexpected label cursor: %v", vars["after"])
+				return nil, nil
+			}
+		case strings.Contains(query, "issue(id:"):
+			if !strings.Contains(query, "pageInfo") {
+				t.Errorf("issue query must request labels pageInfo")
+			}
+			return json.Marshal(map[string]any{
+				"data": map[string]any{
+					"issue": map[string]any{
+						"id":         "iss-900",
+						"identifier": "FA-900",
+						"number":     900,
+						"title":      "Many labels issue",
+						"state":      map[string]any{"id": "st-prog", "name": "In Progress", "type": "started"},
+						"labels": map[string]any{
+							"nodes":    page1Nodes,
+							"pageInfo": map[string]any{"hasNextPage": true, "endCursor": "lbl-cur-1"},
+						},
+						"children":         map[string]any{"nodes": []map[string]any{}},
+						"inverseRelations": map[string]any{"nodes": []map[string]any{}},
+					},
+				},
+			})
+		default:
+			t.Fatalf("unexpected query: %s", query)
+			return nil, nil
+		}
+	})
+
+	iss, err := client.Issue("FA-900")
+	if err != nil {
+		t.Fatalf("Issue(FA-900) failed: %v", err)
+	}
+	if len(iss.Labels) != 29 {
+		t.Fatalf("len(iss.Labels) = %d, want 29 across 3 pages", len(iss.Labels))
+	}
+	if !reflect.DeepEqual(labelCursors, []any{"lbl-cur-1", "lbl-cur-2"}) {
+		t.Errorf("label pagination cursors = %v, want [lbl-cur-1 lbl-cur-2]", labelCursors)
+	}
+
+	if err := client.SetStage(sm, meta, iss, "in-review"); err != nil {
+		t.Fatalf("SetStage(in-review) failed: %v", err)
+	}
+	if updateInput == nil {
+		t.Fatal("expected issueUpdate call")
+	}
+	if updateInput["stateId"] != "st-prog" {
+		t.Errorf("stateId = %v, want st-prog", updateInput["stateId"])
+	}
+	gotIDs, _ := updateInput["labelIds"].([]string)
+	if !reflect.DeepEqual(gotIDs, wantKeptIDs) {
+		t.Errorf("labelIds = %v (len %d), want %v (len %d)", gotIDs, len(gotIDs), wantKeptIDs, len(wantKeptIDs))
+	}
+}

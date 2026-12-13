@@ -791,7 +791,6 @@ func Command(d Deps) *cobra.Command {
 	return root
 }
 
-// flipOpts reads --from, --comment, --skip-design, --parent and --repair.
 func flipOpts(cmd *cobra.Command, s *session) (FlipOpts, error) {
 	o := FlipOpts{Repo: s.project.Repo}
 	o.Comment, _ = cmd.Flags().GetString("comment")

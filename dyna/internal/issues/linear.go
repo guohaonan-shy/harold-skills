@@ -524,6 +524,10 @@ const linearIssueFields = `
         name
       }
     }
+    pageInfo {
+      hasNextPage
+      endCursor
+    }
   }
   assignee {
     id
@@ -563,6 +567,26 @@ const queryIssueByID = `query($id: String!) {
   }
 }`
 
+const queryIssueLabelsPage = `query($id: String!, $after: String) {
+  issue(id: $id) {
+    labels(first: 100, after: $after) {
+      nodes {
+        id
+        name
+        isGroup
+        parent {
+          id
+          name
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+}`
+
 const queryOpenIssues = `query($teamKey: String!, $after: String) {
   issues(
     first: 20
@@ -597,7 +621,11 @@ type rawLinearIssue struct {
 		Type string `json:"type"`
 	} `json:"state"`
 	Labels struct {
-		Nodes []rawLinearLabel `json:"nodes"`
+		Nodes    []rawLinearLabel `json:"nodes"`
+		PageInfo struct {
+			HasNextPage bool   `json:"hasNextPage"`
+			EndCursor   string `json:"endCursor"`
+		} `json:"pageInfo"`
 	} `json:"labels"`
 	Assignee *LinearUser `json:"assignee"`
 	Parent   *struct {
@@ -670,6 +698,58 @@ func toLinearIssue(r rawLinearIssue) LinearIssue {
 	return it
 }
 
+func (c *LinearClient) hydrateIssue(r rawLinearIssue, fallbackID string) (LinearIssue, error) {
+	it := toLinearIssue(r)
+	if !r.Labels.PageInfo.HasNextPage || r.Labels.PageInfo.EndCursor == "" {
+		return it, nil
+	}
+	seen := make(map[string]bool, len(it.Labels))
+	for _, l := range it.Labels {
+		if l.ID != "" {
+			seen[l.ID] = true
+		}
+	}
+	targetID := r.ID
+	if targetID == "" {
+		targetID = fallbackID
+	}
+	cursor := r.Labels.PageInfo.EndCursor
+	for {
+		var pageResp struct {
+			Issue *struct {
+				Labels struct {
+					Nodes    []rawLinearLabel `json:"nodes"`
+					PageInfo struct {
+						HasNextPage bool   `json:"hasNextPage"`
+						EndCursor   string `json:"endCursor"`
+					} `json:"pageInfo"`
+				} `json:"labels"`
+			} `json:"issue"`
+		}
+		if err := c.doJSON(queryIssueLabelsPage, map[string]any{"id": targetID, "after": cursor}, &pageResp); err != nil {
+			return LinearIssue{}, err
+		}
+		if pageResp.Issue == nil {
+			break
+		}
+		for _, raw := range pageResp.Issue.Labels.Nodes {
+			if raw.ID != "" && seen[raw.ID] {
+				continue
+			}
+			if raw.ID != "" {
+				seen[raw.ID] = true
+			}
+			it.Labels = append(it.Labels, toLinearLabel(raw))
+		}
+		next := pageResp.Issue.Labels.PageInfo.EndCursor
+		if !pageResp.Issue.Labels.PageInfo.HasNextPage || next == "" || next == cursor {
+			break
+		}
+		cursor = next
+	}
+	return it, nil
+}
+
 // Issue reads a single Linear issue by UUID or identifier (e.g. "FA-714").
 func (c *LinearClient) Issue(idOrKey string) (LinearIssue, error) {
 	if strings.TrimSpace(idOrKey) == "" {
@@ -684,7 +764,7 @@ func (c *LinearClient) Issue(idOrKey string) (LinearIssue, error) {
 	if resp.Issue == nil {
 		return LinearIssue{}, fmt.Errorf("Linear 中找不到 issue「%s」", idOrKey)
 	}
-	return toLinearIssue(*resp.Issue), nil
+	return c.hydrateIssue(*resp.Issue, idOrKey)
 }
 
 // OpenIssues reads all non-closed issues of a Linear team across pages.
@@ -712,7 +792,11 @@ func (c *LinearClient) OpenIssues(teamKey string) ([]LinearIssue, error) {
 			return nil, err
 		}
 		for _, n := range resp.Issues.Nodes {
-			out = append(out, toLinearIssue(n))
+			it, err := c.hydrateIssue(n, n.Identifier)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, it)
 		}
 		if !resp.Issues.PageInfo.HasNextPage || resp.Issues.PageInfo.EndCursor == "" {
 			return out, nil
