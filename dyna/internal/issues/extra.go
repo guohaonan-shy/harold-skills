@@ -82,7 +82,7 @@ func ReadView(gh GH, n int) (Read, error) {
 func readCommand(d Deps) *cobra.Command {
 	return leaf("read <docs> <n>", "JSON：#n 的标题、状态、label、负责人、正文和全部评论（包 gh issue view）", registry.CallerSession,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
-			s, err := d.open("read", arg(args, 0), "")
+			s, err := d.open(cmd, "read", arg(args, 0), "")
 			if err != nil {
 				return err
 			}
@@ -154,7 +154,7 @@ func blockCommand(d Deps) *cobra.Command {
 	group := registry.Group("block", "挡路关系：标、去、列（包 GitHub 的 blocked_by）")
 	two := func(name string) func(cmd *cobra.Command, args []string) (*session, int, int, error) {
 		return func(cmd *cobra.Command, args []string) (*session, int, int, error) {
-			s, err := d.open("block", arg(args, 0), "")
+			s, err := d.open(cmd, "block", arg(args, 0), "")
 			if err != nil {
 				return nil, 0, 0, err
 			}
@@ -195,7 +195,7 @@ func blockCommand(d Deps) *cobra.Command {
 		})
 	list := leaf("list <docs> <n>", "列：JSON，挡着 #n 的 issue", registry.CallerSession, "dyna issues show <docs> <n>",
 		func(cmd *cobra.Command, args []string) error {
-			s, err := d.open("block", arg(args, 0), "")
+			s, err := d.open(cmd, "block", arg(args, 0), "")
 			if err != nil {
 				return err
 			}

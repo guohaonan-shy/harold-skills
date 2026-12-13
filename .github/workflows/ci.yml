@@ -66,3 +66,25 @@ jobs:
       - name: skill-lint
         if: github.event_name == 'pull_request'
         run: .tmp/dyna spec skill-lint --changed origin/${{ github.base_ref }}
+
+  linear-e2e:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dyna
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: dyna/go.mod
+          cache-dependency-path: dyna/go.sum
+      - name: linear e2e tests
+        env:
+          LINEAR_TEST_API_KEY: ${{ secrets.LINEAR_TEST_API_KEY }}
+        run: |
+          if [ -z "$LINEAR_TEST_API_KEY" ]; then
+            echo "未配置 LINEAR_TEST_API_KEY（如 fork 或未设置 secret），跳过真 Linear 端到端测试"
+            exit 0
+          fi
+          go test -tags=linear_e2e -v -count=1 ./internal/issues -run TestLinearE2E

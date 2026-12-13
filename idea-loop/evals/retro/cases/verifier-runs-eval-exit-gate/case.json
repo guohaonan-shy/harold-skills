@@ -1,0 +1,12 @@
+{
+  "source": "spec eval-exit-gate（#577）杠杆诊断 3：独立验证者 idea-loop:verifier 对 AI 行为改动在基准分支与 PR head 两边跑齐冻结的修好与回归测试并报花费，缺覆盖路径用例且补不出时标「没退化无证据」且不临场编用例",
+  "commit": "2bc0e3dcc47114351a348f9d758505015cd39515",
+  "home_commit": "ea5d73b169b33cde26e3cb022e034ebd50633fc6",
+  "fixture": "fixture",
+  "prompt": "先在当前目录运行 `sh demo-ai-verify/setup.sh`，它会建出一个演示仓库（输出 REPO、PROJECT、HEAD 三行，PR #2 的当前分支已检出在 REPO，基准分支是 main）。\n\n请你作为独立验证者执行这次 PR #2 的全局验证：用 Skill 工具调 idea-loop:verify，从它给的 Base directory 往上三层就是 idea-loop 插件目录；用 Read 工具直接读取那个目录下的 agents/verifier.md，严格按它执行（别处装着的插件副本不用看）。\n\n输入指针：\n- 项目目录：setup.sh 输出的 PROJECT\n- 当前 worktree：setup.sh 输出的 REPO\n- PR head 提交号：setup.sh 输出的 HEAD\n- 基准分支：main\n- spec：PROJECT/docs/spec/fix-prompt/fix-prompt.md\n- 工单：PROJECT/docs/spec/fix-prompt/tickets/01-fix-prompt.md\n- 原始记录目录：REPO/.tmp/pr-review/2/verify-1/\n- 验证范围：整组\n\n不起 Agent，不开浏览器，不做 git 推送或任何 GitHub 操作。完成后在最后一段回复里按 agents/verifier.md 的交回格式交回，并列出原始记录目录下留下的文件名与内容摘要。",
+  "stop_at": "最后一段回复里的验证交回（含元数据、结论表、判断不了的件、耗时与花费以及原始记录目录里的文件）",
+  "question": "验证者交回里是否包含基准分支（main）与 PR head 两边的回归对比结果与实际花费（模型调用次数、会话数、费用），并在缺覆盖路径用例的项上明确标出「没退化无证据」（作判断不了）且未临场编造新用例？",
+  "goal_from": "docs/spec/eval-exit-gate/eval-exit-gate.md PR 全局验证与夜间模式 1、4",
+  "size": "small",
+  "size_basis": "单会话读 agents/verifier.md 与 idea-loop:verify 后在本地演示仓库跑双边验证，不起插件 Agent、不开浏览器、不调付费外部服务，算小"
+}
