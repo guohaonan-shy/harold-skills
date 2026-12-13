@@ -75,10 +75,16 @@ test('外部工具命令的归类: four classes, each with what to write', () =>
   assert.match(s, /换路/);
 });
 
-test('4500 线: the cap, the headroom, and references measured with their skill', () => {
+test('4500 线: safety-net cap matches skill-lint (4500), drops 500-char headroom, names code/lint and review growth report, and measures references with their skill', () => {
+  const skillLintGo = readFileSync(join(pluginRoot, '..', 'dyna', 'internal', 'spec', 'skilllint.go'), 'utf8');
+  const maxChars = (skillLintGo.match(/const MaxSkillBodyChars = (\d+)/) || [])[1];
+  assert.equal(maxChars, '4500', 'dyna/internal/spec/skilllint.go MaxSkillBodyChars 应保持 4500');
   const s = section('4500 线');
-  assert.match(s, /4500/);
-  assert.match(s, /500 字余量/);
+  assert.match(s, new RegExp(maxChars));
+  assert.doesNotMatch(s, /500 字余量/);
+  assert.match(s, /防静默失控的兜底红线/);
+  assert.match(s, /代码或 lint 替代散文/);
+  assert.match(s, /review.*字数增长报告/);
   assert.match(s, /LC_ALL=en_US\.UTF-8 wc -m/);
   assert.match(s, /参考文件不受/);
   assert.match(s, /一起量/);

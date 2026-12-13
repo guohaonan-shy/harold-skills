@@ -41,7 +41,7 @@ skill 和 agent 定义里每一处外部命令（`gh`、`git` 这类）按四类
 
 ## 4500 线
 
-`SKILL.md` 与 agent 定义的主体都不超过 4500 字，给以后加分支留至少 500 字余量。主体是去掉文件开头 frontmatter 之后的部分，量法：
+`SKILL.md` 与 agent 定义的主体不超过 4500 字（由 `dyna spec skill-lint` 守门）；这是防静默失控的兜底红线，不是目标字数。真正精简靠用代码或 lint 替代散文、外置低频分支，以及 review 时的字数增长报告。主体是去掉文件开头 frontmatter 之后的部分，量法：
 
 ```
 awk 'f>=2; /^---$/{f++}' <文件> | LC_ALL=en_US.UTF-8 wc -m

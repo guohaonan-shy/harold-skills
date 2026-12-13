@@ -9,7 +9,7 @@
  *   `.gitattributes` too), in design.md step 1 only; the survey points there and no longer reads `<项目目录>/.gitattributes`
  *   (spec setup-lfs-check-git-attr, #569).
  * - The evaluation steps say `EVAL.md` is at the code repository root and setup does not commit it.
- * - The four device / repo tasks sit in one 「定时任务」 section; the body stays at or under 4500 characters (the plugin line; the 「迁移」 pointer took the room that was left under the old 4000).
+ * - The four device / repo tasks sit in one 「定时任务」 section.
  *
  * SETUP_MODULES_DOCS_ROOT points the test at another copy of the plugin (the text before the change) to see it fail first.
  */
@@ -82,9 +82,8 @@ test('the evaluation steps say EVAL.md is at the code repository root and setup 
   assert.match(ev, /setup 不替人提交/);
 });
 
-test('the four tasks sit in one 「定时任务」 section and the body is at most 4500 characters', () => {
+test('the four tasks sit in one 「定时任务」 section', () => {
   const t = section(SETUP, '定时任务');
   for (const f of ['replay-runner.md', 'weekly-dreaming.md', 'weekly-triage.md', 'dispatch.md']) assert.ok(t.includes(`references/${f}`), f);
   for (const old of ['规则回放 runner', '每周对账', '每周分拣', '调度']) assert.equal(section(SETUP, old), '', `no separate 「${old}」 section`);
-  assert.ok([...SETUP.replace(/^\n/, '')].length <= 4500, `body is ${[...SETUP].length} characters`);
 });
