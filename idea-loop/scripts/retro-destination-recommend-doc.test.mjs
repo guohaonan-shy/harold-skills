@@ -1,9 +1,7 @@
 /**
  * Tripwire — retro recommends a destination for each candidate it puts to the human.
  *
- * Before: candidate-pool.md's 「摆给人时怎么回」 said "去处由人定，你不给推荐" and retro/SKILL.md step 4 said it
- * "更不替人选去处", so every approved candidate left the human to work out the destination alone. Now retro
- * recommends: 默认进候选池 while the kind has come up 1 or 2 times, 开 issue from the 3rd (the pool's threshold);
+ * The human does not work out the destination of an approved candidate alone: retro recommends: 默认进候选池 while the kind has come up 1 or 2 times, 开 issue from the 3rd (the pool's threshold);
  * the human still chooses; a bare 「批」 follows the recommendation. The rule is written once, in
  * candidate-pool.md; SKILL.md step 4 only points at it. These checks read the two files.
  */

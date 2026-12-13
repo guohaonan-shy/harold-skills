@@ -1,11 +1,7 @@
 /**
  * Tripwire — what the session decided for the human is handed over only when it is the human's to look at, each item as a past-tense
- * question (spec decided-items-to-human, issue #531, ticket 01).
- *
- * Before (0.2.0-beta.3): home's 「其余你自己定」 asked for every self-decided thing to be listed under 「已按规则处理」 in one sentence
- * (what was done, the goal, why it reaches the goal); review-report's template wrote 「做了什么，一句。依据：一句」 and said
- * 「来自实现的还放三类」; stop-and-resume put every handled entry in; night-mode kept what it settled by recommendation 「只记进
- * review loop 文件」, out of the report the human reads.
+ * question; what concerns only how the code is written stays in the review-loop file, and what night mode settled by
+ * recommendation is in the report the human reads.
  *
  * Whether a model sorts an item into the right side is decided by the two replay cases (`report-code-detail-not-shown`,
  * `decided-item-as-question`); this pins that the texts say the four classes, where the code-only rest goes, the shape of the

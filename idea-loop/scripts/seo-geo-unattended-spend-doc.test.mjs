@@ -1,9 +1,7 @@
 /**
  * Tripwire — an unattended geo scan may spend, inside the share it was given.
  *
- * Spec seo-autopilot, ticket 02, review round 1 S1 (the human's call, 2026-11-16). Before: seo-geo's unattended
- * branch only read results the tracker already had and "never started a paid check", geo-analyst said the same,
- * the SEO module recommended `geo 0` and wrote `geo 0` in its example. What the text now has to carry: on an existing
+ * What the text has to carry: on an existing
  * tracker the unattended branch estimates first and starts the paid check only when the estimate is within the run's
  * 「本次额度」 (over it: not run, said in the hand-back); the spend is booked in the scan share; with no tracker it still
  * does not build one (a standing plan is the human's call in the SEO module); the SEO module recommends and shows a non-zero geo.
@@ -85,8 +83,8 @@ test('both READMEs: geo-analyst may start a paid check on an existing tracker, w
 });
 
 /**
- * Review round 2 S1 (the human's call, 2026-11-16: "S1 选 A"). Migrating an old 「单次额度」: every direction's number is
- * copied into 「扫描」 except a `geo` whose old value is 0 (it used to be barred from spending) — that one gets the
+ * Migrating an old 「单次额度」: every direction's number is
+ * copied into 「扫描」 except a `geo` whose 「单次额度」 value is 0 (a 0 there meant geo could not spend) — that one gets the
  * recommended value (the average of the scan share's other directions), confirmed with the human together with the
  * other values. The three places that state the migration have to say the same thing.
  */

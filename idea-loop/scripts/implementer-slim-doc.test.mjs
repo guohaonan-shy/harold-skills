@@ -3,9 +3,7 @@
  * take (a rule-changing ticket, a UI ticket and the design archive, stopping or deferring, picking up a half-done branch) live in
  * implement's references behind one pointer each.
  *
- * Spec implementer-start-point-non-destructive, ticket 02. Before: the body was 11626 characters, the longest agent
- * definition in the plugin, with the rule-ticket proof and the UI / design-archive steps inline. The sentences the other
- * doc tests pin moved with their content; those tests read the new place. IMPLEMENTER_DEF overrides the file under test
+ * The sentences other doc tests pin about those branches are read in the references, where they live. IMPLEMENTER_DEF overrides the file under test
  * (to see the checks fail on the old text).
  */
 import { test } from 'node:test';

@@ -1,13 +1,11 @@
 /**
- * Tripwire — writing-for-agents' three scope rules are folded into the principles that already exist,
- * not added as new ones.
+ * Tripwire — writing-for-agents' three scope rules sit inside its existing principles, with no heading
+ * of their own.
  *
- * Spec writing-for-agents-pruning-layers, ticket 03. Before: 「信息层级」 only said "inline what every
- * branch needs", without saying branches are cut by what the caller needs (so a data-model doc's entities
- * got pushed behind a pointer used only by writers); 「剪枝」 never named references behind a pointer in
- * the environment / sediment lines; relevance was not split by where the doc gets read, so a general doc
- * kept one project's page names. These checks pin the three rewrites inside the existing paragraphs, no
- * new heading, and no plugin- or project-specific name in this general document.
+ * The three rules: 「信息层级」 cuts branches by what the caller needs (so a data-model doc's entities stay inline
+ * for every reader); 「剪枝」 names references behind a pointer in the environment / sediment lines; relevance is
+ * split by where the doc gets read, so a general doc keeps no one project's page names. These checks pin the three rules inside the existing paragraphs, no
+ * heading of their own, and no plugin- or project-specific name in this general document.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

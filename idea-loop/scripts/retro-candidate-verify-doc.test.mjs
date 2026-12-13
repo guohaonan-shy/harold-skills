@@ -1,9 +1,8 @@
 /**
  * Tripwire — a retro candidate says how its change will be shown to have fixed the original problem.
  *
- * Spec writing-for-agents-pruning-layers, ticket 05. Before: the candidate format had seven fields
- * (信号 … 归并, 同类) and nothing that said, at the moment the human approves, how the change would be
- * verified; the replay case was only written at implementation time. These checks pin: a 「验证」 field in
+ * The human sees how the change will be verified at the moment they approve the candidate, not only when
+ * the replay case is written at implementation time. These checks pin: a 「验证」 field in
  * retro's candidate format (between 归并 and 同类) with its three ways of writing, the 做完的条件 counting
  * nine items and checking that field, the same field in the places that repeat the format (the pool file in
  * candidate-pool.md, the candidate block in decision-record.md, the shape in docs/records/index.md), and the

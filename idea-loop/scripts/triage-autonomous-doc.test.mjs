@@ -1,9 +1,7 @@
 /**
  * Tripwire — the weekly triage flips states on the triager's suggestion and never waits for the human.
  *
- * Spec dreaming-triage-autonomous, ticket 03. Before: issue-triage laid the results out as one table, pushed
- * 「N 个 issue 等你批」 and stopped until the human approved row by row; a rejected request was written into the
- * `out-of-scope` list from that step. What stays: no step waits for approval, canceled has three sources and an
+ * What the text has to carry: no step waits for approval, canceled has three sources and an
  * unsure request goes to triage, a push happens in two cases only (an issue left in backlog asking for more, a
  * suspected P0), `全部` runs batch after batch, and the `out-of-scope` record is written where the human
  * decides not to do it (issue-session's draft-spec), with only a pointer left in issue-triage.

@@ -5,9 +5,6 @@
  * made and removed with `dyna worktree`), no decision history is left, and an agent's description says its job and
  * deliverable, not who starts it.
  *
- * Before: the SKILL.md body was 4776 characters with the whole gate inline, routing.md ran `git worktree add` /
- * `git worktree remove` / `git rev-parse`, and the five agent descriptions read "seo-scan 在一次扫描要跑 … 时起它".
- *
  * SEO_DOCS_ROOT points the test at another copy of the plugin (e.g. the text before the change), to see it fail there first.
  */
 import { test } from 'node:test';

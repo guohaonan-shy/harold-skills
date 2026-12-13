@@ -2,10 +2,6 @@
  * Tripwire — pr-review points at other skills the way writing-for-agents says to: it names the skill
  * and the section, never a file inside another skill's references/, and an action that needs another
  * skill on the spot is written "用 Skill 工具调 <skill>，看它「<节>」".
- *
- * Spec no-decision-autopilot, ticket 03 (review round 2, C2 and C3). Before: deliver.md named
- * `idea-loop:pr`'s `references/description.md` directly, and the 开 issue row in pr-review's action
- * table only said "照 idea-loop:spec-status 的…".
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -69,7 +69,7 @@ test('the steps are written once: SKILL.md does not keep a copy', () => {
   assert.doesNotMatch(b, /dyna design md (lint|diff)/);
 });
 
-/** Review round 1 (ticket 01): the body opens straight on 「是什么」; 「结构」 holds the two-row table and two ### subsections. */
+/** The body opens straight on 「是什么」; 「结构」 holds the two-row table and two ### subsections. */
 test('the body opens on 「是什么」 with nothing in front of it', () => {
   const first = body(skill).split('\n').find((l) => l.trim() !== '');
   assert.equal(first, '## 是什么', `the body should open on "## 是什么", it opens on: ${first}`);

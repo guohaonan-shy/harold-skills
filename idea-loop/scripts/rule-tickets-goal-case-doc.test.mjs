@@ -2,7 +2,7 @@
  * Doc test — the reference an implementer reads for a rule ticket (implement/references/rule-tickets.md) says how to write a goal case,
  * next to the replay case (the one written from the human's words), in the same bullet and without a flow of its own.
  *
- * Spec skill-change-verify, ticket 01. It reads the document and catches a sentence being dropped; it cannot tell whether
+ * It reads the document and catches a sentence being dropped; it cannot tell whether
  * an implementer then writes a good goal case.
  */
 import { test } from 'node:test';
