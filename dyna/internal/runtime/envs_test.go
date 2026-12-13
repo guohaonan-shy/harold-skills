@@ -341,12 +341,13 @@ func TestAnEmptySelectionIsNoSelectionAndNeedsNoNotice(t *testing.T) {
 // ---- forced name, two markers, what is a description ----
 
 func TestAForcedNameIsAcceptedWhenADescriptionHasItAndRefusedOtherwiseWithTheKnownNames(t *testing.T) {
+	p := fakePlugin(t)
 	h := homeWith(t, map[string]string{"zed.md": zedDoc, "desk.md": deskDoc, "plain.md": noMarkerDoc})
-	if r := dyna(env("IDEA_LOOP_HOME", h, rt.EnvRuntime, "zed", "ZED_SESSION", ""), "runtime", "name"); r.code != 0 || r.stdout != "zed\n" {
+	if r := dyna(env(rt.EnvPluginRoot, p, "IDEA_LOOP_HOME", h, rt.EnvRuntime, "zed", "ZED_SESSION", ""), "runtime", "name"); r.code != 0 || r.stdout != "zed\n" {
 		t.Fatalf("forced zed: %+v", r)
 	}
 	for _, bad := range []string{"nope", "plain", "capabilities"} {
-		r := dyna(env("IDEA_LOOP_HOME", h, rt.EnvRuntime, bad), "runtime", "name")
+		r := dyna(env(rt.EnvPluginRoot, p, "IDEA_LOOP_HOME", h, rt.EnvRuntime, bad), "runtime", "name")
 		if r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, bad) {
 			t.Fatalf("%s: %+v", bad, r)
 		}
@@ -355,7 +356,7 @@ func TestAForcedNameIsAcceptedWhenADescriptionHasItAndRefusedOtherwiseWithTheKno
 		}
 	}
 	// no description at all: still an error, and it points at setup
-	r := dyna(env(rt.EnvRuntime, "zed"), "runtime", "name")
+	r := dyna(env(rt.EnvPluginRoot, p, rt.EnvRuntime, "zed"), "runtime", "name")
 	if r.code != 1 || !strings.Contains(r.stderr, "zed") || !strings.Contains(r.stderr, "/idea-loop:setup") {
 		t.Fatalf("%+v", r)
 	}
@@ -398,8 +399,9 @@ func TestTwoMarkersWithAValueTakeTheFirstByNameAndTheReferenceSaysWhich(t *testi
 }
 
 func TestOnlyFilesWithAMarkerLineAreEnvironmentsTheOthersAreNot(t *testing.T) {
+	p := fakePlugin(t)
 	h := homeWith(t, map[string]string{"zed.md": zedDoc, "plain.md": noMarkerDoc, "desk-mic.md": "# 细节\n\n## 随便\n", "selected": "desk\n"})
-	r := dyna(env("IDEA_LOOP_HOME", h, rt.EnvRuntime, "zzz"), "runtime", "name")
+	r := dyna(env(rt.EnvPluginRoot, p, "IDEA_LOOP_HOME", h, rt.EnvRuntime, "zzz"), "runtime", "name")
 	if !strings.Contains(r.stderr, "known: zed\n") {
 		t.Fatalf("known names: %s", r.stderr)
 	}
