@@ -1,5 +1,5 @@
 #!/bin/sh
-# dyna — this plugin's own launcher for the command line, called by path from the hooks and the MCP configs.
+# dyna — this plugin's own launcher for the command line, called by path from the hooks.
 #
 # It lives outside bin/ on purpose: Claude Code puts every plugin's bin/ on the session's PATH, and a second `dyna`
 # there would cover the one another plugin ships, with the wrong plugin directory behind it. Skill text writes plain
