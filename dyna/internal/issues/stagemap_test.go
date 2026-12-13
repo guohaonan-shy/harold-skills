@@ -83,7 +83,6 @@ func TestStageMapParseUnusedAndLegacySkipTriage(t *testing.T) {
 		t.Fatalf("SkipsTriage should be true when triage is marked 不用")
 	}
 
-	// Legacy triage：跳过 on a GitHub project without the new table
 	ghLegacy := "# Issue tracker：GitHub\n\ntriage：跳过\n"
 	smGH, err := ParseStageMap(ghLegacy)
 	if err != nil {
@@ -122,7 +121,6 @@ func TestStageMapDefaultGitHubWhenNoTable(t *testing.T) {
 }
 
 func TestStageMapValidationDetectsConflictsAndNamesStagesAndLines(t *testing.T) {
-	// Write vs Write overlap
 	conflictWrite := `# Issue tracker：Linear
 
 ## 状态
@@ -148,7 +146,6 @@ func TestStageMapValidationDetectsConflictsAndNamesStagesAndLines(t *testing.T) 
 		}
 	}
 
-	// Write vs Also overlap
 	conflictAlso := `# Issue tracker：Linear
 
 ## 状态
@@ -174,7 +171,6 @@ func TestStageMapValidationDetectsConflictsAndNamesStagesAndLines(t *testing.T) 
 		}
 	}
 
-	// Closed state overlapping with open stage state
 	conflictClosed := `# Issue tracker：Linear
 
 ## 状态

@@ -339,7 +339,6 @@ func TestALabelSwapAddsBeforeItRemoves(t *testing.T) {
 	f := newFake(open(1, "status:设计中"), open(2, "status:todo"))
 	f.labels = []string{"status:设计中", "status:todo", "status:in-design", "status:in-progress"}
 	f.strict = true
-	// the connection drops on the label write call: neither migrate nor set loses the original label
 	f.fails = func(args []string) bool {
 		return (args[0] == "issue" && args[1] == "edit" && contains(args, "--add-label")) ||
 			(args[0] == "api" && len(args) >= 4 && args[2] == "PUT" && strings.HasSuffix(args[3], "/labels"))
@@ -437,7 +436,6 @@ func TestSetOpenStageReplacesLabelsInOneAtomicCall(t *testing.T) {
 	eq(t, r.code, 0, r.err)
 	eq(t, sorted(f.issues[1].Labels), []string{"kind:bug", "priority:P1", "status:in-progress"})
 
-	// Must be exactly one label-write call (PUT .../issues/1/labels), never two issue edit calls.
 	var labelWrites [][]string
 	for _, c := range f.calls {
 		if (c[0] == "issue" && c[1] == "edit") || (c[0] == "api" && len(c) >= 4 && strings.HasSuffix(c[3], "/labels")) {
@@ -448,7 +446,6 @@ func TestSetOpenStageReplacesLabelsInOneAtomicCall(t *testing.T) {
 	eq(t, labelWrites[0][0], "api")
 	eq(t, labelWrites[0][2], "PUT")
 
-	// When the single replacement call fails, original labels stay untouched (no half-flip).
 	f2 := newFake(open(2, "kind:bug", "status:todo"))
 	f2.fails = func(args []string) bool {
 		return args[0] == "api" && len(args) >= 4 && strings.HasSuffix(args[3], "/labels")
@@ -471,7 +468,6 @@ func TestSetCloseRelabelFailureExplainsWhereItStoppedAndRerunIsIdempotent(t *tes
 	}
 	eq(t, sorted(f.issues[1].Labels), []string{"kind:bug", "status:in-review"})
 
-	// Rerun finishes removing status:* without closing again.
 	closeCallsBefore := 0
 	for _, c := range f.calls {
 		if c[0] == "issue" && c[1] == "close" {

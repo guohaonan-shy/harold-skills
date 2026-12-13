@@ -449,7 +449,6 @@ type commentError struct{ err error }
 func (e *commentError) Error() string { return e.err.Error() }
 func (e *commentError) Unwrap() error { return e.err }
 
-// closeRelabelError marks a failure removing status:* labels after the issue was already closed.
 type closeRelabelError struct {
 	reason string
 	err    error
@@ -1273,7 +1272,6 @@ func checkFlip(gh GH, docs, state string, ref spec.IssueRef, o FlipOpts) (flip, 
 		}
 		if !it.Open {
 			if f.cur == state && hasStatusLabel(it.Labels) {
-				// Interrupted close: the issue was already closed in this target state, only status:* cleanup remains.
 				return f, nil
 			}
 			return f, fmt.Errorf("#%d 已关闭（%s），done / canceled 之后不再翻；重开是人的事", ref.Num, f.cur)

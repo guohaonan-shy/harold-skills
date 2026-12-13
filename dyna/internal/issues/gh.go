@@ -321,9 +321,6 @@ func sameLabelSet(a, b []string) bool {
 	return true
 }
 
-// replaceLabels replaces the entire label set of issue #n in a single GitHub REST API call
-// (PUT /repos/{owner}/{repo}/issues/{n}/labels, or DELETE when want is empty).
-// When current and want already have the same labels, no request is sent.
 func replaceLabels(gh GH, n int, current, want []string) error {
 	if sameLabelSet(current, want) {
 		return nil

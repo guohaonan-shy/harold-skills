@@ -126,7 +126,6 @@ func isNoneToken(s string) bool {
 	return t == "" || t == "无" || t == "-" || t == "—" || t == "none"
 }
 
-// findStageTable returns the header and data rows (with 1-based line numbers) of the first table under `## 状态`.
 func findStageTable(md string) (header []string, rows []tableRow, found bool) {
 	lines := strings.Split(md, "\n")
 	secStart := -1
