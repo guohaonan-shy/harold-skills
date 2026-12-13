@@ -12,7 +12,9 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   foreignIdeaLoopNames,
+  foreignIdeaLoopShortNames,
   foreignSeoNames,
+  foreignSeoShortNames,
   ideaLoopSeoCoupledLines,
   seoCoupledLines,
   show,
@@ -23,8 +25,9 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 // ---------- seo-expert side rules (1 to 5), each seen red ----------
 
 const FOREIGN_IDEA = ['dreaming', 'issue-session', 'pr-review', 'issue-triager'];
+const FOREIGN_IDEA_SHORT = ['pr', 'setup', 'grill', 'issues', 'verify', 'tdd', 'retro', 'implement', 'evidence'];
 const MODULES = ['seo', 'writer', 'home', 'issues', 'runtime', 'plugin', 'worktree', 'pr', 'test', 'version'];
-const seoRulesOf = (file, text) => seoCoupledLines({ file, text, foreign: FOREIGN_IDEA, modules: MODULES }).map((v) => v.rule);
+const seoRulesOf = (file, text) => seoCoupledLines({ file, text, foreign: FOREIGN_IDEA, shortForeign: FOREIGN_IDEA_SHORT, modules: MODULES }).map((v) => v.rule);
 
 test('rule 1: idea-loop\'s name in any spelling is red inside seo-expert', () => {
   assert.deepEqual(seoCoupledLines({ file: 'a.md', text: 'x\n装了 Idea-Loop 再来\n', foreign: [], modules: [] }), [
@@ -83,14 +86,38 @@ test('rule 3 in scripts: unauthorized dyna commands are red, launcher self/versi
   }
 });
 
-test('rule 4: idea-loop skill/agent names are red inside seo-expert', () => {
-  for (const text of ['交给 issue-session', '走 `pr-review` 门禁', 'dreaming 时', '由 issue-triager 分流']) {
+test('rule 4: idea-loop skill/agent names are red inside seo-expert (including short names in explicit skill context)', () => {
+  for (const text of [
+    '交给 issue-session',
+    '走 `pr-review` 门禁',
+    'dreaming 时',
+    '由 issue-triager 分流',
+    '调用 pr 技能',
+    '调用 setup 技能',
+    '跑 `grill` skill',
+    '走 /issues 处理',
+    '调 :verify 复核',
+    '用 `tdd` 技能',
+    '兄弟 skill retro',
+    '调用 implement 技能',
+    '调 evidence 技能',
+  ]) {
     assert.deepEqual(seoRulesOf('a.md', text), [4], text);
   }
-  for (const text of ['daydreaming', 'my-pr-review']) {
+  for (const text of [
+    'daydreaming',
+    'my-pr-review',
+    'open a PR',
+    'initial setup guide',
+    'verify the live URL',
+    'https://example.com/setup',
+    'references/principles.md',
+    'without git/pr commands',
+  ]) {
     assert.deepEqual(seoRulesOf('a.md', text), [], text);
   }
   assert.deepEqual(foreignIdeaLoopNames(['to-spec', 'pr', 'dreaming', 'seo-scan'], ['seo-scan']), ['to-spec', 'dreaming']);
+  assert.deepEqual(foreignIdeaLoopShortNames(['to-spec', 'pr', 'setup', 'dreaming', 'seo-scan'], ['seo-scan']), ['pr', 'setup']);
 });
 
 test('rule 5: concrete Bot carrier wording is red inside seo-expert; search/AI crawlers are not', () => {
@@ -121,14 +148,36 @@ test('rule 7: type:seo labels are red inside idea-loop', () => {
   assert.deepEqual(ideaRulesOf('a.md', 'type:bug 与 type:feat'), []);
 });
 
-test('rule 8: seo-expert skill/agent names are red inside idea-loop; ordinary words like cover are not', () => {
-  for (const text of ['调 `seo-writing`', '派 results-analyst 查', '先跑 seo-publish', '调 `idea-loop:cover`', '调 `idea-loop:og`']) {
+test('rule 8: seo-expert skill/agent names are red inside idea-loop (including short names in explicit skill context); ordinary words like cover letter are not', () => {
+  for (const text of [
+    '调 `seo-writing`',
+    '派 results-analyst 查',
+    '先跑 seo-publish',
+    '调 `idea-loop:cover`',
+    '调 `idea-loop:og`',
+    '调用 cover 技能',
+    '调用 og 技能',
+    '跑 /cover 出封面',
+    '走 /og 出分享卡',
+    '调 :cover',
+    '调 :og',
+    '兄弟 skill og',
+  ]) {
     assert.deepEqual(ideaRulesOf('a.md', text), [8], text);
   }
-  for (const text of ['cover all edge cases', 'the coverage report', 'blog post']) {
+  for (const text of [
+    'cover letter',
+    'cover all edge cases',
+    'the coverage report',
+    'blog post',
+    'property="og:image"',
+    '/images/cover.png',
+    '/og.png',
+  ]) {
     assert.deepEqual(ideaRulesOf('a.md', text), [], text);
   }
   assert.deepEqual(foreignSeoNames(['seo-scan', 'cover', 'og', 'geo-analyst'], []), ['seo-scan', 'geo-analyst']);
+  assert.deepEqual(foreignSeoShortNames(['seo-scan', 'cover', 'og', 'geo-analyst'], []), ['cover', 'og']);
 });
 
 test('rule 9: dyna seo commands are red inside idea-loop', () => {
@@ -152,7 +201,7 @@ test('pre-split origin/main baseline fails both directions of the guard', (t) =>
     return;
   }
   const oldSeoScan = git('show', 'origin/main:idea-loop/skills/seo/seo-scan/SKILL.md');
-  const oldSeoViolations = seoCoupledLines({ file: 'seo-expert/skills/seo-scan/SKILL.md', text: oldSeoScan, foreign: FOREIGN_IDEA, modules: MODULES });
+  const oldSeoViolations = seoCoupledLines({ file: 'seo-expert/skills/seo-scan/SKILL.md', text: oldSeoScan, foreign: FOREIGN_IDEA, shortForeign: FOREIGN_IDEA_SHORT, modules: MODULES });
   assert.ok(oldSeoViolations.length > 0, 'pre-split seo-scan must trigger seo-expert coupling rules');
 
   const oldPrReview = git('show', 'origin/main:idea-loop/skills/engineering/pr-review/SKILL.md');
@@ -186,7 +235,8 @@ const modules = [...new Set([...JSON.parse(read('dyna/registry/current.json')).c
 test('real seo-expert has 13 skills + 6 agents and 0 coupling violations (rules 1 to 5)', () => {
   assert.equal(seoNames.length, 19, `expected 13 skills + 6 agents, got ${seoNames.length}: ${seoNames.join(', ')}`);
   const foreign = foreignIdeaLoopNames(ideaLoopNames, seoNames);
-  const violations = filesOf('seo-expert').flatMap((file) => seoCoupledLines({ file, text: read(file), foreign, modules }));
+  const shortForeign = foreignIdeaLoopShortNames(ideaLoopNames, seoNames);
+  const violations = filesOf('seo-expert').flatMap((file) => seoCoupledLines({ file, text: read(file), foreign, shortForeign, modules }));
   assert.deepEqual(violations.map(show), [], `\n${violations.map(show).join('\n')}`);
 });
 

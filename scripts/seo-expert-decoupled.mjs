@@ -32,6 +32,25 @@ const TYPE_SEO_LABEL = /type:seo(?:\/[a-z0-9-]+)?/i;
 
 const named = (names) => new RegExp(`(?<![\\w-])(?:${names.join('|')})(?![\\w-])`, 'g');
 
+/**
+ * Explicit skill/agent invocation context for unhyphenated short names (e.g. `pr`, `setup`, `cover`, `og`),
+ * avoiding false positives on ordinary prose like "open a PR" or "cover letter".
+ */
+const shortSkillInvocation = (names) => {
+  const alts = names.join('|');
+  const qOpen = '[`\'"「『]?';
+  const qClose = '[`\'"」』]?';
+  return new RegExp(
+    [
+      `(?:调用|调|跑|走|用|执行|启动|触发|进|交由|交给|派|\\b(?:run|invoke|call|use))\\s*${qOpen}(?:${alts})${qClose}\\s*(?:技能|skill|子代理|代理|agent)(?![\\w-])`,
+      `(?:技能|skill|子代理|代理|agent)\\s*[:：]?\\s*${qOpen}(?:${alts})${qClose}(?![\\w-])`,
+      `(?<![\\w./:-])/(?:${alts})(?![\\w./\\\\-])`,
+      `(?<![\\w:/-])(?:[a-z][a-z0-9-]*)?:(?:${alts})(?![\\w-])`,
+    ].join('|'),
+    'i',
+  );
+};
+
 function isAllowedSeoCommand([module]) {
   if (!/^[a-z]/.test(module ?? '')) return true;
   return module === 'seo' || module === 'writer';
@@ -63,14 +82,24 @@ function scriptCalls(file, text, modules) {
     .filter(({ words: [module] }) => module === 'self' || modules.includes(module));
 }
 
-/** Names seo-expert may not write: idea-loop's hyphenated skills/agents and `dreaming`, less own names. */
+/** Names seo-expert may not write bare: idea-loop's hyphenated skills/agents and `dreaming`, less own names. */
 export function foreignIdeaLoopNames(ideaLoopNames, ownNames) {
   return ideaLoopNames.filter((n) => (n.includes('-') || n === 'dreaming') && !ownNames.includes(n));
 }
 
-/** Names idea-loop may not write: seo-expert's hyphenated skills/agents (bare short words like `cover`/`og` are checked with namespace). */
+/** Unhyphenated short idea-loop skill/agent names checked in explicit skill invocation contexts. */
+export function foreignIdeaLoopShortNames(ideaLoopNames, ownNames) {
+  return ideaLoopNames.filter((n) => !n.includes('-') && n !== 'dreaming' && !ownNames.includes(n));
+}
+
+/** Names idea-loop may not write bare: seo-expert's hyphenated skills/agents. */
 export function foreignSeoNames(seoNames, ownNames) {
   return seoNames.filter((n) => n.includes('-') && !ownNames.includes(n));
+}
+
+/** Unhyphenated short seo-expert skill/agent names checked in explicit skill invocation contexts. */
+export function foreignSeoShortNames(seoNames, ownNames) {
+  return seoNames.filter((n) => !n.includes('-') && !ownNames.includes(n));
 }
 
 /**
@@ -78,17 +107,18 @@ export function foreignSeoNames(seoNames, ownNames) {
  *   1  idea-loop's name (any case, hyphen or underscore);
  *   2  an issue state: `in-design`, or `status:` with a state name right after it;
  *   3  a dyna command other than `seo …` or `writer …`, in markdown code, .json, or scripts;
- *   4  the name of one of idea-loop's skills or agents (`foreign`, from foreignIdeaLoopNames);
+ *   4  the name of one of idea-loop's skills or agents (`foreign` bare, or `shortForeign` in explicit skill invocation context);
  *   5  concrete Bot carrier wording (not search/AI crawlers like Googlebot or GPTBot).
  */
-export function seoCoupledLines({ file, text, foreign, modules }) {
+export function seoCoupledLines({ file, text, foreign, shortForeign = [], modules }) {
   const out = [];
   const foreignName = foreign.length ? named(foreign) : null;
+  const shortForeignName = shortForeign.length ? shortSkillInvocation(shortForeign) : null;
   text.split('\n').forEach((l, i) => {
     const add = (rule) => out.push({ file, line: i + 1, rule, text: l.trim().slice(0, 120) });
     if (IDEA_LOOP_NAME.test(l)) add(1);
     if (ISSUE_STATE.test(l)) add(2);
-    if (foreignName && l.search(foreignName) >= 0) add(4);
+    if ((foreignName && l.search(foreignName) >= 0) || (shortForeignName && shortForeignName.test(l))) add(4);
     if (BOT_CARRIER.test(l)) add(5);
   });
   const isScript = !/(\.(md|json)|\/dyna-version)$/.test(file);
@@ -103,19 +133,25 @@ export function seoCoupledLines({ file, text, foreign, modules }) {
  * Rules 6 to 9, over one file of idea-loop:
  *   6  seo-expert's name (any case, hyphen or underscore);
  *   7  `type:seo` label (bare or `type:seo/<subtype>`);
- *   8  any seo-expert skill or agent name (hyphenated names bare, or any seo-expert name with `<plugin>:` prefix);
+ *   8  any seo-expert skill or agent name (hyphenated names bare, short names in explicit skill invocation context, or any name with `<plugin>:` prefix);
  *   9  a `dyna seo` command call in markdown code, .json, or scripts.
  */
 export function ideaLoopSeoCoupledLines({ file, text, seoNames, modules }) {
   const out = [];
   const hyphenated = foreignSeoNames(seoNames, []);
+  const shortNames = foreignSeoShortNames(seoNames, []);
   const bareSeoName = hyphenated.length ? named(hyphenated) : null;
+  const shortSeoName = shortNames.length ? shortSkillInvocation(shortNames) : null;
   const prefixedSeoName = seoNames.length ? new RegExp(`(?:idea-loop|seo-expert):(?:${seoNames.join('|')})(?![\\w-])`) : null;
   text.split('\n').forEach((l, i) => {
     const add = (rule) => out.push({ file, line: i + 1, rule, text: l.trim().slice(0, 120) });
     if (SEO_EXPERT_NAME.test(l)) add(6);
     if (TYPE_SEO_LABEL.test(l)) add(7);
-    if ((bareSeoName && l.search(bareSeoName) >= 0) || (prefixedSeoName && prefixedSeoName.test(l))) add(8);
+    if (
+      (bareSeoName && l.search(bareSeoName) >= 0)
+      || (shortSeoName && shortSeoName.test(l))
+      || (prefixedSeoName && prefixedSeoName.test(l))
+    ) add(8);
   });
   const isScript = !/(\.(md|json)|\/dyna-version)$/.test(file);
   for (const { line, words } of isScript ? scriptCalls(file, text, modules) : dynaMentions(file, text)) {
