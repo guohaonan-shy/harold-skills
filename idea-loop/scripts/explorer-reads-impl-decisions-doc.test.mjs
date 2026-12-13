@@ -2,10 +2,8 @@
  * Tripwire — the explorer reads the spec's 「测试决策」 and 「实现决策」, uses the latter only as a starting point for
  * locating code, and says why the other sections are not read.
  *
- * Spec explorer-reads-impl-decisions, ticket 01 (issue #161). Before: explorer.md's 「你收到」 said the spec was read
- * for 「测试决策」 only, while the implementer was already allowed to read any section — so a module the spec's
- * 「实现决策」 names was searched for again by every parallel implementer, and the notes never covered it.
- * These checks pin the sentences that carry the change; the explorer's frontmatter and its 「写什么」 / 「交回」
+ * A module the spec's 「实现决策」 names is located once in the shared notes, not searched for again by every parallel
+ * implementer. These checks pin the sentences that say so; the explorer's frontmatter and its 「写什么」 / 「交回」
  * rules are deliberately left alone.
  */
 import { test } from 'node:test';

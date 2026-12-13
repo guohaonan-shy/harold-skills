@@ -2,8 +2,6 @@
  * `dyna home map` is what the SessionStart hook runs to inject the project map of the repository (or worktree) a
  * session opened in. The tests build a fake home, a fake git repository with an `origin` and a worktree of it in a
  * temporary directory, run the command registered in hooks.json through a shell exactly as the host does, and read stdout.
- *
- * Spec home-bootstrap, ticket 01.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -185,7 +183,7 @@ test('a project name that would leave projects/ is never matched', () => {
   assert.equal(run(code, home).stdout, '');
 });
 
-// ---- the 项目目录 line (spec skills-read-home, ticket 01) ----------------------------------------
+// ---- the 项目目录 line ----------------------------------------
 
 /** A world whose project directory in home has a docs/, i.e. one that has moved; home has a committer identity. */
 function moved(opts = {}) {
