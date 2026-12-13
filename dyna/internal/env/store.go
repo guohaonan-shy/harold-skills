@@ -88,7 +88,7 @@ func validateJSONValue(spec KeySpec, v any, rt RuntimeSource) (any, error) {
 		default:
 			return nil, fmt.Errorf("要写正整数（大于 0）或「不设」，当前类型不对（%v）", v)
 		}
-	case KindPeriods, KindSkip, KindRuntime:
+	case KindPeriods, KindSkip, KindRuntime, KindStatusID:
 		s, ok := v.(string)
 		if !ok {
 			return nil, fmt.Errorf("必须是字符串，当前类型不对（%v）", v)

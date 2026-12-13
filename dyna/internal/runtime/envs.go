@@ -1,7 +1,7 @@
 package runtime
 
 // Which environments dyna knows, and which one this session is in. Nothing is listed in code: an environment is a
-// description file with a marker line, kept in one of three places (see Places). The plugin carries none.
+// description file with a marker line, kept in one of four places (see Places).
 
 import (
 	"os"
@@ -15,6 +15,7 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/gitrun"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/pluginroot"
 )
 
 const (
@@ -23,6 +24,9 @@ const (
 
 	// SetupHint is what a session is told when dyna cannot tell which environment it is in.
 	SetupHint = "跑 `/idea-loop:setup`"
+
+	// PluginPlaceLabel is the label of the plugin's own runtime/ directory in Places.
+	PluginPlaceLabel = "插件"
 
 	markerPrefix = "标记："
 	basePrefix   = "基于："
@@ -101,7 +105,7 @@ func BaseOf(text string) string {
 	return ""
 }
 
-// Place is one of the three directories descriptions are looked for in.
+// Place is one of the four directories descriptions are looked for in.
 type Place struct {
 	// Label says which one it is, for the sentences that name a file's origin.
 	Label string
@@ -115,7 +119,8 @@ type Place struct {
 //     common git directory (a worktree has the same main checkout as the repository it was made from); skipped
 //     when cwd is not in a git repository;
 //  2. home: <home>/runtime;
-//  3. the user's root directory: ~/.idea-loop/runtime.
+//  3. the user's root directory: ~/.idea-loop/runtime;
+//  4. the plugin: <plugin>/runtime.
 func Places(env home.Env, cwd string) []Place {
 	var out []Place
 	if main := mainCheckout(cwd); main != "" {
@@ -126,6 +131,9 @@ func Places(env home.Env, cwd string) []Place {
 	}
 	if u := home.UserHome(env); u != "" && filepath.IsAbs(u) {
 		out = append(out, Place{"用户根目录", filepath.Join(u, ".idea-loop", DataDir)})
+	}
+	if root := pluginroot.Resolve(env); root != "" {
+		out = append(out, Place{PluginPlaceLabel, filepath.Join(root, DataDir)})
 	}
 	return out
 }
@@ -185,7 +193,7 @@ func mdNames(dir string) []string {
 	return out
 }
 
-// Found is every description with a marker line in the three places, the first place's files first. A name found
+// Found is every description with a marker line in the four places, the first place's files first. A name found
 // in more than one place appears once per place; Known is the ones that are used.
 func Found(env home.Env, cwd string) []Doc {
 	var docs []Doc

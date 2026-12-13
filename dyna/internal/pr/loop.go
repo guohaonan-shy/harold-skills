@@ -55,7 +55,7 @@ import (
 
 // Kinds an entry may have, and where a report may come from.
 var (
-	Kinds = []string{"pause", "review", "replay"}
+	Kinds = []string{"pause", "review", "replay", "verify"}
 	Froms = []string{"impl", "review"}
 )
 
@@ -97,16 +97,21 @@ type Entry struct {
 	Kind    string
 	Round   int
 	Source  string
+	Head    string
+	Attempt int
 	Body    string
 	Rulings int
 	Settled bool
 }
 
 type marker struct {
-	kind  string
-	round float64
-	from  string
-	hasFr bool
+	kind    string
+	round   float64
+	from    string
+	hasFr   bool
+	head    string
+	badHead bool
+	attempt int
 }
 
 // readMarker reads the JSON of an entry or archive marker. ok is false when it is not an object.
@@ -125,6 +130,19 @@ func readMarker(text string) (marker, bool) {
 			m.from = "\x00"
 		}
 	}
+	if v, has := raw["head"]; has {
+		s, isStr := v.(string)
+		if !isStr {
+			m.badHead = true
+		} else {
+			m.head = s
+		}
+	}
+	if v, has := raw["attempt"]; has {
+		if a, isNum := v.(float64); isNum && a == math.Trunc(a) && a >= 1 && a <= 9007199254740991 {
+			m.attempt = int(a)
+		}
+	}
 	if r, isNum := raw["round"].(float64); !isNum || r != math.Trunc(r) || math.Abs(r) > 9007199254740991 {
 		m.round = math.NaN()
 	}
@@ -140,22 +158,24 @@ func ParseLoop(text string) ([]Entry, error) {
 		kind   string
 		round  int
 		source string
+		head   string
 		lines  []string
 	}
 	var drafts []draft
 	for _, line := range strings.Split(text, "\n") {
 		if m := entryRe.FindStringSubmatch(line); m != nil {
 			rec, ok := readMarker(m[1])
-			if !ok || !oneOf(Kinds, rec.kind) || math.IsNaN(rec.round) || (rec.hasFr && !oneOf(Froms, rec.from)) {
+			if !ok || !oneOf(Kinds, rec.kind) || math.IsNaN(rec.round) || (rec.hasFr && !oneOf(Froms, rec.from)) || rec.badHead {
 				return nil, fmt.Errorf("bad entry marker: %s", line)
 			}
-			drafts = append(drafts, draft{kind: rec.kind, round: int(rec.round), source: sourceOf(rec.kind, rec.from)})
+			drafts = append(drafts, draft{kind: rec.kind, round: int(rec.round), source: sourceOf(rec.kind, rec.from), head: rec.head})
 		} else if len(drafts) > 0 {
 			d := &drafts[len(drafts)-1]
 			d.lines = append(d.lines, line)
 		}
 	}
 	entries := make([]Entry, 0, len(drafts))
+	seen := map[string]int{}
 	for _, d := range drafts {
 		body := trim(strings.Join(d.lines, "\n"))
 		rulings := len(rulingRe.FindAllStringIndex(body, -1))
@@ -163,26 +183,66 @@ func ParseLoop(text string) ([]Entry, error) {
 		// done. A report asks when it carries a 要你决定 section (its unticked 要你看的 items wait for the PR
 		// description's 要你做的事 instead); a replay asks when something failed (it carries a 要你决定 until the
 		// human has ruled). Older files marked it with a bold **要你决定** inside an item, or, for a stop report,
-		// a 需要你决定 heading: still read.
+		// a 需要你决定 heading: still read. A verify entry is a verification record, not a report waiting on a ruling.
 		asksHuman := asksRe.MatchString(body)
 		askedNothing := rulings == 0 && !asksHuman
 		var settled bool
-		if rulings > 0 {
+		if d.kind == "verify" {
+			settled = true
+		} else if rulings > 0 {
 			settled = actedRe.MatchString(body[strings.LastIndex(body, "### 你的批示"):])
 		} else {
 			settled = askedNothing && actedRe.MatchString(body)
 		}
-		entries = append(entries, Entry{Kind: d.kind, Round: d.round, Source: d.source, Body: body, Rulings: rulings, Settled: settled})
+		from := ""
+		if d.source == "impl" && d.kind == "review" {
+			from = "impl"
+		}
+		baseKey := keyOf(d.kind, from, float64(d.round), d.head, 0)
+		seen[baseKey]++
+		attempt := 0
+		if seen[baseKey] > 1 {
+			attempt = seen[baseKey]
+		}
+		entries = append(entries, Entry{Kind: d.kind, Round: d.round, Source: d.source, Head: d.head, Attempt: attempt, Body: body, Rulings: rulings, Settled: settled})
 	}
 	return entries, nil
 }
 
+// HasVerifyForRound reports whether entries contain a verify record for the given review round.
+// For round > 1, the verify entry must appear after the previous review round so an earlier
+// misnumbered verify entry cannot satisfy a later round.
+func HasVerifyForRound(entries []Entry, round int) bool {
+	start := 0
+	if round > 1 {
+		prevIdx := -1
+		for i, e := range entries {
+			if e.Kind == "review" && e.Source == "review" && e.Round == round-1 {
+				prevIdx = i
+			}
+		}
+		if prevIdx < 0 {
+			return false
+		}
+		start = prevIdx + 1
+	}
+	for _, e := range entries[start:] {
+		if e.Kind == "verify" && e.Round == round {
+			return true
+		}
+	}
+	return false
+}
+
 // NextRound is the next round number. `review` counts review rounds, `review` with from=impl counts the reports
-// written while implementing (the older `pause` entries included), `replay` counts replays.
+// written while implementing (the older `pause` entries included), `verify` returns the upcoming review round
+// (so retries before that review lands stay in the same round), and `replay` counts replays.
 func NextRound(entries []Entry, kind, from string) int {
 	source := sourceOf(kind, from)
 	if kind == "pause" {
 		source = sourceOf("review", "impl")
+	} else if kind == "verify" {
+		source = sourceOf("review", "")
 	}
 	top := 0
 	for _, e := range entries {
@@ -210,20 +270,42 @@ func Unsettled(entries []Entry) []Ref {
 	return out
 }
 
-// An entry is told apart by what it is (kind), where it came from and its round, so that review round 2 and
-// implementation report 2 are two entries, and a marker written before the kinds were merged still matches.
-func keyOf(kind, from string, round float64) string {
-	return fmt.Sprintf("%s:%s:%s", kind, sourceOf(kind, from), strconv.FormatFloat(round, 'f', -1, 64))
+// An entry is told apart by what it is (kind), where it came from, its round, and (for verify retries within
+// the same round) its head and attempt index, so that review round 2 and implementation report 2 are two
+// entries, repeated verifies in one round each archive once, and older markers without head still match.
+func keyOf(kind, from string, round float64, head string, attempt int) string {
+	k := fmt.Sprintf("%s:%s:%s", kind, sourceOf(kind, from), strconv.FormatFloat(round, 'f', -1, 64))
+	if head != "" {
+		k += ":" + head
+	}
+	if attempt > 1 {
+		k += "#" + strconv.Itoa(attempt)
+	}
+	return k
+}
+
+func archiveMarker(kind string, round int, from, head string, attempt int) string {
+	k, _ := json.Marshal(kind)
+	var b strings.Builder
+	fmt.Fprintf(&b, `<!-- idea-loop-archive {"kind":%s,"round":%d`, k, round)
+	if from != "" {
+		f, _ := json.Marshal(from)
+		fmt.Fprintf(&b, `,"from":%s`, f)
+	}
+	if head != "" {
+		h, _ := json.Marshal(head)
+		fmt.Fprintf(&b, `,"head":%s`, h)
+	}
+	if attempt > 1 {
+		fmt.Fprintf(&b, `,"attempt":%d`, attempt)
+	}
+	b.WriteString(`} -->`)
+	return b.String()
 }
 
 // ArchiveMarker is the line that marks a comment as the archive of one entry.
 func ArchiveMarker(kind string, round int, from string) string {
-	k, _ := json.Marshal(kind)
-	if from != "" {
-		f, _ := json.Marshal(from)
-		return fmt.Sprintf("<!-- idea-loop-archive {\"kind\":%s,\"round\":%d,\"from\":%s} -->", k, round, f)
-	}
-	return fmt.Sprintf("<!-- idea-loop-archive {\"kind\":%s,\"round\":%d} -->", k, round)
+	return archiveMarker(kind, round, from, "", 0)
 }
 
 // ToArchive is the entries not yet posted to the PR, judged by the markers on its existing comments (their bodies).
@@ -242,7 +324,7 @@ func ToArchive(entries []Entry, comments []string) []Entry {
 		if rec.hasFr {
 			from = rec.from
 		}
-		posted[keyOf(rec.kind, from, rec.round)] = true
+		posted[keyOf(rec.kind, from, rec.round, rec.head, rec.attempt)] = true
 	}
 	var out []Entry
 	for _, e := range entries {
@@ -250,7 +332,7 @@ func ToArchive(entries []Entry, comments []string) []Entry {
 		if e.Source == "impl" && e.Kind == "review" {
 			from = "impl"
 		}
-		if !posted[keyOf(e.Kind, from, float64(e.Round))] {
+		if !posted[keyOf(e.Kind, from, float64(e.Round), e.Head, e.Attempt)] {
 			out = append(out, e)
 		}
 	}
@@ -297,6 +379,8 @@ func ArchiveBody(e Entry) (string, error) {
 		label = fmt.Sprintf("第 %d 次停下", e.Round)
 	case e.Kind == "review":
 		label = fmt.Sprintf("review 第 %d 轮", e.Round)
+	case e.Kind == "verify":
+		label = fmt.Sprintf("全局验证第 %d 轮", e.Round)
 	default:
 		label = fmt.Sprintf("规则回放第 %d 次", e.Round)
 	}
@@ -304,7 +388,11 @@ func ArchiveBody(e Entry) (string, error) {
 	if impl {
 		from = "impl"
 	}
-	body := ArchiveMarker(e.Kind, e.Round, from) + "\n" + fmt.Sprintf("> 记录：%s在会话里进行，下面是原样的汇报、批示和处理结果。\n\n%s", label, e.Body)
+	note := fmt.Sprintf("> 记录：%s在会话里进行，下面是原样的汇报、批示和处理结果。", label)
+	if e.Kind == "verify" {
+		note = fmt.Sprintf("> 记录：%s在会话里进行，下面是原样的验证记录。", label)
+	}
+	body := archiveMarker(e.Kind, e.Round, from, e.Head, e.Attempt) + "\n" + note + "\n\n" + e.Body
 	if n := jsLen(body); n > maxComment {
 		return "", fmt.Errorf("%s is %d characters (limit %d); fold detail in the file before archiving", label, n, maxComment)
 	}

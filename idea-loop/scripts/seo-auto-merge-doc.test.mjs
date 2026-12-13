@@ -41,6 +41,12 @@ test('seo-auto-merge.md writes the SEO exception to 「只由我做」 as three 
   assert.match(guard, /缺一条[^\n]*只由人合并/, 'a missing condition goes back to 只由人合并');
 });
 
+test('seo-auto-merge.md condition list requires 全局验证没有不成立', () => {
+  const conditions = section(AUTO, '判断：全部满足才自动合并');
+  assert.ok(conditions, 'seo-auto-merge.md has a 判断：全部满足才自动合并 section');
+  assert.match(conditions, /^\d+\.\s+[^\n]*全局验证没有不成立/m, 'condition list must include 全局验证没有不成立');
+});
+
 test('merge.md lets Claude merge the revert PR a failed post-deploy check opens, as the SEO exception', () => {
   const guard = MERGE;
   assert.match(guard, /revert PR/);

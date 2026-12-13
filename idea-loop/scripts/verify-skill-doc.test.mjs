@@ -26,13 +26,13 @@ test('the model can call verify, it carries its licence, and its text names no s
   assert.doesNotMatch(raw, /cursor|pstack|verify-this/i);
 });
 
-test('verify has six steps, three verdicts, five kinds of claim with what does not count, and the four rules', () => {
+test('verify has six steps, three verdicts, six kinds of claim with what does not count, and the four rules', () => {
   assert.equal(section('步骤').match(/^\d\. \*\*/gm)?.length, 6);
   assert.match(section('步骤'), /做到第 3 步就下结论/);
   assert.deepEqual([...section('结论').matchAll(/^- \*\*(.+?)\*\*/gm)].map((m) => m[1]), ['成立', '不成立', '判断不了']);
   const rows = section('场景表').split('\n').filter((l) => l.startsWith('|'));
   assert.match(rows[0], /怎么复现 \| 怎么证明修好 \| 不算数的/);
-  assert.deepEqual(rows.slice(2).map((r) => r.split('|')[1].trim()), ['逻辑、接口、命令行', '界面', '线上发生过几次', 'AI 偶尔出错', '外部服务保证什么']);
+  assert.deepEqual(rows.slice(2).map((r) => r.split('|')[1].trim()), ['逻辑、接口、命令行', '界面', '线上发生过几次', 'AI 偶尔出错', '性能、速度、省 token', '外部服务保证什么']);
   assert.match(section('场景表'), /故意造故障/);
   assert.equal(section('判真假的规矩').match(/^- \*\*/gm)?.length, 4);
   assert.match(raw, /推测，未核实/);

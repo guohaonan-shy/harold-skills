@@ -1,5 +1,5 @@
 {
-  "version": "0.0.50",
+  "version": "0.0.51",
   "commands": [
     {
       "command": "agent claude run",
@@ -2408,7 +2408,7 @@
       "command": "pr body set",
       "module": "pr",
       "use": "set <owner/repo> <pr> <section> <content.md>",
-      "summary": "把文件的内容写成 PR 描述的这一节（空内容删掉这一节）；结构不对就拒写：问题、证据没有视图（同时打印 evidence 的视图菜单）、概要超两个视图、之前之后不成对或组数少于问题的件数、合并风险缺门和影响面、要你做的事不是复选框、除概要外写了提交号、函数名、文件路径、接口地址",
+      "summary": "把文件的内容写成 PR 描述的这一节（空内容删掉这一节）；结构不对就拒写：问题、证据没有视图（同时打印 evidence 的视图菜单）、概要超两个视图、之前之后不成对或组数少于问题的件数、「没验成」缺试过的方法或卡点、合并风险缺门和影响面、要你做的事不是复选框、除概要外写了提交号、函数名、文件路径、接口地址",
       "caller": "session",
       "next": "",
       "args": [
@@ -2663,7 +2663,7 @@
       "command": "pr loop next",
       "module": "pr",
       "use": "next <file> <kind> [impl]",
-      "summary": "打印下一个轮次号：kind 是 review（review 轮；带 impl 数实现阶段的汇报）、pause（旧）或 replay",
+      "summary": "打印下一个轮次号：kind 是 review（review 轮，起第 N 轮前要求文件里已有第 N 轮 verify 条目；带 impl 数实现阶段的汇报）、verify（全局验证）、pause（旧）或 replay",
       "caller": "session",
       "next": "",
       "args": [
@@ -2944,7 +2944,7 @@
       "command": "runtime check",
       "module": "runtime",
       "use": "check [file]",
-      "summary": "按能力模板核一份运行环境说明：开头有没有标记行、每个能力的一节在不在且节名对得上、模板里每一项有没有加粗项名并写了做法或「没有」；每个问题一行，带节名（和项名），有问题退出 1，全过打印一行通过。不带文件就核项目、home、用户根目录三处找得到的全部带标记行的说明",
+      "summary": "按能力模板核一份运行环境说明：开头有没有标记行、每个能力的一节在不在且节名对得上、模板里每一项有没有加粗项名并写了做法或「没有」；每个问题一行，带节名（和项名），有问题退出 1，全过打印一行通过。不带文件就核项目、home、用户根目录、插件四处找得到的全部带标记行的说明（前面三处盖住了插件版时额外提示一行）",
       "caller": "session",
       "next": "",
       "args": [

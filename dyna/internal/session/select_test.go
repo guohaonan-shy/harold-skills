@@ -20,7 +20,7 @@ func TestTheOrcaRuntimeByItsMarkerDrivesOrca(t *testing.T) {
 	}
 }
 
-func TestARuntimeBasedOnOrcaDrivesOrcaWithTheBasesGroupTable(t *testing.T) {
+func TestARuntimeBasedOnOrcaDrivesOrcaWithDynaEnvStatusID(t *testing.T) {
 	child := "# orca-other\n\n标记：`ORCA_APP_VERSION` + `OTHER_AGENT`\n基于：orca\n\n## 会话管理\n\n- **列会话**：同 `orca`\n"
 	w := newWorld(t, map[string]string{"orca.md": orcaMD, "orca-other.md": child}, map[string]string{"ORCA_APP_VERSION": "1", "OTHER_AGENT": "1"})
 	if r := w.dyna(noCwd, "runtime", "name"); strings.TrimSpace(r.stdout) != "orca-other" {

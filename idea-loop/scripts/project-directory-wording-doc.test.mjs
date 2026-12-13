@@ -123,7 +123,7 @@ test('every subagent definition takes the project directory from the prompt of i
     if (!/没有项目目录|缺项目目录/.test(text)) missing.push(`${relative(root, f)}: does not say what to do when the prompt has none`);
   }
   assert.deepEqual(missing, []);
-  assert.equal(agentMds.length, 10, 'ten agent definitions; a new one must be added to this check');
+  assert.equal(agentMds.length, 11, 'eleven agent definitions; a new one must be added to this check');
 });
 
 test('the SEO direction agents and seo-scan agree on what the prompt carries: SEO.md and the project directory are two of its lines', () => {
