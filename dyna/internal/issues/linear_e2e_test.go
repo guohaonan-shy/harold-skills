@@ -477,8 +477,6 @@ func TestLinearE2E(t *testing.T) {
 			if err != nil {
 				return nil, err
 			}
-			// Inject a nonexistent label ID for "in-review" in TeamMeta so ValidateAgainstTeam passes
-			// and the real Linear API rejects the atomic issueUpdate mutation.
 			if strings.Contains(query, "teams(") {
 				replaced := strings.ReplaceAll(string(raw), inReviewLbl.ID, linearE2EInvalidUUID)
 				return []byte(replaced), nil
