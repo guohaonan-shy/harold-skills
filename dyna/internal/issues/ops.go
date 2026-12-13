@@ -482,6 +482,11 @@ func move(gh GH, it Issue, state, comment string) error {
 		}
 		return nil
 	}
+	if !it.Open {
+		if _, err := gh([]string{"issue", "reopen", fmt.Sprint(it.Number)}); err != nil {
+			return err
+		}
+	}
 	if err := relabel(gh, it.Number, it.Labels, state); err != nil {
 		return err
 	}
@@ -1138,15 +1143,17 @@ type ShowPR struct {
 
 // Shown is what `show` prints.
 type Shown struct {
-	Number     any      `json:"number"`
-	Title      *string  `json:"title"`
-	State      *string  `json:"state"`
-	Open       *bool    `json:"open"`
-	Categories []string `json:"categories"`
-	Kind       *string  `json:"kind"`
-	PRs        []ShowPR `json:"prs"`
-	Spec       *string  `json:"spec"`
-	Branch     *string  `json:"branch"`
+	Number       any       `json:"number"`
+	Title        *string   `json:"title"`
+	State        *string   `json:"state"`
+	Open         *bool     `json:"open"`
+	ActualState  *string   `json:"actualState,omitempty"`
+	ActualLabels *[]string `json:"actualLabels,omitempty"`
+	Categories   []string  `json:"categories"`
+	Kind         *string   `json:"kind"`
+	PRs          []ShowPR  `json:"prs"`
+	Spec         *string   `json:"spec"`
+	Branch       *string   `json:"branch"`
 }
 
 func showPRs(prs []PR) []ShowPR {
@@ -1219,8 +1226,10 @@ func numberOf(ref spec.IssueRef) any {
 type FlipOpts struct {
 	Comment    string
 	SkipDesign bool
-	From       *string // the state the caller says the issue is in; the issue is then not read
-	Parent     bool    // the caller says the issue has sub-issues; counts only when the issue is not read
+	From       *string // the state the caller says the issue is in; on GitHub skips reading, on Linear transitional notice only
+	Parent     bool    // the caller says the issue has sub-issues; on GitHub counts when not read, on Linear transitional notice only
+	ParentSet  bool    // whether --parent was explicitly passed on the command line
+	Repair     bool    // bypass Next/spec/PR checks and write the target stage directly (requires --comment)
 	Repo       string  // the project's repository
 	// OnClose runs after a flip closed issue #n (done or canceled); its lines follow the flip's, its error stops
 	// SetState with the issue already closed.
@@ -1246,6 +1255,22 @@ func checkFlip(gh GH, docs, state string, ref spec.IssueRef, o FlipOpts) (flip, 
 		}
 		f.it = &it
 		f.cur = it.State
+		if o.Repair {
+			if !contains(States, state) {
+				return f, fmt.Errorf("%s：「%s」不是 issue 的状态（%s）", ref.Label(), state, strings.Join(States, " / "))
+			}
+			if strings.TrimSpace(o.Comment) == "" {
+				return f, fmt.Errorf("%s：--repair 必须带 --comment 写明修复原因", ref.Label())
+			}
+			sm, err := ReadStageMap(docs)
+			if err != nil {
+				return f, err
+			}
+			if rule, ok := sm.Rules[state]; !ok || rule.Unused {
+				return f, fmt.Errorf("%s：项目对照表把阶段「%s」标为不用", ref.Label(), state)
+			}
+			return f, nil
+		}
 		if !it.Open {
 			if f.cur == state && hasStatusLabel(it.Labels) {
 				// Interrupted close: the issue was already closed in this target state, only status:* cleanup remains.

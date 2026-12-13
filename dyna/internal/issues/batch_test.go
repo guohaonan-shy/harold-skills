@@ -261,18 +261,27 @@ func TestSubRemoveRefusesTakingTheLastSubIssueOffAnInProgressParentAndWritesNoth
 	eq(t, f.issues[4].SubOf, 0)
 }
 
-// In a Linear project check cannot read whether an issue has sub-issues: the session says so with --parent.
+// In a Linear project check reads whether an issue has sub-issues directly from Linear (transitional --parent is
+// ignored in favour of platform truth).
 
 func TestCheckWithParentJudgesALinearIssueAsAParent(t *testing.T) {
-	ready := docsWith(t, map[string]string{"batch": specText(sp{Issues: "[FA-10]"})}, str(linearTracker), "")
-	forked := docsWith(t, map[string]string{"batch": specText(sp{Issues: "[FA-10]", Fork: true})}, str(linearTracker), "")
+	ready := docsWith(t, map[string]string{"batch": specText(sp{Issues: "[FA-10]"})}, str(linearStageTracker), "")
+	forked := docsWith(t, map[string]string{"batch": specText(sp{Issues: "[FA-10]", Fork: true})}, str(linearStageTracker), "")
+	srv := newFakeLinearServer()
+	srv.addIssue("FA-10", 10, "父 issue", "Backlog", []string{"triage"})
+	kid := srv.addIssue("FA-11", 11, "子 issue", "Todo", nil)
+	kid.ParentKey = "FA-10"
+	srv.addIssue("FA-20", 20, "普通 issue", "Backlog", []string{"triage"})
 	f := newFake()
-	eq(t, run(ready, f, "check", ready.docs, "in-progress", "FA-10", "--from=triage", "--parent").lines(), []string{"FA-10: triage → in-progress 可以翻"})
-	refused(t, run(forked, f, "check", forked.docs, "in-progress", "FA-10", "--from=triage", "--parent"), `FA-10：spec 里还有等人定的`)
-	refused(t, run(ready, f, "check", ready.docs, "in-progress", "FA-10", "--from=triage"), `FA-10：「triage」不能翻成「in-progress」`)
-	for _, c := range [][2]string{{"todo", "triage"}, {"in-design", "triage"}, {"in-review", "in-progress"}} {
-		refused(t, run(ready, f, "check", ready.docs, c[0], "FA-10", "--from="+c[1], "--parent"), `不能翻成「`+c[0]+`」.*父 issue 只走 triage → in-progress`)
+	eq(t, runLinear(ready, f, nil, srv, "check", ready.docs, "in-progress", "FA-10").lines(), []string{"FA-10: triage → in-progress 可以翻"})
+	refused(t, runLinear(forked, f, nil, srv, "check", forked.docs, "in-progress", "FA-10"), `FA-10：spec 里还有等人定的`)
+	refused(t, runLinear(ready, f, nil, srv, "check", ready.docs, "in-progress", "FA-20"), `FA-20：「triage」不能翻成「in-progress」`)
+	for _, target := range []string{"todo", "in-design"} {
+		refused(t, runLinear(ready, f, nil, srv, "check", ready.docs, target, "FA-10"), `不能翻成「`+target+`」.*父 issue 只走 triage → in-progress`)
 	}
+	srv.findIssue("FA-10").StateID = "st-inprog"
+	srv.findIssue("FA-10").LabelIDs = []string{"lbl-coding"}
+	refused(t, runLinear(ready, f, nil, srv, "check", ready.docs, "in-review", "FA-10"), `不能翻成「in-review」.*父 issue 只走 triage → in-progress`)
 	eq(t, len(f.raw), 0, "no gh call at all")
 }
 

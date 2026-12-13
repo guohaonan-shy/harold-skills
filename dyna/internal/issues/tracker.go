@@ -41,8 +41,8 @@ func LinearRefusal(cmd string) string {
 	return fmt.Sprintf("「%s」写的是 GitHub 上的 issue，而这个项目的 issue 在 Linear 上（ISSUE_TRACKER.md 第一个标题写了 Linear）：改用 Linear MCP，做法见 idea-loop:issues 的 references/linear.md", cmd)
 }
 
-// GithubOnly are the commands that only make sense on GitHub.
-var GithubOnly = map[string]bool{"labels": true, "type": true, "set": true, "candidates": true, "reconcile": true, "migrate": true, "new": true, "priority": true, "kind": true, "list": true, "backlog": true, "note": true, "sub": true}
+// GithubOnly are the commands that only make sense on GitHub (non-stage writes/reads stay on Linear MCP).
+var GithubOnly = map[string]bool{"labels": true, "type": true, "migrate": true, "new": true, "priority": true, "kind": true, "backlog": true, "note": true, "sub": true, "block": true}
 
 var skipRe = regexp.MustCompile(`(?im)^\s*(?:[-*]\s*)?(?:\|\s*)?(?:\*\*)?triage(?:\*\*)?\s*(?:[：:]|\|)\s*(?:\*\*)?跳过`)
 

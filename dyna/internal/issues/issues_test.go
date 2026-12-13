@@ -1264,13 +1264,14 @@ func linearPR(number int, title, body, state string, draft bool) *fPR {
 }
 
 func TestInALinearProjectTheCommandsThatWriteGitHubAreRefusedAndGHIsNeverCalled(t *testing.T) {
-	p := docsWith(t, nil, str(linearTracker), "")
+	p := docsWith(t, nil, str(linearStageTracker), "")
 	body := fileWith(t, goodBody)
 	lines := map[string][]string{
-		"labels": {"labels", p.docs}, "type": {"type", p.docs, "1", "seo"}, "set": {"set", p.docs, "todo", "1"}, "candidates": {"candidates", p.docs},
-		"reconcile": {"reconcile", p.docs}, "migrate": {"migrate", p.docs}, "new": {"new", p.docs, "标题", body}, "priority": {"priority", p.docs, "P0", "1"},
-		"kind": {"kind", p.docs, "1", "bug"}, "list": {"list", p.docs, "--state", "todo"},
+		"labels": {"labels", p.docs}, "type": {"type", p.docs, "1", "seo"},
+		"migrate": {"migrate", p.docs}, "new": {"new", p.docs, "标题", body}, "priority": {"priority", p.docs, "P0", "1"},
+		"kind":    {"kind", p.docs, "1", "bug"},
 		"backlog": {"backlog", p.docs}, "note": {"note", p.docs, "1", body},
+		"sub": {"sub", "list", p.docs, "1"}, "block": {"block", "list", p.docs, "1"},
 	}
 	for cmd, argv := range lines {
 		r := cli(p, nil, nil, append([]string{"issues"}, argv...)...)
@@ -1280,7 +1281,7 @@ func TestInALinearProjectTheCommandsThatWriteGitHubAreRefusedAndGHIsNeverCalled(
 			t.Errorf("%s: %s", cmd, r.err)
 		}
 	}
-	eq(t, issues.LinearRefusal("set") != "", true)
+	eq(t, issues.LinearRefusal("new") != "", true)
 	// what does not touch GitHub issues still works
 	eq(t, cli(p, nil, nil, "issues", "body", p.docs, body).lines(), []string{"正文齐了"})
 	r := cli(p, nil, nil, "issues", "queues", p.docs)
@@ -1288,36 +1289,42 @@ func TestInALinearProjectTheCommandsThatWriteGitHubAreRefusedAndGHIsNeverCalled(
 }
 
 func TestCheckFromDoesNotReadTheIssueTakesALinearKeyAndReadsTheSpec(t *testing.T) {
-	p := docsWith(t, map[string]string{"retry": specText(sp{Issues: "[FA-577]", Fork: true})}, str(linearTracker), "")
+	p := docsWith(t, map[string]string{"retry": specText(sp{Issues: "[FA-577]", Fork: true})}, str(linearStageTracker), "")
+	srv := newFakeLinearServer()
+	srv.addIssue("FA-577", 577, "重试机制", "Backlog", []string{"triage"})
 	f := newFake()
-	refused(t, run(p, f, "check", p.docs, "todo", "FA-577", "--from=triage"), `FA-577：spec 里还有等人定的.*待定`)
+	refused(t, runLinear(p, f, nil, srv, "check", p.docs, "todo", "FA-577", "--from=triage"), `FA-577：spec 里还有等人定的.*待定`)
 	eq(t, len(f.raw), 0, "no gh call at all")
 	must(t, os.WriteFile(filepath.Join(p.docs, "spec", "retry", "retry.md"), []byte(specText(sp{Issues: "[FA-577]"})), 0o644))
-	eq(t, run(p, f, "check", p.docs, "todo", "FA-577", "--from=triage").lines(), []string{"FA-577: triage → todo 可以翻"})
+	eq(t, runLinear(p, f, nil, srv, "check", p.docs, "todo", "FA-577", "--from=triage").lines(), []string{"FA-577: triage → todo 可以翻"})
 	for _, c := range f.raw {
 		if c[0] == "api" {
 			t.Fatal("the issue API was called")
 		}
 	}
-	refused(t, run(p, f, "check", p.docs, "done", "FA-577", "--from=todo"), `能翻成`)
-	refused(t, run(p, f, "check", p.docs, "todo", "FA-577", "--from=实现中"), `不在状态机里`)
-	refused(t, run(p, f, "check", p.docs, "todo", "nope", "--from=triage"), `不是 GitHub 的号`)
+	srv.findIssue("FA-577").StateID = "st-todo"
+	srv.findIssue("FA-577").LabelIDs = nil
+	refused(t, runLinear(p, f, nil, srv, "check", p.docs, "done", "FA-577"), `能翻成`)
+	refused(t, runLinear(p, f, nil, srv, "check", p.docs, "todo", "nope"), `不是 GitHub 的号`)
 }
 
 func TestCheckDoneFromInALinearProjectFindsThePRsByTitleOrLinearLine(t *testing.T) {
-	p := docsWith(t, nil, str(linearTracker), "")
+	p := docsWith(t, nil, str(linearStageTracker), "")
+	srv := newFakeLinearServer()
+	srv.addIssue("FA-577", 577, "改 worker", "In Progress", []string{"in-review"})
+	srv.addIssue("FA-999", 999, "无 PR", "In Progress", []string{"in-review"})
 	f := newFake()
 	f.prs["o/r"] = []*fPR{
 		linearPR(1, "[FA-577] 改 worker", "", "MERGED", false), linearPR(2, "[FA-5770] 别的", "", "OPEN", false), linearPR(3, "提到 FA-577 但不是前缀", "没有那一行", "OPEN", false),
 		linearPR(4, "接口", "说明\nLinear: FA-577\n", "OPEN", true), linearPR(5, "接口", "Linear: FA-57", "OPEN", false),
 	}
 	f.prs["o/api"] = []*fPR{linearPR(6, "[FA-577] 别的仓库", "", "OPEN", false)}
-	refused(t, run(p, f, "check", p.docs, "done", "FA-577", "--from=in-review"), `还有 PR 没合并：o/r#4（draft）`)
+	refused(t, runLinear(p, f, nil, srv, "check", p.docs, "done", "FA-577"), `还有 PR 没合并：o/r#4（draft）`)
 	f.prs["o/r"][3].IsDraft = false
-	refused(t, run(p, f, "check", p.docs, "done", "FA-577", "--from=in-review"), `o/r#4（ready）`)
+	refused(t, runLinear(p, f, nil, srv, "check", p.docs, "done", "FA-577"), `o/r#4（ready）`)
 	f.prs["o/r"][3].State = "MERGED"
 	f.raw = nil
-	eq(t, run(p, f, "check", p.docs, "done", "FA-577", "--from=in-review").lines(), []string{"FA-577: in-review → done 可以翻"})
+	eq(t, runLinear(p, f, nil, srv, "check", p.docs, "done", "FA-577").lines(), []string{"FA-577: in-review → done 可以翻"})
 	titleSearch, bodySearch := false, false
 	for _, c := range f.raw {
 		if c[0] != "pr" {
@@ -1338,31 +1345,34 @@ func TestCheckDoneFromInALinearProjectFindsThePRsByTitleOrLinearLine(t *testing.
 	if !titleSearch || !bodySearch {
 		t.Fatal("both searches")
 	}
-	refused(t, run(p, f, "check", p.docs, "done", "FA-999", "--from=in-review"), `没有 PR 挂在`)
+	refused(t, runLinear(p, f, nil, srv, "check", p.docs, "done", "FA-999"), `没有 PR 挂在`)
 }
 
-func TestCheckInALinearProjectWithoutFromIsRefused(t *testing.T) {
-	p := docsWith(t, nil, str(linearTracker), "")
+func TestCheckInALinearProjectWithoutFromReadsPlatform(t *testing.T) {
+	p := docsWith(t, map[string]string{"retry": specText(sp{Issues: "[FA-577]"})}, str(linearStageTracker), "")
+	srv := newFakeLinearServer()
+	srv.addIssue("FA-577", 577, "自动读状态", "Backlog", []string{"triage"})
 	f := newFake()
-	refused(t, run(p, f, "check", p.docs, "todo", "FA-577"), `--from`)
+	eq(t, runLinear(p, f, nil, srv, "check", p.docs, "todo", "FA-577").lines(), []string{"FA-577: triage → todo 可以翻"})
 	eq(t, len(f.raw), 0)
 }
 
 func TestALinearProjectLooksForPRsInTheRepoOfTheProjectListAndNeverAsksGHWhichRepo(t *testing.T) {
-	p := docsWith(t, nil, str("# Issue tracker：Linear\n\n## 团队\n\nFish（key `FA`）\n"), "")
+	p := docsWith(t, nil, str(linearStageTracker), "")
+	srv := newFakeLinearServer()
+	srv.addIssue("FA-577", 577, "查 PR", "In Progress", []string{"in-review"})
 	f := newFake()
 	f.prs["o/r"] = []*fPR{linearPR(1, "[FA-577] x", "", "MERGED", false), linearPR(2, "[FA-1] y", "", "OPEN", false)}
-	eq(t, run(p, f, "check", p.docs, "done", "FA-577", "--from=in-review").lines(), []string{"FA-577: in-review → done 可以翻"})
+	eq(t, runLinear(p, f, nil, srv, "check", p.docs, "done", "FA-577").lines(), []string{"FA-577: in-review → done 可以翻"})
 	for _, c := range f.raw {
 		if c[0] == "repo" {
 			t.Fatal("gh repo view")
 		}
 	}
-	r := run(p, newFake(), "show", p.docs, "FA-577")
-	_ = r
 	g := newFake()
 	g.prs["o/r"] = f.prs["o/r"]
-	r = run(p, g, "show", p.docs, "FA-577")
+	r := runLinear(p, g, nil, srv, "show", p.docs, "FA-577")
+	eq(t, r.code, 0, r.err)
 	mustMatch(t, `"number": 1`, r.out)
 	mustMatch(t, `"state": "merged"`, r.out)
 }
@@ -1392,14 +1402,16 @@ func TestCheckFromInAGitHubProjectReadsNoIssueEither(t *testing.T) {
 }
 
 func TestShowInALinearProject(t *testing.T) {
-	p := docsWith(t, map[string]string{"retry": specText(sp{Issues: "[FA-577, 12]"})}, str(linearTracker), "")
+	p := docsWith(t, map[string]string{"retry": specText(sp{Issues: "[FA-577, 12]"})}, str(linearStageTracker), "")
+	srv := newFakeLinearServer()
+	srv.addIssue("FA-577", 577, "Linear 详情", "In Progress", []string{"coding"})
 	f := newFake()
 	f.prs["o/r"] = []*fPR{linearPR(1, "[FA-577] x", "", "OPEN", true), linearPR(2, "y", "Linear: FA-577", "MERGED", false)}
 	git := func([]string) (string, error) { return "main\nissue/FA-577-retry\norigin/issue/FA-577-retry\n", nil }
-	r := cli(p, f, git, "issues", "show", p.docs, "FA-577")
+	r := runLinear(p, f, git, srv, "show", p.docs, "FA-577")
 	eq(t, r.code, 0, r.err)
 	mustMatch(t, `"number": "FA-577"`, r.out)
-	mustMatch(t, `"state": null`, r.out)
+	mustMatch(t, `"state": "in-progress"`, r.out)
 	mustMatch(t, `"spec": "retry"`, r.out)
 	mustMatch(t, `"branch": "issue/FA-577-retry"`, r.out)
 	mustMatch(t, `"state": "draft"`, r.out)
