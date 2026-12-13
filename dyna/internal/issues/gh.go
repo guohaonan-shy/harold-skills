@@ -304,6 +304,43 @@ func editLabels(gh GH, n int, add, remove []string) error {
 	return nil
 }
 
+func sameLabelSet(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	counts := map[string]int{}
+	for _, l := range a {
+		counts[l]++
+	}
+	for _, l := range b {
+		counts[l]--
+		if counts[l] < 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// replaceLabels replaces the entire label set of issue #n in a single GitHub REST API call
+// (PUT /repos/{owner}/{repo}/issues/{n}/labels, or DELETE when want is empty).
+// When current and want already have the same labels, no request is sent.
+func replaceLabels(gh GH, n int, current, want []string) error {
+	if sameLabelSet(current, want) {
+		return nil
+	}
+	path := fmt.Sprintf("repos/{owner}/{repo}/issues/%d/labels", n)
+	if len(want) == 0 {
+		_, err := gh([]string{"api", "-X", "DELETE", path})
+		return err
+	}
+	args := []string{"api", "-X", "PUT", path}
+	for _, l := range want {
+		args = append(args, "-f", "labels[]="+l)
+	}
+	_, err := gh(args)
+	return err
+}
+
 func withoutAny(labels []string, drop []string) []string {
 	var out []string
 	for _, l := range labels {

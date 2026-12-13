@@ -260,8 +260,37 @@ func (f *fake) gh(given []string) (string, error) {
 	f.calls = append(f.calls, args)
 	switch {
 	case noun == "api":
-		// api -X METHOD path [-F k=v]
+		// api -X METHOD path [-F k=v] [-f k=v]
 		method, path := third, args[3]
+		if m := regexp.MustCompile(`issues/(\d+)/labels$`).FindStringSubmatch(path); m != nil {
+			n, _ := strconv.Atoi(m[1])
+			i := f.issues[n]
+			switch method {
+			case "DELETE":
+				i.Labels = nil
+			case "PUT":
+				var next []string
+				for k := 4; k+1 < len(args); k += 2 {
+					if args[k] == "-f" && strings.HasPrefix(args[k+1], "labels[]=") {
+						l := strings.TrimPrefix(args[k+1], "labels[]=")
+						if f.strict {
+							have := false
+							for _, fl := range f.labels {
+								if fl == l {
+									have = true
+								}
+							}
+							if !have {
+								return "", ghErr(fmt.Sprintf("'%s' not found", l))
+							}
+						}
+						next = append(next, l)
+					}
+				}
+				i.Labels = next
+			}
+			return "[]", nil
+		}
 		if m := regexp.MustCompile(`issues/(\d+)/sub_issue$`).FindStringSubmatch(path); m != nil && method == "DELETE" {
 			id, _ := strconv.Atoi(strings.Split(args[5], "=")[1])
 			for _, c := range f.issues {

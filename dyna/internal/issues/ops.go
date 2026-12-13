@@ -426,23 +426,21 @@ func WithoutStatus(md string) string {
 
 // ---------- the writes ----------
 
-func relabel(gh GH, n int, labels []string, state string) error {
-	var want []string
-	if contains(Labeled, state) {
-		want = []string{Label(state)}
-	}
-	var add, remove []string
-	for _, l := range want {
-		if !contains(labels, l) {
-			add = append(add, l)
-		}
-	}
+func hasStatusLabel(labels []string) bool {
 	for _, l := range labels {
-		if strings.HasPrefix(l, Prefix) && !contains(want, l) {
-			remove = append(remove, l)
+		if strings.HasPrefix(l, Prefix) {
+			return true
 		}
 	}
-	return editLabels(gh, n, add, remove)
+	return false
+}
+
+func relabel(gh GH, n int, labels []string, state string) error {
+	plan, err := DefaultGitHubStageMap(false).PlanWrite(state, labels)
+	if err != nil {
+		return err
+	}
+	return replaceLabels(gh, n, labels, plan.FinalLabels)
 }
 
 // commentError marks a failure posting the flip comment after the status labels already switched.
@@ -451,23 +449,38 @@ type commentError struct{ err error }
 func (e *commentError) Error() string { return e.err.Error() }
 func (e *commentError) Unwrap() error { return e.err }
 
+// closeRelabelError marks a failure removing status:* labels after the issue was already closed.
+type closeRelabelError struct {
+	reason string
+	err    error
+}
+
+func (e *closeRelabelError) Error() string { return e.err.Error() }
+func (e *closeRelabelError) Unwrap() error { return e.err }
+
 // move moves #n to state. done / canceled close first (the comment goes with the close) and drop the label only
 // once the close went through: a gh call that fails then leaves the issue as it was, not open with no label,
-// which reads as backlog. The open states relabel, then comment.
+// which reads as backlog. If the issue is already closed (an interrupted previous close whose label cleanup failed),
+// only the label cleanup runs. The open states replace the label set in a single call, then comment.
 func move(gh GH, it Issue, state, comment string) error {
 	body := ""
 	if comment != "" {
 		body = withMarker(comment)
 	}
 	if reason, ok := Closed[state]; ok {
-		args := []string{"issue", "close", fmt.Sprint(it.Number), "--reason", reason}
-		if body != "" {
-			args = append(args, "--comment", body)
+		if it.Open {
+			args := []string{"issue", "close", fmt.Sprint(it.Number), "--reason", reason}
+			if body != "" {
+				args = append(args, "--comment", body)
+			}
+			if _, err := gh(args); err != nil {
+				return err
+			}
 		}
-		if _, err := gh(args); err != nil {
-			return err
+		if err := relabel(gh, it.Number, it.Labels, state); err != nil {
+			return &closeRelabelError{reason: reason, err: err}
 		}
-		return relabel(gh, it.Number, it.Labels, state)
+		return nil
 	}
 	if err := relabel(gh, it.Number, it.Labels, state); err != nil {
 		return err
@@ -1230,6 +1243,10 @@ func checkFlip(gh GH, docs, state string, ref spec.IssueRef, o FlipOpts) (flip, 
 		f.it = &it
 		f.cur = it.State
 		if !it.Open {
+			if f.cur == state && hasStatusLabel(it.Labels) {
+				// Interrupted close: the issue was already closed in this target state, only status:* cleanup remains.
+				return f, nil
+			}
 			return f, fmt.Errorf("#%d 已关闭（%s），done / canceled 之后不再翻；重开是人的事", ref.Num, f.cur)
 		}
 	} else {
@@ -1304,6 +1321,10 @@ func SetState(gh GH, docs, state string, numbers []int, o FlipOpts) ([]string, e
 			}
 		}
 		if err := move(gh, *f.it, state, prefix+o.Comment); err != nil {
+			var cre *closeRelabelError
+			if errors.As(err, &cre) {
+				return lines, fmt.Errorf("%w；#%d 已关闭（%s），status:* label 没去掉：网络恢复后重跑同一条命令补完", err, f.it.Number, cre.reason)
+			}
 			var rem *labelRemoveError
 			if errors.As(err, &rem) && contains(Labeled, state) {
 				return lines, fmt.Errorf("%w；新 label 已加上，旧的没去掉：网络恢复后重跑同一条命令补完", err)

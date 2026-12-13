@@ -327,14 +327,22 @@ func TestMigrateApplyCreatesTheNewStatusLabelsFirst(t *testing.T) {
 	eq(t, f.issues[2].Labels, []string{"status:in-progress"})
 }
 
+func isLabelWrite(args []string) bool {
+	if len(args) >= 2 && args[0] == "issue" && args[1] == "edit" {
+		return true
+	}
+	return len(args) >= 4 && args[0] == "api" && (args[2] == "PUT" || args[2] == "DELETE") && strings.HasSuffix(args[3], "/labels")
+}
+
 func TestALabelSwapAddsBeforeItRemoves(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
 	f := newFake(open(1, "status:设计中"), open(2, "status:todo"))
 	f.labels = []string{"status:设计中", "status:todo", "status:in-design", "status:in-progress"}
 	f.strict = true
-	// the connection drops on the call that adds a label, after any removal sent with it went through
+	// the connection drops on the label write call: neither migrate nor set loses the original label
 	f.fails = func(args []string) bool {
-		return args[0] == "issue" && args[1] == "edit" && contains(args, "--add-label")
+		return (args[0] == "issue" && args[1] == "edit" && contains(args, "--add-label")) ||
+			(args[0] == "api" && len(args) >= 4 && args[2] == "PUT" && strings.HasSuffix(args[3], "/labels"))
 	}
 	refused(t, run(p, f, "migrate", p.docs, "--apply"), `EOF`)
 	eq(t, f.issues[1].Labels, []string{"status:设计中"})
@@ -342,17 +350,17 @@ func TestALabelSwapAddsBeforeItRemoves(t *testing.T) {
 	eq(t, f.issues[2].Labels, []string{"status:todo"})
 }
 
-func TestSetRemoveFailureHintsAndRerunFinishesHalfFlip(t *testing.T) {
+func TestSetReplaceFailureLeavesLabelsUnchangedAndRerunSucceeds(t *testing.T) {
 	p := docsWith(t, map[string]string{"retry": specText(sp{Issues: "[1]"})}, nil, "")
 	f := newFake(open(1, "status:todo"))
 	f.labels = []string{"status:todo", "status:in-progress"}
 	f.strict = true
 	f.fails = func(args []string) bool {
-		return args[0] == "issue" && args[1] == "edit" && contains(args, "--remove-label")
+		return isLabelWrite(args)
 	}
 	r := run(p, f, "set", p.docs, "in-progress", "1", "--comment=开工")
-	refused(t, r, `新 label 已加上.*重跑同一条命令`)
-	eq(t, sorted(f.issues[1].Labels), []string{"status:in-progress", "status:todo"})
+	refused(t, r, `EOF`)
+	eq(t, f.issues[1].Labels, []string{"status:todo"})
 	eq(t, len(commentsOn(f.calls, 1)), 0)
 
 	f.fails = nil
@@ -378,7 +386,7 @@ func TestSetCommentFailureHintsNoteAndBacklogRemoveFailureDoesNotClaimNewLabel(t
 	eq(t, len(f.issues[2].Labels), 0)
 
 	f.fails = func(args []string) bool {
-		return args[0] == "issue" && args[1] == "edit" && contains(args, "--remove-label")
+		return isLabelWrite(args)
 	}
 	r = run(p, f, "set", p.docs, "backlog", "3", "--comment=先停这里")
 	refused(t, r, `EOF`)
@@ -417,6 +425,70 @@ func TestHalfFlipCheckSetRefusalsAndReconcileHint(t *testing.T) {
 	mustMatch(t, `问题：#2 有两个 status:\* label（triage \+ todo）：重跑 dyna issues set <docs> <要留的状态> 2`, r.out)
 	mustMatch(t, `问题：#3 有 3 个 status:\* label`, r.out)
 	eq(t, len(writes(f.calls)), 0)
+}
+
+func TestSetOpenStageReplacesLabelsInOneAtomicCall(t *testing.T) {
+	p := docsWith(t, nil, nil, "")
+	f := newFake(open(1, "kind:bug", "priority:P1", "status:todo"))
+	f.labels = []string{"kind:bug", "priority:P1", "status:todo", "status:in-progress"}
+	f.strict = true
+
+	r := run(p, f, "set", p.docs, "in-progress", "1")
+	eq(t, r.code, 0, r.err)
+	eq(t, sorted(f.issues[1].Labels), []string{"kind:bug", "priority:P1", "status:in-progress"})
+
+	// Must be exactly one label-write call (PUT .../issues/1/labels), never two issue edit calls.
+	var labelWrites [][]string
+	for _, c := range f.calls {
+		if (c[0] == "issue" && c[1] == "edit") || (c[0] == "api" && len(c) >= 4 && strings.HasSuffix(c[3], "/labels")) {
+			labelWrites = append(labelWrites, c)
+		}
+	}
+	eq(t, len(labelWrites), 1, fmt.Sprintf("expected 1 atomic label write, got %d: %v", len(labelWrites), labelWrites))
+	eq(t, labelWrites[0][0], "api")
+	eq(t, labelWrites[0][2], "PUT")
+
+	// When the single replacement call fails, original labels stay untouched (no half-flip).
+	f2 := newFake(open(2, "kind:bug", "status:todo"))
+	f2.fails = func(args []string) bool {
+		return args[0] == "api" && len(args) >= 4 && strings.HasSuffix(args[3], "/labels")
+	}
+	refused(t, run(p, f2, "set", p.docs, "in-progress", "2"), `EOF`)
+	eq(t, sorted(f2.issues[2].Labels), []string{"kind:bug", "status:todo"})
+}
+
+func TestSetCloseRelabelFailureExplainsWhereItStoppedAndRerunIsIdempotent(t *testing.T) {
+	p := docsWith(t, nil, nil, "")
+	f := newFake(open(1, "kind:bug", "status:in-review"))
+	f.prs["o/r"] = []*fPR{pr(5, "Refs o/r#1", "MERGED", false)}
+	f.fails = func(args []string) bool {
+		return args[0] == "api" && len(args) >= 4 && strings.HasSuffix(args[3], "/labels")
+	}
+	r := run(p, f, "set", p.docs, "done", "1")
+	refused(t, r, `已关闭.*重跑同一条命令`)
+	if f.issues[1].Open {
+		t.Fatal("issue should already be closed")
+	}
+	eq(t, sorted(f.issues[1].Labels), []string{"kind:bug", "status:in-review"})
+
+	// Rerun finishes removing status:* without closing again.
+	closeCallsBefore := 0
+	for _, c := range f.calls {
+		if c[0] == "issue" && c[1] == "close" {
+			closeCallsBefore++
+		}
+	}
+	f.fails = nil
+	r = run(p, f, "set", p.docs, "done", "1")
+	eq(t, r.code, 0, r.err)
+	eq(t, f.issues[1].Labels, []string{"kind:bug"})
+	closeCallsAfter := 0
+	for _, c := range f.calls {
+		if c[0] == "issue" && c[1] == "close" {
+			closeCallsAfter++
+		}
+	}
+	eq(t, closeCallsAfter, closeCallsBefore, "rerun should not call gh issue close a second time")
 }
 
 func TestMigrateOnlyUnlinksAndClosesRootsTheConsolidationTaskOpened(t *testing.T) {
@@ -1137,8 +1209,8 @@ func TestDoneAndCanceledCloseFirstAndDropTheLabelAfter(t *testing.T) {
 	refused(t, run(p, f, "set", p.docs, "done", "2"), `EOF`)
 	refused(t, run(p, f, "set", p.docs, "canceled", "3", "--comment=不做了"), `EOF`)
 	for _, c := range f.calls {
-		if c[0] == "issue" && c[1] == "edit" {
-			t.Fatal("gh issue edit was called")
+		if isLabelWrite(c) {
+			t.Fatal("label write was called before close succeeded")
 		}
 	}
 	if !f.issues[2].Open || !reflect.DeepEqual(f.issues[2].Labels, []string{"status:in-review"}) || !reflect.DeepEqual(f.issues[3].Labels, []string{"status:todo"}) {
@@ -1152,7 +1224,7 @@ func TestDoneAndCanceledCloseFirstAndDropTheLabelAfter(t *testing.T) {
 		if c[0] == "issue" && c[1] == "close" && closeAt < 0 {
 			closeAt = k
 		}
-		if c[0] == "issue" && c[1] == "edit" && editAt < 0 {
+		if isLabelWrite(c) && editAt < 0 {
 			editAt = k
 		}
 	}

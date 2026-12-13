@@ -46,9 +46,18 @@ var GithubOnly = map[string]bool{"labels": true, "type": true, "set": true, "can
 
 var skipRe = regexp.MustCompile(`(?im)^\s*(?:[-*]\s*)?(?:\|\s*)?(?:\*\*)?triage(?:\*\*)?\s*(?:[：:]|\|)\s*(?:\*\*)?跳过`)
 
-// SkipsTriage: whether the project does without the triage state: a line `triage：跳过` (a list item, a bold
-// label or a table row also do). The template's own `triage：用 / 跳过` is not a choice yet.
-func SkipsTriage(md string) bool { return skipRe.MatchString(md) }
+// SkipsTriage: whether the project does without the triage state: either the stage map marks triage as 「不用」,
+// or a legacy line `triage：跳过` (a list item, a bold label or a table row also do). The template's own
+// `triage：用 / 跳过` is not a choice yet.
+func SkipsTriage(md string) bool {
+	if skipRe.MatchString(md) {
+		return true
+	}
+	if sm, err := ParseStageMap(md); err == nil && sm != nil && sm.Rules["triage"].Unused {
+		return true
+	}
+	return false
+}
 
 // ---------- categories ----------
 
