@@ -2,7 +2,6 @@ name: ci
 
 # 每个 PR 和 main 上的每次推送跑 REVIEW.md「验证命令」里的机械检查：
 # dyna 的格式、vet、编译、Go 测试，插件小脚本的 node 测试，改到的 SKILL.md / agent 定义的结构。
-# main 推送时额外跑连真 Linear 测试 workspace 的端到端测试（缺 secret 时跳过）。
 # 浏览器测试（IDEA_LOOP_BROWSER_TESTS）不在这里跑。idea-loop 的 implement / pr-review 用 `dyna pr checks` 读这里的结论。
 
 on:
