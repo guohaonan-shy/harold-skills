@@ -29,4 +29,4 @@ triage 会话和跳过 triage 的 todo 会话走 1 到 5；todo 会话自己起�
 
 ## todo 与夜间模式
 
-todo 会话自己起草、夜间模式（[night-mode.md](night-mode.md)）走第 1 步和第 5 步：起草前同样先查友商（已有同样做法的写明照哪一处）并把材料落进 raw，写 spec 时把选中的做法、参考了谁和 raw 链接写进「方案」。冒出要人定的，白天照 [hand-back.md](hand-back.md) 翻回 triage，夜里照 [night-mode.md](night-mode.md) 按推荐定。
+todo 会话自己起草、夜间模式（[night-mode.md](night-mode.md)）走第 1 步和第 5 步。冒出要人定的，白天照 [hand-back.md](hand-back.md) 翻回 triage，夜里照 [night-mode.md](night-mode.md) 按推荐定。

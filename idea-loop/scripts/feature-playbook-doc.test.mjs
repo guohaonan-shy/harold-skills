@@ -47,6 +47,7 @@ test('feature playbook covers recognition rules, five steps with step-1 done con
   assert.match(todoNight, /第 1 步和第 5 步/);
   assert.match(todoNight, /hand-back\.md/);
   assert.match(todoNight, /night-mode\.md/);
+  assert.doesNotMatch(todoNight, /先查友商|已有同样做法|落进 raw|raw 链接/, 'todo/night section points to steps 1 & 5 without repeating their details');
 });
 
 test('issue-session points at feature-playbook alongside bug-playbook on both triage and todo routes', () => {
@@ -65,9 +66,13 @@ test('draft-spec 「先跟人谈清」 step 1 and night-mode point at feature-pl
   const step1 = talk.split('\n').find((l) => l.startsWith('1. ')) ?? '';
   assert.match(step1, /feature-playbook\.md/);
   assert.match(step1, /功能或改进/);
+  assert.match(step1, /第 1 步/);
+  assert.doesNotMatch(step1, /友商|已有同样做法/, 'draft-spec step 1 points to feature-playbook step 1 without repeating its details');
 
   const night = session('references', 'night-mode.md');
-  assert.match(night, /feature-playbook\.md[^\n]*第 1 步[^\n]*第 5 步/);
+  const nightFeatureLine = night.split('\n').find((l) => l.includes('feature-playbook.md')) ?? '';
+  assert.match(nightFeatureLine, /feature-playbook\.md[^\n]*第 1 步[^\n]*第 5 步/);
+  assert.doesNotMatch(nightFeatureLine, /友商|已有同样做法|落进 raw|参考出处|raw 链接/, 'night-mode points to feature-playbook steps 1 & 5 without repeating their details');
 });
 
 test('setup home-rules.md has the exact standalone example verification rule', () => {
