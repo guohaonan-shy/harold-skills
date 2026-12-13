@@ -2589,7 +2589,7 @@
       "command": "pr loop next",
       "module": "pr",
       "use": "next <file> <kind> [impl]",
-      "summary": "打印下一个轮次号：kind 是 review（review 轮；带 impl 数实现阶段的汇报）、pause（旧）或 replay",
+      "summary": "打印下一个轮次号：kind 是 review（review 轮，起第 N 轮前要求文件里已有第 N 轮 verify 条目；带 impl 数实现阶段的汇报）、verify（全局验证）、pause（旧）或 replay",
       "caller": "session",
       "next": "",
       "args": [

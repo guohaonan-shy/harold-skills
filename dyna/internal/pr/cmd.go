@@ -187,17 +187,21 @@ func Command(d Deps) *cobra.Command {
 
 	loop := registry.Group("loop", "一个 PR 的 review loop 文件（.tmp/review-loop/<PR>.md）：下一轮号、哪些没处理、合并时存档到 PR")
 	loop.AddCommand(
-		leaf("next <file> <kind> [impl]", "打印下一个轮次号：kind 是 review（review 轮；带 impl 数实现阶段的汇报）、pause（旧）或 replay", "",
+		leaf("next <file> <kind> [impl]", "打印下一个轮次号：kind 是 review（review 轮，起第 N 轮前要求文件里已有第 N 轮 verify 条目；带 impl 数实现阶段的汇报）、verify（全局验证）、pause（旧）或 replay", "",
 			func(cmd *cobra.Command, args []string) error {
 				file, kind, from := arg(args, 0), arg(args, 1), arg(args, 2)
 				if file == "" || !oneOf(Kinds, kind) || (len(args) > 2 && from != "impl") || len(args) > 3 {
-					return usage("loop next <file> <review [impl]|replay>")
+					return usage("loop next <file> <review [impl]|verify|replay>")
 				}
 				entries, err := ParseLoop(readFile(file))
 				if err != nil {
 					return err
 				}
-				d.println(fmt.Sprint(NextRound(entries, kind, from)))
+				next := NextRound(entries, kind, from)
+				if kind == "review" && from == "" && !HasVerifyForRound(entries, next) {
+					return fmt.Errorf("缺少第 %d 轮全局验证（review loop 文件里没有 kind=\"verify\"、round=%d 的条目）；请先跑全局验证并写入条目后再起第 %d 轮 review", next, next, next)
+				}
+				d.println(fmt.Sprint(next))
 				return nil
 			}),
 		leaf("check <file>", "JSON：文件里每条汇报和它有没有处理完；unsettled 列出没处理完的", "",
@@ -213,12 +217,13 @@ func Command(d Deps) *cobra.Command {
 					Kind    string `json:"kind"`
 					Round   int    `json:"round"`
 					Source  string `json:"source"`
+					Head    string `json:"head,omitempty"`
 					Rulings int    `json:"rulings"`
 					Settled bool   `json:"settled"`
 				}
 				rows := make([]row, 0, len(entries))
 				for _, e := range entries {
-					rows = append(rows, row{e.Kind, e.Round, e.Source, e.Rulings, e.Settled})
+					rows = append(rows, row{e.Kind, e.Round, e.Source, e.Head, e.Rulings, e.Settled})
 				}
 				return writeJSON(d.out(), struct {
 					Entries   []row `json:"entries"`

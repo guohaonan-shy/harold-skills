@@ -349,3 +349,56 @@ func TestAReplayIsAThirdKindOfEntryNumberedAmongReplaysArchivedWithItsOwnLabelAn
 	}
 	mustMatch(t, "规则回放第 1 次在会话里进行", body)
 }
+
+func TestAVerifyEntryRecordsHeadIsSettledCountedIndependentlyAndArchivedWithItsRound(t *testing.T) {
+	withVerify := loopText + `
+<!-- idea-loop-entry {"kind":"verify","round":1,"head":"abc1234"} -->
+## 全局验证 第 1 轮（head abc1234）
+| 问题 | 结论 |
+|---|---|
+| 1 | 成立 |
+`
+	e := parseText(t, withVerify)
+	if len(e) != 3 {
+		t.Fatalf("want 3 entries, got %d", len(e))
+	}
+	v := e[2]
+	if v.Kind != "verify" || v.Round != 1 || v.Source != "verify" || v.Head != "abc1234" || !v.Settled {
+		t.Fatalf("unexpected verify entry: %+v", v)
+	}
+	// verify entry is not reported as unsettled even without 做了什么
+	if got := Unsettled(e); !reflect.DeepEqual(got, []Ref{{"review", 1}}) {
+		t.Fatalf("verify should be settled, got unsettled: %+v", got)
+	}
+	if NextRound(e, "verify", "") != 2 {
+		t.Fatalf("next verify round want 2, got %d", NextRound(e, "verify", ""))
+	}
+	if NextRound(parseText(t, ""), "verify", "") != 1 {
+		t.Fatal("empty loop next verify should be 1")
+	}
+	if NextRound(e, "review", "") != 2 { // verify does not use up a review round
+		t.Fatal("review round affected by verify")
+	}
+	if !HasVerifyForRound(e, 1) || HasVerifyForRound(e, 2) {
+		t.Fatal("HasVerifyForRound mismatch")
+	}
+	// malformed head is refused
+	for _, bad := range []string{`{"kind":"verify","round":1,"head":123}`, `{"kind":"verify","round":1,"head":null}`} {
+		if _, err := ParseLoop("<!-- idea-loop-entry " + bad + " -->"); err == nil {
+			t.Errorf("%s should be refused", bad)
+		}
+	}
+	// archiving labels it with its round and is idempotent
+	body, err := ArchiveBody(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(body, ArchiveMarker("verify", 1, "")) {
+		t.Fatal(body)
+	}
+	mustMatch(t, "全局验证第 1 轮在会话里进行", body)
+	posted := []string{ArchiveMarker("pause", 1, ""), ArchiveMarker("review", 1, ""), ArchiveMarker("verify", 1, "")}
+	if left := ToArchive(e, posted); len(left) != 0 {
+		t.Fatalf("expected all archived, left: %+v", left)
+	}
+}
