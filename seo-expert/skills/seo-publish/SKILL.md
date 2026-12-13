@@ -22,6 +22,6 @@ description: SEO 发布安全门禁与上线验收：合并前核验纯内容范
 根据调用方当前所处时机进入对应阶段（未指定且尚未合并时跑阶段一；已提供合并提交与网址清单时跑阶段二）：
 
 1. **合并前门禁**：读 [references/pre-merge.md](references/pre-merge.md) 并逐条执行——核验 `dyna seo scope`、`dyna seo check`，输出上线自查网址清单与「通过 / 拦截」结论。
-2. **合并后上线自查**：读 [references/post-deploy.md](references/post-deploy.md) 并逐条执行——独立检出合并提交构建产物，跑 `dyna seo verify-live --wait`，按 `pass` / `fail` / `not-live` / 出错四种结局处理本地台账（`dyna seo record`）、连续回滚判定（`dyna seo record rollback-check`）、准备撤销回滚（交给人确认合并与发布）与排名追踪，最后清理 `.tmp/seo-publish/`。
+2. **合并后上线自查**：读 [references/post-deploy.md](references/post-deploy.md) 并逐条执行——独立检出合并提交构建产物，跑 `dyna seo verify-live --wait`，按 `pass` / `fail` / `not-live` / 出错四种结局处理本地台账（`dyna seo record`）、连续回滚判定（`dyna seo record rollback-check`）、准备撤销回滚（交给人确认合并与发布）与排名追踪，最后清理 `/tmp/seo-publish/`。
 
 完成条件：目标阶段的结论、台账写入（若适用）与临时文件清理全部完成并汇报给调用方。

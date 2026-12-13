@@ -2,7 +2,7 @@
 name: seo-scan
 description: 跑一次 SEO 扫描。定时触发时用；人要手动扫一次站点、或按方向跑几个时用。
 argument-hint: "[<方向>...]（不给：按节奏挑；给了只跑这几个：technical pages keywords backlinks geo results）"
-allowed-tools: Read, Write, Edit, Bash(git rev-parse:*), Bash(git check-ignore:*), Bash(mkdir:*), Bash(date:*), Bash(wc:*), Bash(dyna seo:*), Bash(cp:*), Bash(node -e:*), mcp__openseo__whoami, mcp__openseo__get_project_context, mcp__openseo__update_project_context, mcp__openseo__find_serp_competitors
+allowed-tools: Read, Write, Edit, Bash(mkdir:*), Bash(date:*), Bash(wc:*), Bash(dyna seo:*), Bash(cp:*), Bash(node -e:*), mcp__openseo__whoami, mcp__openseo__get_project_context, mcp__openseo__update_project_context, mcp__openseo__find_serp_competitors
 ---
 
 一次扫描：挑方向，每个方向起一个子代理并行查，合并结构化发现清单 JSON（`<运行目录>/findings.json`），写研究日志，跟进已有外联，并每 3 天落盘一份效果报告到项目台账目录。发现是否需要进一步处理交由调用方决定。
@@ -13,7 +13,7 @@ allowed-tools: Read, Write, Edit, Bash(git rev-parse:*), Bash(git check-ignore:*
 
 ## 开场
 
-用 `dyna seo workspace show` 定位项目目录、`<SEO.md>` 与 `<台账目录>`；运行目录是 `<工作根>/.tmp/seo-scan/<YYYYMMDD-HHMM>/`（工作根是会话所在 git 仓库的根）。四步（认项目、建运行目录、认 OpenSEO、取项目上下文）见 [references/opening.md](references/opening.md)：没有可读的 `SEO.md`、或会话里没有 OpenSEO，就停下交回，不派子代理。
+用 `dyna seo workspace show` 定位项目目录、`<SEO.md>` 与 `<台账目录>`；运行目录是 `/tmp/seo-scan/<YYYYMMDD-HHMM>/`。四步（认项目、建运行目录、认 OpenSEO、取项目上下文）见 [references/opening.md](references/opening.md)：没有可读的 `SEO.md`、或会话里没有 OpenSEO，就停下交回，不派子代理。
 
 完成条件：拿到项目目录、`<SEO.md>`、`<台账目录>`、OpenSEO 项目 id、一个运行目录、`context.json` 或它的失败原因。
 

@@ -5,7 +5,7 @@ description: 站点 SEO 初始化与维护：配置工作目录、读写 SEO.md�
 
 # seo-setup
 
-为一个站点初始化或维护 `seo-expert` 配置：定下工作目录并登记项目、写入经校验的 `SEO.md`、单向同步 OpenSEO 项目上下文、按需开启 AI 可见性跟踪。在目标站点代码仓库里交互执行，中间文件放 `.tmp/seo-setup/`。
+为一个站点初始化或维护 `seo-expert` 配置：定下工作目录并登记项目、写入经校验的 `SEO.md`、单向同步 OpenSEO 项目上下文、按需开启 AI 可见性跟踪。在目标站点代码仓库里交互执行，中间文件放 `/tmp/seo-setup/`。
 
 - `SEO.md` 格式只有一份定义：[references/seo-md.md](references/seo-md.md)。已有文件只补空的小节与空的键，人写过的内容原样保留。
 - 写进 OpenSEO 的改动（新建项目、上下文、可见性跟踪）立刻生效，每一笔先给人看、经人确认再写。
@@ -31,7 +31,7 @@ description: 站点 SEO 初始化与维护：配置工作目录、读写 SEO.md�
 
 1. 若 `<seoMd>` 含旧键「单次额度」：`dyna seo parse` 会报错，先照 [references/seo-md.md](references/seo-md.md)「额度按周算」备好迁移为「套餐额度」与「每周分配」的方案（除旧值为 0 的 `geo` 取其余方向均值外，其余方向数字照搬进「扫描」），第 4 步确认后替换并删旧行。
 2. `<seoMd>` 存在时跑 `dyna seo parse <seoMd>`，记下空项（`confirmed: true` 已写值或写 `无`，不再问）。
-3. OpenSEO 已连接时，调 `get_project_context` 存成 `.tmp/seo-setup/context.json`，取竞品、重点页面、业务概述作推荐值，记录 `missingSections`（问法见 [references/project-context.md](references/project-context.md)）。
+3. OpenSEO 已连接时，调 `get_project_context` 存成 `/tmp/seo-setup/context.json`，取竞品、重点页面、业务概述作推荐值，记录 `missingSections`（问法见 [references/project-context.md](references/project-context.md)）。
 4. 在代码仓库探查其余小节推荐值并记出处：**站点**（域名、多语言前缀、`robots.txt`、`sitemap`、可选存量「记录目录」）、**构建与检查**（构建命令、产物目录、内容路径——文章/配图/`robots.txt`/`sitemap`/`llms.txt`，组件与样式留人显式指定）、**写作**（文风、失败案例、frontmatter 类型字段与取值）、**品牌**（域名去后缀，出处「域名」）；写作检查键与配图见 [references/writing-images.md](references/writing-images.md)。
 5. 竞品仍空时先问人；人拿不准时经人同意才调 `find_serp_competitors`（花 credits），名单经人确认才算数。
 
@@ -66,7 +66,7 @@ description: 站点 SEO 初始化与维护：配置工作目录、读写 SEO.md�
 OpenSEO 已连接时执行：
 
 1. 将确认过的业务概述、当前目标、定位、写作偏好照 [references/project-context.md](references/project-context.md) 用 `update_project_context` 写入对应 `section`（已有内容先合并再写回；人说不需要的写 `无`）。
-2. 重新 `get_project_context` 存成 `.tmp/seo-setup/context.json`，跑 `dyna seo sync-context <seoMd> .tmp/seo-setup/context.json`。
+2. 重新 `get_project_context` 存成 `/tmp/seo-setup/context.json`，跑 `dyna seo sync-context <seoMd> /tmp/seo-setup/context.json`。
 3. `updates` 非空时把 `summary`（增删明细）给人看，人确认后原样传给 `update_project_context` 的 `updates` 执行。
 
 完成条件：再次拉取上下文跑 `dyna seo sync-context`，输出的 `updates` 为空数组。

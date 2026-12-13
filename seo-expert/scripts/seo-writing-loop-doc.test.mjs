@@ -183,7 +183,7 @@ test('revision-loop.md: map runs for every language version before the judges st
   const judge = step('2. 写作评委');
   assert.ok(judge, 'the judge step exists');
   assert.match(judge, /起写作评委前，对每个语言版本各跑一次 `dyna seo writing map \[--site=<域名>\] <该语言版本文件>`/);
-  assert.match(judge, /输出写进 `\.tmp\/seo-writing\/<slug>\/map\.<语言>\.json`/);
+  assert.match(judge, /输出写进 `\/tmp\/seo-writing\/<slug>\/map\.<语言>\.json`/);
   assert.ok(judge.indexOf('dyna seo writing map') < judge.indexOf('起一个**新的**子代理'), 'map comes before the judges are started');
   assert.match(judge, /`map` 输出给该语言版本那份的文件路径/);
   assert.match(judge, /类型的来源同 SKILL\.md 第 2 步/);

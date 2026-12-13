@@ -87,10 +87,10 @@ test('the layouts the docs name are the templates on disk (2 to 3), and the defa
   assert.ok(layouts.includes(def[1]), `default ${def[1]} is not a layout`);
 });
 
-test('a project with no OG recipe is told so, and a missing image directory or field is looked up from the other articles of the site, and when it cannot be found the PNG waits in .tmp/og', () => {
+test('a project with no OG recipe is told so, and a missing image directory or field is looked up from the other articles of the site, and when it cannot be found the PNG waits in /tmp/og', () => {
   assert.match(SKILL, /项目没配出图配方，用的默认/);
   assert.match(SKILL, /托管时看同站已有文章里图片引用的目录/);
-  assert.match(SKILL, /\.tmp\/og\//);
+  assert.match(SKILL, /\/tmp\/og\//);
   assert.match(SKILL, /人在场就问/);
 });
 
