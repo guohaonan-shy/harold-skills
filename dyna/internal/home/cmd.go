@@ -24,9 +24,10 @@ const EnvPluginRoot = "IDEA_LOOP_PLUGIN_ROOT"
 
 // Deps is what the commands reach outside the process through, so tests can stand in for it.
 type Deps struct {
-	Env    Env
-	Stdin  io.Reader
-	Stdout io.Writer
+	Env       Env
+	LookupEnv LookupEnvFunc
+	Stdin     io.Reader
+	Stdout    io.Writer
 	// Cwd is the directory the session runs in; empty means the process's.
 	Cwd string
 	// Now is the clock; nil means time.Now.
@@ -38,6 +39,10 @@ func (d Deps) env() Env {
 		return OSEnv
 	}
 	return d.Env
+}
+
+func (d Deps) lookupEnv() LookupEnvFunc {
+	return ResolveLookupEnv(d.LookupEnv, d.Env)
 }
 
 func (d Deps) out() io.Writer {
@@ -130,18 +135,14 @@ func Command(d Deps) *cobra.Command {
 			return nil
 		})
 
-	dispatch := leaf("dispatch", "打印这台设备的调度表（JSON）：此刻所在时段、该派什么（一个或几个状态）、每轮最多新开几个、各状态同时开着最多几个、不调度的项目、整张时段表和调度按状态数会话的四个状态；读 home 的 DISPATCH.md，没有就用默认", sess,
+	dispatch := leaf("dispatch", "打印这台设备的调度表（JSON）：此刻所在时段、该派什么（一个或几个状态）、每轮最多新开几个、各状态同时开着最多几个、不调度的项目、整张时段表和调度按状态数会话的四个状态；从 dyna env 读调度设置（dispatch.periods、dispatch.cap.*、dispatch.skip），没有设就用默认", sess,
 		"", func(cmd *cobra.Command, args []string) error {
 			var at *string
 			if cmd.Flags().Changed("at") {
 				v, _ := cmd.Flags().GetString("at")
 				at = &v
 			}
-			md, err := ReadDispatchFile(d.env())
-			if err != nil {
-				return err
-			}
-			res, err := ReadDispatch(md, at, d.now())
+			res, err := ReadDispatchFromEnvLookup(d.env(), d.lookupEnv(), at, d.now())
 			if err != nil {
 				return err
 			}

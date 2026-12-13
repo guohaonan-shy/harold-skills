@@ -274,10 +274,11 @@ func TestAMarkerVariableWithAValueAndNoDescriptionForItIsNotAnEnvironment(t *tes
 	}
 }
 
-// ---- the pick in `selected` ----
+// ---- the pick in env.json and legacy `selected` transition ----
 
-func TestASelectionNamesTheEnvironmentOfADescriptionWithNoMarker(t *testing.T) {
-	h := homeWith(t, map[string]string{"desk.md": deskDoc, "selected": " desk \n"})
+func TestEnvRuntimeNamesTheEnvironmentOfADescriptionWithNoMarker(t *testing.T) {
+	h := homeWith(t, map[string]string{"desk.md": deskDoc})
+	writeFile(t, filepath.Join(h, "env.json"), `{"runtime": "desk"}`+"\n")
 	if r := dyna(env("IDEA_LOOP_HOME", h), "runtime", "name"); r.code != 0 || r.stdout != "desk\n" {
 		t.Fatalf("name: %+v", r)
 	}
@@ -288,53 +289,52 @@ func TestASelectionNamesTheEnvironmentOfADescriptionWithNoMarker(t *testing.T) {
 	}
 }
 
-func TestASelectionDoesNotBeatAMarkerThatHasAValue(t *testing.T) {
-	h := homeWith(t, map[string]string{"desk.md": deskDoc, "zed.md": zedDoc, "selected": "desk\n"})
+func TestEnvRuntimeDoesNotBeatAMarkerThatHasAValue(t *testing.T) {
+	h := homeWith(t, map[string]string{"desk.md": deskDoc, "zed.md": zedDoc})
+	writeFile(t, filepath.Join(h, "env.json"), `{"runtime": "desk"}`+"\n")
 	if r := dyna(env("IDEA_LOOP_HOME", h, "ZED_SESSION", "abc"), "runtime", "name"); r.stdout != "zed\n" {
 		t.Fatalf("%+v", r)
 	}
 }
 
-func TestASelectionIsLookedForInTheSameThreePlacesAndTheFirstOneWins(t *testing.T) {
-	repo := projectWith(t, map[string]string{"selected": "desk\n"})
-	h := homeWith(t, map[string]string{"desk.md": deskDoc, "zed.md": zedFrom("home"), "selected": "zed\n"})
-	// the project's pick beats home's, and the description it names is found in home
-	if r := dynaIn(repo, env("IDEA_LOOP_HOME", h), "runtime", "name"); r.code != 0 || r.stdout != "desk\n" {
-		t.Fatalf("project's pick: %+v", r)
-	}
-	if r := dyna(env("IDEA_LOOP_HOME", h), "runtime", "name"); r.stdout != "zed\n" {
-		t.Fatalf("home's pick: %+v", r)
-	}
-	u := userRootWith(t, map[string]string{"selected": "desk\n"})
-	// the user root's pick names a description that is in home
-	h3 := homeWith(t, map[string]string{"desk.md": deskDoc})
-	if r := dyna(env("IDEA_LOOP_HOME", h3, "HOME", u), "runtime", "name"); r.code != 0 || r.stdout != "desk\n" {
-		t.Fatalf("the user root's pick: %+v", r)
-	}
-}
-
-func TestASelectionNoPlaceHasADescriptionForIsNotedAndTheResultIsThatOfNoEnvironment(t *testing.T) {
-	h := homeWith(t, map[string]string{"selected": "nowhere\n"})
+func TestLegacySelectedFilesRefuseNameAndShowButInjectExitsZeroWithFirstParagraphNotice(t *testing.T) {
+	h := homeWith(t, map[string]string{"desk.md": deskDoc, "selected": "desk\n"})
 	e := env("IDEA_LOOP_HOME", h)
-	name := dyna(e, "runtime", "name")
-	if name.code != 1 || !strings.Contains(name.stderr, "nowhere") || !strings.Contains(name.stderr, "认不出运行环境") {
-		t.Fatalf("name: %+v", name)
+	if r := dyna(e, "runtime", "name"); r.code != 1 || !strings.Contains(r.stderr, "已改由 dyna env 管") || !strings.Contains(r.stderr, "dyna env import") {
+		t.Fatalf("name with home selected: %+v", r)
 	}
-	r := dyna(e, "runtime", "inject", "reference")
-	lines := strings.Split(strings.TrimSpace(r.stdout), "\n")
-	if r.code != 0 || len(lines) != 2 || !strings.Contains(lines[0], "nowhere") || !strings.Contains(lines[0], "selected") || lines[1] != "没有运行环境说明，跑 `/idea-loop:setup`" {
-		t.Fatalf("the note, then the one line: %+v", r)
+	if r := dyna(e, "runtime", "show", "推送"); r.code != 1 || !strings.Contains(r.stderr, "已改由 dyna env 管") || !strings.Contains(r.stderr, "dyna env import") {
+		t.Fatalf("show with home selected: %+v", r)
 	}
-	if run := dyna(e, "runtime", "inject", "runtime"); run.code != 0 || firstLine(run.stdout) != "当前运行环境：没有（跑 /idea-loop:setup）" {
-		t.Fatalf("inject runtime: %+v", run)
+	for _, sec := range []string{"runtime", "reference"} {
+		r := dyna(e, "runtime", "inject", sec)
+		if r.code != 0 {
+			t.Fatalf("inject %s must exit 0 with legacy selected: %+v", sec, r)
+		}
+		firstPara := strings.SplitN(r.stdout, "\n\n", 2)[0]
+		if !strings.Contains(firstPara, "selected") || !strings.Contains(firstPara, "已改由 dyna env 管") || !strings.Contains(firstPara, "dyna env import") {
+			t.Fatalf("inject %s first paragraph should mention legacy selected: %q", sec, firstPara)
+		}
+	}
+
+	repo := projectWith(t, map[string]string{"selected": "desk\n"})
+	h2 := homeWith(t, map[string]string{"desk.md": deskDoc})
+	if r := dynaIn(repo, env("IDEA_LOOP_HOME", h2), "runtime", "name"); r.code != 1 || !strings.Contains(r.stderr, "dyna env import") {
+		t.Fatalf("name with project selected: %+v", r)
+	}
+
+	u := userRootWith(t, map[string]string{"selected": "desk\n"})
+	if r := dyna(env("IDEA_LOOP_HOME", h2, "HOME", u), "runtime", "name"); r.code != 1 || !strings.Contains(r.stderr, "dyna env import") {
+		t.Fatalf("name with user-root selected: %+v", r)
 	}
 }
 
-func TestAnEmptySelectionIsNoSelectionAndNeedsNoNotice(t *testing.T) {
-	h := homeWith(t, map[string]string{"selected": "  \n"})
-	r := dyna(env("IDEA_LOOP_HOME", h), "runtime", "inject", "reference")
-	if r.stdout != "没有运行环境说明，跑 `/idea-loop:setup`\n" {
-		t.Fatalf("%q", r.stdout)
+func TestEnvRuntimePointingToMissingDescriptionErrors(t *testing.T) {
+	h := homeWith(t, map[string]string{"zed.md": zedDoc})
+	writeFile(t, filepath.Join(h, "env.json"), `{"runtime": "nowhere"}`+"\n")
+	r := dyna(env("IDEA_LOOP_HOME", h), "runtime", "name")
+	if r.code != 1 || !strings.Contains(r.stderr, "runtime") || !strings.Contains(r.stderr, "nowhere") {
+		t.Fatalf("name: %+v", r)
 	}
 }
 
@@ -362,10 +362,35 @@ func TestAForcedNameIsAcceptedWhenADescriptionHasItAndRefusedOtherwiseWithTheKno
 	}
 }
 
-func TestAnEmptyForcedNameCountsAsUnset(t *testing.T) {
-	h := homeWith(t, map[string]string{"zed.md": zedDoc})
-	if r := dyna(env("IDEA_LOOP_HOME", h, rt.EnvRuntime, "", "ZED_SESSION", "abc"), "runtime", "name"); r.stdout != "zed\n" {
-		t.Fatal(r)
+func TestEmptyForcedNameErrorsInsteadOfFallingBack(t *testing.T) {
+	h := homeWith(t, map[string]string{"zed.md": zedDoc, "desk.md": deskDoc})
+	writeFile(t, filepath.Join(h, "env.json"), `{"runtime": "desk"}`+"\n")
+
+	if r := dyna(env("IDEA_LOOP_HOME", h, "ZED_SESSION", "abc"), "runtime", "name"); r.code != 0 || r.stdout != "zed\n" {
+		t.Fatalf("unset %s should fall through to marker: %+v", rt.EnvRuntime, r)
+	}
+	for _, val := range []string{"", "   "} {
+		for _, cmd := range [][]string{
+			{"runtime", "name"},
+			{"runtime", "show", "推送"},
+			{"runtime", "inject", "runtime"},
+			{"runtime", "inject", "reference"},
+		} {
+			r := dyna(env("IDEA_LOOP_HOME", h, rt.EnvRuntime, val, "ZED_SESSION", "abc"), cmd...)
+			if r.code != 1 || !strings.Contains(r.stderr, rt.EnvRuntime) {
+				t.Errorf("%v with %s=%q: code=%d stdout=%q stderr=%q", cmd, rt.EnvRuntime, val, r.code, r.stdout, r.stderr)
+			}
+		}
+	}
+
+	if r := dyna(env("IDEA_LOOP_HOME", h, rt.EnvRuntime, " zed ", "ZED_SESSION", ""), "runtime", "name"); r.code != 0 || r.stdout != "zed\n" {
+		t.Fatalf("trimmed forced name: %+v", r)
+	}
+	if r := dyna(env("IDEA_LOOP_HOME", h, rt.EnvRuntime, " zed "), "runtime", "show", "推送"); r.code != 0 || r.stdout != "## 推送\n\nzed 的推送做法\n" {
+		t.Fatalf("trimmed forced show: %+v", r)
+	}
+	if r := dyna(env("IDEA_LOOP_HOME", h, rt.EnvRuntime, " zed "), "runtime", "inject", "runtime"); r.code != 0 || firstLine(r.stdout) != "当前运行环境：zed" {
+		t.Fatalf("trimmed forced inject: %+v", r)
 	}
 }
 
@@ -400,7 +425,7 @@ func TestTwoMarkersWithAValueTakeTheFirstByNameAndTheReferenceSaysWhich(t *testi
 
 func TestOnlyFilesWithAMarkerLineAreEnvironmentsTheOthersAreNot(t *testing.T) {
 	p := fakePlugin(t)
-	h := homeWith(t, map[string]string{"zed.md": zedDoc, "plain.md": noMarkerDoc, "desk-mic.md": "# 细节\n\n## 随便\n", "selected": "desk\n"})
+	h := homeWith(t, map[string]string{"zed.md": zedDoc, "plain.md": noMarkerDoc, "desk-mic.md": "# 细节\n\n## 随便\n", "notes.txt": "desk\n"})
 	r := dyna(env(rt.EnvPluginRoot, p, "IDEA_LOOP_HOME", h, rt.EnvRuntime, "zzz"), "runtime", "name")
 	if !strings.Contains(r.stderr, "known: zed\n") {
 		t.Fatalf("known names: %s", r.stderr)

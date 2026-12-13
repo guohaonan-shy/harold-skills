@@ -8,7 +8,7 @@
  *   the order dyna looks in them (project, home, user root, plugin), first match wins whole with no merging across
  *   places and no local override.
  * - step 1 lists descriptions across all four places with their markers, says what `dyna runtime name` finds, asks
- *   when needed, and writes `runtime/selected` (in home when the chosen description lives in the read-only plugin).
+ *   when needed, and saves the pick via `dyna env set runtime`.
  * - step 2 splits clearly into two branches, each with its own completion condition:
  *   1. plugin already ships the description: do not generate from the template; verify `dyna runtime check` passes and
  *      prompt to remove any same-named shadowing copy in project, home, or user root.
@@ -19,7 +19,7 @@
  * - no file of setup names `handoff` or a specific runtime (the preflight table included): the list of runtimes is
  *   whatever the descriptions say, not a list written into setup.
  * - the README describes the four places, the plugin-bundled branch (verify `dyna runtime check` + shadowing notice),
- *   and mentions `runtime check` and `runtime record`, and no longer `handoff`, in the runtime row.
+ *   `dyna env set runtime`, and mentions `runtime check` and `runtime record`, and no longer `handoff`, in the runtime row.
  *
  * `SETUP_DOCS_ROOT` points the test at another copy of skills/engineering/setup, `README_PATH` at another README
  * (the text before the change), to see that these checks fail on it.
@@ -94,7 +94,7 @@ test('the four places are named in the order dyna looks in them, no longer sayin
   assert.doesNotMatch(ref, /本机覆盖|按小节覆盖/);
 });
 
-test('step 1 lists the descriptions of all four places with their markers, says what is found now, asks, writes `runtime/selected` (in home when the description is in the plugin)', () => {
+test('step 1 lists the descriptions of all four places with their markers, says what is found now, asks, and writes the pick via `dyna env set runtime`', () => {
   const s = section(ref, '1\\. 选运行环境');
   assert.match(s, /读四处的 `runtime\/\*\.md`/);
   assert.match(s, /标记：/);
@@ -103,9 +103,8 @@ test('step 1 lists the descriptions of all four places with their markers, says 
   assert.match(s, /有标记的[^\n]*自己认得出/);
   assert.match(s, /人选的只在[^\n]*兜底/);
   assert.match(s, /『向人提问』/);
-  assert.match(s, /那份说明所在那一处的 `runtime\/selected`/);
-  assert.match(s, /`~\/home\/runtime\/selected`/);
-  assert.match(s, /dyna home commit [^\n]*selected/);
+  assert.match(s, /dyna env set runtime <名>/);
+  assert.doesNotMatch(ref, /\bselected\b/, 'runtime-env.md no longer mentions selected');
 });
 
 test('step 2 bundled branch does not generate from the template, verifies `dyna runtime check`, and prompts to remove shadowing copies', () => {
@@ -153,7 +152,8 @@ test('the README describes four places, the plugin-bundled branch, runtime check
   assert.doesNotMatch(readme, /the plugin carries none/i);
   assert.doesNotMatch(readme, /ships no description of any runtime/i);
   assert.match(readme, /four places/i);
-  assert.match(readme, /`runtime\/selected` beside the description/);
+  assert.match(readme, /`dyna env set runtime`/);
+  assert.doesNotMatch(readme, /runtime\/selected/);
   assert.match(readme, /shadows the plugin copy|shadowing copy/i);
   assert.match(readme, /`dyna runtime check` has to pass before it is committed/);
   assert.match(readme, /`dyna runtime check \[<file>\]` checks a description/);

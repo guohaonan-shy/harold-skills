@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 
@@ -31,6 +32,27 @@ type Env func(string) string
 
 // OSEnv reads the real environment.
 func OSEnv(k string) string { return os.Getenv(k) }
+
+// LookupEnvFunc reads an environment variable and reports whether it was set.
+type LookupEnvFunc func(string) (string, bool)
+
+// OSLookupEnv reads the real environment with presence information.
+func OSLookupEnv(k string) (string, bool) { return os.LookupEnv(k) }
+
+// ResolveLookupEnv returns lookup if set, os.LookupEnv when e is nil or OSEnv,
+// otherwise adapts e by treating non-empty values as set.
+func ResolveLookupEnv(lookup LookupEnvFunc, e Env) LookupEnvFunc {
+	if lookup != nil {
+		return lookup
+	}
+	if e == nil || reflect.ValueOf(e).Pointer() == reflect.ValueOf(OSEnv).Pointer() {
+		return os.LookupEnv
+	}
+	return func(k string) (string, bool) {
+		v := e(k)
+		return v, v != ""
+	}
+}
 
 // Entry is one line of the project list.
 type Entry struct {

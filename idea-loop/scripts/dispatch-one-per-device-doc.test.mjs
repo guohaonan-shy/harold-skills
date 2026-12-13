@@ -1,7 +1,7 @@
 /**
  * Tripwire — one dispatch per device.
  *
- * One `dispatch-home` task in home (cron `7,37 * * * *`); `DISPATCH.md` in home holds the table
+ * One `dispatch-home` task in home (cron `7,37 * * * *`); `dyna env` (`~/home/env.json`) holds the settings
  * (`dyna home dispatch`), `dyna home projects` lists the projects; the number to open is
  * min(per round, the state's cap − the sessions open in that state), across all projects, one candidate
  * table; a same-numbered session only blocks the project whose repo name it carries.
@@ -62,7 +62,7 @@ test('dispatch-<仓库名> only appears as the old task to disable', () => {
   }
 });
 
-test('the two issue-tracker templates have no 调度 section; the skill says an old one is merged into DISPATCH.md when the dispatch is started', () => {
+test('the two issue-tracker templates have no 调度 section; the skill says an old one is merged into dyna env when the dispatch is started', () => {
   assert.ok(!/^## 调度/m.test(tracker), 'issue-tracker.md has no 调度 section');
   assert.ok(!/^## 调度/m.test(trackerLinear), 'issue-tracker-linear.md has no 调度 section');
   assert.match(start, /`ISSUE_TRACKER\.md`.{0,30}「调度」一节/);
@@ -71,11 +71,12 @@ test('the two issue-tracker templates have no 调度 section; the skill says an 
   assert.match(start, /删掉那个项目 `ISSUE_TRACKER\.md` 里的「调度」一节/);
 });
 
-test('issue-dispatch: reads the table and the project list from dyna, in home, read-only, one task dispatch-home with cron 7,37 * * * *', () => {
-  for (const word of ['`dyna home dispatch`', '`dyna home projects`', '`DISPATCH.md`', '`dispatch-home`', '7,37 * * * *', '你开在 home（`~/home`）里，只读']) {
+test('issue-dispatch: reads the settings and the project list from dyna, in home, read-only, one task dispatch-home with cron 7,37 * * * *', () => {
+  for (const word of ['`dyna home dispatch`', '`dyna home projects`', '`dyna env set`', '`env.json`', '`dispatch-home`', '7,37 * * * *', '你开在 home（`~/home`）里，只读']) {
     assert.ok(dispatchFile.includes(word), `issue-dispatch must mention ${word}`);
   }
-  assert.match(dispatch, /只在起调度时提交 `DISPATCH.md`/);
+  assert.ok(!dispatchFile.includes('DISPATCH.md'), 'issue-dispatch no longer mentions DISPATCH.md');
+  assert.match(dispatch, /只在起调度迁旧配置时用 `dyna env set` 写入/);
   assert.match(dispatch, /只快进更新（拉不下来就跳过这个项目），不建 worktree/); // #450: the session makes its own
   assert.match(dispatch, /不切分支、不改文件/);
 });
@@ -120,13 +121,11 @@ test('issue-dispatch: one report and one push of totals; the morning summary rea
   assert.ok(!/issues queues/.test(morning), 'the morning summary no longer asks queues for the period');
 });
 
-test('starting the dispatch: the task in home with title and cron, DISPATCH.md default committed, old tasks disabled (not deleted) and listed, then the first round', () => {
-  for (const word of ['`dispatch-home`', '`issue 调度`', '`7,37 * * * *`', '`~/home`', '`DISPATCH.md`', '`dyna home commit', '停用', '只停用，不删', '汇报里列出停了哪几个', '第一轮']) {
+test('starting the dispatch: the task in home with title and cron, settings via dyna env (no default DISPATCH.md), old tasks disabled (not deleted) and listed, then the first round', () => {
+  for (const word of ['`dispatch-home`', '`issue 调度`', '`7,37 * * * *`', '`~/home`', '`dyna env set`', '`dyna env list`', '不用建配置文件', '`dyna home commit', '停用', '只停用，不删', '汇报里列出停了哪几个', '第一轮']) {
     assert.ok(start.includes(word), `start-dispatch.md must mention ${word}`);
   }
-  for (const word of ['09:00–19:00 | triage, in-design | 3', '22:00–08:00 | todo | 1', 'triage | 6', 'in-design | 4', 'in-progress | 不设', 'in-review | 不设', '不调度的项目：']) {
-    assert.ok(start.includes(word), `the default DISPATCH.md must have ${word}`);
-  }
+  assert.ok(!start.includes('DISPATCH.md'), 'start-dispatch.md no longer asks to create or commit DISPATCH.md');
   assert.match(dispatch, /references\/start-dispatch\.md/);
 });
 
@@ -143,10 +142,8 @@ test('the dispatch session\'s model and effort: the skill front matter pins neit
   assert.match(readme.split('\n').find((l) => l.startsWith('| `/idea-loop:issue-dispatch`')), /does not pin a model or effort/);
 });
 
-test('the default DISPATCH.md and every place that quotes it: todo at night opens 1 a round, triage and in-design by day 3 between them, in-design capped at 4', () => {
-  assert.ok(start.includes('09:00–19:00 | triage, in-design | 3'));
-  assert.ok(start.includes('| in-design | 4 |'), 'the default state table has an in-design row with cap 4');
-  assert.ok(start.includes('22:00–08:00 | todo | 1'));
+test('the default dispatch settings: start-dispatch relies on dyna defaults and README quotes the defaults', () => {
+  assert.match(start, /默认时段与上限都在 dyna 里/);
   assert.ok(!start.includes('22:00–08:00 | todo | 3'), 'the old night default 3 is gone');
   const row = readme.split('\n').find((l) => l.startsWith('| `/idea-loop:issue-dispatch`'));
   assert.match(row, /`todo` 1 a round/);
@@ -162,9 +159,10 @@ test('setup: the dispatch step checks for dispatch-home and reports or asks; the
   assert.match(setupDispatch, /选项「建（推荐）」「不建，我自己手敲」/);
 });
 
-test('README: the dispatch and setup rows say dispatch-home, DISPATCH.md and the 30-minute rounds', () => {
+test('README: the dispatch and setup rows say dispatch-home, dyna env and the 30-minute rounds', () => {
   const row = readme.split('\n').find((l) => l.startsWith('| `/idea-loop:issue-dispatch`'));
-  for (const word of ['`dispatch-home`', '`DISPATCH.md`', '`7,37 * * * *`', '`dyna home dispatch`', '`dyna home projects`', 'min(']) assert.ok(row.includes(word), `README dispatch row must mention ${word}`);
+  for (const word of ['`dispatch-home`', '`dyna env`', '`~/home/env.json`', '`7,37 * * * *`', '`dyna home dispatch`', '`dyna home projects`', 'min(']) assert.ok(row.includes(word), `README dispatch row must mention ${word}`);
+  assert.ok(!readme.includes('DISPATCH.md'), 'README no longer mentions DISPATCH.md');
   const setup = readme.split('\n').find((l) => l.startsWith('| `/idea-loop:setup` | Setup'));
   assert.match(setup, /reports whether this device has `dispatch-home`/);
   assert.ok(!/hourly `dispatch-/.test(setup), 'the setup row no longer creates an hourly per-project task');
@@ -175,9 +173,8 @@ test('the plugin asks for the dyna that has home projects and home dispatch', ()
   assert.match(range, />=0\.0\.([6-9]|\d{2,}) </);
 });
 
-test('S1: DISPATCH.md and the old 调度 section are committed into home with full paths, so starting from a project directory still commits', () => {
-  assert.ok(!/dyna home commit "dispatch: DISPATCH\.md" DISPATCH\.md/.test(start), 'a bare file name is resolved against the current directory');
-  assert.match(start, /dyna home commit "dispatch: DISPATCH\.md" ~\/home\/DISPATCH\.md/);
+test('S1: the old 调度 section is committed into home with a full path, and no DISPATCH.md is committed', () => {
+  assert.ok(!/DISPATCH\.md/.test(start), 'no DISPATCH.md creation or commit');
   assert.match(start, /~\/home\/projects\/<名字>\/ISSUE_TRACKER\.md/);
 });
 

@@ -62,9 +62,9 @@ func TestHomeDispatchWithNoFileGivesTheDefaultsForTheMomentAsked(t *testing.T) {
 	}
 }
 
-func TestHomeDispatchReadsTheCapsAndTheSkipLineFromDISPATCHmd(t *testing.T) {
+func TestHomeDispatchReadsTheCapsAndTheSkipLineFromEnv(t *testing.T) {
 	w := newWorld(t, opts{})
-	write(t, w.home, "DISPATCH.md", "# 调度\n\n| 状态 | 同时开着最多 |\n|---|---|\n| triage | 6 |\n| in-progress | 4 |\n| in-review | 不设 |\n\n不调度的项目：Foo, bar\n")
+	write(t, w.home, "env.json", `{"dispatch.cap.in-progress": 4, "dispatch.cap.in-review": "不设", "dispatch.cap.triage": 6, "dispatch.skip": "Foo,bar"}`+"\n")
 	d := w.dispatchAt(t, "10:00")
 	if *d.Caps.InProgress != 4 || d.Caps.InReview != nil || !reflect.DeepEqual(d.Skip, []string{"Foo", "bar"}) {
 		t.Fatalf("%+v", d)
@@ -74,9 +74,9 @@ func TestHomeDispatchReadsTheCapsAndTheSkipLineFromDISPATCHmd(t *testing.T) {
 	}
 }
 
-func TestHomeDispatchHandsOutTriageAndInDesignFromOneRowAndReadsInDesignsCap(t *testing.T) {
+func TestHomeDispatchHandsOutTriageAndInDesignFromEnv(t *testing.T) {
 	w := newWorld(t, opts{})
-	write(t, w.home, "DISPATCH.md", "| 时段 | 派什么 | 每轮最多新开 |\n|---|---|---|\n| 08:00–16:30 | triage, in-design | 2 |\n\n| 状态 | 同时开着最多 |\n|---|---|\n| in-design | 4 |\n")
+	write(t, w.home, "env.json", `{"dispatch.cap.in-design": 4, "dispatch.periods": "08:00–16:30 triage,in-design 2"}`+"\n")
 	d := w.dispatchAt(t, "10:00")
 	if !reflect.DeepEqual(d.Dispatch, []string{"triage", "in-design"}) || d.PerRound != 2 || d.Caps.InDesign == nil || *d.Caps.InDesign != 4 {
 		t.Fatalf("%+v", d)
@@ -89,25 +89,50 @@ func TestHomeDispatchHandsOutTriageAndInDesignFromOneRowAndReadsInDesignsCap(t *
 	}
 }
 
-func TestHomeDispatchRefusesAFileItCannotReadAndSaysWhere(t *testing.T) {
+func TestHomeDispatchRefusesLegacyDISPATCHmdAndBadInputs(t *testing.T) {
 	w := newWorld(t, opts{})
-	for row, cell := range map[string]string{
-		"| 09:00–19:00 | done | 3 |":           "第 2 格（派什么）",
-		"| 09:00–19:00 | triage | 0 |":         "第 3 格（每轮最多新开）",
-		"| 09:00–19:00 | triage, design | 3 |": "第 2 格（派什么）",
-	} {
-		write(t, w.home, "DISPATCH.md", "| 时段 | 派什么 | 每轮最多新开 |\n|---|---|---|\n"+row+"\n")
-		r := w.run(w.root, "home", "dispatch", "--at=10:00")
-		if r.code == 0 || r.out != "" || !strings.Contains(r.err, "DISPATCH.md 第 3 行") || !strings.Contains(r.err, cell) {
-			t.Errorf("%s: exit %d, out %q, err %q", row, r.code, r.out, r.err)
-		}
+	write(t, w.home, "DISPATCH.md", "| 状态 | 同时开着最多 |\n|---|---|\n| triage | 6 |\n")
+	r := w.run(w.root, "home", "dispatch", "--at=10:00")
+	if r.code != 1 || r.out != "" || !strings.Contains(r.err, "DISPATCH.md") || !strings.Contains(r.err, "已改由 dyna env 管") || !strings.Contains(r.err, "dyna env import") {
+		t.Fatalf("legacy DISPATCH.md: %+v", r)
 	}
-	write(t, w.home, "DISPATCH.md", "| 状态 | 同时开着最多 |\n|---|---|\n| nap | 3 |\n")
-	if r := w.run(w.root, "home", "dispatch"); r.code == 0 || !strings.Contains(r.err, "DISPATCH.md 第 3 行") || !strings.Contains(r.err, "nap") {
+
+	w2 := newWorld(t, opts{})
+	if r := w2.run(w2.root, "home", "dispatch", "--at=25:00"); r.code == 0 || !strings.Contains(r.err, "--at") {
 		t.Fatalf("%+v", r)
 	}
-	if r := w.run(w.root, "home", "dispatch", "--at=25:00"); r.code == 0 || !strings.Contains(r.err, "--at") {
-		t.Fatalf("%+v", r)
+	r = w2.runWith(w2.root, "", map[string]string{"IDEA_LOOP_DISPATCH_CAP_TRIAGE": "abc"}, "home", "dispatch", "--at=10:00")
+	if r.code != 1 || r.out != "" || !strings.Contains(r.err, "IDEA_LOOP_DISPATCH_CAP_TRIAGE") {
+		t.Fatalf("bad env var: %+v", r)
+	}
+	r = w2.runWith(w2.root, "", map[string]string{"IDEA_LOOP_DISPATCH_CAP_TRIAGE": "12"}, "home", "dispatch", "--at=10:00")
+	if r.code != 0 {
+		t.Fatalf("env var override: %+v", r)
+	}
+	var d dispatchJSON
+	if err := json.Unmarshal([]byte(r.out), &d); err != nil {
+		t.Fatal(err)
+	}
+	if d.Caps.Triage == nil || *d.Caps.Triage != 12 {
+		t.Fatalf("expected env var override caps.triage=12, got %+v", d.Caps)
+	}
+
+	write(t, w2.home, "env.json", `{"dispatch.skip": "Foo,bar"}`+"\n")
+	r = w2.runWith(w2.root, "", map[string]string{"IDEA_LOOP_DISPATCH_SKIP": ""}, "home", "dispatch", "--at=10:00")
+	if r.code != 0 {
+		t.Fatalf("empty IDEA_LOOP_DISPATCH_SKIP: %+v", r)
+	}
+	var dSkip dispatchJSON
+	if err := json.Unmarshal([]byte(r.out), &dSkip); err != nil {
+		t.Fatal(err)
+	}
+	if dSkip.Skip == nil || len(dSkip.Skip) != 0 {
+		t.Fatalf("expected empty skip override [], got %#v", dSkip.Skip)
+	}
+
+	r = w2.runWith(w2.root, "", map[string]string{"IDEA_LOOP_DISPATCH_CAP_TRIAGE": ""}, "home", "dispatch", "--at=10:00")
+	if r.code != 1 || r.out != "" || !strings.Contains(r.err, "IDEA_LOOP_DISPATCH_CAP_TRIAGE") {
+		t.Fatalf("empty cap env var: %+v", r)
 	}
 }
 
