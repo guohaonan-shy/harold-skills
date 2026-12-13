@@ -105,7 +105,6 @@ test('bundled Orca descriptions pass `dyna runtime check`, resolve in an empty h
     mkdirSync(work, { recursive: true });
     const baseEnv = { IDEA_LOOP_PLUGIN_ROOT: pluginRoot, IDEA_LOOP_HOME: home, HOME: root };
 
-    // A stale description missing 「子代理」 goes red.
     const stale = read('orca.md').replace(/\n## 子代理\n[\s\S]*?(?=\n## )/, '\n');
     const stalePath = join(root, 'stale-orca.md');
     writeFileSync(stalePath, stale);
@@ -113,7 +112,6 @@ test('bundled Orca descriptions pass `dyna runtime check`, resolve in an empty h
     assert.notEqual(red.status, 0);
     assert.match(red.stdout + red.stderr, /子代理/);
 
-    // Both bundled descriptions pass `dyna runtime check` (direct and auto-discovered).
     for (const file of ['orca.md', 'orca-antigravity.md']) {
       const ok = runDyna(['runtime', 'check', join(dir, file)], { env: baseEnv, cwd: work });
       assert.equal(ok.status, 0, `${file}: ${ok.stdout}${ok.stderr}`);
@@ -123,7 +121,6 @@ test('bundled Orca descriptions pass `dyna runtime check`, resolve in an empty h
     assert.match(auto.stdout, /orca/);
     assert.match(auto.stdout, /orca-antigravity/);
 
-    // Empty home + ORCA_APP_VERSION -> orca, Claude subagent casting table, inject under 10,000 chars.
     const orcaEnv = { ...baseEnv, ORCA_APP_VERSION: '1.4.300' };
     const orcaName = runDyna(['runtime', 'name'], { env: orcaEnv, cwd: work });
     assert.equal(orcaName.status, 0, orcaName.stderr);
@@ -136,7 +133,6 @@ test('bundled Orca descriptions pass `dyna runtime check`, resolve in an empty h
     assert.ok(orcaInject.stdout.length > 0 && orcaInject.stdout.length < HOOK_OUTPUT_LIMIT, `orca inject length ${orcaInject.stdout.length}`);
     assert.ok(!orcaInject.stdout.includes('${CLAUDE_PLUGIN_ROOT}'), 'plugin root placeholder must be expanded');
 
-    // Empty home + ORCA_APP_VERSION + ANTIGRAVITY_APP_DATA_DIR -> orca-antigravity, own 向人提问, inherited 定时任务, inject under 10,000 chars.
     const agyEnv = { ...orcaEnv, ANTIGRAVITY_APP_DATA_DIR: join(root, 'agy') };
     const agyName = runDyna(['runtime', 'name'], { env: agyEnv, cwd: work });
     assert.equal(agyName.status, 0, agyName.stderr);
@@ -147,9 +143,15 @@ test('bundled Orca descriptions pass `dyna runtime check`, resolve in an empty h
     const agyCron = runDyna(['runtime', 'show', '定时任务'], { env: agyEnv, cwd: work });
     assert.equal(agyCron.status, 0, agyCron.stderr);
     assert.match(agyCron.stdout, /orca automations/);
+    const agySetup = runDyna(['runtime', 'show', '装与设置'], { env: agyEnv, cwd: work });
+    assert.equal(agySetup.status, 0, agySetup.stderr);
+    assert.match(agySetup.stdout, /把目录加成 Orca 的项目[\s\S]*orca repo add/);
+    assert.match(agySetup.stdout, /看板状态[\s\S]*dyna env set orca\.status\.in-design/);
     const agyInject = runDyna(['runtime', 'inject', 'reference'], { env: agyEnv, cwd: work });
     assert.equal(agyInject.status, 0, agyInject.stderr);
     assert.ok(agyInject.stdout.length > 0 && agyInject.stdout.length < HOOK_OUTPUT_LIMIT, `orca-antigravity inject length ${agyInject.stdout.length}`);
+    assert.match(agyInject.stdout, /把目录加成 Orca 的项目[\s\S]*orca repo add/);
+    assert.match(agyInject.stdout, /看板状态[\s\S]*dyna env set orca\.status\.in-design/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
