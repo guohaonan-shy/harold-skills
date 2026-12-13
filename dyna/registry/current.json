@@ -1975,6 +1975,21 @@
       ]
     },
     {
+      "command": "issues login",
+      "module": "issues",
+      "use": "login --linear [api-key]",
+      "summary": "把 Linear personal API key 存进系统钥匙串（不传参数时从标准输入读取，不回显、不落盘进仓库）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "api-key",
+          "kind": "positional",
+          "required": false
+        }
+      ]
+    },
+    {
       "command": "issues migrate",
       "module": "issues",
       "use": "migrate <docs>",

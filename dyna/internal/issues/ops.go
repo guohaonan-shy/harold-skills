@@ -1161,6 +1161,10 @@ func showPRs(prs []PR) []ShowPR {
 // branch. In a Linear project the issue is not read (state null, no title or categories): ref is its key. git runs
 // in the project's clone (no branch without it); repo is the project's repository, which a Linear key needs.
 func Show(gh GH, docs string, ref spec.IssueRef, git GH, repo string) (Shown, error) {
+	return showWithPlatform(gh, docs, ref, git, repo, PlatformOf(ReadTracker(docs)) == "linear")
+}
+
+func showWithPlatform(gh GH, docs string, ref spec.IssueRef, git GH, repo string, linear bool) (Shown, error) {
 	slug, _, hasSpec := SpecFor(docs, ref)
 	var specSlug *string
 	if hasSpec {
@@ -1172,7 +1176,7 @@ func Show(gh GH, docs string, ref spec.IssueRef, git GH, repo string) (Shown, er
 			branch = &b[0]
 		}
 	}
-	if PlatformOf(ReadTracker(docs)) == "linear" || ref.IsKey() {
+	if linear || ref.IsKey() {
 		prs, _, err := prsFor(gh, docs, ref, "", repo)
 		if err != nil {
 			return Shown{}, err

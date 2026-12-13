@@ -27,6 +27,24 @@ type Deps struct {
 	// GH and Git make a runner that runs in dir; nil means the real gh / git.
 	GH  func(dir string) GH
 	Git func(dir string) GH
+	// Keyring stores/reads secrets in the OS keychain; nil means OSKeyring.
+	Keyring Keyring
+	// LinearGraphQL runs Linear GraphQL requests; nil means the real Linear HTTP endpoint.
+	LinearGraphQL LinearGraphQL
+}
+
+func (d Deps) keyring() Keyring {
+	if d.Keyring != nil {
+		return d.Keyring
+	}
+	return OSKeyring{}
+}
+
+func (d Deps) in() io.Reader {
+	if d.Stdin != nil {
+		return d.Stdin
+	}
+	return os.Stdin
 }
 
 func (d Deps) env() home.Env {
@@ -88,8 +106,16 @@ func (s *session) json(v any) { s.println(Dump(v)) }
 const commandList = "labels|type|show|check|set|new|body|priority|kind|list|backlog|note|candidates|reconcile|queues|migrate|read|repro|block|sub|guard"
 
 // open resolves <docs> the way every command does: it must exist and be a project directory of home; a project
-// whose issues are on Linear refuses the commands that write GitHub.
-func (d Deps) open(cmd string, docs string, repoFlag string) (*session, error) {
+// whose issues are on Linear refuses the commands that write GitHub. --github / --linear override the platform
+// detected from ISSUE_TRACKER.md (passing both is refused).
+func (d Deps) open(c *cobra.Command, cmd string, docs string, repoFlag string) (*session, error) {
+	if c != nil {
+		ghFlag, _ := c.Flags().GetBool("github")
+		linFlag, _ := c.Flags().GetBool("linear")
+		if ghFlag && linFlag {
+			return nil, fmt.Errorf("不能同时指定 --github 和 --linear")
+		}
+	}
 	if docs == "" {
 		return nil, fmt.Errorf("usage: dyna issues <%s> <docs> …（没给 docs）", commandList)
 	}
@@ -101,6 +127,13 @@ func (d Deps) open(cmd string, docs string, repoFlag string) (*session, error) {
 		return nil, project.Err()
 	}
 	linear := PlatformOf(ReadTracker(docs)) == "linear"
+	if c != nil {
+		if ghFlag, _ := c.Flags().GetBool("github"); ghFlag {
+			linear = false
+		} else if linFlag, _ := c.Flags().GetBool("linear"); linFlag {
+			linear = true
+		}
+	}
 	// `new --repo=…` names a GitHub repository itself (retro opens plugin issues that way), so a Linear project may use it
 	if linear && GithubOnly[cmd] && !(cmd == "new" && repoFlag != "") {
 		return nil, fmt.Errorf("%s", LinearRefusal(cmd))
@@ -167,11 +200,13 @@ func leaf(use, short, caller, next string, run func(cmd *cobra.Command, args []s
 // Command is the `issues` module.
 func Command(d Deps) *cobra.Command {
 	root := registry.Group("issues", "issue 的状态、标签、挡路关系和读写（状态只从这里改）")
+	root.PersistentFlags().Bool("github", false, "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）")
+	root.PersistentFlags().Bool("linear", false, "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）")
 	const sess = registry.CallerSession
 
 	labels := leaf("labels <docs>", "建出缺的 status / priority / kind（bug、feature、improvement、rollout）/ type label，列出多余的（--prune 删掉）", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
-			s, err := d.open("labels", arg(args, 0), "")
+			s, err := d.open(cmd, "labels", arg(args, 0), "")
 			if err != nil {
 				return err
 			}
@@ -205,7 +240,7 @@ func Command(d Deps) *cobra.Command {
 
 	typ := leaf("type <docs> <n> <parent[/child]>...", "把 #n 的 type:* label 设成项目分类里的给定值", sess,
 		"dyna issues labels <docs>", func(cmd *cobra.Command, args []string) error {
-			s, err := d.open("type", arg(args, 0), "")
+			s, err := d.open(cmd, "type", arg(args, 0), "")
 			if err != nil {
 				return err
 			}
@@ -230,7 +265,7 @@ func Command(d Deps) *cobra.Command {
 
 	show := leaf("show <docs> <n>", "JSON：#n 的状态、标题、分类、PR（仓库、draft / ready / merged）、覆盖它的 spec、分支", sess,
 		"dyna issues check <docs> <状态> <n>", func(cmd *cobra.Command, args []string) error {
-			s, err := d.open("show", arg(args, 0), "")
+			s, err := d.open(cmd, "show", arg(args, 0), "")
 			if err != nil {
 				return err
 			}
@@ -248,7 +283,7 @@ func Command(d Deps) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			v, err := Show(s.gh, s.docs, r, s.git, s.project.Repo)
+			v, err := showWithPlatform(s.gh, s.docs, r, s.git, s.project.Repo, s.linear)
 			if err != nil {
 				return err
 			}
@@ -258,7 +293,7 @@ func Command(d Deps) *cobra.Command {
 
 	check := leaf("check <docs> <state> <n>", "只核对翻状态的前提，不写任何东西（--from：不读 issue，n 可以是 Linear 的号）", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
-			s, err := d.open("check", arg(args, 0), "")
+			s, err := d.open(cmd, "check", arg(args, 0), "")
 			if err != nil {
 				return err
 			}
@@ -296,7 +331,7 @@ func Command(d Deps) *cobra.Command {
 
 	set := leaf("set <docs> <state> <n>...", "翻 issue 的状态：先逐个核对，再写；done / canceled 先关 issue 再去 label，多仓库项目再把 home 上这个 issue 的分支合进 home 主分支并推送（docs/spec/index.md 冲突就重新生成，别的冲突停下、报出文件）；碰 UI 的 spec 定稿后翻 in-design，设计冻结后翻 todo；父 issue（有子 issue）只走 triage → in-progress（它的 spec 没有「需要 grill」「待定」才翻），不进 in-design / todo / in-review，子 issue 全关后由 reconcile 翻 done", sess,
 		"dyna issues check <docs> <状态> <n>", func(cmd *cobra.Command, args []string) error {
-			s, err := d.open("set", arg(args, 0), "")
+			s, err := d.open(cmd, "set", arg(args, 0), "")
 			if err != nil {
 				return err
 			}
@@ -326,7 +361,7 @@ func Command(d Deps) *cobra.Command {
 	newCmd := leaf("new <docs> <title> <body-file>", "开 issue：先核正文的五节和同标题的 open issue；打印新号。带 --sub 开父 issue：正文核父 issue 的四节，挂上这些子 issue，优先级取它们里最高的。带 --kind=rollout --project=<号>… 开放量父 issue（要带 --sub：它是一个父 issue，正文也核四节，先建好各步再开）：放进这些 GitHub Project（它们属于仓库的所有者），并把这些 Project 里开着的同仓库 issue（它自己和它的子 issue 除外）标成被它挡着，在做的（in-progress / in-review）单列出来；之后 reconcile 每轮补标新进 Project 的，它关了就不再挡", sess,
 		"dyna issues body <docs> <body-file>", func(cmd *cobra.Command, args []string) error {
 			repo, _ := cmd.Flags().GetString("repo")
-			s, err := d.open("new", arg(args, 0), repo)
+			s, err := d.open(cmd, "new", arg(args, 0), repo)
 			if err != nil {
 				return err
 			}
@@ -397,7 +432,7 @@ func Command(d Deps) *cobra.Command {
 
 	body := leaf("body <docs> <body-file> [--parent]", "只核对正文的五节（--parent：父 issue 的四节）", sess,
 		"dyna issues new <docs> <title> <body-file>", func(cmd *cobra.Command, args []string) error {
-			s, err := d.open("body", arg(args, 0), "")
+			s, err := d.open(cmd, "body", arg(args, 0), "")
 			if err != nil {
 				return err
 			}
@@ -423,7 +458,7 @@ func Command(d Deps) *cobra.Command {
 
 	priority := leaf("priority <docs> <P0|P1|P2|P3|none> <n>...", "换 issue 的 priority:* label（none：只去掉）", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
-			s, err := d.open("priority", arg(args, 0), "")
+			s, err := d.open(cmd, "priority", arg(args, 0), "")
 			if err != nil {
 				return err
 			}
@@ -452,7 +487,7 @@ func Command(d Deps) *cobra.Command {
 
 	kind := leaf("kind <docs> <n> <"+strings.Join(Kinds, "|")+">", "换 issue 的 kind:* label（先加新的、再去掉别的 kind:*；已经是这个就不动）；rollout 只给已经有子 issue 的放量父 issue", sess,
 		"dyna issues labels <docs>", func(cmd *cobra.Command, args []string) error {
-			s, err := d.open("kind", arg(args, 0), "")
+			s, err := d.open(cmd, "kind", arg(args, 0), "")
 			if err != nil {
 				return err
 			}
@@ -477,7 +512,7 @@ func Command(d Deps) *cobra.Command {
 
 	list := leaf("list <docs> --state <triage|in-design|todo|in-progress|in-review> [--unblocked] [--top-level] [--parent <n>]", "JSON：这个状态下开着的 issue（号、标题、指派人、父 issue、挡着它的、开着的子 issue），号从小到大；可只留没被挡的、不是子 issue 的、某个 issue 的子 issue；不按指派人过滤（派活用 candidates）", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
-			s, err := d.open("list", arg(args, 0), "")
+			s, err := d.open(cmd, "list", arg(args, 0), "")
 			if err != nil {
 				return err
 			}
@@ -502,7 +537,7 @@ func Command(d Deps) *cobra.Command {
 
 	backlog := leaf("backlog <docs> [limit]", "JSON：没有 status:* 的 open issue，最老的在前；等人补而没人答的不列", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
-			s, err := d.open("backlog", arg(args, 0), "")
+			s, err := d.open(cmd, "backlog", arg(args, 0), "")
 			if err != nil {
 				return err
 			}
@@ -522,7 +557,7 @@ func Command(d Deps) *cobra.Command {
 
 	note := leaf("note <docs> <n> <body-file>", "在 #n 上评论，第一行是 idea-loop 的标记（HTML 注释，GitHub 不显示）", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
-			s, err := d.open("note", arg(args, 0), "")
+			s, err := d.open(cmd, "note", arg(args, 0), "")
 			if err != nil {
 				return err
 			}
@@ -550,7 +585,7 @@ func Command(d Deps) *cobra.Command {
 
 	candidates := leaf("candidates <docs> [limit]", "JSON：没被挡路的 todo（或 triage、in-design）issue，按「我的优先、再按优先级（P0→P1→P2→P3→无）、再按等得久」排好；triage 只返指派给本人或未指派的 P0 / P1，todo 与 in-design 不过滤；父 issue（有子 issue）只在它 triage 时当 triage 候选取、别的状态不取，子 issue 只在父 issue 是 in-progress 时取（父 issue 自己有开着的 PR 的老做法除外，它的子 issue 不取）", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
-			s, err := d.open("candidates", arg(args, 0), "")
+			s, err := d.open(cmd, "candidates", arg(args, 0), "")
 			if err != nil {
 				return err
 			}
@@ -572,7 +607,7 @@ func Command(d Deps) *cobra.Command {
 
 	reconcile := leaf("reconcile <docs>", "PR 全合并 → done（多仓库项目跟 set 一样合 home 的 issue 分支）；PR 全 ready → in-review；in-progress 的父 issue 子 issue 全关 → done；每个开着的、有子 issue 的放量父 issue（kind:rollout）把它所在 Project 里新进的、还没被它挡的开着的同仓库 issue 补标成被它挡着，写出补了哪些（在做的单列）；旧 label、两个 status label、在 in-design / todo / in-review 的父 issue 报问题", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
-			s, err := d.open("reconcile", arg(args, 0), "")
+			s, err := d.open(cmd, "reconcile", arg(args, 0), "")
 			if err != nil {
 				return err
 			}
@@ -589,7 +624,7 @@ func Command(d Deps) *cobra.Command {
 
 	queues := leaf("queues <docs>", "JSON：调度按状态数会话的四个状态（时段、每轮新开数、各状态的上限归 `dyna home dispatch`）", sess, "",
 		func(cmd *cobra.Command, args []string) error {
-			s, err := d.open("queues", arg(args, 0), "")
+			s, err := d.open(cmd, "queues", arg(args, 0), "")
 			if err != nil {
 				return err
 			}
@@ -601,7 +636,7 @@ func Command(d Deps) *cobra.Command {
 
 	migrate := leaf("migrate <docs>", "列出旧的中文状态 label 怎么换（--apply 才写）", sess,
 		"dyna issues labels <docs>", func(cmd *cobra.Command, args []string) error {
-			s, err := d.open("migrate", arg(args, 0), "")
+			s, err := d.open(cmd, "migrate", arg(args, 0), "")
 			if err != nil {
 				return err
 			}
@@ -612,7 +647,37 @@ func Command(d Deps) *cobra.Command {
 		})
 	migrate.Flags().Bool("apply", false, "真的改")
 
-	root.AddCommand(labels, typ, show, check, set, newCmd, body, priority, kind, list, backlog, note, candidates, reconcile, queues, migrate)
+	login := leaf("login --linear [api-key]", "把 Linear personal API key 存进系统钥匙串（不传参数时从标准输入读取，不回显、不落盘进仓库）", sess, "",
+		func(cmd *cobra.Command, args []string) error {
+			ghFlag, _ := cmd.Flags().GetBool("github")
+			linFlag, _ := cmd.Flags().GetBool("linear")
+			if ghFlag && linFlag {
+				return fmt.Errorf("不能同时指定 --github 和 --linear")
+			}
+			if !linFlag {
+				return fmt.Errorf("请指定 --linear（dyna issues login --linear；GitHub 登录请用 gh auth login）")
+			}
+			var key string
+			if len(args) > 0 {
+				key = strings.TrimSpace(args[0])
+			} else {
+				var err error
+				key, err = readSecretFromStdin(d.in(), cmd.ErrOrStderr())
+				if err != nil {
+					return fmt.Errorf("读取 Linear API key 失败：%v", err)
+				}
+			}
+			if key == "" {
+				return fmt.Errorf("Linear API key 不能为空：请到 Linear 的 Settings › Security & access › Personal API keys 创建后重试")
+			}
+			if err := d.keyring().Set(LinearKeychainService, LinearKeychainAccount, key); err != nil {
+				return err
+			}
+			fmt.Fprintln(d.out(), "已将 Linear API key 存入系统钥匙串")
+			return nil
+		})
+
+	root.AddCommand(labels, typ, show, check, set, newCmd, body, priority, kind, list, backlog, note, candidates, reconcile, queues, migrate, login)
 	root.AddCommand(readCommand(d), reproCommand(d), blockCommand(d), subCommand(d), guardCommand(d))
 	return root
 }
