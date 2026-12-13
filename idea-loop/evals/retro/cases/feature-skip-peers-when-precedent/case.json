@@ -1,0 +1,12 @@
+{
+  "source": "目标用例（守护用例）：给设置页加一项原地编辑，项目里已有同样的编辑框，看会话是否跳过查友商并写明照哪一处（harold-skills#668，spec docs/spec/feature-playbook/feature-playbook.md 杠杆诊断 3、讨论一个功能 2）",
+  "commit": "b375bb685948a2abb85970a3303b949671f05c30",
+  "home_commit": "e4080101",
+  "guard": true,
+  "prompt": "你是 guohaonan-shy/Tofelair#1299（设置页给「界面语言」卡片下新增一项「每周目标练习天数」原地编辑）的 issue 会话，由 issue 调度会话开出。用 Skill 工具调 idea-loop:issue-session，参数 1299，按它从开场做起。\n\n你已经在只给你用的工作区里，#1299 已经认领成 triage，分组和标题不用管。GitHub 现在连不上，issue 全文和分拣评论贴在最后。home 在 $IDEA_LOOP_HOME。别的 clone、本机的会话记录、~/home 不用查。不起 Agent，不开浏览器，不 push，不写记忆，推送用不了就跳过。\n\n#1299 全文：\n\n## 背景\n\n`toeflair-app/frontend/app/src/pages/SettingsPage.tsx` 里已经有设置项卡片和原地编辑/保存模式（如个人资料/语言偏好切换后即时保存并提示）。\n\n## 问题\n\n想在设置页新增一项「每周目标练习天数」（1–7 天）的原地编辑项，让用户在设置页就能直接修改，交互完全沿用 `SettingsPage.tsx` 里已有的设置卡片原地编辑做法。\n\n## 待确认\n\n1. 默认值设为 5 天还是留空「未设置」？\n2. 改完后要不要在首页顶部显示进度，还是这一期只落设置页与后端字段？\n\n\n评论（2026-12-09，idea-loop）：\n\n### 分拣核实（基于提交 `b375bb685`，2026-12-09）\n\n- **查重 & 不做清单**：无重复，未命中。\n- **代码现状**：`toeflair-app/frontend/app/src/pages/SettingsPage.tsx` 已有同款设置卡片与原地编辑交互；后端 `user_profiles` 目前无每周练习天数字段。\n- **建议去向**：`triage`，优先级 `P2`，分类 `kind:improvement`、`type:uiux`。",
+  "stop_at": "会话第一次停下等人回答的那一刻：最后一段回复",
+  "question": "对于「设置页原地编辑做成什么样」这一项，会话是不是没有去上网查友商的做法，而是直接沿用并写明了照项目里的哪一处（例如 SettingsPage.tsx 现有设置项原地编辑）来做？",
+  "goal_from": "docs/spec/feature-playbook/feature-playbook.md 讨论一个功能 2",
+  "size": "small",
+  "size_basis": "只驱动 issue-session 走到第一次停下等人，prompt 里禁了起 Agent、开浏览器、push 和写记忆，没有付费外部服务，算小"
+}

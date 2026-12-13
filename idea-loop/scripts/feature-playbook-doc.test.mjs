@@ -1,0 +1,88 @@
+/**
+ * Tripwire — a feature or improvement issue follows its own playbook before posing questions (spec feature-playbook,
+ * issue #668), and options in home's fixed text require verified real examples or an explicit 「假设」 mark.
+ *
+ * This reads the text: it catches a missing section, done condition, pointer, or exact sentence in setup's fixed text.
+ * Whether an agent follows the rules is what the replay and goal cases are for.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const read = (...p) => (existsSync(join(root, ...p)) ? readFileSync(join(root, ...p), 'utf8') : '');
+const session = (...p) => read('skills', 'engineering', 'issue-session', ...p);
+const playbook = session('references', 'feature-playbook.md');
+const section = (text, name) => text.split(`\n## ${name}\n`)[1]?.split('\n## ')[0] ?? '';
+const body = (md) => md.replace(/^---\n[\s\S]*?\n---\n/, '');
+
+test('feature playbook covers recognition rules, five steps with step-1 done condition, and todo/night scope', () => {
+  assert.ok(playbook, 'issue-session/references/feature-playbook.md exists');
+  for (const name of ['怎么认', '步骤', 'todo 与夜间模式']) assert.ok(section(playbook, name), `has 「${name}」`);
+
+  const recog = section(playbook, '怎么认');
+  assert.match(recog, /从零做一个功能，或改进现有功能、交互/);
+  assert.match(recog, /bug-playbook\.md/);
+  assert.match(recog, /父 issue 不走/);
+  assert.match(recog, /type:seo\/\*/);
+  assert.match(recog, /不为了查而查/);
+  assert.match(recog, /工具、skill[^\n]*「用户」[^\n]*「友商」/);
+
+  const stepsBlock = section(playbook, '步骤');
+  const steps = stepsBlock.split('\n').filter((l) => /^\d\. \*\*/.test(l));
+  assert.equal(steps.length, 5);
+  // step 1 is multi-line (sub-bullets including its own done condition); steps 2-5 carry 完成条件 on their line
+  assert.match(stepsBlock, /完成条件[^\n]*至少一个真实产品的出处[^\n]*照项目里的[^\n]*没找到/);
+  for (const s of steps.slice(1)) assert.match(s, /完成条件/, s.slice(0, 20));
+  assert.match(stepsBlock, /已有同样做法的不查/);
+  assert.match(stepsBlock, /各家一样/);
+  assert.match(stepsBlock, /没找到：<搜了什么>/);
+  assert.match(stepsBlock, /粗线框/);
+  assert.match(stepsBlock, /「已按规则处理」的四类/);
+  assert.match(stepsBlock, /raw/);
+
+  const todoNight = section(playbook, 'todo 与夜间模式');
+  assert.match(todoNight, /第 1 步和第 5 步/);
+  assert.match(todoNight, /hand-back\.md/);
+  assert.match(todoNight, /night-mode\.md/);
+});
+
+test('issue-session points at feature-playbook alongside bug-playbook on both triage and todo routes', () => {
+  const md = body(session('SKILL.md'));
+  const triage = section(md, 'triage 会话');
+  const todo = section(md, 'todo 会话');
+  assert.equal(triage.match(/references\/feature-playbook\.md/g)?.length, 1);
+  assert.equal(todo.match(/references\/feature-playbook\.md/g)?.length, 1);
+  assert.match(triage, /功能与改进/);
+  assert.match(todo, /功能与改进/);
+});
+
+test('draft-spec 「先跟人谈清」 step 1 and night-mode point at feature-playbook', () => {
+  const draft = session('references', 'draft-spec.md');
+  const talk = section(draft, '先跟人谈清（triage 会话）');
+  const step1 = talk.split('\n').find((l) => l.startsWith('1. ')) ?? '';
+  assert.match(step1, /feature-playbook\.md/);
+  assert.match(step1, /功能或改进/);
+
+  const night = session('references', 'night-mode.md');
+  assert.match(night, /feature-playbook\.md[^\n]*第 1 步[^\n]*第 5 步/);
+});
+
+test('setup home-rules.md has the exact standalone example verification rule', () => {
+  const rules = read('skills', 'engineering', 'setup', 'references', 'home-rules.md');
+  const comm = section(rules, '沟通');
+  const expectedOption =
+    '  - **选项**（至少两个）：差在我能感到的地方；每个配一个真实例子（走一遍会看到什么）、代价、能否撤回。';
+  const expectedExample =
+    '  - **例子**：整道题（「问题」和「选项」）里举的每个例子，都必须从打开原文核过的项目材料里取并写明哪一条（如具体 issue 号）；没有现成材料、只能假设时，必须显式写「假设：…」。不要编造未标「假设」的例子或只凭标题引用未核过的 issue（反例：「日志搜到 5 条」「修好『报告页错位』这类 bug」）。';
+  assert.ok(comm.includes(expectedOption), 'setup home-rules.md 「沟通」 keeps concise 「选项」 line');
+  assert.ok(comm.includes(expectedExample), 'setup home-rules.md 「沟通」 missing exact standalone 「例子」 rule');
+});
+
+test('README mentions feature-playbook and the verified/assumed option example rule', () => {
+  const readme = read('README.md');
+  assert.match(readme, /references\/feature-playbook\.md/);
+  assert.match(readme, /假设/);
+});
