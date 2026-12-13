@@ -27,7 +27,7 @@ import (
 )
 
 // assets is the plugin's own layouts, in this repository.
-var assets, _ = filepath.Abs(filepath.Join("..", "..", "..", "..", "idea-loop", "skills", "seo", "og", "assets"))
+var assets, _ = filepath.Abs(filepath.Join("..", "..", "..", "..", "seo-expert", "skills", "og", "assets"))
 
 var pixel, _ = base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
 
@@ -258,7 +258,7 @@ func TestLayoutsPrintsTheNamesAndTheAssetsComeFromThePluginRootOrTheFlag(t *test
 	if r.code != 0 || strings.TrimSpace(r.stdout) != strings.Join(layouts(t), "\n") {
 		t.Fatal(r)
 	}
-	root := filepath.Join(assets, "..", "..", "..", "..")
+	root := filepath.Join(assets, "..", "..", "..")
 	fromRoot := run(Deps{Env: func(k string) string {
 		if k == EnvPluginRoot {
 			return root
@@ -268,8 +268,38 @@ func TestLayoutsPrintsTheNamesAndTheAssetsComeFromThePluginRootOrTheFlag(t *test
 	if fromRoot.code != 0 || fromRoot.stdout != r.stdout {
 		t.Fatal(fromRoot)
 	}
-	if none := run(Deps{}, "layouts"); none.code != 1 || !strings.Contains(none.stderr, EnvPluginRoot) || !strings.Contains(none.stderr, "--assets") {
+	if none := run(Deps{}, "layouts"); none.code != 1 || !strings.Contains(none.stderr, EnvSeoExpertPluginRoot) || !strings.Contains(none.stderr, EnvPluginRoot) || !strings.Contains(none.stderr, "--assets") {
 		t.Fatal(none)
+	}
+}
+
+func TestLayoutsUsesSeoExpertPluginRootWithoutIdeaLoop(t *testing.T) {
+	seoRoot := filepath.Join(assets, "..", "..", "..")
+	want := strings.Join(layouts(t), "\n") + "\n"
+
+	onlySeo := run(Deps{Env: func(k string) string {
+		if k == EnvSeoExpertPluginRoot {
+			return seoRoot
+		}
+		return ""
+	}}, "layouts")
+	if onlySeo.code != 0 || onlySeo.stdout != want {
+		t.Fatalf("expected exit 0 with built-in layouts, got %+v", onlySeo)
+	}
+
+	emptyIdea := t.TempDir()
+	preferSeo := run(Deps{Env: func(k string) string {
+		switch k {
+		case EnvSeoExpertPluginRoot:
+			return seoRoot
+		case EnvPluginRoot:
+			return emptyIdea
+		default:
+			return ""
+		}
+	}}, "layouts")
+	if preferSeo.code != 0 || preferSeo.stdout != want {
+		t.Fatalf("expected SEO_EXPERT_PLUGIN_ROOT to win over IDEA_LOOP_PLUGIN_ROOT, got %+v", preferSeo)
 	}
 }
 

@@ -701,6 +701,84 @@ func TestCLIUsageErrorsExit2(t *testing.T) {
 	}
 }
 
+func TestArchiveListsOnlyUnroutedExcludedInDryRunAndRealArchiveWithoutBlocking(t *testing.T) {
+	files := requirement(true)
+	files[tmp+"/intent.md"] = strings.Join([]string{
+		"# 意图",
+		"",
+		"## 意图条目",
+		"",
+		"### 首页",
+		"意图：简洁",
+		"人的原话：",
+		"> 简洁一点",
+		"",
+		"## 人的决定",
+		"",
+		"无",
+		"",
+		"## 已排除",
+		"",
+		"- 顶部栏 | 大横幅 | 「太占空间」 | 个人",
+		"- 卡片 | 紫粉渐变 | 「太刺眼」",
+		"",
+	}, "\n")
+	root := repo(t, files)
+	before := snapshot(t, root)
+
+	stdout, stderr, code := cli(root, slug, "--dry-run")
+	if code != 0 {
+		t.Fatalf("dry-run code %d: %s", code, stderr)
+	}
+	matches(t, `卡片 \| 紫粉渐变 \| 「太刺眼」`, stdout)
+	notMatches(t, `顶部栏 \| 大横幅`, stdout)
+	eq(t, snapshot(t, root), before)
+
+	stdout, stderr, code = cli(root, slug)
+	if code != 0 {
+		t.Fatalf("archive code %d: %s", code, stderr)
+	}
+	matches(t, `已归档 demo-spec`, stdout)
+	matches(t, `卡片 \| 紫粉渐变 \| 「太刺眼」`, stdout)
+	notMatches(t, `顶部栏 \| 大横幅`, stdout)
+	if has(root, tmp) {
+		t.Fatal("tmp should be emptied after real archive")
+	}
+
+	filesAllRouted := requirement(true)
+	filesAllRouted[tmp+"/intent.md"] = strings.Join([]string{
+		"# 意图",
+		"",
+		"## 意图条目",
+		"",
+		"### 首页",
+		"意图：简洁",
+		"人的原话：",
+		"> 简洁一点",
+		"",
+		"## 人的决定",
+		"",
+		"无",
+		"",
+		"## 已排除",
+		"",
+		"- 顶部栏 | 大横幅 | 「太占空间」 | 个人",
+		"- 卡片 | 紫粉渐变 | 「太刺眼」 | 只这一页",
+		"",
+	}, "\n")
+	rootAll := repo(t, filesAllRouted)
+	res, err := ArchiveSpec(rootAll, slug, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustOK(t, res)
+	for _, h := range res.Hints {
+		if h.Kind == "excluded" {
+			t.Fatalf("unexpected excluded hint when all items are routed: %+v", h)
+		}
+	}
+}
+
 // ---------- pieces ----------
 
 func TestSetUsedByReplacesEveryYAMLShapeTheFieldCanTakeAppendsWhenMissingTouchesNothingElse(t *testing.T) {

@@ -1,6 +1,6 @@
 ---
 name: setup
-description: 把一个目标仓库接上 idea-loop（项目目录、issue 分类与 label、定时任务），接完按模块问要不要接设计、SEO、评测。每个仓库跑一次，项目配置变了再跑。
+description: 把一个目标仓库接上 idea-loop（项目目录、issue 分类与 label、定时任务），接完按模块问要不要接设计、评测。每个仓库跑一次，项目配置变了再跑。
 disable-model-invocation: true
 ---
 
@@ -77,7 +77,6 @@ idea-loop 从项目目录读这几份配置：
 | 段 | 出题看 | 推荐「接」的依据（探查） | 答「接」照 |
 |---|---|---|---|
 | **设计** | `design-studio:uiux-design` | 代码仓库有前端界面（页面、组件目录） | [references/design.md](references/design.md) |
-| **SEO** | `idea-loop:seo-scan` | 有对外的营销站或博客 | [references/seo/steps.md](references/seo/steps.md) |
 | **评测** | `ai-eval:eval-setup` | 代码里有调模型的依赖（如 `@anthropic-ai/sdk`、`openai`） | [references/eval.md](references/eval.md) |
 
 完成条件：每个出了题的段都有人的答案；答「接」的，那段每一步的完成条件都满足，或记下了没做的原因。

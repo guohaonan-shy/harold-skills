@@ -1798,7 +1798,7 @@
       "command": "issues check",
       "module": "issues",
       "use": "check <docs> <state> <n>",
-      "summary": "只核对翻状态的前提，不写任何东西（--from：不读 issue，n 可以是 Linear 的号）",
+      "summary": "只核对翻状态的前提，不写任何东西（Linear 上自动读平台当前阶段与父子关系；--from / --parent 过渡保留一个版本，以平台为准）",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -1829,14 +1829,14 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "issue 现在的状态（给了就不读 issue）"
+          "description": "issue 现在的状态（GitHub 上给了就不读 issue；Linear 上过渡保留，以平台读到的为准）"
         },
         {
           "name": "parent",
           "kind": "flag",
           "required": false,
           "value": "bool",
-          "description": "这个 issue 有子 issue，按父 issue 核（只走 triage → in-progress）；Linear 上读不到父子关系，会话用 MCP 查出它有子 issue 时带上，和 --from 一起用；读 issue 时以 issue 为准"
+          "description": "这个 issue 有子 issue，按父 issue 核（只走 triage → in-progress）；GitHub 上读 issue 时以 issue 为准；Linear 上过渡保留，以平台读到的为准"
         },
         {
           "name": "skip-design",
@@ -1948,8 +1948,8 @@
           "name": "parent",
           "kind": "flag",
           "required": false,
-          "value": "int",
-          "description": "只留这个 issue 的子 issue"
+          "value": "string",
+          "description": "只留这个 issue 的子 issue（GitHub 号或 Linear key）"
         },
         {
           "name": "state",
@@ -1971,6 +1971,21 @@
           "required": false,
           "value": "bool",
           "description": "只留没被开着的 issue 挡着的"
+        }
+      ]
+    },
+    {
+      "command": "issues login",
+      "module": "issues",
+      "use": "login --linear [api-key]",
+      "summary": "把 Linear personal API key 存进系统钥匙串（不传参数时从标准输入读取，不回显、不落盘进仓库）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "api-key",
+          "kind": "positional",
+          "required": false
         }
       ]
     },
@@ -2208,7 +2223,7 @@
       "command": "issues set",
       "module": "issues",
       "use": "set <docs> <state> <n>...",
-      "summary": "翻 issue 的状态：先逐个核对，再写；done / canceled 先关 issue 再去 label，多仓库项目再把 home 上这个 issue 的分支合进 home 主分支并推送（docs/spec/index.md 冲突就重新生成，别的冲突停下、报出文件）；碰 UI 的 spec 定稿后翻 in-design，设计冻结后翻 todo；父 issue（有子 issue）只走 triage → in-progress（它的 spec 没有「需要 grill」「待定」才翻），不进 in-design / todo / in-review，子 issue 全关后由 reconcile 翻 done",
+      "summary": "翻 issue 的状态：先逐个核对，再写；GitHub 上 done / canceled 先关 issue 再去 label，Linear 上一次 issueUpdate 写齐状态与 label；多仓库项目关闭后再合 home 的 issue 分支；--repair 不核 Next（须带 --comment）直接写成目标阶段，用于修复 mismatch 或偏离表外的 issue；碰 UI 的 spec 定稿后翻 in-design，设计冻结后翻 todo；父 issue（有子 issue）只走 triage → in-progress，子 issue 全关后由 reconcile 翻 done",
       "caller": "session",
       "next": "dyna issues check <docs> <状态> <n>",
       "args": [
@@ -2233,7 +2248,14 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "翻状态时的评论（翻 backlog 必须写清停在哪；从 in-design 翻回 triage 必须写清推翻了 spec 的哪一句）"
+          "description": "翻状态时的评论（翻 backlog 必须写清停在哪；从 in-design 翻回 triage 必须写清推翻了 spec 的哪一句；带 --repair 时必须写明修复原因）"
+        },
+        {
+          "name": "repair",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "修复 mismatch 或偏离阶段表的 issue：不核 Next，必须带 --comment 写明原因，直接按对照表写成目标阶段"
         },
         {
           "name": "skip-design",
@@ -2383,7 +2405,7 @@
       "command": "pr body get",
       "module": "pr",
       "use": "get <owner/repo> <pr> <section>",
-      "summary": "打印 PR 描述的一个小节（problem|outline|evidence|risk|your-todo|live-check）；没有这一节就打印空行",
+      "summary": "打印 PR 描述的一个小节（problem|outline|evidence|risk|your-todo）；没有这一节就打印空行",
       "caller": "session",
       "next": "",
       "args": [
@@ -3202,40 +3224,6 @@
       ]
     },
     {
-      "command": "seo file-issues",
-      "module": "seo",
-      "use": "file-issues <docs> <findings.json>",
-      "summary": "把一轮扫描的发现开成 issue：证据、复现、验收标准缺一样的拒收；同方向同类的合成一个 issue；已有同标记的 open issue 就留评论；新 issue 不带 status label（就是 backlog），打 type:seo/<方向>",
-      "caller": "session",
-      "next": "",
-      "args": [
-        {
-          "name": "docs",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "findings.json",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "date",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "这次扫描的日期 YYYY-MM-DD（默认今天，UTC）"
-        },
-        {
-          "name": "dry-run",
-          "kind": "flag",
-          "required": false,
-          "value": "bool",
-          "description": "只打印会做什么，不写 GitHub（number 为 null）"
-        }
-      ]
-    },
-    {
       "command": "seo gaps",
       "module": "seo",
       "use": "gaps <SEO.md> <context.json|-> <direction>...",
@@ -3299,7 +3287,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "版式目录；不给就用插件的 skills/seo/og/assets（IDEA_LOOP_PLUGIN_ROOT 由插件的 bin/dyna 设）"
+          "description": "版式目录；不给就用插件的 skills/og/assets（IDEA_LOOP_PLUGIN_ROOT 由插件的 libexec/dyna 设）"
         }
       ]
     },
@@ -3316,7 +3304,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "版式目录；不给就用插件的 skills/seo/og/assets（IDEA_LOOP_PLUGIN_ROOT 由插件的 bin/dyna 设）"
+          "description": "版式目录；不给就用插件的 skills/og/assets（IDEA_LOOP_PLUGIN_ROOT 由插件的 libexec/dyna 设）"
         }
       ]
     },
@@ -3365,7 +3353,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "版式目录；不给就用插件的 skills/seo/og/assets（IDEA_LOOP_PLUGIN_ROOT 由插件的 bin/dyna 设）"
+          "description": "版式目录；不给就用插件的 skills/og/assets（IDEA_LOOP_PLUGIN_ROOT 由插件的 libexec/dyna 设）"
         },
         {
           "name": "html",
@@ -3439,64 +3427,63 @@
       ]
     },
     {
-      "command": "seo record body",
+      "command": "seo record add",
       "module": "seo",
-      "use": "body <result.json>",
-      "summary": "把全过的上线自查结果写成 issue 评论正文（给人看的表加隐藏的标记）；不是全过退出 1。用 dyna issues note 贴出去",
+      "use": "add <records-dir> <result.json>",
+      "summary": "把 verify-live 结果（pass 或 rollback）追加写入项目台账目录下的 changes.jsonl，打印写入的 JSON 记录",
       "caller": "session",
       "next": "",
       "args": [
+        {
+          "name": "records-dir",
+          "kind": "positional",
+          "required": true
+        },
         {
           "name": "result.json",
           "kind": "positional",
           "required": true
         },
         {
-          "name": "merged",
+          "name": "date",
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "PR 的合并日期 YYYY-MM-DD"
+          "description": "改动日期 YYYY-MM-DD（默认今天，UTC）"
         },
         {
-          "name": "pr",
+          "name": "reason",
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "合并的 PR 号"
-        }
-      ]
-    },
-    {
-      "command": "seo record from-rollback",
-      "module": "seo",
-      "use": "from-rollback <docs> <issue>",
-      "summary": "这个 issue 是不是上线自查回滚后开的（正文带「由上线自查回滚而来」）：是的话再失败就是第二次，交给人",
-      "caller": "session",
-      "next": "",
-      "args": [
-        {
-          "name": "docs",
-          "kind": "positional",
-          "required": true
+          "description": "补充说明（如回滚原因）"
         },
         {
-          "name": "issue",
-          "kind": "positional",
-          "required": true
+          "name": "ref",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "关联引用（如 PR #321 或提交号）"
+        },
+        {
+          "name": "status",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "记录状态：pass 或 rollback（省略时按 result.json 的 verdict 推断）"
         }
       ]
     },
     {
       "command": "seo record list",
       "module": "seo",
-      "use": "list <docs>",
-      "summary": "读项目已关闭的 type:seo issue 评论里的上线记录，JSON：每个网址一行（issue、title、url、keyword、mergedOn、四项结果），按 issue 号从小到大",
+      "use": "list <records-dir>",
+      "summary": "读项目台账目录下 changes.jsonl 的上线改动记录，按网址展开打印 JSON 数组（默认只列 pass，供效果分析归因）",
       "caller": "session",
       "next": "",
       "args": [
         {
-          "name": "docs",
+          "name": "records-dir",
           "kind": "positional",
           "required": true
         },
@@ -3505,7 +3492,35 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "只列这一天及以后合并的"
+          "description": "只列这一天及之后的记录（YYYY-MM-DD）"
+        },
+        {
+          "name": "status",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "按状态筛选：pass / rollback / all（默认 pass）"
+        }
+      ]
+    },
+    {
+      "command": "seo record rollback-check",
+      "module": "seo",
+      "use": "rollback-check <records-dir> <url>...",
+      "summary": "查指定网址在本地台账 changes.jsonl 里最近一次记录是否为 rollback，用于判定是否连续二次失败",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "records-dir",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "url",
+          "kind": "positional",
+          "required": true,
+          "variadic": true
         }
       ]
     },
@@ -3610,6 +3625,83 @@
           "required": false,
           "value": "bool",
           "description": "先等部署：每隔 --interval 秒取一遍，每页 title、description 与正文都同产物才算上线；超过 SEO.md 的「上线等待」分钟还没上线就报 not-live，不算失败"
+        }
+      ]
+    },
+    {
+      "command": "seo workspace list",
+      "module": "seo",
+      "use": "list",
+      "summary": "列出工作目录下已登记或已建目录的全部站点项目",
+      "caller": "session",
+      "next": "",
+      "args": []
+    },
+    {
+      "command": "seo workspace register",
+      "module": "seo",
+      "use": "register <project>",
+      "summary": "在工作目录的 seo-projects.json 登记项目与代码仓库路径（自动识别 git 根与 origin），并建好项目目录",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "project",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "remote",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "项目 git remote 地址（默认从仓库 origin 自动读取）"
+        },
+        {
+          "name": "repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "项目代码仓库路径（默认当前目录）"
+        }
+      ]
+    },
+    {
+      "command": "seo workspace set",
+      "module": "seo",
+      "use": "set <dir>",
+      "summary": "把自定义工作目录写入 ~/.seo-expert/config.json 的 workspaceDir 字段，打印解析结果 JSON",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "dir",
+          "kind": "positional",
+          "required": true
+        }
+      ]
+    },
+    {
+      "command": "seo workspace show",
+      "module": "seo",
+      "use": "show",
+      "summary": "解析工作目录并按项目名或当前仓库路径反查项目目录、SEO.md 与台账目录，打印 JSON",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "cwd",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "按代码仓库路径反查已登记的项目（默认当前目录）"
+        },
+        {
+          "name": "project",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "按项目名定位 <工作目录>/projects/<项目名>"
         }
       ]
     },

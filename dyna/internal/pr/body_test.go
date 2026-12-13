@@ -169,23 +169,19 @@ func TestWritingEverySectionLeavesHandWrittenTextAndTheAttributionLineExactlyAsT
 	}
 }
 
-func TestLiveCheckOneURLAndItsTargetWordPerLineIsAcceptedReadBackAndOrderedAfter要你做的事(t *testing.T) {
-	urls := strings.Join([]string{
-		"https://cookbook.example/blog/weeknight-dinners 目标词：weeknight dinner ideas",
-		"https://cookbook.example/pricing 目标词：recipe app subscription",
-	}, "\n")
-	body := set(t, "", "your-todo", "说「合并」即可。")
-	body = set(t, body, "live-check", urls)
-	mustMatch(t, `## 上线自查的网址\n\nhttps://cookbook\.example/blog/weeknight-dinners 目标词：weeknight dinner ideas`, body)
-	if s, _ := get(t, body, "live-check"); s != urls {
-		t.Fatal(s)
+func TestLiveCheckIsRejectedAsUnknownAndLegacyLiveCheckIsDroppedOnNextWrite(t *testing.T) {
+	if _, err := SetSection("", "live-check", "https://cookbook.example/blog/a"); err == nil || !strings.Contains(err.Error(), "unknown section live-check") {
+		t.Fatalf("expected unknown section error, got %v", err)
 	}
-	if !(strings.Index(body, "section your-todo -->") < strings.Index(body, "section live-check -->")) {
-		t.Fatal(body)
+	if _, _, err := GetSection("", "live-check"); err == nil || !strings.Contains(err.Error(), "unknown section live-check") {
+		t.Fatalf("expected unknown section error, got %v", err)
 	}
-	if _, ok := get(t, set(t, body, "live-check", ""), "live-check"); ok {
-		t.Fatal("empty content removes it")
+	legacy := "<!-- idea-loop:section live-check -->\n## 上线自查的网址\n\nhttps://cookbook.example/blog/a\n<!-- /idea-loop:section live-check -->\n\nRefs o/r#1\n"
+	body := set(t, legacy, "your-todo", "说「合并」即可。")
+	if strings.Contains(body, "live-check") || strings.Contains(body, "上线自查的网址") {
+		t.Fatalf("legacy live-check should be dropped:\n%s", body)
 	}
+	mustMatch(t, "Refs o/r#1", body)
 }
 
 // ---- beyond the old assertions: pieces of the port that have no JavaScript to lean on ----

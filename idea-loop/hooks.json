@@ -25,10 +25,6 @@
           {
             "type": "command",
             "command": "./bin/dyna worktree guard --hook"
-          },
-          {
-            "type": "command",
-            "command": "./bin/dyna seo check --hook"
           }
         ]
       }
@@ -48,15 +44,6 @@
           {
             "type": "command",
             "command": "./bin/dyna spec check --hook"
-          }
-        ]
-      },
-      {
-        "matcher": "run_command",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "./bin/dyna seo check --hook"
           }
         ]
       }

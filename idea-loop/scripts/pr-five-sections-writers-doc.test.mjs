@@ -1,7 +1,7 @@
 /**
  * Tripwire — the writers of the PR description follow the five sections.
  *
- * The PR description has five sections: 问题, 概要, 证据, 合并风险, 要你做的事 (plus 上线自查的网址 for SEO).
+ * The PR description has five sections: 问题, 概要, 证据, 合并风险, 要你做的事.
  * There is no 「参考」, 「夜里替你定的」 or 「等你定的」 section. These checks pin that none of the four writers (implement,
  * its execution record, the night mode, the morning summary) names those sections, that the implementer does the same operation on both branches for every
  * problem and hands the result back, and that home's fixed text writes a question as problem · options · recommendation.

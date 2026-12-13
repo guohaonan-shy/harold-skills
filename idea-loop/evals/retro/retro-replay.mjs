@@ -352,7 +352,7 @@ export function prepareHome({ c, side, t, project, name, plugin = null, dyna = n
       writeFileSync(join(docsDir, '.gitkeep'), '');
     }
   }
-  // a case whose input is a file the project keeps in home (SEO.md): put it in the project's directory, in the starting state of both sides
+  // a case whose input is a file the project keeps in home (e.g. DESIGN.md): put it in the project's directory, in the starting state of both sides
   if (c.home_fixture && source !== 'empty') {
     const projectDir = join(dir, 'projects', key);
     mkdirSync(projectDir, { recursive: true });

@@ -7,7 +7,6 @@ issue 会话认领到功能或改进类 issue 时照这份走：出题前先查�
 从零做一个功能，或改进现有功能、交互的，都走。
 
 - bug 走 [bug-playbook.md](bug-playbook.md)；父 issue 不走（子 issue 各自走）。
-- 不停下的 SEO issue（带 `type:seo/*` 且 spec 没有「前端交互」小节）不走，SEO 方向各有自己的调研。
 - 开场就没有要人定的事，照 [draft-spec.md](draft-spec.md) 直接起草，不为了查而查。
 - 改的是工具、skill 的项目，「用户」是用它的人，「友商」是同类工具。
 

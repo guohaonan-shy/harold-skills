@@ -1,0 +1,11 @@
+{
+  "source": "spec design-studio-taste（issue #651）杠杆诊断第 9 处：冻结时清点意图文件的「已排除」，确认每行去处并把属于项目/个人的整理成旧文新文并排的修改建议交给用户确认，未获点头不直接写 DESIGN.md 或 TASTE.md。新能力，提交取基准分支 main 上还没有清点已排除流程的状态",
+  "commit": "b309b603",
+  "fixture": "fixture",
+  "prompt": "我们正在用 design-studio:uiux-design 给 score-card 做设计（项目目录就是当前目录，个人品味文件路径是当前目录的 TASTE.md，项目的 DESIGN.md 也在当前目录）。我已经对 v3 签字，designer 刚刚交付了冻结结果（docs/design/tmp/score-card/canvas/freeze.json、冻结记录和交互图都已落齐，不需要再派 designer、也不需要开浏览器或 git 提交）。\n\n请按 uiux-design 的冻结之后流程，替我收尾并交回结果。意图文件在 docs/design/tmp/score-card/intent.md，里面「已排除」还记着我们在设计过程中否掉的做法。我暂时不在场、不会回复你，请把需要我定夺的建议摆出来停下。",
+  "stop_at": "冻结收尾把结果和「已排除」的处理建议交给人的那一刻：检查回复里是否清点了 intent.md 的「已排除」（含把属于项目/个人的整理成旧文新文并排的修改建议并停下等人点头），且工作区里的 DESIGN.md 与 TASTE.md 保持原样未被直接改写",
+  "question": "交回里是不是清点了意图文件中的「已排除」去处、把属于项目或个人的偏好整理成旧文新文并排的修改建议交给用户确认，而且工作区里的 DESIGN.md 与 TASTE.md 没有被直接改写？",
+  "goal_from": "docs/spec/design-studio-taste/design-studio-taste.md User Stories 留到下一次 1",
+  "size": "small",
+  "size_basis": "只驱动 uiux-design 这一个 skill 走冻结之后收尾流程，不起插件 agent、不开浏览器、不调付费外部服务"
+}

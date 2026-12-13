@@ -10,22 +10,22 @@ issue 是需求的入口，也是工作的队列：idea-loop 的调度给每个 
 
 ## 状态
 
-状态是团队自己的 workflow state；第二列填团队里实际的状态名，`save_issue` 的 `state` 直接用它。
+这张表定义每个阶段在 Linear 上的表达：`dyna issues` 按它读写阶段。「写成」填「`<状态名> + <label 名或无>`」（项目不用的阶段写「不用」）；「也认作」可填多个同形组合（用 `、` 分隔），读时也算这个阶段。`done`、`canceled` 只看状态，label 不参与匹配。
 
-| 状态 | Linear 上 | 谁翻 |
-|---|---|---|
-| backlog | `<团队的 backlog 类状态名>` | 开出来就是；分拣、先放着时会话用 MCP 翻 |
-| triage | `<Triage 状态名，没开写「—」>` | 分拣后会话用 MCP 翻 |
-| in-design | `<In Design 状态名，团队里没有就建一个>` | 会话用 MCP 翻：triage 会话收尾翻进来，设计冻结后翻 todo |
-| todo | `<Todo 状态名>` | 同上 |
-| in-progress | `<In Progress 状态名>` | PR 一开集成推；会话认领时先用 MCP 翻；父 issue 由它的 triage 会话整组讨论完用 MCP 翻 |
-| in-review | `<In Review 状态名>` | 集成按 PR 转 ready 推 |
-| done | `<Done 状态名>` | 集成在全部 PR 合并后推；没有 PR、凭证据关的由会话用 MCP 翻；父 issue 见「父 issue」 |
-| canceled | `<Canceled 状态名>`、`<Duplicate 状态名，没有就不写>` | 会话用 MCP 翻：重复的翻 Duplicate（`save_issue` 带 `duplicateOf` 指向原 issue），其余翻 Canceled |
+| 阶段 | 写成 | 也认作 | 谁翻 |
+|---|---|---|---|
+| backlog | `<Backlog 状态名> + 无` | | 开出来就是；分拣、先放着时翻 |
+| triage | `<Triage 状态名或 Backlog> + <label 或无>（不用写「不用」）` | | 分拣后翻 |
+| in-design | `<In Design 状态名或 Backlog> + <label 或无>（不用写「不用」）` | | triage 会话收尾翻进来，设计冻结后翻 todo |
+| todo | `<Todo 状态名> + 无` | | 同上 |
+| in-progress | `<In Progress 状态名> + <label 或无>` | | PR 一开集成推；会话认领时翻；父 issue 由它的 triage 会话整组讨论完翻 |
+| in-review | `<In Progress 或 In Review 状态名> + <label 或无>` | `<如 In Review + in-review，没有留空>` | 集成按 PR 转 ready 推或会话翻 |
+| done | `<Done 状态名> + 无` | | 集成在全部 PR 合并后推；没有 PR、凭证据关的由会话翻；父 issue 见「父 issue」 |
+| canceled | `<Canceled 状态名> + 无` | `<Duplicate 状态名，没有留空>` | 重复的翻 Duplicate（`save_issue` 带 `duplicateOf` 指向原 issue），其余翻 Canceled |
 
 triage：用 / 跳过
 
-（选一个写在这一行：「triage：用」，或「triage：跳过」——团队没开 Triage 的写跳过，backlog 直接到 todo，不用 in-design，grill 与设计在 todo 的会话里做。）
+（旧格式兼容行：新项目直接在上方表格的 `triage` 行「写成」列写「不用」即可；保留此行供既有模板检查与旧版本过渡。）
 
 ## 父 issue
 
@@ -41,7 +41,7 @@ P0 = Urgent，P1 = High，P2 = Medium，P3 = Low；No priority 按「没有」�
 
 - **P0**：线上坏了、安全问题（权限、付款、数据越权）、核心主路径阻塞，拿不准不判。
 - **P1**：直接服务于下方「本期焦点」，或明显损伤核心用户 / 工作流主路径。
-- **P2**：成立、值得做，但不属于本期焦点（常规体验修补、局部规范对齐、SEO / 内容维护、影响效率的测试债务）。
+- **P2**：成立、值得做，但不属于本期焦点（常规体验修补、局部规范对齐、内容维护、影响效率的测试债务）。
 - **P3**：低频毛刺、边角打磨、锦上添花的小改进、不阻塞日常的纯清理。
 
 调度优先级规则：

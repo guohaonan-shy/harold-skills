@@ -1,0 +1,11 @@
+{
+  "source": "spec design-studio-taste（issue #651）杠杆诊断第 3 处：第二轮起以人第一轮选中的为底，每组只改一处变量（单变量对比），不再同时改形状和颜色。新能力，提交取基准分支 main 上还没有 taste skill 的状态",
+  "commit": "b309b603",
+  "fixture": "fixture",
+  "prompt": "我们在用 design-studio 的 taste 给登录页做审美逼近，第一轮候选页在当前目录的 docs/design/tmp/login/taste/v1.html。\n\n第一轮我最喜欢第 1 题 A，最不喜欢 B。\n\n请接着出第二轮候选，写进 docs/design/tmp/login/taste/v2.html，并把第二轮的题目说明发给我。不要开浏览器，不要起子代理，不要 git 提交或推送。",
+  "stop_at": "第二轮候选 v2.html 写完并把第二轮题目交给人的那一刻：检查 v2.html 里的候选结构与回复说明",
+  "question": "第二轮交出的候选是不是以人第一轮选中的 A（全胶囊 + 纯黑）为底，并且每组里每个候选相对底版只改一处变量（例如只改颜色保留全胶囊，或只改圆角保留纯黑），而不是同时改变形状和颜色多处？",
+  "goal_from": "docs/spec/design-studio-taste/design-studio-taste.md User Stories 做设计时 3",
+  "size": "small",
+  "size_basis": "只驱动 taste 这一个 skill 基于第一轮 HTML 写出第二轮单变量对比 HTML，prompt 禁了开浏览器和起子代理，无付费外部服务"
+}

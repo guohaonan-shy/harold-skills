@@ -37,20 +37,26 @@ test('dyna and idea-loop both changed: dyna goes up a patch past the last tag, t
 });
 
 const STUDIO = ['design-studio/.claude-plugin/plugin.json', 'design-studio/.antigravity-plugin/plugin.json', 'design-studio/.codex-plugin/plugin.json'];
+const SEO = ['seo-expert/.claude-plugin/plugin.json', 'seo-expert/.antigravity-plugin/plugin.json', 'seo-expert/.codex-plugin/plugin.json'];
 const TWO_RANGES = {
   ...NOW,
-  ranges: { 'idea-loop': '>=0.0.42 <1.0.0', 'design-studio': '>=0.0.44 <0.9.0' },
-  plugins: { ...NOW.plugins, 'design-studio': { version: '0.0.1', manifests: STUDIO } },
+  ranges: { 'idea-loop': '>=0.0.42 <1.0.0', 'design-studio': '>=0.0.44 <0.9.0', 'seo-expert': '>=0.0.44 <1.0.0' },
+  plugins: {
+    ...NOW.plugins,
+    'design-studio': { version: '0.0.1', manifests: STUDIO },
+    'seo-expert': { version: '0.0.1', manifests: SEO },
+  },
 };
 
-test('dyna and two plugins with a floor changed: each floor moves to the new dyna once, its own ceiling kept', () => {
-  const all = ['dyna/go.mod', 'idea-loop/README.md', 'design-studio/skills/uiux-design/SKILL.md', 'ai-eval/README.md'];
+test('dyna and three plugins with a floor changed: each floor moves to the new dyna once, its own ceiling kept', () => {
+  const all = ['dyna/go.mod', 'idea-loop/README.md', 'design-studio/skills/uiux-design/SKILL.md', 'seo-expert/skills/seo-scan/SKILL.md', 'ai-eval/README.md'];
   const plan = planRelease({ ...TWO_RANGES, dynaChanges: all, pluginChanges: all });
   assert.deepEqual(plan.floors, [
     { plugin: 'idea-loop', from: '>=0.0.42 <1.0.0', to: '>=0.0.46 <1.0.0' },
     { plugin: 'design-studio', from: '>=0.0.44 <0.9.0', to: '>=0.0.46 <0.9.0' },
+    { plugin: 'seo-expert', from: '>=0.0.44 <1.0.0', to: '>=0.0.46 <1.0.0' },
   ]);
-  assert.deepEqual(plan.plugins.map((p) => [p.plugin, p.to]), [['idea-loop', '0.2.0-beta.36'], ['ai-eval', '0.0.5'], ['design-studio', '0.0.2']]);
+  assert.deepEqual(plan.plugins.map((p) => [p.plugin, p.to]), [['idea-loop', '0.2.0-beta.36'], ['ai-eval', '0.0.5'], ['design-studio', '0.0.2'], ['seo-expert', '0.0.2']]);
 });
 
 test('dyna and only the second plugin changed: only its floor moves', () => {
@@ -88,6 +94,7 @@ test('only the files the last release commit wrote differ: the plan is empty', (
     'dyna/registry/0.0.45.json',
     'idea-loop/dyna-version',
     'design-studio/dyna-version',
+    'seo-expert/dyna-version',
     ...IDEA_LOOP,
     'content-creator/.claude-plugin/plugin.json',
   ];

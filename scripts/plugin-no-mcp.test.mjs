@@ -130,7 +130,8 @@ test('a non-plugin directory is ignored', () => {
 
 test('no plugin in this repository ships MCP config files or declares mcpServers', () => {
   const plugins = pluginDirsOf(repoRoot);
-  assert.ok(plugins.length >= 4, `expected at least 4 plugins, found ${plugins.join(', ')}`);
+  assert.ok(plugins.length >= 5, `expected at least 5 plugins, found ${plugins.join(', ')}`);
+  assert.ok(plugins.includes('seo-expert'), `expected seo-expert in ${plugins.join(', ')}`);
   const violations = findPluginMcpViolations(repoRoot);
   assert.deepEqual(violations, [], `\n${violations.join('\n')}`);
 });

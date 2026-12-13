@@ -26,7 +26,6 @@ test('feature playbook covers recognition rules, five steps with step-1 done con
   assert.match(recog, /从零做一个功能，或改进现有功能、交互/);
   assert.match(recog, /bug-playbook\.md/);
   assert.match(recog, /父 issue 不走/);
-  assert.match(recog, /type:seo\/\*/);
   assert.match(recog, /不为了查而查/);
   assert.match(recog, /工具、skill[^\n]*「用户」[^\n]*「友商」/);
 
