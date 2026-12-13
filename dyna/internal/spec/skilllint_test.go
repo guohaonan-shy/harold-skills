@@ -135,7 +135,7 @@ func TestHookCoversTheProjectsInHomeAndAgentDefinitionsAndNothingElse(t *testing
 	} {
 		writeFile(t, f, skillText(9000))
 		if errs, code := w.hook(t, f); code != 0 || errs != "" {
-			t.Errorf("%s is not a skill, agent definition or AGENTS.md: %d %q", f, code, errs)
+			t.Errorf("%s is not a skill, agent definition or AGENTS.md, and a reference has no length line: %d %q", f, code, errs)
 		}
 	}
 }
@@ -361,7 +361,9 @@ func TestChangedChecksOnlyTheInScopeFilesTheBranchChangedAndKeptAndAllOfTheirPro
 	git(t, dir, "add", ".")
 	git(t, dir, "commit", "-q", "-m", "shorten")
 	out, errs, code = runWith(t, "", nil, "spec", "skill-lint", "--changed", "base")
-	if code != 0 || errs != "" || !strings.HasPrefix(out, "ok: 查了 2 份") {
+	// a, fresh, the reference x.md (links only), and stale: the branch removed gone, so the untouched files are
+	// looked at for their links
+	if code != 0 || errs != "" || !strings.HasPrefix(out, "ok: 查了 4 份") {
 		t.Fatalf("%d %q %q", code, out, errs)
 	}
 	if _, errs, code := runWith(t, "", nil, "spec", "skill-lint", "--changed", "no-such-ref"); code == 0 || errs == "" {
@@ -558,5 +560,90 @@ func TestChangedChecksRootAndSubdirAgentsBudgetAndBrokenLinks(t *testing.T) {
 		if strings.Contains(out, not) {
 			t.Errorf("%s should not be reported: %q", not, out)
 		}
+	}
+}
+
+func TestReferenceFilesAreCheckedForBrokenLinksAndNothingElse(t *testing.T) {
+	w := newWorkspace(t)
+	refDir := filepath.Join(w.ideaLoop, "skills", "x", "references")
+	writeFile(t, filepath.Join(refDir, "ok.md"), "# ok\n")
+	ref := filepath.Join(refDir, "a.md")
+	long := strings.Repeat("字", 9000) + "\n先跑 `gh pr list`\n"
+	writeFile(t, ref, long+"[ok](ok.md) [sibling skill](../../x/SKILL.md) [tpl](sub/<文件>.md) [home](../projects/<名字>/memory/MEMORY.md)\n")
+	writeFile(t, filepath.Join(w.ideaLoop, "skills", "x", "SKILL.md"), skillText(10))
+	if out, errs, code := runWith(t, "", w.env(), "spec", "skill-lint", ref); code != 0 || errs != "" || out != "ok: 查了 1 份文件\n" {
+		t.Fatalf("a long reference with a host command and good links or placeholders is clean: %d %q %q", code, out, errs)
+	}
+
+	writeFile(t, ref, long+"[gone](renamed.md)\n")
+	out, errs, code := runWith(t, "", w.env(), "spec", "skill-lint", ref)
+	if code != 1 || errs != "" || !strings.Contains(out, ref+":3 断链 renamed.md（目标不存在）") {
+		t.Fatalf("a broken link in a skill reference: %d %q %q", code, out, errs)
+	}
+	if herr, hcode := w.hook(t, ref); hcode != 2 || !strings.Contains(herr, "renamed.md") {
+		t.Fatalf("the hook reports it too: %d %q", hcode, herr)
+	}
+
+	for _, f := range []string{
+		filepath.Join(w.ideaLoop, "references", "conventions.md"),              // a plugin-level reference
+		filepath.Join(w.ideaLoop, "skills", "x", "SKILL-MECHANICS.md"),         // another note beside a SKILL.md
+		filepath.Join(w.ideaLoop, "skills", "x", "references", "deep", "b.md"), // nested under references/
+		filepath.Join(w.ideaLoop, "agents", "a.md"),                            // an agent definition
+		filepath.Join(w.home, "projects", "demo", "skills", "x", "references", "c.md"),
+	} {
+		writeFile(t, f, "[gone](nope.md)\n")
+		if out, _, code := runWith(t, "", w.env(), "spec", "skill-lint", f); code != 1 || !strings.Contains(out, "断链 nope.md") {
+			t.Errorf("%s: %d %q", f, code, out)
+		}
+	}
+	for _, f := range []string{
+		filepath.Join(w.ideaLoop, "docs", "references", "d.md"),                 // references/ not at the plugin root
+		filepath.Join(w.home, "projects", "demo", "docs", "references", "e.md"), // home docs are not skills
+		filepath.Join(w.root, "elsewhere", "skills", "x", "references", "f.md"), // neither under a plugin nor home
+	} {
+		writeFile(t, f, "[gone](nope.md)\n")
+		if out, _, code := runWith(t, "", w.env(), "spec", "skill-lint", f); code != 0 || out != "ok: 查了 0 份文件\n" {
+			t.Errorf("%s is out of scope: %d %q", f, code, out)
+		}
+	}
+}
+
+func TestChangedLooksAtTheLinksOfTheWholeTreeOnlyWhenTheBranchRemovesOrMovesAFile(t *testing.T) {
+	dir, _ := repo(t)
+	refs := filepath.Join("idea-loop", "skills", "a", "references")
+	writeFile(t, filepath.Join(dir, "idea-loop", ".claude-plugin", "plugin.json"), `{"name":"idea-loop"}`)
+	writeFile(t, filepath.Join(dir, refs, "target.md"), "# target\n")
+	writeFile(t, filepath.Join(dir, refs, "pointer.md"), "see [target](target.md)\n")
+	// untouched and over the line: never reported, even when the whole tree is looked at for links
+	writeFile(t, filepath.Join(dir, "idea-loop", "skills", "stale", "SKILL.md"), skillText(4800))
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-q", "-m", "base work")
+	git(t, dir, "branch", "-f", "base", "HEAD")
+	t.Chdir(dir)
+
+	// an added file only: the untouched files are not looked at
+	writeFile(t, filepath.Join(dir, refs, "new.md"), "# new\n")
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-q", "-m", "add")
+	if out, errs, code := runWith(t, "", nil, "spec", "skill-lint", "--changed", "base"); code != 0 || errs != "" || out != "ok: 查了 1 份文件\n" {
+		t.Fatalf("%d %q %q", code, out, errs)
+	}
+
+	// the branch moves target.md; pointer.md, which the branch never touched, now points at nothing
+	git(t, dir, "mv", filepath.Join(refs, "target.md"), filepath.Join(refs, "moved.md"))
+	git(t, dir, "commit", "-q", "-m", "move")
+	out, errs, code := runWith(t, "", nil, "spec", "skill-lint", "--changed", "base")
+	if code != 1 || errs != "" || !strings.Contains(out, filepath.ToSlash(filepath.Join(refs, "pointer.md"))+":1 断链 target.md") {
+		t.Fatalf("%d %q %q", code, out, errs)
+	}
+	if strings.Contains(out, "stale") {
+		t.Errorf("an untouched file is looked at for its links only: %q", out)
+	}
+
+	writeFile(t, filepath.Join(dir, refs, "pointer.md"), "see [target](moved.md)\n")
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-q", "-m", "fix pointer")
+	if out, errs, code := runWith(t, "", nil, "spec", "skill-lint", "--changed", "base"); code != 0 || errs != "" {
+		t.Fatalf("%d %q %q", code, out, errs)
 	}
 }
