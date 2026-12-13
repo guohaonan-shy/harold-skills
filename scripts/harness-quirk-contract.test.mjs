@@ -37,23 +37,27 @@ function walk(dir, keep) {
   });
 }
 
-/** Line index (0-based) of `key: true` inside the leading `---` frontmatter, or -1. */
+// No YAML library (the repository has no dependencies), so both markers are read line by line; a trailing
+// `# ...` is a YAML comment and must not change what the marker says.
+const withoutYamlComment = (line) => line.replace(/\s+#.*$/, '');
+
+/** Where SKILL.md marks the skill human-only on Claude Code; only the frontmatter counts, not a mention in the body. */
 function frontmatterTrueLine(text, key) {
   const lines = text.split('\n');
   if (!/^---\s*$/.test(lines[0] ?? '')) return -1;
   for (let i = 1; i < lines.length; i++) {
     if (/^---\s*$/.test(lines[i])) return -1;
-    if (new RegExp(`^${key}:\\s*true\\s*$`).test(lines[i])) return i;
+    if (new RegExp(`^${key}:\\s*true\\s*$`).test(withoutYamlComment(lines[i]))) return i;
   }
   return -1;
 }
 
-/** Line index (0-based) of `allow_implicit_invocation: false` under a top-level `policy:` block, or -1. */
+/** Where openai.yaml makes the skill human-only on Codex; Codex reads the switch only under `policy:`. */
 function implicitInvocationOffLine(text) {
   const lines = text.split('\n');
   let inPolicy = false;
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].replace(/\s+#.*$/, '');
+    const line = withoutYamlComment(lines[i]);
     if (/^\S/.test(line)) inPolicy = /^policy:\s*$/.test(line);
     else if (inPolicy && /^\s+allow_implicit_invocation:\s*["']?false["']?\s*$/.test(line)) return i;
   }
@@ -199,6 +203,24 @@ test('Codex: openai.yaml with allow_implicit_invocation outside the policy block
     'sample/skills/b/SKILL.md': humanOnlySkill,
     'sample/skills/b/agents/openai.yaml': 'policy:\n  allow_implicit_invocation: true\n',
   }, (root) => assert.equal(scan(root).length, 2));
+});
+
+test('Codex: a trailing YAML comment on either marker reads the same as without one', () => {
+  const commentedSkill = humanOnlySkill.replace('disable-model-invocation: true', 'disable-model-invocation: true # 只给人调');
+  const commentedPolicy = policyOff.replace('allow_implicit_invocation: false', 'allow_implicit_invocation: false # 只给人调');
+  withFixture({
+    'sample/.codex-plugin/plugin.json': manifest,
+    'sample/skills/paired/SKILL.md': commentedSkill,
+    'sample/skills/paired/agents/openai.yaml': commentedPolicy,
+    'sample/skills/skill-only/SKILL.md': commentedSkill,
+    'sample/skills/yaml-only/SKILL.md': plainSkill,
+    'sample/skills/yaml-only/agents/openai.yaml': commentedPolicy,
+  }, (root) => {
+    const hits = scan(root);
+    assert.equal(hits.length, 2, hits.join('\n'));
+    assert.match(hits[0], /^sample\/skills\/skill-only\/SKILL\.md:4  Codex\/invocation policy  disable-model-invocation: true # 只给人调  -> /);
+    assert.match(hits[1], /^sample\/skills\/yaml-only\/agents\/openai\.yaml:4  Codex\/invocation policy  allow_implicit_invocation: false # 只给人调  -> /);
+  });
 });
 
 test('Codex: a plugin without a Codex manifest is not checked by the Codex row', () => {
