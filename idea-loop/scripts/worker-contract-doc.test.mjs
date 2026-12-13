@@ -17,10 +17,8 @@ const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 const PAGE = join(pluginRoot, 'runtime', 'worker-contract.md');
 
-/** A line that tells the kickoff's first line to read the baseline page. */
 const FIRST_LINE = /(第一行|首行)[^\n]*`<插件根目录>\/runtime\/worker-contract\.md`/;
 
-/** The text under a heading, up to the next heading of the same or higher level. */
 function section(doc, heading) {
   const level = heading.match(/^#+/)[0].length;
   const lines = doc.split('\n');
@@ -88,6 +86,13 @@ test('every idea-loop orchestrator that starts a sub-agent puts the page on the 
   ];
   const missing = sites.filter((p) => !FIRST_LINE.test(read(...p))).map((p) => p.join('/'));
   assert.deepEqual(missing, [], 'these dispatch sites do not put worker-contract.md on the first line');
+});
+
+test('both cross-model review templates of pr-review open with the read-the-page line', () => {
+  for (const axis of ['spec', 'standards']) {
+    const [first] = read('skills', 'engineering', 'pr-review', 'references', `codex-${axis}.md`).split('\n');
+    assert.equal(first, '先读 `<插件根目录>/runtime/worker-contract.md`', `codex-${axis}.md`);
+  }
 });
 
 test('no idea-loop agent definition restates the generic "不跟人对话" line', () => {
