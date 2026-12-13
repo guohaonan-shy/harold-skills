@@ -151,7 +151,7 @@ func Command(d Deps) *cobra.Command {
 				d.println(text)
 				return nil
 			}),
-		leaf("set <owner/repo> <pr> <section> <content.md>", "把文件的内容写成 PR 描述的这一节（空内容删掉这一节）；结构不对就拒写：问题、证据没有视图（同时打印 evidence 的视图菜单）、概要超两个视图、之前之后不成对或组数少于问题的件数、合并风险缺门和影响面、要你做的事不是复选框、除概要外写了提交号、函数名、文件路径、接口地址", "",
+		leaf("set <owner/repo> <pr> <section> <content.md>", "把文件的内容写成 PR 描述的这一节（空内容删掉这一节）；结构不对就拒写：问题、证据没有视图（同时打印 evidence 的视图菜单）、概要超两个视图、之前之后不成对或组数少于问题的件数、「没验成」缺试过的方法或卡点、合并风险缺门和影响面、要你做的事不是复选框、除概要外写了提交号、函数名、文件路径、接口地址", "",
 			func(cmd *cobra.Command, args []string) error {
 				use := "body set <owner/repo> <pr> <" + sectionList() + "> <content.md>"
 				repo, pr, err := repoAndPR(use, args)
