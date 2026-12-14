@@ -296,6 +296,9 @@ the judging session is told), a yes/no question written from what the human said
 `goal_from` the spec and the User Story or expected behaviour the question was written from, instead of `quote` (one of the two,
 never both, never neither). It runs the same way, on both plugins with the same judge; the judge is told the question came from
 that spec expectation, and a pre-change "yes" reads 不过：改前就做得到 (the human decides whether to change the case or drop the rule).
+A run loads only the plugin under test; a case whose session calls another plugin's skills or agents lists it in `plugins`
+(`["design-studio"]`), and each side also loads that plugin from beside its own plugin (the base branch's copy before, this working
+tree's after; `evals/retro/README.md`).
 
 ```
 node idea-loop/evals/retro/retro-replay.mjs --list                      # cases, sizes, format problems

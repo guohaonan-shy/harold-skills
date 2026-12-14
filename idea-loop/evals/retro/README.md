@@ -12,6 +12,25 @@ node idea-loop/evals/retro/retro-replay.mjs --case refine-merge-primary-first --
 
 The pre-change plugin is the same directory on `--base` (default `main`), so there it has to exist; before it does, give one with `--before-plugin`.
 
+## A case that needs another plugin loaded
+
+A replayed session loads only the plugin under test. A case whose session has to call another plugin's skills or agents (an idea-loop case that calls `design-studio:` skills) names it in `case.json`:
+
+```json
+{ "plugins": ["design-studio"] }
+```
+
+Each name is a plugin dir that sits next to the plugin under test, and it changes sides with it:
+
+| Side | The plugin under test | Each plugin in `plugins` |
+|---|---|---|
+| post-change | `--after-plugin` (with `--worktree`: `<worktree>/idea-loop`) | `<dir of --after-plugin>/<name>` (`<worktree>/design-studio`) |
+| pre-change | the same dir on `--base`, or `--before-plugin` | the same dir on `--base`, or `<dir of --before-plugin>/<name>` |
+
+Each is copied like the plugin under test (its own dir name, under its own random temp dir, without its top-level `evals/`) and given to the session with its own `--plugin-dir`. Naming the plugin under test adds nothing. A name the runner cannot find on one side (no `.claude-plugin/plugin.json` there, or `--base` does not have it) refuses the case with exit 2 before any session starts. In `--ablate` both sides load the post-change copy; only the plugin under test is ablated.
+
+Only the plugin under test's files are swapped into the project copy and checked for use (`exercised`): when what changed is in the other plugin, run the case with `--after-plugin` pointed at that one.
+
 ## Subtraction Ablation Mode (`--ablate`)
 
 How it works:

@@ -35,7 +35,8 @@
  * test is refused), and each runs in `<tmp dir>/<random>/<project name>`, a path with nothing about retro, replay, before
  * or after in it. The plugin it loads is copied to `<tmp dir>/<random>/<plugin dir name>` first (`--plugin-dir` points there,
  * so a skill's "Base directory" shows no such word either), without the plugin's top-level `evals/` (the cases and their
- * material), and the copy is deleted when the run is over. What the runs leave behind (the project copy, event streams, products, results) is under the run dir,
+ * material), and the copy is deleted when the run is over. A case that declares other plugins (`plugins` in case.json) has each of
+ * them copied the same way and loaded with its own `--plugin-dir`, each side its own version (see extraPluginsOf). What the runs leave behind (the project copy, event streams, products, results) is under the run dir,
  * where the agent does not look. No run is told where to stop: an agent that hands its work to the human ends its turn,
  * and the timeout is the backstop.
  * Pre-change "no" and post-change "yes" is a pass. Pre-change "yes" means the case never showed the
@@ -517,6 +518,36 @@ function stagePlugin(src, afterPlugin) {
 }
 
 /**
+ * The other plugins a case declares (`plugins`), each as `{ name, before, after }`: the plugin dir each side's session loads next to
+ * the plugin under test. Both are taken from beside that side's plugin, so they change sides together: `after` is
+ * `<dir of afterPlugin>/<name>`; `before` is `<dir of beforePlugin>/<name>` when a pre-change plugin dir was given (`--before-plugin`),
+ * else that same dir on `base` in afterPlugin's repository, unpacked under `dest`. The plugin under test itself is skipped (it is
+ * loaded already). Throws, saying which plugin and where it was looked for, when a side does not have it (a dir without
+ * `.claude-plugin/plugin.json`, or a tree `base` does not have): the caller refuses the case before any session starts.
+ */
+export function extraPluginsOf(c, { afterPlugin, beforePlugin = null, base = 'main', dest }) {
+  const isPlugin = (dir) => existsSync(join(dir, '.claude-plugin', 'plugin.json'));
+  return (c.plugins ?? []).filter((name) => name !== basename(afterPlugin)).map((name) => {
+    const after = join(dirname(afterPlugin), name);
+    if (!isPlugin(after)) throw new Error(`用例要装 ${name}，改后那份插件旁边没有：${after} 下没有 .claude-plugin/plugin.json`);
+    if (beforePlugin) {
+      const before = join(dirname(beforePlugin), name);
+      if (!isPlugin(before)) throw new Error(`用例要装 ${name}，改前那份插件旁边没有：${before} 下没有 .claude-plugin/plugin.json（--before-plugin 给了改前插件，${name} 的改前那份要放在它旁边）`);
+      return { name, before, after };
+    }
+    const parent = dirname(afterPlugin);
+    const repo = git(parent, 'rev-parse', '--show-toplevel').toString('utf8').trim();
+    const rel = `${git(parent, 'rev-parse', '--show-prefix').toString('utf8').trim()}${name}`;
+    if (spawnSync('git', ['cat-file', '-e', `${base}:${rel}/.claude-plugin/plugin.json`], { cwd: repo }).status !== 0) {
+      throw new Error(`用例要装 ${name}，--base ${base} 上没有它（${repo} 的 ${base}:${rel}/.claude-plugin/plugin.json）：换一个有它的 --base，或用 --before-plugin 指一份改前插件、把 ${name} 的改前那份放在它旁边`);
+    }
+    const before = join(dest, name);
+    extractArchive(repo, `${base}:${rel}`, before);
+    return { name, before, after };
+  });
+}
+
+/**
  * What a run added or changed under `dir` (a git repo), as `{path, content}`: the files that differ from `base` (a commit; the work
  * tree against it, so what the run committed counts too) and the untracked ones. Deleted files, and files over 200 kB, are left out.
  */
@@ -700,14 +731,15 @@ const NO_DIGEST = { session: { tools: {}, referoCalls: 0 }, subagents: { tools: 
  * Run one `claude -p` to the end, through `dyna agent claude run`: the event stream is kept at `streamPath`, and the
  * command reads it as it comes. With `watch`, the first plugin-agent or browser tool call in the stream ends the session
  * at once and is returned as `escalation`. `plugin` (a plugin dir) also means the unattended run: permissions are skipped.
+ * `extraPlugins` (plugin dirs, the case's `plugins`) are loaded after it, each with its own `--plugin-dir`.
  * Resolves `{ status, stderr, escalation, timedOut, digest }`: `status` is claude's own exit code, `digest` what the session did.
  */
-async function runClaude({ prompt, plugin, cwd, streamPath, timeoutMs, watch, env, model }) {
+async function runClaude({ prompt, plugin, extraPlugins = [], cwd, streamPath, timeoutMs, watch, env, model }) {
   const promptFile = `${streamPath}.prompt.md`;
   writeFileSync(promptFile, prompt);
   const args = ['agent', 'claude', 'run', '--json', '--bin', CLAUDE, '--prompt-file', promptFile, '--cwd', cwd, '--stream', streamPath,
     '--timeout', `${Math.max(1, Math.round(timeoutMs / 1000))}s`];
-  if (plugin) args.push('--plugin-dir', plugin, '--skip-permissions');
+  if (plugin) args.push(...[plugin, ...extraPlugins].flatMap((dir) => ['--plugin-dir', dir]), '--skip-permissions');
   if (watch) args.push('--stop-on-escalation');
   if (model) args.push('--model', model);
   const r = await runDyna(args, { cwd, env });
@@ -781,6 +813,15 @@ async function executeReplay(opts, t, c, { runLarge = false } = {}) {
     beforePlugin = join(runDir, 'before-plugin');
     extractArchive(pluginRepo, `${opts.base ?? 'main'}:${prefix}`.replace(/:$/, ''), beforePlugin);
   }
+  // the other plugins the case declares, each side's own version, from beside that side's plugin
+  let extraPlugins;
+  try {
+    extraPlugins = extraPluginsOf(c, { afterPlugin, beforePlugin: opts.beforePlugin, base: opts.base ?? 'main', dest: join(runDir, 'before-plugins') });
+  } catch (e) {
+    console.error(e.message);
+    return { code: 2, runDir, message: e.message };
+  }
+  if (extraPlugins.length) console.log(`另装：${extraPlugins.map((p) => p.name).join('、')}（改前用 ${opts.beforePlugin ? '--before-plugin 旁边' : `${opts.base ?? 'main'} 上`}的那份，改后用 ${dirname(afterPlugin)} 下的那份）`);
 
   const sides = [{ side: 'before', plugin: beforePlugin }, { side: 'after', plugin: afterPlugin }];
   const change = changeSetOf(beforePlugin, afterPlugin);
@@ -794,8 +835,10 @@ async function executeReplay(opts, t, c, { runLarge = false } = {}) {
     const dir = join(runDir, s.side);
     const project = workDirFor(projectName(t.repo));
     const staged = stagePlugin(s.plugin, afterPlugin);
+    const extras = [];
     let home = null;
     try {
+      for (const p of extraPlugins) extras.push(stagePlugin(p[s.side], p.after));
       mkdirSync(dir, { recursive: true });
       let swapped = false;
       prepareProject(t.repo, c.commit, project, () => {
@@ -813,7 +856,7 @@ async function executeReplay(opts, t, c, { runLarge = false } = {}) {
       const sideEnv = withDyna(withHome(childEnv, home.dir), sideDyna);
       const streamPath = join(dir, 'run.stream.jsonl');
       process.stdout.write(`— ${s.side}: ${s.plugin} …`);
-      const r = await runClaude({ prompt: buildWorkerPrompt(c), plugin: staged.dir, model: opts.model, cwd: project, streamPath, timeoutMs: opts.timeoutMin * 60_000, watch: !runLarge, env: sideEnv });
+      const r = await runClaude({ prompt: buildWorkerPrompt(c), plugin: staged.dir, extraPlugins: extras.map((e) => e.dir), model: opts.model, cwd: project, streamPath, timeoutMs: opts.timeoutMin * 60_000, watch: !runLarge, env: sideEnv });
       // the run is over: what it left is kept under the run dir for a human to look at (the work dir itself goes in `finally`)
       const keepProject = () => {
         cpSync(project, join(dir, 'project'), { recursive: true });
@@ -856,8 +899,9 @@ async function executeReplay(opts, t, c, { runLarge = false } = {}) {
         console.log(`改动核对：${describeExercised(exercised)}`);
       }
     } finally {
-      // the plugin copy and the work dir are only for the run: nothing of them stays in the temp dir
+      // the plugin copies and the work dir are only for the run: nothing of them stays in the temp dir
       staged.remove();
+      for (const e of extras) e.remove();
       rmSync(dirname(project), { recursive: true, force: true });
       if (home) rmSync(dirname(home.dir), { recursive: true, force: true });
     }
@@ -1134,7 +1178,7 @@ function pickAblatedLetter() {
 }
 
 /** Run one paired trial (baseline A vs ablated B + blind judge + baseline transcript read audit). */
-async function executeAblationTrial(opts, t, c, { ablated, pluginDiff, pluginRelDir, trialIndex, trialDir, codex, childEnv, timeoutMin }) {
+async function executeAblationTrial(opts, t, c, { ablated, pluginDiff, pluginRelDir, trialIndex, trialDir, codex, childEnv, timeoutMin, extraPlugins = [] }) {
   mkdirSync(trialDir, { recursive: true });
   const sides = [
     { side: 'baseline', plugin: t.afterPlugin },
@@ -1147,8 +1191,11 @@ async function executeAblationTrial(opts, t, c, { ablated, pluginDiff, pluginRel
     const dir = join(trialDir, s.side);
     const project = workDirFor(projectName(t.repo));
     const staged = stagePlugin(s.plugin, t.afterPlugin);
+    const extras = [];
     let home = null;
     try {
+      // the case's other plugins: the same (post-change) copy on both sides, only the plugin under test is ablated
+      for (const p of extraPlugins) extras.push(stagePlugin(p.after, p.after));
       mkdirSync(dir, { recursive: true });
       let swapped = false;
       prepareProject(t.repo, c.commit, project, () => {
@@ -1164,7 +1211,7 @@ async function executeAblationTrial(opts, t, c, { ablated, pluginDiff, pluginRel
       const streamPath = join(dir, 'run.stream.jsonl');
       process.stdout.write(`  [第 ${trialIndex} 次] ${s.side} …`);
       const r = await runClaude({
-        prompt: buildWorkerPrompt(c), plugin: staged.dir, model: opts.model, cwd: project,
+        prompt: buildWorkerPrompt(c), plugin: staged.dir, extraPlugins: extras.map((e) => e.dir), model: opts.model, cwd: project,
         streamPath, timeoutMs: timeoutMin * 60_000, watch: false, env: sideEnv,
       });
       const keepProject = () => {
@@ -1199,6 +1246,7 @@ async function executeAblationTrial(opts, t, c, { ablated, pluginDiff, pluginRel
       }
     } finally {
       staged.remove();
+      for (const e of extras) e.remove();
       rmSync(dirname(project), { recursive: true, force: true });
       if (home) rmSync(dirname(home.dir), { recursive: true, force: true });
     }
@@ -1282,7 +1330,13 @@ async function runAblation(opts, t) {
     if (problems.length) return bad(problems.map((p) => `${name}: ${p.field}: ${p.message}`).join('\n'));
     const noHome = homeProblem(c, t);
     if (noHome) return bad(noHome);
-    found.push(c);
+    let extraPlugins;
+    try {
+      extraPlugins = extraPluginsOf(c, { afterPlugin: t.afterPlugin, beforePlugin: t.afterPlugin });
+    } catch (e) {
+      return bad(e.message);
+    }
+    found.push({ ...c, extraPlugins });
   }
 
   const ablatedWorkDir = workDirFor('ablated-plugin');
@@ -1327,7 +1381,7 @@ async function runAblation(opts, t) {
       for (let k = 1; k <= runsPerCase; k++) {
         const trialDir = join(runDir, 'trials', c.name, `run-${k}`);
         const res = await executeAblationTrial(opts, targetCtx, c, {
-          ablated, pluginDiff, pluginRelDir, trialIndex: k, trialDir, codex, childEnv, timeoutMin,
+          ablated, pluginDiff, pluginRelDir, trialIndex: k, trialDir, codex, childEnv, timeoutMin, extraPlugins: c.extraPlugins,
         });
         if (res.code === 5) {
           console.error(res.message);
