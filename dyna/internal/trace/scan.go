@@ -273,6 +273,7 @@ func orDefault(s, def string) string {
 
 // callLine is the part of a line of ~/.idea-loop/log/dyna-calls-<YYYY-MM>.jsonl that a scan reads.
 type callLine struct {
+	TS        string `json:"ts"`
 	SessionID string `json:"session_id"`
 	Cwd       string `json:"cwd"`
 	Command   string `json:"command"`
@@ -322,6 +323,8 @@ func readCallLog(userHome string, since, until time.Time) (map[string]*DynaUse, 
 				if c.Exit != 0 {
 					u.Errors[c.Command]++
 				}
+				at, _ := time.Parse(time.RFC3339, c.TS)
+				u.log = append(u.log, dynaCall{at: at, command: c.Command, failed: c.Exit != 0})
 			}
 			if err != nil {
 				break

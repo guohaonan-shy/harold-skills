@@ -3,6 +3,7 @@ package trace
 import (
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/bypass"
 )
@@ -16,6 +17,13 @@ type DynaUse struct {
 	Calls  map[string]int `json:"calls"`
 	Errors map[string]int `json:"errors"`
 	Source string         `json:"source"`
+	log    []dynaCall     // the call log's lines one by one, so a window shorter than the scan's can be cut by their time
+}
+
+type dynaCall struct {
+	at      time.Time
+	command string
+	failed  bool
 }
 
 // askToolName is the tool the AI asks an option card with; the human's answer comes back as the result of that call.

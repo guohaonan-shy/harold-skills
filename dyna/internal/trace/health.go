@@ -199,7 +199,7 @@ func RunHealth(opts HealthOptions, d Deps) (Health, error) {
 
 	rows := home.Projects(d.Env)
 	h.Projects, h.TrendAlerts = projectHealth(week, rows, !opts.NoGitHub)
-	h.DynaAlerts = dynaAlerts(week)
+	h.DynaAlerts = dynaAlerts(week, since)
 	h.BypassAlerts = bypassAlerts(week)
 	h.refsAvailable = len(res.References)
 	h.ZeroReadRefs, h.noClone = zeroReadRefs(zeroReads(res.References, refWindow), pluginClone(rows), refsSince)
@@ -269,20 +269,31 @@ func projectHealth(week []ScanSession, rows []home.ProjectRow, github bool) ([]H
 	return projects, alerts
 }
 
-func dynaAlerts(week []ScanSession) []DynaAlert {
+// dynaAlerts counts, of a call-log session, only the calls made since `since` (a session active in the week may have
+// called long before it); a session read off its transcript has no time per call and counts whole.
+func dynaAlerts(week []ScanSession, since time.Time) []DynaAlert {
 	total := map[string]*DynaAlert{}
+	add := func(cmd string, calls, errors int) {
+		if total[cmd] == nil {
+			total[cmd] = &DynaAlert{Command: cmd}
+		}
+		total[cmd].Calls += calls
+		total[cmd].Errors += errors
+	}
 	for _, s := range week {
-		for cmd, n := range s.Dyna.Calls {
-			if total[cmd] == nil {
-				total[cmd] = &DynaAlert{Command: cmd}
+		if s.Dyna.Source == "call_log" {
+			for _, c := range s.Dyna.log {
+				if !c.at.Before(since) {
+					add(c.command, 1, map[bool]int{true: 1}[c.failed])
+				}
 			}
-			total[cmd].Calls += n
+			continue
+		}
+		for cmd, n := range s.Dyna.Calls {
+			add(cmd, n, 0)
 		}
 		for cmd, n := range s.Dyna.Errors {
-			if total[cmd] == nil {
-				total[cmd] = &DynaAlert{Command: cmd}
-			}
-			total[cmd].Errors += n
+			add(cmd, 0, n)
 		}
 	}
 	out := []DynaAlert{}

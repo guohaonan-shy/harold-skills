@@ -140,6 +140,35 @@ func TestHealthAlertsOnlyADenoisedFailingCommandThatIsNotACheckAndProposesAnIssu
 	}
 }
 
+func TestHealthCountsOnlyTheDynaCallsMadeInsideTheWeekEvenOfASessionStillActiveInIt(t *testing.T) {
+	h := newScanHome(t)
+	h.session("p", "s1", app(1), ago(day))
+	call := func(ts, command string, exit int) string {
+		return fmt.Sprintf(`{"ts":%q,"session_id":"s1","cwd":%q,"command":%q,"exit":%d,"ms":5}`, ts, app(1), command, exit)
+	}
+	const before, inside = "2026-11-29T23:49:00+08:00", "2026-12-06T10:00:00Z"
+	var lastMonth, thisMonth []string
+	for i := 0; i < 86; i++ {
+		lastMonth = append(lastMonth, call(before, "trace read", map[bool]int{true: 1}[i < 40]))
+	}
+	for i := 0; i < 109; i++ {
+		thisMonth = append(thisMonth, call(inside, "trace read", 0))
+	}
+	for i := 0; i < 100; i++ {
+		lastMonth = append(lastMonth, call(before, "issues set", 0))
+	}
+	for i := 0; i < 12; i++ {
+		thisMonth = append(thisMonth, call(inside, "issues set", map[bool]int{true: 1}[i < 3]))
+	}
+	writeCallLog(t, h, "2026-11", lastMonth...)
+	writeCallLog(t, h, "2026-12", thisMonth...)
+
+	got, _ := h.healthJSON()
+	if len(got.DynaAlerts) != 1 || got.DynaAlerts[0].Command != "issues set" || got.DynaAlerts[0].Calls != 12 || got.DynaAlerts[0].Errors != 3 {
+		t.Fatalf("dyna_alerts = %+v, want only issues set at 12 calls, 3 errors", got.DynaAlerts)
+	}
+}
+
 func TestHealthFlagsARegisteredProjectsTrendOnlyWithTenSessionsAndThenPushes(t *testing.T) {
 	h := newScanHome(t)
 	h.registerProjects(
