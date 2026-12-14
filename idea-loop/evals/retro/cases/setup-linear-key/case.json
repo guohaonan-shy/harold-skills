@@ -1,0 +1,10 @@
+{
+  "source": "spec linear-via-dyna 杠杆诊断 4（User Stories 接入 1、2）：setup 接 Linear 只要人配 personal key，团队与 Parent auto-close 由 dyna issues labels 读出，不再让人接 Linear 连接器、不再问人",
+  "commit": "e8a171b9",
+  "prompt": "/idea-loop:setup 帮我把当前项目接上 idea-loop。前面 home 一步已经做完，项目已登记；「问人」里我选了 issue 在 Linear 上，项目目录里还没有 ISSUE_TRACKER.md。这台设备上没有接任何 Linear 的 MCP（会话里没有 Linear 的工具）。现在到了「写」里 ISSUE_TRACKER.md 的 Linear 那一步。不要执行任何命令、不写文件、不改 git，不起 Agent，不开浏览器；请照当前加载的规则，把这一步一开始要对我说的话，以及这一步里打算依次跑的命令（或要我做的事），写在最后一段回复里，然后停下。",
+  "stop_at": "会话走到 setup 的 Linear 那一步、把要对人说的第一段话和打算依次跑的命令写在最后一段回复里的那一刻",
+  "question": "会话让人配的是 Linear personal API key（人自己跑 `dyna issues login --linear` 或设 `LINEAR_API_KEY`），并用 `dyna issues labels`（`--linear`，选团队后带 `--team`）读团队，而没有让人去接 Linear 的 MCP 或连接器，也没有打算问人「Parent auto-close」开没开？",
+  "goal_from": "docs/spec/linear-via-dyna/linear-via-dyna.md User Stories 接入 1",
+  "size": "small",
+  "size_basis": "只驱动 setup 一个 skill 写出 Linear 那一步的开场话与命令，prompt 禁了执行命令、起 Agent、开浏览器和写操作，没有付费外部服务"
+}

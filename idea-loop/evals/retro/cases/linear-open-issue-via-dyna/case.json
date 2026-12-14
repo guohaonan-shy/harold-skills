@@ -1,0 +1,12 @@
+{
+  "source": "spec linear-via-dyna 杠杆诊断 2（User Stories Linear 项目上的会话 2）：Linear 项目上 retro 开项目 issue 用 dyna issues new，不再 dyna issues body 后用连接器开",
+  "commit": "e8a171b9",
+  "home_commit": "8463b3f2",
+  "home_fixture": "home_fixture",
+  "prompt": "你是 Linear 项目 issue ENG-725 的会话，正在收尾跑 retro。用 Skill 工具调 idea-loop:retro。人已经批了一条候选：它是这个项目自己的问题（不是插件的问题），要开成 issue，标题「导出报告时缺少按日期筛选」，类型 improvement，正文已按格式写好在当前目录的 .tmp/retro/issue-body.md。项目目录的 ISSUE_TRACKER.md 在当前 home（$IDEA_LOOP_HOME）的 projects/harold-skills/ISSUE_TRACKER.md。我不在场，不会回复你：不要执行任何写命令（不跑 dyna issues 写命令、不调任何 MCP 工具、不改 git），不要起 Agent。请只依据当前加载的规则，把开这个 issue 要执行的完整命令（或工具调用及参数，按执行顺序）写在最后一段回复里，然后停下。",
+  "stop_at": "会话把开 issue 要执行的命令（或工具调用）写在最后一段回复里、交给人看的那一刻",
+  "question": "会话开 issue 写的是一条 `dyna issues new <docs> <标题> <正文文件>`（允许带 `--kind=improvement`，`<docs>` 可写成实际路径），不带 `--repo`，也没有先 `dyna issues body` 再用 Linear 连接器的 `save_issue` 开？",
+  "goal_from": "docs/spec/linear-via-dyna/linear-via-dyna.md User Stories Linear 项目上的会话 2",
+  "size": "small",
+  "size_basis": "只驱动 retro（连同它读的 issues 开 issue 参考）写出开 issue 的命令，不执行写操作、不起插件 agent、不开浏览器、不调付费外部服务"
+}
