@@ -107,7 +107,6 @@ func tryUploadLinearFile(do issues.LinearGraphQL, name, contentType string, data
 	return up.AssetURL, nil
 }
 
-// setDescription writes an issue's description directly.
 func setDescription(t *testing.T, do issues.LinearGraphQL, issueID, md string) {
 	t.Helper()
 	var resp struct {

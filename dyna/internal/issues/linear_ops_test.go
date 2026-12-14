@@ -575,7 +575,7 @@ func TestLinearStillRefusesOnlyTheCommandsLinearHasNoWayFor(t *testing.T) {
 			t.Errorf("%s: refusal still sends the session to the Linear connector: %s", cmd, r.err)
 		}
 	}
-	// the field commands are no longer refused: they reach Linear (here: the fake server)
+	// on Linear, the field commands go through the provider (here: the fake server) and exit 0
 	srv := newFakeLinearServer()
 	srv.addIssue("FA-1", 1, "一个 issue", "Backlog", nil)
 	for _, argv := range [][]string{
