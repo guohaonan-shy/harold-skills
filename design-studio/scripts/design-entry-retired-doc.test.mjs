@@ -16,7 +16,6 @@ const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SCANNED = ['skills', 'agents', 'README.md'];
 // `uiux-imaginer` (the intent-grill agent) stays; only the skill `uiux-imagine` is retired
 // `uiux-refine-merge` is the slug of the spec that made the merge, not the skill
-// Retired names include the removed subagent `designer`, the merged skill `design-change-sync`, and old handoff terms
 const RETIRED = [
   /uiux-imagine\b/,
   /uiux-research/,
