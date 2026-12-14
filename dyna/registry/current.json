@@ -499,7 +499,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "图写到的目录（Playwright 只能写它的工作区根目录里）"
+          "description": "图写到的目录"
         },
         {
           "name": "theme",
@@ -521,7 +521,7 @@
       "command": "design archive sections measure",
       "module": "design",
       "use": "measure <root> [state]",
-      "summary": "打印量页面的代码：定位各段、框出分块、标题和可点元素；结果留在 window.__dsMeasure，交给 attribute",
+      "summary": "打印量页面的代码：定位各段、框出分块、标题和可点元素；返回的测量结果存成文件交给 attribute",
       "caller": "session",
       "next": "dyna design archive check <root>",
       "args": [
@@ -651,7 +651,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "图写到的目录（Playwright 只能写它的工作区根目录里）"
+          "description": "图写到的目录"
         },
         {
           "name": "theme",
@@ -706,7 +706,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "图写到的目录（Playwright 只能写它的工作区根目录里）"
+          "description": "图写到的目录"
         },
         {
           "name": "theme",
@@ -749,7 +749,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "图写到的目录（Playwright 只能写它的工作区根目录里）"
+          "description": "图写到的目录"
         },
         {
           "name": "section",
@@ -779,7 +779,7 @@
       "command": "design archive sections time",
       "module": "design",
       "use": "time <root>",
-      "summary": "打印「装时间」的代码：页面时钟和 CSS 动画时间线停在固定的起点，重载页面，按固定步长拨一段让页面起来（browser_navigate 到入口之后、做任何交互之前跑一次）",
+      "summary": "打印「装时间」的代码：页面时钟和 CSS 动画时间线停在固定的起点，重载页面，按固定步长拨一段让页面起来（浏览器打开入口之后、做任何交互之前跑一次）",
       "caller": "session",
       "next": "dyna design archive check <root>",
       "args": [

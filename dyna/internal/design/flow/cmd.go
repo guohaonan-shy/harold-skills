@@ -55,10 +55,14 @@ try {
 `
 
 func noPlaywright(htmlPath, out string) string {
+	if abs, err := filepath.Abs(out); err == nil {
+		out = abs
+	}
 	return fmt.Sprintf("flow-compose: 已写出 %s，但目标项目里解析不到 playwright，没法自己截图。\n"+
-		"  Playwright MCP 不开 file: 地址：在它所在目录起一个静态服务器（python3 -m http.server <port>），\n"+
-		"  用 MCP 打开 http://127.0.0.1:<port>/<文件名>，等 document.body.dataset.ready === \"1\"，对 #flow 截图存成 %s，\n"+
-		"  截完关掉服务器。MCP 只能往工作区里写文件，先存到工作区再挪过去。", htmlPath, out)
+		"  用 playwright-cli 截：它不开 file: 地址，先在 HTML 所在目录起一个静态服务器（python3 -m http.server <port>），再\n"+
+		"  playwright-cli -s=<会话名> open http://127.0.0.1:<port>/%s\n"+
+		"  playwright-cli -s=<会话名> run-code 'async (page) => { await page.waitForFunction(() => document.body.dataset.ready === \"1\"); await page.locator(\"#flow\").screenshot({ path: \"%s\" }); }'\n"+
+		"  截完 playwright-cli -s=<会话名> close，再关掉服务器。", htmlPath, filepath.Base(htmlPath), out)
 }
 
 // Command is `design flow compose`. Exit 0 = written, 1 = usage / io error, 2 = the flow is invalid (problems listed).
