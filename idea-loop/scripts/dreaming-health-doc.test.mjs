@@ -79,3 +79,19 @@ test('the plugin README names dyna trace health and the health check of dreaming
   assert.match(readme, /dyna trace health/);
   assert.match(readme, /只跑健康度/);
 });
+
+test('health-check.md: 开 issue：健康度 rows open one issue per kind, under a fixed title, and comment on an open one', () => {
+  const row = health.split('\n').find((l) => l.startsWith('| `开 issue：健康度` |')) ?? '';
+  assert.match(row, /每类一条/);
+  assert.doesNotMatch(row, /同一对象/, 'deduping per 对象 opens an issue for every flagged command, project and metric');
+  for (const prefix of ['dyna 子命令', '手写', '项目']) {
+    const kind = health.split('\n').find((l) => l.startsWith(`| \`${prefix}\` |`)) ?? '';
+    assert.match(kind, /\| `健康度：[^`]+` \|/, `no fixed issue title for rows whose 对象 begins ${prefix}`);
+  }
+  assert.match(health, /dyna issues note/, 'an open issue of the same kind gets a comment, not a second issue');
+});
+
+test('health-check.md: the zero-read summary issue has a fixed title, not the row 对象 that carries a count', () => {
+  const row = health.split('\n').find((l) => l.startsWith('| `提名消融` |')) ?? '';
+  assert.match(row, /`健康度：[^`]+`/);
+});

@@ -176,10 +176,61 @@ func TestHealthFlagsARegisteredProjectsTrendOnlyWithTenSessionsAndThenPushes(t *
 	if len(got.Projects) != 2 || got.Projects[0].Project != "proj-a" || got.Projects[1].Project != "proj-b" || got.Projects[1].N != 5 {
 		t.Fatalf("projects = %+v", got.Projects)
 	}
-	if rows := rowsWith(got.ProposalRows, "开 issue：健康度"); len(rows) != 2 {
+	rows := rowsWith(got.ProposalRows, "开 issue：健康度")
+	if len(rows) != 2 {
 		t.Fatalf("rows = %q", got.ProposalRows)
 	}
+	objects := map[string]bool{}
+	for _, r := range rows {
+		objects[strings.Split(strings.Trim(r, "| "), " | ")[0]] = true
+	}
+	// a space between Chinese and a Latin word, none between two Chinese words
+	if !objects["项目 proj-a 的 AI 干活时间（中位数）"] || !objects["项目 proj-a 的单会话费用（中位数）"] {
+		t.Fatalf("objects = %v", objects)
+	}
 	mustPassSubmit(t, got.ProposalRows)
+}
+
+// The health check of dreaming opens one issue per kind of 开 issue row and tells the kind by how the 对象 cell
+// begins, so each prefix the command writes is one the reference names.
+func TestHealthIssueRowKindsAreTheOnesTheDreamingReferenceGroupsBy(t *testing.T) {
+	h := newScanHome(t)
+	h.session("p", "s1", app(1), ago(day))
+	h.registerProjects("proj-a（应用）: ~/projects/proj-a. Clone from https://github.com/o/proj-a.git if missing.")
+	var lines []string
+	for i := 0; i < 15; i++ {
+		lines = append(lines, callAt("s1", app(1), "issues set", map[bool]int{true: 1}[i < 4]))
+	}
+	writeCallLog(t, h, "2026-12", lines...)
+	for i := 0; i < 12; i++ {
+		h.ideaLoopSession(fmt.Sprintf("a%d", i), fmt.Sprintf("/Users/h/orca/workspaces/proj-a/%d-x", i+1), ago(day), 80, 14)
+	}
+	got, _ := h.healthJSON()
+
+	doc, err := os.ReadFile(filepath.Join("..", "..", "..", "idea-loop", "skills", "productivity", "dreaming", "references", "health-check.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	kinds := map[string]bool{}
+	for _, r := range rowsWith(got.ProposalRows, "开 issue：健康度") {
+		object := strings.Split(strings.Trim(r, "| "), " | ")[0]
+		prefix := ""
+		for _, p := range []string{"dyna 子命令 ", "手写 ", "项目 "} {
+			if strings.HasPrefix(object, p) {
+				prefix = p
+			}
+		}
+		if prefix == "" {
+			t.Fatalf("对象 %q begins with no kind the reference names", object)
+		}
+		kinds[prefix] = true
+		if !strings.Contains(string(doc), "| `"+strings.TrimSpace(prefix)+"` |") {
+			t.Fatalf("health-check.md has no kind row for 对象 beginning %q", prefix)
+		}
+	}
+	if !kinds["dyna 子命令 "] || !kinds["项目 "] {
+		t.Fatalf("kinds = %v, rows = %q", kinds, got.ProposalRows)
+	}
 }
 
 // gitAt runs git in dir with the author and committer date at `at`.

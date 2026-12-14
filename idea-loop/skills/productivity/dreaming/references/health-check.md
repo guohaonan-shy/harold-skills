@@ -8,10 +8,18 @@
 
 | 建议处置 | 怎么执行 |
 |---|---|
-| `开 issue：健康度` | 照 `idea-loop:issues` 的「开一个 issue」开到 `guohaonan-shy/harold-skills`（`dyna issues new … --repo=guohaonan-shy/harold-skills`，它会查重）：标题用这一行的「对象」，正文写发现、证据和这是 `dyna trace health` 周常巡检出的；同一对象已有没关的 issue 就用那一条，不另开 |
-| `提名消融` | 把「证据」里的文件逐个记进本次汇报的「减法消融候选」，每个附 `dyna eval ablate <路径>` 手跑提示；再照上一行的开法汇总开一条 issue，列全部路径和命令，不逐个文件开。不删文件，不跑消融 |
+| `开 issue：健康度` | 按类开，每类一条：这一节里同类的行并成一个 issue，标题照下面的表。照 `idea-loop:issues` 的「开一个 issue」跑 `dyna issues new <projectDir>/docs <这一类的标题> <正文文件> --repo=guohaonan-shy/harold-skills`（它按标题查重）：正文逐行写这一类每一行的对象、发现、证据，和这是 `dyna trace health` 周常巡检出的。它报已有同标题的 open issue #N，就把同样的内容用 `dyna issues note <projectDir>/docs <N> <正文文件>` 评论在 #N 上，不另开 |
+| `提名消融` | 把「证据」里的文件逐个记进本次汇报的「减法消融候选」，每个附 `dyna eval ablate <路径>` 手跑提示；再照上一行的开法汇总开一条 issue，标题 `健康度：30 天零读取的 reference`，列全部路径和命令，不逐个文件开。不删文件，不跑消融 |
 | `提醒换代` | 本次汇报单列「换代对照提醒」：当前主力模型、上次换代对照的模型和日期（或还没跑过），提示人手跑 `/idea-loop:evolve`。不开 issue，不跑对照 |
 | `仅记录` | 数字已在快照里；本次汇报的健康度摘要带一句，不开 issue |
+
+`开 issue：健康度` 的行按「对象」的开头分类：
+
+| 对象开头 | issue 标题 |
+|---|---|
+| `dyna 子命令` | `健康度：dyna 子命令报错过多` |
+| `手写` | `健康度：手写命令绕过 dyna` |
+| `项目` | `健康度：项目会话趋势超过红线` |
 
    某一行执行失败（开 issue 失败），照 [proposal-table.md](proposal-table.md) 执行段的「没执行成的行」处理，其余的行照常做完。完成条件：每一行都执行了或记为没执行成。
 4. **提交快照**：`dyna home commit "dreaming：<日期> 健康度巡检" <projectDir>/docs/records/health-weekly.jsonl`，只提交这一个文件。报「home 没推上去」不算没提交成，汇报里带上这一句。

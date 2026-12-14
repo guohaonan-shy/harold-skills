@@ -460,7 +460,11 @@ func proposalRows(h Health) []string {
 	for _, a := range h.TrendAlerts {
 		name, value := trendText(a.Metric, a.Value)
 		_, line := trendText(a.Metric, a.Threshold)
-		rows = append(rows, tableRow("项目 "+a.Project+" 的"+name,
+		of := " 的"
+		if name != "" && name[0] < 0x80 {
+			of = " 的 "
+		}
+		rows = append(rows, tableRow("项目 "+a.Project+of+name,
 			fmt.Sprintf("7 天 %d 个加载 idea-loop 的会话，%s，超过红线 %s", a.N, value, line),
 			healthSource+"：只判登记的开发项目、样本 ≥ 10 个会话",
 			dispositionIssue, dispositionRecord))
