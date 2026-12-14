@@ -189,19 +189,19 @@ test('rule 9: dyna seo commands are red inside idea-loop', () => {
   assert.deepEqual(ideaRulesOf('a.md', '`dyna issues show 1`'), []);
 });
 
-// ---------- pre-split baseline seen red (when its commit is available) ----------
+// ---------- pre-split baseline seen red (when the pre-split commit is available) ----------
 
 const git = (...args) => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
-// The last main commit before seo-expert was split out (first parent of the #728 merge): a fixed baseline, so the
-// check keeps meaning the same thing after main moves on.
+// The last main commit before the seo-expert split (first parent of merge e75f067a). The old
+// idea-loop/skills/seo/ paths exist only up to this commit, so the baseline has to be a fixed commit, not a branch tip.
 const PRE_SPLIT = 'e8a171b97ba7e8b97885328c74266b792cedd0ef';
 
 test('pre-split baseline fails both directions of the guard', (t) => {
   try {
     git('rev-parse', '--verify', '--quiet', `${PRE_SPLIT}^{commit}`);
   } catch {
-    t.skip('pre-split commit not available (shallow clone)');
+    t.skip(`pre-split commit ${PRE_SPLIT.slice(0, 8)} not available (shallow clone)`);
     return;
   }
   const oldSeoScan = git('show', `${PRE_SPLIT}:idea-loop/skills/seo/seo-scan/SKILL.md`);
