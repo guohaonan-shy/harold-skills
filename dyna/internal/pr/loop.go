@@ -25,7 +25,8 @@ package pr
 // implementing, e.g. a ticket stuck; absent or "review": a review round). Rounds count per source, so the first
 // review round is round 1 whatever came before it. `pause` is the older kind for what is now a `review` with
 // from=impl: files already written keep reading, and so do the comments already archived under its marker.
-// `replay` is the replay runner's.
+// `replay` is the replay runner's. A review round may say the tier it ran at (`"tier":"light"` or `"heavy"`) so
+// the orchestrator can count consecutive light rounds; the tier does not tell entries apart.
 //
 // An entry is settled once every 你的批示 has a 做了什么 after it. An entry that asks the human nothing has no
 // ruling to wait for and is settled by its 做了什么 alone: a report with no 要你决定 section in it (every finding
@@ -53,11 +54,15 @@ import (
 	"strings"
 )
 
-// Kinds an entry may have, and where a report may come from.
+// Kinds an entry may have, where a report may come from, and the review tier a round ran at. A marker without
+// `tier` was written before rounds had tiers, when every round ran the heavy one.
 var (
 	Kinds = []string{"pause", "review", "replay", "verify"}
 	Froms = []string{"impl", "review"}
+	Tiers = []string{"light", "heavy"}
 )
+
+const defaultTier = "heavy"
 
 const maxComment = 65000
 
@@ -98,6 +103,7 @@ type Entry struct {
 	Round   int
 	Source  string
 	Head    string
+	Tier    string
 	Attempt int
 	Body    string
 	Rulings int
@@ -111,6 +117,8 @@ type marker struct {
 	hasFr   bool
 	head    string
 	badHead bool
+	tier    string
+	badTier bool
 	attempt int
 }
 
@@ -138,6 +146,11 @@ func readMarker(text string) (marker, bool) {
 			m.head = s
 		}
 	}
+	m.tier = defaultTier
+	if v, has := raw["tier"]; has {
+		s, isStr := v.(string)
+		m.tier, m.badTier = s, !isStr || !oneOf(Tiers, s)
+	}
 	if v, has := raw["attempt"]; has {
 		if a, isNum := v.(float64); isNum && a == math.Trunc(a) && a >= 1 && a <= 9007199254740991 {
 			m.attempt = int(a)
@@ -159,16 +172,17 @@ func ParseLoop(text string) ([]Entry, error) {
 		round  int
 		source string
 		head   string
+		tier   string
 		lines  []string
 	}
 	var drafts []draft
 	for _, line := range strings.Split(text, "\n") {
 		if m := entryRe.FindStringSubmatch(line); m != nil {
 			rec, ok := readMarker(m[1])
-			if !ok || !oneOf(Kinds, rec.kind) || math.IsNaN(rec.round) || (rec.hasFr && !oneOf(Froms, rec.from)) || rec.badHead {
+			if !ok || !oneOf(Kinds, rec.kind) || math.IsNaN(rec.round) || (rec.hasFr && !oneOf(Froms, rec.from)) || rec.badHead || rec.badTier {
 				return nil, fmt.Errorf("bad entry marker: %s", line)
 			}
-			drafts = append(drafts, draft{kind: rec.kind, round: int(rec.round), source: sourceOf(rec.kind, rec.from), head: rec.head})
+			drafts = append(drafts, draft{kind: rec.kind, round: int(rec.round), source: sourceOf(rec.kind, rec.from), head: rec.head, tier: rec.tier})
 		} else if len(drafts) > 0 {
 			d := &drafts[len(drafts)-1]
 			d.lines = append(d.lines, line)
@@ -204,7 +218,7 @@ func ParseLoop(text string) ([]Entry, error) {
 		if seen[baseKey] > 1 {
 			attempt = seen[baseKey]
 		}
-		entries = append(entries, Entry{Kind: d.kind, Round: d.round, Source: d.source, Head: d.head, Attempt: attempt, Body: body, Rulings: rulings, Settled: settled})
+		entries = append(entries, Entry{Kind: d.kind, Round: d.round, Source: d.source, Head: d.head, Tier: d.tier, Attempt: attempt, Body: body, Rulings: rulings, Settled: settled})
 	}
 	return entries, nil
 }
