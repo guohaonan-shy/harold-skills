@@ -122,7 +122,8 @@ func TestRegistryJSONHasEveryIssuesCommandWithItsParts(t *testing.T) {
 			flags = append(flags, a.Name)
 		}
 	}
-	if strings.Join(flags, ",") != "comment,duplicate-of,repair,skip-design" {
+	// github / linear come from `issues` itself: every issues command takes them
+	if strings.Join(flags, ",") != "comment,duplicate-of,github,linear,repair,skip-design" {
 		t.Fatal(flags)
 	}
 	if have["issues guard"].Caller != registry.CallerHook {
