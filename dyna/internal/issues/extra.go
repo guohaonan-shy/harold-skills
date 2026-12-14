@@ -246,7 +246,7 @@ func HandEditsStatus(command string) bool {
 const GuardMessage = "不要用 gh issue edit 手改 status:* label：issue 的状态只从一个地方改，用 `dyna issues set <docs> <状态> <issue 号>`（先 `dyna issues check` 核对翻得了；`--help` 看参数）。别的 label（kind:、priority:、type:）照常用 gh issue edit。"
 
 func guardCommand(d Deps) *cobra.Command {
-	c := leaf("guard [command]", "拦下手写的 gh issue edit 加或去 status:* label，提示改用 dyna issues set；别的 label 放行", registry.CallerHook,
+	c := leaf("guard [command]", "拦下手写的 gh issue edit 加或去 status:* label，提示改用 dyna issues set；别的 label 放行。作钩子时也拦下会话对 Linear 连接器的写入工具，提示对应的 dyna issues 命令；读取工具放行", registry.CallerHook,
 		"dyna issues set <docs> <状态> <issue 号>", func(cmd *cobra.Command, args []string) error {
 			hook, _ := cmd.Flags().GetBool("hook")
 			command := arg(args, 0)
@@ -254,6 +254,9 @@ func guardCommand(d Deps) *cobra.Command {
 				ev, ok := hookio.Parse(d.Stdin)
 				if !ok {
 					return nil
+				}
+				if msg, write := LinearConnectorWrite(ev.ToolName); write {
+					return ev.PreToolDeny(d.out(), msg)
 				}
 				if !ev.IsShellTool() {
 					return ev.PreToolAllow(d.out())

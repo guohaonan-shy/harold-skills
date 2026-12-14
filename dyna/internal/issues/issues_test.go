@@ -1700,6 +1700,55 @@ func TestGuardHook(t *testing.T) {
 	mustMatch(t, `dyna issues set`, r.err)
 }
 
+func TestGuardHookStopsWritesToALinearConnectorAndLetsReadsThrough(t *testing.T) {
+	p := docsWith(t, nil, nil, "")
+	// the host's two wire protocols: snake_case (exit 2 + stderr) and camelCase (JSON decision on stdout)
+	snake := func(tool string) (bool, string) {
+		b, _ := json.Marshal(map[string]any{"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": map[string]any{"title": "x"}})
+		r := cliStdin(p, string(b), "issues", "guard", "--hook")
+		if r.code != 0 && r.code != 2 {
+			t.Fatalf("%s: exit %d %s", tool, r.code, r.err)
+		}
+		return r.code == 2, r.err
+	}
+	camel := func(tool string) (bool, string) {
+		b, _ := json.Marshal(map[string]any{"hookEventName": "PreToolUse", "conversationId": "c1", "toolCall": map[string]any{"id": "t1", "name": tool, "args": map[string]any{"title": "x"}}})
+		r := cliStdin(p, string(b), "issues", "guard", "--hook")
+		eq(t, r.code, 0, tool)
+		var out struct{ Decision, Reason string }
+		if err := json.Unmarshal([]byte(r.out), &out); err != nil {
+			t.Fatalf("%s: stdout %q: %v", tool, r.out, err)
+		}
+		return out.Decision == "deny", out.Reason
+	}
+	for name, hook := range map[string]func(string) (bool, string){"snake": snake, "camel": camel} {
+		denied := map[string][]string{
+			"mcp__claude_ai_Linear__save_issue":       {`dyna issues new`, `priority`, `kind`, `type`, `sub add`, `block add`, `related add`, `--duplicate-of`, `dyna issues set`},
+			"mcp__linear__save_comment":               {`dyna issues note`},
+			"mcp__claude_ai_Linear__save_document":    {`Linear 网页`},
+			"mcp__claude_ai_Linear__some_new_tool":    {`Linear 网页`},
+			"mcp__plugin_x_LINEAR-server__save_issue": {`dyna issues new`},
+		}
+		for tool, want := range denied {
+			stopped, reason := hook(tool)
+			if !stopped {
+				t.Errorf("%s %s: let through, want stopped", name, tool)
+				continue
+			}
+			for _, w := range want {
+				mustMatch(t, regexp.QuoteMeta(w), reason)
+			}
+		}
+		for _, tool := range []string{"mcp__claude_ai_Linear__get_issue", "mcp__claude_ai_Linear__list_issues", "mcp__claude_ai_Linear__search_documentation",
+			"mcp__claude_ai_Linear__extract_images", "mcp__claude_ai_Linear__whoami", "mcp__linear__whoami",
+			"mcp__supabase__execute_sql", "mcp__notes__save_linear_issue", "Write"} {
+			if stopped, reason := hook(tool); stopped {
+				t.Errorf("%s %s: stopped (%s), want let through", name, tool, reason)
+			}
+		}
+	}
+}
+
 // markerThen matches a comment that opens with the marker on its own line, then rest.
 func markerThen(rest string) string { return `^` + regexp.QuoteMeta(issues.AIMarker+"\n"+rest) }
 

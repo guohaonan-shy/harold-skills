@@ -1851,7 +1851,7 @@
       "command": "issues guard",
       "module": "issues",
       "use": "guard [command]",
-      "summary": "拦下手写的 gh issue edit 加或去 status:* label，提示改用 dyna issues set；别的 label 放行",
+      "summary": "拦下手写的 gh issue edit 加或去 status:* label，提示改用 dyna issues set；别的 label 放行。作钩子时也拦下会话对 Linear 连接器的写入工具，提示对应的 dyna issues 命令；读取工具放行",
       "caller": "hook",
       "next": "dyna issues set <docs> <状态> <issue 号>",
       "args": [
