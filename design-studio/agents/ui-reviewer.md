@@ -72,14 +72,14 @@ description: 设计档案的 UI 审查者：拿实现走出来的画面去对定
       "options": [{ "do": "…", "cost": "…", "rollback": "…" }], "recommend": "…", "locations": "…" }
   ],
   "advice": [ { "state": "…", "where": "…", "detail": "…", "why": "…", "figure": "…" } ],
-  "sweep": null,
+  "sweep": "<命令填：设计库 N 天没清扫，或 null>",
   "coverage": { "walked": [], "unreachable": [], "human": [], "notRun": [] },
   "draft": "<归档通过时的草稿路径；其余 null>",
   "files": ["<写出的文件>"]
 }
 ```
 
-`advice`、`sweep` 只在验收里写，意思见 `design-studio:check-acceptance`。验收的 `result` 由它「定结论」那步的命令算；对账照下面自己填。`result` 四个值：
+`advice` 只在验收里写，意思见 `design-studio:check-acceptance`。验收的 `result`、`sweep` 由它「定结论」那步的命令填；对账照下面自己填。`result` 四个值：
 
 - `pass`：该核的都核过，没有发现；只剩「人看」的格也算。
 - `fail`：有发现。

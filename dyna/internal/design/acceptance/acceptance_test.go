@@ -8,7 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/sweep"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 )
 
@@ -137,8 +139,6 @@ func TestTheShapeIsChecked(t *testing.T) {
 	refused(t, file(map[string]any{"mode": drop}), "mode")
 	refused(t, file(map[string]any{"advice": []any{map[string]any{"state": "首页"}}}), "advice[0].detail")
 	refused(t, file(map[string]any{"advice": drop}), "advice")
-	refused(t, file(map[string]any{"sweep": drop}), "sweep")
-	refused(t, file(map[string]any{"sweep": 3}), "sweep")
 	refused(t, file(map[string]any{"coverage": map[string]any{"walked": []any{}}}), "coverage.notRun")
 	refused(t, file(map[string]any{"coverage": map[string]any{"walked": []any{}, "unreachable": []any{}, "human": []any{}, "notRun": []any{}, "skipped": []any{}}}), "coverage.skipped")
 	refused(t, file(map[string]any{"advise": []any{}}), "advise")
@@ -277,5 +277,66 @@ func TestTheCommandIsAUsageErrorWithoutItsArguments(t *testing.T) {
 	_ = os.WriteFile(rf, []byte("not json"), 0o644)
 	if _, err := run("result", rf, "--project", dir, "--design", "checkout"); exitCode(err) != 2 {
 		t.Fatalf("a file that is not JSON: exit %d, want 2 (%v)", exitCode(err), err)
+	}
+}
+
+// ---------- the sweep line ----------
+
+var clock = time.Date(2026, 12, 15, 10, 0, 0, 0, time.FixedZone("CST", 8*3600))
+
+// swept writes the project's sweep record with its last run finished `ago` before the command's clock.
+func swept(t *testing.T, dir string, ago time.Duration) {
+	t.Helper()
+	at := clock.Add(-ago).Format(time.RFC3339)
+	if err := sweep.Save(dir, sweep.Record{Interval: 7, Base: "abc", LastStart: at, LastFinish: &sweep.Finish{At: at, Result: sweep.Done}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func sweepAfterRun(t *testing.T, dir, rf string) any {
+	t.Helper()
+	old := now
+	now = func() time.Time { return clock }
+	defer func() { now = old }()
+	if out, err := run("result", rf, "--project", dir, "--design", "checkout"); exitCode(err) != 0 {
+		t.Fatalf("exit %d: %v\n%s", exitCode(err), err, out)
+	}
+	back := readBack(t, rf)
+	s, ok := back["sweep"]
+	if !ok {
+		t.Fatalf("the command did not write sweep: %v", back)
+	}
+	return s
+}
+
+func TestTheCommandFillsTheSweepLineFromTheSweepRecord(t *testing.T) {
+	// Never swept: null, and what the agent wrote there is not kept.
+	dir, rf := project(t, []string{"canvas"}, file(map[string]any{"sweep": "设计库 99 天没清扫"}))
+	if s := sweepAfterRun(t, dir, rf); s != nil {
+		t.Fatalf("never swept: sweep = %v, want null", s)
+	}
+	// Swept within a cycle: null.
+	dir, rf = project(t, []string{"canvas"}, file(nil))
+	swept(t, dir, 3*24*time.Hour)
+	if s := sweepAfterRun(t, dir, rf); s != nil {
+		t.Fatalf("swept 3 days ago: sweep = %v, want null", s)
+	}
+	// Over two cycles: the line; the agent need not write the field at all.
+	dir, rf = project(t, []string{"canvas"}, file(map[string]any{"sweep": drop}))
+	swept(t, dir, 20*24*time.Hour)
+	if s := sweepAfterRun(t, dir, rf); s != "设计库 20 天没清扫" {
+		t.Fatalf("swept 20 days ago: sweep = %v", s)
+	}
+	if got := readBack(t, rf)["result"]; got != "pass" {
+		t.Fatalf("the sweep line changed the result: %v", got)
+	}
+}
+
+func TestAnUnreadableSweepRecordIsSaidNotHidden(t *testing.T) {
+	dir, rf := project(t, []string{"canvas"}, file(nil))
+	_ = os.WriteFile(sweep.File(dir), []byte("not json"), 0o644)
+	s, _ := sweepAfterRun(t, dir, rf).(string)
+	if !strings.Contains(s, "清扫记录读不了") {
+		t.Fatalf("a broken sweep record: sweep = %q", s)
 	}
 }

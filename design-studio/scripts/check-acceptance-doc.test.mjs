@@ -88,6 +88,13 @@ test('the reviewer\'s result shape carries the three new fields of an acceptance
   assert.match(reviewer, /"sweep":/);
 });
 
+test('the sweep line is filled by the result command from the sweep record, not by the reviewer', () => {
+  const step = skill.split('\n').find((l) => /\*\*定结论\*\*/.test(l)) ?? '';
+  assert.match(step, /`sweep`[^。]*由命令[^。]*清扫记录/, 'the conclusion step does not say the command fills `sweep` from the sweep record');
+  assert.doesNotMatch(skill, /`sweep` 写 `null`/, 'the reviewer is still told to write `sweep` itself');
+  assert.doesNotMatch(reviewer, /`advice`、`sweep` 只在验收里写/, 'the definition still has the reviewer write `sweep`');
+});
+
 test('no review reference goes back to the retired proposal table (the old reconciler\'s name is red everywhere in this plugin by the decoupling test at the repository root)', () => {
   const refs = readdirSync(join(pluginRoot, 'skills', 'design-archive', 'references')).filter((f) => f.startsWith('review-'));
   const docs = [['agents/ui-reviewer.md', reviewer], ['skills/check-acceptance/SKILL.md', skill], ...refs.map((f) => [`references/${f}`, read('skills', 'design-archive', 'references', f)])];

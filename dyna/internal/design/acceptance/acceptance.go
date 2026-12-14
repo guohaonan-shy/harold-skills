@@ -1,6 +1,7 @@
 // Package acceptance is `dyna design acceptance`: the UI acceptance before a merge. The reviewer writes its
 // result.json (what it found, the advice, what it could not walk); `result` is never the reviewer's to fill: this
-// package checks the file's shape and computes `result` from it, so only the three kinds of finding block a merge.
+// package checks the file's shape and computes `result` from it, so only the three kinds of finding block a merge;
+// it also fills `sweep` from the project's sweep record, so the staleness of the design library is counted, not guessed.
 package acceptance
 
 import (
@@ -11,9 +12,11 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/sweep"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 )
@@ -132,14 +135,6 @@ func Validate(v map[string]any) []string {
 		}
 	}
 
-	if s, ok := v["sweep"]; !ok {
-		add("sweep：要写（没有就写 null）")
-	} else if s != nil {
-		if _, ok := s.(string); !ok {
-			add("sweep：要是字符串或 null")
-		}
-	}
-
 	cov, ok := v["coverage"].(map[string]any)
 	if !ok {
 		add("coverage：要是对象，含 %s", strings.Join(coverageKeys, "、"))
@@ -177,6 +172,23 @@ func HasDesign(project, name string) (bool, error) {
 	return false, nil
 }
 
+// now is the clock the sweep line is counted against; tests replace it.
+var now = time.Now
+
+// SweepLine is what goes in `sweep`: "设计库 N 天没清扫" when the project's sweep record says the last finished sweep
+// is over two cycles old, nil when it is not or the project was never swept. A record that cannot be read is said,
+// not hidden as never swept.
+func SweepLine(project string, at time.Time) any {
+	r, err := sweep.Load(project)
+	if err != nil {
+		return fmt.Sprintf("设计库清扫记录读不了（%v）", err)
+	}
+	if s := r.Stale(at); s != "" {
+		return s
+	}
+	return nil
+}
+
 const usage = "用法：dyna design acceptance result <result.json> --project <项目目录> --design <设计名>"
 
 // Command is the `acceptance` group.
@@ -192,7 +204,7 @@ func Command() *cobra.Command {
 func resultCommand() *cobra.Command {
 	c := &cobra.Command{
 		Use:           "result <result.json> --project <项目目录> --design <设计名>",
-		Short:         "验收结果：校验 result.json 的形状（findings 每条的 kind 只能是走不通、跟定稿对不上、归档没过；advice、sweep、coverage），算出 result 写回：没有设计产物 skipped，findings 不空 fail，coverage 的 unreachable 或 notRun 不空 incomplete，都空 pass；advice、sweep、coverage.human 不参与。形状不对退出 2，逐条说哪里不对，文件不动",
+		Short:         "验收结果：校验 result.json 的形状（findings 每条的 kind 只能是走不通、跟定稿对不上、归档没过；advice、coverage），算出 result 写回：没有设计产物 skipped，findings 不空 fail，coverage 的 unreachable 或 notRun 不空 incomplete，都空 pass；advice、sweep、coverage.human 不参与。sweep 也由它写回：读清扫记录 docs/design/sweep.json，上次跑完距今超过两个周期写「设计库 N 天没清扫」，否则或从没清扫过写 null。形状不对退出 2，逐条说哪里不对，文件不动",
 		Args:          cobra.ArbitraryArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -235,6 +247,7 @@ func resultCommand() *cobra.Command {
 			return &nexterr.Exit{Code: 2}
 		}
 		v["result"] = result
+		v["sweep"] = SweepLine(project, now())
 		if err := writeBack(file, v); err != nil {
 			return &nexterr.Exit{Code: 1, Msg: fmt.Sprintf("design acceptance result: cannot write %s: %v", file, err)}
 		}
