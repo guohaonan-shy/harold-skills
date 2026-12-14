@@ -42,7 +42,7 @@ test('the intent-grill flow names the human\'s words 原话, not 人的话', () 
 
 test('the field names that hold the human\'s words say 原话', () => {
   assert.match(read('agents/uiux-imaginer.md'), /人的原话（逐字）/);
-  assert.match(read('skills/design-change-sync/SKILL.md'), /\| 日期 \| 画布版本 \| 改了哪几格 \| 人的原话 \| 评委分 \|/);
+  assert.match(read('skills/uiux-design/references/design-change.md'), /\| 日期 \| 画布版本 \| 改了哪几格 \| 人的原话 \| 评委分 \|/);
   assert.match(read('skills/uiux-design/references/phase-two.md'), /`<编号> \\\| <人的原话>`/);
   assert.match(read('skills/uiux-design/references/intent-file.md'), /人的原话：/);
   assert.match(read('skills/design-archive/references/review-archive.md'), /「你的批示」，原话/);
@@ -51,5 +51,5 @@ test('the field names that hold the human\'s words say 原话', () => {
 
 test('原文 stays where it means a quoted text, not the human\'s words', () => {
   assert.match(read('skills/design-archive/references/review-walkthrough.md'), /\*\*冻结下来的原文\*\*/);
-  assert.match(read('skills/design-change-sync/SKILL.md'), /把这几条原文发后续消息交回同一个 designer/);
+  assert.match(read('skills/uiux-design/references/design-change.md'), /按这几条原文从上一版再复制出下一版/);
 });

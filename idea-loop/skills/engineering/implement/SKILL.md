@@ -26,7 +26,7 @@ scope 和工单照 spec 与 `idea-loop:to-ticket`：编排者不改 scope、不�
 
 - **已落地**：`dyna spec landed <base>` 列出的 commit（message 里有一行 `Ticket: <NN>-<slug>` 的）。用这条命令，不按 git 的 trailer 读：环境会在 message 末尾另起一段追加署名，按 trailer 读会读空（坑）。
 - **等决定**：`.tmp/implement/<spec-slug>/pending.md`，每条记工单号、问题、选项（各带代价和能否回滚）、推荐、半成品的 worktree 和分支。
-- **已按规则处理**：`.tmp/implement/<spec-slug>/handled.md`。每落地一张就把它交回的「按现有做法定的」、标「存量本次修」的 `found`、为不影响本次改动的存量开的 issue 记进来（工单号 + 做了什么 + 依据，开了 issue 的带链接）。执行方回收后这些内容就找不回来了，所以落地时立刻记。
+- **已按规则处理**：`.tmp/implement/<spec-slug>/handled.md`（落地时立刻记，见 [landing-branches.md](references/landing-branches.md)）。
 - **PR 清单**：`.tmp/implement/<spec-slug>/prs.md`（`idea-loop:pr` 的「开 draft PR」写的）。
 - 同目录还有 `evidence/`（素材）、`notes/`（explorer 笔记）、`browser.lock`。在跑的执行方记在会话里。
 
@@ -60,12 +60,14 @@ scope 和工单照 spec 与 `idea-loop:to-ticket`：编排者不改 scope、不�
 | `blocked` | 半成品已提交在它的分支上，worktree 干净 |
 | `failed` | 不核，直接进「卡住一张，别的接着做」 |
 
-不过的按错因分流（细节读 [references/landing-branches.md](references/landing-branches.md)）：
+不过的按错因分流（细节读 [landing-branches.md](references/landing-branches.md)）：
 
 - **机械收尾**（漏勾框、commit 数、缺 `Ticket:`、素材不在证据目录、`skill-edit`、ff 不了）：按「给子代理发后续消息」退回原执行方，说清哪条，第二次还不过按 `failed`。
 - **逻辑或范围补修**（`found` 存量判成本次修、`by_existing_practice` 缺实例）：照 [stop-and-resume.md](references/stop-and-resume.md)「重派」新起执行方。
 
-**落地**：只快进，不产生合并提交。工单在 home 里、commit 只含代码：落地后先照 [references/landing-branches.md](references/landing-branches.md) 的「勾框」勾工单并 `commit` 到 home，再照「回收」收掉它的 worktree，再分拣它的交回：
+**轻档打磨**：最后一张轻档 UI 工单比对全绿、落地前读 [light-polish.md](references/light-polish.md) 打磨再落地。
+
+**落地**：只快进，不产生合并提交。工单在 home 里、commit 只含代码：落地后先照 [landing-branches.md](references/landing-branches.md) 的「勾框」勾工单并 `commit` 到 home，再照「回收」收掉它的 worktree，再分拣它的交回：
 
 | 交回字段 | 去哪 |
 |---|---|
@@ -83,7 +85,7 @@ scope 和工单照 spec 与 `idea-loop:to-ticket`：编排者不改 scope、不�
 
 没有在跑的、可派的也空了才停：读 [references/stop-and-resume.md](references/stop-and-resume.md)，推送、写 Review 汇报、等人（「人回复后」「重派」）、全部落地后转 ready。
 
-**等 CI**：读 [references/stop-and-resume.md](references/stop-and-resume.md) 的「等 CI」。
+**等 CI**：读 [stop-and-resume.md](references/stop-and-resume.md) 的「等 CI」。
 
 ## 设计变更：人接受了跟画布不同的设计
 
