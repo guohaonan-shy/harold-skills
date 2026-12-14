@@ -11,7 +11,7 @@
 
 ## 给什么
 
-按『子代理』能力（`dyna runtime show 子代理`）起 `design-studio:ui-reviewer`。每轮走查跟 [run-a-round.md](run-a-round.md) 的两个评审进程同一轮起，不等它走完才起两轴评审。任务里写这些，路径都用绝对路径：
+按『子代理』能力（`dyna runtime show 子代理`）起 `design-studio:ui-reviewer`。每轮走查跟 [run-a-round.md](run-a-round.md) 的两个评审进程同一轮起，不等它走完才起两轴评审。任务第一行写「先读 `<插件根目录>/runtime/worker-contract.md`」（操作者底线），再写这些，路径都用绝对路径：
 
 | 输入 | 每轮走查 | 归档 |
 |---|---|---|

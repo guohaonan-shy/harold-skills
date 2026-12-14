@@ -46,7 +46,7 @@ test('issue-dispatch：派 todo 和 triage，一个 issue 一个会话，对账�
   assert.match(md, /这一轮能开几个 = min\(`perRound`/);
   assert.match(md, /dyna runtime show/);
   for (const part of ['怎么一轮一轮跑', '怎么数开着的会话', '怎么交出 issue']) assert.ok(md.includes(part), `缺交给 runtime 的「${part}」`);
-  // the how is no longer in the body: no sidebar section, card or in-session loop
+  // the how is not in the body: no sidebar section, card or in-session loop
   assert.doesNotMatch(md, /section(?!Limit)|卡片|CronCreate|会话内循环|(?<![\w-])loop(?![\w-])/, 'dispatch 正文还写着 section、卡片或会话内循环的做法');
 });
 
@@ -235,7 +235,7 @@ test('issue-triager 不设 tools 白名单（继承会话全部工具，浏览�
   assert.match(md, /已评论 <链接>/);
 });
 
-// 插件里（除 docs/raw 与 evals 的历史记录）不再有 issue-verify 与 issues open；开 issue 都指向 idea-loop:issues 的「开一个 issue」
+// 插件里（除 docs/raw 与 evals 的历史记录）没有 issue-verify 与 issues open；开 issue 都指向 idea-loop:issues 的「开一个 issue」
 function walk(dir, out = []) {
   for (const f of readdirSync(dir)) {
     const p = join(dir, f);
