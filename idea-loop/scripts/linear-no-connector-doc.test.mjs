@@ -25,6 +25,8 @@ function walkMd(dir, out = []) {
 
 const TOOLS = ['save_issue', 'list_issues', 'get_issue', 'list_teams', 'save_comment', 'list_issue_statuses', 'list_issue_labels', 'get_team', 'list_comments'];
 const PHRASES = ['Linear MCP', 'Linear 的 MCP', '用 MCP 开'];
+// "Linear 用 MCP", "Linear 上用 MCP 打": a clause sending a Linear write to a connector, whatever words sit between.
+const LINEAR_USES_MCP = /Linear[^。；，\n]{0,10}用\s*MCP/;
 
 test('skills, agent definitions and the README name no Linear connector tool and no "use the Linear MCP" way', () => {
   const files = [...walkMd(join(root, 'skills')), ...walkMd(join(root, 'agents')), join(root, 'README.md')];
@@ -34,6 +36,7 @@ test('skills, agent definitions and the README name no Linear connector tool and
     readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
       for (const tool of TOOLS) if (new RegExp(`\\b${tool}\\b`).test(line)) hits.push(`${rel}:${i + 1}: ${tool}`);
       for (const phrase of PHRASES) if (line.includes(phrase)) hits.push(`${rel}:${i + 1}: ${phrase}`);
+      if (LINEAR_USES_MCP.test(line)) hits.push(`${rel}:${i + 1}: ${line.match(LINEAR_USES_MCP)[0]}`);
     });
   }
   assert.deepEqual(hits, []);
