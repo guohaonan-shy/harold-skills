@@ -1545,7 +1545,7 @@
       "command": "home index",
       "module": "home",
       "use": "index",
-      "summary": "按各份 frontmatter 重新生成 spec、adr、raw 三层的 index.md",
+      "summary": "按各份 frontmatter 重新生成 spec、adr、raw、domain、reference、records 六层的 index.md；一份文档也没有、也还没有 index.md 的层跳过",
       "caller": "session",
       "next": "",
       "args": [
@@ -1554,7 +1554,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "只生成一层：spec | adr | raw"
+          "description": "只生成一层：spec | adr | raw | domain | reference | records"
         },
         {
           "name": "project",
