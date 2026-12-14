@@ -93,7 +93,7 @@ test('group.md and to-ticket drop Linear-specific stage branches', () => {
 test('linear.md duplicates flip in one dyna issues set canceled --duplicate-of, and stops on missing Linear key', () => {
   const linear = read('skills', 'engineering', 'issues', 'references', 'linear.md');
   assert.doesNotMatch(linear, /^## 谁翻状态/m);
-  assert.match(linear, /set <docs> canceled <号> --duplicate-of=<原号>/);
+  assert.match(linear, /set canceled --duplicate-of/);
   assert.match(linear, /缺 Linear key[^\n]*停下[^\n]*原样告诉人/);
 });
 
