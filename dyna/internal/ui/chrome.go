@@ -104,21 +104,34 @@ type chrome struct {
 	cancel context.CancelFunc
 }
 
-// launchChrome starts a headless browser. The browser lives until Close.
-func launchChrome(ctx context.Context, path string) (*chrome, error) {
+// startTimeout is how long a starting Chrome may take to print the address it is driven through, and then to
+// answer on it. chromedp waits 20 and 10 seconds by default, the first without looking at the caller's deadline,
+// which a cold Chrome on a busy CI runner has overrun (harold-skills#743).
+const startTimeout = 60 * time.Second
+
+// NewChromeContext starts no browser yet: it is the context the headless Chrome at path is started in on the first
+// chromedp.Run, with chromedp's default flags, no sandbox when run as root, and the extra options. Coming up is
+// bounded by the caller's deadline and startTimeout, not by chromedp's own shorter waits. cancel stops the browser.
+func NewChromeContext(ctx context.Context, path string, extra ...chromedp.ExecAllocatorOption) (context.Context, context.CancelFunc) {
 	opts := append([]chromedp.ExecAllocatorOption{}, chromedp.DefaultExecAllocatorOptions[:]...)
-	opts = append(opts, chromedp.ExecPath(path), chromedp.Flag("hide-scrollbars", true))
+	opts = append(opts, chromedp.ExecPath(path), chromedp.WSURLReadTimeout(startTimeout))
 	if os.Geteuid() == 0 {
 		opts = append(opts, chromedp.NoSandbox) // Chrome refuses to start as root otherwise (a container)
 	}
+	opts = append(opts, extra...)
 	allocCtx, cancelAlloc := chromedp.NewExecAllocator(ctx, opts...)
-	browserCtx, cancelBrowser := chromedp.NewContext(allocCtx)
+	browserCtx, cancelBrowser := chromedp.NewContext(allocCtx, chromedp.WithBrowserOption(chromedp.WithDialTimeout(startTimeout)))
+	return browserCtx, func() { cancelBrowser(); cancelAlloc() }
+}
+
+// launchChrome starts a headless browser. The browser lives until Close.
+func launchChrome(ctx context.Context, path string) (*chrome, error) {
+	browserCtx, cancel := NewChromeContext(ctx, path, chromedp.Flag("hide-scrollbars", true))
 	if err := chromedp.Run(browserCtx); err != nil { // starts the browser
-		cancelBrowser()
-		cancelAlloc()
+		cancel()
 		return nil, fmt.Errorf("浏览器起不来（%s）：%w", path, err)
 	}
-	return &chrome{ctx: browserCtx, cancel: func() { cancelBrowser(); cancelAlloc() }}, nil
+	return &chrome{ctx: browserCtx, cancel: cancel}, nil
 }
 
 // Close stops the browser and everything it started.
