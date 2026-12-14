@@ -19,6 +19,8 @@ description: 项目目录、docs/ 知识库、术语表、worktree 下 .tmp/ 中
 | `design/tmp/` | 设计过程，一个需求一个目录：`intent.md` 设计意图，`canvas/` 画布、参考图与冻结记录（冻结后是唯一的设计真相），`delta/` 对 `prod/` 的差异；放弃的需求只丢画布（只是先不做的挪去 `design/pending/`），有价值的结论写回 spec 或 issue | `design-studio:uiux-design`；`delta/` 合并前写 | 冻结记录 `design` | 代码 PR 合并后归档时清掉 |
 | `design/pending/` | 暂缓的设计，只在本地、从不提交；怎么挪来、怎么接回在 `design-studio:uiux-design` | `design-studio:uiux-design` | 无 | 人说删 |
 | `design/prod/` | 设计档案：线上现在的样子，提交；对象与字段见 `design-studio:design-archive` 的「图的实体」 | 归档命令 | `design-*` | 下个需求归档时覆盖或删除 |
+| `design/sweep.json` | 清扫记录：起点、没判完的状态、建议；随档案提交 | `dyna design sweep` | 无 | 不消失 |
+| `design/library/` | 组件画布：一个共用组件一块，不进比对；提交 | `design-studio:sweep` | 无 | 不消失 |
 | `domain/` | 领域知识：业务机制、规则、数据结论 | 存量，不由单次会话产生 | `domain` | 不消失 |
 | `records/` | 运营台账，一类一个子目录 | 会话建，人改 | `record` | 不进 spec 的生命周期，dreaming 不删 |
 | 项目目录本身 | 项目级规则，一份文件管一件事（清单见「项目目录」） | 前四份由 `/idea-loop:setup` 建 | — | 不消失 |
@@ -87,15 +89,13 @@ dyna home commit "<消息>" <文件>...
 
 ### 从平铺布局迁移
 
-`dyna spec check` 报出旧平铺布局时，先照 [references/migrate-flat-layout.md](references/migrate-flat-layout.md) 一次性迁过去，再跑 `idea-loop:to-spec`、`idea-loop:to-ticket` 或 `idea-loop:implement`。
+`dyna spec check` 报出旧平铺布局时，先照 [references/migrate-flat-layout.md](references/migrate-flat-layout.md) 一次性迁过去，再接着原来要跑的 skill。
 
 ## 中间产物
 
 不进知识库、但要跨好几步（甚至跨会话）用的工作文件，放在当前 worktree 根的 `.tmp/<skill>/<对象>/` 下，`<对象>` 如 `<spec-slug>`、PR 号。
 
-- 不在 git 仓库里，`<worktree 根>` 就是项目根。
 - 生命周期跟着 worktree，不放系统 `/tmp`：那里重启会清，也分不清东西归哪个 worktree、哪个会话。跑完即弃、不跨步骤的才用系统临时目录；spec 图的源文件要改好几轮，算跨步骤。
-- 按 `<对象>` 分一层：两份 spec 先后在同一个 worktree 里跑，固定文件名会互相覆盖。
 - 设计侧的过程产物在 `<项目目录>/docs/design/tmp/<spec-slug>/`，不在这里：归档命令认得那里。
 
 每个子目录收什么、什么时候删，见 [references/tmp-layout.md](references/tmp-layout.md)。

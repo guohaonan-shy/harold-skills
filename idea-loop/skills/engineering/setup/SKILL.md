@@ -67,6 +67,7 @@ idea-loop 从项目目录读这几份配置：
 | 每周对账 `dreaming-home`（`idea-loop:dreaming`） | 设备，目录是 home | [references/weekly-dreaming.md](references/weekly-dreaming.md) |
 | 每周分拣 `triage-<仓库名>`（`idea-loop:issue-triage`） | 本仓库的主 checkout | [references/weekly-triage.md](references/weekly-triage.md) |
 | 调度 `dispatch-home`（`idea-loop:issue-dispatch`，每 30 分钟一轮） | 设备 | [references/dispatch.md](references/dispatch.md) |
+| 每周设计清扫 `design-sweep-<仓库名>`（`design-studio:sweep`） | 本仓库的主 checkout；「模块」的设计段答「接」后才做 | [references/weekly-design-sweep.md](references/weekly-design-sweep.md) |
 
 完成条件：每一行都已有、建好、人拒绝，或记下了没建的原因；runner 那行另要旧的 `idea-loop-retro-replay` 计划任务和旧队列目录都没了；要人自己加的允许规则都打印了。
 

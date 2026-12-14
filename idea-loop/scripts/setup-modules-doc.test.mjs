@@ -8,7 +8,11 @@
  * - Whether design archive assets go through Git LFS is judged by git (`git check-attr filter`, which counts the parent directories'
  *   `.gitattributes` too), in design.md step 1 only; the survey points there and does not read `<项目目录>/.gitattributes`.
  * - The evaluation steps say `EVAL.md` is at the code repository root and setup does not commit it.
- * - The four device / repo tasks sit in one 「定时任务」 section; the body stays at or under 4500 characters (the plugin line).
+ * - The five device / repo tasks sit in one 「定时任务」 section; the body stays at or under 4500 characters (the plugin line).
+ * - The weekly design sweep `design-sweep-<仓库名>` is a row of that table, done once design is connected; its steps and the
+ *   one prompt template live in `references/weekly-design-sweep.md`, and the template carries the three parameters the sweep
+ *   stops without (project directory, code directory and base branch) plus how the dev server starts
+ *   (spec design-studio-sweep-acceptance, 「prompt 带哪些参数」).
  *
  * SETUP_MODULES_DOCS_ROOT points the test at another copy of the plugin (the text before the change) to see it fail first.
  */
@@ -80,9 +84,32 @@ test('the evaluation steps say EVAL.md is at the code repository root and setup 
   assert.match(ev, /setup 不替人提交/);
 });
 
-test('the four tasks sit in one 「定时任务」 section and the body is at most 4500 characters', () => {
+test('the five tasks sit in one 「定时任务」 section and the body is at most 4500 characters', () => {
   const t = section(SETUP, '定时任务');
-  for (const f of ['replay-runner.md', 'weekly-dreaming.md', 'weekly-triage.md', 'dispatch.md']) assert.ok(t.includes(`references/${f}`), f);
+  for (const f of ['replay-runner.md', 'weekly-dreaming.md', 'weekly-triage.md', 'dispatch.md', 'weekly-design-sweep.md']) assert.ok(t.includes(`references/${f}`), f);
   for (const old of ['规则回放 runner', '每周对账', '每周分拣', '调度']) assert.equal(section(SETUP, old), '', `no separate 「${old}」 section`);
   assert.ok([...SETUP.replace(/^\n/, '')].length <= 4500, `body is ${[...SETUP].length} characters`);
+});
+
+test('the weekly design sweep is a row of 「定时任务」, done in the design part, its steps in weekly-design-sweep.md', () => {
+  const row = section(SETUP, '定时任务').split('\n').find((l) => l.includes('design-sweep-<仓库名>')) ?? '';
+  assert.ok(row, 'the 「定时任务」 table has a design-sweep-<仓库名> row');
+  assert.ok(row.includes('`design-studio:sweep`'), 'the row names the skill the task starts');
+  assert.ok(row.includes('(references/weekly-design-sweep.md)'), 'the row points at its steps');
+  assert.match(row, /设计/, 'the row says it waits for the design part');
+  assert.ok(existsSync(join(dir, 'references', 'weekly-design-sweep.md')), 'weekly-design-sweep.md exists');
+  assert.match(read('references', 'design.md'), /\(weekly-design-sweep\.md\)/, 'the design part has the step that points at it');
+});
+
+test('the sweep prompt template carries the required parameters and the idea-loop side fills', () => {
+  const ref = existsSync(join(dir, 'references', 'weekly-design-sweep.md')) ? read('references', 'weekly-design-sweep.md') : '';
+  const tpl = section(ref, 'prompt 模板').match(/```\n([\s\S]*?)```/)?.[1] ?? '';
+  assert.ok(tpl, 'weekly-design-sweep.md has a 「prompt 模板」 section with one fenced template');
+  assert.match(tpl, /^\/design-studio:sweep/m, 'the template starts the sweep skill');
+  for (const [what, re] of [['project directory', /^项目目录：/m], ['code directory', /^代码目录：/m], ['base branch', /基准分支：/], ['dev server', /^开发服务：/m]]) {
+    assert.match(tpl, re, `the template carries the ${what}`);
+  }
+  for (const fill of ['`dyna home commit', '`idea-loop:pr`', '`idea-loop:issues`', '『推送』']) assert.ok(tpl.includes(fill), `the template fills ${fill}`);
+  assert.match(ref, /`design-sweep-<仓库名>`/, 'the task id');
+  assert.match(ref, /不装[^\n]*prompt/, 'a refusal still hands the prompt over');
 });

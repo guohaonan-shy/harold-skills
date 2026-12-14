@@ -31,6 +31,25 @@ In Codex, add the same repository as a marketplace and install `design-studio` f
 | `design-modeling` | What a project's `DESIGN.md` may hold (including the `## Taste` chapter and admission layering) and how it is written: new, distilled from candidates ("蒸馏候选"), one rule on the spot ("记一条视觉规则"), reconciled with the code, or closed out from a taste interview. The human agrees to every wording before it is written |
 | `taste` | Extracts a visual reference into clickable pieces (`dyna design reference` + `dyna design canvas init`) and narrows down the human's taste in five steps (extract, blind first round, guess, single-variable narrowing, record), or distills cross-project taste into a personal `TASTE.md`. Used during design (pieces in `docs/design/tmp/<name>/taste/`, selected pieces move into `canvas/`) or on standalone websites, screenshots, or videos (pieces in caller dir or `.tmp/taste/<source>/`, full taste card checked by `dyna design reference check`, side-by-side proposal written only after human approval); every run writes `result.json` |
 
+### Running the sweep on a schedule
+
+The sweep reads only the parameters in its prompt (the table at the top of `skills/sweep/SKILL.md`); it does not care what started it. Create one weekly scheduled task per project with a UI, in whatever scheduler your runtime has, with a prompt like this one, and replace each value with your own. Without the first three lines the sweep stops and reports that it did not run; leave out any other line and the sweep does what the table says for a missing parameter.
+
+```
+/design-studio:sweep
+项目目录：/path/to/project            (the design library is /path/to/project/docs/design/)
+代码目录：/path/to/app；基准分支：main
+开发服务：npm run dev -- --port 4173; ready when http://localhost:4173 answers; stop it with Ctrl-C when done
+已了结的设计怎么查：a design is finished when the pull request named after it is merged (gh pr list --state merged --search <design name>)
+提交命令：git -C /path/to/project add <files> && git -C /path/to/project commit -m "<message>"
+开 PR 的做法：gh pr create, with the before and after screenshots in the description
+线上坏了的去处：gh issue create --label bug, after searching open issues for the same screen
+通知命令：write the first sentence of the report to /path/to/notes/sweep.log
+隔几天跑一次：7
+```
+
+The sweep keeps its own record of where it got to (`docs/design/sweep.json`), so the scheduler's run history does not matter.
+
 ## Agents
 
 | Agent | Role |

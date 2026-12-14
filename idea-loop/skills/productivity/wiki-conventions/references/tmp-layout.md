@@ -2,6 +2,9 @@
 
 SKILL.md「中间产物」定了规则：中间产物放 `<worktree 根>/.tmp/<skill>/<对象>/`。这一份是每个子目录的清单，每个调用方查自己那一行。
 
+- 不在 git 仓库里，`<worktree 根>` 就是项目根。
+- 按 `<对象>` 分一层：两份 spec 先后在同一个 worktree 里跑，固定文件名会互相覆盖。
+
 ```
 <worktree 根>/.tmp/
 ├── grill/<YYYY-MM-DD>-<topic>/   复现过程的截图、网络日志、trace —— grill 收工时删
