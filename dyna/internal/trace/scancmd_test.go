@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/app"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/issues"
@@ -76,6 +77,53 @@ func TestScanJSONHasTheContractedTopLevelAndNullOutcomeAndIntervention(t *testin
 	}
 	if len(got["references"].([]any)) != 2 {
 		t.Fatal(got["references"])
+	}
+}
+
+// A test run's call lines carry the session id of the session that ran the tests; their temporary working
+// directory tells them apart, and they must not count as that session's calls.
+func TestScanJSONLeavesOutCallLinesThatRanInATemporaryDirectory(t *testing.T) {
+	home := scanHome(t)
+	const work = "/Users/h/orca/workspaces/harold-skills/610-x"
+	line := func(cwd, command string, exit int) string {
+		b, _ := json.Marshal(map[string]any{"ts": "2026-12-06T10:00:00Z", "session_id": "s1", "cwd": cwd, "command": command, "exit": exit, "ms": 5})
+		return string(b)
+	}
+	var lines []string
+	for i := 0; i < 100; i++ {
+		lines = append(lines, line("/var/folders/q1/abc123/T/sbx-1", "home where", 1))
+	}
+	lines = append(lines,
+		line("/tmp/dyna-runs/run-1/tmp/x", "home where", 1),
+		line("/private/tmp/y", "home where", 1),
+		line("/private/var/folders/q1/abc123/T/z", "home where", 1),
+		line("/Users/h/sbx-42/repo", "home where", 1),
+		line(work, "issues set", 1),
+		line(work, "issues set", 0),
+		line(work, "pr view", 0),
+	)
+	dir := filepath.Join(home, ".idea-loop", "log")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "dyna-calls-"+time.Now().Local().Format("2006-01")+".jsonl"), []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, errs, code := dynaAt(home, "trace", "scan", "--json", "--no-github")
+	if code != 0 {
+		t.Fatal(errs, code)
+	}
+	var got struct {
+		Dyna map[string]map[string]int `json:"dyna"`
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatal(err, out)
+	}
+	if _, in := got.Dyna["home where"]; in {
+		t.Fatalf("the temporary directories' lines are left out: %v", got.Dyna)
+	}
+	if got.Dyna["issues set"]["calls"] != 2 || got.Dyna["issues set"]["errors"] != 1 || got.Dyna["pr view"]["calls"] != 1 {
+		t.Fatalf("the session's own calls still count: %v", got.Dyna)
 	}
 }
 

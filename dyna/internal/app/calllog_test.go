@@ -250,6 +250,28 @@ func TestARunWithoutTheCallLogSwitchWritesNothingEvenWhenHomeIsThere(t *testing.
 	}
 }
 
+// Tests and evals start dyna with DYNA_NO_CALL_LOG set, so their runs stay out of the machine's call log.
+func TestDynaNoCallLogSetAndNotZeroLeavesNoLineWhileZeroOrEmptyStillLogs(t *testing.T) {
+	at := time.Date(2026, 12, 14, 9, 0, 0, 0, time.Local)
+	for _, v := range []string{"1", "yes"} {
+		home := t.TempDir()
+		out, errs, code := logged(t, map[string]string{"HOME": home, "DYNA_NO_CALL_LOG": v}, func() time.Time { return at }, "version")
+		if code != 0 || errs != "" || strings.TrimSpace(out) == "" {
+			t.Fatal(v, out, errs, code)
+		}
+		if _, err := os.Stat(logDir(home)); !os.IsNotExist(err) {
+			t.Fatalf("DYNA_NO_CALL_LOG=%s still wrote into the log: %v", v, lines(t, home, "2026-12"))
+		}
+	}
+	for _, v := range []string{"0", ""} {
+		home := t.TempDir()
+		logged(t, map[string]string{"HOME": home, "DYNA_NO_CALL_LOG": v}, func() time.Time { return at }, "version")
+		if got := lines(t, home, "2026-12"); len(got) != 1 {
+			t.Fatalf("DYNA_NO_CALL_LOG=%q logs one line as before, got %v", v, got)
+		}
+	}
+}
+
 func TestTheRealProcessTurnsTheCallLogOn(t *testing.T) {
 	if !OSIO().CallLog {
 		t.Fatal("main runs OSIO(); the call log is for the real process")

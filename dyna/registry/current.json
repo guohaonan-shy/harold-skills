@@ -4704,7 +4704,7 @@
       "command": "test exec",
       "module": "test",
       "use": "exec -- <命令> [参数…]",
-      "summary": "在本次运行自己的临时目录里跑一条命令（测试、eval）：子进程的 TMPDIR 指到 $TMPDIR/dyna-runs/run-*/tmp，仓库里有 dyna 源码就先编一份经 DYNA_TEST_BIN 交给它；跑完、失败、被中断都停掉它起的进程、删掉这个目录；开始时先删以前被强停留下的；退出码照子进程的",
+      "summary": "在本次运行自己的临时目录里跑一条命令（测试、eval）：子进程的 TMPDIR 指到 $TMPDIR/dyna-runs/run-*/tmp，仓库里有 dyna 源码就先编一份经 DYNA_TEST_BIN 交给它；子进程带 DYNA_NO_CALL_LOG=1，它起的 dyna 不写本机调用记录；跑完、失败、被中断都停掉它起的进程、删掉这个目录；开始时先删以前被强停留下的；退出码照子进程的",
       "caller": "test",
       "next": "",
       "args": [

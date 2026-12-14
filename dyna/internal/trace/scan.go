@@ -270,13 +270,28 @@ func orDefault(s, def string) string {
 // callLine is the part of a line of ~/.idea-loop/log/dyna-calls-<YYYY-MM>.jsonl that a scan reads.
 type callLine struct {
 	SessionID string `json:"session_id"`
+	Cwd       string `json:"cwd"`
 	Command   string `json:"command"`
 	Exit      int    `json:"exit"`
 }
 
+// tempPrefixes are the system temporary directories (macOS and Linux) that test runs work in.
+var tempPrefixes = []string{"/tmp/", "/private/tmp/", "/var/folders/", "/private/var/folders/"}
+
+// ranInATest says a call line came from a test run, not a session: it ran in a system temporary directory or in a
+// sandbox (sbx-) one. Such a line carries the id of the session that ran the tests, so it is not that session's call.
+func ranInATest(cwd string) bool {
+	for _, p := range tempPrefixes {
+		if strings.HasPrefix(cwd, p) {
+			return true
+		}
+	}
+	return strings.Contains(cwd, "sbx-")
+}
+
 // readCallLog reads the call log files of the months the window covers (dyna files a line under the month it ended
-// in, local time) and hangs the lines on their sessions: calls and errors per command, source "call_log". It also
-// says how many month files it found.
+// in, local time) and hangs the lines on their sessions: calls and errors per command, source "call_log"; lines of
+// test runs are left out. It also says how many month files it found.
 func readCallLog(userHome string, since, until time.Time) (map[string]*DynaUse, int) {
 	out := map[string]*DynaUse{}
 	found := 0
@@ -291,7 +306,7 @@ func readCallLog(userHome string, since, until time.Time) (map[string]*DynaUse, 
 		for {
 			line, err := r.ReadBytes('\n')
 			var c callLine
-			if len(strings.TrimSpace(string(line))) > 0 && json.Unmarshal(line, &c) == nil && c.SessionID != "" && c.Command != "" {
+			if len(strings.TrimSpace(string(line))) > 0 && json.Unmarshal(line, &c) == nil && c.SessionID != "" && c.Command != "" && !ranInATest(c.Cwd) {
 				u := out[c.SessionID]
 				if u == nil {
 					u = &DynaUse{Calls: map[string]int{}, Errors: map[string]int{}, Source: "call_log"}
