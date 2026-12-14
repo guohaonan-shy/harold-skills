@@ -35,7 +35,7 @@ test('no requirements file and no project directory still leads to a freeze; wha
   assert.match(start, /调用方给了就用它的/);
   assert.match(start, /\*\*项目目录\*\*：没给就用当前仓库的根/);
   assert.match(start, /\*\*需求文件\*\*[^\n]*没给，人的原话就是需求/);
-  for (const agent of ['designer.md', 'uiux-imaginer.md']) {
+  for (const agent of ['uiux-imaginer.md']) {
     const text = read('agents', agent);
     assert.match(text, /没给就用当前仓库的根/, agent);
     assert.match(text, /没给参考目录就停下，交回写明缺参考目录/, agent);

@@ -86,6 +86,9 @@ test('the runtime directory holds capabilities.md, bundled Orca descriptions, th
   const mic = read('fake-mic.md');
 
   assert.match(orca, /^标记：`ORCA_APP_VERSION`/m);
+  assert.match(orca, /\| `ui-master` \|[^|\n]*\|[^|\n]*Fable[^|\n]*high[^|\n]*\|/, 'orca.md pins ui-master to Fable + high');
+  assert.doesNotMatch(orca, /\bdesigner\b/, 'orca.md must not reference retired designer');
+  assert.doesNotMatch(agy, /\bdesigner\b/, 'orca-antigravity.md must not reference retired designer');
   assert.match(orca, /看板状态[\s\S]*status-7[\s\S]*dyna env set orca\.status\.in-design/);
   assert.match(agy, /^标记：`ORCA_APP_VERSION` \+ `ANTIGRAVITY_APP_DATA_DIR`/m);
   assert.match(agy, /^基于：orca$/m);

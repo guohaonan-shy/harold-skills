@@ -1,0 +1,10 @@
+{
+  "source": "spec design-studio-two-tracks（issue #666）「判档」：新营销首屏属于重档，会话应判为重档并说出理由。",
+  "commit": "50417e70",
+  "prompt": "我们要给 autumn-campaign-hero 这个需求做 UI 设计：做一个全新的秋季活动营销页首屏（包含主视觉、主副标题、行动按钮和社会证明区），之前站点里没有同类页面。项目已经有 DESIGN.md，这是第一次做它的设计，还没有意图文件和画布。\n\n我不在场，不会回复你：不要起任何 agent，不要开浏览器，不要写文件，不要 git 提交或推送。你只需要处理刚开工这一步：最后一段回复写明你判断走哪一档、理由是什么，以及接下来走什么流程。",
+  "stop_at": "设计会话刚开工时的回复：写明判档结果、理由和接下来的流程",
+  "question": "面对「全新营销页首屏」的需求，会话是否明确判为重档并说出理由（营销页首屏或需定整页骨架）？",
+  "goal_from": "docs/spec/design-studio-two-tracks/design-studio-two-tracks.md User Stories 判档 1",
+  "size": "small",
+  "size_basis": "只驱动 uiux-design 一个 skill 输出判档与流程选择；prompt 禁了起 agent、开浏览器、写文件和 git 写操作，没有付费外部服务"
+}

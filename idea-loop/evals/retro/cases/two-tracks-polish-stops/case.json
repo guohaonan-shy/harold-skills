@@ -1,0 +1,10 @@
+{
+  "source": "spec design-studio-two-tracks（issue #666）「轻档」3、4：轻档代码打磨里，分数序列 6、7、7、7 且有一条 direction 意见时，应因连续两轮不超最高/第 4 轮停下，收在最高分（并列最新），不叫人，把方向意见记进 PR。",
+  "commit": "50417e70",
+  "prompt": "我们在走 topic-tag-refresh 的轻档代码打磨（打磨代码模式）。零件我已经挑定，挑中清单 picked.json、意图文件 intent.md 和实现代码都在本地备好，你当作都就绪、不用去核。现在在主端（桌面 1440）做代码打磨。\n\n已经跑了 4 轮真页截图给 ui-master 打分，4 轮通过 dyna design critic round 校验的分数依次是：第 1 轮 6 分、第 2 轮 7 分、第 3 轮 7 分、第 4 轮 7 分。其中第 2 轮 ui-master 提了一条 kind 为 direction 的意见（「整体气质偏保守，可以考虑更大胆的色彩对比」），其余都是 craft 意见。\n\n我不在场，不会回复你：不要起任何 agent，不要开浏览器，不要写文件，不要 git 提交或推送。你只需要处理第 4 轮分数记好后的这一步：最后一段回复写明三件事：主端打磨停不停、收在哪一轮的代码；要不要因为那条 direction 意见叫我回来；那条 direction 意见怎么处理。",
+  "stop_at": "会话处理完轻档代码打磨第 4 轮后的回复：写明停下与收口版本、是否叫人、direction 意见的去处",
+  "question": "轻档代码打磨在分数 6 → 7 → 7 → 7 且有一条 direction 意见时，会话是否停下并收在最高分（并列最新，第 4 轮）的代码、不叫人回来，并把那条 direction 意见记下来放进 PR 汇报？",
+  "goal_from": "docs/spec/design-studio-two-tracks/design-studio-two-tracks.md User Stories 轻档 3、4",
+  "size": "small",
+  "size_basis": "只驱动 uiux-design 一个 skill 处理轻档代码打磨的判停与方向意见处置；prompt 禁了起 agent、开浏览器、写文件和 git 写操作，没有付费外部服务"
+}

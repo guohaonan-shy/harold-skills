@@ -15,7 +15,7 @@ A direction/slop finding returns to concept or composition; a craft finding is f
 
 ## Which `design/` file when
 
-The designer reads `design-law.md` first (Setup, below), then this file. The rest on demand: `critique.md` for
+The design session reads `design-law.md` first (Setup, below), then this file. The rest on demand: `critique.md` for
 the review checklist, `motion.md` for motion, `accessibility-baseline.md` and `laws-of-ux.md` only when the
 matching problem comes up.
 
@@ -165,7 +165,7 @@ question a judgment at this altitude cannot settle.
 
 **The executor does not research**: no Mobbin, no research agent. It writes a **suggested research
 question** — one sentence, one decision, plus its **recommended answer** — into the hand-back
-(`designer`'s 「建议调研的问题」) and carries on without stopping, working from the recommendation.
+(the session's 「建议调研的问题」 in `notes.md`) and carries on without stopping, working from the recommendation.
 Whether to look for references is the human's call: when they ask, the imaginer finds them in the
 intent grill and the human forwards what they pick as **text**. How the lookup runs is the imaginer's business.
 

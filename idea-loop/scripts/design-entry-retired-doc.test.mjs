@@ -23,8 +23,7 @@ const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SCANNED = ['skills', 'agents', 'docs', 'runtime', 'README.md', '../AGENTS.md'];
 // `uiux-imaginer` (the intent-grill agent) stays; only the skill `uiux-imagine` is retired
 // `uiux-refine-merge` is a spec slug, not the skill
-// 按意图出 / direction note / Imagine handoff / `handoff/`: retired task name and inputs the designer does not have (#594)
-const RETIRED = [/uiux-imagine\b/, /uiux-research/, /uiux-refine(?!-merge)/, /direction-note/, /direction note/i, /交接画布/, /board\.html/, /按意图出/, /Imagine handoff/i, /`handoff\//];
+const RETIRED = [/uiux-imagine\b/, /uiux-research/, /uiux-refine(?!-merge)/, /direction-note/, /direction note/i, /交接画布/, /board\.html/, /按意图出/, /Imagine handoff/i, /`handoff\//, /\bdesigner\b/, /design-change-sync/];
 
 function files(path) {
   if (!statSync(path).isDirectory()) return [path];

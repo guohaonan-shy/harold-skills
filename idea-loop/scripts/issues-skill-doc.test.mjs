@@ -60,9 +60,9 @@ test('正文 marks 背景 required and explains it; 开一个 issue says five re
 });
 
 test('in-design: the state table says what it is and the flip table says who flips it and when', () => {
-  assert.match(body, /\| in-design \| [^|\n]*碰 UI[^|\n]*冻结[^|\n]*\|/, 'the state row says it is for a UI spec until the design is frozen');
+  assert.match(body, /\| in-design \| [^|\n]*碰 UI[^|\n]*(冻结|轻档摘要)[^|\n]*\|/, 'the state row says it is for a UI spec until design is ready');
   assert.match(body, /\| triage \| in-design \|[^|\n]*\|/, 'triage → in-design');
-  assert.match(body, /\| in-design \| todo \|[^|\n]*冻结摘要[^|\n]*\|/, 'in-design → todo needs the freeze summary');
+  assert.match(body, /\| in-design \| todo \|[^|\n]*冻结摘要或轻档摘要[^|\n]*\|/, 'in-design → todo accepts freeze summary or light-track summary');
   assert.match(body, /\| in-design \| triage \|[^|\n]*评论[^|\n]*\|/, 'in-design → triage needs a comment');
   assert.match(body, /\| in-progress \| in-design \|[^|\n]*\|/, 'in-progress → in-design');
   assert.match(body, /`?in-design`?\s*不用|不用\s*`?in-design`?/, 'a project that disables in-design does design in todo session');

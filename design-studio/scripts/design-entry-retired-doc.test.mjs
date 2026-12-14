@@ -16,8 +16,24 @@ const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SCANNED = ['skills', 'agents', 'README.md'];
 // `uiux-imaginer` (the intent-grill agent) stays; only the skill `uiux-imagine` is retired
 // `uiux-refine-merge` is the slug of the spec that made the merge, not the skill
-// 按意图出 / direction note / Imagine handoff / `handoff/`: a task name and inputs the designer does not have
-const RETIRED = [/uiux-imagine\b/, /uiux-research/, /uiux-refine(?!-merge)/, /direction-note/, /direction note/i, /交接画布/, /board\.html/, /按意图出/, /Imagine handoff/i, /`handoff\//];
+const RETIRED = [
+  /uiux-imagine\b/,
+  /uiux-research/,
+  /uiux-refine(?!-merge)/,
+  /direction-note/,
+  /direction note/i,
+  /交接画布/,
+  /board\.html/,
+  /按意图出/,
+  /Imagine handoff/i,
+  /`handoff\//,
+  /design-change-sync/,
+  /design-studio:designer\b/,
+  /agents\/designer\.md/,
+  /(?:由|给|起|交)\s*designer\b/,
+  /\bdesigner\s*(?:出|改|做|交|的|与|和|不|只|在|已|会|把|从|照|守|写|按|定义|任务)/,
+  /`designer`/,
+];
 
 function files(path) {
   if (!statSync(path).isDirectory()) return [path];
@@ -41,20 +57,20 @@ test('skills, agents and README no longer name uiux-imagine, uiux-research, uiux
   assert.deepEqual(hits, [], `retired design-entry names still referenced:\n${hits.join('\n')}`);
 });
 
-test('the retired skills and agent are gone from the tree', () => {
-  for (const path of ['skills/uiux-imagine', 'skills/uiux-research', 'skills/uiux-refine', 'agents/uiux-researcher.md']) {
+test('the retired skills and agents are gone from the tree', () => {
+  for (const path of ['skills/uiux-imagine', 'skills/uiux-research', 'skills/uiux-refine', 'skills/design-change-sync', 'agents/uiux-researcher.md', 'agents/designer.md']) {
     assert.throws(() => statSync(join(pluginRoot, path)), { code: 'ENOENT' }, `${path} still exists`);
   }
 });
 
-// The body of the design skill and of the designer definition each keep 500 characters under the 4500 line
+// The body of the design skill keeps 500 characters under the 4500 line
 // (`AGENTS.md`, "标准 plugin 目录结构": the body is what follows the frontmatter, counted in UTF-8 characters), so the next
-// branch added to either has room. The details of a phase live in that phase's reference, not in the entry.
+// branch added has room. The details of a phase live in that phase's reference, not in the entry.
 const LIMIT = 4000;
 const bodyLength = (file) => Array.from(readFileSync(join(pluginRoot, file), 'utf8').split(/^---$/m).slice(2).join('---')).length;
 
-test('the design skill body and the designer definition body each stay within 4000 characters', () => {
-  for (const file of ['skills/uiux-design/SKILL.md', 'agents/designer.md']) {
+test('the design skill body stays within 4000 characters', () => {
+  for (const file of ['skills/uiux-design/SKILL.md']) {
     const n = bodyLength(file);
     assert.ok(n <= LIMIT, `${file} body is ${n} characters, over ${LIMIT}: move what only one phase uses into that phase's reference`);
   }
