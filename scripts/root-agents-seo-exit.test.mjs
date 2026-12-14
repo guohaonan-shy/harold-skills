@@ -1,7 +1,7 @@
 /**
  * Guard — the repo's AGENTS.md documents `seo-expert` as an independent plugin with bidirectional
- * zero coupling against `idea-loop`, lists its `hooks/`, `agents/` and `libexec/` launcher, and no
- * longer carries the retired `idea-loop` SEO auto-merge exception.
+ * zero coupling against `idea-loop`, lists its `hooks/`, `agents/` and `libexec/` launcher, and does
+ * not carry the retired `idea-loop` SEO auto-merge exception.
  *
  * ROOT_AGENTS_MD points the test at another copy of the file (e.g. the text before the change).
  */

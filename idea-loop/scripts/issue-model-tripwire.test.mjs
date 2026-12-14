@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 
-// The eight states of an issue now (`States` in dyna/internal/issues/state.go); 设计中 became in-design.
+// The eight states of an issue (`States` in dyna/internal/issues/state.go); OLD_STATES are retired names that must not appear.
 const STATES = ['backlog', 'triage', 'in-design', 'todo', 'in-progress', 'in-review', 'done', 'canceled'];
 const OLD_STATES = ['待验证', '验证中', '审核中', '待设计', '设计中', '待实现', '实现中', '搁置'];
 // Ordinary words that merely contain a state name.

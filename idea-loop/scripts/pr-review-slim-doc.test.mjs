@@ -17,7 +17,7 @@ const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dir = join(pluginRoot, 'skills', 'engineering', 'pr-review');
 const file = process.env.PR_REVIEW_SKILL || join(dir, 'SKILL.md');
 const raw = readFileSync(file, 'utf8');
-// The other places that used to repeat the cap; env overrides let the checks run against the old text.
+// The other places that mention the cap; env overrides point the checks at another copy of the text.
 const readRef = (envName, ...parts) => readFileSync(process.env[envName] || join(pluginRoot, ...parts), 'utf8');
 const body = raw.replace(/^---\n[\s\S]*?\n---\n/, '');
 
