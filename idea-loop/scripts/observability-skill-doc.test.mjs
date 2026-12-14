@@ -21,8 +21,7 @@ const skillPath = join(...SKILL, 'SKILL.md');
 const profilePath = join(...SKILL, 'references', 'observability-md.md');
 const dashboardsPath = join(...SKILL, 'references', 'dashboards.md');
 const CALL = '调 `idea-loop:observability`';
-// a pointer that only fires when the project has the profile, and says what happens when it does not
-const SKIP = /(没有|无)[^。\n]*跳过/;
+const SKIP_WHEN_NO_PROFILE = /(没有|无)[^。\n]*跳过/;
 
 test('the skill and its two references exist; the model can call it; the body stays under 4500 characters', () => {
   for (const p of [skillPath, profilePath, dashboardsPath]) assert.ok(existsSync(join(pluginRoot, p)), `${p} is missing`);
@@ -89,7 +88,7 @@ test('verify sends the 线上发生过几次 row and the guess about user behavi
   for (const part of [how, raw.split('\n').find((l) => l.startsWith('选项代价里对用户行为的推测')) ?? '']) {
     assert.match(part, /OBSERVABILITY\.md/);
     assert.ok(part.includes(CALL), `missing ${CALL}: ${part}`);
-    assert.match(part, SKIP);
+    assert.match(part, SKIP_WHEN_NO_PROFILE);
   }
 });
 
@@ -98,7 +97,7 @@ test('issue-triager\'s 线上数据 line in step 4 calls the skill when the prof
   const line = raw.split('\n').find((l) => /^\s+- 线上数据/.test(l)) ?? '';
   assert.match(line, /OBSERVABILITY\.md/);
   assert.ok(line.includes(CALL));
-  assert.match(line, SKIP);
+  assert.match(line, SKIP_WHEN_NO_PROFILE);
 });
 
 test('to-spec reads the profile in step 3, where a missing profile keeps tracking out of every section, and 方案 asks for the tracking changes in one line, still with 前端交互 as its only sub-section; body at 4400 or under', () => {
@@ -107,7 +106,7 @@ test('to-spec reads the profile in step 3, where a missing profile keeps trackin
   const step3 = body.match(/^3\. \*\*探代码并谈 seam\*\*[\s\S]*?(?=^4\. \*\*)/m)?.[0] ?? '';
   assert.match(step3, /OBSERVABILITY\.md/);
   assert.ok(step3.includes(CALL));
-  assert.match(step3, SKIP);
+  assert.match(step3, SKIP_WHEN_NO_PROFILE);
   assert.match(step3, /没有[^。\n]*各节[^。\n]*都不提/);
   const template = body.match(/<spec-template>([\s\S]*?)<\/spec-template>/)?.[1] ?? '';
   const plan = template.split('\n## 方案\n')[1]?.split('\n## ')[0] ?? '';
@@ -115,7 +114,7 @@ test('to-spec reads the profile in step 3, where a missing profile keeps trackin
   const line = before.split('\n').find((l) => l.includes('OBSERVABILITY.md')) ?? '';
   assert.match(line, /埋点、日志、指标与看板/);
   assert.match(line, /不涉及/);
-  assert.match(line, SKIP);
+  assert.match(line, SKIP_WHEN_NO_PROFILE);
   assert.deepEqual([...plan.matchAll(/`### ([^`]+)`/g)].map((m) => m[1]), ['前端交互']);
   assert.doesNotMatch(plan, /^### (?!前端交互)/m);
   assert.ok([...body].length <= 4400, `to-spec body is ${[...body].length} characters`);
@@ -126,13 +125,13 @@ test('draft-spec reads the profile among its inputs and its self-check asks 方�
   const input = md.split('\n## 输入\n')[1]?.split('\n## ')[0] ?? '';
   assert.match(input, /OBSERVABILITY\.md/);
   assert.ok(input.includes(CALL));
-  assert.match(input, SKIP);
+  assert.match(input, SKIP_WHEN_NO_PROFILE);
   const check = md.split('\n## 自己校验\n')[1]?.split('\n## ')[0] ?? '';
   const item = check.split('\n').find((l) => l.includes('OBSERVABILITY.md')) ?? '';
   assert.match(item, /「方案」/);
   assert.match(item, /埋点/);
   assert.match(item, /不涉及/);
-  assert.match(item, SKIP);
+  assert.match(item, SKIP_WHEN_NO_PROFILE);
 });
 
 test('dyna spec skill-lint is clean on every file this change touches', () => {
