@@ -1,14 +1,3 @@
-/**
- * Tripwire — session-per-stage (#575):
- * 1. `issue-session` SKILL no longer chains `set todo` into `set in-progress` when triage is 「不用」,
- *    and handles `show` returning `mismatch` by stopping and asking the human before `--repair`.
- * 2. The meaning of 「不用」 lives in one place (`issues` SKILL); no other skill, agent, or README
- *    repeats 「grill 与设计在 todo」.
- * 3. `issue-dispatch` uses `dyna issues` uniformly on GitHub and Linear (only skipping `labels` on Linear),
- *    and `issues/references/linear.md` no longer forbids expressing stage with labels or lists the old
- *    MCP dispatch candidate procedure.
- * 4. The old wording 「跳过 triage」 / 「triage：跳过」 is replaced by 「不用」 across skills, agents and templates.
- */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
