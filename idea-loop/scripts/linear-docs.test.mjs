@@ -16,11 +16,10 @@ const read = (...p) => readFileSync(join(root, ...p), 'utf8');
 const eng = (...p) => read('skills', 'engineering', ...p);
 const linear = eng('issues', 'references', 'linear.md');
 
-test('linear.md names the dyna issues command for every operation and routes stages through it', () => {
-  for (const cmd of ['read', 'note', 'new', 'priority', 'kind', 'type', 'block', 'related', 'sub', 'backlog', 'labels']) {
-    assert.ok(linear.includes(`\`${cmd}\``), `linear.md does not name the ${cmd} command`);
-  }
-  assert.match(linear, /set <docs> canceled <号> --duplicate-of=<原号>/);
+test('linear.md points at the issues skill\'s 命令 section and --help for operations instead of listing them, and routes stages through dyna issues', () => {
+  const ops = linear.split(/^## 每个操作$/m)[1].split(/^## /m)[0].trim();
+  assert.equal(ops, '操作都是 GitHub 项目上的同名 `dyna issues` 命令，用法看 `issues` 的「命令」节与 `--help`。');
+  assert.match(eng('issues', 'SKILL.md'), /^## 命令$[\s\S]*dyna issues --help/m, 'the issues skill\'s 命令 section catches the pointer');
   assert.doesNotMatch(linear, /mcp__|[0-9a-f]{8}-[0-9a-f]{4}-/, 'tool names carry no prefix');
   assert.match(linear, /阶段由它按项目 `ISSUE_TRACKER\.md` 对照表读写/);
   assert.doesNotMatch(linear, /--from=|谁翻状态|不手翻 in-review、done/);
@@ -95,7 +94,7 @@ test('retro opens plugin issues through issues new --repo, not gh issue create',
 });
 
 test('duplicates are one command, set canceled --duplicate-of, in linear.md, the issues skill and the Linear template', () => {
-  assert.match(linear, /--duplicate-of=<原号>/);
+  assert.match(linear, /set canceled --duplicate-of/);
   assert.match(eng('issues', 'SKILL.md'), /\| canceled \|[^\n]*--duplicate-of=<原号>/);
   assert.match(eng('setup', 'references', 'issue-tracker-linear.md'), /set canceled <号> --duplicate-of=<原号>/);
 });

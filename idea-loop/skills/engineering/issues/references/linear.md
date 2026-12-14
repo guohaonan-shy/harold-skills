@@ -22,7 +22,7 @@
 
 ## 每个操作
 
-都是 GitHub 项目上的同名命令：读全文与评论 `read`，评论 `note`，开 issue `new`，优先级 `priority`，类型 `kind`，模块 `type`，blocked by `block`，相关 `related`，挂、摘子 issue `sub`，重复 `set <docs> canceled <号> --duplicate-of=<原号>`，分拣取 backlog `backlog`（最老的在前，等人补而没人答的不列），团队的状态、label 组与设置 `labels`。
+操作都是 GitHub 项目上的同名 `dyna issues` 命令，用法看 `issues` 的「命令」节与 `--help`。
 
 ## 优先级
 
