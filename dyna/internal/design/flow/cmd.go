@@ -28,10 +28,14 @@ var (
 	pngEnd   = regexp.MustCompile(`(?i)\.png$`)
 )
 
+// pageOptions is the page both shots are taken on, the project's playwright and the playwright-cli fallback alike:
+// a 2x screenshot, so the figure stays sharp.
+const pageOptions = "{ deviceScaleFactor: 2, viewport: { width: 1600, height: 900 } }"
+
 // shoot is the one place that needs a browser. The screenshot is taken with the TARGET PROJECT's playwright (this
 // binary has none, and the plugin dir is read-only with no node_modules), so a small node script resolves it from
 // the current directory. Exit 3 from the script means no playwright could be resolved.
-const shoot = `
+var shoot = `
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -45,7 +49,7 @@ for (const name of ['playwright', 'playwright-core']) {
 if (!pw) process.exit(3);
 const browser = await pw.chromium.launch();
 try {
-  const page = await browser.newPage({ deviceScaleFactor: 2, viewport: { width: 1600, height: 900 } });
+  const page = await browser.newPage(` + pageOptions + `);
   await page.goto(pathToFileURL(resolve(html)).href);
   await page.waitForFunction(() => document.body.dataset.ready === '1');
   await page.locator('#flow').screenshot({ path: out });
@@ -60,9 +64,9 @@ func noPlaywright(htmlPath, out string) string {
 	}
 	return fmt.Sprintf("flow-compose: 已写出 %s，但目标项目里解析不到 playwright，没法自己截图。\n"+
 		"  用 playwright-cli 截：它不开 file: 地址，先在 HTML 所在目录起一个静态服务器（python3 -m http.server <port>），再\n"+
-		"  playwright-cli -s=<会话名> open http://127.0.0.1:<port>/%s\n"+
-		"  playwright-cli -s=<会话名> run-code 'async (page) => { await page.waitForFunction(() => document.body.dataset.ready === \"1\"); await page.locator(\"#flow\").screenshot({ path: \"%s\" }); }'\n"+
-		"  截完 playwright-cli -s=<会话名> close，再关掉服务器。", htmlPath, filepath.Base(htmlPath), out)
+		"  playwright-cli -s=<会话名> open\n"+
+		"  playwright-cli -s=<会话名> run-code 'async (page) => { const p = await page.context().browser().newPage(%s); try { await p.goto(\"http://127.0.0.1:<port>/%s\"); await p.waitForFunction(() => document.body.dataset.ready === \"1\"); await p.locator(\"#flow\").screenshot({ path: \"%s\" }); } finally { await p.close(); } }'\n"+
+		"  截完 playwright-cli -s=<会话名> close，再关掉服务器。", htmlPath, pageOptions, filepath.Base(htmlPath), out)
 }
 
 // Command is `design flow compose`. Exit 0 = written, 1 = usage / io error, 2 = the flow is invalid (problems listed).

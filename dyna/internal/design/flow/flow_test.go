@@ -348,8 +348,11 @@ func TestCommandWithArchiveKnownStateIDsPassAndTheMapIsWrittenNextToTheFigure(t 
 	if !strings.Contains(out, "解析不到 playwright") {
 		t.Fatalf("with no playwright in the project the run says how to take the shot itself:\n%s", out)
 	}
-	if !strings.Contains(out, "playwright-cli -s=<会话名> open http://127.0.0.1:<port>/flow-1.html") || !strings.Contains(out, `path: "`+filepath.Join(c.work, "flow-1.png")+`"`) {
+	if !strings.Contains(out, `goto("http://127.0.0.1:<port>/flow-1.html")`) || !strings.Contains(out, `path: "`+filepath.Join(c.work, "flow-1.png")+`"`) {
 		t.Fatalf("the shot is taken with playwright-cli over a static server, written to the absolute path asked for:\n%s", out)
+	}
+	if !strings.Contains(pageOptions, "deviceScaleFactor: 2") || !strings.Contains(out, "newPage("+pageOptions+")") || !strings.Contains(shoot, "newPage("+pageOptions+")") {
+		t.Fatalf("the playwright-cli shot opens the same 2x page the project's playwright does:\n%s", out)
 	}
 	html, _ := os.ReadFile(filepath.Join(c.work, "flow-1.html"))
 	if !strings.Contains(string(html), `data-state="cookbook--search-loading"`) {

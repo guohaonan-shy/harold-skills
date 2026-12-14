@@ -132,8 +132,7 @@ func TestTheInjectedRuntimeTextNamesNeitherTheOldSkillNorTheOldScript(t *testing
 }
 
 // The runtime and browser skills are deleted and their content lives in the data: nothing in the plugin's data
-// points back at them, at SKILL.md, or at an old script (the lock is `dyna ui lock …`, the dispatch bookkeeping
-// `dyna runtime record`).
+// points back at them, at SKILL.md, or at an old script (the dispatch bookkeeping is `dyna runtime record`).
 func TestTheDataPointsAtNoDeletedSkillAndNoOldScript(t *testing.T) {
 	entries, err := os.ReadDir(filepath.Join(pluginRoot(), rt.DataDir))
 	if err != nil {

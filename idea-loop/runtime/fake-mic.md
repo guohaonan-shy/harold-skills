@@ -2,7 +2,7 @@
 
 各运行环境说明『浏览器』的「要麦克风的流程」指到这里：开场注入的运行环境说明有字数上限，只放指针，步骤在这份。
 
-录音、语音面试、「检查麦克风」这类页面不走 `mcp__playwright__browser_*`，用 全局装的 `playwright-cli`（`@playwright/cli`，Playwright MCP 的命令行版；装法见 `playwright-cli.md`）起一个自己名字的命名会话，带假麦克风配置，在里面点着走。每个会话有自己的浏览器，几个会话同时开着互不干扰，也不用抢锁。
+录音、语音面试、「检查麦克风」这类页面同样用全局装的 `playwright-cli`（`@playwright/cli`，Playwright MCP 的命令行版；装法见 `playwright-cli.md`）起一个自己名字的命名会话，带假麦克风配置，在里面点着走。每个会话有自己的浏览器，几个会话同时开着互不干扰。
 
 - **会话名**取自己的名字（子代理用自己的任务名）。文件放在 worktree 的 `.tmp/fake-mic/<会话名>/`（`idea-loop:wiki-conventions` 的「中间产物」）：`config.json` 和 `mic.wav`。下面的命令都在这个目录里跑，`playwright-cli` 写出的快照目录 `.playwright-cli/` 也落在这里。
 - **`config.json`**，`<目录>` 换成上面那个目录的绝对路径：
