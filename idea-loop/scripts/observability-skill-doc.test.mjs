@@ -108,6 +108,8 @@ test('to-spec reads the profile in step 3 and 方案 asks for the tracking chang
   assert.match(step3, /OBSERVABILITY\.md/);
   assert.ok(step3.includes(CALL));
   assert.match(step3, SKIP);
+  // the no-profile rule sits where the profile is read, so no section of the spec mentions it, not only 方案
+  assert.match(step3, /没有[^。\n]*各节[^。\n]*都不提/);
   const template = body.match(/<spec-template>([\s\S]*?)<\/spec-template>/)?.[1] ?? '';
   const plan = template.split('\n## 方案\n')[1]?.split('\n## ')[0] ?? '';
   const before = plan.split(/^### /m)[0];
