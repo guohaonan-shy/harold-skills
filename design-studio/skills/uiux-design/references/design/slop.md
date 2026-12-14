@@ -98,7 +98,7 @@ directly in the light track has no such check, so the line stays here.
   live-data transition, otherwise a static indicator with a label.
 - **blinking-cursor**: a decorative typing-cursor animation with no real text-entry purpose.
 - **image-hover-transform**: an image that scales/rotates on hover for no functional reason.
-- Bounce/elastic easing in-app *(lint: `bounce-easing`)*.
+- Bounce/elastic easing in-app: overshoot reads playful/toy-like, a marketing-register decision *(lint: `bounce-easing`)*.
 
 ## Provenance
 

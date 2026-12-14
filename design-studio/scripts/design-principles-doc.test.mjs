@@ -25,7 +25,6 @@ function files(dir) {
 
 const docs = files(refs).map((p) => ({ name: relative(refs, p), text: readFileSync(p, 'utf8') }));
 
-/** Whitespace-separated tokens, the measure `wc -w` gives (the spec's 4215 / 3227 counts use it). */
 const words = (text) => text.split(/\s+/).filter(Boolean).length;
 
 test('no reference describes the old static protocol', () => {
@@ -39,7 +38,7 @@ test('every named AI tell lives only in design/slop.md', () => {
   const tells = [
     'marquee', 'radial-halo', 'dark-glow', 'gpt-thin-border-wide-shadow', 'repeating-stripes-gradient',
     'codex-grid-background', 'blinking-cursor', 'shape-assembled-illustration', 'image-hover-transform',
-    'theater-slop-phrase', 'calm-editorial-serif-default', 'reference-averaging', 'pulsing-dot',
+    'theater-slop-phrase', 'calm-editorial-serif-default', 'reference-averaging', 'pulsing-dot', 'bounce-easing',
   ];
   for (const tell of tells) {
     const hits = docs.filter((d) => d.text.includes(tell)).map((d) => d.name);

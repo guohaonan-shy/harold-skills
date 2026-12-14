@@ -29,6 +29,10 @@ In Codex, add the same repository as a marketplace and install `design-studio` f
 | `design-modeling` | What a project's `DESIGN.md` may hold (including the `## Taste` chapter and admission layering) and how it is written: new, distilled from candidates ("蒸馏候选"), one rule on the spot ("记一条视觉规则"), reconciled with the code, or closed out from a taste interview. The human agrees to every wording before it is written |
 | `taste` | Extracts a visual reference into clickable pieces (`dyna design reference` + `dyna design canvas init`) and narrows down the human's taste in five steps (extract, blind first round, guess, single-variable narrowing, record), or distills cross-project taste into a personal `TASTE.md`. Used during design (pieces in `docs/design/tmp/<name>/taste/`, selected pieces move into `canvas/`) or on standalone websites, screenshots, or videos (pieces in caller dir or `.tmp/taste/<source>/`, full taste card checked by `dyna design reference check`, side-by-side proposal written only after human approval); every run writes `result.json` |
 
+## Design principles
+
+Before drawing, `uiux-design` reads two principle files: `references/drawing.md` (how to draw) and `references/design/design-law.md` (what to draw). The looks that read as AI-made live in one file, `references/design/slop.md` (a static and a motion section), checked before each version is handed over. Copy, landing pages, motion, accessibility and UX laws sit behind pointers in `drawing.md` that say when to read each. `scripts/design-principles-doc.test.mjs` keeps it that way: one drawing flow, each AI tell named in `slop.md` only, the two must-reads at most 3500 words together.
+
 ## Agents
 
 | Agent | Role |

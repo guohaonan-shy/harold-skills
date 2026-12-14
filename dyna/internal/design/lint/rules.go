@@ -252,7 +252,7 @@ var rules = []rule{
 	},
 	{
 		id: "bounce-easing", severity: "P1",
-		why: "No bounce/elastic easing in-app (DESIGN.md Don'ts; motion: Easing tokens).",
+		why: "No bounce/elastic easing in-app (DESIGN.md Don'ts; slop: Motion).",
 		check: func(_ string, c ctx) []hit {
 			var hits []hit
 			for _, m := range findAll(c.css, reBounceWord) {

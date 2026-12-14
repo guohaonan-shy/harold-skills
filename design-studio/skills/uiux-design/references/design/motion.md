@@ -75,8 +75,7 @@ micro-interactions are almost always `fast`.
 | `spring-soft` | spring(stiffness ~170, damping ~26) | organic feel; hover lift |
 | `spring-snappy` | spring(stiffness ~300–380, damping ~30–32) | crisp controls; e.g. `tab-indicator` = spring(380, 32) |
 
-Linear is for continuous loops only (spinners). **No bounce/elastic in-app**: overshoot reads
-playful/toy-like, a marketing-register decision *(lint: `bounce-easing`)*.
+Linear is for continuous loops only (spinners). Overshoot easing in-app is a tell: [slop.md](slop.md), "Motion".
 
 ## Restraint budget
 
