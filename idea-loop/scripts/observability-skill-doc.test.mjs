@@ -101,14 +101,13 @@ test('issue-triager\'s 线上数据 line in step 4 calls the skill when the prof
   assert.match(line, SKIP);
 });
 
-test('to-spec reads the profile in step 3 and 方案 asks for the tracking changes in one line, still with 前端交互 as its only sub-section; body at 4400 or under', () => {
+test('to-spec reads the profile in step 3, where a missing profile keeps tracking out of every section, and 方案 asks for the tracking changes in one line, still with 前端交互 as its only sub-section; body at 4400 or under', () => {
   const raw = read('skills', 'engineering', 'to-spec', 'SKILL.md');
   const body = bodyOf(raw);
   const step3 = body.match(/^3\. \*\*探代码并谈 seam\*\*[\s\S]*?(?=^4\. \*\*)/m)?.[0] ?? '';
   assert.match(step3, /OBSERVABILITY\.md/);
   assert.ok(step3.includes(CALL));
   assert.match(step3, SKIP);
-  // the no-profile rule sits where the profile is read, so no section of the spec mentions it, not only 方案
   assert.match(step3, /没有[^。\n]*各节[^。\n]*都不提/);
   const template = body.match(/<spec-template>([\s\S]*?)<\/spec-template>/)?.[1] ?? '';
   const plan = template.split('\n## 方案\n')[1]?.split('\n## ')[0] ?? '';
