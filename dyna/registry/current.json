@@ -4286,7 +4286,7 @@
       "command": "spec skill-lint",
       "module": "spec",
       "use": "skill-lint [file]...",
-      "summary": "skill、agent 定义与 AGENTS.md 的结构检查：SKILL.md / agent 定义主体（去掉 frontmatter）超过 4500 字报；idea-loop 插件正文写行内 gh / git 命令报；AGENTS.md 超 6 KB 告警、超 8 KB 报；SKILL.md 与 AGENTS.md 的相对路径 Markdown 断链报；--hook 从 PostToolUse 事件取被写的文件，--changed <base-ref> 只查 <base-ref>...HEAD 里改到的",
+      "summary": "skill、agent 定义与 AGENTS.md 的结构检查：SKILL.md / agent 定义主体（去掉 frontmatter）超过 4500 字报；idea-loop 插件正文写行内 gh / git 命令报；AGENTS.md 超 6 KB 告警、超 8 KB 报；SKILL.md、agent 定义、AGENTS.md 与参考文件（skills/ 下其余 .md、插件根 references/ 下的 .md，只查断链）的相对路径 Markdown 断链报；--changed 时分支删了或挪了文件，再查全仓这些文件的断链；--hook 从 PostToolUse 事件取被写的文件，--changed <base-ref> 只查 <base-ref>...HEAD 里改到的",
       "caller": "session",
       "next": "",
       "args": [

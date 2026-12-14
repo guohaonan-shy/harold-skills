@@ -11,6 +11,7 @@
 
 编排者照『子代理』能力（`dyna runtime show 子代理`）起 `idea-loop:verifier`，只传以下指针：
 
+- **第一行**：「先读 `<插件根目录>/runtime/worker-contract.md`」（操作者底线）。
 - **项目目录**、**PR head 提交号**、**基准分支名**、**当前 worktree 绝对路径**。
 - **spec 与工单的绝对路径**（含执行方交回的 `verified` 作为操作起点——验证者照操作重跑，不照抄结论）。
 - **原始记录目录**（`.tmp/pr-review/<PR 号>/verify-<N>/`）与**验证范围**（第 1 轮为整组；第 2 轮及之后按下面「head 变更后的重验分档」定）。

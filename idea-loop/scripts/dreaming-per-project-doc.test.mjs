@@ -10,7 +10,7 @@
  * - wiki-conventions' home-maps reference (the one place both setup and dreaming use) has the memory line in the
  *   project-map template and both 2000-character caps; setup's home reference has .worktrees/ in the .gitignore it
  *   creates and points at the same templates;
- * - no dreaming reference reads the knowledge base through the code repository's base branch any more.
+ * - no dreaming reference reads the knowledge base through the code repository's base branch.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

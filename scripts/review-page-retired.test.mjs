@@ -1,6 +1,6 @@
 /**
- * Tripwire — the old review page stays retired. A design session shows the human the canvas file and talks in the
- * conversation; it no longer builds a page with `dyna design report` and keeps no files for it. A design skill, agent or
+ * Tripwire — the review page is retired. A design session shows the human the canvas file and talks in the
+ * conversation; it does not build a page with `dyna design report` and keeps no files for it. A design skill, agent or
  * reference that names the command, its reference or one of its files would send a session back to a page that is gone.
  *
  * Reads every markdown file under the two plugins' `skills/` and `agents/`, and their README. The judge's files
