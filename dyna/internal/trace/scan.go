@@ -282,15 +282,17 @@ type callLine struct {
 // tempPrefixes are the system temporary directories (macOS and Linux) that test runs work in.
 var tempPrefixes = []string{"/tmp/", "/private/tmp/", "/var/folders/", "/private/var/folders/"}
 
-// ranInATest says a call line came from a test run, not a session: it ran in a system temporary directory or in a
-// sandbox (sbx-) one. Such a line carries the id of the session that ran the tests, so it is not that session's call.
+// ranInATest says a call line came from a test run, not a session: it ran in a system temporary directory, in a
+// sandbox (sbx-) one, or in a package directory of dyna's Go code (go test runs a package's tests there; lines
+// written before DYNA_NO_CALL_LOG existed). Such a line carries the id of the session that ran the tests, so it is
+// not that session's call.
 func ranInATest(cwd string) bool {
 	for _, p := range tempPrefixes {
 		if strings.HasPrefix(cwd, p) {
 			return true
 		}
 	}
-	return strings.Contains(cwd, "sbx-")
+	return strings.Contains(cwd, "sbx-") || strings.Contains(cwd+"/", "/dyna/internal/")
 }
 
 // readCallLog reads the call log files of the months the window covers (dyna files a line under the month it ended

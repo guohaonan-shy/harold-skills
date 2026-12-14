@@ -127,6 +127,46 @@ func TestScanJSONLeavesOutCallLinesThatRanInATemporaryDirectory(t *testing.T) {
 	}
 }
 
+// go test runs a package's tests in that package's directory, so the call lines that dyna's own Go tests wrote
+// before DYNA_NO_CALL_LOG existed sit under dyna/internal/<package>; a session that cd'd into dyna/ still counts.
+func TestScanJSONLeavesOutCallLinesThatRanInADynaGoPackageDirectory(t *testing.T) {
+	home := scanHome(t)
+	const work = "/Users/h/orca/workspaces/harold-skills/613-x"
+	line := func(cwd, command string, exit int) string {
+		b, _ := json.Marshal(map[string]any{"ts": "2026-12-06T10:00:00Z", "session_id": "s1", "cwd": cwd, "command": command, "exit": exit, "ms": 5})
+		return string(b)
+	}
+	var lines []string
+	for i := 0; i < 50; i++ {
+		lines = append(lines, line(work+"/dyna/internal/eval", "eval replay", 1), line(work+"/dyna/internal/eval", "eval ablate", 1))
+	}
+	lines = append(lines,
+		line(work+"/dyna", "eval replay", 1),
+		line(work+"/dyna", "eval replay", 0),
+		line(work, "eval ablate", 0),
+	)
+	dir := filepath.Join(home, ".idea-loop", "log")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "dyna-calls-"+time.Now().Local().Format("2006-01")+".jsonl"), []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, errs, code := dynaAt(home, "trace", "scan", "--json", "--no-github")
+	if code != 0 {
+		t.Fatal(errs, code)
+	}
+	var got struct {
+		Dyna map[string]map[string]int `json:"dyna"`
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatal(err, out)
+	}
+	if got.Dyna["eval replay"]["calls"] != 2 || got.Dyna["eval replay"]["errors"] != 1 || got.Dyna["eval ablate"]["calls"] != 1 || got.Dyna["eval ablate"]["errors"] != 0 {
+		t.Fatalf("only the session's own calls count, not the package directory's: %v", got.Dyna)
+	}
+}
+
 func TestScanPrintsTheSummaryAndRefsAddsTheReadCounts(t *testing.T) {
 	home := scanHome(t)
 	out, errs, code := dynaAt(home, "trace", "scan")
