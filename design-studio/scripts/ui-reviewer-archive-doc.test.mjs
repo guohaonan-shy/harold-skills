@@ -28,9 +28,11 @@ function section(title, text = doc) {
   return rest.slice(0, end < 0 ? undefined : end).map((l, i) => ({ n: start + 2 + i, text: l }));
 }
 
-test('the acceptance does not point at a references/ file path', () => {
+test('the acceptance does not point at a references/ file path of another capability', () => {
+  // check-acceptance's own references are linked relatively ([…](references/x.md)); those move with the skill.
+  const ownLink = /\[[^\]]*\]\(references\/[\w.-]+\.md\)/g;
   const hits = [...section('验收'), ...section('步骤', acceptance)]
-    .filter(({ text }) => /references\/[\w.-]+\.md/.test(text))
+    .filter(({ text }) => /references\/[\w.-]+\.md/.test(text.replace(ownLink, '')))
     .map(({ text }) => text.trim().slice(0, 100));
   assert.deepEqual(hits, [], `the acceptance names a file path; point at the capability and section title instead:\n${hits.join('\n')}`);
 });
@@ -62,13 +64,20 @@ test('the acceptance sends a need without a frozen canvas to its own branch by n
   assert.match(text, /design-studio:design-archive[^\n]*「UI 审查：没有冻结画布的需求」/);
 });
 
-test('light-track review: recognizes picked.json, compares only picked blocks, and skips blocks marked 人后来改了', () => {
+test('a need without a frozen canvas sends the light track to check-acceptance\'s light reference instead of saying it again', () => {
   const noCanvas = readFileSync(join(pluginRoot, 'skills', 'design-archive', 'references', 'review-no-canvas.md'), 'utf8');
-  for (const text of [noCanvas]) {
-    assert.match(text, /挑中清单[^\n]*`picked\.json`|`picked\.json`[^\n]*挑中清单|按 `picked\.json` 认出轻档/);
-    assert.match(text, /只比对挑中的块/);
-    assert.match(text, /跳过标了「人后来改了」/);
+  assert.match(noCanvas, /`picked\.json`[^\n]*design-studio:check-acceptance[^\n]*「没有整页定稿时读」/);
+  for (const said of ['shotAnchor', 'humanChanged', '只比对挑中的块']) {
+    assert.doesNotMatch(noCanvas, new RegExp(said), `the light track's ${said} is said again here; it lives in check-acceptance's light reference`);
   }
-  assert.match(noCanvas, /shotAnchor/);
-  assert.match(noCanvas, /humanChanged/);
+});
+
+test('light-track acceptance: recognizes picked.json, compares only picked blocks, and skips blocks marked 人后来改了', () => {
+  const light = readFileSync(join(pluginRoot, 'skills', 'check-acceptance', 'references', 'light-track.md'), 'utf8');
+  assert.match(light, /挑中清单[^\n]*`[^`]*picked\.json`/);
+  assert.match(light, /只比画布上选定的那一块和页面里对应的那个零件/);
+  assert.match(light, /不做整页像素比对/);
+  assert.match(light, /shotAnchor/);
+  assert.match(light, /humanChanged: true/);
+  assert.match(light, /人后来改了/);
 });

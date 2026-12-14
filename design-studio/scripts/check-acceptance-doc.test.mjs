@@ -94,3 +94,24 @@ test('no review reference goes back to the retired proposal table (the old recon
   const hits = docs.flatMap(([name, text]) => text.split('\n').map((l, i) => [name, i + 1, l]).filter(([, , l]) => /提议表/.test(l)));
   assert.deepEqual(hits.map(([n, i, l]) => `${n}:${i} ${l.trim().slice(0, 80)}`), []);
 });
+
+test('the light track is one pointer in the body, read only when there is no frozen page', () => {
+  const { body } = frontmatter(skill);
+  const pointers = body.split('\n').filter((l) => /references\/light-track\.md/.test(l));
+  assert.equal(pointers.length, 1, 'the body points at the light reference once');
+  assert.match(pointers[0], /没有整页定稿时读/);
+  assert.doesNotMatch(body, /轻档验收还没有做法/, 'the light track still reports 没做完 for having no method');
+  for (const said of ['shotAnchor', 'humanChanged', ' refs ']) {
+    assert.doesNotMatch(body, new RegExp(said), `the light track's ${said.trim()} is written in the body; it belongs in the reference`);
+  }
+});
+
+test('light reference: only the picked parts can be 跟定稿对不上, a part that cannot be found is 没做完 in notRun', () => {
+  const light = read('skills', 'check-acceptance', 'references', 'light-track.md');
+  assert.match(light, /零件以外[^\n]*不进 `findings`/);
+  assert.match(light, /`kind` 写 `跟定稿对不上`。这是轻档 `findings` 里唯一会出现的「跟定稿对不上」/);
+  assert.match(light, /\*\*零件在页面里认不出来\*\*[^\n]*`coverage\.notRun`[^\n]*不进 `findings`/);
+  assert.match(light, /query <项目目录> refs/);
+  assert.match(light, /电脑宽和手机宽各看一遍/);
+  assert.match(light, /另一端不比/);
+});
