@@ -21,7 +21,7 @@ function section(text, title) {
   return m ? m[1] : null;
 }
 
-// #420 folded 规则回放 runner / 每周对账 / 每周分拣 / 调度 into one 「定时任务」 table with one completion condition.
+// 规则回放 runner / 每周对账 / 每周分拣 / 调度 are one 「定时任务」 table with one completion condition.
 test('规则回放 runner and 每周对账 completion conditions are stated only in the SKILL.md body', () => {
   assert.match(section(body, '定时任务'), /^完成条件：/m, '定时任务: body keeps its completion condition');
   for (const f of ['replay-runner.md', 'weekly-dreaming.md']) {

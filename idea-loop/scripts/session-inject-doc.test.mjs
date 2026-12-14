@@ -25,7 +25,7 @@ const walk = (path) => (!existsSync(path) ? [] : statSync(path).isDirectory() ? 
 const mdUnder = (path) => walk(path).filter((f) => f.endsWith('.md'));
 const textOf = (files) => files.map((f) => readFileSync(f, 'utf8')).join('\n');
 
-/** The skill names that used to be fetched with the Skill tool and are not any more: the session has them without a call. */
+/** The skill names a session has without calling the Skill tool, so no text tells the reader to fetch them. */
 const NOT_FETCHED = ['runtime'];
 
 /** Does a sentence tell the reader to call a skill with the Skill tool and then name one of `names` (`idea-loop:<name>`)? A sentence ends at 。 */
