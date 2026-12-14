@@ -993,7 +993,7 @@
       "command": "design lint",
       "module": "design",
       "use": "lint [file.html]...",
-      "summary": "设计画布的机械检查（AI 味特征；新画布另查块里看窗口的写法和块的标注，其余规则逐块查）：P0/P1 退出 2；--hook 从 PostToolUse 事件里取被写的画布，只拦 docs/design/tmp/<spec-slug>/canvas/ 下的",
+      "summary": "设计画布的机械检查（AI 味特征；新画布另查块里看窗口的写法和块的标注，其余规则逐块查）：P0/P1 退出 2；--hook 从 PostToolUse 事件里取被写的画布，只拦 docs/design/tmp/<spec-slug>/canvas/ 与组件画布 docs/design/library/ 下的（组件画布的块带 data-page、data-device、data-state 任一个即 P0）",
       "caller": "hook",
       "next": "",
       "args": [

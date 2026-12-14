@@ -76,3 +76,19 @@ test('picking one PR: the skill asks the repository through dyna design sweep pr
   const selfCheck = ref.split('## 3.')[1]?.split('## 4.')[0] ?? '';
   for (const w of ['测试', '进得去', '同一视口']) assert.ok(selfCheck.includes(w), `the self-check lacks ${w}`);
 });
+
+test('the component canvas: the skill points at its reference, and the reference says what goes on it, how it changes, what it is drawn from', () => {
+  const skill = read('skills', 'sweep', 'SKILL.md');
+  assert.doesNotMatch(skill, /本版未做/, 'the component canvas is still marked as not in this version');
+  assert.match(skill, /\(references\/component-canvas\.md\)/, 'the skill does not point at the component-canvas reference');
+  assert.match(skill, /改了哪几块/, 'the report does not list which blocks changed');
+  assert.match(skill, /对不上没写/, 'the report does not list the blocks that did not match and were not written');
+  const ref = read('skills', 'sweep', 'references', 'component-canvas.md');
+  assert.ok(ref.includes('docs/design/library/'), 'the reference does not say where the canvas lives');
+  for (const w of ['DESIGN.md', '两个以上页面', '只有一页']) assert.ok(ref.includes(w), `what goes on it: lacks ${w}`);
+  for (const cmd of ['dyna design canvas init', 'dyna design archive query', 'lint hook']) assert.ok(ref.includes(cmd), `the reference does not run ${cmd}`);
+  assert.match(ref, /`matched`/, 'code-changed components are not taken from affected\'s matched');
+  assert.match(ref, /删掉/, 'blocks nobody uses any more are not removed');
+  assert.match(ref, /data-state/, 'the reference does not say blocks carry no design labels');
+  assert.match(ref, /截图/, 'the drawn block is not checked against a real screenshot');
+});
