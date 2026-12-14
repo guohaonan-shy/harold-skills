@@ -74,12 +74,10 @@ test('no file of the plugin names one of the eight old states', () => {
   assert.deepEqual(found, []);
 });
 
-test('the issues skill and both platform references carry all eight states and the one the old 设计中 became', () => {
+test('the issues skill and both tracker templates carry all eight states and the one the old 设计中 became', () => {
   const dir = ['skills', 'engineering', 'issues'];
   const md = read(...dir, 'SKILL.md');
   for (const s of STATES) assert.match(md, new RegExp(`\\| ${s} \\|`), `the issues skill has no row for ${s}`);
-  assert.match(read(...dir, 'references', 'github.md'), /`status:in-design`/);
-  assert.match(read(...dir, 'references', 'linear.md'), /in-design/);
   assert.match(read('skills', 'engineering', 'setup', 'references', 'issue-tracker.md'), /\| in-design \| `status:in-design` \|/);
   assert.match(read('skills', 'engineering', 'setup', 'references', 'issue-tracker-linear.md'), /\| in-design \|/);
 });

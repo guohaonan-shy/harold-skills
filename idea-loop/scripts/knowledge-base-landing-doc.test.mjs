@@ -89,14 +89,12 @@ test('wiki-conventions「知识库落地」: a multi-repository project lands on
   assert.match(ref, /--keep-branch/);
 });
 
-test('a Linear multi-repository issue closed without dyna issues set: who runs dyna home merge-issue, at which step; a conflict stop is rerun with it', () => {
-  // Linear's integration or MCP closes the issue, so dyna's close never runs
-  const linear = read('skills/engineering/issues/references/linear.md');
-  assert.match(linear, /多仓库项目[^\n]*dyna home merge-issue <号>/);
-  assert.match(linear, /pr-review[^\n]*合并[^\n]*Done[^\n]*merge-issue|merge-issue[^\n]*pr-review[^\n]*合并/);
-  assert.match(linear, /save_issue[^\n]*(Canceled|canceled)[^\n]*merge-issue|merge-issue[^\n]*save_issue/);
+test('a multi-repository issue closed by the platform without dyna issues set: merge.md and home-worktree.md run dyna home merge-issue, and a conflict stop is rerun with it', () => {
+  const merge = read('skills/engineering/pr-review/references/merge.md');
+  assert.match(merge, /已经是 done[^\n]*多仓库项目[^\n]*dyna home merge-issue <号>/);
   const ref = read('skills/productivity/wiki-conventions/references/home-worktree.md');
-  assert.match(ref, /Linear[^\n]*dyna home merge-issue/);
+  assert.match(ref, /不是经这两条命令关的[^\n]*dyna home merge-issue <号>/);
+  assert.doesNotMatch(ref, /Linear/);
   assert.match(ref, /解完冲突[^\n]*重跑[^\n]*merge-issue|merge-issue[^\n]*重跑/);
 });
 
