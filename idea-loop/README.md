@@ -85,7 +85,7 @@ merged is a **normal state**, not an oversight — it is waiting for the next sw
 
 Which skills the model may invoke itself:
 
-| Model-invocable | Human-invoked only (`disable-model-invocation`) |
+| Model-invocable | Human-invoked only (`disable-model-invocation`; on Codex, the skill's `agents/openai.yaml` with `policy.allow_implicit_invocation: false`, kept in step by `scripts/harness-quirk-contract.test.mjs`) |
 |---|---|
 | `grill`, `retro`, `issue-triage`, `to-spec`, `to-ticket`, `implement`, `pr-review`, `verify`, `evidence`, `writing-for-agents`, `dreaming` | `setup`, `agent-builder` |
 
