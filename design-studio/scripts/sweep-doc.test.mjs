@@ -1,0 +1,65 @@
+/**
+ * Tripwire — the design-library sweep owns the archive's one exception, and the reconcile references are the sweep's.
+ *
+ * The sweep writes `prod/` without a person looking at drafts first; every other writer needs a person's yes. That
+ * exception is written once, in design-archive's SKILL.md, and names the sweep. The reconcile reference and the
+ * reconcile mode of the UI review are called by the sweep: no scheduler, no proposal table, no "lay it out and wait for a
+ * nod" step, no closed set of dispositions for a person to approve. design-steward hands advice (old text, new text, why,
+ * a figure), not rows to execute.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
+const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
+const archiveRefs = ['reconcile.md', 'review-reconcile.md'].map((f) => [f, read('skills', 'design-archive', 'references', f)]);
+
+// The other loop's knowledge-base pass is guarded by name at the repository root (design-studio-decoupled, rule 4).
+test('the reconcile references name no proposal table, no scheduler, no waiting for a nod, no disposition for a person to approve', () => {
+  for (const [f, text] of archiveRefs) {
+    for (const bad of [/提议表/, /逐条点头|人点过头|摆完就停/, /批 \/ 不批/, /建议处置/, /定时任务/]) {
+      assert.doesNotMatch(text, bad, `${f} still says ${bad}`);
+    }
+  }
+});
+
+test('the reconcile references say the sweep calls them', () => {
+  for (const [f, text] of archiveRefs) assert.match(text, /清扫/, `${f} does not name the sweep as its caller`);
+  const recon = read('skills', 'design-archive', 'references', 'reconcile.md');
+  assert.match(recon, /能解释差别的提交/);
+  assert.match(recon, /按产品坏了报/);
+});
+
+test('the archive exception is the sweep\'s, written once in design-archive\'s SKILL.md', () => {
+  const skill = read('skills', 'design-archive', 'SKILL.md');
+  const line = skill.split('\n').find((l) => l.includes('`prod/` 只由归档命令写'));
+  assert.ok(line, 'SKILL.md lost the line that says prod/ is written only by the archive command');
+  assert.match(line, /清扫/, 'the exception does not name the sweep');
+  assert.match(line, /人批过/, 'the rule itself (a person approves first) is gone');
+});
+
+test('design-steward hands advice only: old text, new text, why, a figure; no disposition, no rows to execute', () => {
+  const steward = read('agents', 'design-steward.md');
+  assert.doesNotMatch(steward, /一个处置|rows\.md|别的做法/);
+  for (const w of ['旧文', '新文', '为什么']) assert.match(steward, new RegExp(w));
+  assert.match(steward, /图/);
+});
+
+test('the sweep skill exists, routes on its trigger words only, and points at the review references by name', () => {
+  const p = join(pluginRoot, 'skills', 'sweep', 'SKILL.md');
+  assert.ok(existsSync(p), 'skills/sweep/SKILL.md is missing');
+  const text = readFileSync(p, 'utf8');
+  const description = text.match(/^description:\s*(.*)$/m)?.[1] ?? '';
+  assert.match(description, /设计库清扫/);
+  assert.match(description, /打扫设计库/);
+  assert.ok(description.length <= 80, `the description routes only, keep it short: ${description}`);
+  assert.match(text, /design-studio:design-archive[^\n]*「对账设计档案」/, 'the archive-filling step points at the reconcile reference by name and section');
+  for (const cmd of ['dyna design sweep start', 'dyna design sweep finish']) assert.ok(text.includes(cmd), `the skill does not run ${cmd}`);
+  const steps = text.match(/^### \d+\./gm) ?? [];
+  assert.equal(steps.length, 6, 'six steps');
+  const done = text.match(/完成条件/g) ?? [];
+  assert.ok(done.length >= 6, 'every step ends in a completion condition');
+});

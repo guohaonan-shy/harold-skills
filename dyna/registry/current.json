@@ -1236,6 +1236,209 @@
       ]
     },
     {
+      "command": "design sweep advice add",
+      "module": "design",
+      "use": "add <项目目录> --key <键> --target <文件> --text <一句话> [--json]",
+      "summary": "记一条没定的建议；人说过不要的、已经开着的同一个键不再记（status 写 declined / open）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "项目目录",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "键",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "文件",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "一句话",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "--json",
+          "kind": "positional",
+          "required": false
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "输出 JSON（key、status、openAdvice）"
+        },
+        {
+          "name": "key",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "这条建议的键：同一件事每次用同一个（如目标文件加章节加一个短名）"
+        },
+        {
+          "name": "target",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "DESIGN.md 或 TASTE.md"
+        },
+        {
+          "name": "text",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "一句话：改什么；旧文、新文、为什么、图放在报告里"
+        }
+      ]
+    },
+    {
+      "command": "design sweep advice decide",
+      "module": "design",
+      "use": "decide <项目目录> <键> <采纳|不要>",
+      "summary": "记人对一条没定的建议的话：采纳的移出，不要的记下、之后 add 同一个键不再记",
+      "caller": "session",
+      "next": "dyna design sweep show <项目目录>",
+      "args": [
+        {
+          "name": "项目目录",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "键",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "采纳|不要",
+          "kind": "positional",
+          "required": true
+        }
+      ]
+    },
+    {
+      "command": "design sweep finish",
+      "module": "design",
+      "use": "finish <项目目录> --result <结论> [--base <提交>] [--pending <状态 id>]… [--json]",
+      "summary": "跑完：记结论；不是「没跑成」时起点前移到 --base，--pending 记这次没判完的状态（下次一定在范围里）；没有开跑的清扫退出 2",
+      "caller": "session",
+      "next": "dyna design sweep start <项目目录>",
+      "args": [
+        {
+          "name": "项目目录",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "结论",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "--json",
+          "kind": "positional",
+          "required": false
+        },
+        {
+          "name": "base",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "这次对到的代码提交（基准分支的完整 SHA）；没跑成时不用给"
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "输出 JSON（写好的整份记录）"
+        },
+        {
+          "name": "pending",
+          "kind": "flag",
+          "required": false,
+          "value": "stringArray",
+          "repeatable": true,
+          "description": "这次没判完的状态 id，可重复"
+        },
+        {
+          "name": "result",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "做完了 | 没做完 | 没跑成 | 没有要做的"
+        }
+      ]
+    },
+    {
+      "command": "design sweep show",
+      "module": "design",
+      "use": "show <项目目录> [--json]",
+      "summary": "只读清扫记录，不写；从没清扫过的项目给空记录",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "项目目录",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "--json",
+          "kind": "positional",
+          "required": false
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "输出 JSON（整份记录）"
+        }
+      ]
+    },
+    {
+      "command": "design sweep start",
+      "module": "design",
+      "use": "start <项目目录> [--interval <天>] [--json]",
+      "summary": "开跑：读上次的起点、没判完的状态、没定的建议条数，报上次有没有没跑完，再记一笔开跑（不提交）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "项目目录",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "--json",
+          "kind": "positional",
+          "required": false
+        },
+        {
+          "name": "interval",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "隔几天跑一次；给了就记下，没给用记录里的（默认 7）"
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "输出 JSON（unfinished、base、scope、pendingStates、openAdvice、declined、interval、lastFinish）"
+        }
+      ]
+    },
+    {
       "command": "dreaming table submit",
       "module": "dreaming",
       "use": "submit <proposal-table.md>",
