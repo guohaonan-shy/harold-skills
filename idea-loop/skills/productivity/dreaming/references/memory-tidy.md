@@ -92,7 +92,7 @@
   3. 在哪条历史错误上要红（可复现的坏输入、坏命令或坏 diff，以及验证用的检查/测试命令）；
   4. 独立 worktree 与改动范围：对每条检查先跑 `dyna worktree add mechanize-<检查短名> --repo <本地 clone 路径> --base <基准分支> --branch mechanize/<检查短名>` 从 `origin/<基准分支>` 建自己的 worktree，所有改动、测试、提交与开 PR 都在这个独立 worktree 里完成（不在人登记的本地 clone 工作树里切分支或改动文件）；改动只落在任务书点名的检查、它的测试和该插件 `README.md`；一条检查一个 worktree、一个分支、一个提交、一个 PR（`dyna pr open <owner/repo> --base <基准分支> --ready --title <标题> --body-file <正文文件>`），交回每条检查的 PR 链接、分支名与 worktree 绝对路径；worker 不自行合并，也保留 worktree 交由 dreaming 核验后收回。
 - **标记进行中**：在每条选中记忆的正文末尾加一行 `机械化：进行中（<日期>）`，随本次记忆整理一并提交进 home。
-- **起 worker**：每个有任务的落点仓库起一个 worker 会话，照运行环境『子代理』能力（`dyna runtime show 子代理`）里 `memory-mechanizer` 角色的配置启动（该角色没有 agent 定义文件，任务书就是它的全部说明；传入目标仓库本地 clone 路径、基准分支与任务书绝对路径，明确要求 worker 每条检查先用 `dyna worktree add` 从 `origin/<基准分支>` 建独立 worktree、在里面一条检查一个分支，不在人登记的本地 clone 工作树里切分支，交回 PR 链接、分支名与 worktree 路径）。dreaming 不等它，立刻往下跑「逐个对账项目」。
+- **起 worker**：每个有任务的落点仓库起一个 worker 会话，照运行环境『子代理』能力（`dyna runtime show 子代理`）里 `memory-mechanizer` 角色的配置启动（该角色没有 agent 定义文件，任务书就是它的全部说明，任务书第一行写「先读 `<插件根目录>/runtime/worker-contract.md`」；传入目标仓库本地 clone 路径、基准分支与任务书绝对路径，明确要求 worker 每条检查先用 `dyna worktree add` 从 `origin/<基准分支>` 建独立 worktree、在里面一条检查一个分支，不在人登记的本地 clone 工作树里切分支，交回 PR 链接、分支名与 worktree 路径）。dreaming 不等它，立刻往下跑「逐个对账项目」。
 
 ### 2. 收 worker 与四条合并条件（在逐个对账项目全部做完后）
 

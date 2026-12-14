@@ -85,8 +85,7 @@ test('opening pointer routes stages through dyna issues on both platforms; platf
   assert.match(body, /references\/linear\.md/);
 });
 
-// the repo's own ISSUE_TRACKER.md (moved to its project directory in home): the checks that read it are skipped
-// when it is not there
+// the repo's ISSUE_TRACKER.md normally lives in the project directory in home, so a checkout may not have it
 const repoTracker = join(pluginRoot, '..', 'ISSUE_TRACKER.md');
 const hasRepoTracker = existsSync(repoTracker);
 

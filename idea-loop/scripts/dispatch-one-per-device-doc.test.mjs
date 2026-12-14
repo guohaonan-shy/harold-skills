@@ -152,7 +152,7 @@ test('the default dispatch settings: start-dispatch relies on dyna defaults and 
 });
 
 test('setup: the dispatch step checks for dispatch-home and reports or asks; the report line says dispatch-home', () => {
-  // #420 folded the four task sections into one 「定时任务」 table; the hand-back details moved into references/handback.md
+  // the four tasks are rows of one 「定时任务」 table; the hand-back details are in references/handback.md
   assert.match(section(setupSkill, '## 定时任务'), /`dispatch-home`/);
   assert.match(read('skills', 'engineering', 'setup', 'references', 'handback.md'), /调度（设备级的 `dispatch-home`）/);
   assert.match(setupDispatch, /已有任务里有 `dispatch-home`：报给人/);

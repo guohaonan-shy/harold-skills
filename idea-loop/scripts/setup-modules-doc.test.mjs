@@ -6,10 +6,9 @@
  * - Design's two pieces left the core: no Mobbin row in the preflight table, no "做不做 UI 设计" in the questions, no LFS
  *   line in 「写」; they live in `references/design.md`.
  * - Whether design archive assets go through Git LFS is judged by git (`git check-attr filter`, which counts the parent directories'
- *   `.gitattributes` too), in design.md step 1 only; the survey points there and no longer reads `<项目目录>/.gitattributes`
- *   (spec setup-lfs-check-git-attr, #569).
+ *   `.gitattributes` too), in design.md step 1 only; the survey points there and does not read `<项目目录>/.gitattributes`.
  * - The evaluation steps say `EVAL.md` is at the code repository root and setup does not commit it.
- * - The four device / repo tasks sit in one 「定时任务」 section; the body stays at or under 4500 characters (the plugin line; the 「迁移」 pointer took the room that was left under the old 4000).
+ * - The four device / repo tasks sit in one 「定时任务」 section; the body stays at or under 4500 characters (the plugin line).
  *
  * SETUP_MODULES_DOCS_ROOT points the test at another copy of the plugin (the text before the change) to see it fail first.
  */
