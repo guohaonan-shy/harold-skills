@@ -42,7 +42,7 @@ func LinearRefusal(cmd string) string {
 }
 
 // GithubOnly are the commands that only make sense on GitHub (non-stage writes/reads stay on Linear MCP).
-var GithubOnly = map[string]bool{"labels": true, "type": true, "migrate": true, "new": true, "priority": true, "kind": true, "backlog": true, "note": true, "sub": true, "block": true}
+var GithubOnly = map[string]bool{"labels": true, "type": true, "migrate": true, "new": true, "priority": true, "kind": true, "backlog": true, "note": true, "sub": true, "block": true, "related": true}
 
 var skipRe = regexp.MustCompile(`(?im)^\s*(?:[-*]\s*)?(?:\|\s*)?(?:\*\*)?triage(?:\*\*)?\s*(?:[：:]|\|)\s*(?:\*\*)?跳过`)
 

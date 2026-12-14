@@ -84,8 +84,8 @@ test('every idea-loop orchestrator that starts a sub-agent puts the page on the 
   assert.deepEqual(missing, [], 'these dispatch sites do not put worker-contract.md on the first line');
 });
 
-test('both cross-model review templates of pr-review open with the read-the-page line', () => {
-  for (const axis of ['spec', 'standards']) {
+test('every cross-model review template of pr-review opens with the read-the-page line', () => {
+  for (const axis of ['spec', 'standards', 'light']) {
     const [first] = read('skills', 'engineering', 'pr-review', 'references', `codex-${axis}.md`).split('\n');
     assert.equal(first, '先读 `<插件根目录>/runtime/worker-contract.md`', `codex-${axis}.md`);
   }

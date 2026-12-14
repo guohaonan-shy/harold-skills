@@ -20,12 +20,13 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 | 优先级 | P0 / P1 / P2 / P3，最多一个，没有即无（GitHub：`priority:P0`–`P3`）。P0 = 线上坏了、安全或核心主路径阻塞，拿不准不判；P1–P3 判据见 `ISSUE_TRACKER.md` |
 | blocked by | 挡着它的 issue |
 | 父 issue | 它所在的一组（见「一组」）；没有就是单独一个 |
+| 相关（relates to） | 无向关联（强度分界见「blocked by、相关与先放着」） |
 | 挂着的 PR | 这个 issue 的 PR，状态是 draft / ready / merged |
 | 评论 | 停在哪、等什么、为什么关；写法和认法见「评论」 |
 
 ## 一组
 
-改的是同一处（同一段 prompt、页面、模块、文件），或一个的方案会推翻另一个的，归成一组：一个父 issue，其余挂在它下面当子 issue。父 issue 是一次性批次：它的 triage 会话把整组讨论完就翻 in-progress（不经 in-design、todo、in-review），之后不再被调度；子 issue 各自按状态被调度，PR 合主分支，合并即 done；子 issue 全关了，父 issue 自动 done。优先级取开着的子 issue 里最高的。讨论父 issue、开放量父 issue，读 [references/group.md](references/group.md)。版本用 milestone，模块用分类。
+按「blocked by、相关与先放着」归成一组的用父子关系：一个父 issue + 多个子 issue。父 issue 是一次性批次，triage 讨论完翻 in-progress 后不再调度，子 issue 全关后自动 done，优先级取开着的子 issue 最高者。细则、改组与放量父 issue 读 [references/group.md](references/group.md)。版本用 milestone，模块用分类。
 
 ## 状态
 
@@ -61,8 +62,8 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 | 任意开着的 | canceled | 人决定不做 |
 
 - 项目没开 triage 的（`ISSUE_TRACKER.md` 的状态表写了「triage：跳过」），不翻 triage，也不用 in-design：backlog 直接翻 todo，grill 与设计在 todo 会话里做。
-- 前提由 `dyna issues set` 核：triage、in-progress → in-design，spec 不能还有「> 需要 grill」或「### 待定」，要碰 UI、还没有冻结摘要；in-design → todo 要有冻结摘要，triage → todo 碰 UI 的也一样（没装设计插件时带 `--skip-design`，并在汇报里写明跳过了设计）；in-design → triage 要带 `--comment`；→ done，挂着的 PR 合并，或没有活着的 PR 且带非空 `--comment`（证据关闭，评论写出处和核对的提交）。
-- **一个 issue 几个 PR**：多仓库项目（`ISSUE_TRACKER.md` 有「仓库」一节）每个改到的仓库一个 PR，都挂这个 issue；全部 ready 才 in-review，全部合并才 done。`dyna issues show / set / reconcile` 把「仓库」表里每个仓库的 PR 都算上。
+- 翻状态前提由 `dyna issues set` / `check` 核（`--skip-design`、`--comment`、证据关闭等细则见 `dyna issues set --help` 与 [references/github.md](references/github.md)）。
+- **一个 issue 几个 PR**（多仓库项目）：每个改到的仓库一个 PR，全部 ready 才 in-review，全部合并才 done；`show / set / reconcile` 均算上「仓库」表里的 PR。
 - done、canceled 之后不再翻；重开是人的事。
 
 ## 正文
@@ -87,13 +88,16 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 - **写**：走 `dyna issues note` 或 `set --comment`，命令把第一行 `<!-- idea-loop -->`（页面不显示）加上，不手写。Linear 上不加标记。
 - **读**：接上次的会话取最近一条 idea-loop 写的评论（GitHub 上认这个标记），它写着上次停在哪、分支叫什么。
 
-## blocked by 与先放着
+## blocked by、相关与先放着
+
+三种关系按强度分界：改同一处（同一段 prompt、页面、模块、文件）或方案会互相推翻 → **父子**（见「一组」）；必须等对方先定或先合并 → **blocked by**；看着相关但不到前两种程度（或拿不准） → **相关（relates to）**（无向，设一次两端可见，不挡调度）。
 
 不设「被挡」的状态：
 
-- **被别的 issue 挡**：用平台的 blocked by。调度跳过还被挡着的 todo，挡路的关了它自然能派。
-- **等人给条件**：在 issue 上评论「等你：X」，回 backlog。
-- **先放着**：`dyna issues set <docs> backlog <号> --comment=<停在哪个阶段、有分支就写分支名>`，评论必须带。人放回 todo 后，新会话读它。
+- **被别的 issue 挡**：用平台的 blocked by；调度跳过还被挡着的 todo。
+- **相关**：用平台的 relates to（GitHub：`dyna issues related add / remove / list`；Linear 见 linear 参考）。
+- **等人给条件**：评论「等你：X」，回 backlog。
+- **先放着**：`dyna issues set <docs> backlog <号> --comment=<停在哪、分支名>`，评论必填。
 
 ## 开一个 issue
 

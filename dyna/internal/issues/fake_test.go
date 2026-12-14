@@ -40,6 +40,7 @@ type fIssue struct {
 	Reason    string // not_planned | completed
 	SubOf     int
 	BlockedBy []int
+	Related   []int
 	Pull      bool
 	Assignees []string
 	CreatedAt string
@@ -535,6 +536,61 @@ func (f *fake) graphql(args []string) (string, error) {
 			}
 		}
 		return wrap(map[string]any{"repository": map[string]any{"issue": map[string]any{"projectItems": map[string]any{"nodes": nodes}}}})
+	case strings.Contains(q, "mutation") && strings.Contains(q, "addRelatesTo"):
+		f.calls = append(f.calls, args)
+		a, _ := strconv.Atoi(strings.TrimPrefix(vars["issue"], "N"))
+		b, _ := strconv.Atoi(strings.TrimPrefix(vars["related"], "N"))
+		if f.issues[a] == nil || f.issues[b] == nil {
+			return "", ghErr("Could not resolve to a node")
+		}
+		if !containsInt(f.issues[a].Related, b) {
+			f.issues[a].Related = append(f.issues[a].Related, b)
+		}
+		if !containsInt(f.issues[b].Related, a) {
+			f.issues[b].Related = append(f.issues[b].Related, a)
+		}
+		return wrap(map[string]any{"addRelatesTo": map[string]any{"issue": map[string]int{"number": a}, "relatedIssue": map[string]int{"number": b}}})
+	case strings.Contains(q, "mutation") && strings.Contains(q, "removeRelatesTo"):
+		f.calls = append(f.calls, args)
+		a, _ := strconv.Atoi(strings.TrimPrefix(vars["issue"], "N"))
+		b, _ := strconv.Atoi(strings.TrimPrefix(vars["related"], "N"))
+		if f.issues[a] == nil || f.issues[b] == nil {
+			return "", ghErr("Could not resolve to a node")
+		}
+		f.issues[a].Related = removeInt(f.issues[a].Related, b)
+		f.issues[b].Related = removeInt(f.issues[b].Related, a)
+		return wrap(map[string]any{"removeRelatesTo": map[string]any{"issue": map[string]int{"number": a}, "relatedIssue": map[string]int{"number": b}}})
+	case strings.Contains(q, "relatesTo("):
+		n, _ := strconv.Atoi(vars["number"])
+		if f.issues[n] == nil {
+			return "", ghErr(fmt.Sprintf("Could not resolve to an Issue with the number of %d.", n))
+		}
+		nodes := []any{}
+		for _, r := range f.issues[n].Related {
+			it := f.issues[r]
+			if it == nil {
+				continue
+			}
+			state, reason := "OPEN", ""
+			if !it.Open {
+				state, reason = "CLOSED", strings.ToUpper(it.Reason)
+				if reason == "" {
+					reason = "COMPLETED"
+				}
+			}
+			labelNodes := []map[string]string{}
+			for _, l := range it.Labels {
+				labelNodes = append(labelNodes, map[string]string{"name": l})
+			}
+			nodes = append(nodes, map[string]any{
+				"number":      it.Number,
+				"title":       it.Title,
+				"state":       state,
+				"stateReason": reason,
+				"labels":      map[string]any{"nodes": labelNodes},
+			})
+		}
+		return wrap(map[string]any{"repository": map[string]any{"issue": map[string]any{"relatesTo": map[string]any{"nodes": nodes}}}})
 	case strings.Contains(q, "items(first"):
 		p := byID(vars["project"])
 		if p == nil {

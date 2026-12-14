@@ -151,13 +151,13 @@
     {
       "command": "agent codex prompt",
       "module": "agent",
-      "use": "prompt <spec|standards> <out-file> [key=value...]",
-      "summary": "把 pr-review 固定的评审 prompt 模板（Spec 轴或 Standards 轴）填好写进 <out-file>（`dyna agent review prompt` 的兼容别名）：模板与 review-standards 的路径从插件目录读，用户规则依次取 home 的 AGENTS.md（其次 ~/.claude/CLAUDE.md、~/.gemini/GEMINI.md，都不在就填「无」），key=value 是这一轮不一样的引用；没填的占位或模板里没有的 key 都拒绝（退出 1）",
+      "use": "prompt <spec|standards|light> <out-file> [key=value...]",
+      "summary": "把 pr-review 固定的评审 prompt 模板（Spec 轴、Standards 轴，或轻档一个进程审两轴的 light）填好写进 <out-file>（`dyna agent review prompt` 的兼容别名）：模板与 review-standards 的路径从插件目录读，用户规则依次取 home 的 AGENTS.md（其次 ~/.claude/CLAUDE.md、~/.gemini/GEMINI.md，都不在就填「无」），key=value 是这一轮不一样的引用；没填的占位或模板里没有的 key 都拒绝（退出 1）",
       "caller": "session",
       "next": "dyna agent codex prompt --help",
       "args": [
         {
-          "name": "spec|standards",
+          "name": "spec|standards|light",
           "kind": "positional",
           "required": true
         },
@@ -249,13 +249,13 @@
     {
       "command": "agent review prompt",
       "module": "agent",
-      "use": "prompt <spec|standards> <out-file> [key=value...]",
-      "summary": "把 pr-review 固定的评审 prompt 模板（Spec 轴或 Standards 轴）填好写进 <out-file>：模板与 review-standards 的路径从插件目录读，用户规则依次取 home 的 AGENTS.md（其次 ~/.claude/CLAUDE.md、~/.gemini/GEMINI.md，都不在就填「无」），key=value 是这一轮不一样的引用；没填的占位或模板里没有的 key 都拒绝（退出 1）",
+      "use": "prompt <spec|standards|light> <out-file> [key=value...]",
+      "summary": "把 pr-review 固定的评审 prompt 模板（Spec 轴、Standards 轴，或轻档一个进程审两轴的 light）填好写进 <out-file>：模板与 review-standards 的路径从插件目录读，用户规则依次取 home 的 AGENTS.md（其次 ~/.claude/CLAUDE.md、~/.gemini/GEMINI.md，都不在就填「无」），key=value 是这一轮不一样的引用；没填的占位或模板里没有的 key 都拒绝（退出 1）",
       "caller": "session",
       "next": "dyna agent review prompt --help",
       "args": [
         {
-          "name": "spec|standards",
+          "name": "spec|standards|light",
           "kind": "positional",
           "required": true
         },
@@ -2188,6 +2188,78 @@
       ]
     },
     {
+      "command": "issues related add",
+      "module": "issues",
+      "use": "add <docs> <n> <other>...",
+      "summary": "标：#n 与 #<other> 相关（无向，设一次两端可见）",
+      "caller": "session",
+      "next": "dyna issues related list <docs> <n>",
+      "args": [
+        {
+          "name": "docs",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "n",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "other",
+          "kind": "positional",
+          "required": true,
+          "variadic": true
+        }
+      ]
+    },
+    {
+      "command": "issues related list",
+      "module": "issues",
+      "use": "list <docs> <n>",
+      "summary": "列：JSON，与 #n 相关的 issue",
+      "caller": "session",
+      "next": "dyna issues show <docs> <n>",
+      "args": [
+        {
+          "name": "docs",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "n",
+          "kind": "positional",
+          "required": true
+        }
+      ]
+    },
+    {
+      "command": "issues related remove",
+      "module": "issues",
+      "use": "remove <docs> <n> <other>...",
+      "summary": "去：取消 #n 与 #<other> 的相关关系",
+      "caller": "session",
+      "next": "dyna issues related list <docs> <n>",
+      "args": [
+        {
+          "name": "docs",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "n",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "other",
+          "kind": "positional",
+          "required": true,
+          "variadic": true
+        }
+      ]
+    },
+    {
       "command": "issues repro",
       "module": "issues",
       "use": "repro <docs> <n> | --file <评论文件>",
@@ -2670,7 +2742,7 @@
       "command": "pr loop check",
       "module": "pr",
       "use": "check <file>",
-      "summary": "JSON：文件里每条汇报和它有没有处理完；unsettled 列出没处理完的",
+      "summary": "JSON：文件里每条汇报和它有没有处理完，review 轮带档位 tier（light / heavy，标记里没写的是 heavy）；unsettled 列出没处理完的",
       "caller": "session",
       "next": "",
       "args": [
