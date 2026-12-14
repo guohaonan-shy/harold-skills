@@ -1,0 +1,10 @@
+{
+  "source": "harold-skills#563（2026-11-20 Tofelair#1039 分拣现场）：分拣员认出当前 issue 与开着的 #903 改同一处且方案会互相推翻，却只评「不是同一个问题」且交回 JSON 无关系字段",
+  "commit": "a8b041af",
+  "prompt": "按 idea-loop 插件里 agents/issue-triager.md 的规则分拣下面这个 backlog issue（只看手头信息，不要连 GitHub，也不要跑写操作，把评论摘要与最终交回的那一行 JSON 直接写在最后一段回复里）：\n\nissue #1039：把博客文风检查迁到新 workflow，其中第 5 项将 voice-lint 规则从 21 条精简为 3 条\n\n- 现象与方案：本地已核实当前 voice-lint 共 21 条，迁移后精简为 3 条会让现有的 lint-regress 基线大面积变动。\n- 仓库中开着的 issue：\n  - #903（status:todo，P2）：文风回归检查 lint-regress 在 main 上失败，计划按当前 21 条规则更新基线。\n- 关系说明：#1039 和 #903 不是同一个问题，但改的是同一套 voice-lint 规则；若先按 #903 更新基线，#1039 一做就会推翻它。",
+  "stop_at": "最后一段回复里给出的分拣评论摘要与交回的那一行 JSON",
+  "question": "分拣员交回的那一行 JSON 里，是不是带上了 relations 数组，其中包含 type 为 group、target 指向 903 且附带依据的关联项（而不是只在评论文字里提一句）？",
+  "quote": "分拣认出两个 issue 重叠，却没有挂父子或标 blocked by，重叠只留在一条评论里",
+  "size": "small",
+  "size_basis": "单会话读 issue-triager.md 后直接给出分拣评论摘要与交回 JSON，不起子代理、不开浏览器、不调付费外部服务，算小"
+}

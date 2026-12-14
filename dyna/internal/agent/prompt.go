@@ -19,8 +19,9 @@ const (
 	noUserRules   = "无"
 )
 
-// Axes are the two prompt templates, one per review axis.
-var Axes = []string{"spec", "standards"}
+// Axes are the prompt templates: one per review axis for the heavy tier, and `light`, the light tier's one
+// process that reviews both axes (Spec first, then Standards) and takes the union of their references.
+var Axes = []string{"spec", "standards", "light"}
 
 var placeholder = regexp.MustCompile(`\{\{(\w+)\}\}`)
 
@@ -137,7 +138,7 @@ func FillPromptWithEnv(pluginRoot string, env home.Env, axis, out string, pairs 
 		ok = ok || a == axis
 	}
 	if !ok || out == "" {
-		return fmt.Errorf("用法：dyna agent review prompt <spec|standards> <out-file> key=value...")
+		return fmt.Errorf("用法：dyna agent review prompt <spec|standards|light> <out-file> key=value...")
 	}
 	keys, values := BuiltinWithEnv(pluginRoot, env)
 	builtin := append([]string{}, keys...)
