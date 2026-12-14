@@ -30,8 +30,21 @@ type Event struct {
 }
 
 type block struct {
-	Type string `json:"type"`
-	Name string `json:"name"`
+	Type  string          `json:"type"`
+	Name  string          `json:"name"`
+	Input json.RawMessage `json:"input"`
+}
+
+// bashCommand is the command of a Bash tool call; empty for any other tool.
+func (b block) bashCommand() string {
+	if b.Name != "Bash" {
+		return ""
+	}
+	var in struct {
+		Command string `json:"command"`
+	}
+	json.Unmarshal(b.Input, &in)
+	return in.Command
 }
 
 // ParseEvent reads one line of the stream. A blank line, and a line that is not a JSON object (the last line of a
@@ -242,8 +255,11 @@ type Escalation struct {
 
 var browserTool = regexp.MustCompile(`(?i)^mcp__.*(playwright|browser|chrome)`)
 
+var browserCommand = regexp.MustCompile(`playwright-cli|@playwright/cli`)
+
 // EscalationOfEvent is the first tool call in the event that starts an agent (Agent, or its older name Task) or
-// opens a browser (an MCP tool of a playwright, browser or chrome server); nil when there is none.
+// opens a browser (an MCP tool of a playwright, browser or chrome server, or a Bash command that runs
+// playwright-cli, reported as tool "Bash: playwright-cli"); nil when there is none.
 func EscalationOfEvent(ev *Event) *Escalation {
 	if ev == nil {
 		return nil
@@ -254,6 +270,9 @@ func EscalationOfEvent(ev *Event) *Escalation {
 		}
 		if browserTool.MatchString(t.Name) {
 			return &Escalation{Kind: "browser", Tool: t.Name}
+		}
+		if browserCommand.MatchString(t.bashCommand()) {
+			return &Escalation{Kind: "browser", Tool: "Bash: playwright-cli"}
 		}
 	}
 	return nil
