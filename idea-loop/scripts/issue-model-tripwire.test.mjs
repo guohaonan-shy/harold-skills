@@ -107,11 +107,11 @@ test('setup installs no cloud scheduled task', () => {
 test('setup asks whether the team uses triage and writes the answer into ISSUE_TRACKER.md', () => {
   const questions = readFileSync(join(setupDir, 'references', 'questions.md'), 'utf8');
   assert.match(questions, /triage/, 'questions.md has no triage question');
-  assert.match(questions, /跳过/, 'the question says what skipping means');
+  assert.match(questions, /不用/, 'the question says what disabling triage means');
   assert.match(body, /triage/, 'SKILL.md 写 does not say where the answer goes');
   assert.match(body, /ISSUE_TRACKER\.md/);
   const tpl = readFileSync(join(setupDir, 'references', 'issue-tracker.md'), 'utf8');
-  assert.match(tpl, /^triage：用 \/ 跳过$/m, 'the template line the answer replaces');
+  assert.match(tpl, /^triage：用 \/ 不用$/m, 'the template line the answer replaces');
 });
 
 test('setup reads specs through `dyna spec check` and migrates old labels through `dyna issues migrate`', () => {

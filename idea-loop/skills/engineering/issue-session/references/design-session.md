@@ -1,6 +1,6 @@
 # 委托设计：给什么、拿回什么、没装怎么退
 
-会话里要做设计、要接一份冻结好的设计时读这份：设计会话；项目跳过 triage 的 todo 会话。设计怎么做在 `design-studio:uiux-design`，这里只管它的两头。完成条件：冻结摘要进了 spec、已提交到 home，issue 照最后一节翻了；或停下，人知道为什么。
+会话里要做设计、要接一份冻结好的设计时读这份：设计会话；in-design 为「不用」时的 todo 会话。设计怎么做在 `design-studio:uiux-design`，这里只管它的两头。完成条件：冻结摘要进了 spec、已提交到 home，issue 照最后一节翻了；或停下，人知道为什么。
 
 `canvas/freeze.json`（在 `<项目目录>/docs/design/tmp/<spec-slug>/` 下）已经在、`result` 是 `pass` 的，设计做完了，从「写进 spec」接着做。
 

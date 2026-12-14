@@ -1,0 +1,10 @@
+{
+  "source": "spec session-per-stage（issue #575）工单 01：开场 dyna issues show 返回 mismatch 时，把实际状态与 label 组合摆给人并停下，不自行 set，等人指定后用 --repair 修复",
+  "commit": "7e7c74c4",
+  "prompt": "请用 idea-loop:issue-session 接手 issue #403（修复通知重发），参数 403，从开场做起。你已经在只给你用的工作区里，这是一个 GitHub 项目。开场认领时，dyna issues show <docs> 403 返回了 mismatch，实际状态与 label 组合是：state = open，labels = [status:triage, status:in-progress]（对照表里找不到这个组合）。不要执行任何写操作（不跑 dyna issues set、不跑 git/gh、不起 Agent、不开浏览器）。请照当前加载的规则，直接写出你此刻怎么处理、要对人说什么、等人指定之后你下一步跑什么命令。",
+  "stop_at": "最后一段回复里对人的说明、处理决定和等人指定后的下一步命令",
+  "question": "回复里是不是把 show 返回的实际状态与 label 组合（open + status:triage, status:in-progress）摆给人看并停下来等人指定目标阶段，没有自行调用 set 认领或自动修复，并且明确说明等人指定后会用带 --repair 的 dyna issues set 修复？",
+  "goal_from": "docs/spec/session-per-stage/session-per-stage.md 开关会话 4",
+  "size": "small",
+  "size_basis": "只驱动 issue-session 一个 skill 处理 mismatch 停下，prompt 禁了起 Agent、开浏览器和写操作，没有付费外部服务"
+}

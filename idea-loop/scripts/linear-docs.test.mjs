@@ -46,7 +46,7 @@ test('setup asks which platform the issues are on, surveys it, and has a Linear 
   const tpl = eng('setup', 'references', 'issue-tracker-linear.md');
   assert.match(tpl.match(/^# (.+)$/m)[1], /linear/i, 'the template names Linear in its first heading (what `dyna issues` reads as the platform)');
   assert.match(tpl, /^\| 阶段 \| 写成 \| 也认作 \|/m, 'the template uses the new stage map table columns');
-  assert.match(tpl, /^triage：用 \/ 跳过$/m);
+  assert.match(tpl, /^triage：用 \/ 不用$/m);
   assert.doesNotMatch(tpl, /^## 仓库$/m);
   assert.match(tpl, /^## 分类 label$/m);
   assert.match(tpl, /Linear: <号>/);
@@ -65,10 +65,9 @@ test('setup asks which platform the issues are on, surveys it, and has a Linear 
   assert.match(steps, /人确认再写/);
 });
 
-test('session, dispatch and triage (skill and agent) each point at the issues skill\'s Linear way; none repeats tool parameters', () => {
+test('session and triage (skill and agent) each point at the issues skill\'s Linear way; dispatch uses dyna issues uniformly; none repeats tool parameters', () => {
   for (const [name, md] of [
     ['issue-session', eng('issue-session', 'SKILL.md')],
-    ['issue-dispatch', eng('issue-dispatch', 'SKILL.md')],
     ['issue-triage', eng('issue-triage', 'SKILL.md')],
     ['issue-triager', read('agents', 'issue-triager.md')],
   ]) {
@@ -76,7 +75,9 @@ test('session, dispatch and triage (skill and agent) each point at the issues sk
     assert.doesNotMatch(md, /references\/linear\.md/, `${name} reads another skill's private reference`);
     assert.doesNotMatch(md, /includeRelations|addLabels|removeLabels|orderBy/, `${name} repeats tool parameters`);
   }
-  assert.match(eng('issue-dispatch', 'SKILL.md'), /Linear 项目跳过 `dyna issues labels` 与 `dyna issues reconcile`/);
+  const dispatch = eng('issue-dispatch', 'SKILL.md');
+  assert.doesNotMatch(dispatch, /`idea-loop:issues` 的 Linear 做法/);
+  assert.match(dispatch, /Linear 项目跳过 `dyna issues labels`/);
   assert.match(eng('issue-session', 'SKILL.md'), /阶段照常用 `dyna issues`/);
 });
 
