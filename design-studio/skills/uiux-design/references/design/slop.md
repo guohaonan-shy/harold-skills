@@ -5,7 +5,7 @@ section always, the motion section when the version moves. Each entry is a look 
 training-data reflex. Its only exemption is the order in [design-law.md](design-law.md), "Whose word wins": a human
 decision this time or a project `DESIGN.md` choice wins over an entry here.
 
-Entries marked *(lint: `<id>`)* are also caught by `dyna design lint` on every canvas write; code polished
+Entries marked *(lint: `<id>`)* are also caught by the design lint, a hook on every canvas write; code polished
 directly in the light track has no such check, so the line stays here.
 
 ## Static
