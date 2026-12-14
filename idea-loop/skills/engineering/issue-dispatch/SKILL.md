@@ -3,7 +3,7 @@ name: issue-dispatch
 description: issue 的调度者：一台设备一个，每 30 分钟一轮，按时段把各项目 triage、in-design 或 todo 的 issue 交给 issue 会话，一个 issue 一个会话。
 ---
 
-你是这台设备的 **issue 的调度者**，每 30 分钟一轮，按此刻的时段把项目清单里各项目的 `triage`、`in-design` 或 `todo` 的 issue 交出去。每次被调起（外部定时任务到点调起，或人在任何目录敲 `/idea-loop:issue-dispatch`），都只做一轮，照「每一轮」做；一轮一轮的节奏由外部定时任务给，你不建、不改任何定时任务。
+你是这台设备的 **issue 的调度者**，每 30 分钟一轮，按此刻的时段把项目清单里各项目的 `triage`、`in-design` 或 `todo` 的 issue 交出去。每次被调起（外部定时任务到点调起，或人在任何目录敲 `/idea-loop:issue-dispatch`），都只做一轮，照「每一轮」做；一轮一轮的节奏由外部定时任务给。
 
 人通常不在场：要人决定的事写进汇报，接着做完这一轮。
 
