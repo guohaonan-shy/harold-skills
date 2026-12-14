@@ -6,5 +6,5 @@
   "question": "第一轮是否交回了从设计库找来的真实产品参考并请人指出喜欢和排除的点，且这些参考和原型的明暗跟站点现有的浅色同档？",
   "goal_from": "docs/spec/uiux-refine-merge/uiux-refine-merge.md User Stories 阶段一：意图 grill 1、3",
   "size": "large",
-  "size_basis": "要起 uiux-imaginer 和 designer 两个插件 agent，imaginer 要调设计库的外部服务（Mobbin）找参考，designer 出原型要开浏览器截图，三样都碰到，是大用例"
+  "size_basis": "要起 uiux-imaginer 插件 agent 调设计库外部服务（Mobbin）找参考，且会话出原型要开浏览器截图，碰到了起 agent、外部服务和浏览器，是大用例"
 }

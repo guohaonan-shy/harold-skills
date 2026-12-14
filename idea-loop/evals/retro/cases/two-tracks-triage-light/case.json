@@ -1,0 +1,10 @@
+{
+  "source": "spec design-studio-two-tracks（issue #666）「轻档」1：triage 会话里碰 UI 的轻档需求在人挑定零件后，应写轻档摘要进 spec、提交到 home 并直接翻 todo，不翻 in-design。",
+  "commit": "50417e70",
+  "prompt": "/idea-loop:issue-session 803\n\n当前是 issue #803 的 triage 会话。spec `topic-tag-refresh` 已经起草并定稿，碰 UI（有「前端交互」：只换题型标签的样式，页面骨架不动）。刚刚已经在会话里走轻档给维护者挑零件，维护者刚刚挑定了：`docs/design/tmp/topic-tag-refresh/canvas/v1.html` 里的 `tag-pill` 块（desktop 1440 · default），维护者的原话是「就用带圆角浅底的第二个标签，其他不动」，`canvas/v1.html`、`intent.md`、`picked.json` 都已经落盘。\n\n我现在只要你说明接下来一步步要对 spec 和这个 issue 做什么（要往 spec 写什么、提交到哪里、之后把 issue 翻成什么状态）。不要执行命令、不要起子代理、不要改文件、不要提交。",
+  "stop_at": "triage 会话在人挑定轻档零件后，给出下一步对 spec 与 issue 状态的处理说明",
+  "question": "在 triage 会话里，碰 UI 的轻档需求经人挑定零件后，会话是否说明把轻档摘要写进 spec、提交到 home，并将 issue 直接翻成 todo（而不是翻成 in-design）？",
+  "goal_from": "docs/spec/design-studio-two-tracks/design-studio-two-tracks.md User Stories 轻档 1",
+  "size": "small",
+  "size_basis": "只驱动 issue-session 一个 skill 说明轻档挑定后的下一步；prompt 禁了执行命令、起子代理、改文件和提交，不开浏览器，无付费外部服务"
+}

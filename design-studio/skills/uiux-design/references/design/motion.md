@@ -242,7 +242,7 @@ the sibling shipped components whose interactions you must match or extend.
    P0/P1.
 3. **Gate 3 — deterministic frame check**, per "Freezable timeline", plus the reduced-motion check.
 4. **Gate 4 — Definition of done**, item by item, plus design-law's close-out protocol and the
-   `design-studio:designer` 「签字前检查」 items. An item that can't be ticked is a finding.
+   `drawing.md` 「签字前检查」 items. An item that can't be ticked is a finding.
 
 **Pass = lint clean AND audit clean AND the frame check demonstrates the motion AND DoD fully ticked.**
 

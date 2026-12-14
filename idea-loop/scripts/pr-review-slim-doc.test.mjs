@@ -108,9 +108,10 @@ test('the design change is a pointer to references/design-change.md; the steps l
   const ref = join(dir, 'references', 'design-change.md');
   assert.ok(existsSync(ref), 'references/design-change.md is missing');
   const doc = readFileSync(ref, 'utf8');
-  assert.match(doc, /design-studio:design-change-sync/);
+  assert.match(doc, /design-studio:uiux-design/);
+  assert.match(doc, /定稿后再改/);
   assert.match(doc, /PR 分支/);
-  assert.doesNotMatch(body, /design-studio:design-change-sync/, 'the steps are written once, in the reference');
+  assert.doesNotMatch(body, /design-studio:uiux-design/, 'the steps are written once, in the reference');
 });
 
 test('no no-op or negated framing from the old text is left', () => {
