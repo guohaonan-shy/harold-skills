@@ -31,6 +31,8 @@ type Deps struct {
 	Keyring Keyring
 	// LinearGraphQL runs Linear GraphQL requests; nil means the real Linear HTTP endpoint.
 	LinearGraphQL LinearGraphQL
+	// LinearFiles downloads Linear uploads; nil means HTTP with the resolved Linear key.
+	LinearFiles LinearFiles
 }
 
 func (d Deps) keyring() Keyring {
@@ -86,6 +88,7 @@ type session struct {
 	env       home.Env
 	keyring   Keyring
 	linearGQL LinearGraphQL
+	linearFS  LinearFiles
 }
 
 func (s *session) linearClient() (*LinearClient, error) {
@@ -97,6 +100,26 @@ func (s *session) linearClient() (*LinearClient, error) {
 		return nil, err
 	}
 	return NewLinearClient(NewLinearHTTPClient(key, "")), nil
+}
+
+// linearFiles is how `read` downloads Linear uploads: the injected one, or HTTP with the resolved key.
+func (s *session) linearFiles() (LinearFiles, error) {
+	if s.linearFS != nil {
+		return s.linearFS, nil
+	}
+	key, err := ResolveLinearAPIKey(s.env, s.keyring)
+	if err != nil {
+		return nil, err
+	}
+	return NewLinearFilesHTTP(key, nil), nil
+}
+
+// tempDir is where downloaded files go: $TMPDIR (as the session's environment has it), else the system's.
+func (s *session) tempDir() string {
+	if t := s.env("TMPDIR"); t != "" {
+		return t
+	}
+	return os.TempDir()
 }
 
 // closeHook is what runs after an issue of a multi-repository project (ISSUE_TRACKER.md has the 「仓库」 table)
@@ -161,6 +184,7 @@ func (d Deps) open(c *cobra.Command, cmd string, docs string, repoFlag string) (
 		env:       d.env(),
 		keyring:   d.keyring(),
 		linearGQL: d.LinearGraphQL,
+		linearFS:  d.LinearFiles,
 	}, nil
 }
 
@@ -219,13 +243,32 @@ func Command(d Deps) *cobra.Command {
 	root.PersistentFlags().Bool("linear", false, "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）")
 	const sess = registry.CallerSession
 
-	labels := leaf("labels <docs>", "建出缺的 status / priority / kind（bug、feature、improvement、rollout）/ type label，列出多余的（--prune 删掉）", sess,
+	labels := leaf("labels <docs>", "建出缺的 status / priority / kind（bug、feature、improvement、rollout）/ type label，列出多余的（--prune 删掉）；Linear 上只读不写，JSON：还不知道团队时列出 key 能看到的团队，知道团队（ISSUE_TRACKER.md 或 --team）时列出它的状态、label 组、triageEnabled、autoCloseParentIssues，和 ISSUE_TRACKER.md 写了、团队里没有的名字", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "labels", arg(args, 0), "")
 			if err != nil {
 				return err
 			}
 			prune, _ := cmd.Flags().GetBool("prune")
+			team, _ := cmd.Flags().GetString("team")
+			if s.linear {
+				if prune {
+					return fmt.Errorf("Linear 上 labels 只读：label 由团队管，不建也不删（--prune 不收）")
+				}
+				lc, err := s.linearClient()
+				if err != nil {
+					return err
+				}
+				v, err := LinearLabels(lc, s.docs, team)
+				if err != nil {
+					return err
+				}
+				s.json(v)
+				return nil
+			}
+			if team != "" {
+				return fmt.Errorf("--team 只在 Linear 上用（读那个团队的状态与 label）")
+			}
 			types, err := ReadTypes(s.docs)
 			if err != nil {
 				return err
@@ -252,8 +295,9 @@ func Command(d Deps) *cobra.Command {
 			return nil
 		})
 	labels.Flags().Bool("prune", false, "删掉状态、优先级、类型、分类和保留清单之外的 label")
+	labels.Flags().String("team", "", "Linear：读这个团队（key，如 ENG）；ISSUE_TRACKER.md 还没写团队时用")
 
-	typ := leaf("type <docs> <n> <parent[/child]>...", "把 #n 的 type:* label 设成项目分类里的给定值", sess,
+	typ := leaf("type <docs> <n> <parent[/child]>...", "把 #n 的 type:* label 设成项目分类里的给定值（Linear 上是「分类 label」写的模块 label，不碰阶段与类型 label）", sess,
 		"dyna issues labels <docs>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "type", arg(args, 0), "")
 			if err != nil {
@@ -261,6 +305,22 @@ func Command(d Deps) *cobra.Command {
 			}
 			if len(args) < 3 {
 				return fmt.Errorf("usage: dyna issues type <docs> <issue 号> <父类[/子类]>...")
+			}
+			if s.linear {
+				r, err := ref(args[1], "issue")
+				if err != nil {
+					return err
+				}
+				lc, err := s.linearClient()
+				if err != nil {
+					return err
+				}
+				got, err := LinearType(lc, s.docs, r, args[2:])
+				if err != nil {
+					return err
+				}
+				s.println(fmt.Sprintf("%s: %s", r.Key, strings.Join(got, " ")))
+				return nil
 			}
 			n, err := num(args[1], "issue")
 			if err != nil {
@@ -508,7 +568,7 @@ func Command(d Deps) *cobra.Command {
 
 	body.Flags().Bool("parent", false, "按父 issue 的四节核")
 
-	priority := leaf("priority <docs> <P0|P1|P2|P3|none> <n>...", "换 issue 的 priority:* label（none：只去掉）", sess,
+	priority := leaf("priority <docs> <P0|P1|P2|P3|none> <n>...", "换 issue 的 priority:* label（none：只去掉）；Linear 上写 issue 的优先级（P0–P3 → 1–4，none → 0）", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "priority", arg(args, 0), "")
 			if err != nil {
@@ -516,6 +576,26 @@ func Command(d Deps) *cobra.Command {
 			}
 			if len(args) < 3 {
 				return fmt.Errorf("usage: dyna issues priority <docs> <P0|P1|P2|P3|none> <issue 号>...")
+			}
+			if s.linear {
+				var refs []spec.IssueRef
+				for _, x := range args[2:] {
+					r, err := ref(x, "issue")
+					if err != nil {
+						return err
+					}
+					refs = append(refs, r)
+				}
+				if _, err := LinearPriorityValue(args[1]); err != nil {
+					return err
+				}
+				lc, err := s.linearClient()
+				if err != nil {
+					return err
+				}
+				lines, err := LinearPriority(lc, args[1], refs)
+				s.println(lines...)
+				return err
 			}
 			var lines []string
 			for _, x := range args[2:] {
@@ -537,7 +617,7 @@ func Command(d Deps) *cobra.Command {
 			return nil
 		})
 
-	kind := leaf("kind <docs> <n> <"+strings.Join(Kinds, "|")+">", "换 issue 的 kind:* label（先加新的、再去掉别的 kind:*；已经是这个就不动）；rollout 只给已经有子 issue 的放量父 issue", sess,
+	kind := leaf("kind <docs> <n> <"+strings.Join(Kinds, "|")+">", "换 issue 的 kind:* label（先加新的、再去掉别的 kind:*；已经是这个就不动）；rollout 只给已经有子 issue 的放量父 issue；Linear 上换「分类 label」写的类型 label 组里的 Bug / Feature / Improvement，rollout 拒", sess,
 		"dyna issues labels <docs>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "kind", arg(args, 0), "")
 			if err != nil {
@@ -545,6 +625,25 @@ func Command(d Deps) *cobra.Command {
 			}
 			if len(args) != 3 {
 				return fmt.Errorf("usage: dyna issues kind <docs> <issue 号> <%s>", strings.Join(Kinds, "|"))
+			}
+			if s.linear {
+				r, err := ref(args[1], "issue")
+				if err != nil {
+					return err
+				}
+				if args[2] == RolloutKind {
+					return fmt.Errorf("%s 在 Linear 项目上不用：放量父 issue 只在 GitHub 项目上用，Linear 上要挡用 blocked by", KindPrefix+RolloutKind)
+				}
+				lc, err := s.linearClient()
+				if err != nil {
+					return err
+				}
+				got, err := LinearKind(lc, s.docs, r, args[2])
+				if err != nil {
+					return err
+				}
+				s.println(fmt.Sprintf("%s: %s", r.Key, got))
+				return nil
 			}
 			n, err := num(args[1], "issue")
 			if err != nil {
@@ -617,7 +716,7 @@ func Command(d Deps) *cobra.Command {
 	list.Flags().Bool("top-level", false, "只留不是子 issue 的")
 	list.Flags().String("parent", "", "只留这个 issue 的子 issue（GitHub 号或 Linear key）")
 
-	backlog := leaf("backlog <docs> [limit]", "JSON：没有 status:* 的 open issue，最老的在前；等人补而没人答的不列", sess,
+	backlog := leaf("backlog <docs> [limit]", "JSON：没有 status:* 的 open issue（Linear 上：阶段是 backlog 的开着的 issue），最老的在前；等人补而没人答的不列", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "backlog", arg(args, 0), "")
 			if err != nil {
@@ -629,6 +728,18 @@ func Command(d Deps) *cobra.Command {
 					return err
 				}
 			}
+			if s.linear {
+				lc, err := s.linearClient()
+				if err != nil {
+					return err
+				}
+				rows, err := LinearBacklog(lc, s.docs, limit)
+				if err != nil {
+					return err
+				}
+				s.json(rows)
+				return nil
+			}
 			rows, err := Backlog(s.gh, limit)
 			if err != nil {
 				return err
@@ -637,7 +748,7 @@ func Command(d Deps) *cobra.Command {
 			return nil
 		})
 
-	note := leaf("note <docs> <n> <body-file>", "在 #n 上评论，第一行是 idea-loop 的标记（HTML 注释，GitHub 不显示）", sess,
+	note := leaf("note <docs> <n> <body-file>", "在 #n 上评论，第一行是 idea-loop 的标记（HTML 注释，GitHub 不显示）；Linear 上不加标记", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "note", arg(args, 0), "")
 			if err != nil {
@@ -645,6 +756,29 @@ func Command(d Deps) *cobra.Command {
 			}
 			if len(args) < 3 {
 				return fmt.Errorf("usage: dyna issues note <docs> <issue 号> <正文文件>")
+			}
+			if s.linear {
+				r, err := ref(args[1], "issue")
+				if err != nil {
+					return err
+				}
+				text, err := bodyFile(args[2])
+				if err != nil {
+					return err
+				}
+				lc, err := s.linearClient()
+				if err != nil {
+					return err
+				}
+				url, err := LinearNote(lc, r, text)
+				if err != nil {
+					return err
+				}
+				if url != "" {
+					url = " " + url
+				}
+				s.println(fmt.Sprintf("%s: 已评论%s", r.Key, url))
+				return nil
 			}
 			n, err := num(args[1], "issue")
 			if err != nil {

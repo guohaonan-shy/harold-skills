@@ -2,6 +2,7 @@ package issues
 
 import (
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -80,7 +81,7 @@ func ReadView(gh GH, n int) (Read, error) {
 }
 
 func readCommand(d Deps) *cobra.Command {
-	return leaf("read <docs> <n>", "JSON：#n 的标题、状态、label、负责人、正文和全部评论（包 gh issue view）", registry.CallerSession,
+	return leaf("read <docs> <n>", "JSON：#n 的标题、状态、label、负责人、正文和全部评论（包 gh issue view）；Linear 上另有优先级、父 issue，正文与评论里 uploads.linear.app 的文件带 key 下到本机临时目录，files 列出原链接与本地路径（下不了的写原因）", registry.CallerSession,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "read", arg(args, 0), "")
 			if err != nil {
@@ -88,6 +89,23 @@ func readCommand(d Deps) *cobra.Command {
 			}
 			if len(args) < 2 {
 				return fmt.Errorf("usage: dyna issues read <docs> <issue 号>")
+			}
+			if s.linear {
+				r, err := ref(args[1], "issue")
+				if err != nil {
+					return err
+				}
+				lc, err := s.linearClient()
+				if err != nil {
+					return err
+				}
+				files, why := s.linearFiles()
+				v, err := LinearReadIssue(lc, s.docs, r, files, why, filepath.Join(s.tempDir(), "dyna-linear-files"))
+				if err != nil {
+					return err
+				}
+				s.json(v)
+				return nil
 			}
 			n, err := num(args[1], "issue")
 			if err != nil {

@@ -1263,10 +1263,7 @@ func TestInALinearProjectTheCommandsThatWriteGitHubAreRefusedAndGHIsNeverCalled(
 	p := docsWith(t, nil, str(linearStageTracker), "")
 	body := fileWith(t, goodBody)
 	lines := map[string][]string{
-		"labels": {"labels", p.docs}, "type": {"type", p.docs, "1", "seo"},
-		"migrate": {"migrate", p.docs}, "new": {"new", p.docs, "标题", body}, "priority": {"priority", p.docs, "P0", "1"},
-		"kind":    {"kind", p.docs, "1", "bug"},
-		"backlog": {"backlog", p.docs}, "note": {"note", p.docs, "1", body},
+		"migrate": {"migrate", p.docs}, "new": {"new", p.docs, "标题", body},
 		"sub": {"sub", "list", p.docs, "1"}, "block": {"block", "list", p.docs, "1"},
 	}
 	for cmd, argv := range lines {

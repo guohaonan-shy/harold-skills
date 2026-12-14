@@ -1649,7 +1649,7 @@
       "command": "issues backlog",
       "module": "issues",
       "use": "backlog <docs> [limit]",
-      "summary": "JSON：没有 status:* 的 open issue，最老的在前；等人补而没人答的不列",
+      "summary": "JSON：没有 status:* 的 open issue（Linear 上：阶段是 backlog 的开着的 issue），最老的在前；等人补而没人答的不列",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -1873,7 +1873,7 @@
       "command": "issues kind",
       "module": "issues",
       "use": "kind <docs> <n> <bug|feature|improvement|rollout>",
-      "summary": "换 issue 的 kind:* label（先加新的、再去掉别的 kind:*；已经是这个就不动）；rollout 只给已经有子 issue 的放量父 issue",
+      "summary": "换 issue 的 kind:* label（先加新的、再去掉别的 kind:*；已经是这个就不动）；rollout 只给已经有子 issue 的放量父 issue；Linear 上换「分类 label」写的类型 label 组里的 Bug / Feature / Improvement，rollout 拒",
       "caller": "session",
       "next": "dyna issues labels <docs>",
       "args": [
@@ -1898,7 +1898,7 @@
       "command": "issues labels",
       "module": "issues",
       "use": "labels <docs>",
-      "summary": "建出缺的 status / priority / kind（bug、feature、improvement、rollout）/ type label，列出多余的（--prune 删掉）",
+      "summary": "建出缺的 status / priority / kind（bug、feature、improvement、rollout）/ type label，列出多余的（--prune 删掉）；Linear 上只读不写，JSON：还不知道团队时列出 key 能看到的团队，知道团队（ISSUE_TRACKER.md 或 --team）时列出它的状态、label 组、triageEnabled、autoCloseParentIssues，和 ISSUE_TRACKER.md 写了、团队里没有的名字",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -1913,6 +1913,13 @@
           "required": false,
           "value": "bool",
           "description": "删掉状态、优先级、类型、分类和保留清单之外的 label"
+        },
+        {
+          "name": "team",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "Linear：读这个团队（key，如 ENG）；ISSUE_TRACKER.md 还没写团队时用"
         }
       ]
     },
@@ -2090,7 +2097,7 @@
       "command": "issues note",
       "module": "issues",
       "use": "note <docs> <n> <body-file>",
-      "summary": "在 #n 上评论，第一行是 idea-loop 的标记（HTML 注释，GitHub 不显示）",
+      "summary": "在 #n 上评论，第一行是 idea-loop 的标记（HTML 注释，GitHub 不显示）；Linear 上不加标记",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -2115,7 +2122,7 @@
       "command": "issues priority",
       "module": "issues",
       "use": "priority <docs> <P0|P1|P2|P3|none> <n>...",
-      "summary": "换 issue 的 priority:* label（none：只去掉）",
+      "summary": "换 issue 的 priority:* label（none：只去掉）；Linear 上写 issue 的优先级（P0–P3 → 1–4，none → 0）",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -2156,7 +2163,7 @@
       "command": "issues read",
       "module": "issues",
       "use": "read <docs> <n>",
-      "summary": "JSON：#n 的标题、状态、label、负责人、正文和全部评论（包 gh issue view）",
+      "summary": "JSON：#n 的标题、状态、label、负责人、正文和全部评论（包 gh issue view）；Linear 上另有优先级、父 issue，正文与评论里 uploads.linear.app 的文件带 key 下到本机临时目录，files 列出原链接与本地路径（下不了的写原因）",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -2434,7 +2441,7 @@
       "command": "issues type",
       "module": "issues",
       "use": "type <docs> <n> <parent[/child]>...",
-      "summary": "把 #n 的 type:* label 设成项目分类里的给定值",
+      "summary": "把 #n 的 type:* label 设成项目分类里的给定值（Linear 上是「分类 label」写的模块 label，不碰阶段与类型 label）",
       "caller": "session",
       "next": "dyna issues labels <docs>",
       "args": [

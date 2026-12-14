@@ -582,4 +582,6 @@ func TestLinearE2E(t *testing.T) {
 		}
 		mustMatch(t, `父 issue|in-progress`, r.err)
 	})
+
+	runLinearE2EFields(t, env, do, apiKey)
 }
