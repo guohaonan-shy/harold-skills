@@ -11,6 +11,7 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/hookio"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/spec"
 )
 
 // ---------- read: gh issue view ----------
@@ -169,48 +170,55 @@ func ListBlockers(gh GH, n int) ([]Blocker, error) {
 }
 
 func blockCommand(d Deps) *cobra.Command {
-	group := registry.Group("block", "挡路关系：标、去、列（包 GitHub 的 blocked_by）")
-	two := func(name string) func(cmd *cobra.Command, args []string) (*session, int, int, error) {
-		return func(cmd *cobra.Command, args []string) (*session, int, int, error) {
+	group := registry.Group("block", "挡路关系：标、去、列（GitHub 包 blocked_by，Linear 是 blocks 关系）")
+	// two runs one write: GitHub's op on numbers, or Linear's on keys; done is the line it prints.
+	two := func(name string, op func(GH, int, int) error, linearOp func(*LinearClient, spec.IssueRef, spec.IssueRef) error, done string) func(cmd *cobra.Command, args []string) error {
+		return func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "block", arg(args, 0), "")
 			if err != nil {
-				return nil, 0, 0, err
+				return err
 			}
 			if len(args) < 3 {
-				return nil, 0, 0, fmt.Errorf("usage: dyna issues block %s <docs> <被挡的 issue 号> <挡路的 issue 号>", name)
+				return fmt.Errorf("usage: dyna issues block %s <docs> <被挡的 issue 号> <挡路的 issue 号>", name)
+			}
+			if s.linear {
+				n, err := linearRef(args[1], "issue")
+				if err != nil {
+					return err
+				}
+				b, err := linearRef(args[2], "挡路的 issue")
+				if err != nil {
+					return err
+				}
+				lc, err := s.linearClient()
+				if err != nil {
+					return err
+				}
+				if err := linearOp(lc, n, b); err != nil {
+					return err
+				}
+				s.println(fmt.Sprintf("%s: "+done, n.Key, b.Key))
+				return nil
 			}
 			n, err := num(args[1], "issue")
 			if err != nil {
-				return nil, 0, 0, err
+				return err
 			}
 			b, err := num(args[2], "挡路的 issue")
-			return s, n, b, err
+			if err != nil {
+				return err
+			}
+			if err := op(s.gh, n, b); err != nil {
+				return err
+			}
+			s.println(fmt.Sprintf("#%d: "+done, n, fmt.Sprintf("#%d", b)))
+			return nil
 		}
 	}
 	add := leaf("add <docs> <n> <blocker>", "标：#n 被 #blocker 挡着", registry.CallerSession, "dyna issues block list <docs> <n>",
-		func(cmd *cobra.Command, args []string) error {
-			s, n, b, err := two("add")(cmd, args)
-			if err != nil {
-				return err
-			}
-			if err := AddBlocker(s.gh, n, b); err != nil {
-				return err
-			}
-			s.println(fmt.Sprintf("#%d: 被 #%d 挡着", n, b))
-			return nil
-		})
+		two("add", AddBlocker, LinearBlockAdd, "被 %s 挡着"))
 	remove := leaf("remove <docs> <n> <blocker>", "去：#n 不再被 #blocker 挡着", registry.CallerSession, "dyna issues block list <docs> <n>",
-		func(cmd *cobra.Command, args []string) error {
-			s, n, b, err := two("remove")(cmd, args)
-			if err != nil {
-				return err
-			}
-			if err := RemoveBlocker(s.gh, n, b); err != nil {
-				return err
-			}
-			s.println(fmt.Sprintf("#%d: 不再被 #%d 挡着", n, b))
-			return nil
-		})
+		two("remove", RemoveBlocker, LinearBlockRemove, "不再被 %s 挡着"))
 	list := leaf("list <docs> <n>", "列：JSON，挡着 #n 的 issue", registry.CallerSession, "dyna issues show <docs> <n>",
 		func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "block", arg(args, 0), "")
@@ -219,6 +227,9 @@ func blockCommand(d Deps) *cobra.Command {
 			}
 			if len(args) < 2 {
 				return fmt.Errorf("usage: dyna issues block list <docs> <issue 号>")
+			}
+			if s.linear {
+				return s.linearRows(args[1], LinearBlockList)
 			}
 			n, err := num(args[1], "issue")
 			if err != nil {

@@ -114,6 +114,24 @@ func (s *session) linearFiles() (LinearFiles, error) {
 	return NewLinearFilesHTTP(key, nil), nil
 }
 
+// linearRows prints, as JSON, the rows a Linear `list` subcommand reads for the issue v.
+func (s *session) linearRows(v string, read func(*LinearClient, string, spec.IssueRef) ([]LinearIssueRow, error)) error {
+	r, err := linearRef(v, "issue")
+	if err != nil {
+		return err
+	}
+	lc, err := s.linearClient()
+	if err != nil {
+		return err
+	}
+	rows, err := read(lc, s.docs, r)
+	if err != nil {
+		return err
+	}
+	s.json(rows)
+	return nil
+}
+
 // tempDir is where downloaded files go: $TMPDIR (as the session's environment has it), else the system's.
 func (s *session) tempDir() string {
 	if t := s.env("TMPDIR"); t != "" {
@@ -209,6 +227,14 @@ func ref(v, what string) (spec.IssueRef, error) {
 		return spec.IssueRef{Key: v}, nil
 	}
 	return spec.IssueRef{}, fmt.Errorf("%s「%s」不是 GitHub 的号（12）也不是 Linear 的号（FA-577）", what, v)
+}
+
+// linearRef is an issue reference on a Linear project: a key such as FA-577, refused before any request otherwise.
+func linearRef(v, what string) (spec.IssueRef, error) {
+	if !linearKey.MatchString(v) {
+		return spec.IssueRef{}, fmt.Errorf("%s「%s」不是 Linear 的号（形如 FA-577）", what, v)
+	}
+	return spec.IssueRef{Key: v}, nil
 }
 
 func bodyFile(file string) (string, error) {
@@ -430,11 +456,15 @@ func Command(d Deps) *cobra.Command {
 				return err
 			}
 			if len(args) < 3 {
-				return fmt.Errorf("usage: dyna issues set <docs> <状态> <issue 号>... [--comment=<文字>] [--skip-design] [--repair]")
+				return fmt.Errorf("usage: dyna issues set <docs> <状态> <issue 号>... [--comment=<文字>] [--skip-design] [--repair] [--duplicate-of=<原号>]")
 			}
 			opts, err := flipOpts(cmd, s)
 			if err != nil {
 				return err
+			}
+			dupOf, _ := cmd.Flags().GetString("duplicate-of")
+			if dupOf != "" && args[1] != "canceled" {
+				return fmt.Errorf("--duplicate-of 只和 canceled 一起用（标成重复就是取消）")
 			}
 			if s.linear {
 				refs := make([]spec.IssueRef, 0, len(args)-2)
@@ -449,6 +479,15 @@ func Command(d Deps) *cobra.Command {
 				if err != nil {
 					return err
 				}
+				if dupOf != "" {
+					orig, err := linearRef(dupOf, "--duplicate-of")
+					if err != nil {
+						return err
+					}
+					lines, err := LinearCancelDuplicate(lc, s.gh, s.docs, refs, orig, opts)
+					s.println(lines...)
+					return err
+				}
 				lines, err := LinearSet(lc, s.gh, s.docs, args[1], refs, opts)
 				s.println(lines...)
 				return err
@@ -461,6 +500,18 @@ func Command(d Deps) *cobra.Command {
 				}
 				numbers = append(numbers, n)
 			}
+			if dupOf != "" {
+				orig, err := num(dupOf, "--duplicate-of")
+				if err != nil {
+					return err
+				}
+				for _, n := range numbers {
+					if n == orig {
+						return fmt.Errorf("#%d 不能标成跟自己重复", n)
+					}
+				}
+				opts.Comment = DuplicateComment(fmt.Sprintf("#%d", orig), opts.Comment)
+			}
 			opts.OnClose = s.closeHook()
 			lines, err := SetState(s.gh, s.docs, args[1], numbers, opts)
 			s.println(lines...)
@@ -468,6 +519,7 @@ func Command(d Deps) *cobra.Command {
 		})
 	set.Flags().String("comment", "", "翻状态时的评论（翻 backlog 必须写清停在哪；从 in-design 翻回 triage 必须写清推翻了 spec 的哪一句；带 --repair 时必须写明修复原因）")
 	set.Flags().Bool("skip-design", false, "没装 design 插件时跳过「设计已冻结」的核对")
+	set.Flags().String("duplicate-of", "", "只和 canceled 一起用：标成跟这个 issue 重复，评论自动带「跟 <原号> 重复」；Linear 上另挂 duplicate 关系（关系没挂上时重跑同一条命令，已是 canceled 的只补关系）")
 	set.Flags().Bool("repair", false, "修复 mismatch 或偏离阶段表的 issue：不核 Next，必须带 --comment 写明原因，直接按对照表写成目标阶段")
 
 	newCmd := leaf("new <docs> <title> <body-file>", "开 issue：先核正文的五节和同标题的 open issue；打印新号。带 --sub 开父 issue：正文核父 issue 的四节，挂上这些子 issue，优先级取它们里最高的。带 --kind=rollout --project=<号>… 开放量父 issue（要带 --sub：它是一个父 issue，正文也核四节，先建好各步再开）：放进这些 GitHub Project（它们属于仓库的所有者），并把这些 Project 里开着的同仓库 issue（它自己和它的子 issue 除外）标成被它挡着，在做的（in-progress / in-review）单列出来；之后 reconcile 每轮补标新进 Project 的，它关了就不再挡", sess,
@@ -493,8 +545,49 @@ func Command(d Deps) *cobra.Command {
 			priority, _ := flags.GetString("priority")
 			kind, _ := flags.GetString("kind")
 			typeValues, _ := flags.GetStringArray("type")
-			subs, _ := flags.GetIntSlice("sub")
+			subArgs, _ := flags.GetStringSlice("sub")
 			projects, _ := flags.GetIntSlice("project")
+			if s.linear && repo == "" {
+				if kind == RolloutKind || len(projects) > 0 {
+					return fmt.Errorf("--kind=%s / --project 在 Linear 项目上不用：放量父 issue 只在 GitHub 项目上用，Linear 上要挡用 dyna issues block", RolloutKind)
+				}
+				lc, err := s.linearClient()
+				if err != nil {
+					return err
+				}
+				if len(subArgs) > 0 {
+					if priority != "" || kind != "" || len(typeValues) > 0 {
+						return fmt.Errorf("父 issue 不带 --repo / --priority / --kind / --type：优先级取子 issue 里最高的，分类和类型留在子 issue 上")
+					}
+					var subs []spec.IssueRef
+					for _, a := range subArgs {
+						r, err := linearRef(a, "子 issue")
+						if err != nil {
+							return err
+						}
+						subs = append(subs, r)
+					}
+					key, err := LinearNewParent(lc, s.docs, args[1], body, state, subs)
+					if key != "" {
+						s.println(key)
+					}
+					return err
+				}
+				key, err := LinearNewIssue(lc, s.docs, NewIssueOpts{Title: args[1], Body: body, State: state, Priority: priority, Kind: kind, Types: typeValues})
+				if err != nil {
+					return err
+				}
+				s.println(key)
+				return nil
+			}
+			var subs []int
+			for _, a := range subArgs {
+				n, err := num(a, "子 issue")
+				if err != nil {
+					return err
+				}
+				subs = append(subs, n)
+			}
 			if kind == RolloutKind || len(projects) > 0 {
 				if kind != RolloutKind {
 					return fmt.Errorf("--project 只和 --kind=%s 一起用（放量父 issue 放进哪几个 GitHub Project）", RolloutKind)
@@ -540,7 +633,7 @@ func Command(d Deps) *cobra.Command {
 	newCmd.Flags().IntSlice("project", nil, "放量父 issue 放进、并据此标挡的 GitHub Project 的号（属于仓库的所有者），可重复或逗号分隔；只和 --kind=rollout 一起用")
 	newCmd.Flags().StringArray("type", nil, "分类，如 seo/blog，可重复")
 	newCmd.Flags().String("repo", "", "开在别的仓库：owner/repo")
-	newCmd.Flags().IntSlice("sub", nil, "开父 issue：挂在它下面的 issue 号，可重复或逗号分隔（父 issue 的 --state 是 backlog 或 triage，默认 triage）")
+	newCmd.Flags().StringSlice("sub", nil, "开父 issue：挂在它下面的 issue 号（GitHub 的 12、Linear 的 FA-577），可重复或逗号分隔（父 issue 的 --state 是 backlog 或 triage，默认 triage）")
 
 	body := leaf("body <docs> <body-file> [--parent]", "只核对正文的五节（--parent：父 issue 的四节）", sess,
 		"dyna issues new <docs> <title> <body-file>", func(cmd *cobra.Command, args []string) error {

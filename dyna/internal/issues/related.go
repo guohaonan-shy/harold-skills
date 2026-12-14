@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/spec"
 )
 
 // RelatedIssue is one row of `related list`.
@@ -96,7 +97,33 @@ func ListRelated(gh GH, repo string, n int) ([]RelatedIssue, error) {
 }
 
 func relatedCommand(d Deps) *cobra.Command {
-	group := registry.Group("related", "相关关系：标、去、列（包 GitHub 的 relatesTo，无向，设一次两端可见）")
+	group := registry.Group("related", "相关关系：标、去、列（GitHub 包 relatesTo，Linear 是 related 关系；无向，设一次两端可见）")
+	// linearMany runs a Linear write for each <other>, printing done (with both keys) after each.
+	linearMany := func(s *session, args []string, op func(*LinearClient, spec.IssueRef, spec.IssueRef) error, done string) error {
+		n, err := linearRef(args[1], "issue")
+		if err != nil {
+			return err
+		}
+		var others []spec.IssueRef
+		for _, a := range args[2:] {
+			o, err := linearRef(a, "相关 issue")
+			if err != nil {
+				return err
+			}
+			others = append(others, o)
+		}
+		lc, err := s.linearClient()
+		if err != nil {
+			return err
+		}
+		for _, o := range others {
+			if err := op(lc, n, o); err != nil {
+				return err
+			}
+			s.println(fmt.Sprintf("%s: "+done, n.Key, o.Key))
+		}
+		return nil
+	}
 	many := func(cmd *cobra.Command, name string, args []string) (*session, int, []int, error) {
 		s, err := d.open(cmd, "related", arg(args, 0), "")
 		if err != nil {
@@ -104,6 +131,9 @@ func relatedCommand(d Deps) *cobra.Command {
 		}
 		if len(args) < 3 {
 			return nil, 0, nil, fmt.Errorf("usage: dyna issues related %s <docs> <issue 号> <相关 issue 号>...", name)
+		}
+		if s.linear {
+			return s, 0, nil, nil
 		}
 		n, err := num(args[1], "issue")
 		if err != nil {
@@ -128,6 +158,9 @@ func relatedCommand(d Deps) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if s.linear {
+				return linearMany(s, args, LinearRelatedAdd, "相关 %s")
+			}
 			for _, o := range others {
 				if err := AddRelated(s.gh, n, o); err != nil {
 					return err
@@ -141,6 +174,9 @@ func relatedCommand(d Deps) *cobra.Command {
 			s, n, others, err := many(cmd, "remove", args)
 			if err != nil {
 				return err
+			}
+			if s.linear {
+				return linearMany(s, args, LinearRelatedRemove, "取消相关 %s")
 			}
 			for _, o := range others {
 				if err := RemoveRelated(s.gh, n, o); err != nil {
@@ -158,6 +194,9 @@ func relatedCommand(d Deps) *cobra.Command {
 			}
 			if len(args) < 2 {
 				return fmt.Errorf("usage: dyna issues related list <docs> <issue 号>")
+			}
+			if s.linear {
+				return s.linearRows(args[1], LinearRelatedList)
 			}
 			n, err := num(args[1], "issue")
 			if err != nil {

@@ -43,7 +43,7 @@ func LinearRefusal(cmd string) string {
 }
 
 // GithubOnly are the commands refused on a Linear project.
-var GithubOnly = map[string]bool{"migrate": true, "new": true, "sub": true, "block": true, "related": true}
+var GithubOnly = map[string]bool{"migrate": true}
 
 var skipRe = regexp.MustCompile(`(?im)^\s*(?:[-*]\s*)?(?:\|\s*)?(?:\*\*)?triage(?:\*\*)?\s*(?:[：:]|\|)\s*(?:\*\*)?跳过`)
 

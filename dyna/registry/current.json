@@ -2080,8 +2080,8 @@
           "name": "sub",
           "kind": "flag",
           "required": false,
-          "value": "intSlice",
-          "description": "开父 issue：挂在它下面的 issue 号，可重复或逗号分隔（父 issue 的 --state 是 backlog 或 triage，默认 triage）"
+          "value": "stringSlice",
+          "description": "开父 issue：挂在它下面的 issue 号（GitHub 的 12、Linear 的 FA-577），可重复或逗号分隔（父 issue 的 --state 是 backlog 或 triage，默认 triage）"
         },
         {
           "name": "type",
@@ -2328,6 +2328,13 @@
           "required": false,
           "value": "string",
           "description": "翻状态时的评论（翻 backlog 必须写清停在哪；从 in-design 翻回 triage 必须写清推翻了 spec 的哪一句；带 --repair 时必须写明修复原因）"
+        },
+        {
+          "name": "duplicate-of",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "只和 canceled 一起用：标成跟这个 issue 重复，评论自动带「跟 <原号> 重复」；Linear 上另挂 duplicate 关系（关系没挂上时重跑同一条命令，已是 canceled 的只补关系）"
         },
         {
           "name": "repair",

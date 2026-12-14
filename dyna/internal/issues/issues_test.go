@@ -1262,10 +1262,7 @@ func linearPR(number int, title, body, state string, draft bool) *fPR {
 func TestInALinearProjectTheCommandsThatWriteGitHubAreRefusedAndGHIsNeverCalled(t *testing.T) {
 	p := docsWith(t, nil, str(linearStageTracker), "")
 	body := fileWith(t, goodBody)
-	lines := map[string][]string{
-		"migrate": {"migrate", p.docs}, "new": {"new", p.docs, "标题", body},
-		"sub": {"sub", "list", p.docs, "1"}, "block": {"block", "list", p.docs, "1"},
-	}
+	lines := map[string][]string{"migrate": {"migrate", p.docs}}
 	for cmd, argv := range lines {
 		r := cli(p, nil, nil, append([]string{"issues"}, argv...)...)
 		refused(t, r, `Linear`)

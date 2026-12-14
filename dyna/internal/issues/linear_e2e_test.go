@@ -584,4 +584,5 @@ func TestLinearE2E(t *testing.T) {
 	})
 
 	runLinearE2EFields(t, env, do, apiKey)
+	runLinearE2ERelations(t, env, apiKey)
 }
