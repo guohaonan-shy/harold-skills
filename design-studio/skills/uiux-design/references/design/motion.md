@@ -1,12 +1,12 @@
-# Motion — law, loop, and verification
+# Motion — law, build, and verification
 
-Read after the static composition is signed off (`通过` and frozen), to decide whether to open the
-motion stage and then to run it. Timing a layout that is still moving is animating something that will
-change. The law below is adapted from motion-anything's `MOTION-SPEC.md` (Apache-2.0; itself aligned
-with Material motion, Apple HIG, and Emil Kowalski's principles). **The target project's `DESIGN.md`
-Motion chapter wins on any conflict** (it holds global principles, bans, and house duration/easing
-tokens — no list of specific animations); this file quantifies what it leaves open and is the default
-law when there is none (design-law's "Precedence").
+Read when the human names a motion ([drawing.md](../drawing.md), 「动效」): to decide whether it earns a place, then to
+build and verify it on the signed-off static version. The law below is adapted from motion-anything's
+`MOTION-SPEC.md` (Apache-2.0; itself aligned with Material motion, Apple HIG, and Emil Kowalski's principles). **The
+target project's `DESIGN.md` Motion chapter wins on any conflict** (it holds global principles, bans, and house
+duration/easing tokens, no list of specific animations); this file quantifies what it leaves open and is the default
+law when there is none ([design-law.md](design-law.md), "Whose word wins"). The motion tells are in
+[slop.md](slop.md), "Motion".
 
 ## 开不开 — when to open
 
@@ -75,9 +75,8 @@ micro-interactions are almost always `fast`.
 | `spring-soft` | spring(stiffness ~170, damping ~26) | organic feel; hover lift |
 | `spring-snappy` | spring(stiffness ~300–380, damping ~30–32) | crisp controls; e.g. `tab-indicator` = spring(380, 32) |
 
-Linear is for continuous loops only (spinners). **No bounce/elastic in-app** — overshoot reads
-playful/toy-like, a marketing-register decision. Lint's **`bounce-easing`** flags the keywords
-`bounce`/`elastic` and any cubic-bezier with an overshoot control point (`y > 1` or `y < 0`).
+Linear is for continuous loops only (spinners). **No bounce/elastic in-app**: overshoot reads
+playful/toy-like, a marketing-register decision *(lint: `bounce-easing`)*.
 
 ## Restraint budget
 
@@ -102,12 +101,9 @@ moment" count as a **sum** — pick one.
 
 ## Performance and craft rules
 
-- Animate **`transform` and `opacity` only**. Lint's **`layout-transition`** flags `transition` /
-  `transition-property` touching `width`, `height`, `top`, `left`, `right`, `bottom`, `margin*`,
-  `padding*`, or `all`: a layout-triggering property recomputes layout every frame (layout thrash)
-  instead of compositing on the GPU. A translate replaces a top/left animation; a scale replaces most
-  width/height animations. **`transition: all` is banned outright** — it silently animates whatever
-  layout property gets added later; name the 1–2 properties actually transitioned.
+- Animate **`transform` and `opacity` only**: a layout-triggering property recomputes layout every frame
+  instead of compositing on the GPU; a translate replaces a top/left animation, a scale most width/height
+  animations. Name the 1–2 properties actually transitioned, never `transition: all` *(lint: `layout-transition`)*.
 - `will-change` sparingly; remove it after the animation ends. Target 60fps; if a pattern can't hold
   it, simplify. Clean up: cancel timers/rAF, remove injected DOM (particles).
 - **Set `transform-origin` explicitly** with any `scale`/`rotate` — the default `50% 50%` is rarely
@@ -135,15 +131,6 @@ scale/opacity cue), `crossfade`, or `none` (instant end state).
   (a tab indicator showing which tab is active) imperceptible. The reduced variant still *shows* the
   change (snap, crossfade, instant swap).
 - The flashing floor (WCAG 2.3.1) is in `accessibility-baseline.md`.
-
-## Motion slop catalog
-
-Extends the restraint budget; the visual catalog is in [critique.md](critique.md).
-
-- **pulsing-dot** — a decorative pulsing status dot with no real state change; a pulse is earned only
-  by a genuine live-data transition, otherwise a static indicator with a label.
-- **marquee** — auto-scrolling ticker/logo-strip motion (banned visually too).
-- **image-hover-transform** — scale/rotate-on-hover with no functional reason.
 
 ## Freezable timeline — how motion is verified
 
@@ -193,109 +180,45 @@ Bits). **Respect `avoid_when` + `restraint`** in each yaml: a recipe whose `avoi
 context is discarded, whatever it looks like. **Adapt into the project's language** (the tokens above
 + `DESIGN.md`), never paste defaults.
 
-## The loop (A build · B gates · C human sign-off · D React)
+## Build on the canvas
 
-This is the review lens for **all** motion, split by concern, not chronology: motion edits made while
-redesigning a component that already ships motion (retuning or removing a GSAP loop during a static
-redesign) go through B's gates too before any port.
-
-**Inputs** from the static protocol: the approved static preview HTML (you add behavior, not
-redesign — start from this exact file so it stays pixel-faithful); the entry altitude, concept,
-register and state contract; the route's context matrix, which motion verification repeats. Without a
-frozen static UI, stop and run [static-protocol.md](static-protocol.md) first. **Setup:**
-[design-law.md](design-law.md) (register dials, close-out) and this file; `DESIGN.md` if present;
-the sibling shipped components whose interactions you must match or extend.
-
-### A · Build in the browser
-
-1. **Motion concept**, written: for each moving/interactive element — its one-sentence reason, its
-   category (entrance / hover-press / state-transition / …, motion-anything's MOTION-SPEC §7
-   taxonomy), and its duration & easing tokens (the project's own when its Motion chapter has them).
-   Sum the entrances against the restraint budget before building.
-2. **Parts, not paste**: component/motion libraries + the project's own (`motion` / framer v12,
-   `gsap`, sibling components) + the recipe library; adapt everything into the project's tokens.
+1. **Motion concept**, written: for each moving/interactive element, its one-sentence reason, its category
+   (entrance / hover-press / state-transition / …, motion-anything's MOTION-SPEC §7 taxonomy), and its duration &
+   easing tokens (the project's own when its Motion chapter has them). Sum the entrances against the restraint
+   budget before building.
+2. **Parts, not paste**: component/motion libraries + the project's own (`motion` / framer v12, `gsap`, sibling
+   components) + the recipe library; adapt everything into the project's tokens. Match or extend the interactions
+   of the sibling shipped components.
 3. **Build on the static HTML**: copy the signed-off static version to
-   `docs/design/tmp/<设计名>/canvas/motion-v1.html` and version up from there
-   ([canvas.md](../canvas.md); the lint hook watches it too). On a canvas with `canvas.js` it is a
-   canvas too: one block per motion, its script attached with the canvas's `taste.setup('<block id>',
-   (root) => …)` (scripts inside a `<template>` are dropped), looping on its own with a pause. The
-   static versions carry no autoplaying script: the comparison can only freeze CSS animations.
-   React-heavy preview →
-   inline `react@18.3.1` + `react-dom@18.3.1` + `@babel/standalone` + framer (`window.Motion`); else
-   plain HTML + CSS + small JS on the tokens. Motion is a layer on top: a layout problem found here is
-   written down and sent back to the static loop, never quietly re-skinned.
-4. **Expose the freezable timeline.**
-5. **Reduced motion**, per its section.
-6. Open it as a `file://` address and drive it with the session's headless browser tool (the
-   caller's way of using it, when the task gives one): navigate, interact, capture.
-
-### B · Review gates to convergence
-
-1. **Gate 1 — mechanical lint** (automatic on every write): brand rules plus `layout-transition` and
-   `bounce-easing`, all native to the design lint. P0 = build error.
-2. **Gate 2 — motion-craft audit**, self-contained, with
-   [accessibility-baseline.md](accessibility-baseline.md): a11y (real semantics, focus order,
-   keyboard — including mid-animation, per "Performance and craft rules"), perf (offscreen pause, no
-   unbounded blur/filter), the inherited context matrix (public surfaces include 390 / 360; bounded
-   components their real container modes and consequential dimensions), the motion slop catalog, the
-   Motion Pyramid, and [critique.md](critique.md) for usability that motion touches. Re-audit until no
-   P0/P1.
-3. **Gate 3 — deterministic frame check**, per "Freezable timeline", plus the reduced-motion check.
-4. **Gate 4 — Definition of done**, item by item, plus design-law's close-out protocol and the
-   `drawing.md` 「签字前检查」 items. An item that can't be ticked is a finding.
-
-**Pass = lint clean AND audit clean AND the frame check demonstrates the motion AND DoD fully ticked.**
-
-### C · ui-master on frames, then the human
-
-A motion round is an ordinary round (the human names the motion in a decision; the session sends the judge **frame sequences** instead of screenshots):
-`__maTimeline.seek(t)` at t = 0 / mid / end (plus keyframes you care about), in time order; for scroll
-and pointer interactions the timeline can't cover, before / during / after. The intent sentence, the
-three things never given to the judge and the round's report are the same as for static.
-
-When the motion is done, the human watches the running preview. The hand-back's 「改了什么」
-carries: each motion's reason sentence and tokens, how reduced motion falls back, the restraint tally
-for the viewport, the frame-evidence paths, responsive notes, and every `DESIGN.md` deviation and why.
-Read a cluster of fine notes as one rule. **No React until the human signs off.**
-
-On sign-off, Distill-back per design-law: a genuinely new in-app motion pattern becomes a candidate
-naming the motion object it will hang on, shaped as a global principle for the Motion chapter; the
-motion file itself, with the specific parameters and the candidate, is written from the final canvas
-at the pre-merge archive (object shape in `design-studio:design-archive`: its 「图的实体」 and
-「写对象文件」). A new motion goes only into the motion file and the candidate, never straight into
-`DESIGN.md`.
-
-### D · Port to React (only after sign-off)
-
-The port mechanics belong to whoever implements the frozen canvas (component tree by state
-ownership, data-contract changes, token attribution, the measurement loop). What stays here is the
-**motion-specific re-verification** its pixel comparators can't see:
-
-- **Reuse, don't reimplement** — extend the real shipped component (keep its existing interactions);
-  use the project's `ui/` + `motion`/`gsap`; carry the motion faithfully — same tokens, same
-  choreography.
-- **Re-verify in the live app** with the browser capability (the port can regress timing or break reduced
-  motion): the Gate 3 frame check (the `__maTimeline` handle behind a dev flag, or capture over time),
-  across the inherited context matrix.
-- **Freeze record**: export key states to PNG under the project's design source-of-truth dir (e.g.
-  `docs/source-of-truth/design/`), then start the worktree's dev servers and hand the URLs to the user
-  for manual validation (per the project's CLAUDE.md, if defined), before the PR.
+   `docs/design/tmp/<设计名>/canvas/motion-v1.html` and version up from there ([canvas.md](../canvas.md); the lint
+   hook watches it too). On a canvas with `canvas.js` it is a canvas too: one block per motion, its script attached
+   with the canvas's `taste.setup('<block id>', (root) => …)` (scripts inside a `<template>` are dropped), looping on
+   its own with a pause. The static versions carry no autoplaying script: the comparison can only freeze CSS
+   animations. React-heavy preview → inline `react@18.3.1` + `react-dom@18.3.1` + `@babel/standalone` + framer
+   (`window.Motion`); else plain HTML + CSS + small JS on the tokens. Motion is a layer on top: a layout problem
+   found here is written down and put to the human, never quietly re-skinned.
+4. **Expose the freezable timeline** and the **reduced-motion** fallback, per their sections.
+5. Open it as a `file://` address and drive it with the session's headless browser tool (the caller's way of using
+   it, when the task gives one): navigate, interact, capture.
 
 ## Definition of done
 
-Every produced motion:
+Before a motion version goes to the judge or the human, every produced motion:
 
-- [ ] Serves feedback, continuity, or attention — stated in one sentence in the review list.
+- [ ] Serves feedback, continuity, or attention, stated in one sentence in `notes.md`; clears the Motion Pyramid.
 - [ ] Duration + easing from the tokens, appropriate to element size.
-- [ ] Within the restraint budget; in-app additionally within the whitelist.
-- [ ] Transforms/opacity only; cleans up after itself.
+- [ ] Within the restraint budget; in-app additionally within the whitelist; none of [slop.md](slop.md)'s motion
+      entries.
+- [ ] Transforms/opacity only; cleans up after itself; keeps focus and keyboard order mid-animation
+      ([accessibility-baseline.md](accessibility-baseline.md)); pauses offscreen.
 - [ ] Working `prefers-reduced-motion` fallback; content visible without the transition.
-- [ ] Preview exposes `__maTimeline.seek(t)` and the frame check ran.
-- [ ] A new in-app pattern carries its candidate.
+- [ ] The canvas exposes `__maTimeline.seek(t)` and the frame check ran.
+- [ ] Usability the motion touches passes [critique.md](critique.md).
 
-## What this is not
-
-- Not for designing the static visual/layout, and not a place to silently redesign it.
-- Not "animate everything": the whitelist and the restraint budget are the default.
-- Not verified by a single screenshot or `getComputedStyle` — only seek-frame evidence counts.
-- Not Pencil (retired).
+A motion round is an ordinary round: the judge gets **frame sequences** (`__maTimeline.seek(t)` at t = 0 / mid /
+end plus keyframes, in time order; before / during / after for what the timeline can't cover) instead of
+screenshots. When the motion is done the human watches the running canvas; the hand-back's 「改了什么」 carries each
+motion's reason sentence and tokens, the reduced-motion fallback, the restraint tally for the viewport, the
+frame-evidence paths, and every `DESIGN.md` deviation and why. A genuinely new in-app motion pattern gets a
+candidate on sign-off ([design-law.md](design-law.md), "DESIGN.md governance and candidates"), never a direct edit
+to `DESIGN.md`.

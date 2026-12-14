@@ -1,14 +1,13 @@
-# Critique — the isolated-critique checklists
+# Critique — the sign-off checklists
 
-Read at the static protocol's Gate 2 (isolated critique), for clearing AI tells, and at sign-off; at
-the motion gates for anything usability-relevant that motion touches. Run it over the rendered
-preview — screenshots and the real DOM (`getComputedStyle`), not the source. The mechanical subset
-already runs in the design lint (a hook that checks every write to a canvas); this file carries what a regex can't
-decide. Each pass answers a different question; running only one misses what the others catch.
+Read for the sign-off check ([drawing.md](../drawing.md), 「签字前检查」), and in a motion version for anything
+usability-relevant that motion touches. Run it over the rendered canvas: screenshots and the real DOM
+(`getComputedStyle`), not the source. The mechanical subset already runs in the design lint; this file carries what
+a regex can't decide. Each pass answers a different question; running only one misses what the others catch.
 
-Severity for every finding: **P0** blocks the primary task or loses data; **P1** confuses or causes a
-wrong action but is recoverable; **P2** friction, not confusion; **P3** polish. Route findings back to
-the owning stage: composition → W, concept → B, craft → F.
+Severity for every finding: **P0** blocks the primary task or loses data; **P1** confuses or causes a wrong action
+but is recoverable; **P2** friction, not confusion; **P3** polish. A finding about direction or composition goes to
+the human; a craft finding is fixed in the canvas.
 
 ## Typography thresholds
 
@@ -25,41 +24,8 @@ Measure, don't eyeball:
   for short uppercase labels).
 - **Flat type hierarchy**: adjacent heading/body sizes with a ratio under 1.25:1 are
   indistinguishable.
-- **Overused AI-default typefaces**: Inter, Roboto, Fraunces, Geist, Plus Jakarta Sans, Space Grotesk
-  as an unexamined default — fine when `DESIGN.md` picked one deliberately; this is "did you choose
-  it or default to it", not a ban.
-- **Oversized italic serif as a hero headline** (Fraunces/Recoleta/Playfair-family italic at display
-  size): an AI-landing-page tell.
 - **Other tells**: extreme negative letter-spacing on headings, justified body text without
   hyphenation (rivers), all-caps body paragraphs (fine for short labels).
-
-## Visual slop catalog
-
-Extends design-law's "Anti-slop checklist". Motion-only entries are in [motion.md](motion.md)'s
-"Motion slop catalog".
-
-- **dark-glow** — zero-offset, saturated colored box-shadow used as an ambient glow.
-- **radial-halo** — a saturated radial gradient glow behind content on a dark background.
-- **marquee** — auto-scrolling ticker/marquee text or logo strip (banned from the motion angle too).
-- **gpt-thin-border-wide-shadow** — a thin 1px border paired with a wide, diffuse drop shadow (the
-  "AI card" signature).
-- **repeating-stripes-gradient** — a diagonal repeating-linear-gradient stripe texture as a fill.
-- **codex-grid-background** — a decorative faint grid-line pattern behind content.
-- **blinking-cursor** — a decorative typing-cursor animation with no real text-entry purpose.
-- **shape-assembled-illustration** — an illustration built from generic primitives
-  (circles/blobs/triangles) standing in for real photography or a real screenshot.
-- **image-hover-transform** — an image that scales/rotates on hover for no functional reason.
-- **theater-slop-phrase** — copy framing the product as a stage/performance ("take center stage",
-  "the spotlight is yours").
-- **calm-editorial-serif-default** — the *other* current AI default: a serif display face +
-  ivory/olive/clay palette + generous whitespace, applied because it "looks premium" rather than
-  because the brief calls for it. Self-check: (1) would this palette survive a brand-color swap — if
-  yes, it's decoration, not identity; (2) is the serif carrying a specific brand claim, or just
-  "editorial = trustworthy"; (3) does the whitespace serve the content's density, or hide a thin
-  brief; (4) would three different briefs produce the same look — if yes, it's a template.
-- **reference-averaging** — blending several references for one question into a safe median instead
-  of picking the one whose reasoning answers it. A reference is evidence for a specific claim, not a
-  vote.
 
 ## Layout/implementation integrity
 
@@ -96,8 +62,7 @@ Rendering bugs, not composition judgment; verify on the rendered DOM:
 - **Navigation**: keep meaningful UI state (selected tab, open filter, current page) in the URL so
   back/forward/refresh/share work.
 - **Destructive actions**: every one has a recovery path — an undo window, or explicit confirmation
-  when undo is impossible; prefer undo whenever recovery is possible (design-law's "Copy
-  construction"). Whether a confirmation belongs at all: "Leave / end confirmations".
+  when undo is impossible; prefer undo whenever recovery is possible ([copy.md](copy.md)). Whether a confirmation belongs at all: "Leave / end confirmations".
 - **End-task entries** — for every leave, end or close entry (back, close, end session, cancel,
   navigate away), before judging confirmations:
   1. Tell what a click does: step back one step, or end the whole task (abandon the practice, exit the
@@ -121,8 +86,6 @@ Rendering bugs, not composition judgment; verify on the rendered DOM:
 
   Why: a confirmation that guards nothing trains users to click through without reading, and the one
   that guards something real then fails to stop them. Use this for cases the list doesn't name.
-- **Copy mechanics**: active voice; Title Case for UI labels/buttons per the project's own casing
-  convention (a `DESIGN.md` convention wins); numerals as digits ("3 items").
 
 ## Nielsen's 10 usability heuristics
 
@@ -138,7 +101,7 @@ Score each 0–4 against the rendered surface, not the concept; under 3/4 is a f
 | 6 | Recognition rather than recall | Options visible in context, or must the user remember something from an earlier screen? |
 | 7 | Flexibility and efficiency of use | A faster path for repeat users (shortcuts, bulk actions) without removing the novice path? |
 | 8 | Aesthetic and minimalist design | Every element carries real signal, nothing "because it looks nice"? |
-| 9 | Help users recognize, diagnose, recover from errors | Error messages state what happened, why, how to fix (design-law's "Copy construction")? |
+| 9 | Help users recognize, diagnose, recover from errors | Error messages state what happened, why, how to fix ([copy.md](copy.md))? |
 | 10 | Help and documentation | Help for a genuinely non-obvious action is discoverable in context? |
 
 ## Cognitive load
@@ -147,7 +110,7 @@ Three load types, checked independently — a surface can pass one and fail anot
 (the task's own difficulty): is the UI adding extra difficulty (unnecessary steps, indirection)?
 **Extraneous** (bad presentation: inconsistent layout, unclear labels, competing signals): remove it,
 don't "balance" it. **Germane** (effort that builds understanding): the only load to add
-deliberately. The levers are design-law's restraint law and congestion budgets.
+deliberately. The levers are design-law's "Hierarchy" (congestion budgets) and "Close-out" (restraint).
 
 1. Working-memory ceiling: no more than **4** simultaneous unrelated things to hold in mind for one
    step.
@@ -189,5 +152,18 @@ A procedure, when the project has a `DESIGN.md`, before sign-off:
 2. Sample computed values from representative elements of the rendered preview and check each
    against the nearest declared token.
 3. A value that maps to no token is either a legitimate new addition (name it and write it as a
-   candidate, design-law's "DESIGN.md governance and candidates") or drift (fix it to the token).
+   candidate, [design-law.md](design-law.md), "DESIGN.md governance and candidates") or drift (fix it to the token).
    Every off-token value gets a decision; silence is the failure mode.
+
+## Other viewports
+
+At stage three each non-primary viewport is a separate composition sharing one content contract, not the primary one
+shrunk:
+
+- The order at the new width is chosen explicitly, not assumed to mirror the primary DOM order.
+- The reading logic (claim → explanation/identity → proof → action) survives the new arrangement.
+- Media is re-cropped or replaced, not the primary frame shrunk.
+- Longer copy (+30–40% for localization), missing optional assets, keyboard focus order at the new layout, and no
+  horizontal scroll are checked.
+- Touch targets ≥44px where touch applies (the AAA craft commitment; the AA floor and exceptions are in
+  [accessibility-baseline.md](accessibility-baseline.md)).

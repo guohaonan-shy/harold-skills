@@ -1,7 +1,7 @@
 # Accessibility baseline — the compliance floor an artifact must clear
 
 Universal rules for the legal floor of accessibility, plus craft commitments that go beyond it.
-The "A11y floors" line in `design-law.md`'s "Brand floors" is the one-sentence summary always in scope; this file is
+The "A11y floors" line in [design-law.md](design-law.md)'s "Floors" is the one-sentence summary always in scope; this file is
 what backs it up when a surface needs more than the summary — contrast/touch-target numbers,
 keyboard semantics, ARIA discipline, and the mistakes that most often slip past a review.
 
