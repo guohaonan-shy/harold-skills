@@ -4787,6 +4787,58 @@
       ]
     },
     {
+      "command": "trace health",
+      "module": "trace",
+      "use": "health",
+      "summary": "本机的周常健康度体检：扫一次 --refs-since 窗口的会话日志，从中切出 --since 窗口，按固定红线判 dyna 子命令报错（去掉测试运行与校验类命令）、绕路、登记开发项目的趋势（纠正轮、AI 干活时间、单会话费用、压缩占比、工具报错率，样本 ≥ 10 个会话才判）、零读取的 reference（去掉插件仓库首次提交不满窗口的新文件）和换代提醒（主力模型比 ~/.idea-loop/evolve/runs.jsonl 最后一行），出提议表「健康度」节的行与要不要推送；--write 把当天的聚合数写进 --snapshot 文件（同一天覆盖那一行，不存会话正文），不带它不写任何文件；--json 出完整数据；不调模型",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "输出完整数据的 JSON，不打印摘要"
+        },
+        {
+          "name": "no-github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "不读 GitHub：不判纠正轮"
+        },
+        {
+          "name": "refs-since",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "零读取 reference 的窗口，写法同 --since"
+        },
+        {
+          "name": "since",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "报错、绕路、趋势与主力模型的窗口：7d、12h、30m（从现在往回数）或 2026-12-01（日期）"
+        },
+        {
+          "name": "snapshot",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "快照文件（每行一天的聚合数）；只在 --write 时写"
+        },
+        {
+          "name": "write",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "把当天这一行写进 --snapshot 文件（已有当天的行就覆盖它）"
+        }
+      ]
+    },
+    {
       "command": "trace read",
       "module": "trace",
       "use": "read <日志文件>",

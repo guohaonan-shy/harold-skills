@@ -1,0 +1,395 @@
+package trace
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/dreaming"
+)
+
+// The seam is the command line `dyna trace health`, run on a made-up HOME (session logs, call log, plugin cache, a
+// registered clone, evolve/runs.jsonl) at the fixed clock scanNow; the tests read its --json and the snapshot file.
+
+type healthOut struct {
+	Date      string `json:"date"`
+	Window7d  Window `json:"window_7d"`
+	Window30d Window `json:"window_30d"`
+	Projects  []struct {
+		Project string `json:"project"`
+		N       int    `json:"n"`
+	} `json:"projects"`
+	ZeroReadRefs []struct {
+		Path       string  `json:"path"`
+		FirstAdded *string `json:"first_added"`
+	} `json:"zero_read_refs"`
+	DynaAlerts []struct {
+		Command string `json:"command"`
+		Calls   int    `json:"calls"`
+		Errors  int    `json:"errors"`
+	} `json:"dyna_alerts"`
+	BypassAlerts []struct {
+		Key   string `json:"key"`
+		Count int    `json:"count"`
+	} `json:"bypass_alerts"`
+	TrendAlerts []struct {
+		Project string `json:"project"`
+		Metric  string `json:"metric"`
+		N       int    `json:"n"`
+	} `json:"trend_alerts"`
+	EvolveReminder struct {
+		Model     string  `json:"model"`
+		LastModel *string `json:"last_model"`
+		Needed    bool    `json:"needed"`
+	} `json:"evolve_reminder"`
+	ProposalRows []string `json:"proposal_rows"`
+	ShouldPush   bool     `json:"should_push"`
+}
+
+func (h scanHome) health(args ...string) (string, error) {
+	h.t.Helper()
+	var out bytes.Buffer
+	d := h.deps()
+	d.Stdout = &out
+	cmd := Command(d)
+	cmd.SetArgs(append([]string{"health"}, args...))
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	err := cmd.Execute()
+	return out.String(), err
+}
+
+func (h scanHome) healthJSON(args ...string) (healthOut, string) {
+	h.t.Helper()
+	raw, err := h.health(append([]string{"--json", "--no-github"}, args...)...)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	var got healthOut
+	if err := json.Unmarshal([]byte(raw), &got); err != nil {
+		h.t.Fatal(err, raw)
+	}
+	return got, raw
+}
+
+// rowsWith is the proposal rows whose 建议处置 cell is d.
+func rowsWith(rows []string, d string) []string {
+	var out []string
+	for _, r := range rows {
+		cells := strings.Split(strings.Trim(r, "| "), " | ")
+		if len(cells) == 5 && cells[3] == d {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// mustPassSubmit checks that the rows, under a 健康度 heading, are a table `dreaming table submit` accepts.
+func mustPassSubmit(t *testing.T, rows []string) {
+	t.Helper()
+	md := "# 提议表 2026-12-07\n\n## 健康度\n\n| 对象 | 发现 | 证据 | 建议处置 | 选项 |\n|---|---|---|---|---|\n" + strings.Join(rows, "\n") + "\n"
+	if r := dreaming.Check(md); !r.Valid {
+		t.Fatalf("%v\n%s", r.Errors, md)
+	}
+}
+
+// ideaLoopSession is a session of idea-loop 0.2.0-beta.15 in cwd that took agentMin minutes of the model's work and
+// cost costUSD (input tokens of claude-opus-4-6, $5 a million).
+func (h scanHome) ideaLoopSession(id, cwd string, mod time.Time, agentMin int, costUSD float64) {
+	h.t.Helper()
+	end := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).Add(time.Duration(agentMin) * time.Minute)
+	h.session("p", id, cwd, mod, loadedIdeaLoop("0.2.0-beta.15"),
+		asst(id+"-m", "claude-opus-4-6", end.Format(time.RFC3339), usage(int(costUSD*200_000), 0, 0, 1)))
+}
+
+func callAt(session, cwd, command string, exit int) string {
+	return fmt.Sprintf(`{"ts":"2026-12-06T10:00:00Z","session_id":%q,"cwd":%q,"command":%q,"exit":%d,"ms":5}`, session, cwd, command, exit)
+}
+
+func TestHealthAlertsOnlyADenoisedFailingCommandThatIsNotACheckAndProposesAnIssue(t *testing.T) {
+	h := newScanHome(t)
+	h.session("p", "s1", app(1), ago(day))
+	var lines []string
+	for i := 0; i < 100; i++ {
+		lines = append(lines, callAt("s1", "/var/folders/q1/abc/T/sbx-1", "home where", 1))
+	}
+	for i := 0; i < 15; i++ {
+		lines = append(lines, callAt("s1", app(1), "issues set", map[bool]int{true: 1}[i < 4]))
+		lines = append(lines, callAt("s1", app(1), "spec skill-lint", map[bool]int{true: 1}[i < 6]))
+	}
+	writeCallLog(t, h, "2026-12", lines...)
+
+	got, _ := h.healthJSON()
+	if len(got.DynaAlerts) != 1 || got.DynaAlerts[0].Command != "issues set" || got.DynaAlerts[0].Calls != 15 || got.DynaAlerts[0].Errors != 4 {
+		t.Fatalf("dyna_alerts = %+v", got.DynaAlerts)
+	}
+	rows := rowsWith(got.ProposalRows, "开 issue：健康度")
+	if len(rows) != 1 || !strings.Contains(rows[0], "issues set") {
+		t.Fatalf("rows = %q", got.ProposalRows)
+	}
+	mustPassSubmit(t, got.ProposalRows)
+	if got.ShouldPush {
+		t.Fatal("a dyna alert alone does not push")
+	}
+}
+
+func TestHealthFlagsARegisteredProjectsTrendOnlyWithTenSessionsAndThenPushes(t *testing.T) {
+	h := newScanHome(t)
+	h.registerProjects(
+		"proj-a（应用）: ~/projects/proj-a. Clone from https://github.com/o/proj-a.git if missing.",
+		"proj-b（应用）: ~/projects/proj-b. Clone from https://github.com/o/proj-b.git if missing.",
+	)
+	for i := 0; i < 12; i++ {
+		h.ideaLoopSession(fmt.Sprintf("a%d", i), fmt.Sprintf("/Users/h/orca/workspaces/proj-a/%d-x", i+1), ago(day), 80, 14)
+	}
+	for i := 0; i < 5; i++ {
+		h.ideaLoopSession(fmt.Sprintf("b%d", i), fmt.Sprintf("/Users/h/orca/workspaces/proj-b/%d-x", i+1), ago(day), 90, 20)
+	}
+	// an unregistered project far over every line is no project of the health check
+	for i := 0; i < 12; i++ {
+		h.ideaLoopSession(fmt.Sprintf("c%d", i), app(i+1), ago(day), 200, 50)
+	}
+	// evolve already ran on the main model, so only the trend can push
+	h.evolveRuns(`{"date":"2026-12-01","model":"claude-opus-4-6","pluginVersion":"0.2.0-beta.9","cases":[]}`)
+
+	got, _ := h.healthJSON()
+	flagged := map[string]bool{}
+	for _, a := range got.TrendAlerts {
+		if a.Project != "proj-a" || a.N != 12 {
+			t.Fatalf("trend_alerts = %+v", got.TrendAlerts)
+		}
+		flagged[a.Metric] = true
+	}
+	if !flagged["cost_usd"] || !flagged["agent_ms"] || len(flagged) != 2 {
+		t.Fatalf("trend_alerts = %+v", got.TrendAlerts)
+	}
+	if !got.ShouldPush {
+		t.Fatal("a trend alert pushes")
+	}
+	if len(got.Projects) != 2 || got.Projects[0].Project != "proj-a" || got.Projects[1].Project != "proj-b" || got.Projects[1].N != 5 {
+		t.Fatalf("projects = %+v", got.Projects)
+	}
+	if rows := rowsWith(got.ProposalRows, "开 issue：健康度"); len(rows) != 2 {
+		t.Fatalf("rows = %q", got.ProposalRows)
+	}
+	mustPassSubmit(t, got.ProposalRows)
+}
+
+// gitAt runs git in dir with the author and committer date at `at`.
+func gitAt(t *testing.T, dir string, at time.Time, args ...string) {
+	t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	stamp := at.Format(time.RFC3339)
+	cmd.Env = append(os.Environ(), "GIT_AUTHOR_DATE="+stamp, "GIT_COMMITTER_DATE="+stamp,
+		"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatal(err, string(out))
+	}
+}
+
+const refVersion = "0.2.0-beta.15"
+
+func (h scanHome) pluginRef(name string) string {
+	h.t.Helper()
+	p := filepath.Join(h.root, ".claude", "plugins", "cache", "m", "idea-loop", refVersion, "skills", "x", "references", name)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		h.t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte("# x\n"), 0o644); err != nil {
+		h.t.Fatal(err)
+	}
+	return p
+}
+
+func readIn(id, path string) rec {
+	return asst(id, opus, "2026-01-01T00:00:05Z", usage(1, 1, 1, 1), readOf(path))
+}
+
+func TestHealthNominatesOnlyAnOldReferenceNobodyReadInThirtyDays(t *testing.T) {
+	h := newScanHome(t)
+	a := h.pluginRef("a.md")
+	h.pluginRef("b.md")
+	h.pluginRef("c.md")
+	// A is read twice, both outside the 7-day window but inside the 30-day one.
+	h.session("p", "r1", app(1), ago(20*day), readIn("m1", a))
+	h.session("p", "r2", app(2), ago(25*day), readIn("m2", a))
+
+	clone := filepath.Join(h.root, "projects", "plugins")
+	refs := filepath.Join(clone, "idea-loop", "skills", "x", "references")
+	if err := os.MkdirAll(refs, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitAt(t, clone, ago(45*day), "init", "-q")
+	for _, f := range []string{"a.md", "b.md"} {
+		// distinct text each: `git log --follow` takes a file with the same text as an older one for a copy of it
+		if err := os.WriteFile(filepath.Join(refs, f), []byte("# "+f+"\n\nreference text of "+f+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gitAt(t, clone, ago(45*day), "add", ".")
+	gitAt(t, clone, ago(45*day), "commit", "-q", "-m", "old")
+	if err := os.WriteFile(filepath.Join(refs, "c.md"), []byte("# c.md\n\nnothing like the others, a new file\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitAt(t, clone, ago(10*day), "add", ".")
+	gitAt(t, clone, ago(10*day), "commit", "-q", "-m", "new")
+	h.registerProjects("plugins（插件）: ~/projects/plugins. Clone from https://github.com/o/plugins.git if missing.")
+
+	got, _ := h.healthJSON()
+	if len(got.ZeroReadRefs) != 1 || got.ZeroReadRefs[0].Path != "skills/x/references/b.md" || got.ZeroReadRefs[0].FirstAdded == nil {
+		t.Fatalf("zero_read_refs = %+v", got.ZeroReadRefs)
+	}
+	rows := rowsWith(got.ProposalRows, "提名消融")
+	if len(rows) != 1 || !strings.Contains(rows[0], "skills/x/references/b.md") || strings.Contains(rows[0], "c.md") {
+		t.Fatalf("rows = %q", got.ProposalRows)
+	}
+	mustPassSubmit(t, got.ProposalRows)
+}
+
+func TestHealthWithoutAClonePutsEveryUnreadReferenceInAndSaysItsAgeIsUnknown(t *testing.T) {
+	h := newScanHome(t)
+	h.pluginRef("b.md")
+	got, raw := h.healthJSON()
+	if len(got.ZeroReadRefs) != 1 || got.ZeroReadRefs[0].FirstAdded != nil {
+		t.Fatalf("zero_read_refs = %s", raw)
+	}
+	summary, err := h.health("--no-github")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(summary, "找不到插件仓库的本地 clone") {
+		t.Fatal(summary)
+	}
+}
+
+func (h scanHome) evolveRuns(lines ...string) {
+	h.t.Helper()
+	p := filepath.Join(h.root, ".idea-loop", "evolve", "runs.jsonl")
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		h.t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+func TestHealthRemindsOfAnEvolveRunWhenTheMainModelChangedAndPushes(t *testing.T) {
+	h := newScanHome(t)
+	for i := 0; i < 3; i++ {
+		h.ideaLoopSession(fmt.Sprintf("s%d", i), app(i+1), ago(day), 10, 1)
+	}
+	// a session that never loaded idea-loop does not vote for the main model
+	h.session("p", "plain", app(9), ago(day), asst("x", "claude-sonnet-4-6", "2026-01-01T00:00:05Z", usage(1, 1, 1, 1)))
+	h.evolveRuns(`{"date":"2026-10-01","model":"claude-opus-4-6","pluginVersion":"0.2.0-beta.1","cases":[]}`,
+		`{"date":"2026-11-01","model":"claude-opus-4-5","pluginVersion":"0.2.0-beta.9","cases":[]}`)
+
+	got, _ := h.healthJSON()
+	r := got.EvolveReminder
+	if r.Model != "claude-opus-4-6" || r.LastModel == nil || *r.LastModel != "claude-opus-4-5" || !r.Needed || !got.ShouldPush {
+		t.Fatalf("evolve_reminder = %+v, should_push = %v", r, got.ShouldPush)
+	}
+	if rows := rowsWith(got.ProposalRows, "提醒换代"); len(rows) != 1 {
+		t.Fatalf("rows = %q", got.ProposalRows)
+	}
+	mustPassSubmit(t, got.ProposalRows)
+
+	h.evolveRuns(`{"date":"2026-12-01","model":"claude-opus-4-6","pluginVersion":"0.2.0-beta.9","cases":[]}`)
+	got, _ = h.healthJSON()
+	if got.EvolveReminder.Needed || got.ShouldPush || len(rowsWith(got.ProposalRows, "提醒换代")) != 0 {
+		t.Fatalf("same model: %+v", got)
+	}
+}
+
+func TestHealthRemindsWhenEvolveNeverRanButNotWhenThereIsNoMainModel(t *testing.T) {
+	h := newScanHome(t)
+	got, _ := h.healthJSON()
+	if got.EvolveReminder.Needed || got.ShouldPush {
+		t.Fatalf("no sessions: %+v", got.EvolveReminder)
+	}
+	h.ideaLoopSession("s1", app(1), ago(day), 10, 1)
+	got, _ = h.healthJSON()
+	if !got.EvolveReminder.Needed || got.EvolveReminder.LastModel != nil || !got.ShouldPush {
+		t.Fatalf("never ran: %+v", got.EvolveReminder)
+	}
+}
+
+func TestHealthWritesOneSnapshotLinePerDayWithNoSessionTextAndNothingWithoutWrite(t *testing.T) {
+	h := newScanHome(t)
+	h.registerProjects("proj-a（应用）: ~/projects/proj-a. Clone from https://github.com/o/proj-a.git if missing.")
+	h.ideaLoopSession("a1", "/Users/h/orca/workspaces/proj-a/1-x", ago(day), 10, 1)
+	snap := filepath.Join(h.root, "records", "health-weekly.jsonl")
+	if err := os.MkdirAll(filepath.Dir(snap), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(snap, []byte(`{"date":"2026-11-30","main_model":"claude-opus-4-5"}`+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	h.healthJSON("--snapshot", snap)
+	if b, _ := os.ReadFile(snap); strings.Count(string(b), "\n") != 1 {
+		t.Fatalf("without --write the snapshot changed:\n%s", b)
+	}
+	h.healthJSON("--snapshot", snap, "--write")
+	h.healthJSON("--snapshot", snap, "--write")
+	b, err := os.ReadFile(snap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+	if len(lines) != 2 || !strings.HasPrefix(lines[0], `{"date":"2026-11-30"`) {
+		t.Fatalf("snapshot:\n%s", b)
+	}
+	var today map[string]any
+	if err := json.Unmarshal([]byte(lines[1]), &today); err != nil {
+		t.Fatal(err)
+	}
+	if today["date"] != "2026-12-07" || today["main_model"] != "claude-opus-4-6" {
+		t.Fatalf("today = %v", today)
+	}
+	for _, k := range []string{"window_7d", "window_30d", "projects", "zero_read_refs", "alerts"} {
+		if _, ok := today[k]; !ok {
+			t.Errorf("no %q in %v", k, today)
+		}
+	}
+	if strings.Contains(lines[1], "opening prompt") || strings.Contains(lines[1], "Base directory") {
+		t.Fatalf("session text in the snapshot: %s", lines[1])
+	}
+}
+
+func TestHealthWriteWithoutASnapshotIsRefusedAndWritesNothing(t *testing.T) {
+	h := newScanHome(t)
+	if _, err := h.health("--write", "--no-github"); err == nil || !strings.Contains(err.Error(), "--snapshot") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestHealthJSONHasExactlyTheContractedFields(t *testing.T) {
+	h := newScanHome(t)
+	_, raw := h.healthJSON()
+	var got map[string]any
+	if err := json.Unmarshal([]byte(raw), &got); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"date", "window_7d", "window_30d", "projects", "zero_read_refs", "dyna_alerts", "bypass_alerts", "trend_alerts", "evolve_reminder", "proposal_rows", "should_push"}
+	for _, k := range want {
+		if _, ok := got[k]; !ok {
+			t.Errorf("no %q", k)
+		}
+	}
+	if len(got) != len(want) {
+		t.Errorf("keys = %v", got)
+	}
+	for _, k := range []string{"projects", "zero_read_refs", "dyna_alerts", "bypass_alerts", "trend_alerts", "proposal_rows"} {
+		if _, ok := got[k].([]any); !ok {
+			t.Errorf("%s = %v, want an array", k, got[k])
+		}
+	}
+}

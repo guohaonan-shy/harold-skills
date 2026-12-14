@@ -396,3 +396,14 @@ func TestADocRowAcceptsAblationNominationAndSkillLintAlarm(t *testing.T) {
 	)
 	code(t, 0, run(t, tbl))
 }
+
+func TestAHealthSectionTakesItsFourDispositionsAndNamesAnyOther(t *testing.T) {
+	for _, d := range []string{"开 issue：健康度", "提名消融", "提醒换代", "仅记录"} {
+		tbl := sample(nil) + "\n" + section("健康度", rowT{"dyna 子命令 issues set", "7 天报错率 27%", "调用 15 次，报错 4 次", d, "仅记录"})
+		code(t, 0, run(t, tbl))
+	}
+	r := run(t, sample(nil)+"\n"+section("健康度", rowT{"30 天零读取的 reference（1 份）", "一次没读过", "skills/x/references/b.md", "自动删文件", "提名消融"}))
+	code(t, 2, r)
+	mustMatch(t, `「健康度」第 \d+ 行的建议处置「自动删文件」不在这一类的闭集里`, r.out())
+	mustMatch(t, `开 issue：健康度 / 提名消融 / 提醒换代 / 仅记录`, r.out())
+}

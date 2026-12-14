@@ -44,6 +44,9 @@ type ScanSession struct {
 	// not read.
 	Outcome      *string       `json:"outcome"`
 	Intervention *Intervention `json:"intervention"`
+
+	// mod is when the log file last changed: the time a window keeps or drops the session by.
+	mod time.Time
 }
 
 // Stat is the median of one number over the sessions that have it, and how many that is.
@@ -231,6 +234,7 @@ func Scan(opts ScanOptions, d Deps) (ScanResult, error) {
 		if use != nil {
 			s.Dyna = *use
 		}
+		s.mod = k.mod
 		res.Sessions = append(res.Sessions, s)
 	}
 

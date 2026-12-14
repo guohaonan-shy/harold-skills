@@ -45,6 +45,7 @@
 | `文档` | 文档对账（`adr-reconciler`）里一份有话要说的文档，或 `per-project` 的 `dyna spec skill-lint` 违规项 | 写 ADR 删 spec · 写 ADR 未采纳删 spec · 报警 · 订正 · 标注被取代 · 删漏网工单 · 迁移布局 · 删除 · 提名消融 |
 | `retro 候选` | 候选池（`docs/records/retro-candidates/`）里出现 ≥ 3 次、还在池里的一条候选，见 [retro-candidates.md](retro-candidates.md) | 开 issue：机械检查 · 开 issue：改 skill · 留在池里 · 驳回 |
 | `记忆` | 设备记忆（`<home>/memory/`）里一条有话要说的记忆文件或索引行，见 [memory-tidy.md](memory-tidy.md) | 挪进项目 · 合并 · 订正 · 毕业 · 删除 · 缩短索引行 · 机械化 · 待起名 |
+| `健康度` | `dyna trace health` 的一条告警；它 `--json` 的 `proposal_rows` 已按这张表的五列写好，原样抄进这一节 | 开 issue：健康度 · 提名消融 · 提醒换代 · 仅记录 |
 
 ### 证据格要有的东西
 
