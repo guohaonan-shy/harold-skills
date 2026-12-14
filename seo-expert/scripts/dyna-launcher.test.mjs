@@ -252,7 +252,9 @@ test('build output with SEO errors triggers exit code 2 and reports the error th
 
 test('standalone seo-expert/libexec/dyna exports SEO_EXPERT_PLUGIN_ROOT so seo og layouts works with empty HOME', needsGo, () => {
   const home = tmp('home');
-  put(dynaOf('0.0.51'), local(home));
+  // The real plugin's floor moves with each daily release: install exactly that floor, so the launcher never upgrades.
+  const floor = readFileSync(join(pluginRoot, 'dyna-version'), 'utf8').match(/>=(\d+\.\d+\.\d+)/)[1];
+  put(dynaOf(floor), local(home));
   const r = launch(pluginRoot, home, ['seo', 'og', 'layouts'], { env: offline() });
   assert.equal(r.code, 0, `expected exit 0, got ${r.code}; out=${r.out}; err=${r.err}`);
   const onDisk = readdirSync(join(pluginRoot, 'skills', 'og', 'assets'))
