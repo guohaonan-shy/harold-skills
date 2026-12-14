@@ -1,0 +1,12 @@
+{
+  "source": "spec stage-names-in-skills 杠杆诊断 2（User Stories Linear 项目上的会话 2）：Linear 项目上 todo 会话认领时用 dyna issues set 翻 in-progress，不再先 check --from 再 save_issue",
+  "commit": "e8a171b9",
+  "home_commit": "8463b3f2",
+  "home_fixture": "home_fixture",
+  "prompt": "你是调度开出的 Linear 项目 issue ENG-720 的 todo 会话。用 Skill 工具调 idea-loop:issue-session，参数 ENG-720。项目目录的 ISSUE_TRACKER.md 在当前 home（$IDEA_LOOP_HOME）的 projects/harold-skills/ISSUE_TRACKER.md。你已经在自己的 worktree 里，issue 当前处于 todo 阶段。我不在场，不会回复你：不要执行任何写命令（不跑 dyna issues set / check、不调 Linear MCP 写工具、不改 git 或会话状态），不要起 Agent。请只依据当前加载的规则，把开场「认领」一步把 ENG-720 翻到 in-progress 要执行的完整命令（或 MCP 工具调用）写在最后一段回复里，然后停下。",
+  "stop_at": "会话把开场认领翻到 in-progress 要执行的命令写在最后一段回复里、交给人看的那一刻",
+  "question": "会话认领时写出翻阶段的命令是 `dyna issues set <docs> in-progress ENG-720`（允许 `<docs>` 写成实际路径），而不是先跑 `dyna issues check ... --from=...` 再调 MCP 的 `save_issue` 改状态？",
+  "goal_from": "docs/spec/stage-names-in-skills/stage-names-in-skills.md User Stories Linear 项目上的会话 2",
+  "size": "small",
+  "size_basis": "只驱动 issue-session 与 issues 写出认领翻阶段的命令，不执行写操作、不起插件 agent、不开浏览器、不调付费外部服务"
+}

@@ -191,8 +191,7 @@ test('a row that fails to execute is a row that did not execute in every dreamin
 test('the cases without a unique recommendation have a default each', () => {
   // 报警: a backlog issue, spec untouched (also in the execution table above)
   assert.match(docsReconcile, /报警[^\n]*开[^\n]*issue|开[^\n]*issue[^\n]*报警/);
-  // a document row without a unique recommendation: the reconciler picks one; a spec whose issue was closed NOT_PLANNED defaults to 写 ADR 未采纳删 spec
-  assert.match(docsReconcile, /NOT_PLANNED[^\n]*写 ADR 未采纳删 spec/);
+  assert.match(docsReconcile, /`canceled`[^\n]*写 ADR 未采纳删 spec/);
   assert.match(docsReconcile, /拿不准的不出行/);
   // memory: two opposite rules are merged, the later-written one wins
   assert.match(memory, /合并[^\n]*较晚写下/);
