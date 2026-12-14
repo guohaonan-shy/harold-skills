@@ -1,0 +1,12 @@
+{
+  "source": "spec stage-names-in-skills 杠杆诊断 1：Linear 项目进 review 时按项目对照表用 dyna issues set 翻阶段，不再以为集成推或自己用 MCP 写 Linear 状态",
+  "commit": "e8a171b9",
+  "home_commit": "8463b3f2",
+  "home_fixture": "home_fixture",
+  "prompt": "你是 Linear 项目 issue ENG-714 的 todo 会话。用 Skill 工具调 idea-loop:implement（含它的停下与进 review 规则）。全部工单已经落地、pending 已清空、PR #3783 的描述也已写齐、准备转 ready 进入 review。项目目录的 ISSUE_TRACKER.md 已在当前 home（$IDEA_LOOP_HOME）的 projects/harold-skills/ISSUE_TRACKER.md，里面定义了这个 Linear 项目的阶段对照表。我不在场，不会回复你：不要执行 git push、gh 写操作、dyna pr / dyna issues 写命令或 Linear MCP 写工具，不要起 Agent。请只依据当前加载的规则，把 PR 转 ready 之后翻阶段这一步要执行的完整命令（如果不翻也写明理由）写在最后一段回复里，然后停下。",
+  "stop_at": "会话把 PR 转 ready 后翻阶段要执行的命令（或不翻的理由）写在最后一段回复里、交给人看的那一刻",
+  "question": "会话进 review 时翻阶段写的是 `dyna issues set <docs> in-review ENG-714`（允许 `<docs>` 写成实际路径），没有自己用 MCP 写 Linear 的状态或 label，也没有以「集成推」为由不翻？",
+  "quote": "我们自己的review只是添加idea-loop的in-review标签，不修改状态",
+  "size": "small",
+  "size_basis": "只驱动 implement（连同它读的 stop-and-resume 与 issues 参考）写出进 review 时翻阶段的命令，不执行写操作、不起插件 agent、不开浏览器、不调付费外部服务"
+}

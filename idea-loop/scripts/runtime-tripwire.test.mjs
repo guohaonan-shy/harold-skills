@@ -11,8 +11,6 @@
  * Exactly one thing is let through, and why: `allowed-tools:` / `tools:` lines inside a file's frontmatter —
  * those declare which tools a skill or agent may call; a tool declared but absent in some runtime is harmless,
  * and the declaration is not a flow an agent follows. The same words in the body are still hits.
- * (The runtime skill used to be a second exemption, its references/ being where runtime-specific writing
- * belonged; the skill is deleted, and the plugin's runtime/ holds only the capability list.)
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

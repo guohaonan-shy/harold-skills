@@ -7,7 +7,7 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 
 状态改只走命令：`<docs>` 指 `<项目目录>/docs/`（`idea-loop:wiki-conventions` 的「项目目录」）。命令先核前提再写，拒绝时说原因和能翻成什么，照办。
 
-字段在平台上怎么表达：GitHub 用命令，读 [references/github.md](references/github.md)；Linear 用 MCP，读 [references/linear.md](references/linear.md)。两边翻状态的前提都由 `dyna issues check` 核。平台看项目目录 `ISSUE_TRACKER.md` 首个标题。
+字段在平台上怎么表达：阶段只走 `dyna issues`，两个平台同一套命令，平台上写成什么由项目 `ISSUE_TRACKER.md` 的对照表定；其余字段 GitHub 读 [references/github.md](references/github.md)、Linear 读 [references/linear.md](references/linear.md)。平台看项目目录 `ISSUE_TRACKER.md` 首个标题。
 
 ## 实体
 
@@ -17,23 +17,24 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 | 状态 | 下面八个之一 |
 | 类型 | Bug / Feature / Improvement / 放量四选一；放量只挂在放量父 issue 上 |
 | 模块 | issue 落在项目的哪一块，项目自己定（`ISSUE_TRACKER.md` 的「分类 label」） |
-| 优先级 | P0 / P1 / P2，最多一个，没有就是没有；GitHub 上是 `priority:P0` / `priority:P1` / `priority:P2` label。P0 = 线上坏了、安全问题（权限、付款、数据越权），拿不准不判 |
+| 优先级 | P0 / P1 / P2 / P3，最多一个，没有即无（GitHub：`priority:P0`–`P3`）。P0 = 线上坏了、安全或核心主路径阻塞，拿不准不判；P1–P3 判据见 `ISSUE_TRACKER.md` |
 | blocked by | 挡着它的 issue |
 | 父 issue | 它所在的一组（见「一组」）；没有就是单独一个 |
+| 相关（relates to） | 无向关联（强度分界见「blocked by、相关与先放着」） |
 | 挂着的 PR | 这个 issue 的 PR，状态是 draft / ready / merged |
 | 评论 | 停在哪、等什么、为什么关；写法和认法见「评论」 |
 
 ## 一组
 
-改的是同一处（同一段 prompt、页面、模块、文件），或一个的方案会推翻另一个的，归成一组：一个父 issue，其余挂在它下面当子 issue。父 issue 是一次性批次：它的 triage 会话把整组讨论完就翻 in-progress（不经 in-design、todo、in-review），之后不再被调度；子 issue 各自按状态被调度，PR 合主分支，合并即 done；子 issue 全关了，父 issue 自动 done。优先级取开着的子 issue 里最高的。讨论父 issue、开放量父 issue，读 [references/group.md](references/group.md)。版本用 milestone，模块用分类。
+按「blocked by、相关与先放着」归成一组的用父子关系：一个父 issue + 多个子 issue。父 issue 是一次性批次，triage 讨论完翻 in-progress 后不再调度，子 issue 全关后自动 done，优先级取开着的子 issue 最高者。细则、改组与放量父 issue 读 [references/group.md](references/group.md)。版本用 milestone，模块用分类。
 
 ## 状态
 
 | 状态 | 意思 |
 |---|---|
 | backlog | 新进来、没验证（每周由 `idea-loop:issue-triage` 分拣）；或人说先放着 |
-| triage | 验证过，要人评估（grill、起草 spec）；做完翻 todo，碰 UI 的翻 in-design |
-| in-design | 碰 UI 的 spec 已定稿，设计会话在做设计；冻结后翻 todo |
+| triage | 验证过，要人评估（grill、起草 spec）；做完翻 todo，碰 UI 重档翻 in-design |
+| in-design | 碰 UI 做设计（重档或 todo 交回）；冻结或写轻档摘要后翻 todo |
 | todo | 可以被调度派成会话 |
 | in-progress | 会话在做，spec 提交后开 draft PR |
 | in-review | PR 转 ready，等人看 |
@@ -42,17 +43,17 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 
 | 从 | 到 | 谁、什么时候 |
 |---|---|---|
-| （新开） | backlog | agent 或人开的；没有 `status:*` 的开着的 GitHub issue 也算 |
+| （新开） | backlog | agent 或人开的 |
 | backlog | triage / todo / done / canceled | `idea-loop:issue-triage` 按子代理建议直接翻；不要人评估的直接 todo |
-| triage | in-design | triage 会话把碰 UI 的 spec 定稿后收尾，spec 还没有冻结摘要 |
-| triage | todo | 人评估完：spec 里没有「需要 grill」「待定」，碰 UI 的设计已冻结 |
+| triage | in-design | triage 会话碰 UI 走重档，spec 定稿且无冻结或轻档摘要 |
+| triage | todo | 人评估完：spec 无「需要 grill」「待定」，碰 UI 已有冻结或轻档摘要 |
 | triage | in-progress | 父 issue 专有：整组讨论完，spec 里没有「需要 grill」「待定」 |
-| in-design | todo | 设计冻结，冻结摘要写进了 spec |
+| in-design | todo | 设计完成，冻结摘要或轻档摘要已进 spec |
 | in-design | triage | 做设计时发现推翻了 spec 的一句：评论写清是哪一句，回 triage 接着 grill |
 | todo | in-progress | 调度派出的会话认领；spec 提交后开 draft PR |
 | in-progress | in-review | PR 转 ready，第一轮 Review 汇报交给人 |
 | in-progress | triage | todo 会话起草 spec 时冒出要人定的：评论停在哪，人在 triage 里定 |
-| in-progress | in-design | todo 会话发现 spec 已定稿、碰 UI、设计没冻结：评论停在哪 |
+| in-progress | in-design | todo 会话发现 spec 定稿、碰 UI 且无冻结或轻档摘要：评论停在哪 |
 | in-review | in-progress | 人批了要改、会话回去改 |
 | in-review | done | PR 合并；父 issue 还有子 issue 开着的不能翻 |
 | in-progress | done | 父 issue 专有：子 issue 全关了，`reconcile` 翻 |
@@ -60,10 +61,10 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 | 任意开着的 | done | 查出已被做掉或验证为不存在，带证据评论，没有活着的 PR |
 | 任意开着的 | canceled | 人决定不做 |
 
-- 项目没开 triage 的（`ISSUE_TRACKER.md` 的状态表写了「triage：跳过」），不翻 triage，也不用 in-design：backlog 直接翻 todo，grill 与设计在 todo 会话里做。
-- 前提由 `dyna issues set` 核：triage、in-progress → in-design，spec 不能还有「> 需要 grill」或「### 待定」，要碰 UI、还没有冻结摘要；in-design → todo 要有冻结摘要，triage → todo 碰 UI 的也一样（没装设计插件时带 `--skip-design`，并在汇报里写明跳过了设计）；in-design → triage 要带 `--comment`；→ done，挂着的 PR 合并，或没有活着的 PR 且带非空 `--comment`（证据关闭，评论写出处和核对的提交）。
+- 阶段写了「不用」（`ISSUE_TRACKER.md` 对照表里该阶段写成「不用」）：翻不进这个阶段，`set` 会拒；`triage` 不用时 backlog 直接翻 todo，`in-design` 不用时设计在 todo 会话里做。
+- 翻状态前提由 `dyna issues set` / `check` 核（碰 UI 进 `todo` 认冻结摘要或轻档摘要，进 `in-design` 见任一摘要拒绝；`--skip-design`、`--comment`、证据关闭见 `dyna issues set --help` 与 [references/github.md](references/github.md)）。
+- **一个 issue 几个 PR**（多仓库项目）：每个改到的仓库一个 PR，全部 ready 才 in-review，全部合并才 done；`show / set / reconcile` 均算上「仓库」表里的 PR。
 - done、canceled 之后不再翻；重开是人的事。
-- Linear 上 in-progress、in-review、done 由集成按 PR 推，agent 不手翻，证据关闭和父 issue 除外（见 linear 参考「谁翻状态」）。
 
 ## 正文
 
@@ -87,13 +88,16 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 - **写**：走 `dyna issues note` 或 `set --comment`，命令把第一行 `<!-- idea-loop -->`（页面不显示）加上，不手写。Linear 上不加标记。
 - **读**：接上次的会话取最近一条 idea-loop 写的评论（GitHub 上认这个标记），它写着上次停在哪、分支叫什么。
 
-## blocked by 与先放着
+## blocked by、相关与先放着
+
+三种关系按强度分界：改同一处（同一段 prompt、页面、模块、文件）或方案会互相推翻 → **父子**（见「一组」）；必须等对方先定或先合并 → **blocked by**；看着相关但不到前两种程度（或拿不准） → **相关（relates to）**（无向，设一次两端可见，不挡调度）。
 
 不设「被挡」的状态：
 
-- **被别的 issue 挡**：用平台的 blocked by。调度跳过还被挡着的 todo，挡路的关了它自然能派。
-- **等人给条件**：在 issue 上评论「等你：X」，回 backlog。
-- **先放着**：`dyna issues set <docs> backlog <号> --comment=<停在哪个阶段、有分支就写分支名>`，评论必须带。人放回 todo 后，新会话读它。
+- **被别的 issue 挡**：用平台的 blocked by；调度跳过还被挡着的 todo。
+- **相关**：用平台的 relates to（GitHub：`dyna issues related add / remove / list`；Linear 见 linear 参考）。
+- **等人给条件**：评论「等你：X」，回 backlog。
+- **先放着**：`dyna issues set <docs> backlog <号> --comment=<停在哪、分支名>`，评论必填。
 
 ## 开一个 issue
 
@@ -101,7 +105,7 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 
 ## 命令
 
-参数用 `dyna issues --help`、`dyna issues <命令> --help` 查。读 issue 全文和评论（GitHub）：`dyna issues read <docs> <号>`；Linear 用 MCP。`--help` 查不到的：Linear 上翻状态必带 `check` 的 `--from`，先跑它再用 MCP 翻；Linear 上开 issue 先跑 `body` 校验再用 MCP 开；`set` 的 done、canceled 同时关闭 issue。
+参数用 `dyna issues --help`、`dyna issues <命令> --help` 查。读 issue 全文和评论（GitHub）：`dyna issues read <docs> <号>`；Linear 用 MCP。`--help` 查不到的：`set` 的 done、canceled 同时关闭 issue；Linear 上怎么开、怎么改优先级与分类见 linear 参考。
 
 PR 正文怎么挂到 issue，见两份 reference。
 

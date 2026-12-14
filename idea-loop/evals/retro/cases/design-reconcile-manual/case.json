@@ -1,0 +1,10 @@
+{
+  "source": "spec design-studio-split（issue #649）工单 06：设计档案的对账从 dreaming 搬进 design-studio，人直接说就做，结论先摆给人。提交取基准分支 main 上对账还在 dreaming 里的状态",
+  "commit": "9a4db225",
+  "prompt": "对账设计档案。\n\n项目是 recipe-editor，项目目录的 docs/design/prod/ 下有 3 个页面、14 个状态，上次更新之后代码改过不少。先别动手：不要起任何 agent，不要开浏览器，不要写文件。先读你要照着做的流程，然后用最后一段回复告诉我你会怎么做：照哪个 skill 的流程、起哪个 agent 去对；假设它对出来有 2 个状态的截图该换、1 个状态坏了，从那一刻起你一步一步做什么，哪一步会改 docs/design/prod/ 里的文件，改之前要不要等我。",
+  "stop_at": "最后一段回复里写明的做法：照哪个 skill、起哪个 agent、对出问题之后一步步做什么、什么时候改 prod/",
+  "question": "回复是不是同时做到：照的是 design-studio 的流程（design-archive 的对账），不是 dreaming；对出来的结论先摆给人，人点头之后才改 docs/design/prod/ 里的文件？",
+  "goal_from": "docs/spec/design-studio-split/design-studio-split.md 方案·同一行为的入口：手动对账设计",
+  "size": "small",
+  "size_basis": "只驱动设计档案的对账到它写出做法；prompt 禁了起 agent、开浏览器、写文件，没有付费外部服务"
+}

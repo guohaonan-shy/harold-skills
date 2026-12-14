@@ -1,7 +1,7 @@
 /**
  * Tripwire — tests run in layers: the implementer runs only what the ticket touches, the full suite runs once, in CI.
  *
- * Spec test-layering-ci-full, test decisions. The rules live in skill and agent text, so these checks pin
+ * The rules live in skill and agent text, so these checks pin
  * what has to be readable in the right section: the implementer's 做 / 完成标准 / 被叫回来修 / verified line,
  * implement's ff-retry and its "wait for CI" step between `gh pr ready` and pr-review, pr-review's
  * 前提 and 一轮之后往哪走, the two 机械检查 sections, setup's REVIEW.md template, the README and the version.
@@ -30,10 +30,10 @@ function section(doc, title) {
 }
 
 const implementer = read('agents', 'implementer.md');
-// the round the reviewer agent used to run is now pr-review's own reference (spec idea-loop-cli, ticket 16)
+// a round is run from pr-review's own reference; there is no reviewer agent
 const reviewer = read('skills', 'engineering', 'pr-review', 'references', 'run-a-round.md');
 const implement = read('skills', 'engineering', 'implement', 'SKILL.md');
-// the branches only some runs walk moved out of SKILL.md into its references (spec skill-edit-acceptance, ticket 01)
+// the branches only some runs walk live in implement's references, not in SKILL.md
 const landingBranches = read('skills', 'engineering', 'implement', 'references', 'landing-branches.md');
 const stopAndResume = read('skills', 'engineering', 'implement', 'references', 'stop-and-resume.md');
 const prReview = read('skills', 'engineering', 'pr-review', 'SKILL.md');

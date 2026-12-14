@@ -1,0 +1,28 @@
+bug-playbook.md 的「步骤」第 2、3、4、6 步译自 cursor/plugins
+（pstack/skills/poteto-mode/playbooks/bug-fix.md，commit c6a1d76，2026-12-12）；
+第 1、2 步里「说清正确与坏的结果」「真实操作复现两次」「观察状态不能注入或强造症状」「没复现就不写修法」
+译自同一仓库同一提交的 pstack/automations/benny/skills/reproduce-and-fix-issues/SKILL.md。
+正文为中文翻译并按本流程改写；「怎么认 bug」「复现之后的处置」「只问三种」「夜里」与第 5、7 步是新写的；
+pstack「先提交失败的复现再提交修复」没有用：本流程一张工单一个提交，红绿由 tdd 管。
+
+MIT License
+
+Copyright (c) 2026 Lauren Tan
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

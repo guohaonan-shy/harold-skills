@@ -73,6 +73,19 @@ func TestAPointerToAnExistingSectionPasses(t *testing.T) {
 	}
 }
 
+func TestAPointerIsReadUnderEitherPluginsName(t *testing.T) {
+	root, skillDir := plugin(t, map[string]string{
+		"a.md": "`idea-loop:demo` 的「有的一节」，`design-studio:demo` 的「没有的一节」，`other-plugin:demo` 的「不算」\n",
+	})
+	got, err := DanglingSectionPointers(root, skillDir, "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Seen != 2 || len(got.Bad) != 1 || !strings.Contains(got.Bad[0], "「没有的一节」") {
+		t.Fatalf("%+v", got)
+	}
+}
+
 func TestEveryPointerShapeIsRead(t *testing.T) {
 	root, skillDir := plugin(t, map[string]string{
 		"skills/design/demo/references/more.md": "# 参考\n\n## 另一节：副标题\n\n### 括号节（附注）\n\n```\n## 围栏里的不是标题\n```\n",

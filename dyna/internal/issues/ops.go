@@ -2,6 +2,7 @@ package issues
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"regexp"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/repos"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/spec"
 )
 
@@ -78,18 +80,49 @@ func listPRs(gh GH, repo, search, fields string) ([]prRow, error) {
 }
 
 // PRsOf is the PRs of repo that attach to issue #n of that repo.
-func PRsOf(gh GH, n int, repo string) ([]PR, error) {
-	rows, err := listPRs(gh, repo, fmt.Sprintf("%d in:body", n), "number,body,state,isDraft,url")
+func PRsOf(gh GH, n int, repo string) ([]PR, error) { return prsIn(gh, n, repo, repo) }
+
+// prsIn is the PRs of prRepo that attach to issue #n of issueRepo (a bare `Refs #n` counts only in issueRepo).
+func prsIn(gh GH, n int, issueRepo, prRepo string) ([]PR, error) {
+	rows, err := listPRs(gh, prRepo, fmt.Sprintf("%d in:body", n), "number,body,state,isDraft,url")
 	if err != nil {
 		return nil, err
 	}
 	out := []PR{}
 	for _, p := range rows {
-		if RefsIssue(p.Body, n, repo, repo) {
-			out = append(out, PR{Repo: repo, Number: p.Number, URL: p.URL, State: PRState(p.State, p.IsDraft)})
+		if RefsIssue(p.Body, n, issueRepo, prRepo) {
+			out = append(out, PR{Repo: prRepo, Number: p.Number, URL: p.URL, State: PRState(p.State, p.IsDraft)})
 		}
 	}
 	return out, nil
+}
+
+// prRepos are the repositories whose PRs count for an issue of where: in a multi-repository project
+// (ISSUE_TRACKER.md has a 「仓库」 table) every repository of the table, where first when the table does not list it;
+// otherwise where alone. multi says which.
+func prRepos(docs, where string) (list []string, multi bool, err error) {
+	rs, err := repos.Read(docs)
+	if err != nil {
+		return nil, false, err
+	}
+	if len(rs) == 0 {
+		return []string{where}, false, nil
+	}
+	seen := map[string]bool{}
+	for _, r := range rs {
+		slug, err := r.GitHubRepo()
+		if err != nil {
+			return nil, true, err
+		}
+		if !seen[strings.ToLower(slug)] {
+			seen[strings.ToLower(slug)] = true
+			list = append(list, slug)
+		}
+	}
+	if where != "" && !seen[strings.ToLower(where)] {
+		list = append([]string{where}, list...)
+	}
+	return list, true, nil
 }
 
 // RefsLinear: whether a PR belongs to the Linear issue key: its title starts with `[<key>]`, or its body has a
@@ -120,19 +153,34 @@ func PRsOfLinear(gh GH, key, repo string) ([]PR, error) {
 }
 
 // prsFor are the PRs of issue ref (a number, or a Linear key): by `Refs` for a GitHub number, by title / `Linear:`
-// line for a key, in the one repository of the project. issueRepo is the repo the issue was read from.
-func prsFor(gh GH, ref spec.IssueRef, issueRepo, repo string) ([]PR, error) {
+// line for a key, in every repository whose PRs count (prRepos). issueRepo is the repo the issue was read from;
+// multi says the project is a multi-repository one.
+func prsFor(gh GH, docs string, ref spec.IssueRef, issueRepo, repo string) (prs []PR, multi bool, err error) {
 	where := issueRepo
 	if where == "" {
 		where = repo
 	}
 	if where == "" {
-		return nil, fmt.Errorf("没给项目的仓库，没法核 %s 的 PR", ref.Label())
+		return nil, false, fmt.Errorf("没给项目的仓库，没法核 %s 的 PR", ref.Label())
 	}
-	if ref.IsKey() {
-		return PRsOfLinear(gh, ref.Key, where)
+	list, multi, err := prRepos(docs, where)
+	if err != nil {
+		return nil, multi, err
 	}
-	return PRsOf(gh, ref.Num, where)
+	prs = []PR{}
+	for _, r := range list {
+		var got []PR
+		if ref.IsKey() {
+			got, err = PRsOfLinear(gh, ref.Key, r)
+		} else {
+			got, err = prsIn(gh, ref.Num, where, r)
+		}
+		if err != nil {
+			return nil, multi, err
+		}
+		prs = append(prs, got...)
+	}
+	return prs, multi, nil
 }
 
 // ---------- plans ----------
@@ -214,8 +262,10 @@ func ReconcilePlan(issues []Row, prs map[int][]PR) (actions []Action, problems [
 					n++
 				}
 			}
-			if n > 1 {
-				problems = append(problems, fmt.Sprintf("#%d 有两个 status:* label（%s）：留一个，其余去掉", it.Number, cur))
+			if n == 2 {
+				problems = append(problems, fmt.Sprintf("#%d 有两个 status:* label（%s）：重跑 dyna issues set <docs> <要留的状态> %d 补完", it.Number, cur, it.Number))
+			} else if n > 2 {
+				problems = append(problems, fmt.Sprintf("#%d 有 %d 个 status:* label（%s）：请由人判断留哪一个，去掉多余的 status:* label", it.Number, n, cur))
 			} else {
 				problems = append(problems, fmt.Sprintf("#%d 的 label「%s」不是 issue 的状态（旧状态机留下的先跑 dyna issues migrate）", it.Number, cur))
 			}
@@ -376,24 +426,36 @@ func WithoutStatus(md string) string {
 
 // ---------- the writes ----------
 
-func relabel(gh GH, n int, labels []string, state string) error {
-	var want []string
-	if contains(Labeled, state) {
-		want = []string{Label(state)}
-	}
-	var add, remove []string
-	for _, l := range want {
-		if !contains(labels, l) {
-			add = append(add, l)
-		}
-	}
+func hasStatusLabel(labels []string) bool {
 	for _, l := range labels {
-		if strings.HasPrefix(l, Prefix) && !contains(want, l) {
-			remove = append(remove, l)
+		if strings.HasPrefix(l, Prefix) {
+			return true
 		}
 	}
-	return editLabels(gh, n, add, remove)
+	return false
 }
+
+func relabel(gh GH, n int, labels []string, state string) error {
+	plan, err := DefaultGitHubStageMap(false).PlanWrite(state, labels)
+	if err != nil {
+		return err
+	}
+	return replaceLabels(gh, n, labels, plan.FinalLabels)
+}
+
+// commentError marks a failure posting the flip comment after the status labels already switched.
+type commentError struct{ err error }
+
+func (e *commentError) Error() string { return e.err.Error() }
+func (e *commentError) Unwrap() error { return e.err }
+
+type closeRelabelError struct {
+	reason string
+	err    error
+}
+
+func (e *closeRelabelError) Error() string { return e.err.Error() }
+func (e *closeRelabelError) Unwrap() error { return e.err }
 
 // move moves #n to state. done / canceled close first (the comment goes with the close) and drop the label only
 // once the close went through: a gh call that fails then leaves the issue as it was, not open with no label,
@@ -404,21 +466,31 @@ func move(gh GH, it Issue, state, comment string) error {
 		body = withMarker(comment)
 	}
 	if reason, ok := Closed[state]; ok {
-		args := []string{"issue", "close", fmt.Sprint(it.Number), "--reason", reason}
-		if body != "" {
-			args = append(args, "--comment", body)
+		if it.Open {
+			args := []string{"issue", "close", fmt.Sprint(it.Number), "--reason", reason}
+			if body != "" {
+				args = append(args, "--comment", body)
+			}
+			if _, err := gh(args); err != nil {
+				return err
+			}
 		}
-		if _, err := gh(args); err != nil {
+		if err := relabel(gh, it.Number, it.Labels, state); err != nil {
+			return &closeRelabelError{reason: reason, err: err}
+		}
+		return nil
+	}
+	if !it.Open {
+		if _, err := gh([]string{"issue", "reopen", fmt.Sprint(it.Number)}); err != nil {
 			return err
 		}
-		return relabel(gh, it.Number, it.Labels, state)
 	}
 	if err := relabel(gh, it.Number, it.Labels, state); err != nil {
 		return err
 	}
 	if body != "" {
 		if _, err := gh([]string{"issue", "comment", fmt.Sprint(it.Number), "--body", body}); err != nil {
-			return err
+			return &commentError{err: err}
 		}
 	}
 	return nil
@@ -581,11 +653,13 @@ type Candidate struct {
 // again), and a sub-issue only while its parent is in-progress (the group is discussed first) and has
 // no PR of its own open (a group of the old way, whose integration branch its own session opens the sub-issues
 // from). Whose it is decides first. Those assigned to me (the login
-// gh runs as) come alone, P0 → P1 → P2 → none, the lower number first within a priority; someone else's are never
+// gh runs as) come alone, P0 → P1 → P2 → P3 → none, the lower number first within a priority; someone else's are never
 // handed out. Only when none of mine can go do the unassigned ones, by priority first as well and, within a
 // priority, the longest in the state first (since its `status:<state>` was last added; the creation time when the
-// events never show it), the lower number on a tie. The login is read only when an issue has an assignee, and
-// the events only for the unassigned ones that share a priority with another unassigned one.
+// events never show it), the lower number on a tie. In `triage`, unassigned issues are narrowed to P0 / P1 so
+// unassigned P2 / P3 / unprioritized issues stay in the triage queue; `todo` and `in-design` keep every priority.
+// The login is read only when an issue has an assignee, and
+// the events only for the kept unassigned ones that share a priority with another kept unassigned one.
 func Candidates(gh GH, limit int, state string) ([]Candidate, error) {
 	if !contains(DispatchStates, state) {
 		return nil, fmt.Errorf("--state 只能是 %s，不是「%s」", strings.Join(DispatchStates, " / "), state)
@@ -667,9 +741,16 @@ func Candidates(gh GH, limit int, state string) ([]Candidate, error) {
 	if len(mine) == 0 {
 		var unassigned []Issue
 		for _, i := range free {
-			if len(i.Assignees) == 0 {
-				unassigned = append(unassigned, i)
+			if len(i.Assignees) != 0 {
+				continue
 			}
+			if state == "triage" {
+				p := PriorityOf(i.Labels)
+				if p != "P0" && p != "P1" {
+					continue
+				}
+			}
+			unassigned = append(unassigned, i)
 		}
 		since := map[int]string{}
 		for _, i := range unassigned {
@@ -835,7 +916,7 @@ func NewIssue(gh GH, types *Types, o NewIssueOpts) (int, error) {
 		return 0, fmt.Errorf("--kind=%s 只给放量父 issue：带 --project=<号>… 和 --sub=<号>… 开（一个普通 issue 不带这个 kind）", RolloutKind)
 	}
 	if state == "todo" && o.Priority == "" {
-		return 0, fmt.Errorf("开成 todo 要带 --priority（P0 / P1 / P2）")
+		return 0, fmt.Errorf("开成 todo 要带 --priority（%s）", strings.Join(Priorities, " / "))
 	}
 	if errs := BodyErrors(o.Body); len(errs) > 0 {
 		return 0, fmt.Errorf("正文不合格，没开：%s", strings.Join(errs, "；"))
@@ -1047,15 +1128,17 @@ type ShowPR struct {
 
 // Shown is what `show` prints.
 type Shown struct {
-	Number     any      `json:"number"`
-	Title      *string  `json:"title"`
-	State      *string  `json:"state"`
-	Open       *bool    `json:"open"`
-	Categories []string `json:"categories"`
-	Kind       *string  `json:"kind"`
-	PRs        []ShowPR `json:"prs"`
-	Spec       *string  `json:"spec"`
-	Branch     *string  `json:"branch"`
+	Number       any       `json:"number"`
+	Title        *string   `json:"title"`
+	State        *string   `json:"state"`
+	Open         *bool     `json:"open"`
+	ActualState  *string   `json:"actualState,omitempty"`
+	ActualLabels *[]string `json:"actualLabels,omitempty"`
+	Categories   []string  `json:"categories"`
+	Kind         *string   `json:"kind"`
+	PRs          []ShowPR  `json:"prs"`
+	Spec         *string   `json:"spec"`
+	Branch       *string   `json:"branch"`
 }
 
 func showPRs(prs []PR) []ShowPR {
@@ -1070,6 +1153,10 @@ func showPRs(prs []PR) []ShowPR {
 // branch. In a Linear project the issue is not read (state null, no title or categories): ref is its key. git runs
 // in the project's clone (no branch without it); repo is the project's repository, which a Linear key needs.
 func Show(gh GH, docs string, ref spec.IssueRef, git GH, repo string) (Shown, error) {
+	return showWithPlatform(gh, docs, ref, git, repo, PlatformOf(ReadTracker(docs)) == "linear")
+}
+
+func showWithPlatform(gh GH, docs string, ref spec.IssueRef, git GH, repo string, linear bool) (Shown, error) {
 	slug, _, hasSpec := SpecFor(docs, ref)
 	var specSlug *string
 	if hasSpec {
@@ -1081,8 +1168,8 @@ func Show(gh GH, docs string, ref spec.IssueRef, git GH, repo string) (Shown, er
 			branch = &b[0]
 		}
 	}
-	if PlatformOf(ReadTracker(docs)) == "linear" || ref.IsKey() {
-		prs, err := prsFor(gh, ref, "", repo)
+	if linear || ref.IsKey() {
+		prs, _, err := prsFor(gh, docs, ref, "", repo)
 		if err != nil {
 			return Shown{}, err
 		}
@@ -1094,7 +1181,7 @@ func Show(gh GH, docs string, ref spec.IssueRef, git GH, repo string) (Shown, er
 	}
 	var prs []PR
 	if it.Repo != "" {
-		if prs, err = PRsOf(gh, ref.Num, it.Repo); err != nil {
+		if prs, _, err = prsFor(gh, docs, ref, it.Repo, repo); err != nil {
 			return Shown{}, err
 		}
 	}
@@ -1124,9 +1211,14 @@ func numberOf(ref spec.IssueRef) any {
 type FlipOpts struct {
 	Comment    string
 	SkipDesign bool
-	From       *string // the state the caller says the issue is in; the issue is then not read
-	Parent     bool    // the caller says the issue has sub-issues; counts only when the issue is not read
+	From       *string // the state the caller says the issue is in; on GitHub skips reading, on Linear transitional notice only
+	Parent     bool    // the caller says the issue has sub-issues; on GitHub counts when not read, on Linear transitional notice only
+	ParentSet  bool    // whether --parent was explicitly passed on the command line
+	Repair     bool    // bypass Next/spec/PR checks and write the target stage directly (requires --comment)
 	Repo       string  // the project's repository
+	// OnClose runs after a flip closed issue #n (done or canceled); its lines follow the flip's, its error stops
+	// SetState with the issue already closed.
+	OnClose func(n int) ([]string, error)
 }
 
 type flip struct {
@@ -1148,7 +1240,26 @@ func checkFlip(gh GH, docs, state string, ref spec.IssueRef, o FlipOpts) (flip, 
 		}
 		f.it = &it
 		f.cur = it.State
+		if o.Repair {
+			if !contains(States, state) {
+				return f, fmt.Errorf("%s：「%s」不是 issue 的状态（%s）", ref.Label(), state, strings.Join(States, " / "))
+			}
+			if strings.TrimSpace(o.Comment) == "" {
+				return f, fmt.Errorf("%s：--repair 必须带 --comment 写明修复原因", ref.Label())
+			}
+			sm, err := ReadStageMap(docs)
+			if err != nil {
+				return f, err
+			}
+			if rule, ok := sm.Rules[state]; !ok || rule.Unused {
+				return f, fmt.Errorf("%s：项目对照表把阶段「%s」标为不用", ref.Label(), state)
+			}
+			return f, nil
+		}
 		if !it.Open {
+			if f.cur == state && hasStatusLabel(it.Labels) {
+				return f, nil
+			}
 			return f, fmt.Errorf("#%d 已关闭（%s），done / canceled 之后不再翻；重开是人的事", ref.Num, f.cur)
 		}
 	} else {
@@ -1159,14 +1270,16 @@ func checkFlip(gh GH, docs, state string, ref spec.IssueRef, o FlipOpts) (flip, 
 	if f.it != nil {
 		issueRepo = f.it.Repo
 	}
-	if state == "done" && (o.From != nil || issueRepo != "") {
-		prs, err := prsFor(gh, ref, issueRepo, o.Repo)
+	// a multi-repository project also needs the PRs for → in-review: every one of them has to be ready
+	multi := repos.IsTable(tracker)
+	if (state == "done" || (state == "in-review" && multi)) && (o.From != nil || issueRepo != "") {
+		prs, _, err := prsFor(gh, docs, ref, issueRepo, o.Repo)
 		if err != nil {
 			return f, err
 		}
 		f.prs = prs
 	}
-	t := Transition{PRs: f.prs, Comment: o.Comment, SkipDesign: o.SkipDesign, SkipTriage: SkipsTriage(tracker)}
+	t := Transition{PRs: f.prs, Comment: o.Comment, SkipDesign: o.SkipDesign, SkipTriage: SkipsTriage(tracker), MultiRepo: multi}
 	if f.it != nil {
 		t.Sub, t.OpenSubs, t.Parent = f.it.Parent != 0, f.it.SubOpen, f.it.SubTotal > 0
 	} else {
@@ -1174,6 +1287,9 @@ func checkFlip(gh GH, docs, state string, ref spec.IssueRef, o FlipOpts) (flip, 
 	}
 	if _, md, ok := SpecFor(docs, ref); ok {
 		t.Spec = &md
+	}
+	if resolved, why := ResolveFrom(f.cur, state); why == "" {
+		f.cur = resolved
 	}
 	if why := TransitionError(f.cur, state, t); why != "" {
 		return f, fmt.Errorf("%s：%s", ref.Label(), why)
@@ -1218,6 +1334,18 @@ func SetState(gh GH, docs, state string, numbers []int, o FlipOpts) ([]string, e
 			}
 		}
 		if err := move(gh, *f.it, state, prefix+o.Comment); err != nil {
+			var cre *closeRelabelError
+			if errors.As(err, &cre) {
+				return lines, fmt.Errorf("%w；#%d 已关闭（%s），status:* label 没去掉：网络恢复后重跑同一条命令补完", err, f.it.Number, cre.reason)
+			}
+			var rem *labelRemoveError
+			if errors.As(err, &rem) && contains(Labeled, state) {
+				return lines, fmt.Errorf("%w；新 label 已加上，旧的没去掉：网络恢复后重跑同一条命令补完", err)
+			}
+			var cmt *commentError
+			if errors.As(err, &cmt) {
+				return lines, fmt.Errorf("%w；状态已翻好，评论没发出：用 dyna issues note 补", err)
+			}
 			return lines, err
 		}
 		suffix := ""
@@ -1225,13 +1353,22 @@ func SetState(gh GH, docs, state string, numbers []int, o FlipOpts) ([]string, e
 			suffix = fmt.Sprintf("（关闭，%s）", reason)
 		}
 		lines = append(lines, fmt.Sprintf("#%d: %s → %s%s", f.it.Number, f.cur, state, suffix))
+		if _, closes := Closed[state]; closes && o.OnClose != nil {
+			after, err := o.OnClose(f.it.Number)
+			lines = append(lines, after...)
+			if err != nil {
+				return lines, fmt.Errorf("#%d 已关闭；%w", f.it.Number, err)
+			}
+		}
 	}
 	return lines, nil
 }
 
 // Reconcile flips what needs no judgement: every PR merged → done; every PR ready → in-review. Then, for every open
-// rollout parent, it blocks the issues that joined its Projects since (BlockForRollouts), and says which.
-func Reconcile(gh GH) (done, problems []string, err error) {
+// rollout parent, it blocks the issues that joined its Projects since (BlockForRollouts), and says which. In a
+// multi-repository project of docs the PRs of every repository of its 「仓库」 table count. onClose, when not nil, runs
+// after each issue it closes, as FlipOpts.OnClose does for SetState.
+func Reconcile(gh GH, docs string, onClose func(n int) ([]string, error)) (done, problems []string, err error) {
 	open, err := OpenIssues(gh, "")
 	if err != nil {
 		return nil, nil, err
@@ -1247,7 +1384,7 @@ func Reconcile(gh GH) (done, problems []string, err error) {
 	for _, it := range open {
 		rows = append(rows, Row{Number: it.Number, Labels: it.Labels, SubTotal: it.SubTotal, SubOpen: it.SubOpen, Parent: it.Parent})
 		if (active[it.Number] || (it.Parent != 0 && active[it.Parent])) && it.Repo != "" {
-			p, err := PRsOf(gh, it.Number, it.Repo)
+			p, _, err := prsFor(gh, docs, spec.IssueRef{Num: it.Number}, it.Repo, "")
 			if err != nil {
 				return nil, nil, err
 			}
@@ -1268,6 +1405,13 @@ func Reconcile(gh GH) (done, problems []string, err error) {
 		moved[a.N] = a.To
 		if _, closes := Closed[a.To]; closes {
 			gone[a.N] = true
+			if onClose != nil {
+				after, err := onClose(a.N)
+				done = append(done, after...)
+				if err != nil {
+					return done, problems, fmt.Errorf("#%d 已关闭；%w", a.N, err)
+				}
+			}
 		}
 	}
 	blocks, err := BlockForRollouts(gh, open, gone, moved)

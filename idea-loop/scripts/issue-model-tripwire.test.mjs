@@ -1,15 +1,14 @@
 /**
- * Tripwire — the old issue model must not come back (spec issue-model, ticket 05).
+ * Tripwire — the old issue model must not come back: no spec `status` (草稿 … 完成) written by `spec-status.mjs`, none
+ * of the eight Chinese `status:*` labels, no scheduled task ("整合") grouping issues under a root issue.
  *
- * Before: a spec carried its own `status` (草稿 … 完成) written by `spec-status.mjs`, an issue carried one of
- * eight Chinese `status:*` labels, and a cloud scheduled task ("整合") hung issues that touched the same place
- * under a root issue. Now an issue's status is the only state (backlog / triage / in-design / todo /
+ * An issue's status is the only state (backlog / triage / in-design / todo /
  * in-progress / in-review / done / canceled), a spec is a document read by `dyna spec`, and nothing groups issues.
  *
- * 1. Every text file of the plugin is scanned: no `spec-status`, none of the eight old state names, no
+ * 1. Every text file of the plugin is scanned: no `spec-status`, none of those eight Chinese state names, no
  *    "整合" / consolidation, and the consolidation prompt file is gone. Exempt: `*.test.mjs` (they assert
  *    the absence) and the `prompt` field of a retro replay case (it records what a human typed back then).
- * 2. setup no longer installs the consolidation task, and asks whether the team uses triage.
+ * 2. setup installs no consolidation task, and asks whether the team uses triage.
  * 3. dreaming / adr-reconciler judge "spec is done" by its issues being closed, not by a spec status.
  * 4. wiki-conventions has no `status` at all (only ADRs carry one, described where they are written).
  */
@@ -22,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 
-// The eight states of an issue now (`States` in dyna/internal/issues/state.go); 设计中 became in-design.
+// The eight states of an issue (`States` in dyna/internal/issues/state.go); OLD_STATES are retired names that must not appear.
 const STATES = ['backlog', 'triage', 'in-design', 'todo', 'in-progress', 'in-review', 'done', 'canceled'];
 const OLD_STATES = ['待验证', '验证中', '审核中', '待设计', '设计中', '待实现', '实现中', '搁置'];
 // Ordinary words that merely contain a state name.
@@ -75,12 +74,10 @@ test('no file of the plugin names one of the eight old states', () => {
   assert.deepEqual(found, []);
 });
 
-test('the issues skill and both platform references carry all eight states and the one the old 设计中 became', () => {
+test('the issues skill and both tracker templates carry all eight states and the one the old 设计中 became', () => {
   const dir = ['skills', 'engineering', 'issues'];
   const md = read(...dir, 'SKILL.md');
   for (const s of STATES) assert.match(md, new RegExp(`\\| ${s} \\|`), `the issues skill has no row for ${s}`);
-  assert.match(read(...dir, 'references', 'github.md'), /`status:in-design`/);
-  assert.match(read(...dir, 'references', 'linear.md'), /in-design/);
   assert.match(read('skills', 'engineering', 'setup', 'references', 'issue-tracker.md'), /\| in-design \| `status:in-design` \|/);
   assert.match(read('skills', 'engineering', 'setup', 'references', 'issue-tracker-linear.md'), /\| in-design \|/);
 });
@@ -110,11 +107,11 @@ test('setup installs no cloud scheduled task', () => {
 test('setup asks whether the team uses triage and writes the answer into ISSUE_TRACKER.md', () => {
   const questions = readFileSync(join(setupDir, 'references', 'questions.md'), 'utf8');
   assert.match(questions, /triage/, 'questions.md has no triage question');
-  assert.match(questions, /跳过/, 'the question says what skipping means');
+  assert.match(questions, /不用/, 'the question says what disabling triage means');
   assert.match(body, /triage/, 'SKILL.md 写 does not say where the answer goes');
   assert.match(body, /ISSUE_TRACKER\.md/);
   const tpl = readFileSync(join(setupDir, 'references', 'issue-tracker.md'), 'utf8');
-  assert.match(tpl, /^triage：用 \/ 跳过$/m, 'the template line the answer replaces');
+  assert.match(tpl, /^triage：用 \/ 不用$/m, 'the template line the answer replaces');
 });
 
 test('setup reads specs through `dyna spec check` and migrates old labels through `dyna issues migrate`', () => {
@@ -131,14 +128,10 @@ test('setup reads specs through `dyna spec check` and migrates old labels throug
 test('dreaming and adr-reconciler judge a spec done by its issues being closed', () => {
   const dir = join('skills', 'productivity', 'dreaming', 'references');
   const reconcile = read(dir, 'docs-reconcile.md');
-  const missed = read(dir, 'missed-archive.md');
   const agent = read('agents', 'adr-reconciler.md');
   assert.match(reconcile, /issues:/, 'docs-reconcile.md reads the issues a spec lists');
   assert.match(reconcile, /全(都)?关/);
   assert.doesNotMatch(reconcile, /frontmatter[^\n]*`?status`?|spec 的 `?status`?/);
-  assert.match(missed, /issues:/);
-  assert.match(missed, /全(都)?关/);
-  assert.doesNotMatch(missed, /`status`/);
   assert.match(agent, /idea-loop:issues|dyna spec/);
 });
 

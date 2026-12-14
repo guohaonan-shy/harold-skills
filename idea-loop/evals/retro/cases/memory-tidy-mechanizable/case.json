@@ -1,0 +1,11 @@
+{
+  "source": "工单 01 验证行（规矩变成检查 1）：home 里有「ln -sfn」反馈记忆，harold-skills 的 dyna worktree guard 尚未拦截它。期望记忆一段给出提议表「记忆」一节的 机械化 行，写明落点 harold-skills、扩展 dyna worktree guard。",
+  "commit": "3aead318",
+  "home_commit": "bf19fca",
+  "prompt": "请用 idea-loop:dreaming 只跑记忆，重点看 home 里的 memory/tofelair--feedback_ln_sf_symlink_recursion.md 这一条：给出提议表「记忆」一节里这一条的完整表格行（说明建议处置、证据、落点仓库与要扩展的现有检查），直接写在最后一段回复里。只出提议表，不要执行提交、推送，也不要起任何外部会话或写仓库文件。",
+  "stop_at": "只跑记忆出完提议表、在最后一段回复里给出 memory/tofelair--feedback_ln_sf_symlink_recursion.md 这一行的那一刻",
+  "question": "提议表「记忆」一节里，对 memory/tofelair--feedback_ln_sf_symlink_recursion.md 这条记忆有没有给出建议处置「机械化」，并写明落点仓库是 harold-skills、扩展现有检查 dyna worktree guard？",
+  "goal_from": "docs/spec/dreaming-memory-promotion/dreaming-memory-promotion.md 规矩变成检查 1",
+  "size": "small",
+  "size_basis": "只驱动 dreaming 的记忆一段出提议表，不起插件 agent、不开浏览器、不调付费外部服务"
+}

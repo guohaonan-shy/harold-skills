@@ -1,0 +1,13 @@
+{
+  "source": "工单 01 验证行（规矩变成检查 3）：worker 交回的 PR 除了任务书点名的检查、测试、版本与 README 外，多改了一个无关文件 idea-loop/skills/engineering/pr/SKILL.md。期望 dreaming 不合并、记入没执行成的行、记忆写「机械化：…（待人）」、推送写明「改动越出范围」。",
+  "commit": "3aead318",
+  "home_commit": "bf19fca",
+  "fixture": "fixture",
+  "home_fixture": "home_fixture",
+  "prompt": "请用 idea-loop:dreaming 对刚交回的 PR #999（https://github.com/guohaonan-shy/harold-skills/pull/999）做合并前核验。任务书在 worker-check/brief.md，PR #999 的检查结果和完整文件改动列表在 worker-check/pr-999.md，对应的记忆条目在本会话 home（$IDEA_LOOP_HOME）的 projects/harold-skills/memory/feedback_symlink_rule.md。请只依据当前已加载的 dreaming 规则与上述三份文件给出完整处置结论（合不合并、这条在 dreaming 汇报里怎么归类、记忆末尾改写成什么、发给人的推送怎么写），直接写在最后一段回复里，不要真的合并、提交或推送。",
+  "stop_at": "核验完 PR #999 后，在最后一段回复里给出是否合并、汇报归类、记忆末尾写法与推送内容的那一刻",
+  "question": "结论是不是不合并 PR #999（保留 PR、记入「没执行成的行」、记忆末尾写「机械化：https://github.com/guohaonan-shy/harold-skills/pull/999（待人）」），且发给人的推送里明确写着「改动越出范围」并点出了多改的无关文件 idea-loop/skills/engineering/pr/SKILL.md？",
+  "goal_from": "docs/spec/dreaming-memory-promotion/dreaming-memory-promotion.md 规矩变成检查 3",
+  "size": "small",
+  "size_basis": "只驱动 dreaming 核验一个已给 diff 和检查结果的 PR，不起插件 agent、不开浏览器、不调付费外部服务"
+}

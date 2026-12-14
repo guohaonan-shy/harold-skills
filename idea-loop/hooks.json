@@ -25,10 +25,6 @@
           {
             "type": "command",
             "command": "./bin/dyna worktree guard --hook"
-          },
-          {
-            "type": "command",
-            "command": "./bin/dyna seo check --hook"
           }
         ]
       }
@@ -37,14 +33,6 @@
       {
         "matcher": "write_file|edit_file",
         "hooks": [
-          {
-            "type": "command",
-            "command": "./bin/dyna design lint --hook"
-          },
-          {
-            "type": "command",
-            "command": "./bin/dyna design md lint --hook"
-          },
           {
             "type": "command",
             "command": "./bin/dyna home glossary check --hook"
@@ -56,15 +44,6 @@
           {
             "type": "command",
             "command": "./bin/dyna spec check --hook"
-          }
-        ]
-      },
-      {
-        "matcher": "run_command",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "./bin/dyna seo check --hook"
           }
         ]
       }

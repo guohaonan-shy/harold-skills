@@ -179,8 +179,72 @@ type SideVerdict struct {
 	Cite   string `json:"cite"`
 }
 
-// ParseVerdict extracts the last valid JSON object containing A and B yes/no answers from text.
+// ParseVerdict extracts the last valid JSON object containing A and B yes/no answers from text. A text whose JSON only
+// lacks its closing braces is read with them added.
 func ParseVerdict(text string) *Verdict {
+	if v := parseVerdictObjects(text); v != nil {
+		return v
+	}
+	closed, ok := closeTrailingBraces(text)
+	if !ok {
+		return nil
+	}
+	return parseVerdictObjects(closed)
+}
+
+// closeTrailingBraces adds only missing closing braces: a broader repair would turn a judge answer that was really cut
+// off into a verdict. A text ending inside a string was cut off, not just left unclosed, so it is not closed; nor is an
+// open array, which no verdict has.
+func closeTrailingBraces(s string) (string, bool) {
+	start := strings.IndexByte(s, '{')
+	if start < 0 {
+		return "", false
+	}
+	body := trailingFenceRe.ReplaceAllString(s[start:], "")
+	var open []byte
+	inString := false
+	for i := 0; i < len(body); i++ {
+		ch := body[i]
+		switch {
+		case inString:
+			if ch == '\\' {
+				i++
+			} else if ch == '"' {
+				inString = false
+			}
+		case ch == '"':
+			inString = true
+		case ch == '{' || ch == '[':
+			open = append(open, ch)
+		case ch == '}' || ch == ']':
+			if len(open) > 0 {
+				open = open[:len(open)-1]
+			}
+		}
+	}
+	if inString || len(open) == 0 || bytes.IndexByte(open, '[') >= 0 {
+		return "", false
+	}
+	return body + strings.Repeat("}", len(open)), true
+}
+
+var trailingFenceRe = regexp.MustCompile("\\s*(```\\s*)?$")
+
+// codexJudgeText is the Codex judge's answer when the runner takes it: only when Codex printed text a verdict can be
+// read from. Otherwise why says what the terminal reports, and the judge falls back to Claude.
+func codexJudgeText(text string, err error) (answer, why string) {
+	switch {
+	case err != nil:
+		return "", codexFailureReason(err)
+	case strings.TrimSpace(text) == "":
+		return "", "没有输出"
+	case ParseVerdict(text) == nil:
+		return "", "输出解析不出判定"
+	}
+	return text, ""
+}
+
+func parseVerdictObjects(text string) *Verdict {
 	var candidates []map[string]any
 	for i := strings.IndexByte(text, '{'); i >= 0; {
 		for j := strings.LastIndexByte(text, '}'); j > i; {

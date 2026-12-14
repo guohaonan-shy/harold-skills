@@ -1,5 +1,5 @@
 /**
- * Tripwire — dreaming-home goes through the project list after the memory pass (docs/spec/skills-read-home, ticket 07).
+ * Tripwire — dreaming-home goes through the project list after the memory pass.
  *
  * The behaviour lives in skill text, so these checks pin what a reader has to be able to follow:
  * - SKILL.md has the 「逐个对账项目」 section between the memory pass and the flow, with the four steps, the skip rule, the
@@ -10,7 +10,7 @@
  * - wiki-conventions' home-maps reference (the one place both setup and dreaming use) has the memory line in the
  *   project-map template and both 2000-character caps; setup's home reference has .worktrees/ in the .gitignore it
  *   creates and points at the same templates;
- * - no dreaming reference reads the knowledge base through the code repository's base branch any more.
+ * - no dreaming reference reads the knowledge base through the code repository's base branch.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,7 +30,6 @@ const section = (md, title) => {
 const dreamingDir = ['skills', 'productivity', 'dreaming'];
 const skill = body(read(...dreamingDir, 'SKILL.md'));
 const perProject = read(...dreamingDir, 'references', 'per-project.md');
-const scope = read(...dreamingDir, 'references', 'incremental-scope.md');
 const homeRef = read('skills', 'engineering', 'setup', 'references', 'home.md');
 const mapsRef = read('skills', 'productivity', 'wiki-conventions', 'references', 'home-maps.md');
 
@@ -61,11 +60,11 @@ test('a project that cannot run is skipped with one line; a project not finished
   assert.match(s, /hook[^\n]*`\.mcp\.json`[^\n]*`\.claude\/skills`[^\n]*不加载/);
 });
 
-test('the memory pass paragraph is the one #332 pinned', () => {
+test('the memory pass paragraph keeps the #332 rules and adds the mechanization worker pointer', () => {
   const s = section(skill, '记忆一段');
   assert.equal(
     s.trim(),
-    '设备上只有一份记忆（home 的 `memory/`）。全量调用时先整理它：量根索引、把项目事实挪进项目目录、直接提交到 home；步骤照 [references/memory-tidy.md](references/memory-tidy.md)。这一段开在 home 里也能跑，不需要 `DEVELOPMENT.md`；home 或它的 `memory/` 不存在就跳过。',
+    '设备上只有一份记忆（home 的 `memory/`）。全量调用时先整理它：量根索引、把项目事实挪进项目目录、直接提交到 home；步骤照 [references/memory-tidy.md](references/memory-tidy.md)。判出能机械化的交给 worker，做法见 memory-tidy。这一段开在 home 里也能跑，不需要 `DEVELOPMENT.md`；home 或它的 `memory/` 不存在就跳过。',
   );
 });
 
@@ -79,12 +78,11 @@ test('per-project.md says how: where, fetch, a detached worktree under .worktree
   assert.match(perProject, /项目目录、代码 worktree、中间物目录三个绝对路径/);
   assert.match(perProject, /整次成功/);
   assert.match(perProject, /这次不算成功/);
-  assert.match(perProject, /更早的一次成功执行/);
   assert.match(perProject, /设备地图照样重写/);
 });
 
 test('per-project.md rewrites the project map from the one shared template (called by skill name), not a copy, and the device map only inside its own section', () => {
-  assert.match(perProject, /按 `idea-loop:wiki-conventions` 执行，读它的「home 里的两份地图」里的项目地图模板/);
+  assert.match(perProject, /调 `idea-loop:wiki-conventions`，读它的「home 里的两份地图」里的项目地图模板/);
   assert.match(perProject, /「home 里的两份地图」里的设备地图模板/);
   assert.doesNotMatch(perProject, /skills\/[a-z]+\/setup\/references/, 'no path into setup\'s private references');
   assert.doesNotMatch(perProject, /# <名字> 项目地图|## 几层|## 什么问题去哪查/, 'no template of its own');
@@ -107,13 +105,6 @@ test('the shared maps reference: the project-map template points at the memory i
   for (const p of ['.backup/', '.tmp/', '.worktrees/']) assert.ok(gitignore.includes(p), `${p}: ${gitignore}`);
 });
 
-test('the base-point reference keeps one baseline for all projects and says an unfinished project pushes its next run back', () => {
-  assert.match(scope, /基准点各项目共用/);
-  assert.match(scope, /per-project\.md\]\(per-project\.md\) 的「整次成功」/);
-  assert.match(scope, /\.tmp\/dreaming\/<日期>\/<名字>\/proposal\.md/);
-  assert.doesNotMatch(scope, /git worktree list/);
-});
-
 test('no dreaming reference reads the knowledge base through the code repository\'s base branch, or opens a docs-only PR', () => {
   const dir = join(pluginRoot, ...dreamingDir, 'references');
   const banned = [
@@ -134,6 +125,4 @@ test('no dreaming reference reads the knowledge base through the code repository
 
 test('the reconcile steps give a subagent the project directory and the code worktree together', () => {
   assert.match(skill, /只给指针（项目目录和代码 worktree 的绝对路径/);
-  assert.match(read(...dreamingDir, 'references', 'archive-reconcile.md'), /项目目录的绝对路径、代码 worktree（跑代码用）/);
-  assert.match(read(...dreamingDir, 'references', 'missed-archive.md'), /项目目录的绝对路径、代码 worktree/);
 });

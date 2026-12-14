@@ -705,7 +705,7 @@ func TestRule8BreaksEachGiveOneRule8Violation(t *testing.T) {
 }
 
 func TestRule8TheReferencesDescribeShotAndListExactlyTheRulesUnderTheirNames(t *testing.T) {
-	dir := filepath.Join("..", "..", "..", "..", "idea-loop", "skills", "design", "design-archive", "references")
+	dir := filepath.Join("..", "..", "..", "..", "design-studio", "skills", "design-archive", "references")
 	read := func(name string) string {
 		b, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {

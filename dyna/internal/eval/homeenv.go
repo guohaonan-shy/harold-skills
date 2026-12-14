@@ -147,7 +147,8 @@ func HomeCopyEntries(topLevel []string) []string {
 	candidates := append([]string{"docs"}, home.BootstrapFiles...)
 	out := make([]string, 0, len(candidates))
 	for _, n := range candidates {
-		if have[n] {
+		// idea-loop no longer reads SEO.md; the SEO skills that do live in seo-expert, which has no replay cases.
+		if have[n] && n != "SEO.md" {
 			out = append(out, n)
 		}
 	}
@@ -394,7 +395,9 @@ func RemoveWorkDir(dir string) {
 	_ = os.RemoveAll(parent)
 }
 
-// StagePlugin copies src into `<tmpBase>/<random>/<plain plugin dir name>`.
+// StagePlugin copies src into `<tmpBase>/<random>/<plain plugin dir name>`, without the plugin's top-level `evals/`:
+// it holds the cases and their material, which a run must not be able to read. A deeper dir named `evals` (a skill's
+// own) is copied.
 func StagePlugin(tmpBase, src, afterPlugin string) (dir string, remove func(), err error) {
 	own := filepath.Base(afterPlugin)
 	if !IsPlainName(own) {
@@ -404,7 +407,7 @@ func StagePlugin(tmpBase, src, afterPlugin string) (dir string, remove func(), e
 	if err != nil {
 		return "", nil, err
 	}
-	if err := CopyDir(src, dir); err != nil {
+	if err := copyDirSkipping(src, dir, filepath.Join(src, "evals")); err != nil {
 		RemoveWorkDir(dir)
 		return "", nil, err
 	}
@@ -413,9 +416,19 @@ func StagePlugin(tmpBase, src, afterPlugin string) (dir string, remove func(), e
 
 // CopyDir recursively copies src into dst (merging into dst if it exists), preserving permissions and symlinks.
 func CopyDir(src, dst string) error {
+	return copyDirSkipping(src, dst, "")
+}
+
+func copyDirSkipping(src, dst, skip string) error {
 	return filepath.WalkDir(src, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			return err
+		}
+		if skip != "" && path == skip {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
 		}
 		rel, err := filepath.Rel(src, path)
 		if err != nil {

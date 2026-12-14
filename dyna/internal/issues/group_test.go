@@ -38,8 +38,14 @@ func TestListNarrowsToUnblockedTopLevelOrOneParentsSubIssues(t *testing.T) {
 
 func TestSubAddHangsTheChildrenAndGivesTheParentTheirHighestPriority(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
-	f := newFake(open(2, "status:triage"), open(3, "priority:P2"), open(4, "priority:P1"), open(5))
-	r := run(p, f, "sub", "add", p.docs, "2", "3", "4")
+	f := newFake(open(2, "status:triage"), open(3, "priority:P2"), open(4, "priority:P1"), open(5, "priority:P3"), open(6))
+	r := run(p, f, "sub", "add", p.docs, "2", "5", "6")
+	eq(t, r.code, 0, r.err)
+	eq(t, r.lines(), []string{"#5: 挂到 #2", "#6: 挂到 #2", "#2: 优先级 P3"})
+	if !contains(f.issues[2].Labels, "priority:P3") {
+		t.Fatalf("parent labels: %v", f.issues[2].Labels)
+	}
+	r = run(p, f, "sub", "add", p.docs, "2", "3", "4")
 	eq(t, r.code, 0, r.err)
 	eq(t, r.lines(), []string{"#3: 挂到 #2", "#4: 挂到 #2", "#2: 优先级 P1"})
 	eq(t, []int{f.issues[3].SubOf, f.issues[4].SubOf}, []int{2, 2})
@@ -51,9 +57,14 @@ func TestSubAddHangsTheChildrenAndGivesTheParentTheirHighestPriority(t *testing.
 	if !contains(f.issues[2].Labels, "priority:P2") || contains(f.issues[2].Labels, "priority:P1") {
 		t.Fatalf("parent labels: %v", f.issues[2].Labels)
 	}
+	r = run(p, f, "sub", "remove", p.docs, "2", "3")
+	eq(t, r.lines(), []string{"#3: 摘离 #2", "#2: 优先级 P3"})
+	if !contains(f.issues[2].Labels, "priority:P3") || contains(f.issues[2].Labels, "priority:P2") {
+		t.Fatalf("parent labels: %v", f.issues[2].Labels)
+	}
 	var rows []map[string]any
 	must(t, json.Unmarshal([]byte(run(p, f, "sub", "list", p.docs, "2").out), &rows))
-	eq(t, nums(rows), []int{3})
+	eq(t, nums(rows), []int{5, 6})
 }
 
 func TestNewWithSubOpensATriageParentChecksItsFourSectionsAndHangsTheChildren(t *testing.T) {

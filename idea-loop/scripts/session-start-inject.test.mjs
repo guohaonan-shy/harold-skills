@@ -2,8 +2,7 @@
  * The SessionStart hook injects two sections at the start of every main session: the capability list (runtime/capabilities.md), and the whole description of the current runtime (`<name>.md`, found in the project, in home or in `~/.idea-loop/`).
  * The tests run the commands registered in hooks.json through a shell, exactly as the host does, and read stdout.
  *
- * Spec session-start-inject-rules, ticket 01. Spec dyna-app-layer-cleanup, ticket 03: the plugin carries no description of any
- * runtime, so every test here writes its own sample description into a temporary home and says nothing about what a real
+ * The plugin carries no description of any runtime, so every test here writes its own sample description into a temporary home and says nothing about what a real
  * runtime's description holds.
  */
 import { test } from 'node:test';
@@ -120,14 +119,25 @@ test('no description anywhere: the sections still exit 0, say there is none and 
   });
 });
 
-test('a description without a marker is found through the name the human picked in `runtime/selected`', () => {
+test('a description without a marker is found through the `runtime` key in `~/home/env.json`', () => {
+  withMachine((m) => {
+    m.put(m.home, 'quiet.md', sample('quiet', null));
+    writeFileSync(join(m.home, 'env.json'), JSON.stringify({ runtime: 'quiet' }) + '\n');
+  }, (m) => {
+    const [runtime, reference] = runAll(m);
+    assert.equal(runtime.stdout.split('\n')[0], '当前运行环境：quiet');
+    assert.match(reference.stdout.split('\n')[0], /^以下是运行环境「quiet」/);
+  });
+});
+
+test('a leftover `runtime/selected` still exits 0 in SessionStart inject and prints the `dyna env import` notice first', () => {
   withMachine((m) => {
     m.put(m.home, 'quiet.md', sample('quiet', null));
     m.put(m.home, 'selected', 'quiet\n');
   }, (m) => {
     const [runtime, reference] = runAll(m);
-    assert.equal(runtime.stdout.split('\n')[0], '当前运行环境：quiet');
-    assert.match(reference.stdout.split('\n')[0], /^以下是运行环境「quiet」/);
+    for (const r of [runtime, reference]) assert.equal(r.status, 0, r.stderr);
+    assert.match(runtime.stdout.split('\n')[0], /已改由 dyna env 管，跑 `dyna env import`/);
   });
 });
 

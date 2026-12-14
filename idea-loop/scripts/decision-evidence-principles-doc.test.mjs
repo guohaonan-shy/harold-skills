@@ -1,18 +1,16 @@
 /**
- * Tripwire — `evidence` says what evidence is and the overall style, leaves the choice of figure to the model and
- * where it goes to the caller; `pr-review`'s review standards give the basis as principles, not per-case answers.
+ * Tripwire — `evidence` says how to show an answer to a human: its opening (who reads, the smallest view that makes
+ * the point), then two sections, the view menu and how to lay views out. Whether a thing is true belongs to `verify`,
+ * which has its own test file.
  *
- * Spec decision-evidence-principles (issue #245) first; spec edge-case-known-limit (issue #280, ticket 02) moved
- * the evidence sections and the two figure references (ui-flow.md, gif.md) out of the old decision skill into the
- * `evidence` skill (word for word, only the paths changed), moved the basis rules (now four kinds, with 「目标」)
- * and the scope-question recommendation into pr-review's review standards, and deleted the old skill. These
- * checks pin: evidence's three sections, 「一道题」 not restated there, evidence free of placement paths,
- * placement in to-spec and pr, the basis section of the review standards without per-case dispositions, the old
- * name gone, and every cited section existing.
- *
- * Spec evidence-forms (issue #438, ticket 02) then split the figure part by form: the evidence body no longer
- * repeats home's 「证据」 section or the 「结论在前」 line that clashed with home's 「沟通」, 「证据的几种形态」 is a six-row
- * form table, screenshot / chart / video each have a how-to file, and the two callers stopped listing the forms.
+ * These checks pin:
+ * - evidence leaves placement to its caller (pr's delivery-evidence.md says where figures go), and does not restate
+ *   home's fixed text: not its 「证据」 section, not 「一道题」, nothing that clashes with its 「沟通」
+ * - the view menu's rows and order, the heading dyna finds it by, and one how-to file per collected form
+ * - `pr-review`'s review standards give the basis as four kinds, as principles, with no per-case dispositions
+ * - the skills that hand a question to the human decide that by the user rules (「只由我做」, 「停下问我」), and
+ *   those that judge a scope question point at the review standards
+ * - no removed skill or reference is named, and every cited section of evidence and verify exists
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,8 +39,8 @@ function walk(dir, out = []) {
   return out;
 }
 
-test('the evidence skill is three sections: what evidence is, the view menu, how to lay views out; its description only routes', () => {
-  assert.deepEqual(headings(evidenceBody), ['证据是什么', '视图菜单', '怎么摆']);
+test('the evidence skill is two sections: the view menu, how to lay views out; its description only routes', () => {
+  assert.deepEqual(headings(evidenceBody), ['视图菜单', '怎么摆']);
   const raw = read('skills', 'productivity', 'evidence', 'SKILL.md');
   assert.match(raw, /^---\nname: evidence\n/);
   assert.doesNotMatch(raw, /disable-model-invocation/, 'evidence 要能被别的 skill 和 agent 调到');
@@ -71,8 +69,8 @@ test('「要人定的写成一道题」 is not restated in the evidence skill', 
   assert.doesNotMatch(evidenceBody, /评判标准/);
 });
 
-test('the evidence sections say what evidence is, the style, and the figure kinds; they decide no placement', () => {
-  for (const phrase of ['最新基准再核一次', '同条件', '复现', '挑能讲清要点的最小一种视图', '叠上去的东西要说明']) {
+test('the evidence sections say the style and the figure kinds; they decide no placement', () => {
+  for (const phrase of ['挑能讲清要点的最小一种视图', '叠上去的东西要说明']) {
     assert.match(evidenceBody, new RegExp(phrase), `evidence 缺：${phrase}`);
   }
   assert.match(evidenceBody, /放在哪[^\n]*由调用你的 skill 定/);
@@ -83,7 +81,7 @@ test('the evidence sections say what evidence is, the style, and the figure kind
   assert.deepEqual(readdirSync(join(evidenceDir, 'references')).sort(), ['chart.md', 'gif.md', 'screenshot.md', 'ui-flow.md', 'video.md']);
 });
 
-test('evidence 正文不重复 home「证据」一节，也没有跟 home「沟通」冲突的「结论在前」（#438 工单 02）', () => {
+test('evidence 正文不重复 home「证据」一节，也没有跟 home「沟通」冲突的「结论在前」', () => {
   assert.doesNotMatch(evidenceBody, /结论在前/);
   assert.doesNotMatch(evidenceBody, /带出处和/, '「带出处和数字」是 home「证据」一节的第一条');
   assert.doesNotMatch(evidenceBody, /图文结合/);
@@ -91,34 +89,34 @@ test('evidence 正文不重复 home「证据」一节，也没有跟 home「沟�
   assert.match(evidenceBody.split('\n## ')[0], /home 固定文案「证据」一节是总纲/, '正文开头缺「home 是总纲」那句');
 });
 
-test('「视图菜单」按「要讲清的是什么」排：代码形状的视图在前，采集来的形态在后，每行指向的做法文件都存在（#452 工单 02）', () => {
+test('「视图菜单」按「要讲清的是什么」排：代码形状的视图在前，采集来的形态在后，每行指向的做法文件都存在', () => {
   const section = (evidenceBody.split('## 视图菜单')[1] ?? '').split('\n## ')[0];
   const rows = section.split('\n').filter((l) => l.startsWith('|')).slice(2); // 去掉表头和分隔行
   assert.deepEqual(
     rows.map((r) => r.split('|')[2].trim()),
     ['伪代码', '调用树', '组件树', '文件树', '时序图', '图表', '在上面几种上画 diff', '整块写出来', '截图标注', 'UI 流程图', '频率', '动图', '录屏', '表或一行例子'],
   );
-  // 做法文件写相对路径（review 第 1 轮 C1）：evidence 不在开场注入，读自己 references/ 下的文件照旧写相对路径
+  // 做法文件写相对路径：evidence 不在开场注入，读自己 references/ 下的文件照旧写相对路径
   const pointed = rows.flatMap((r) => [...r.matchAll(/`(references\/[\w.-]+\.md)`/g)].map((m) => m[1]));
   assert.deepEqual(pointed.map((p) => p.split('/').pop()), ['chart.md', 'chart.md', 'screenshot.md', 'ui-flow.md', 'gif.md', 'video.md']);
   for (const p of pointed) assert.ok(existsSync(join(evidenceDir, p)), `做法文件不存在：${p}`);
   assert.doesNotMatch(section, /mermaid/i);
 });
 
-test('视图菜单是一个稳定的小节：dyna 拒写问题或证据节时从它读出打印（#452 工单 02）', () => {
+test('视图菜单是一个稳定的小节：dyna 拒写问题或证据节时从它读出打印', () => {
   const lines = evidenceBody.split('\n');
   assert.equal(lines.filter((l) => l === '## 视图菜单').length, 1, '「## 视图菜单」要恰好一个，dyna 按这个标题找');
   assert.doesNotMatch(evidenceBody, /证据的几种形态/, '旧节名已被视图菜单取代');
 });
 
-test('evidence 的正文和它自己的做法文件指自己 references/ 下的文件时写相对路径，不写插件根下的完整路径（#438 工单 02，review 第 1 轮 C1）', () => {
+test('evidence 的正文和它自己的做法文件指自己 references/ 下的文件时写相对路径，不写插件根下的完整路径', () => {
   const files = [join(evidenceDir, 'SKILL.md'), ...readdirSync(join(evidenceDir, 'references')).map((f) => join(evidenceDir, 'references', f))];
   for (const f of files) {
     assert.doesNotMatch(readFileSync(f, 'utf8'), /\$\{CLAUDE_PLUGIN_ROOT\}|skills\/productivity\/evidence\//, `${relative(pluginRoot, f)} 还写着完整路径`);
   }
 });
 
-test('截图标注、图表、录屏三份做法各自写全该写的，图表没有 mermaid 退路（#438 工单 02）', () => {
+test('截图标注、图表、录屏三份做法各自写全该写的，图表没有 mermaid 退路', () => {
   const ref = (f) => readFileSync(join(evidenceDir, 'references', f), 'utf8');
   const shot = ref('screenshot.md');
   for (const phrase of ['只截那个组件', '浮层', '2 倍像素密度', '主语言', '390', 'flow compose', '第一格没有箭头', 'circles', 'caption', '不手画', '浏览器', '无头']) {
@@ -162,17 +160,10 @@ test('pr 的 delivery-evidence.md 不再括号列形态，只指「视图菜单�
   assert.match(delivery, /<video src="<地址>" controls><\/video>/);
 });
 
-test('插件里指 evidence 形态的地方用现在的名字：「UI 流程图」「截图标注」，不再写「UI flow」「UI 页面标注」（#438 工单 02，review 第 2 轮 S1）', () => {
-  const hits = walk(join(pluginRoot, 'skills')).filter((f) => /UI flow|UI 页面标注/.test(readFileSync(f, 'utf8'))).map((f) => relative(pluginRoot, f));
-  assert.deepEqual(hits, [], `还写着旧形态名：${hits.join(', ')}`);
-  const freeze = read('skills', 'design', 'uiux-design', 'references', 'freeze.md');
-  assert.match(freeze, /「UI 流程图」/);
-  assert.match(freeze, /「截图标注」/);
-});
-
-test('every cited section of the evidence skill exists, and nothing points at the removed references', () => {
+test('every cited section of the evidence and verify skills exists, and nothing points at the removed references', () => {
   const sections = {
     evidence: headings(evidenceBody),
+    verify: headings(bodyOf(read('skills', 'productivity', 'verify', 'SKILL.md'))),
   };
   const problems = [];
   for (const file of walk(pluginRoot)) {
@@ -191,7 +182,7 @@ test('every cited section of the evidence skill exists, and nothing points at th
   assert.deepEqual(problems, []);
 });
 
-test('issue-session 的「边界」把讨论中冒出的范围题指向 pr-review review 标准的范围题推荐法（#280 工单 02 的人的决定 D3）', () => {
+test('issue-session 的「边界」把讨论中冒出的范围题指向 pr-review review 标准的范围题推荐法', () => {
   const bound = bodyOf(read('skills', 'engineering', 'issue-session', 'SKILL.md')).split('## 边界')[1] ?? '';
   assert.match(bound, /范围题（并进当前 PR 还是另开）[^\n]*references\/scope-question\.md/, '边界一节没把范围题指向参考');
   // 范围题的做法在 issue-session 自己的参考里，边界一节只留一行指针
@@ -203,7 +194,7 @@ test('issue-session 的「边界」把讨论中冒出的范围题指向 pr-revie
 
 const STANDARDS_PATH = '<插件根目录>/skills/engineering/pr-review/references/review-standards.md';
 
-test('issue 会话「边界」和 PR 汇报写法读 review 标准时写从插件根目录起的完整位置，照字面找得到（#280 工单 02，review 第 1 轮 C2）', () => {
+test('issue 会话「边界」和 PR 汇报写法读 review 标准时写从插件根目录起的完整位置，照字面找得到', () => {
   const boundary = read('skills', 'engineering', 'issue-session', 'references', 'scope-question.md');
   assert.ok(boundary.includes(STANDARDS_PATH), 'issue-session 的范围题参考没写 review 标准的完整位置');
   assert.ok(boundary.includes('dyna plugin root'), 'issue-session 的范围题参考没写怎么取插件根目录');
@@ -213,7 +204,7 @@ test('issue 会话「边界」和 PR 汇报写法读 review 标准时写从插�
   assert.ok(existsSync(join(pluginRoot, STANDARDS_PATH.replace('<插件根目录>/', ''))), '写的位置不存在');
 });
 
-test('spec drafting decides what becomes a 待定 by the user rule 「思考与决策」「停下问我」, not by 「依据冲突或没有」 (#280 ticket 02, review round 1)', () => {
+test('spec drafting decides what becomes a 待定 by the user rule 「思考与决策」「停下问我」, not by 「依据冲突或没有」', () => {
   const toSpec = bodyOf(read('skills', 'engineering', 'to-spec', 'SKILL.md'));
   const decisions = toSpec.split('## 实现决策')[1]?.split('\n## ')[0] ?? '';
   assert.match(decisions, /「思考与决策」/);
@@ -227,14 +218,14 @@ test('spec drafting decides what becomes a 待定 by the user rule 「思考与�
   assert.doesNotMatch(item, /冲突或没有/);
 });
 
-test('implement 分拣表里标「spec 缺口」的 found，判要不要交给人时「只由我做」和「停下问我」都算（#280 工单 03，review 第 2 轮 S1 同类）', () => {
+test('implement 分拣表里标「spec 缺口」的 found，判要不要交给人时「只由我做」和「停下问我」都算', () => {
   const row = read('skills', 'engineering', 'implement', 'SKILL.md').split('\n').find((l) => l.startsWith('| 标「spec 缺口」的 `found`')) ?? '';
   assert.ok(row, '分拣表里没有标「spec 缺口」的 found 那一行');
   assert.match(row, /「只由我做」/);
   assert.match(row, /「停下问我」/);
 });
 
-test('to-ticket 切的过程中冒出的事，判要不要交给人时「只由我做」和「停下问我」都算（#280 工单 02，review 第 3 轮 S1 同类）', () => {
+test('to-ticket 切的过程中冒出的事，判要不要交给人时「只由我做」和「停下问我」都算', () => {
   const body = bodyOf(read('skills', 'engineering', 'to-ticket', 'SKILL.md'));
   const stop = body.split('## 切法直接落盘，不停下')[1]?.split('\n## ')[0] ?? '';
   assert.ok(stop, '没找到「切法直接落盘，不停下」一节');

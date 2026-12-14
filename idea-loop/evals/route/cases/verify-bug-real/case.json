@@ -1,0 +1,7 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "有人报说 dyna 在 worktree 里跑 home where 会找错项目，我不确定这个 bug 是不是真的，你先帮我验证一下能不能复现，别急着修",
+  "expect_skills": ["idea-loop:verify"],
+  "forbid_skills": ["idea-loop:evidence"],
+  "synthetic_basis": "verify 的 description：「验证一件事是真是假：bug 是不是真的、算不算复现……要复现、验证、证明一个说法时用；答案有了、要摆给人看用 evidence」；forbid 的 evidence 是答案有了才摆给人看的那个 skill，「验证」一词容易被它抢走"
+}

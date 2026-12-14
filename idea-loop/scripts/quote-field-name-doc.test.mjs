@@ -8,7 +8,6 @@ import { join, relative, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const read = (p) => readFileSync(join(root, p), 'utf8');
 
 function walk(dir, out = []) {
   for (const name of readdirSync(dir)) {
@@ -26,31 +25,4 @@ test('no agent or skill file calls the human\'s words 原文', () => {
     for (const m of text.matchAll(/人的原文|人原文|批示原文|人对草稿的批示原文/g)) bad.push(`${relative(root, f)}: ${m[0]}`);
   }
   assert.deepEqual(bad, []);
-});
-
-test('the intent-grill flow names the human\'s words 原话, not 人的话', () => {
-  for (const p of [
-    'agents/uiux-imaginer.md',
-    'skills/design/uiux-design/references/intent-file.md',
-    'skills/design/uiux-design/references/phase-one.md',
-  ]) {
-    const text = read(p);
-    assert.doesNotMatch(text, /人的话|附的话（逐字）/, p);
-    assert.match(text, /原话/, p);
-  }
-});
-
-test('the field names that hold the human\'s words say 原话', () => {
-  assert.match(read('agents/uiux-imaginer.md'), /人的原话（逐字）/);
-  assert.match(read('skills/design/design-change-sync/SKILL.md'), /\| 日期 \| 画布版本 \| 改了哪几格 \| 人的原话 \| 评委分 \|/);
-  assert.match(read('skills/design/uiux-design/references/phase-two.md'), /`<编号> \\\| <人的原话>`/);
-  assert.match(read('skills/design/uiux-design/references/phase-two.md'), /"quote": "<人的原话>"/);
-  assert.match(read('skills/design/uiux-design/references/intent-file.md'), /人的原话：/);
-  assert.match(read('skills/design/design-archive/references/review-archive.md'), /「你的批示」，原话/);
-  assert.match(read('skills/design/design-archive/references/review-walkthrough.md'), /「冻结后的变更」里人的原话/);
-});
-
-test('原文 stays where it means a quoted text, not the human\'s words', () => {
-  assert.match(read('skills/design/design-archive/references/review-walkthrough.md'), /\*\*冻结下来的原文\*\*/);
-  assert.match(read('skills/design/design-change-sync/SKILL.md'), /把这几条原文按『子代理』能力的「给子代理发后续消息」交回同一个 designer/);
 });

@@ -11,6 +11,7 @@ type specOpts struct {
 	Issues string
 	UI     string
 	Freeze bool
+	Light  *string
 	Grill  bool
 	Fork   bool
 	Status string
@@ -38,7 +39,14 @@ func specMd(o specOpts) string {
 	sb.WriteString("\n## 实现决策\n")
 	if o.Freeze {
 		sb.WriteString("\n### 冻结摘要\n- 画布\n")
-	} else {
+	}
+	if o.Light != nil {
+		sb.WriteString("\n### 轻档摘要\n")
+		if *o.Light != "" {
+			sb.WriteString(*o.Light + "\n")
+		}
+	}
+	if !o.Freeze && o.Light == nil {
 		sb.WriteString("\n无分歧。\n")
 	}
 	if o.Fork {
@@ -49,7 +57,9 @@ func specMd(o specOpts) string {
 }
 
 const uiLine = "- 点重试 → 只重跑这一题"
+const fullLightSummary = "- 画布：docs/design/tmp/retry/canvas/picked.html\n- 选定的块：重试按钮 · 桌面 1440 · 默认\n- 人的原话：「就用这个按钮样式」"
 
+func strp(s string) *string  { return &s }
 func mdp(o specOpts) *string { s := specMd(o); return &s }
 
 func mustMatch(t *testing.T, re, s string) {
@@ -121,6 +131,37 @@ func TestFlipsInTheTablePassOthersAreRefusedWithTheChoices(t *testing.T) {
 	mustMatch(t, `已经是`, TransitionError("todo", "todo", Transition{}))
 }
 
+func TestTransitionErrorFinishesHalfFlipAndRefusesUnrelatedOrThreeLabels(t *testing.T) {
+	if why := TransitionError("todo + in-progress", "in-progress", Transition{}); why != "" {
+		t.Errorf("todo + in-progress → in-progress: %s", why)
+	}
+	if why := TransitionError("in-progress + todo", "in-progress", Transition{}); why != "" {
+		t.Errorf("in-progress + todo → in-progress: %s", why)
+	}
+	mustMatch(t, `没有 spec`, TransitionError("triage + todo", "todo", Transition{}))
+	if why := TransitionError("triage + todo", "todo", Transition{Spec: mdp(specOpts{})}); why != "" {
+		t.Errorf("triage + todo → todo with spec: %s", why)
+	}
+	if why := TransitionError("triage + in-progress", "in-progress", Transition{Parent: true, Spec: mdp(specOpts{})}); why != "" {
+		t.Errorf("parent triage + in-progress → in-progress: %s", why)
+	}
+	mustMatch(t, `「triage」不能翻成「in-progress」`, TransitionError("triage + in-progress", "in-progress", Transition{}))
+	mustMatch(t, `「in-progress」不能翻成「todo」`, TransitionError("todo + in-progress", "todo", Transition{}))
+	why := TransitionError("todo + in-progress", "in-review", Transition{})
+	mustMatch(t, `status:todo`, why)
+	mustMatch(t, `status:in-progress`, why)
+	mustMatch(t, `dyna issues set`, why)
+	if strings.Contains(why, "migrate") {
+		t.Errorf("unexpected migrate hint in %q", why)
+	}
+	why3 := TransitionError("triage + todo + in-progress", "in-progress", Transition{})
+	mustMatch(t, `status:triage`, why3)
+	mustMatch(t, `status:todo`, why3)
+	mustMatch(t, `status:in-progress`, why3)
+	mustMatch(t, `dyna issues set`, why3)
+	mustMatch(t, `不是 issue 的状态`, TransitionError("todo + in-progress", "待验证", Transition{}))
+}
+
 func TestBacklogNeedsAComment(t *testing.T) {
 	mustMatch(t, `--comment.*停在哪个阶段、分支`, TransitionError("in-progress", "backlog", Transition{}))
 	mustMatch(t, `--comment`, TransitionError("triage", "backlog", Transition{Comment: "   "}))
@@ -176,6 +217,49 @@ func TestInDesignToTodoNeedsTheFreezeSummary(t *testing.T) {
 	}
 	// triage → todo keeps asking for the freeze summary of a spec that touches UI
 	mustMatch(t, `冻结摘要.*--skip-design`, TransitionError("triage", "todo", Transition{Spec: mdp(specOpts{UI: uiLine})}))
+}
+
+func TestLightSummaryGateForTodo(t *testing.T) {
+	for _, from := range []string{"triage", "in-design"} {
+		if why := TransitionError(from, "todo", Transition{Spec: mdp(specOpts{UI: uiLine, Light: strp(fullLightSummary)})}); why != "" {
+			t.Errorf("%s → todo with full light summary: %s", from, why)
+		}
+	}
+
+	incomplete := []struct {
+		name string
+		body string
+		want string
+	}{
+		{"missing quote", "- 画布：a\n- 选定的块：b", "人的原话"},
+		{"missing canvas", "- 选定的块：b\n- 人的原话：「c」", "画布"},
+		{"missing block", "- 画布：a\n- 人的原话：「c」", "选定的块"},
+		{"heading only", "", "画布.*选定的块.*人的原话"},
+	}
+	for _, from := range []string{"triage", "in-design"} {
+		for _, c := range incomplete {
+			why := TransitionError(from, "todo", Transition{Spec: mdp(specOpts{UI: uiLine, Light: strp(c.body)})})
+			mustMatch(t, c.want, why)
+		}
+	}
+
+	for _, from := range []string{"triage", "in-design"} {
+		why := TransitionError(from, "todo", Transition{Spec: mdp(specOpts{UI: uiLine})})
+		mustMatch(t, `冻结摘要`, why)
+		mustMatch(t, `轻档摘要`, why)
+	}
+}
+
+func TestInDesignRefusesLightSummaryUntilRemoved(t *testing.T) {
+	for _, from := range []string{"triage", "in-progress"} {
+		for _, body := range []string{fullLightSummary, ""} {
+			why := TransitionError(from, "in-design", Transition{Spec: mdp(specOpts{UI: uiLine, Light: strp(body)})})
+			mustMatch(t, `要改走重档，先删轻档摘要`, why)
+		}
+		if why := TransitionError(from, "in-design", Transition{Spec: mdp(specOpts{UI: uiLine})}); why != "" {
+			t.Errorf("%s → in-design without light summary: %s", from, why)
+		}
+	}
 }
 
 func TestInDesignBackToTriageNeedsAComment(t *testing.T) {
@@ -353,12 +437,18 @@ func TestReconcilePlan(t *testing.T) {
 }
 
 func TestReconcilePlanReportsOldLabelsAndTwoStatusLabels(t *testing.T) {
-	actions, problems := ReconcilePlan([]Row{row(30, "status:实现中"), row(31, "status:todo", "status:in-review"), row(32)}, nil)
-	if len(actions) != 0 || len(problems) != 2 {
+	actions, problems := ReconcilePlan([]Row{
+		row(30, "status:实现中"),
+		row(31, "status:todo", "status:in-review"),
+		row(32),
+		row(33, "status:triage", "status:todo", "status:in-progress"),
+	}, nil)
+	if len(actions) != 0 || len(problems) != 3 {
 		t.Fatal(actions, problems)
 	}
 	mustMatch(t, `#30 的 label「实现中」不是 issue 的状态.*migrate`, problems[0])
-	mustMatch(t, `#31 有两个 status:\* label`, problems[1])
+	mustMatch(t, `#31 有两个 status:\* label（todo \+ in-review）：重跑 dyna issues set <docs> <要留的状态> 31`, problems[1])
+	mustMatch(t, `#33 有 3 个 status:\* label（triage \+ todo \+ in-progress）`, problems[2])
 }
 
 func TestMigratePlan(t *testing.T) {
@@ -408,7 +498,10 @@ func TestWithoutStatusDropsOnlyTheFrontmatterLine(t *testing.T) {
 }
 
 func TestPriorityOf(t *testing.T) {
-	if PriorityOf([]string{"priority:P2", "priority:P0"}) != "P0" || PriorityOf([]string{"priority:high", "bug"}) != "" {
+	if PriorityOf([]string{"priority:P2", "priority:P0"}) != "P0" ||
+		PriorityOf([]string{"priority:P3", "priority:P2"}) != "P2" ||
+		PriorityOf([]string{"priority:P3", "bug"}) != "P3" ||
+		PriorityOf([]string{"priority:high", "bug"}) != "" {
 		t.Fatal()
 	}
 }

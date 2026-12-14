@@ -1,0 +1,16 @@
+{
+  "repo": "ibelick/skills",
+  "path": "skills/extract-taste",
+  "commit": "9cbc21ecaadc099e4ba6478b051b615cbe9d066a",
+  "path_commit": "dfa72b2542d3fee5ac17ab4b45b41f99cbaeaf5a",
+  "synced_at": "2026-12-12",
+  "license": "MIT, Copyright (c) 2026 Julien Thibeaut; LICENSE is the repository root's LICENSE",
+  "files": {
+    "LICENSE": "c615621c4cc1676ccde194e7a01b6469ba477780251bd71e007fc473a49c2c2b",
+    "SKILL.md": "ececde6ca106351c7c5953f316c4a1db88675825907fca8fa9e6a0200004d552",
+    "canvas/annotate.js": "bdc6c6eee7a020c390738dd186e13680208904d33b3cc4c994c0af99afb1d62a",
+    "canvas/canvas.js": "4a0af5a1eb2d34d6c76730dfc38065d520d39ae4800ca206e9b313cdf2d96868",
+    "canvas/index.html": "85113ffd9e9e281ec53b96eb473244199e0762ad9c8772e2c3354a0f6d32aa89",
+    "measure.mjs": "14d2f04e4f7094986583c2cd5eefce4ad400a181f95f35077fee4abc017eb150"
+  }
+}

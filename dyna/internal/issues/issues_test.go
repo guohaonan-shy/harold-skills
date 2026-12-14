@@ -23,6 +23,7 @@ type sp struct {
 	Issues string
 	UI     string
 	Freeze bool
+	Light  *string
 	Grill  bool
 	Fork   bool
 	Status string
@@ -49,7 +50,14 @@ func specText(o sp) string {
 	sb.WriteString("\n## 实现决策\n")
 	if o.Freeze {
 		sb.WriteString("\n### 冻结摘要\n- 画布\n")
-	} else {
+	}
+	if o.Light != nil {
+		sb.WriteString("\n### 轻档摘要\n")
+		if *o.Light != "" {
+			sb.WriteString(*o.Light + "\n")
+		}
+	}
+	if !o.Freeze && o.Light == nil {
 		sb.WriteString("\n无分歧。\n")
 	}
 	if o.Fork {
@@ -79,8 +87,6 @@ func refused(t *testing.T, r result, re string) {
 	}
 	mustMatch(t, re, r.err)
 }
-
-const githubTracker = "# Issue tracker：GitHub\n\n## 仓库\n\n这一节是旧版留下的，脚本不再读：\n\n| 仓库 | 本地路径 | 主分支 | 管什么 |\n|---|---|---|---|\n| o/r | ~/code/r | main | 知识库、worker |\n| o/api | ~/code/api | main | 接口 |\n"
 
 const typesTracker = "# Issue tracker：GitHub\n\n## 分类 label\n\nGitHub 上打成 `type:<父类>`。\n\n- `billing`：计费\n- `seo`：搜索流量\n  - `backlink`：外链\n  - `blog`\n- `uiux`：界面与交互\n\n保留的 label：`Idea`、`test infra`\n\n## 别的\n- `not-a-type`\n"
 
@@ -220,6 +226,36 @@ func TestSetInDesignRefusesASpecWithNothingToDesignAndOneAlreadyFrozen(t *testin
 	eq(t, f.issues[1].Labels, []string{"status:triage"})
 }
 
+func TestCheckAndSetRecognizeLightSummary(t *testing.T) {
+	strp := func(s string) *string { return &s }
+	fullLight := "- 画布：docs/design/tmp/retry/canvas/picked.html\n- 选定的块：重试按钮 · 桌面 1440 · 默认\n- 人的原话：「就用第二个」"
+	missingQuote := "- 画布：docs/design/tmp/retry/canvas/picked.html\n- 选定的块：重试按钮 · 桌面 1440 · 默认"
+
+	specPath := filepath.Join("spec", "retry", "retry.md")
+	p := docsWith(t, map[string]string{"retry": specText(sp{Issues: "[1]", UI: "- 点重试", Light: strp(missingQuote)})}, nil, "")
+	f := newFake(open(1, "status:triage"))
+	f.labels = []string{"status:triage", "status:in-design", "status:todo"}
+	f.strict = true
+
+	refused(t, run(p, f, "check", p.docs, "todo", "1"), `人的原话`)
+	refused(t, run(p, f, "set", p.docs, "todo", "1"), `人的原话`)
+
+	refused(t, run(p, f, "check", p.docs, "in-design", "1"), `要改走重档，先删轻档摘要`)
+
+	must(t, os.WriteFile(filepath.Join(p.docs, specPath), []byte(specText(sp{Issues: "[1]", UI: "- 点重试", Light: strp(fullLight)})), 0o644))
+	eq(t, run(p, f, "check", p.docs, "todo", "1").code, 0)
+	eq(t, run(p, f, "set", p.docs, "todo", "1").lines(), []string{"#1: triage → todo"})
+	eq(t, f.issues[1].Labels, []string{"status:todo"})
+
+	f2 := newFake(open(1, "status:triage"))
+	f2.labels = []string{"status:triage", "status:in-design", "status:todo"}
+	f2.strict = true
+	must(t, os.WriteFile(filepath.Join(p.docs, specPath), []byte(specText(sp{Issues: "[1]", UI: "- 点重试"})), 0o644))
+	eq(t, run(p, f2, "set", p.docs, "in-design", "1").lines(), []string{"#1: triage → in-design"})
+	must(t, os.WriteFile(filepath.Join(p.docs, specPath), []byte(specText(sp{Issues: "[1]", UI: "- 点重试", Light: strp(fullLight)})), 0o644))
+	eq(t, run(p, f2, "set", p.docs, "todo", "1").lines(), []string{"#1: in-design → todo"})
+}
+
 func TestInDesignBackToTriageNeedsACommentAndTheCommentIsPosted(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
 	f := newFake(open(1, "status:in-design"))
@@ -264,25 +300,6 @@ func TestAnIssueWithTwoPRsSetDoneListsTheOneNotMergedAfterBothMergeReconcileClos
 		t.Fatalf("%+v", f.issues[242])
 	}
 	mustMatch(t, markerThen(`PR o/r#10、o/r#20 都已合并`), commentsOn(f.calls, 242)[0])
-}
-
-func TestOnlyTheProjectsOwnRepoIsSearchedForPRs(t *testing.T) {
-	p := docsWith(t, nil, str(githubTracker), "")
-	f := newFake(open(5, "status:in-review"))
-	f.prs["o/r"] = []*fPR{pr(1, "Refs #5", "MERGED", false)}
-	f.prs["o/api"] = []*fPR{pr(2, "Refs o/r#5", "OPEN", false)}
-	eq(t, run(p, f, "set", p.docs, "done", "5").lines(), []string{"#5: in-review → done（关闭，completed）"})
-	repos := map[string]bool{}
-	for _, c := range f.raw {
-		if c[0] == "pr" {
-			for k, a := range c {
-				if a == "--repo" {
-					repos[c[k+1]] = true
-				}
-			}
-		}
-	}
-	eq(t, repos, map[string]bool{"o/r": true})
 }
 
 func TestReconcileFlipsAnInProgressIssueWhosePRsAllTurnedReadyToInReview(t *testing.T) {
@@ -348,19 +365,164 @@ func TestMigrateApplyCreatesTheNewStatusLabelsFirst(t *testing.T) {
 	eq(t, f.issues[2].Labels, []string{"status:in-progress"})
 }
 
+func isLabelWrite(args []string) bool {
+	if len(args) >= 2 && args[0] == "issue" && args[1] == "edit" {
+		return true
+	}
+	return len(args) >= 4 && args[0] == "api" && (args[2] == "PUT" || args[2] == "DELETE") && strings.HasSuffix(args[3], "/labels")
+}
+
 func TestALabelSwapAddsBeforeItRemoves(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
 	f := newFake(open(1, "status:设计中"), open(2, "status:todo"))
 	f.labels = []string{"status:设计中", "status:todo", "status:in-design", "status:in-progress"}
 	f.strict = true
-	// the connection drops on the call that adds a label, after any removal sent with it went through
 	f.fails = func(args []string) bool {
-		return args[0] == "issue" && args[1] == "edit" && contains(args, "--add-label")
+		return (args[0] == "issue" && args[1] == "edit" && contains(args, "--add-label")) ||
+			(args[0] == "api" && len(args) >= 4 && args[2] == "PUT" && strings.HasSuffix(args[3], "/labels"))
 	}
 	refused(t, run(p, f, "migrate", p.docs, "--apply"), `EOF`)
 	eq(t, f.issues[1].Labels, []string{"status:设计中"})
 	refused(t, run(p, f, "set", p.docs, "in-progress", "2", "--skip-design"), `EOF`)
 	eq(t, f.issues[2].Labels, []string{"status:todo"})
+}
+
+func TestSetReplaceFailureLeavesLabelsUnchangedAndRerunSucceeds(t *testing.T) {
+	p := docsWith(t, map[string]string{"retry": specText(sp{Issues: "[1]"})}, nil, "")
+	f := newFake(open(1, "status:todo"))
+	f.labels = []string{"status:todo", "status:in-progress"}
+	f.strict = true
+	f.fails = func(args []string) bool {
+		return isLabelWrite(args)
+	}
+	r := run(p, f, "set", p.docs, "in-progress", "1", "--comment=开工")
+	refused(t, r, `EOF`)
+	eq(t, f.issues[1].Labels, []string{"status:todo"})
+	eq(t, len(commentsOn(f.calls, 1)), 0)
+
+	f.fails = nil
+	r = run(p, f, "set", p.docs, "in-progress", "1", "--comment=开工")
+	eq(t, r.code, 0, r.err)
+	eq(t, r.lines(), []string{"#1: todo → in-progress"})
+	eq(t, f.issues[1].Labels, []string{"status:in-progress"})
+	eq(t, commentsOn(f.calls, 1), []string{issues.AIMarker + "\n开工"})
+}
+
+func TestSetCommentFailureHintsNoteAndBacklogRemoveFailureDoesNotClaimNewLabel(t *testing.T) {
+	p := docsWith(t, nil, nil, "")
+	f := newFake(open(1, "status:todo"), open(2, "status:in-progress"), open(3, "status:in-progress"))
+	f.fails = func(args []string) bool {
+		return args[0] == "issue" && args[1] == "comment"
+	}
+	r := run(p, f, "set", p.docs, "in-progress", "1", "--comment=开工")
+	refused(t, r, `状态已翻好.*dyna issues note`)
+	eq(t, f.issues[1].Labels, []string{"status:in-progress"})
+
+	r = run(p, f, "set", p.docs, "backlog", "2", "--comment=先停这里")
+	refused(t, r, `状态已翻好.*dyna issues note`)
+	eq(t, len(f.issues[2].Labels), 0)
+
+	f.fails = func(args []string) bool {
+		return isLabelWrite(args)
+	}
+	r = run(p, f, "set", p.docs, "backlog", "3", "--comment=先停这里")
+	refused(t, r, `EOF`)
+	if strings.Contains(r.err, "新 label 已加上") {
+		t.Fatalf("unexpected new-label hint for backlog flip: %q", r.err)
+	}
+	eq(t, f.issues[3].Labels, []string{"status:in-progress"})
+}
+
+func TestHalfFlipCheckSetRefusalsAndReconcileHint(t *testing.T) {
+	p := docsWith(t, nil, nil, "")
+	f := newFake(
+		open(1, "status:todo", "status:in-progress"),
+		open(2, "status:triage", "status:todo"),
+		open(3, "status:triage", "status:todo", "status:in-progress"),
+	)
+
+	r := run(p, f, "set", p.docs, "in-review", "1")
+	refused(t, r, `status:todo.*status:in-progress.*dyna issues set`)
+	r = run(p, f, "check", p.docs, "in-review", "1")
+	refused(t, r, `status:todo.*status:in-progress.*dyna issues set`)
+
+	r = run(p, f, "check", p.docs, "in-progress", "1")
+	eq(t, r.code, 0, r.err)
+	eq(t, r.lines(), []string{"#1: todo → in-progress 可以翻"})
+
+	refused(t, run(p, f, "set", p.docs, "todo", "2"), `#2：没有 spec`)
+	refused(t, run(p, f, "check", p.docs, "todo", "2"), `#2：没有 spec`)
+
+	refused(t, run(p, f, "set", p.docs, "in-progress", "3"), `status:triage.*status:todo.*status:in-progress`)
+	refused(t, run(p, f, "check", p.docs, "in-progress", "3"), `status:triage.*status:todo.*status:in-progress`)
+
+	r = run(p, f, "reconcile", p.docs)
+	eq(t, r.code, 0, r.err)
+	mustMatch(t, `问题：#1 有两个 status:\* label（todo \+ in-progress）：重跑 dyna issues set <docs> <要留的状态> 1`, r.out)
+	mustMatch(t, `问题：#2 有两个 status:\* label（triage \+ todo）：重跑 dyna issues set <docs> <要留的状态> 2`, r.out)
+	mustMatch(t, `问题：#3 有 3 个 status:\* label`, r.out)
+	eq(t, len(writes(f.calls)), 0)
+}
+
+func TestSetOpenStageReplacesLabelsInOneAtomicCall(t *testing.T) {
+	p := docsWith(t, nil, nil, "")
+	f := newFake(open(1, "kind:bug", "priority:P1", "status:todo"))
+	f.labels = []string{"kind:bug", "priority:P1", "status:todo", "status:in-progress"}
+	f.strict = true
+
+	r := run(p, f, "set", p.docs, "in-progress", "1")
+	eq(t, r.code, 0, r.err)
+	eq(t, sorted(f.issues[1].Labels), []string{"kind:bug", "priority:P1", "status:in-progress"})
+
+	var labelWrites [][]string
+	for _, c := range f.calls {
+		if (c[0] == "issue" && c[1] == "edit") || (c[0] == "api" && len(c) >= 4 && strings.HasSuffix(c[3], "/labels")) {
+			labelWrites = append(labelWrites, c)
+		}
+	}
+	eq(t, len(labelWrites), 1, fmt.Sprintf("expected 1 atomic label write, got %d: %v", len(labelWrites), labelWrites))
+	eq(t, labelWrites[0][0], "api")
+	eq(t, labelWrites[0][2], "PUT")
+
+	f2 := newFake(open(2, "kind:bug", "status:todo"))
+	f2.fails = func(args []string) bool {
+		return args[0] == "api" && len(args) >= 4 && strings.HasSuffix(args[3], "/labels")
+	}
+	refused(t, run(p, f2, "set", p.docs, "in-progress", "2"), `EOF`)
+	eq(t, sorted(f2.issues[2].Labels), []string{"kind:bug", "status:todo"})
+}
+
+func TestSetCloseRelabelFailureExplainsWhereItStoppedAndRerunIsIdempotent(t *testing.T) {
+	p := docsWith(t, nil, nil, "")
+	f := newFake(open(1, "kind:bug", "status:in-review"))
+	f.prs["o/r"] = []*fPR{pr(5, "Refs o/r#1", "MERGED", false)}
+	f.fails = func(args []string) bool {
+		return args[0] == "api" && len(args) >= 4 && strings.HasSuffix(args[3], "/labels")
+	}
+	r := run(p, f, "set", p.docs, "done", "1")
+	refused(t, r, `已关闭.*重跑同一条命令`)
+	if f.issues[1].Open {
+		t.Fatal("issue should already be closed")
+	}
+	eq(t, sorted(f.issues[1].Labels), []string{"kind:bug", "status:in-review"})
+
+	closeCallsBefore := 0
+	for _, c := range f.calls {
+		if c[0] == "issue" && c[1] == "close" {
+			closeCallsBefore++
+		}
+	}
+	f.fails = nil
+	r = run(p, f, "set", p.docs, "done", "1")
+	eq(t, r.code, 0, r.err)
+	eq(t, f.issues[1].Labels, []string{"kind:bug"})
+	closeCallsAfter := 0
+	for _, c := range f.calls {
+		if c[0] == "issue" && c[1] == "close" {
+			closeCallsAfter++
+		}
+	}
+	eq(t, closeCallsAfter, closeCallsBefore, "rerun should not call gh issue close a second time")
 }
 
 func TestMigrateOnlyUnlinksAndClosesRootsTheConsolidationTaskOpened(t *testing.T) {
@@ -455,9 +617,9 @@ func TestCandidatesAreTodoIssuesNoOpenIssueBlocks(t *testing.T) {
 }
 
 func TestCandidatesLeaveOutParentsAndTheSubIssuesOfAParentNotYetInProgress(t *testing.T) {
-	kid, triageKid, otherKid := open(3, "status:todo"), open(6, "status:triage"), open(8, "status:todo")
+	kid, triageKid, otherKid := open(3, "status:todo"), open(6, "status:triage", "priority:P1"), open(8, "status:todo")
 	kid.SubOf, triageKid.SubOf, otherKid.SubOf = 2, 2, 9
-	f := newFake(open(2, "status:todo"), kid, open(5, "status:todo"), triageKid, open(7, "status:triage"), open(9, "status:in-progress"), otherKid)
+	f := newFake(open(2, "status:todo"), kid, open(5, "status:todo"), triageKid, open(7, "status:triage", "priority:P1"), open(9, "status:in-progress"), otherKid)
 	eq(t, nums(candidatesOf(t, f)), []int{5, 8})
 	eq(t, nums(candidatesOf(t, f, "--state=triage")), []int{7})
 }
@@ -467,8 +629,8 @@ func TestCandidatesMineFirstByPriorityThenNumber(t *testing.T) {
 	i12 := mine(open(12, "status:todo", "priority:P0"))
 	i12.BlockedBy = []int{3}
 	f := newFake(mine(open(3, "status:todo")), mine(open(5, "status:todo", "priority:P2")), mine(open(9, "status:todo", "priority:P0")),
-		mine(open(4, "status:todo", "priority:P1")), mine(open(2, "status:todo", "priority:P1")), mine(open(11, "status:triage", "priority:P0")), i12)
-	eq(t, nums(candidatesOf(t, f)), []int{9, 2, 4, 5, 3})
+		mine(open(4, "status:todo", "priority:P1")), mine(open(2, "status:todo", "priority:P1")), mine(open(13, "status:todo", "priority:P3")), mine(open(11, "status:triage", "priority:P0")), i12)
+	eq(t, nums(candidatesOf(t, f)), []int{9, 2, 4, 5, 13, 3})
 	rows := candidatesOf(t, f, "2")
 	eq(t, [][]any{{rows[0]["number"], rows[0]["priority"], rows[0]["assignee"]}, {rows[1]["number"], rows[1]["priority"], rows[1]["assignee"]}}, [][]any{{float64(9), "P0", "me"}, {float64(2), "P1", "me"}})
 }
@@ -523,13 +685,13 @@ func TestCandidatesUnassignedGoByPriorityFirst(t *testing.T) {
 		i.Events = []event{labeled(t0, "2026-02-"+day+"T00:00:00Z")}
 		return i
 	}
-	f := newFake(at(open(1, t0, "priority:P2"), "01"), at(open(2, t0), "02"), at(open(3, t0, "priority:P0"), "20"), at(open(4, t0, "priority:P1"), "10"), at(open(5, t0, "priority:P1"), "05"), at(open(6, t0, "priority:P0"), "25"))
+	f := newFake(at(open(1, t0, "priority:P2"), "01"), at(open(2, t0), "02"), at(open(3, t0, "priority:P0"), "20"), at(open(4, t0, "priority:P1"), "10"), at(open(5, t0, "priority:P1"), "05"), at(open(6, t0, "priority:P0"), "25"), at(open(7, t0, "priority:P3"), "01"))
 	rows := candidatesOf(t, f)
 	var got [][]any
 	for _, r := range rows {
 		got = append(got, []any{r["number"], r["priority"]})
 	}
-	eq(t, got, [][]any{{float64(3), "P0"}, {float64(6), "P0"}, {float64(5), "P1"}, {float64(4), "P1"}, {float64(1), "P2"}, {float64(2), nil}})
+	eq(t, got, [][]any{{float64(3), "P0"}, {float64(6), "P0"}, {float64(5), "P1"}, {float64(4), "P1"}, {float64(1), "P2"}, {float64(7), "P3"}, {float64(2), nil}})
 	eq(t, nums(candidatesOf(t, f, "1")), []int{3})
 }
 
@@ -594,16 +756,17 @@ func TestReadingOpenIssuesPagesThroughTheRepoListAndSkipsPullRequests(t *testing
 
 func TestCandidatesStateTriageAndTheCommandLine(t *testing.T) {
 	tr := "status:triage"
-	i4 := open(4, tr)
+	i4 := open(4, tr, "priority:P1")
 	i4.BlockedBy = []int{5}
-	f := newFake(open(1, tr, "priority:P2"), open(2, tr), open(3, tr, "priority:P0"), i4, open(5, "status:in-progress"), open(6, "status:todo", "priority:P0"), open(7, tr, "priority:P1"), open(8))
+	f := newFake(open(1, tr, "priority:P2"), open(2, tr), open(3, tr, "priority:P0"), i4, open(5, "status:in-progress"), open(6, "status:todo", "priority:P0"), open(7, tr, "priority:P1"), open(8), open(9, tr, "priority:P3"))
 	rows := candidatesOf(t, f, "--state=triage")
 	var got [][]any
 	for _, r := range rows {
 		got = append(got, []any{r["number"], r["priority"]})
 	}
-	eq(t, got, [][]any{{float64(3), "P0"}, {float64(7), "P1"}, {float64(1), "P2"}, {float64(2), nil}})
-	eq(t, nums(candidatesOf(t, f, "2", "--state=triage")), []int{3, 7})
+	eq(t, got, [][]any{{float64(3), "P0"}, {float64(7), "P1"}}, "unassigned P2, P3 and no-priority triage issues are filtered out")
+	eq(t, len(reads(f)), 0, "filtered-out triage issues trigger no events API calls")
+	eq(t, nums(candidatesOf(t, f, "1", "--state=triage")), []int{3})
 	eq(t, nums(candidatesOf(t, f)), []int{6}, "no state: todo")
 	eq(t, nums(candidatesOf(t, f, "--state=todo")), []int{6})
 	p := docsWith(t, nil, nil, "")
@@ -620,20 +783,25 @@ func TestCandidatesStateTriageMineFirstAndTheUnassignedByTimeInTriage(t *testing
 	}
 	o3 := open(3, tr, "priority:P0")
 	o3.Assignees = []string{"other"}
-	f := newFake(at(open(1, tr), "20"), at(open(2, tr), "02"), o3, at(open(4, tr), "10"))
+	f := newFake(at(open(1, tr, "priority:P1"), "20"), at(open(2, tr, "priority:P1"), "02"), o3, at(open(4, tr, "priority:P1"), "10"), at(open(5, tr, "priority:P2"), "01"), at(open(6, tr, "priority:P3"), "01"), at(open(7, tr), "01"))
 	rows := candidatesOf(t, f, "--state=triage")
 	var got [][]any
 	for _, r := range rows {
 		got = append(got, []any{r["number"], r["assignee"]})
 	}
 	eq(t, got, [][]any{{float64(2), nil}, {float64(4), nil}, {float64(1), nil}})
+	eq(t, reads(f), []string{"api user", "api repos/o/r/issues/1/events", "api repos/o/r/issues/2/events", "api repos/o/r/issues/4/events"})
 	m2 := open(2, tr, "priority:P2")
 	m2.Assignees = []string{"me"}
+	m5 := open(5, tr, "priority:P3")
+	m5.Assignees = []string{"me"}
+	m6 := open(6, tr)
+	m6.Assignees = []string{"me"}
 	o3b := open(3, tr, "priority:P0")
 	o3b.Assignees = []string{"other"}
-	g := newFake(at(open(1, tr), "20"), m2, o3b)
+	g := newFake(at(open(1, tr, "priority:P1"), "20"), m2, m5, m6, o3b)
 	rows = candidatesOf(t, g, "--state=triage")
-	eq(t, [][]any{{rows[0]["number"], rows[0]["assignee"]}}, [][]any{{float64(2), "me"}})
+	eq(t, [][]any{{rows[0]["number"], rows[0]["assignee"]}, {rows[1]["number"], rows[1]["assignee"]}, {rows[2]["number"], rows[2]["assignee"]}}, [][]any{{float64(2), "me"}, {float64(5), "me"}, {float64(6), "me"}})
 }
 
 // ---------- show ----------
@@ -726,7 +894,7 @@ func TestLabelsCreatesTheMissingOnesAndListsTheRestWithTheirUse(t *testing.T) {
 	eq(t, pick("status:"), []string{"status:triage", "status:in-design", "status:in-progress", "status:in-review"})
 	eq(t, pick("kind:"), []string{"kind:bug", "kind:feature", "kind:improvement", "kind:rollout"})
 	eq(t, pick("type:"), []string{"type:billing", "type:seo/backlink", "type:seo/blog", "type:uiux"})
-	eq(t, pick("priority:"), []string{"priority:P0", "priority:P1", "priority:P2"})
+	eq(t, pick("priority:"), []string{"priority:P0", "priority:P1", "priority:P2", "priority:P3"})
 	mustMatch(t, `  bug（2 个 open issue 在用）`, r.out)
 	mustMatch(t, `  status:实现中（0 个 open issue 在用）`, r.out)
 	for _, c := range f.calls {
@@ -735,7 +903,7 @@ func TestLabelsCreatesTheMissingOnesAndListsTheRestWithTheirUse(t *testing.T) {
 		}
 	}
 	kept := issues.KeptLabels(mustTypes(t))
-	if !kept["kind:improvement"] || !kept["kind:rollout"] || kept["status:done"] || !kept["priority:P1"] {
+	if !kept["kind:improvement"] || !kept["kind:rollout"] || kept["status:done"] || !kept["priority:P1"] || !kept["priority:P3"] {
 		t.Fatal("kept set")
 	}
 }
@@ -812,9 +980,9 @@ func TestNewStateTodoNeedsAPriorityAndBadValuesAreRefusedBeforeAnythingIsCreated
 	p := docsWith(t, nil, str(typesTracker), "")
 	f := newFake()
 	body := fileWith(t, goodBody)
-	refused(t, run(p, f, "new", p.docs, "t", body, "--state=todo"), `--priority`)
+	refused(t, run(p, f, "new", p.docs, "t", body, "--state=todo"), `P0 / P1 / P2 / P3`)
 	refused(t, run(p, f, "new", p.docs, "t", body, "--state=in-progress"), `backlog 或 todo`)
-	refused(t, run(p, f, "new", p.docs, "t", body, "--priority=P3"), `P0 / P1 / P2`)
+	refused(t, run(p, f, "new", p.docs, "t", body, "--priority=P4"), `P0 / P1 / P2 / P3`)
 	refused(t, run(p, f, "new", p.docs, "t", body, "--kind=chore"), `bug / feature / improvement`)
 	refused(t, run(p, f, "new", p.docs, "t", body, "--type=ai"), `不是这个项目的分类`)
 	refused(t, run(p, f, "new", p.docs, "  ", body), `标题`)
@@ -833,6 +1001,9 @@ func TestNewLabelsFollowTheArgumentsAndTheNumberIsPrinted(t *testing.T) {
 	eq(t, len(f.issues[5].Labels), 0, r.lines())
 	run(p, f, "new", p.docs, "第三条", body, "--priority=P0")
 	eq(t, f.issues[6].Labels, []string{"priority:P0"})
+	r = run(p, f, "new", p.docs, "第四条", body, "--state=todo", "--priority=P3")
+	eq(t, r.lines(), []string{"7"})
+	eq(t, sorted(f.issues[7].Labels), []string{"priority:P3", "status:todo"})
 	r = run(p, f, "new", p.docs, "x", body, "--state")
 	refused(t, r, `--state 要带值`)
 }
@@ -960,7 +1131,9 @@ func TestPriorityReplacesThePriorityLabelNoneOnlyRemovesNothingToChangeMeansNoEd
 	run(p, f, "priority", p.docs, "none", "3")
 	run(p, f, "priority", p.docs, "P0", "1")
 	eq(t, len(f.calls), before)
-	refused(t, run(p, f, "priority", p.docs, "P3", "1"), `P0 / P1 / P2 / none`)
+	refused(t, run(p, f, "priority", p.docs, "P4", "1"), `P0 / P1 / P2 / P3 / none`)
+	eq(t, run(p, f, "priority", p.docs, "P3", "3").lines(), []string{"#3: priority:P3"})
+	eq(t, f.issues[3].Labels, []string{"priority:P3"})
 	eq(t, run(p, f, "priority", p.docs, "P1", "1", "3").lines(), []string{"#1: priority:P1", "#3: priority:P1"})
 	eq(t, f.issues[3].Labels, []string{"priority:P1"})
 }
@@ -1070,8 +1243,8 @@ func TestDoneAndCanceledCloseFirstAndDropTheLabelAfter(t *testing.T) {
 	refused(t, run(p, f, "set", p.docs, "done", "2"), `EOF`)
 	refused(t, run(p, f, "set", p.docs, "canceled", "3", "--comment=不做了"), `EOF`)
 	for _, c := range f.calls {
-		if c[0] == "issue" && c[1] == "edit" {
-			t.Fatal("gh issue edit was called")
+		if isLabelWrite(c) {
+			t.Fatal("label write was called before close succeeded")
 		}
 	}
 	if !f.issues[2].Open || !reflect.DeepEqual(f.issues[2].Labels, []string{"status:in-review"}) || !reflect.DeepEqual(f.issues[3].Labels, []string{"status:todo"}) {
@@ -1085,7 +1258,7 @@ func TestDoneAndCanceledCloseFirstAndDropTheLabelAfter(t *testing.T) {
 		if c[0] == "issue" && c[1] == "close" && closeAt < 0 {
 			closeAt = k
 		}
-		if c[0] == "issue" && c[1] == "edit" && editAt < 0 {
+		if isLabelWrite(c) && editAt < 0 {
 			editAt = k
 		}
 	}
@@ -1125,13 +1298,14 @@ func linearPR(number int, title, body, state string, draft bool) *fPR {
 }
 
 func TestInALinearProjectTheCommandsThatWriteGitHubAreRefusedAndGHIsNeverCalled(t *testing.T) {
-	p := docsWith(t, nil, str(linearTracker), "")
+	p := docsWith(t, nil, str(linearStageTracker), "")
 	body := fileWith(t, goodBody)
 	lines := map[string][]string{
-		"labels": {"labels", p.docs}, "type": {"type", p.docs, "1", "seo"}, "set": {"set", p.docs, "todo", "1"}, "candidates": {"candidates", p.docs},
-		"reconcile": {"reconcile", p.docs}, "migrate": {"migrate", p.docs}, "new": {"new", p.docs, "标题", body}, "priority": {"priority", p.docs, "P0", "1"},
-		"kind": {"kind", p.docs, "1", "bug"}, "list": {"list", p.docs, "--state", "todo"},
+		"labels": {"labels", p.docs}, "type": {"type", p.docs, "1", "seo"},
+		"migrate": {"migrate", p.docs}, "new": {"new", p.docs, "标题", body}, "priority": {"priority", p.docs, "P0", "1"},
+		"kind":    {"kind", p.docs, "1", "bug"},
 		"backlog": {"backlog", p.docs}, "note": {"note", p.docs, "1", body},
+		"sub": {"sub", "list", p.docs, "1"}, "block": {"block", "list", p.docs, "1"},
 	}
 	for cmd, argv := range lines {
 		r := cli(p, nil, nil, append([]string{"issues"}, argv...)...)
@@ -1141,7 +1315,7 @@ func TestInALinearProjectTheCommandsThatWriteGitHubAreRefusedAndGHIsNeverCalled(
 			t.Errorf("%s: %s", cmd, r.err)
 		}
 	}
-	eq(t, issues.LinearRefusal("set") != "", true)
+	eq(t, issues.LinearRefusal("new") != "", true)
 	// what does not touch GitHub issues still works
 	eq(t, cli(p, nil, nil, "issues", "body", p.docs, body).lines(), []string{"正文齐了"})
 	r := cli(p, nil, nil, "issues", "queues", p.docs)
@@ -1149,36 +1323,42 @@ func TestInALinearProjectTheCommandsThatWriteGitHubAreRefusedAndGHIsNeverCalled(
 }
 
 func TestCheckFromDoesNotReadTheIssueTakesALinearKeyAndReadsTheSpec(t *testing.T) {
-	p := docsWith(t, map[string]string{"retry": specText(sp{Issues: "[FA-577]", Fork: true})}, str(linearTracker), "")
+	p := docsWith(t, map[string]string{"retry": specText(sp{Issues: "[FA-577]", Fork: true})}, str(linearStageTracker), "")
+	srv := newFakeLinearServer()
+	srv.addIssue("FA-577", 577, "重试机制", "Backlog", []string{"triage"})
 	f := newFake()
-	refused(t, run(p, f, "check", p.docs, "todo", "FA-577", "--from=triage"), `FA-577：spec 里还有等人定的.*待定`)
+	refused(t, runLinear(p, f, nil, srv, "check", p.docs, "todo", "FA-577", "--from=triage"), `FA-577：spec 里还有等人定的.*待定`)
 	eq(t, len(f.raw), 0, "no gh call at all")
 	must(t, os.WriteFile(filepath.Join(p.docs, "spec", "retry", "retry.md"), []byte(specText(sp{Issues: "[FA-577]"})), 0o644))
-	eq(t, run(p, f, "check", p.docs, "todo", "FA-577", "--from=triage").lines(), []string{"FA-577: triage → todo 可以翻"})
+	eq(t, runLinear(p, f, nil, srv, "check", p.docs, "todo", "FA-577", "--from=triage").lines(), []string{"FA-577: triage → todo 可以翻"})
 	for _, c := range f.raw {
 		if c[0] == "api" {
 			t.Fatal("the issue API was called")
 		}
 	}
-	refused(t, run(p, f, "check", p.docs, "done", "FA-577", "--from=todo"), `能翻成`)
-	refused(t, run(p, f, "check", p.docs, "todo", "FA-577", "--from=实现中"), `不在状态机里`)
-	refused(t, run(p, f, "check", p.docs, "todo", "nope", "--from=triage"), `不是 GitHub 的号`)
+	srv.findIssue("FA-577").StateID = "st-todo"
+	srv.findIssue("FA-577").LabelIDs = nil
+	refused(t, runLinear(p, f, nil, srv, "check", p.docs, "done", "FA-577"), `能翻成`)
+	refused(t, runLinear(p, f, nil, srv, "check", p.docs, "todo", "nope"), `不是 GitHub 的号`)
 }
 
 func TestCheckDoneFromInALinearProjectFindsThePRsByTitleOrLinearLine(t *testing.T) {
-	p := docsWith(t, nil, str(linearTracker), "")
+	p := docsWith(t, nil, str(linearStageTracker), "")
+	srv := newFakeLinearServer()
+	srv.addIssue("FA-577", 577, "改 worker", "In Progress", []string{"in-review"})
+	srv.addIssue("FA-999", 999, "无 PR", "In Progress", []string{"in-review"})
 	f := newFake()
 	f.prs["o/r"] = []*fPR{
 		linearPR(1, "[FA-577] 改 worker", "", "MERGED", false), linearPR(2, "[FA-5770] 别的", "", "OPEN", false), linearPR(3, "提到 FA-577 但不是前缀", "没有那一行", "OPEN", false),
 		linearPR(4, "接口", "说明\nLinear: FA-577\n", "OPEN", true), linearPR(5, "接口", "Linear: FA-57", "OPEN", false),
 	}
 	f.prs["o/api"] = []*fPR{linearPR(6, "[FA-577] 别的仓库", "", "OPEN", false)}
-	refused(t, run(p, f, "check", p.docs, "done", "FA-577", "--from=in-review"), `还有 PR 没合并：o/r#4（draft）`)
+	refused(t, runLinear(p, f, nil, srv, "check", p.docs, "done", "FA-577"), `还有 PR 没合并：o/r#4（draft）`)
 	f.prs["o/r"][3].IsDraft = false
-	refused(t, run(p, f, "check", p.docs, "done", "FA-577", "--from=in-review"), `o/r#4（ready）`)
+	refused(t, runLinear(p, f, nil, srv, "check", p.docs, "done", "FA-577"), `o/r#4（ready）`)
 	f.prs["o/r"][3].State = "MERGED"
 	f.raw = nil
-	eq(t, run(p, f, "check", p.docs, "done", "FA-577", "--from=in-review").lines(), []string{"FA-577: in-review → done 可以翻"})
+	eq(t, runLinear(p, f, nil, srv, "check", p.docs, "done", "FA-577").lines(), []string{"FA-577: in-review → done 可以翻"})
 	titleSearch, bodySearch := false, false
 	for _, c := range f.raw {
 		if c[0] != "pr" {
@@ -1199,31 +1379,34 @@ func TestCheckDoneFromInALinearProjectFindsThePRsByTitleOrLinearLine(t *testing.
 	if !titleSearch || !bodySearch {
 		t.Fatal("both searches")
 	}
-	refused(t, run(p, f, "check", p.docs, "done", "FA-999", "--from=in-review"), `没有 PR 挂在`)
+	refused(t, runLinear(p, f, nil, srv, "check", p.docs, "done", "FA-999"), `没有 PR 挂在`)
 }
 
-func TestCheckInALinearProjectWithoutFromIsRefused(t *testing.T) {
-	p := docsWith(t, nil, str(linearTracker), "")
+func TestCheckInALinearProjectWithoutFromReadsPlatform(t *testing.T) {
+	p := docsWith(t, map[string]string{"retry": specText(sp{Issues: "[FA-577]"})}, str(linearStageTracker), "")
+	srv := newFakeLinearServer()
+	srv.addIssue("FA-577", 577, "自动读状态", "Backlog", []string{"triage"})
 	f := newFake()
-	refused(t, run(p, f, "check", p.docs, "todo", "FA-577"), `--from`)
+	eq(t, runLinear(p, f, nil, srv, "check", p.docs, "todo", "FA-577").lines(), []string{"FA-577: triage → todo 可以翻"})
 	eq(t, len(f.raw), 0)
 }
 
 func TestALinearProjectLooksForPRsInTheRepoOfTheProjectListAndNeverAsksGHWhichRepo(t *testing.T) {
-	p := docsWith(t, nil, str("# Issue tracker：Linear\n\n## 团队\n\nFish（key `FA`）\n"), "")
+	p := docsWith(t, nil, str(linearStageTracker), "")
+	srv := newFakeLinearServer()
+	srv.addIssue("FA-577", 577, "查 PR", "In Progress", []string{"in-review"})
 	f := newFake()
 	f.prs["o/r"] = []*fPR{linearPR(1, "[FA-577] x", "", "MERGED", false), linearPR(2, "[FA-1] y", "", "OPEN", false)}
-	eq(t, run(p, f, "check", p.docs, "done", "FA-577", "--from=in-review").lines(), []string{"FA-577: in-review → done 可以翻"})
+	eq(t, runLinear(p, f, nil, srv, "check", p.docs, "done", "FA-577").lines(), []string{"FA-577: in-review → done 可以翻"})
 	for _, c := range f.raw {
 		if c[0] == "repo" {
 			t.Fatal("gh repo view")
 		}
 	}
-	r := run(p, newFake(), "show", p.docs, "FA-577")
-	_ = r
 	g := newFake()
 	g.prs["o/r"] = f.prs["o/r"]
-	r = run(p, g, "show", p.docs, "FA-577")
+	r := runLinear(p, g, nil, srv, "show", p.docs, "FA-577")
+	eq(t, r.code, 0, r.err)
 	mustMatch(t, `"number": 1`, r.out)
 	mustMatch(t, `"state": "merged"`, r.out)
 }
@@ -1253,14 +1436,16 @@ func TestCheckFromInAGitHubProjectReadsNoIssueEither(t *testing.T) {
 }
 
 func TestShowInALinearProject(t *testing.T) {
-	p := docsWith(t, map[string]string{"retry": specText(sp{Issues: "[FA-577, 12]"})}, str(linearTracker), "")
+	p := docsWith(t, map[string]string{"retry": specText(sp{Issues: "[FA-577, 12]"})}, str(linearStageTracker), "")
+	srv := newFakeLinearServer()
+	srv.addIssue("FA-577", 577, "Linear 详情", "In Progress", []string{"coding"})
 	f := newFake()
 	f.prs["o/r"] = []*fPR{linearPR(1, "[FA-577] x", "", "OPEN", true), linearPR(2, "y", "Linear: FA-577", "MERGED", false)}
 	git := func([]string) (string, error) { return "main\nissue/FA-577-retry\norigin/issue/FA-577-retry\n", nil }
-	r := cli(p, f, git, "issues", "show", p.docs, "FA-577")
+	r := runLinear(p, f, git, srv, "show", p.docs, "FA-577")
 	eq(t, r.code, 0, r.err)
 	mustMatch(t, `"number": "FA-577"`, r.out)
-	mustMatch(t, `"state": null`, r.out)
+	mustMatch(t, `"state": "in-progress"`, r.out)
 	mustMatch(t, `"spec": "retry"`, r.out)
 	mustMatch(t, `"branch": "issue/FA-577-retry"`, r.out)
 	mustMatch(t, `"state": "draft"`, r.out)
@@ -1448,17 +1633,17 @@ func TestTheCommandLineRefusesTheCommandsOfTheOldModel(t *testing.T) {
 
 func TestCandidatesStateFlagOnTheCommandLine(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
-	f := newFake(open(1, "status:todo"), open(2, "status:triage", "priority:P1"), open(3, "status:triage"))
-	eq(t, candidateNumbers(t, run(p, f, "candidates", p.docs, "--state=triage")), []int{2, 3})
-	eq(t, candidateNumbers(t, run(p, f, "candidates", p.docs, "1", "--state=triage")), []int{2})
+	f := newFake(open(1, "status:todo"), open(2, "status:triage", "priority:P1"), open(3, "status:triage", "priority:P0"), open(4, "status:triage", "priority:P2"), open(5, "status:triage"))
+	eq(t, candidateNumbers(t, run(p, f, "candidates", p.docs, "--state=triage")), []int{3, 2})
+	eq(t, candidateNumbers(t, run(p, f, "candidates", p.docs, "1", "--state=triage")), []int{3})
 	eq(t, candidateNumbers(t, run(p, f, "candidates", p.docs)), []int{1})
 	refused(t, run(p, f, "candidates", p.docs, "--state=done"), `state`)
 }
 
 func TestCandidatesTakesInDesignAsAState(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
-	f := newFake(open(1, "status:in-design"), open(2, "status:triage"), open(3, "status:in-design"), open(4, "status:todo"))
-	eq(t, candidateNumbers(t, run(p, f, "candidates", p.docs, "--state=in-design")), []int{1, 3})
+	f := newFake(open(1, "status:in-design", "priority:P3"), open(2, "status:triage", "priority:P1"), open(3, "status:in-design", "priority:P2"), open(4, "status:in-design"), open(5, "status:todo"))
+	eq(t, candidateNumbers(t, run(p, f, "candidates", p.docs, "--state=in-design")), []int{3, 1, 4})
 	eq(t, candidateNumbers(t, run(p, f, "candidates", p.docs, "--state=triage")), []int{2})
 }
 

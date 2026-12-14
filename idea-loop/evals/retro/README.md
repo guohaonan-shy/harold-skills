@@ -2,13 +2,23 @@
 
 `dyna eval` is the eval runner for `idea-loop` (cases stay under `idea-loop/evals/`). Beyond pre-change vs post-change rule replay (`dyna eval replay --case`, `--run-large`, `--settle`), `dyna eval ablate` runs **subtraction ablation** to audit whether a high-cost reference file, reference directory, or markdown rule section actually improves replay quality — without mutating the repository.
 
+## The cases for design-studio
+
+The plugin under test is `<worktree>/idea-loop` unless `--after-plugin` names another. The design cases (`refine-merge-*`) stay here with the other replay cases and are run with the plugin directory pointed at design-studio:
+
+```bash
+dyna eval replay --case refine-merge-primary-first --worktree "$PWD" --after-plugin "$PWD/design-studio"
+```
+
+The pre-change plugin is the same directory on `--base` (default `main`), so there it has to exist; before it does, give one with `--before-plugin`.
+
 ## Subtraction Ablation (`dyna eval ablate`)
 
 How it works:
 1. Copies the plugin into an isolated temporary directory and removes only the targeted file, directory, or markdown section to create the **"without" (不带)** side, while keeping the full plugin as the **"with" (带)** side. The working tree is never modified.
 2. Runs `--runs N` (default `3`) independent paired trials per case, each in its own isolated temp working directory and staged plugin directory.
 3. Reads each side's health via `dyna`'s `trace` package (stored on every trial as `trace.baseline` / `trace.ablated`) and audits the "with" side's reads of the ablated target file(s) from `plugin_files` (main session + sub-agents), flagging **0-read dead docs**.
-4. Sends anonymous products A and B in a random order to the replay judge (Codex by default, falling back to Claude), which answers only the case's own yes/no question with a citation — no score. A run the judge gave no parsable yes/no for is left out; the result records how many runs counted.
+4. Sends anonymous products A and B in a random order to the replay judge (Codex by default, falling back to Claude when Codex prints nothing or nothing a yes/no can be read from), which answers only the case's own yes/no question with a citation — no score. A run the judge gave no parsable yes/no for is left out; the result records how many runs counted.
 5. Counts, per case, how many times each side answered "yes" and sorts the case into one of four kinds (read as proportions when the count is not 3):
 
    | with (带) | without (不带) | kind |
@@ -20,34 +30,34 @@ How it works:
 
 6. Writes `ablation-result.json` (`caseVerdicts`: each case's `baseline` / `ablated` `{yes, valid}`, `kind`, `label`) and `ablation-report.md` under `<out>/ablation/<runId>`.
 
-### Minimal Usage Example (`uiux-design/references/design/`)
+### Minimal Usage Example (`uiux-design/references/design/`, in design-studio)
 
 1. **Ablate the entire `uiux-design/references/design/` directory** (6 files, ~102 KB) across 3 runs per side:
 
 ```bash
-dyna eval ablate skills/design/uiux-design/references/design/ \
+dyna eval ablate skills/uiux-design/references/design/ \
   --case refine-merge-intent-grill-refs \
   --runs 3 \
-  --worktree "$PWD"
+  --worktree "$PWD" --after-plugin "$PWD/design-studio"
 ```
 
 2. **Ablate a single reference file**:
 
 ```bash
-dyna eval ablate skills/design/uiux-design/references/design/motion.md \
+dyna eval ablate skills/uiux-design/references/design/motion.md \
   --case refine-merge-intent-grill-refs \
   --runs 3 \
-  --worktree "$PWD"
+  --worktree "$PWD" --after-plugin "$PWD/design-studio"
 ```
 
 3. **Ablate a single markdown rule section inside a file**:
 
 ```bash
-dyna eval ablate skills/design/uiux-design/references/design/motion.md \
+dyna eval ablate skills/uiux-design/references/design/motion.md \
   --section "Motion slop catalog" \
   --case refine-merge-intent-grill-refs \
   --runs 3 \
-  --worktree "$PWD"
+  --worktree "$PWD" --after-plugin "$PWD/design-studio"
 ```
 
 4. **Model-upgrade run over the representative set** (every case with `"core": true`; "without" drops each case's own `guards`, so no path or `--case`):
@@ -76,7 +86,7 @@ Exit codes: `0` completed (every kind, including 退化候选) · `2` invalid ar
 ```markdown
 # 减法消融报告
 
-- **消融目标**：`skills/design/uiux-design/references/design`（directory）
+- **消融目标**：`skills/uiux-design/references/design`（directory）
 - **用例**：`refine-merge-intent-grill-refs`
 - **次数**：每用例「带」「不带」各 3 次（共 3 次成对盲测），判官答用例自己的是/否题
 - **归类**：带全是、不带全是 → 已内化，可删候选；带全是、不带全否 → 有用；带全是、不带部分是 → 不定，保留；带不全是 → 退化候选
@@ -90,5 +100,5 @@ Exit codes: `0` completed (every kind, including 退化候选) · `2` invalid ar
 ## Transcript 文件读取审计（带）
 
 - **总读取次数**：0 次（0/3 次「带」运行打开过目标文件）
-- **0 次读取文件（死文档信号）**：`skills/design/uiux-design/references/design/accessibility-baseline.md`、`skills/design/uiux-design/references/design/critique.md`、...
+- **0 次读取文件（死文档信号）**：`skills/uiux-design/references/design/accessibility-baseline.md`、`skills/uiux-design/references/design/critique.md`、...
 ```

@@ -652,7 +652,7 @@ const args = process.argv.slice(2);
 const prompt = args[args.indexOf('-p') + 1];
 const pd = args.includes('--plugin-dir') ? args[args.indexOf('--plugin-dir') + 1] : null;
 fs.appendFileSync(process.env.FAKE_LOG, (pd ? 'worker' : 'judge') + '\n');
-fs.appendFileSync(process.env.FAKE_LOG + '.json', JSON.stringify({ kind: pd ? 'worker' : 'judge', cwd: process.cwd(), pluginDir: pd, prompt }) + '\n');
+fs.appendFileSync(process.env.FAKE_LOG + '.json', JSON.stringify({ kind: pd ? 'worker' : 'judge', cwd: process.cwd(), pluginDir: pd, pluginTop: pd ? fs.readdirSync(pd) : null, prompt }) + '\n');
 const emit = (o) => process.stdout.write(JSON.stringify({ session_id: 'fake-session', ...o }) + '\n');
 const done = (text) => emit({ type: 'result', result: text, total_cost_usd: 0.1, num_turns: 1, duration_ms: 2, modelUsage: { fake: {} } });
 
@@ -693,6 +693,8 @@ if (pd) {
   }
 } else if (process.env.FAKE_JUDGE_LIMIT) {
   limited();
+} else if (process.env.FAKE_CLAUDE_JUDGE_BAD === '1') {
+  done('我也无法打分。');
 } else {
   const a = /产物 A[\s\S]*?(?=产物 B)/.exec(prompt)?.[0] ?? '';
   const b = /产物 B[\s\S]*/.exec(prompt)?.[0] ?? '';
@@ -1197,9 +1199,10 @@ func TestRetroAblationE2E(t *testing.T) {
 			"skills/design/uiux-design/references/design/motion.md",
 			"--case", "demo-case",
 		}, map[string]string{
-			"FAKE_BEHAVIOR":      "zero-read-tie",
-			"FAKE_TARGET_REL":    "skills/design/uiux-design/references/design/motion.md",
-			"FAKE_CODEX_BAD_NTH": "2",
+			"FAKE_BEHAVIOR":         "zero-read-tie",
+			"FAKE_TARGET_REL":       "skills/design/uiux-design/references/design/motion.md",
+			"FAKE_CODEX_BAD_NTH":    "2",
+			"FAKE_CLAUDE_JUDGE_BAD": "1",
 		})
 		if r.code != 0 {
 			t.Fatalf("code=%d\nstdout:\n%s\nstderr:\n%s", r.code, r.stdout, r.stderr)
@@ -1285,15 +1288,25 @@ func TestRetroAblationE2E(t *testing.T) {
 			t.Fatalf("missing: code=%d stderr=%q calls=%v", missing.code, missing.stderr, missing.calls)
 		}
 
-		badJudge := runAblationCli(t, env, "ablate", []string{
+		ablateArgs := []string{
 			"skills/design/uiux-design/references/design/motion.md",
 			"--case", "demo-case",
 			"--runs", "1",
-		}, map[string]string{
+		}
+		ablateEnv := map[string]string{
 			"FAKE_BEHAVIOR":   "zero-read-tie",
 			"FAKE_TARGET_REL": "skills/design/uiux-design/references/design/motion.md",
 			"FAKE_CODEX_BAD":  "1",
-		})
+		}
+		_ = os.WriteFile(env.log, nil, 0o644)
+		fellBack := runAblationCli(t, env, "ablate", ablateArgs, ablateEnv)
+		if fellBack.code != 0 || !strings.Contains(fellBack.stdout, "Codex 没给出判定（输出解析不出判定），评委退回 Claude") ||
+			len(fellBack.calls) < 2 || !reflect.DeepEqual(fellBack.calls[len(fellBack.calls)-2:], []string{"codex", "judge"}) {
+			t.Fatalf("fellBack: code=%d calls=%v\nstdout:\n%s\nstderr:\n%s", fellBack.code, fellBack.calls, fellBack.stdout, fellBack.stderr)
+		}
+
+		ablateEnv["FAKE_CLAUDE_JUDGE_BAD"] = "1"
+		badJudge := runAblationCli(t, env, "ablate", ablateArgs, ablateEnv)
 		if badJudge.code != 4 {
 			t.Fatalf("badJudge: code=%d\nstdout:\n%s\nstderr:\n%s", badJudge.code, badJudge.stdout, badJudge.stderr)
 		}
@@ -1429,4 +1442,47 @@ func TestAblateTimeoutMin(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestAblationPluginCopiesLeaveOutThePluginsTopLevelEvals(t *testing.T) {
+	env := setupAblationE2e(t, "small")
+	if _, err := os.Stat(filepath.Join(env.plugin, "evals", "retro", "cases", "demo-case", "case.json")); err != nil {
+		t.Fatalf("the source plugin should have evals/: %v", err)
+	}
+	r := runAblationCli(t, env, "ablate", []string{
+		"skills/design/uiux-design/references/design/motion.md",
+		"--case", "demo-case",
+		"--runs", "1",
+	}, map[string]string{
+		"FAKE_BEHAVIOR":   "zero-read-tie",
+		"FAKE_TARGET_REL": "skills/design/uiux-design/references/design/motion.md",
+	})
+	if r.code != 0 {
+		t.Fatalf("code=%d\nstdout:\n%s\nstderr:\n%s", r.code, r.stdout, r.stderr)
+	}
+	raw, err := os.ReadFile(env.log + ".json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	workers := 0
+	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+		var call struct {
+			Kind      string   `json:"kind"`
+			PluginTop []string `json:"pluginTop"`
+		}
+		if err := json.Unmarshal([]byte(line), &call); err != nil {
+			t.Fatal(err)
+		}
+		if call.Kind != "worker" {
+			continue
+		}
+		workers++
+		top := strings.Join(call.PluginTop, ",")
+		if strings.Contains(","+top+",", ",evals,") || !strings.Contains(","+top+",", ",skills,") {
+			t.Errorf("plugin copy top level = %v, want skills/ and no evals/", call.PluginTop)
+		}
+	}
+	if workers != 2 {
+		t.Fatalf("%d worker sessions, want 2 (with and without)", workers)
+	}
 }

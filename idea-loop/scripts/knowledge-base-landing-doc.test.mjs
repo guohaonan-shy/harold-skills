@@ -1,7 +1,7 @@
 // The knowledge base lives in the project directory (home); every change to it is committed to home's main
-// with `dyna home commit`, which stages only the files it is given (docs/spec/skills-read-home, ticket 04).
+// with `dyna home commit`, which stages only the files it is given.
 // Code PRs and issue branches carry code only. The rule is written once, in wiki-conventions「知识库落地」;
-// the places that used to land a stage on a work branch, or open a docs-only PR, point at it instead.
+// the places that land a stage's output point at it instead of committing to a work branch or opening a docs-only PR.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -50,7 +50,8 @@ test('the places that used to land a stage on its own point at wiki-conventions�
     'skills/engineering/to-spec/references/land-on-main.md',
     'skills/engineering/issue-session/references/draft-spec.md',
     'skills/engineering/issue-session/SKILL.md',
-    'skills/design/uiux-design/references/after-freeze.md',
+    'skills/engineering/issue-session/references/design-session.md',
+    'skills/engineering/pr-review/references/design-change.md',
     'skills/engineering/pr-review/SKILL.md',
     'skills/productivity/retro/SKILL.md',
   ]) assert.match(read(f), /知识库落地/, `${f} does not point at 知识库落地`);
@@ -64,12 +65,37 @@ test('wiki-conventions「知识库落地」: commit straight to home, only the l
   assert.match(rule, /只提交列出的文件/);
   assert.match(rule, /home 没推上去/);
   assert.match(rule, /流程照走/);
-  for (const artifact of ['spec', 'raw', '工单', '冻结的设计', '设计档案', 'dreaming', '「不做」记录', 'retro', '效果报告']) assert.ok(rule.includes(artifact), artifact);
+  for (const artifact of ['spec', 'raw', '工单', '冻结的设计', '设计档案', 'dreaming', '「不做」记录', 'retro']) assert.ok(rule.includes(artifact), artifact);
   assert.match(rule, /代码 PR 合并成功后才跑归档命令/);
   assert.match(rule, /`delta\/`/);
   assert.match(rule, /回退那次提交/);
   assert.doesNotMatch(rule, /git revert/, 'the rule states the outcome, not the command');
   assert.match(rule, /代码 PR 里只有代码/);
+});
+
+test('wiki-conventions「知识库落地」: a multi-repository project lands on the issue branch, dyna merges it into main on close; one-repository projects still commit to main', () => {
+  // the rule says which branch; the merge itself sits behind the pointer
+  const md = read('skills/productivity/wiki-conventions/SKILL.md');
+  const at = md.indexOf('## 知识库落地');
+  const rule = md.slice(at, md.indexOf('\n## ', at + 5));
+  assert.match(rule, /提交到 home 的 main/);
+  assert.match(rule, /多仓库项目落在 issue 分支上[^\n]*关闭时 dyna 合进 main/);
+  assert.match(rule, /完成条件[^\n]*多仓库项目：issue 分支上/);
+  assert.match(md, /\*\*主会话开在 home 的 worktree 里\*\*[^\n]*合进 main[^\n]*\[references\/home-worktree\.md\]/);
+  const ref = read('skills/productivity/wiki-conventions/references/home-worktree.md');
+  assert.match(ref, /done 或 canceled[^\n]*合进 home 的主分支并推送/);
+  assert.match(ref, /docs\/spec\/index\.md/);
+  assert.match(ref, /没合进/);
+  assert.match(ref, /--keep-branch/);
+});
+
+test('a multi-repository issue closed by the platform without dyna issues set: merge.md and home-worktree.md run dyna home merge-issue, and a conflict stop is rerun with it', () => {
+  const merge = read('skills/engineering/pr-review/references/merge.md');
+  assert.match(merge, /已经是 done[^\n]*多仓库项目[^\n]*dyna home merge-issue <号>/);
+  const ref = read('skills/productivity/wiki-conventions/references/home-worktree.md');
+  assert.match(ref, /不是经这两条命令关的[^\n]*dyna home merge-issue <号>/);
+  assert.doesNotMatch(ref, /Linear/);
+  assert.match(ref, /解完冲突[^\n]*重跑[^\n]*merge-issue|merge-issue[^\n]*重跑/);
 });
 
 test('an issue session cuts no branch for triage: the spec goes to home, the branch comes with the first code', () => {
@@ -102,13 +128,11 @@ test('the PR description refers to the spec by title, path in home and a summary
   assert.doesNotMatch(d, /\[<spec 标题>\]\(<链接>\)/);
 });
 
-test('dreaming, retro and the SEO results report commit straight to home', () => {
+test('dreaming and retro commit straight to home', () => {
   for (const f of [
     'skills/productivity/dreaming/SKILL.md',
     'skills/productivity/retro/SKILL.md',
-    'skills/seo/seo-scan/references/results-report.md',
   ]) assert.match(read(f), /commit/, `${f} does not commit to home`);
-  assert.doesNotMatch(read('skills/seo/seo-scan/references/results-report.md'), /worktree add|gh pr create/);
 });
 
 test('setup builds docs/ in the project directory and commits it to home; there is no question about keeping the knowledge base elsewhere', () => {

@@ -624,7 +624,7 @@ func TestRetroReplayUnit(t *testing.T) {
 
 	t.Run("home copy: docs/ and the bootstrap files that exist go in; code and the repository's own AGENTS.md / CLAUDE.md stay out", func(t *testing.T) {
 		if !reflect.DeepEqual(HomeCopyEntries([]string{"src", "docs", "REVIEW.md", "AGENTS.md", "CLAUDE.md", "package.json", "DEVELOPMENT.md"}), []string{"docs", "DEVELOPMENT.md", "REVIEW.md"}) ||
-			len(HomeCopyEntries([]string{"src", "README.md"})) != 0 {
+			len(HomeCopyEntries([]string{"src", "README.md", "SEO.md"})) != 0 {
 			t.Fatal("HomeCopyEntries mismatch")
 		}
 	})

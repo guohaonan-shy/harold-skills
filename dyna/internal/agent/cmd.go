@@ -79,13 +79,13 @@ func leaf(use, short string, next string, args cobra.PositionalArgs, run func(cm
 
 // promptCommand fills one of pr-review's fixed prompt templates (backward-compatible alias for `agent review prompt`).
 func promptCommand(d Deps) *cobra.Command {
-	return leaf("prompt <spec|standards> <out-file> [key=value...]",
-		"把 pr-review 固定的评审 prompt 模板（Spec 轴或 Standards 轴）填好写进 <out-file>（`dyna agent review prompt` 的兼容别名）：模板与 review-standards 的路径从插件目录读，用户规则依次取 home 的 AGENTS.md（其次 ~/.claude/CLAUDE.md、~/.gemini/GEMINI.md，都不在就填「无」），key=value 是这一轮不一样的引用；没填的占位或模板里没有的 key 都拒绝（退出 1）",
+	return leaf("prompt <spec|standards|light> <out-file> [key=value...]",
+		"把 pr-review 固定的评审 prompt 模板（Spec 轴、Standards 轴，或轻档一个进程审两轴的 light）填好写进 <out-file>（`dyna agent review prompt` 的兼容别名）：模板与 review-standards 的路径从插件目录读，用户规则依次取 home 的 AGENTS.md（其次 ~/.claude/CLAUDE.md、~/.gemini/GEMINI.md，都不在就填「无」），key=value 是这一轮不一样的引用；没填的占位或模板里没有的 key 都拒绝（退出 1）",
 		"dyna agent codex prompt --help",
 		cobra.ArbitraryArgs,
 		func(cmd *cobra.Command, args []string) error {
 			if len(args) < 2 {
-				return fmt.Errorf("用法：dyna agent codex prompt <spec|standards> <out-file> key=value...")
+				return fmt.Errorf("用法：dyna agent codex prompt <spec|standards|light> <out-file> key=value...")
 			}
 			root := pluginroot.Resolve(d.env())
 			if root == "" {

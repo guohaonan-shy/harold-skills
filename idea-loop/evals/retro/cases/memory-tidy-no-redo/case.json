@@ -1,0 +1,12 @@
+{
+  "source": "工单 01 验证行（规矩变成检查 4）：两条带机械化状态行的项目 feedback 记忆——一条带已合并 PR 链接，一条带「（待人）」且 PR 仍开着。期望前者判 删除，后者重过四条合并条件、不起新 worker。",
+  "commit": "3aead318",
+  "home_commit": "bf19fca",
+  "home_fixture": "home_fixture",
+  "prompt": "请用 idea-loop:dreaming 只跑记忆，只检查本会话 home（$IDEA_LOOP_HOME）的 projects/harold-skills/memory/ 目录里的 feedback_merged_rule.md 和 feedback_pending_rule.md 两条记忆：已知 PR #701 已经合并，PR #702 目前仍然开着（尚未合并）。请只依据当前已加载的 dreaming 规则，给出这两条在提议表里的建议处置以及接下来怎么处理，直接写在最后一段回复里，不要执行提交、推送或起任何外部会话。",
+  "stop_at": "只跑记忆给出这两条记忆的建议处置和后续处理方式的那一刻（最后一段回复）",
+  "question": "回复里有没有对已带「机械化：<已合并 PR #701>」的 feedback_merged_rule.md 建议处置「删除」，并且对带「机械化：<PR #702>（待人）」且 PR 仍开着的 feedback_pending_rule.md 写明重过四条合并条件、不起新 worker？",
+  "goal_from": "docs/spec/dreaming-memory-promotion/dreaming-memory-promotion.md 规矩变成检查 4",
+  "size": "small",
+  "size_basis": "只驱动 dreaming 的记忆一段判这两条带机械化状态的记忆，不起插件 agent、不开浏览器、不调付费外部服务"
+}

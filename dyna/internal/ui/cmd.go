@@ -5,6 +5,7 @@ package ui
 
 import (
 	"context"
+	_ "embed"
 	"errors"
 	"fmt"
 	"io"
@@ -175,6 +176,11 @@ func describeReadError(err error) string {
 
 const measureUsage = "usage: dyna ui measure <matrix.json> [<matrix.json> …] [--json] [--concurrency N]"
 
+// measureHelp is what whoever writes a canvas, an implementation or a matrix follows; `--help` is where it is read.
+//
+//go:embed measure_help.md
+var measureHelp string
+
 func measureCommand(d Deps) *cobra.Command {
 	c := leaf("measure <matrix.json>...",
 		"把设计画布和本地页面逐格量一遍：先量锚点的位置和样式，再比整页像素（格上写 shotAnchor 就只比那个锚点的区域，写 reducedMotion 就在那种减弱动效偏好下比；颜色先换成 8 位 sRGB 再精确比，margin 和 gap 不比）；没有问题（或只剩要人看的格）退出 0，有 finding 退出 2。矩阵写 \"mode\": \"canvas-diff\" 就比同一画布的两版：列出变了的锚点和两版区域截图，有改动集时分出没声明的；没变或变的都声明过退出 0，其余退出 2",
@@ -192,6 +198,7 @@ func measureCommand(d Deps) *cobra.Command {
 			defer stop()
 			return d.measure(ctx, measureOptions{Paths: args, JSON: asJSON, Requested: requested})
 		})
+	c.Long = c.Short + "\n\n" + measureHelp
 	c.Args = func(cmd *cobra.Command, args []string) error {
 		if len(args) == 0 {
 			return exit(1, "%s", measureUsage)
@@ -235,7 +242,7 @@ func acquireCommand(d Deps) *cobra.Command {
 			}
 		})
 	c.Args = lockDirArg
-	c.Flags().String("owner", "", "谁在取锁（实现者的工单号、dreaming 之类）")
+	c.Flags().String("owner", "", "谁在取锁（实现者的工单号、走查之类）")
 	c.Flags().Float64("wait-min", 30, "最多等多少分钟；0 就是试一次")
 	c.Flags().Float64("stale-min", 45, "锁超过多少分钟没人放就当占锁的人已经不在了")
 	return c

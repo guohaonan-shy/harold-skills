@@ -1,8 +1,6 @@
 {
   "entries": [
     { "path": "skills/engineering" },
-    { "path": "skills/design" },
-    { "path": "skills/productivity" },
-    { "path": "skills/seo" }
+    { "path": "skills/productivity" }
   ]
 }

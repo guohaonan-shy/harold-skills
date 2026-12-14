@@ -3,8 +3,7 @@
  * of one of five kinds, the finishing condition says so, and the test-decision table points a skill change at those lines
  * instead of writing 「不涉及」.
  *
- * Spec skill-change-verify, ticket 03. Before: 8 of the 11 specs on the release branch wrote 「不涉及」 for a skill
- * change (home-bootstrap, device-memory, ...), citing the repository's 「跳过 quantitative eval」. It reads the documents and
+ * It reads the documents and
  * catches a sentence being dropped; whether a drafted spec then carries the lines is what the goal case
  * `to-spec-verify-each-change` asks.
  */
@@ -39,8 +38,8 @@ test('agent-docs.md: the finishing condition asks for a lever and a verification
 });
 
 test('the test-decision table sends a skill change to the verification lines, not to 「不涉及」', () => {
-  const row = skill.split('\n').find((l) => l.startsWith('| LLM 输出质量'));
-  assert.ok(row, 'no LLM 输出质量 row');
+  const row = skill.split('\n').find((l) => l.startsWith('| LLM 行为'));
+  assert.ok(row, 'no LLM 行为 row');
   assert.match(row, /skill 改动写「见杠杆诊断各处的验证」/);
 });
 

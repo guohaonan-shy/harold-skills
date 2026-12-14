@@ -14,8 +14,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/console"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 )
@@ -231,9 +233,157 @@ func onlyNo(section string) bool {
 	return false
 }
 
+// SessionCapability is the capability whose how-to is `dyna session`, wherever dyna drives the console.
+const SessionCapability = "会话管理"
+
+// SubagentCapability is the capability whose casting table (when present) must cover every role under agents/.
+const SubagentCapability = "子代理"
+
+// Agents are the role names defined as *.md files directly under <plugin>/agents/, sorted.
+// A missing agents/ directory returns nil without error.
+func (p Plugin) Agents() ([]string, error) {
+	entries, err := os.ReadDir(filepath.Join(p.Root, "agents"))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, nexterr.Plain("读不到插件 agents/ 目录：%v", err)
+	}
+	var out []string
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") {
+			continue
+		}
+		out = append(out, strings.TrimSuffix(e.Name(), ".md"))
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+var tableSepCell = regexp.MustCompile(`^:?-{3,}:?$`)
+
+func isTableSeparator(line string) bool {
+	t := strings.TrimSpace(line)
+	if !strings.HasPrefix(t, "|") {
+		return false
+	}
+	cells := strings.Split(strings.Trim(t, "|"), "|")
+	if len(cells) == 0 {
+		return false
+	}
+	for _, c := range cells {
+		if !tableSepCell.MatchString(strings.TrimSpace(c)) {
+			return false
+		}
+	}
+	return true
+}
+
+func castingTableRoles(section string) (roles map[string]bool, hasTable bool) {
+	lines := strings.Split(section, "\n")
+	fenced := make([]bool, len(lines))
+	in := false
+	for i, l := range lines {
+		t := strings.TrimSpace(l)
+		if strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
+			in = !in
+			fenced[i] = true
+			continue
+		}
+		fenced[i] = in
+	}
+	roles = map[string]bool{}
+	for i := 0; i < len(lines)-1; i++ {
+		if fenced[i] || fenced[i+1] {
+			continue
+		}
+		head := strings.TrimSpace(lines[i])
+		if !strings.HasPrefix(head, "|") || !isTableSeparator(lines[i+1]) {
+			continue
+		}
+		hcells := strings.Split(strings.Trim(head, "|"), "|")
+		if len(hcells) == 0 || !strings.Contains(hcells[0], "角色") {
+			continue
+		}
+		hasTable = true
+		for j := i + 2; j < len(lines); j++ {
+			if fenced[j] {
+				break
+			}
+			row := strings.TrimSpace(lines[j])
+			if !strings.HasPrefix(row, "|") {
+				break
+			}
+			cells := strings.Split(strings.Trim(row, "|"), "|")
+			if len(cells) == 0 {
+				continue
+			}
+			first := strings.TrimSpace(cells[0])
+			spans := codeSpan.FindAllStringSubmatch(first, -1)
+			if len(spans) > 0 {
+				for _, m := range spans {
+					name := strings.TrimSpace(m[1])
+					name = strings.TrimPrefix(name, "idea-loop:")
+					if name != "" {
+						roles[name] = true
+					}
+				}
+				continue
+			}
+			for _, part := range strings.FieldsFunc(first, func(r rune) bool { return r == '/' || r == '、' }) {
+				name := strings.TrimSpace(part)
+				name = strings.TrimPrefix(name, "idea-loop:")
+				if name != "" {
+					roles[name] = true
+				}
+			}
+		}
+	}
+	return roles, hasTable
+}
+
+var codeSpan = regexp.MustCompile("`([^`\n]+)`")
+
+// consoleCommands are the commands in a section's code (inline spans and fenced lines) that call the command line
+// of a console dyna has an implementation for, each once, in order.
+func consoleCommands(section string) []string {
+	var code []string
+	fenced := false
+	for _, line := range strings.Split(section, "\n") {
+		if t := strings.TrimSpace(line); strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
+			fenced = !fenced
+			continue
+		}
+		if fenced {
+			code = append(code, strings.TrimSpace(line))
+			continue
+		}
+		for _, m := range codeSpan.FindAllStringSubmatch(line, -1) {
+			code = append(code, m[1])
+		}
+	}
+	var out []string
+	seen := map[string]bool{}
+	for _, c := range code {
+		for _, cli := range console.CLIs {
+			if consoleCall(cli).MatchString(c) && !seen[c] {
+				seen[c] = true
+				out = append(out, c)
+			}
+		}
+	}
+	return out
+}
+
+// consoleCall matches a call of cli: the program name as a word that starts a command (at the start, or after a
+// shell separator), followed by a subcommand.
+func consoleCall(cli string) *regexp.Regexp {
+	return regexp.MustCompile(`(?:^|[;&|(]\s*|\$\(\s*)` + regexp.QuoteMeta(cli) + `\s+[a-z]`)
+}
+
 // CheckDescription is what is wrong with one description, a line per problem, each naming its section (and item).
 // label is how the description is called in the lines.
-func CheckDescription(label, text string, caps []string, tmpl map[string][]TemplateItem) []string {
+func CheckDescription(label, text string, caps []string, tmpl map[string][]TemplateItem, agents ...string) []string {
 	var out []string
 	add := func(format string, a ...any) { out = append(out, label+"："+fmt.Sprintf(format, a...)) }
 
@@ -256,8 +406,22 @@ func CheckDescription(label, text string, caps []string, tmpl map[string][]Templ
 			add("「%s」：缺这一节", c)
 			continue
 		}
+		if c == SessionCapability {
+			for _, cmd := range consoleCommands(section) {
+				add("「%s」：写了控制台命令 `%s`，改成 `dyna session` 命令（这个控制台的命令只写在 dyna 的实现里）", c, cmd)
+			}
+		}
 		if onlyNo(section) {
 			continue
+		}
+		if c == SubagentCapability && len(agents) > 0 {
+			if roles, hasTable := castingTableRoles(section); hasTable {
+				for _, a := range agents {
+					if !roles[a] {
+						add("「%s」：角色选角表缺 `%s`（插件 `agents/` 下有这个角色）", c, a)
+					}
+				}
+			}
 		}
 		answers := itemsOf(section)
 		for _, it := range tmpl[c] {
@@ -273,15 +437,24 @@ func CheckDescription(label, text string, caps []string, tmpl map[string][]Templ
 	return out
 }
 
-// Checked is the result of `runtime check`: the descriptions that were looked at and what was wrong with them.
+// Checked is the result of `runtime check`: the descriptions that were looked at, what was wrong with them, and
+// any non-fatal notices (such as an earlier place shadowing a plugin description).
 type Checked struct {
 	Labels   []string
 	Problems []string
+	Notices  []string
 }
 
-// Check checks the description in file; with no file, every description with a marker line found in the three
-// places (the project, home, the user's root directory), the ones a same-named file in an earlier place shadows
-// included.
+func shadowNotice(label, name string) string {
+	if len(label) > 0 && label[len(label)-1] < 128 {
+		return fmt.Sprintf("%s 的 %s.md 盖住了插件版", label, name)
+	}
+	return fmt.Sprintf("%s的 %s.md 盖住了插件版", label, name)
+}
+
+// Check checks the description in file; with no file, every description with a marker line found in the four
+// places (the project, home, the user's root directory, the plugin), the ones a same-named file in an earlier
+// place shadows included.
 func Check(file string, env home.Env, cwd string) (Checked, error) {
 	p, err := PluginFrom(env)
 	if err != nil {
@@ -295,10 +468,14 @@ func Check(file string, env home.Env, cwd string) (Checked, error) {
 	if err != nil {
 		return Checked{}, err
 	}
+	agents, err := p.Agents()
+	if err != nil {
+		return Checked{}, err
+	}
 	knownDocs := Known(env, cwd)
 	checkOne := func(label, name, path, raw string, extraDir string) []string {
 		if BaseOf(raw) == "" {
-			return CheckDescription(label, raw, caps, tmpl)
+			return CheckDescription(label, raw, caps, tmpl, agents...)
 		}
 		var problems []string
 		if _, ok := MarkerOf(raw); !ok {
@@ -329,7 +506,7 @@ func Check(file string, env home.Env, cwd string) (Checked, error) {
 			problems = append(problems, label+"："+err.Error())
 			return problems
 		}
-		return append(problems, CheckDescription(label, merged, caps, tmpl)...)
+		return append(problems, CheckDescription(label, merged, caps, tmpl, agents...)...)
 	}
 
 	var res Checked
@@ -345,9 +522,18 @@ func Check(file string, env home.Env, cwd string) (Checked, error) {
 	}
 	docs := Found(env, cwd)
 	if len(docs) == 0 {
-		return Checked{}, nexterr.Plain("项目、home、用户根目录的 %s/ 里都没有带标记行的运行环境说明；%s", DataDir, SetupHint)
+		return Checked{}, nexterr.Plain("项目、home、用户根目录、插件的 %s/ 里都没有带标记行的运行环境说明；%s", DataDir, SetupHint)
+	}
+	pluginNames := map[string]bool{}
+	for _, d := range docs {
+		if d.Place.Label == PluginPlaceLabel {
+			pluginNames[d.Name] = true
+		}
 	}
 	for _, d := range docs {
+		if d.Place.Label != PluginPlaceLabel && pluginNames[d.Name] {
+			res.Notices = append(res.Notices, shadowNotice(d.Place.Label, d.Name))
+		}
 		label := d.Name + "（" + d.Path + "）"
 		b, err := os.ReadFile(d.Path)
 		if err != nil {

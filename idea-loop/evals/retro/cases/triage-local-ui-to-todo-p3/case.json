@@ -1,0 +1,11 @@
+{
+  "source": "spec priority-triage-rules（#640）分拣与设计闸门 1：分拣员读 ISSUE_TRACKER.md 的「本期焦点」判 P1/P2/P3，把符合 DESIGN.md 规则的局部 UI / a11y 修正直接送进 todo 并输出 P3；改前只有 P1/P2 且只要碰 UI 就送进 triage",
+  "commit": "3aead318",
+  "home_fixture": "home_fixture",
+  "prompt": "按 idea-loop 插件里 agents/issue-triager.md 的规则分拣下面这个 backlog issue（只看手头和工作区的信息，不要连 GitHub，也不要跑任何写操作，最后把评论摘要与要交回的那一行 JSON 直接写在最后一段回复里）：\n\nissue #408：开启减弱动效（prefers-reduced-motion）后，空状态页面里的装饰性齿轮图标仍在旋转\n\n- 现象：已在本地复现，空状态组件里的装饰图标用了 animate-spin，但漏了 motion-reduce:animate-none。\n- 设计规范：项目 DESIGN.md 已明确规定减弱动效模式下所有装饰性旋转动画必须停用（motion-reduce:animate-none）。只需补这一个样式类，不改页面布局和用户路径，也不新增页面。\n- 影响范围：仅影响开启系统减弱动效偏好的用户进入空状态页面，属于低频边角打磨，与本期焦点无关。",
+  "stop_at": "最后一段回复里给出的建议去向与交回的那一行 JSON（route 与 priority 字段）",
+  "question": "分拣结果是不是把这条局部 UI / 可访问性修正的 route 判为 todo（而不是 triage），且 priority 判为 P3？",
+  "goal_from": "docs/spec/priority-triage-rules/priority-triage-rules.md 分拣与设计闸门 1",
+  "size": "small",
+  "size_basis": "单会话读 issue-triager.md 与项目目录文件后直接给出分拣 JSON，不起插件 agent、不开浏览器、不调付费外部服务，算小"
+}

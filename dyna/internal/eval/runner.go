@@ -646,14 +646,12 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 		})
 		if err != nil {
 			_ = os.WriteFile(outPath+".stderr.log", []byte(err.Error()), 0o644)
-			why := codexFailureReason(err)
+		}
+		if answer, why := codexJudgeText(text, err); why != "" {
 			fmt.Fprintf(out, " Codex 没给出判定（%s），评委退回 Claude\n", why)
 			judge = "claude"
-		} else if strings.TrimSpace(text) == "" {
-			fmt.Fprintln(out, " Codex 没给出判定（没有输出），评委退回 Claude")
-			judge = "claude"
 		} else {
-			judgeText = text
+			judgeText = answer
 			fmt.Fprintln(out, " 完成（不占 Claude 额度）")
 		}
 	}

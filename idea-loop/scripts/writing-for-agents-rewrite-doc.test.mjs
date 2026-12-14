@@ -1,12 +1,10 @@
 /**
  * Tripwire — writing-for-agents carries the rewrite rules every skill / agent-definition rewrite follows:
- * the 重写核对表 (eight items, each with how to verify), the 外部工具命令的归类 (four classes), the 4500 线,
+ * the 重写核对表 (nine items, each with how to verify), the 外部工具命令的归类 (four classes), the 4500 线,
  * and the 规矩的归属 table. They live in the skill's own reference file; the main file keeps one pointer that
  * says when to read it.
  *
- * Spec skill-rewrite, ticket 01. Before: the skill had no checklist, no command classification, the main body
- * was 4675 characters (no room for a new branch), and no table said which skill owns which shared rule — so
- * each rewrite re-decided those per file. These checks pin where the four things live and the shape each must
+ * With them written down once, a rewrite does not re-decide them per file. These checks pin where the four things live and the shape each must
  * keep; whether a rewrite applying them reads better is judged by review's Standards axis.
  */
 import { test } from 'node:test';
@@ -38,10 +36,11 @@ test('the main file points at the reference once, saying when to read it', () =>
   assert.match(line, /重写或新写 skill、agent 定义时读/);
 });
 
-test('重写核对表: eight items, each with a way to verify', () => {
+test('重写核对表: nine items, each with a way to verify', () => {
   const rows = tableRows(section('重写核对表'));
-  assert.equal(rows.length, 8, `核对表应有八行，实际 ${rows.length}`);
+  assert.equal(rows.length, 9, `核对表应有九行，实际 ${rows.length}`);
   const keys = [
+    /代码做得了、判得出的[^|]*不写成文字[^|]*\|[^|]*「剪枝」[^|]*例：/,
     /分支[^|]*(移出|references)/,
     /目标和交付物[^|]*完成条件/,
     /没有决策历史/,
@@ -63,7 +62,7 @@ test('重写核对表: the mechanical checks name their method (word count, hist
   assert.match(s, /grep -nE '20\[0-9\]\{2\}-\[0-9\]\{2\}-\[0-9\]\{2\}\|人定\|原话\|依据：'/);
   assert.match(s, /\(gh\|git\) \[a-z\]/);
   assert.match(s, /Standards 轴/);
-  assert.match(s, /最低版本/);
+  assert.match(s, /当前快照/);
 });
 
 test('外部工具命令的归类: four classes, each with what to write', () => {
@@ -85,22 +84,21 @@ test('4500 线: the cap, the headroom, and references measured with their skill'
   assert.match(s, /一起量/);
 });
 
-test('规矩的归属: seventeen rules, each owned by one place (seven from the rewrite, eight found while rewriting, three from splitting the old decision skill)', () => {
+test('规矩的归属: sixteen rules, each owned by one place', () => {
   const rows = tableRows(section('规矩的归属'));
-  assert.equal(rows.length, 17);
+  assert.equal(rows.length, 16);
   const owned = rows.map((r) => r.split('|')[2]?.trim() ?? '');
-  for (const o of ['evidence', 'pr-review', 'wiki-conventions', 'issues', 'pr', 'tdd', 'dyna runtime show', 'writing-for-agents', 'implementer', 'seo-scan', 'dreaming', 'design-archive']) {
+  for (const o of ['evidence', 'pr-review', 'wiki-conventions', 'issues', 'pr', 'tdd', 'dyna runtime show', 'writing-for-agents', 'implementer', 'dreaming', 'design-studio:ui-reviewer']) {
     assert.ok(owned.some((c) => c.includes(`\`${o}`)), `no row is owned by ${o}`);
   }
   assert.equal(owned.filter((c) => c.startsWith('`issues`')).length, 3, 'status / body format, the comment marker and the Linear way are owned by issues');
   assert.ok(rows.some((r) => /评论里的 idea-loop 标记/.test(r) && r.includes('`issues` 的「评论」')));
   assert.ok(rows.some((r) => /Linear 项目上怎么读写 issue/.test(r) && r.includes('`issues` 的 Linear 做法')));
-  assert.ok(rows.some((r) => /暂缓的设计/.test(r) && r.includes('design/pending/')));
+  assert.ok(rows.some((r) => /暂缓的设计/.test(r) && r.includes('`design-studio:uiux-design`')));
   assert.ok(rows.some((r) => /第 1 轮 review 把实现期间开的存量 issue/.test(r) && r.includes('`pr-review`')));
   assert.ok(rows.some((r) => /交回前要跑的那一组测试/.test(r) && r.includes('implementer')));
-  assert.ok(rows.some((r) => /SEO 方向 agent 的提示各行/.test(r) && r.includes('提示模板')));
   assert.ok(rows.some((r) => /dreaming 的收尾/.test(r) && r.includes('proposal-table.md')));
-  assert.ok(rows.some((r) => /发现文件形状/.test(r) && r.includes('review-walkthrough.md')));
+  assert.ok(rows.some((r) => /result\.json/.test(r) && r.includes('`design-studio:ui-reviewer`')));
   assert.ok(rows.some((r) => /证据怎么写/.test(r) && r.includes('`evidence`')), '证据一项归 evidence');
   assert.ok(rows.some((r) => /依据只认四种/.test(r) && r.includes('`pr-review`')), '依据一项归 pr-review 的 review 标准');
   assert.ok(rows.some((r) => /停不停下/.test(r) && r.includes('用户规则')), '停不停下一项归用户规则');
@@ -112,7 +110,7 @@ test('SKILL-MECHANICS: an injected skill points at its own references by the ful
   assert.match(part, /开场注入的 skill[^\n]*dyna plugin root[^\n]*<插件根目录>\/skills\/[^\n]*没有 base directory/);
 });
 
-test('SKILL-MECHANICS: 「别的 skill 不读它的 references」记了 pr-review 审查标准的例外，带理由（#280 工单 02，review 第 1 轮 C2）', () => {
+test('SKILL-MECHANICS: 「别的 skill 不读它的 references」记了 pr-review 审查标准的例外，带理由', () => {
   const m = readFileSync(join(dir, 'SKILL-MECHANICS.md'), 'utf8');
   const part = m.slice(m.indexOf('## 引用另一个 skill'), m.indexOf('## 按调用方式拆'));
   const line = part.split('\n').find((l) => l.includes('例外')) ?? '';
@@ -139,4 +137,9 @@ test('the rewritten files carry no inline gh / git command', () => {
     const hits = text.split('\n').filter((l) => inline.test(l) && !l.includes('grep -nE'));
     assert.deepEqual(hits, [], `${name} 里有行内外部命令`);
   }
+});
+
+test('the completion condition counts the nine items', () => {
+  assert.match(ref, /核对表九项每项都过了/);
+  assert.doesNotMatch(ref, /八项/);
 });

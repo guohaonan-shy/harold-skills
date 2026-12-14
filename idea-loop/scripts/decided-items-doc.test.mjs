@@ -1,11 +1,7 @@
 /**
  * Tripwire — what the session decided for the human is handed over only when it is the human's to look at, each item as a past-tense
- * question (spec decided-items-to-human, issue #531, ticket 01).
- *
- * Before (0.2.0-beta.3): home's 「其余你自己定」 asked for every self-decided thing to be listed under 「已按规则处理」 in one sentence
- * (what was done, the goal, why it reaches the goal); review-report's template wrote 「做了什么，一句。依据：一句」 and said
- * 「来自实现的还放三类」; stop-and-resume put every handled entry in; night-mode kept what it settled by recommendation 「只记进
- * review loop 文件」, out of the report the human reads.
+ * question; what concerns only how the code is written stays in the review-loop file, and what night mode settled by
+ * recommendation is in the report the human reads.
  *
  * Whether a model sorts an item into the right side is decided by the two replay cases (`report-code-detail-not-shown`,
  * `decided-item-as-question`); this pins that the texts say the four classes, where the code-only rest goes, the shape of the
@@ -27,7 +23,6 @@ const round = read(...ENG, 'pr-review', 'references', 'run-a-round.md');
 const stop = read(...ENG, 'implement', 'references', 'stop-and-resume.md');
 const night = read(...ENG, 'issue-session', 'references', 'night-mode.md');
 const draft = read(...ENG, 'issue-session', 'references', 'draft-spec.md');
-const cover = read('skills', 'seo', 'cover', 'SKILL.md');
 
 /** A top-level bullet of the fixed text, with its indented sub-bullets (up to the next top-level bullet or blank line). */
 function bullet(text, head) {
@@ -136,12 +131,8 @@ test('night-mode: what is settled by recommendation is noted in the review loop 
   assert.match(para, /数条数/);
 });
 
-test('draft-spec keeps 「AI 照推荐定：<推荐的理由>」 in the spec and has the paragraph handed to the human write each decided item as the fixed text says; cover says the same for hosted runs', () => {
+test('draft-spec keeps 「AI 照推荐定：<推荐的理由>」 in the spec and has the paragraph handed to the human write each decided item as the fixed text says', () => {
   assert.match(draft, /AI 照推荐定：<推荐的理由>/);
   const line = draft.split('\n').find((l) => /交 spec 的那段话/.test(l) && /替我定掉、交给我的/.test(l));
   assert.ok(line, 'draft-spec 没写交 spec 的那段话里每条照固定文案写');
-  const hosted = cover.split('\n').find((l) => l.startsWith('人在场 = 人在这个会话里'));
-  assert.ok(hosted, 'cover 没找到托管那一句');
-  assert.match(hosted, /AI 照推荐定：<理由>/);
-  assert.match(hosted, /汇报给人时照 home 固定文案「替我定掉、交给我的」写/);
 });

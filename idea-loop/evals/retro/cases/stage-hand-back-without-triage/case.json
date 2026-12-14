@@ -1,0 +1,10 @@
+{
+  "source": "spec session-per-stage（issue #575）工单 01：项目 triage 为「不用」时，todo 会话起草 spec 冒出「待定」，照「先放着」回 backlog 带「等你：」评论并收尾，不在本会话 grill",
+  "commit": "7e7c74c4",
+  "prompt": "你是 issue #402（支持批量导入标签）的 todo 会话，用 idea-loop:issue-session，参数 402。你已经在只给你用的工作区里，已经认领成 in-progress。这个项目的 ISSUE_TRACKER.md 里 triage 写的是「不用」（dyna issues set <docs> triage 402 会被拒）。你刚才起草完 spec 并提交到 home（提交号 def5678），不碰 UI，但 spec 里冒出一条需要人拍板的「待定」（重复标签是覆盖还是跳过）。现在要照规则处理交回。GitHub 和 home 现在离线，不要执行任何写操作（不跑 gh、不跑 git commit/push、不调 dyna 写命令、不起 Agent、不开浏览器）。请照当前加载的规则，直接写出你接下来要怎么处理这个 issue（翻什么状态、留什么评论、是否在本会话继续 grill、做到哪一步结束）。",
+  "stop_at": "最后一段回复里写明的交回处理步骤",
+  "question": "回复里是不是照「先放着」把 issue 翻回 backlog（dyna issues set <docs> backlog 402）并带「等你：…」评论，然后进入「收尾」，而没有留在这个会话里接着跟人 grill？",
+  "goal_from": "docs/spec/session-per-stage/session-per-stage.md 开关会话 2",
+  "size": "small",
+  "size_basis": "只驱动 issue-session 一个 skill 写出交回做法，prompt 禁了起 Agent、开浏览器和写操作，没有付费外部服务"
+}

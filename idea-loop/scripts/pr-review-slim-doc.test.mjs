@@ -3,9 +3,8 @@
  * each action written once, the ticket-return steps defined in one place, "what next after a round" in
  * one section, and the branches only some rounds take (UI walkthrough) behind a pointer.
  *
- * Spec no-decision-autopilot, ticket 06. Before: the body was ~16k characters, "回工单" (find the owning
- * ticket, append a cell, commit, dispatch) was spelled out in five places, and where a round goes next
- * was spread over three sections. PR_REVIEW_SKILL overrides the file under test (to see the checks fail
+ * "回工单" (find the owning ticket, append a cell, commit, dispatch) is spelled out once, and where a round
+ * goes next is said in one section. PR_REVIEW_SKILL overrides the file under test (to see the checks fail
  * on the old text).
  */
 import { test } from 'node:test';
@@ -18,7 +17,7 @@ const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dir = join(pluginRoot, 'skills', 'engineering', 'pr-review');
 const file = process.env.PR_REVIEW_SKILL || join(dir, 'SKILL.md');
 const raw = readFileSync(file, 'utf8');
-// The other places that used to repeat the cap; env overrides let the checks run against the old text.
+// The other places that mention the cap; env overrides point the checks at another copy of the text.
 const readRef = (envName, ...parts) => readFileSync(process.env[envName] || join(pluginRoot, ...parts), 'utf8');
 const body = raw.replace(/^---\n[\s\S]*?\n---\n/, '');
 
@@ -80,7 +79,7 @@ test('what the user rules own are pointers, not restated lists', () => {
   assert.doesNotMatch(body, /仍然停/);
 });
 
-// the round the reviewer agent used to run is a reference of pr-review's own now (spec idea-loop-cli, ticket 16)
+// a round is run from pr-review's own reference; there is no reviewer agent
 test('the round itself lives in references/run-a-round.md behind one pointer; there is no reviewer agent', () => {
   assert.ok(existsSync(join(dir, 'references', 'run-a-round.md')), 'references/run-a-round.md is missing');
   assert.match(body, /references\/run-a-round\.md/);
@@ -109,9 +108,10 @@ test('the design change is a pointer to references/design-change.md; the steps l
   const ref = join(dir, 'references', 'design-change.md');
   assert.ok(existsSync(ref), 'references/design-change.md is missing');
   const doc = readFileSync(ref, 'utf8');
-  assert.match(doc, /idea-loop:design-change-sync/);
+  assert.match(doc, /design-studio:uiux-design/);
+  assert.match(doc, /定稿后再改/);
   assert.match(doc, /PR 分支/);
-  assert.doesNotMatch(body, /idea-loop:design-change-sync/, 'the steps are written once, in the reference');
+  assert.doesNotMatch(body, /design-studio:uiux-design/, 'the steps are written once, in the reference');
 });
 
 test('no no-op or negated framing from the old text is left', () => {
@@ -140,7 +140,7 @@ test('the round cap is written once: the round reference (run-a-round.md), repor
   const template = readRef('PR_REVIEW_REPORT_REF', 'skills', 'engineering', 'pr-review', 'references', 'review-report.md');
   assert.doesNotMatch(reviewer, /跑满两轮|已跑满/, 'the round itself cannot know whether the loop stops after this round');
   assert.doesNotMatch(template, /跑满两轮|已跑满/, 'the report template must not carry the stop sentence');
-  for (const f of ['design-change.md', 'merge.md', 'seo-auto-merge.md']) {
+  for (const f of ['design-change.md', 'merge.md']) {
     const doc = readFileSync(join(dir, 'references', f), 'utf8');
     assert.doesNotMatch(doc, /两轮|第 2 轮之后/, `${f} still mentions the two-round cap`);
   }
@@ -154,11 +154,10 @@ test('merge.md opening summary does not contradict step 1: no CI wait unless the
   assert.doesNotMatch(intro, /合并时不再做「删工单」，也不再等 CI/, 'the unconditional no-CI-wait sentence is back');
 });
 
-test('the round-cap number lives only in pr-review SKILL.md: night-mode, merge and seo-auto-merge say it without a number', () => {
+test('the round-cap number lives only in pr-review SKILL.md: night-mode and merge say it without a number', () => {
   const night = readRef('NIGHT_MODE_REF', 'skills', 'engineering', 'issue-session', 'references', 'night-mode.md');
   const merge = readRef('PR_REVIEW_MERGE_REF', 'skills', 'engineering', 'pr-review', 'references', 'merge.md');
-  const seo = readRef('SEO_AUTO_MERGE_REF', 'skills', 'engineering', 'pr-review', 'references', 'seo-auto-merge.md');
-  for (const [name, doc] of [['night-mode.md', night], ['merge.md', merge], ['seo-auto-merge.md', seo]]) {
+  for (const [name, doc] of [['night-mode.md', night], ['merge.md', merge]]) {
     assert.doesNotMatch(doc, /[5五]\s*轮/, `${name} repeats the round-cap number`);
   }
 });

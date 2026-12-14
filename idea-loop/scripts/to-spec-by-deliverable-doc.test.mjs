@@ -2,10 +2,9 @@
  * Tripwire — to-spec's template is written for the downstream agents (tickets, explorer, implementer, review): seven
  * sections, each opening with a line saying what it gives them; what only a human would read is gone from it.
  *
- * Spec spec-for-agents (issue #451), ticket 02. Before: the template named a human as the reader and carried a verdict
- * line per issue, reproduction figures, a root-cause sub-section, an opening sequence diagram, backend / front-end-internal
- * sub-sections and a story tree per scenario, none of which any downstream agent reads (the spec's problem statement lists
- * who reads what). These checks pin: the seven sections, each with a 「给下游什么」 line; the kept pieces (the opening
+ * Nothing in the template is there for a human reader alone: no verdict line per issue, reproduction figures, root-cause
+ * sub-section, opening sequence diagram, backend / front-end-internal sub-sections or story tree per scenario, since no
+ * downstream agent reads them. These checks pin: the seven sections, each with a 「给下游什么」 line; the kept pieces (the opening
  * 「需要 grill」, 「前端交互」, 「待定」, seams, the other entrances of the same behaviour); the dropped ones are not asked for;
  * step 5 is 「交 spec」: the human reads a paragraph in the conversation (现状 → 目标 → 要你定), not the spec; and a spec
  * written from the template's own lines is read correctly by the command line (what still waits for a human, whether it
@@ -106,7 +105,17 @@ test('User Stories is a numbered list; 实现决策 keeps the 待定 sub-section
   assert.doesNotMatch(decisions, /总览/);
   assert.match(decisions, /### 待定：<要定的问题>/);
   const tests = sections(template).find((s) => s.title === '测试决策').text;
-  assert.match(tests, /\| LLM 输出质量（prompt 改动） \| eval，门槛对线上基线、不写绝对值；装了 `ai-eval` 的项目，跑流水线的改动走 eval-run，多轮对话里的一步走 eval-replay \| 改了哪些 prompt/);
+  const llmRow = tests.split('\n').find((l) => l.startsWith('| LLM 行为（prompt、工具行为、发给模型的上下文或请求、workflow 升级） |'));
+  assert.ok(llmRow, '测试决策表缺新版「LLM 行为」行');
+  assert.doesNotMatch(tests, /\| LLM 输出质量（prompt 改动） \|/);
+  assert.match(llmRow, /eval pipeline \/ benchmark.*装了 `ai-eval`.*`eval-run`.*`eval-replay`.*项目自有评测命令.*门槛对线上基线、不写绝对值/);
+  assert.match(llmRow, /跑前冻结「证明修好」「证明没退化（含门槛）」及缺 case 规格/);
+  assert.match(llmRow, /references\/llm-eval-gate\.md/);
+  assert.match(llmRow, /skill 改动写「见杠杆诊断各处的验证」/);
+  const llmGate = read('skills', 'engineering', 'to-spec', 'references', 'llm-eval-gate.md');
+  assert.match(llmGate, /证明修好.*复现出错现场.*基线出错次数.*`idea-loop:verify`「AI 偶尔出错」/);
+  assert.match(llmGate, /证明没退化.*eval pipeline \/ benchmark.*`eval-run`.*`eval-replay`.*项目自有评测命令.*冻结门槛/);
+  assert.match(llmGate, /缺覆盖路径的 case 时.*动手写业务代码前.*补的 case 规格.*输入场景、期望行为、看的指标.*切工单.*没退化无证据/);
   assert.doesNotMatch(tests, /prompt \/ eval 变动/);
   assert.match(tests, /\*\*seam\*\*/);
   assert.match(tests, /\*\*照着谁写\*\*/);
@@ -114,16 +123,17 @@ test('User Stories is a numbered list; 实现决策 keeps the 待定 sub-section
   assert.doesNotMatch(tests, /碰不到的写「不涉及」，不留空/);
 });
 
-test('how to write for a human is not in to-spec: it points at evidence only for checking the present state (step 3) and for the paragraph handed over in step 5', () => {
+test('how to write for a human is not in to-spec: it points at verify for checking the present state (step 3) and at evidence for the paragraph handed over in step 5', () => {
   assert.match(body, /`idea-loop:evidence`/);
-  for (const phrase of ['陌生', '同条件', '出处']) assert.doesNotMatch(body, new RegExp(phrase), `to-spec 里还有「${phrase}」：共用写法只在 evidence`);
+  for (const phrase of ['陌生', '同条件', '出处']) assert.doesNotMatch(body, new RegExp(phrase), `to-spec 里还有「${phrase}」：共用写法只在 evidence 和 verify`);
   const step3 = body.match(/^3\. \*\*探代码并谈 seam\*\*[\s\S]*?(?=^4\. \*\*)/m)?.[0] ?? '';
-  assert.match(step3, /`idea-loop:evidence` 的「证据是什么」/);
+  assert.match(step3, /调 `idea-loop:verify` 核/);
   const step4 = body.match(/^4\. \*\*写 spec\*\*[\s\S]*?(?=^5\. \*\*)/m)?.[0] ?? '';
   assert.doesNotMatch(step4, /idea-loop:evidence/, '第 4 步不再照 evidence 写给人看');
   // and the evidence skill is where they live ('出处' lives in home's fixed 「证据」 section since #438, not in evidence)
   const evidence = read('skills', 'productivity', 'evidence', 'SKILL.md');
-  for (const phrase of ['GLOSSARY', '同条件']) assert.match(evidence, new RegExp(phrase));
+  assert.match(evidence, /GLOSSARY/);
+  assert.match(read('skills', 'productivity', 'verify', 'SKILL.md'), /同条件/);
 });
 
 test('the process is six steps, step 5 is 「交 spec」: 现状 → 目标 → 要你定 in the conversation, the question written as home\'s 「要我定的事写成一道题」 says, the marks still left named; the raw template stays in references', () => {
@@ -189,7 +199,7 @@ test('draft-spec\'s self-check names only sections the new template has', () => 
     assert.ok(titles.includes(name) || name === '前端交互', `draft-spec 引用的「${name}」不是新模板的节`);
   }
   assert.doesNotMatch(verify, /「验证」表/);
-  assert.match(verify, /idea-loop:evidence` 的「证据是什么」/);
+  assert.match(verify, /核一遍[^\n]*调 `idea-loop:verify`/);
 });
 
 test('the issues skill no longer documents the removed spec verdict line', () => {

@@ -1,0 +1,572 @@
+package issues
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/repos"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/spec"
+)
+
+func formatLabels(labels []string) string {
+	if len(labels) == 0 {
+		return "无"
+	}
+	return strings.Join(labels, "、")
+}
+
+// LinearShow reads a Linear issue, resolves its stage via the project's StageMap, and gathers its PRs, spec and branch.
+// When the platform state+label combination does not match any rule in StageMap, State is StageMismatch ("mismatch")
+// and ActualState / ActualLabels carry the raw platform values.
+func LinearShow(lc *LinearClient, gh GH, docs string, r spec.IssueRef, git GH, repo string) (Shown, error) {
+	if !r.IsKey() {
+		return Shown{}, fmt.Errorf("Linear issue 号应为 KEY-123 形式（给的是「%s」）", r.String())
+	}
+	sm, err := ReadStageMap(docs)
+	if err != nil {
+		return Shown{}, err
+	}
+	it, err := lc.Issue(r.Key)
+	if err != nil {
+		return Shown{}, err
+	}
+	match := sm.Match(it.StateName, it.LabelNames())
+
+	slug, _, hasSpec := SpecFor(docs, r)
+	var specSlug *string
+	if hasSpec {
+		specSlug = &slug
+	}
+	var branch *string
+	if git != nil {
+		if b := branchesOf(git, r.String()); len(b) > 0 {
+			branch = &b[0]
+		}
+	}
+	prs, _, err := prsFor(gh, docs, r, "", repo)
+	if err != nil {
+		return Shown{}, err
+	}
+
+	numVal := it.Identifier
+	if numVal == "" {
+		numVal = r.Key
+	}
+	title := it.Title
+	state := match.Stage
+	open := !isLinearStateClosed(it.StateType)
+
+	out := Shown{
+		Number:     numVal,
+		Title:      &title,
+		State:      &state,
+		Open:       &open,
+		Categories: []string{},
+		PRs:        showPRs(prs),
+		Spec:       specSlug,
+		Branch:     branch,
+	}
+	if match.Stage == StageMismatch {
+		actualState := match.ActualState
+		actualLabels := match.ActualLabels
+		if actualLabels == nil {
+			actualLabels = []string{}
+		}
+		out.ActualState = &actualState
+		out.ActualLabels = &actualLabels
+	}
+	return out, nil
+}
+
+type linearFlip struct {
+	issue   LinearIssue
+	cur     string
+	match   StageMatch
+	prs     []PR
+	notices []string
+}
+
+func mismatchRefusal(label string, match StageMatch) error {
+	return fmt.Errorf("%s 现在的状态组合（状态「%s」，label：%s）不在项目阶段对照表里（%s）：先用 dyna issues set <docs> <阶段> %s --repair --comment=<原因> 明确写成某个阶段",
+		label, match.ActualState, formatLabels(match.ActualLabels), StageMismatch, label)
+}
+
+func checkLinearFlip(lc *LinearClient, gh GH, sm *StageMap, docs, targetStage string, r spec.IssueRef, o FlipOpts) (linearFlip, error) {
+	var f linearFlip
+	if !r.IsKey() {
+		return f, fmt.Errorf("Linear issue 号应为 KEY-123 形式（给的是「%s」）", r.String())
+	}
+	if !contains(States, targetStage) {
+		return f, fmt.Errorf("%s：「%s」不是 issue 的状态（%s）", r.Label(), targetStage, strings.Join(States, " / "))
+	}
+	it, err := lc.Issue(r.Key)
+	if err != nil {
+		return f, err
+	}
+	f.issue = it
+	f.match = sm.Match(it.StateName, it.LabelNames())
+	f.cur = f.match.Stage
+
+	actualParent := it.SubTotal > 0
+	if o.From != nil && *o.From != f.cur {
+		f.notices = append(f.notices, fmt.Sprintf("提示：--from=%s 与 Linear 实际阶段「%s」不一致，已以平台为准（--from 将在下个版本移除）", *o.From, f.cur))
+	}
+	if o.ParentSet && o.Parent != actualParent {
+		f.notices = append(f.notices, fmt.Sprintf("提示：--parent=%v 与 Linear 实际父子关系（是否父 issue：%v）不一致，已以平台为准（--parent 将在下个版本移除）", o.Parent, actualParent))
+	}
+
+	if o.Repair {
+		if strings.TrimSpace(o.Comment) == "" {
+			return f, fmt.Errorf("%s：--repair 必须带 --comment 写明修复原因", r.Label())
+		}
+		if rule, ok := sm.Rules[targetStage]; !ok || rule.Unused {
+			return f, fmt.Errorf("%s：项目对照表把阶段「%s」标为不用", r.Label(), targetStage)
+		}
+		return f, nil
+	}
+
+	if f.cur == StageMismatch {
+		return f, mismatchRefusal(r.Label(), f.match)
+	}
+	if isLinearStateClosed(it.StateType) || f.cur == "done" || f.cur == "canceled" {
+		return f, fmt.Errorf("%s 已关闭（%s），done / canceled 之后不再翻；重开是人的事", r.Label(), f.cur)
+	}
+
+	tracker := ReadTracker(docs)
+	multi := repos.IsTable(tracker)
+	if (targetStage == "done" || (targetStage == "in-review" && multi)) && (o.Repo != "" || multi) {
+		prs, _, err := prsFor(gh, docs, r, "", o.Repo)
+		if err != nil {
+			return f, err
+		}
+		f.prs = prs
+	}
+	t := Transition{
+		PRs:        f.prs,
+		Comment:    o.Comment,
+		SkipDesign: o.SkipDesign,
+		SkipTriage: SkipsTriage(tracker),
+		MultiRepo:  multi,
+		Sub:        it.ParentID != "" || it.ParentKey != "",
+		Parent:     actualParent,
+		OpenSubs:   it.SubOpen,
+	}
+	if _, md, ok := SpecFor(docs, r); ok {
+		t.Spec = &md
+	}
+	if why := TransitionError(f.cur, targetStage, t); why != "" {
+		return f, fmt.Errorf("%s：%s", r.Label(), why)
+	}
+	if rule, ok := sm.Rules[targetStage]; !ok || rule.Unused {
+		return f, fmt.Errorf("%s：项目对照表把阶段「%s」标为不用", r.Label(), targetStage)
+	}
+	return f, nil
+}
+
+// LinearCheck verifies whether a Linear issue may transition to targetStage by reading its actual stage,
+// parent/child hierarchy and open sub-issues from Linear. Transitional --from and --parent flags are compared
+// against the platform state and emit notices when inconsistent, without failing.
+func LinearCheck(lc *LinearClient, gh GH, docs, targetStage string, r spec.IssueRef, o FlipOpts) ([]string, error) {
+	sm, err := ReadStageMap(docs)
+	if err != nil {
+		return nil, err
+	}
+	f, err := checkLinearFlip(lc, gh, sm, docs, targetStage, r, o)
+	if err != nil {
+		return f.notices, err
+	}
+	lines := append([]string{}, f.notices...)
+	lines = append(lines, fmt.Sprintf("%s: %s → %s 可以翻", r.Label(), f.cur, targetStage))
+	return lines, nil
+}
+
+// LinearSet validates every Linear issue against the project's StageMap (including online team metadata validation),
+// transition rules, spec and PRs before writing any of them. Once every issue passes, each is updated in a single
+// issueUpdate mutation; comments are posted after the stage update succeeds.
+func LinearSet(lc *LinearClient, gh GH, docs, targetStage string, refs []spec.IssueRef, o FlipOpts) ([]string, error) {
+	o.From = nil
+	o.ParentSet = false
+	tracker := ReadTracker(docs)
+	sm, err := ParseStageMap(tracker)
+	if err != nil {
+		return nil, err
+	}
+	teamKey, err := LinearTeamKey(tracker)
+	if err != nil {
+		return nil, err
+	}
+	meta, err := lc.TeamMeta(teamKey)
+	if err != nil {
+		return nil, err
+	}
+	if err := sm.ValidateAgainstTeam(meta); err != nil {
+		return nil, err
+	}
+
+	flips := make([]linearFlip, 0, len(refs))
+	for _, r := range refs {
+		f, err := checkLinearFlip(lc, gh, sm, docs, targetStage, r, o)
+		if err != nil {
+			return nil, err
+		}
+		if _, _, err := PlanLinearStageUpdate(sm, meta, f.issue, targetStage); err != nil {
+			return nil, fmt.Errorf("%s：%w", r.Label(), err)
+		}
+		flips = append(flips, f)
+	}
+
+	var lines []string
+	for _, f := range flips {
+		key := f.issue.Identifier
+		if key == "" {
+			key = f.issue.ID
+		}
+		if err := lc.SetStage(sm, meta, f.issue, targetStage); err != nil {
+			return lines, fmt.Errorf("写入 %s 到阶段「%s」失败（平台状态与 label 未变，重跑同一条命令可继续）：%w", key, targetStage, err)
+		}
+		prefix := ""
+		if targetStage == "done" {
+			var merged []PR
+			for _, p := range f.prs {
+				if p.State == "merged" {
+					merged = append(merged, p)
+				}
+			}
+			if len(merged) > 0 {
+				prefix = "合并的 PR：" + prList(merged) + "。"
+			}
+		}
+		commentBody := strings.TrimSpace(prefix + o.Comment)
+		if commentBody != "" {
+			if _, err := lc.Comment(f.issue.ID, commentBody); err != nil {
+				return lines, fmt.Errorf("%s 状态已翻好，评论没发出：%w（请补发评论）", key, err)
+			}
+		}
+		lines = append(lines, fmt.Sprintf("%s: %s → %s", key, f.cur, targetStage))
+	}
+	return lines, nil
+}
+
+// LinearListedIssue is one row of `list` on a Linear project.
+type LinearListedIssue struct {
+	Number    string   `json:"number"`
+	Title     string   `json:"title"`
+	Assignees []string `json:"assignees"`
+	Parent    *string  `json:"parent"`
+	BlockedBy int      `json:"blockedBy"`
+	SubOpen   int      `json:"subOpen"`
+}
+
+// LinearListFilter narrows `list` on Linear.
+type LinearListFilter struct {
+	Unblocked bool
+	TopLevel  bool
+	ParentKey string
+}
+
+func linearAssigneeName(u *LinearUser) string {
+	if u == nil {
+		return ""
+	}
+	if strings.TrimSpace(u.DisplayName) != "" {
+		return u.DisplayName
+	}
+	if strings.TrimSpace(u.Name) != "" {
+		return u.Name
+	}
+	return u.Email
+}
+
+// LinearList returns all open Linear issues matching state (via StageMap), filtered by f and ordered by number.
+func LinearList(lc *LinearClient, docs, state string, f LinearListFilter) ([]LinearListedIssue, error) {
+	if state == "backlog" {
+		return nil, nexterr.New("dyna issues backlog <docs>", "--state 不收 backlog")
+	}
+	if !contains(ListStates, state) {
+		return nil, fmt.Errorf("--state 只能是 %s，不是「%s」", strings.Join(ListStates, " / "), state)
+	}
+	tracker := ReadTracker(docs)
+	sm, err := ParseStageMap(tracker)
+	if err != nil {
+		return nil, err
+	}
+	teamKey, err := LinearTeamKey(tracker)
+	if err != nil {
+		return nil, err
+	}
+	all, err := lc.OpenIssues(teamKey)
+	if err != nil {
+		return nil, err
+	}
+	var in []LinearIssue
+	for _, it := range all {
+		stage := sm.Match(it.StateName, it.LabelNames()).Stage
+		if stage != state {
+			continue
+		}
+		if f.Unblocked && len(it.BlockedBy) > 0 {
+			continue
+		}
+		if f.TopLevel && (it.ParentID != "" || it.ParentKey != "") {
+			continue
+		}
+		if f.ParentKey != "" && !strings.EqualFold(it.ParentKey, f.ParentKey) {
+			continue
+		}
+		in = append(in, it)
+	}
+	sort.SliceStable(in, func(a, b int) bool {
+		if in[a].Number != in[b].Number {
+			return in[a].Number < in[b].Number
+		}
+		return in[a].Identifier < in[b].Identifier
+	})
+	out := make([]LinearListedIssue, 0, len(in))
+	for _, it := range in {
+		assignees := []string{}
+		if name := linearAssigneeName(it.Assignee); name != "" {
+			assignees = append(assignees, name)
+		}
+		row := LinearListedIssue{
+			Number:    it.Identifier,
+			Title:     it.Title,
+			Assignees: assignees,
+			BlockedBy: len(it.BlockedBy),
+			SubOpen:   it.SubOpen,
+		}
+		if it.ParentKey != "" {
+			pk := it.ParentKey
+			row.Parent = &pk
+		}
+		out = append(out, row)
+	}
+	return out, nil
+}
+
+// LinearCandidate is one row of `candidates` on a Linear project.
+type LinearCandidate struct {
+	Number   string  `json:"number"`
+	Title    string  `json:"title"`
+	Priority *string `json:"priority"`
+	Assignee *string `json:"assignee"`
+}
+
+func linearPriorityRank(p int) int {
+	if p >= 1 && p <= 4 {
+		return p - 1
+	}
+	return len(Priorities)
+}
+
+func linearOrderTime(it LinearIssue) string {
+	if it.UpdatedAt != "" {
+		return it.UpdatedAt
+	}
+	return it.CreatedAt
+}
+
+// LinearCandidates returns dispatch candidates on Linear using the same eligibility rules as GitHub:
+// assigned-to-me first (others excluded), unassigned triage restricted to P0/P1, blocked issues dropped,
+// parents only eligible in triage, sub-issues only when their parent is in-progress, ties broken by updatedAt
+// (earliest first) then issue number.
+func LinearCandidates(lc *LinearClient, docs string, limit int, state string) ([]LinearCandidate, error) {
+	if !contains(DispatchStates, state) {
+		return nil, fmt.Errorf("--state 只能是 %s，不是「%s」", strings.Join(DispatchStates, " / "), state)
+	}
+	tracker := ReadTracker(docs)
+	sm, err := ParseStageMap(tracker)
+	if err != nil {
+		return nil, err
+	}
+	teamKey, err := LinearTeamKey(tracker)
+	if err != nil {
+		return nil, err
+	}
+	all, err := lc.OpenIssues(teamKey)
+	if err != nil {
+		return nil, err
+	}
+	stageByKey := map[string]string{}
+	byKey := map[string]LinearIssue{}
+	byID := map[string]LinearIssue{}
+	for _, it := range all {
+		st := sm.Match(it.StateName, it.LabelNames()).Stage
+		stageByKey[it.Identifier] = st
+		byKey[it.Identifier] = it
+		if it.ID != "" {
+			byID[it.ID] = it
+		}
+	}
+
+	var free []LinearIssue
+	for _, it := range all {
+		st := stageByKey[it.Identifier]
+		if st != state || len(it.BlockedBy) > 0 || (it.SubTotal > 0 && state != "triage") {
+			continue
+		}
+		if it.ParentKey != "" || it.ParentID != "" {
+			par, ok := byKey[it.ParentKey]
+			if !ok && it.ParentID != "" {
+				par, ok = byID[it.ParentID]
+			}
+			if !ok || stageByKey[par.Identifier] != "in-progress" {
+				continue
+			}
+		}
+		free = append(free, it)
+	}
+
+	var meID, meEmail string
+	anyAssigned := false
+	for _, it := range free {
+		if it.Assignee != nil {
+			anyAssigned = true
+			break
+		}
+	}
+	if anyAssigned {
+		viewer, err := lc.Viewer()
+		if err != nil {
+			return nil, err
+		}
+		meID = viewer.ID
+		meEmail = viewer.Email
+	}
+
+	var mine []LinearIssue
+	for _, it := range free {
+		if it.Assignee == nil {
+			continue
+		}
+		if (meID != "" && it.Assignee.ID == meID) || (meEmail != "" && strings.EqualFold(it.Assignee.Email, meEmail)) {
+			mine = append(mine, it)
+		}
+	}
+	sortLinear := func(list []LinearIssue) {
+		sort.SliceStable(list, func(a, b int) bool {
+			x, y := list[a], list[b]
+			if rx, ry := linearPriorityRank(x.Priority), linearPriorityRank(y.Priority); rx != ry {
+				return rx < ry
+			}
+			if tx, ty := linearOrderTime(x), linearOrderTime(y); tx != ty {
+				return tx < ty
+			}
+			if x.Number != y.Number {
+				return x.Number < y.Number
+			}
+			return x.Identifier < y.Identifier
+		})
+	}
+	sortLinear(mine)
+
+	pick := mine
+	if len(mine) == 0 {
+		var unassigned []LinearIssue
+		for _, it := range free {
+			if it.Assignee != nil {
+				continue
+			}
+			if state == "triage" {
+				p := it.PriorityLabel()
+				if p != "P0" && p != "P1" {
+					continue
+				}
+			}
+			unassigned = append(unassigned, it)
+		}
+		sortLinear(unassigned)
+		pick = unassigned
+	}
+	if limit >= 0 && len(pick) > limit {
+		pick = pick[:limit]
+	}
+	out := make([]LinearCandidate, 0, len(pick))
+	for _, it := range pick {
+		c := LinearCandidate{Number: it.Identifier, Title: it.Title}
+		if p := it.PriorityLabel(); p != "" {
+			c.Priority = &p
+		}
+		if len(mine) > 0 {
+			me := "me"
+			c.Assignee = &me
+		}
+		out = append(out, c)
+	}
+	return out, nil
+}
+
+// LinearReconcile closes in-progress parent issues whose sub-issues are all closed (leaving PR-driven transitions
+// to Linear's GitHub integration), and reports mismatched issues or parents sitting in illegal stages as problems.
+func LinearReconcile(lc *LinearClient, docs string) (done, problems []string, err error) {
+	tracker := ReadTracker(docs)
+	sm, err := ParseStageMap(tracker)
+	if err != nil {
+		return nil, nil, err
+	}
+	teamKey, err := LinearTeamKey(tracker)
+	if err != nil {
+		return nil, nil, err
+	}
+	meta, err := lc.TeamMeta(teamKey)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := sm.ValidateAgainstTeam(meta); err != nil {
+		return nil, nil, err
+	}
+	open, err := lc.OpenIssues(teamKey)
+	if err != nil {
+		return nil, nil, err
+	}
+	sort.SliceStable(open, func(a, b int) bool {
+		if open[a].Number != open[b].Number {
+			return open[a].Number < open[b].Number
+		}
+		return open[a].Identifier < open[b].Identifier
+	})
+
+	type linearAction struct {
+		issue LinearIssue
+		from  string
+		to    string
+		why   string
+	}
+	var actions []linearAction
+	for _, it := range open {
+		match := sm.Match(it.StateName, it.LabelNames())
+		if match.Stage == StageMismatch {
+			problems = append(problems, fmt.Sprintf("%s 的状态组合（状态「%s」，label：%s）不在项目阶段对照表里（%s）：用 dyna issues set <docs> <阶段> %s --repair --comment=<原因> 修复",
+				it.Identifier, match.ActualState, formatLabels(match.ActualLabels), StageMismatch, it.Identifier))
+			continue
+		}
+		if it.SubTotal > 0 {
+			switch match.Stage {
+			case "in-progress":
+				if it.SubOpen == 0 {
+					actions = append(actions, linearAction{
+						issue: it,
+						from:  "in-progress",
+						to:    "done",
+						why:   "子 issue 全关了",
+					})
+				}
+			case "in-design", "todo", "in-review":
+				problems = append(problems, fmt.Sprintf("%s 是父 issue，却在 %s：父 issue 只走 triage → in-progress，讨论完照 idea-loop:issues 的「一组」翻 in-progress（dyna issues set <docs> in-progress %s）",
+					it.Identifier, match.Stage, it.Identifier))
+			}
+		}
+	}
+
+	for _, a := range actions {
+		if err := lc.SetStage(sm, meta, a.issue, a.to); err != nil {
+			return done, problems, fmt.Errorf("写入 %s 到阶段「%s」失败（平台状态与 label 未变）：%w", a.issue.Identifier, a.to, err)
+		}
+		if _, err := lc.Comment(a.issue.ID, fmt.Sprintf("%s，翻成 %s。", a.why, a.to)); err != nil {
+			return done, problems, fmt.Errorf("%s 状态已翻好，评论没发出：%w（请补发评论）", a.issue.Identifier, err)
+		}
+		done = append(done, fmt.Sprintf("%s: %s → %s（%s）", a.issue.Identifier, a.from, a.to, a.why))
+	}
+	return done, problems, nil
+}

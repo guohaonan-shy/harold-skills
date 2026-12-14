@@ -1,9 +1,9 @@
 /**
- * Tripwire: the five steps that used to leave `gh` / `git` to the agent each name their dyna command.
+ * Tripwire: five steps each name their dyna command instead of leaving `gh` / `git` to the agent.
  *
- * Spec dyna-missing-commands, ticket 01. The commands themselves are tested in dyna/ (`go test ./...`); what
+ * The commands themselves are tested in dyna/ (`go test ./...`); what
  * `scripts/dyna-scan.test.mjs` checks is that every command a skill writes exists in the registry. This file checks
- * the other direction: that the five places say the command, and that the hand-written forms they replaced are gone.
+ * the other direction: that the five places say the command, and that no hand-written `gh` / `git` form is left there.
  * `DYNA_DOC_TEST_ROOT` points the test at another copy of the plugin (to see it fail on the version before the change).
  */
 import { test } from 'node:test';
@@ -31,10 +31,6 @@ test('an empty commit is `dyna git commit --empty`, and no skill or agent says -
   for (const [name, text] of everything) assert.doesNotMatch(text, /--allow-empty/, `${name} still spells the git flag`);
 });
 
-test('the live check checks the merge commit out with `dyna worktree add … --detach --at <合并提交>`', () => {
-  assert.match(eng('pr-review', 'references', 'merge.md'), /`dyna worktree add build --detach --at <合并提交> --path \.tmp\/live-check\/<PR 号>\/build`/);
-});
-
 test('the kind of an issue is changed with `dyna issues kind` in triage and in the GitHub reference, not with gh', () => {
   assert.match(read('agents', 'issue-triager.md'), /`dyna issues kind <docs> <号> <bug\|feature\|improvement>`/);
   const row = eng('issues', 'references', 'github.md').split('\n').find((l) => /^\| 类型 \|/.test(l));
@@ -58,11 +54,4 @@ test('every wait for CI is `dyna pr checks`, with a way to go for each of green,
   assert.match(eng('pr-review', 'SKILL.md'), /`dyna pr checks <owner\/repo> <PR 号>`/);
   assert.match(eng('pr-review', 'references', 'deliver.md'), /`dyna pr checks <owner\/repo> <PR 号>`/);
   for (const [name, text] of everything) assert.doesNotMatch(text, /gh pr checks/, `${name} still hand-writes gh pr checks`);
-});
-
-test('the competitor sync is `dyna seo sync-context`: no skill or agent still names the deleted seo-context script, and the positioning step and the research log say the command', () => {
-  const naming = everything.filter(([, text]) => /seo-context/.test(text)).map(([name]) => name);
-  assert.deepEqual(naming, [], 'still name the deleted seo-context script');
-  assert.match(eng('setup', 'references', 'seo', 'project-context.md'), /由 `dyna seo sync-context` 单向同步/);
-  assert.match(read('skills', 'seo', 'seo-scan', 'references', 'research-log.md'), /^同步：<`?dyna seo sync-context`? 的 summary \|/m);
 });

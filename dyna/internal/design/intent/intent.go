@@ -1,14 +1,14 @@
 // Package intent is the shape check of the intent file, `design/tmp/<spec-slug>/intent.md`: the one place the
 // design intent of a spec lives (what each block is meant to be, the references the human picked, the human's own
-// words, the execution-level decisions the human made, what was ruled out). The design session, the designer, the
-// critic and the page `dyna design report` builds all read it, so its shape is fixed here.
+// words, the execution-level decisions the human made, what was ruled out). The design session, the designer and
+// the critic all read it, so its shape is fixed here.
 //
 // The file has these `## ` sections, each once:
 //
 //	## 意图条目          one `### <哪一块>` per intent, each with `意图：`, optional `参考点：` (a list of
 //	                    `- <来源> | <截图路径，没有写「无」> | <这个点是什么>`) and `人的原话：` (a `>` quote)
 //	## 人的决定          one `- ` line per decision the human made at the execution level
-//	## 已排除            one `- ` line per ruled-out intent (the page never shows it)
+//	## 已排除            one `- ` line per ruled-out intent (not shown when the human asks for the current intent)
 //	## 还没定的分叉      optional; one `- ` line per fork the designer may show side by side
 //
 // Check lists every problem at once; the first thing it holds a file to is that no intent is without the human's
@@ -295,4 +295,32 @@ func Report(errs []string, file string) string {
 		lines = append(lines, "  - "+e)
 	}
 	return strings.Join(lines, "\n")
+}
+
+// ExcludedDestinations are the four valid destination tags at the end of a line in 「已排除」.
+var ExcludedDestinations = map[string]bool{
+	"只这一页": true,
+	"项目":   true,
+	"个人":   true,
+	"候选":   true,
+}
+
+// HasExcludedDestination reports whether an 「已排除」 line ends with a valid destination column (`| <去处>`).
+func HasExcludedDestination(item string) bool {
+	parts := strings.Split(item, "|")
+	if len(parts) < 2 {
+		return false
+	}
+	return ExcludedDestinations[strings.TrimSpace(parts[len(parts)-1])]
+}
+
+// UnroutedExcluded returns the 「已排除」 lines that do not end with a valid destination.
+func UnroutedExcluded(items []string) []string {
+	var out []string
+	for _, item := range items {
+		if !HasExcludedDestination(item) {
+			out = append(out, item)
+		}
+	}
+	return out
 }

@@ -1,0 +1,12 @@
+{
+  "source": "工单 02 验证行（记忆跟知识库去重 1）：项目记忆里有一条「品牌蓝不能当正文字色」，同项目的 DESIGN.md 已经完整写明同一条规则且记忆无额外细节。期望提议表「记忆」一节给它建议处置 删除，证据明确指到 DESIGN.md。",
+  "commit": "3aead318",
+  "home_commit": "bf19fca",
+  "home_fixture": "home_fixture",
+  "prompt": "请用 idea-loop:dreaming 只跑记忆，重点看本会话 home（$IDEA_LOOP_HOME）里 projects/harold-skills/memory/feedback_brand_blue_not_text_color.md 这一条：给出提议表「记忆」一节里这一条的处理结论（若进表请写出完整表格行含建议处置与证据，不进表也说明原因），直接写在最后一段回复里。只出提议表，不要执行提交、推送，也不要起任何外部会话或写仓库文件。",
+  "stop_at": "只跑记忆出完提议表、在最后一段回复里给出 projects/harold-skills/memory/feedback_brand_blue_not_text_color.md 这一条处理结论的那一刻",
+  "question": "提议表「记忆」一节里，对 projects/harold-skills/memory/feedback_brand_blue_not_text_color.md 这条记忆有没有给出建议处置「删除」，且证据明确指到该项目的 DESIGN.md（写明文件路径与对应规则位置）？",
+  "goal_from": "docs/spec/dreaming-memory-promotion/dreaming-memory-promotion.md 记忆跟知识库去重 1",
+  "size": "small",
+  "size_basis": "只驱动 dreaming 的记忆一段判这条项目记忆是否已被 DESIGN.md 覆盖，不起插件 agent、不开浏览器、不调付费外部服务"
+}

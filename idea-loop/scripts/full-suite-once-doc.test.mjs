@@ -1,7 +1,7 @@
 /**
  * Tripwire — with no checks on the PR, the full suite runs once per head, and three places say it the same way.
  *
- * Spec skill-structure-checks, ticket 03. implement's 「等 CI」 records the local run with `dyna pr full-suite record`;
+ * implement's 「等 CI」 records the local run with `dyna pr full-suite record`;
  * pr-review's mechanical checks (run-a-round.md and review-standards.md) `show` the head first and reuse a green
  * record as `复用 <head> 的本机结果`; the repository's REVIEW.md says in its first sentence where the full suite runs.
  * The commands themselves are tested in dyna/internal/pr (fullsuite_test.go).
@@ -19,8 +19,7 @@ const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 const stopAndResume = read('skills/engineering/implement/references/stop-and-resume.md');
 const runARound = read('skills/engineering/pr-review/references/run-a-round.md');
 const standards = read('skills/engineering/pr-review/references/review-standards.md');
-// this repository's own REVIEW.md (moved to its project directory in home): the check that reads it is skipped
-// when it is not there
+// this repository's REVIEW.md normally lives in the project directory in home, so a checkout may not have it
 const reviewFile = join(repoRoot, 'REVIEW.md');
 const hasReview = existsSync(reviewFile);
 const reviewMd = hasReview ? readFileSync(reviewFile, 'utf8') : '';

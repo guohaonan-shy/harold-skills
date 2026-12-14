@@ -38,12 +38,12 @@ func refused(t *testing.T, body, name, content, want string) *StructureError {
 
 // ---- the section table ----
 
-func TestTheSectionsAreProblemOutlineEvidenceRiskToDoLiveCheckInThatOrderWhateverOrderTheyWereWrittenIn(t *testing.T) {
-	want := []string{"problem", "outline", "evidence", "risk", "your-todo", "live-check"}
+func TestTheSectionsAreProblemOutlineEvidenceRiskToDoInThatOrderWhateverOrderTheyWereWrittenIn(t *testing.T) {
+	want := []string{"problem", "outline", "evidence", "risk", "your-todo"}
 	if strings.Join(Sections, ",") != strings.Join(want, ",") {
 		t.Fatal(Sections)
 	}
-	titles := []string{"问题", "概要", "证据", "合并风险", "要你做的事", "上线自查的网址"}
+	titles := []string{"问题", "概要", "证据", "合并风险", "要你做的事"}
 	for i, n := range want {
 		if Titles[n] != titles[i] {
 			t.Errorf("%s: %q", n, Titles[n])
@@ -52,7 +52,6 @@ func TestTheSectionsAreProblemOutlineEvidenceRiskToDoLiveCheckInThatOrderWhateve
 	if len(Titles) != len(want) {
 		t.Fatal(Titles)
 	}
-	// written backwards, the live-check URL first
 	body := ""
 	for i := len(want) - 1; i >= 0; i-- {
 		body = set(t, body, want[i], goodSections[want[i]])
@@ -69,12 +68,11 @@ func TestTheSectionsAreProblemOutlineEvidenceRiskToDoLiveCheckInThatOrderWhateve
 
 // goodSections is one section per name that passes every check.
 var goodSections = map[string]string{
-	"problem":    "学生重试失败的题会被多扣一次。\n\n| 谁 | 现象 |\n|---|---|\n| 学生 A | 点一次重试，额度少两次 |",
-	"outline":    "重试只重新分析这一题。\n\n" + view,
-	"evidence":   "- **之前**：点重试，额度少两次。\n  **之后**：点重试，额度少一次。\n\n" + view,
-	"risk":       "**门**：双向。撤销合并即可。\n**影响面**：分析页。",
-	"your-todo":  "说「合并」即可。",
-	"live-check": "https://cookbook.example/blog/a 目标词：weeknight dinner ideas",
+	"problem":   "学生重试失败的题会被多扣一次。\n\n| 谁 | 现象 |\n|---|---|\n| 学生 A | 点一次重试，额度少两次 |",
+	"outline":   "重试只重新分析这一题。\n\n" + view,
+	"evidence":  "- **之前**：点重试，额度少两次。\n  **之后**：点重试，额度少一次。\n\n" + view,
+	"risk":      "**门**：双向。撤销合并即可。\n**影响面**：分析页。",
+	"your-todo": "说「合并」即可。",
 }
 
 // ---- old sections ----
@@ -201,7 +199,7 @@ func TestAProblemWithSeveralItemsNeedsAGroupForEachOrAWordOnTheOnesMissing(t *te
 	body := set(t, "", "problem", twoProblems)
 	one := "- **之前**：额度少两次。\n  **之后**：额度少一次。\n\n" + view
 	refused(t, body, "evidence", one, "问题有 2 件.*证据只有 1 组.*没验成")
-	if _, err := SetSection(body, "evidence", one+"\n\n没验成：报告缓存那件的之前，基准分支上没跑，之后补。"); err != nil {
+	if _, err := SetSection(body, "evidence", one+"\n\n没验成：报告缓存那件；试过：在本地和隔离环境各跑一遍；卡在：基准分支缺旧缓存样本（之后补）。"); err != nil {
 		t.Fatal(err)
 	}
 	two := "- **之前**：额度少两次。\n  **之后**：额度少一次。\n- **之前**：旧报告还在。\n  **之后**：旧报告清掉了。\n\n" + view
@@ -210,6 +208,33 @@ func TestAProblemWithSeveralItemsNeedsAGroupForEachOrAWordOnTheOnesMissing(t *te
 	}
 	// a 没验成 line with nothing after it says nothing
 	refused(t, body, "evidence", one+"\n\n没验成：", "没验成")
+}
+
+func TestUnverifiedLineRequiresWhatWasTriedAndWhereItGotStuck(t *testing.T) {
+	body := set(t, "", "problem", twoProblems)
+	one := "- **之前**：额度少两次。\n  **之后**：额度少一次。\n\n" + view
+	se := refused(t, body, "evidence", one+"\n\n没验成：旧写法会不会真漏加载", "试过.*卡点")
+	if se.NeedsMenu {
+		t.Fatal("refusal for incomplete 没验成 must not ask for the view menu")
+	}
+	full := "- **之前**：额度少两次。\n  **之后**：额度少一次。\n- **之前**：旧报告还在。\n  **之后**：旧报告清掉了。\n\n" + view
+	refused(t, body, "evidence", full+"\n\n没验成：旧写法会不会真漏加载", "试过.*卡点")
+	refused(t, body, "evidence", one+"\n\n没验成：旧写法会不会真漏加载；试过：隔离环境跑 5 次", "卡点")
+	refused(t, body, "evidence", one+"\n\n没验成：旧写法会不会真漏加载；卡在：没有测试账号", "试过")
+	refused(t, body, "evidence", one+"\n\n没验成：旧写法会不会真漏加载；试过：；卡在：没有测试账号", "试过")
+	refused(t, body, "evidence", one+"\n\n没验成：旧写法会不会真漏加载；试过：隔离环境跑 5 次；卡在：", "卡点")
+	for _, good := range []string{
+		one + "\n\n没验成：旧写法会不会真漏加载；试过：隔离环境跑 5 次会话；卡在：测试账号登录态过期（合并后补）",
+		one + "\n\n- **没验成**：旧写法会不会真漏加载｜**试过**：无头模式和本机环境各试一次｜**卡在**：缺少真实凭据",
+		one + "\n\n没验成：旧写法会不会真漏加载；卡点：缺少真实凭据；试过：隔离环境与本地环境各试一次",
+		full + "\n\n行为没变：重构后同一批输入输出一致。",
+	} {
+		if _, err := SetSection(body, "evidence", good); err != nil {
+			t.Errorf("want pass for %q, got %v", good, err)
+		}
+	}
+	multi := one + "\n\n- 没验成：真麦克风录音；试过：无头浏览器和假麦克风各跑一次；卡在：无头进程没有音频设备\n- 没验成：路由回归"
+	refused(t, body, "evidence", multi, "路由回归")
 }
 
 func TestAProblemWithoutAListCountsAsOneItem(t *testing.T) {
@@ -314,10 +339,6 @@ func TestSkillNamesSlashCommandsDynaCommandsAndOrdinaryWordsPassTheNamingCheck(t
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-}
-
-func TestTheLiveCheckStaysAUrlAndItsTargetWordNotCode(t *testing.T) {
-	refused(t, "", "live-check", "`apps/site/src/content/blog/a.md`", "say it in words")
 }
 
 // ---- no word count ----
@@ -452,8 +473,13 @@ func TestTheFiveFourthRoundDescriptionsGoThroughSectionBySectionAndTheRefsLineSu
 				if secs[n] == "" {
 					continue
 				}
+				content := secs[n]
+				if n == "evidence" && strings.Contains(content, "没验成：") {
+					refused(t, body, n, content, "试过.*卡点")
+					content += "；试过：本机环境尝试复现；卡在：历史样本缺对应环境"
+				}
 				var err error
-				body, err = SetSection(body, n, secs[n])
+				body, err = SetSection(body, n, content)
 				if err != nil {
 					t.Fatalf("section %s: %v", n, err)
 				}

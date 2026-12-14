@@ -1,5 +1,5 @@
 /**
- * Tripwire — the night mode of an issue session (spec dispatch-day-night-modes, ticket 04).
+ * Tripwire — the night mode of an issue session.
  *
  * The dispatcher's night rounds open todo sessions whose task says 「夜间模式」: nobody is there to
  * answer, so the session may not stop to ask. The rules live in issue-session's own reference
@@ -66,23 +66,6 @@ test('the reference leaves retro and archiving to the daytime', () => {
 test("the reference does not read another skill's private references", () => {
   assert.doesNotMatch(reference, /idea-loop:[a-z-]+`?\s*的\s*`?\[?`?references\//);
   assert.doesNotMatch(reference, /skills\/[a-z]+\/[a-z-]+\/references\//);
-});
-
-test('night mode sends a writing judge\'s `premise` back to triage with its words, matching the revision loop reference', () => {
-  // The night rule says "settle by the recommendation"; the angle of an article is the human's, so the one
-  // exception is written where the rule is: 翻回 triage, the judge's own words in the comment, no thesis change.
-  const line = reference.split('\n').find((l) => l.includes('`premise`')) ?? '';
-  assert.ok(line, 'night-mode.md has a line about `premise`');
-  assert.match(line, /seo-writing/);
-  assert.match(line, /翻回 triage|triage <号>/);
-  assert.match(line, /写作评委原话/);
-  assert.match(line, /不按推荐改论点/);
-  assert.match(line, /交回，不算停下/);
-
-  const loop = read('skills', 'seo', 'seo-writing', 'references', 'revision-loop.md');
-  const premise = loop.split(/^## /m).find((s) => s.startsWith('`premise`')) ?? '';
-  assert.match(premise, /翻回 triage/, 'the loop reference sends it to triage');
-  assert.match(premise, /写作评委原话/, 'with the judge\'s own words');
 });
 
 test('night mode sends a UI spec whose design is not frozen to in-design (design sessions run by day), and a spec still waiting for the human back to triage', () => {

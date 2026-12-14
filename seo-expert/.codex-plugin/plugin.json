@@ -1,0 +1,32 @@
+{
+  "name": "seo-expert",
+  "version": "0.1.2",
+  "description": "Standalone SEO toolkit: workspace and SEO.md setup, multi-direction audits and scans, content writing and image generation, outreach, post-build SEO checks, and pre-merge / post-deploy publish gates.",
+  "author": {
+    "name": "Harold",
+    "url": "https://github.com/guohaonan-shy"
+  },
+  "repository": "https://github.com/guohaonan-shy/harold-skills",
+  "keywords": [
+    "seo",
+    "geo",
+    "content",
+    "audit",
+    "keywords",
+    "backlinks"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "SEO Expert",
+    "shortDescription": "Standalone SEO setup, audits, writing, outreach, build checks, and publish gates.",
+    "longDescription": "Standalone SEO toolkit: workspace and SEO.md setup, multi-direction audits and scans, content writing and image generation, outreach, post-build SEO checks, and pre-merge / post-deploy publish gates.",
+    "developerName": "Harold",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "websiteURL": "https://github.com/guohaonan-shy/harold-skills"
+  }
+}

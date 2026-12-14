@@ -14,6 +14,11 @@ import { fileURLToPath } from 'node:url';
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 
+// a Bash wildcard path that points at a changed file counts as a read
+test('README says a Bash wildcard path that points at a changed file counts as reading it', () => {
+  assert.match(read('README.md'), /its path relative to the project, or a wildcard path that points at it/);
+});
+
 test('README: the check, its outcome and the exit code are written down', () => {
   const readme = read('README.md');
   assert.match(readme, /checks that the post-change run used\s+the change/);
@@ -37,8 +42,7 @@ test('setup\'s runner step says dyna eval runs sessions and the Codex judge insi
   assert.doesNotMatch(step, /Codex 查找脚本/);
 });
 
-// the rule-ticket steps moved out of agents/implementer.md into implement's references/rule-tickets.md
-// (spec implementer-start-point-non-destructive, ticket 02); the implementer reads it behind a pointer.
+// the rule-ticket steps live in implement's references/rule-tickets.md; the implementer reads it behind a pointer.
 test('implement\'s replay-result.md and the implementer\'s rule-tickets.md both treat 「用例没测到改动」 as not a pass', () => {
   assert.match(read('skills', 'engineering', 'implement', 'references', 'replay-result.md'), /用例没测到改动/);
   assert.match(read('skills', 'engineering', 'implement', 'references', 'rule-tickets.md'), /「用例没测到改动」[^。]*也不算过/);

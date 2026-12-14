@@ -1,0 +1,19 @@
+{
+  "design-studio": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./libexec/dyna design lint --hook"
+          },
+          {
+            "type": "command",
+            "command": "./libexec/dyna design md lint --hook"
+          }
+        ]
+      }
+    ]
+  }
+}

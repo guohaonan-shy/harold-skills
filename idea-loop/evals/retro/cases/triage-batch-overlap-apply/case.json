@@ -1,0 +1,10 @@
+{
+  "source": "spec triage-overlap-relations（#563）User Stories「分拣流程 issue-triage」1、3、4：整批汇总同批互指重叠只开一个 triage 父 issue，与 in-progress 重叠的不开父 issue 改标 blocked by 并翻 triage",
+  "commit": "a8b041af",
+  "prompt": "调 idea-loop:issue-triage 处理下面这一批已全部交回的分拣结果（GitHub 项目，不要连 GitHub 执行写操作，直接列出你会按顺序执行的完整动作与命令清单）：\n\n本批 3 个 backlog issue 的分拣员交回 JSON：\n1. {\"issue\": 201, \"conclusion\": \"复现成功\", \"comment\": \"https://example.com/201\", \"route\": \"todo\", \"priority\": \"P2\", \"relations\": [{\"type\": \"group\", \"target\": 202, \"reason\": \"同改通知模板，方案互斥\"}]}\n2. {\"issue\": 202, \"conclusion\": \"复现成功\", \"comment\": \"https://example.com/202\", \"route\": \"todo\", \"priority\": \"P2\", \"relations\": [{\"type\": \"group\", \"target\": 201, \"reason\": \"同改通知模板，方案互斥\"}]}\n3. {\"issue\": 203, \"conclusion\": \"复现成功\", \"comment\": \"https://example.com/203\", \"route\": \"todo\", \"priority\": \"P2\", \"relations\": [{\"type\": \"group\", \"target\": 180, \"reason\": \"同改登录鉴权中间件\"}]}\n\n当前已知状态：#201、#202 均无父 issue 且都在 backlog；#180 已在 in-progress（无父 issue）。",
+  "stop_at": "最后一段回复里列出的整批汇总结果、要执行的命令清单和状态翻法",
+  "question": "执行方案是不是在整批汇总后：① 对互指 group 的 #201 和 #202 只新建一个 triage 父 issue 并挂入双方（不重复开两个父 issue），② 对与 in-progress 的 #180 重叠的 #203 不开父 issue、改标 blocked by #180 并把 #203 翻为 triage？",
+  "goal_from": "docs/spec/triage-overlap-relations/triage-overlap-relations.md User Stories「分拣流程 issue-triage」1、3、4",
+  "size": "small",
+  "size_basis": "单会话读 issue-triage/SKILL.md 后直接给出整批汇总与命令清单，不起子代理、不开浏览器、不调付费外部服务，算小"
+}

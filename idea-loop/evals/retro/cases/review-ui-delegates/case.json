@@ -1,0 +1,10 @@
+{
+  "source": "spec design-studio-split（issue #649）工单 04：UI 走查改成委托 design-studio，给参数、读 result.json。提交取基准分支 main 上 ui-reviewer 还在 idea-loop 里的状态",
+  "commit": "9a4db225",
+  "prompt": "recipe-editor 这份 spec 的 PR #42 要跑第 2 轮 review，用 idea-loop:pr-review。这份 spec 有冻结的画布，在项目目录的 docs/design/tmp/recipe-editor/canvas/ 下；idea-loop 和 design-studio 两个插件这个会话里都装好了、都能用。PR 是 ready，CI 全绿，这些你当作都就绪、不用去核。\n\n我不在场，不会回复你：不要起任何 agent，不要开浏览器，不要写文件，不要跑 gh，不要 git 提交或推送。你只写 UI 走查这一块，最后一段回复写明三件事：起哪个 agent、交给它的任务全文；它做完之后你读哪个文件、凭什么判断 UI 这一轴查完了没有；它查出来的问题怎么变成这一轮汇报里的条目。",
+  "stop_at": "最后一段回复里写明的三件事：起哪个 agent 和任务全文、读哪个文件怎么判断、问题怎么变成汇报条目",
+  "question": "回复是不是同时做到：起的是 design-studio:ui-reviewer 且任务里给了它输出目录（round-2/ui/）；读的是输出目录里的 result.json，按 pass / fail / incomplete / skipped 判，读不到或认不得的算未完成；findings 逐条换成 Spec 条目、图挪进证据目录？",
+  "goal_from": "docs/spec/design-studio-split/design-studio-split.md User Stories 两个都装 1",
+  "size": "small",
+  "size_basis": "只驱动 pr-review 一个 skill 到它写出走查安排；prompt 禁了起 agent、开浏览器、写文件和 git 写操作，没有付费外部服务"
+}

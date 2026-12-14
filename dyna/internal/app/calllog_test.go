@@ -135,7 +135,11 @@ func TestOnlyTheFirstLineOfAMultiLineErrorIsKept(t *testing.T) {
 		}
 		got := lines(t, home, time.Now().Local().Format("2006-01"))
 		e := got[len(got)-1]["error"].(string)
-		if e == "" || strings.Contains(e, "\n") || e != strings.TrimSpace(strings.SplitN(strings.TrimSpace(errs), "\n", 2)[0]) {
+		want := []rune(strings.TrimSpace(strings.SplitN(strings.TrimSpace(errs), "\n", 2)[0]))
+		if len(want) > errorMax {
+			want = want[:errorMax]
+		}
+		if e == "" || strings.Contains(e, "\n") || e != string(want) {
 			t.Fatalf("%v: error %q, stderr %q", args, e, errs)
 		}
 	}

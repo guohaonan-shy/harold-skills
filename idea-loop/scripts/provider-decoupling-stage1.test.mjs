@@ -4,20 +4,22 @@
  *   the Claude Code manifests and stay on a single source of truth;
  * - All 15 `agents/*.md` carry provider-agnostic frontmatter (no `model:`, `effort:`, or `tools:` whitelists) and
  *   zero `${CLAUDE_PLUGIN_ROOT}` references;
- * - `dreaming/` and its 3 agents (`adr-reconciler`, `design-steward`, `ui-reviewer`) carry no Claude-only tool names
+ * - `agent-builder` teaches provider-agnostic frontmatter (no `model:`, `effort:`, `tools:`, hardcoded model names,
+ *   or `skills:` preloading) and points execution config to runtime `## 子代理`;
+ * - `dreaming/` and its agent (`adr-reconciler`) carry no Claude-only tool names
  *   (`Skill 工具`, `Agent 工具`, `${CLAUDE_PLUGIN_ROOT}`, hardcoded `sonnet` / `opus`);
  * - Antigravity `hooks.json` works end-to-end with camelCase JSON payloads (`SessionStart`, `PreToolUse`, `PostToolUse`).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dynaBinary } from './dyna-test-bin.mjs';
 
-const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
+const pluginRoot = process.env.STAGE1_DOCS_ROOT ?? join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 const frontmatter = (doc) => doc.split(/^---\s*$/m)[1] ?? '';
 const tmp = (what) => realpathSync(mkdtempSync(join(tmpdir(), `stage1-${what}-`)));
@@ -31,24 +33,20 @@ test('Antigravity and Codex manifests match Claude manifests and share one skill
   assert.equal(codexManifest.name, claudeManifest.name);
   assert.equal(codexManifest.version, claudeManifest.version);
   assert.equal(codexManifest.skills, './skills/');
-  assert.equal(codexManifest.mcpServers, './mcp_config.json');
+  assert.equal(codexManifest.mcpServers, undefined);
 
   const skillsJson = JSON.parse(read('skills.json'));
   assert.deepEqual(
     skillsJson.entries.map((e) => e.path),
-    ['skills/engineering', 'skills/design', 'skills/productivity', 'skills/seo'],
+    ['skills/engineering', 'skills/productivity'],
   );
 
-  const claudeMcp = JSON.parse(read('.mcp.json')).mcpServers;
-  const agyMcp = JSON.parse(read('mcp_config.json')).mcpServers;
-  assert.deepEqual(Object.keys(agyMcp), Object.keys(claudeMcp));
-  assert.deepEqual(agyMcp['design-archive'], { command: './bin/dyna', args: ['mcp', 'design-archive'] });
-  assert.deepEqual(agyMcp.mobbin, { url: 'https://api.mobbin.com/mcp' });
+  for (const f of ['.mcp.json', 'mcp_config.json']) assert.ok(!existsSync(join(pluginRoot, f)), `${f}: the plugin starts no MCP server`);
 });
 
-test('all 15 agents have minimal provider-agnostic frontmatter and zero ${CLAUDE_PLUGIN_ROOT}', () => {
+test('all 5 agents have minimal provider-agnostic frontmatter and zero ${CLAUDE_PLUGIN_ROOT}', () => {
   const agentFiles = readdirSync(join(pluginRoot, 'agents')).filter((f) => f.endsWith('.md')).sort();
-  assert.equal(agentFiles.length, 15);
+  assert.equal(agentFiles.length, 5);
   for (const f of agentFiles) {
     const doc = read('agents', f);
     const fm = frontmatter(doc);
@@ -59,7 +57,7 @@ test('all 15 agents have minimal provider-agnostic frontmatter and zero ${CLAUDE
   }
 });
 
-test('dreaming and its 3 agents use provider-neutral wording and delegate subagents to runtime 子代理', () => {
+test('dreaming and its own agent use provider-neutral wording and delegate subagents to runtime 子代理', () => {
   const dreamingSkill = read('skills', 'productivity', 'dreaming', 'SKILL.md');
   assert.match(dreamingSkill, /dyna runtime show 子代理/);
 
@@ -68,12 +66,31 @@ test('dreaming and its 3 agents use provider-neutral wording and delegate subage
     ['skills/productivity/dreaming/SKILL.md', dreamingSkill],
     ...readdirSync(refsDir).filter((f) => f.endsWith('.md')).map((f) => [`skills/productivity/dreaming/references/${f}`, read('skills', 'productivity', 'dreaming', 'references', f)]),
     ['agents/adr-reconciler.md', read('agents', 'adr-reconciler.md')],
-    ['agents/design-steward.md', read('agents', 'design-steward.md')],
-    ['agents/ui-reviewer.md', read('agents', 'ui-reviewer.md')],
   ];
   for (const [label, text] of files) {
     assert.doesNotMatch(text, /Skill 工具|Agent 工具|\$\{CLAUDE_PLUGIN_ROOT\}|\bsonnet\b|\bopus\b/, `${label} still has provider-specific wording`);
   }
+});
+
+test('agent-builder teaches provider-agnostic frontmatter and points execution config to runtime 子代理', () => {
+  const doc = read('skills', 'productivity', 'agent-builder', 'SKILL.md');
+  const yamlBlock = doc.match(/```yaml\n([\s\S]*?)```/)?.[1] ?? '';
+  assert.ok(yamlBlock, 'agent-builder has a yaml frontmatter template block');
+  assert.match(yamlBlock, /^name:\s*\S+/m, 'template includes name');
+  assert.match(yamlBlock, /^description:\s*\S+/m, 'template includes description');
+  assert.match(yamlBlock, /^maxTurns:/m, 'template includes optional maxTurns');
+  assert.match(yamlBlock, /^disallowedTools:/m, 'template includes optional disallowedTools');
+  assert.doesNotMatch(yamlBlock, /^(model|effort|tools):/m, 'template must not pin model/effort/tools');
+
+  assert.doesNotMatch(doc, /\b(haiku|sonnet|opus|fable)\b/i, 'must not hardcode provider model names');
+  assert.doesNotMatch(doc, /`skills:`/, 'must not teach deprecated skills: preloading');
+  assert.doesNotMatch(doc, /不用连接器的 agent[^\n]*`tools`/, 'must not teach tools whitelist for non-connector agents');
+  assert.doesNotMatch(doc, /能用 `tools` 或 `disallowedTools`/, 'prune section must not teach tools whitelist');
+  assert.match(doc, /dyna runtime show 子代理/, 'frontmatter guidance points to dyna runtime show 子代理');
+  assert.match(doc, /## 子代理/, 'points to runtime ## 子代理 roster');
+
+  const callerSec = doc.match(/^## 改调用方那一侧\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m)?.[1] ?? '';
+  assert.match(callerSec, /子代理[^\n]*选角表/, 'caller section reminds registering non-default config in runtime 子代理 roster');
 });
 
 test('Antigravity hooks.json executes SessionStart, PreToolUse, and PostToolUse with camelCase JSON wire contract', () => {
@@ -83,7 +100,7 @@ test('Antigravity hooks.json executes SessionStart, PreToolUse, and PostToolUse 
   assert.equal(hook.SessionStart.length, 3);
   assert.equal(hook.PreToolUse[0].matcher, 'run_command');
   assert.equal(hook.PostToolUse[0].matcher, 'write_file|edit_file');
-  assert.equal(hook.PostToolUse[1].matcher, 'run_command');
+  assert.equal(hook.PostToolUse.length, 1);
 
   const bin = dynaBinary();
   const root = tmp('world');
@@ -145,7 +162,7 @@ test('Antigravity hooks.json executes SessionStart, PreToolUse, and PostToolUse 
     const badSpec = join(ws, 'docs', 'spec', 'demo', 'demo.md');
     mkdirSync(dirname(badSpec), { recursive: true });
     writeFileSync(badSpec, '---\nissues: [1]\n---\n\n# demo\n\n## 问题陈述\n\nx\n');
-    const postBad = runHook(hook.PostToolUse[0].hooks[4].command, {
+    const postBad = runHook(hook.PostToolUse[0].hooks[2].command, {
       conversationId: 'conv-1',
       hookEventName: 'PostToolUse',
       cwd: ws,
@@ -156,7 +173,7 @@ test('Antigravity hooks.json executes SessionStart, PreToolUse, and PostToolUse 
     assert.match(postBadJson.overwriteResult, /缺/);
 
     // 5. PostToolUse clean / out-of-scope returns exit 0 + {}
-    const postClean = runHook(hook.PostToolUse[0].hooks[4].command, {
+    const postClean = runHook(hook.PostToolUse[0].hooks[2].command, {
       conversationId: 'conv-1',
       hookEventName: 'PostToolUse',
       cwd: ws,

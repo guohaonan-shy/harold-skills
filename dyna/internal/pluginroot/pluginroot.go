@@ -74,16 +74,47 @@ func Resolve(env Env) string {
 	if p := readRecorded(homeDir); p != "" {
 		return p
 	}
-	if p := filepath.Join(homeDir, ".gemini", "config", "plugins", "idea-loop"); isPluginDir(p) {
-		return p
+	p, _ := findInstalled(homeDir, "idea-loop")
+	return p
+}
+
+// findInstalled looks for the plugin name in the directories Antigravity, Codex and Claude Code install into, in that
+// order. err is why Claude Code's registry could not be read; a path is returned with no err.
+func findInstalled(homeDir, name string) (string, error) {
+	if p := filepath.Join(homeDir, ".gemini", "config", "plugins", name); isPluginDir(p) {
+		return p, nil
 	}
-	if p := readCodexPlugin(homeDir); p != "" {
-		return p
+	if p := readCodexPlugin(homeDir, name); p != "" {
+		return p, nil
 	}
-	if p := readInstalledPlugins(filepath.Join(homeDir, ".claude", "plugins", "installed_plugins.json")); p != "" {
-		return p
+	return readInstalledPlugins(filepath.Join(homeDir, ".claude", "plugins", "installed_plugins.json"), name)
+}
+
+// Missing reports that the plugin name is installed in none of the three hosts under homeDir. It is false both when
+// the plugin is installed and when that cannot be told: a place to look in that is there but cannot be read, or no
+// place to look in at all.
+func Missing(homeDir, name string) bool {
+	if strings.TrimSpace(homeDir) == "" {
+		return false
 	}
-	return ""
+	p, err := findInstalled(homeDir, name)
+	if p != "" || (err != nil && !os.IsNotExist(err)) {
+		return false
+	}
+	looked := err == nil
+	for _, dir := range []string{
+		filepath.Join(homeDir, ".gemini", "config", "plugins"),
+		filepath.Join(homeDir, ".codex", "plugins", "cache"),
+		filepath.Join(homeDir, ".agents", "plugins"),
+	} {
+		switch _, err := os.ReadDir(dir); {
+		case err == nil:
+			looked = true
+		case !os.IsNotExist(err):
+			return false
+		}
+	}
+	return looked
 }
 
 // RecordPath is where `dyna plugin root --set` persists the plugin root path.
@@ -135,18 +166,21 @@ type installedPluginEntry struct {
 	InstalledAt string `json:"installedAt"`
 }
 
-func readInstalledPlugins(file string) string {
+func readInstalledPlugins(file, name string) (string, error) {
 	b, err := os.ReadFile(file)
 	if err != nil {
-		return ""
+		return "", err
 	}
 	var parsed installedPluginsFile
 	if err := json.Unmarshal(b, &parsed); err != nil {
-		return ""
+		return "", err
+	}
+	if parsed.Plugins == nil {
+		return "", fmt.Errorf("%s has no plugins", file)
 	}
 	var candidates []installedPluginEntry
 	for key, entries := range parsed.Plugins {
-		if key != "idea-loop" && !strings.HasPrefix(key, "idea-loop@") {
+		if key != name && !strings.HasPrefix(key, name+"@") {
 			continue
 		}
 		for _, e := range entries {
@@ -156,7 +190,7 @@ func readInstalledPlugins(file string) string {
 		}
 	}
 	if len(candidates) == 0 {
-		return ""
+		return "", nil
 	}
 	sort.SliceStable(candidates, func(i, j int) bool {
 		ti := entryTime(candidates[i])
@@ -166,7 +200,7 @@ func readInstalledPlugins(file string) string {
 		}
 		return candidates[i].InstallPath < candidates[j].InstallPath
 	})
-	return candidates[0].InstallPath
+	return candidates[0].InstallPath, nil
 }
 
 func entryTime(e installedPluginEntry) string {
@@ -186,8 +220,8 @@ func isFile(p string) bool {
 	return err == nil && !st.IsDir()
 }
 
-func readCodexPlugin(homeDir string) string {
-	matches, _ := filepath.Glob(filepath.Join(homeDir, ".codex", "plugins", "cache", "*", "idea-loop", "*"))
+func readCodexPlugin(homeDir, name string) string {
+	matches, _ := filepath.Glob(filepath.Join(homeDir, ".codex", "plugins", "cache", "*", name, "*"))
 	var valid []string
 	for _, m := range matches {
 		if isPluginDir(m) {
@@ -198,7 +232,7 @@ func readCodexPlugin(homeDir string) string {
 		sort.Strings(valid)
 		return valid[len(valid)-1]
 	}
-	if p := filepath.Join(homeDir, ".agents", "plugins", "idea-loop"); isPluginDir(p) {
+	if p := filepath.Join(homeDir, ".agents", "plugins", name); isPluginDir(p) {
 		return p
 	}
 	return ""

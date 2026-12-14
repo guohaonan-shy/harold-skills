@@ -1397,7 +1397,7 @@ func TestRetroReplayE2E(t *testing.T) {
 		_, _ = gitCmd(project, "remote", "add", "origin", "git@github.com:acme/Demo-App.git")
 		casesRoot := filepath.Join(root, "evals")
 		_ = os.MkdirAll(filepath.Join(casesRoot, "cases", "c", "home_fixture"), 0o755)
-		_ = os.WriteFile(filepath.Join(casesRoot, "cases", "c", "home_fixture", "SEO.md"), []byte("## 配图\n- OG 版式目录：`design/og`\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(casesRoot, "cases", "c", "home_fixture", "DESIGN.md"), []byte("## 组件\n- 按钮样式：`primary`\n"), 0o644)
 		plugin := filepath.Join(root, "plugin")
 		_ = os.MkdirAll(filepath.Join(plugin, "hooks"), 0o755)
 		_ = os.WriteFile(filepath.Join(plugin, "hooks", "hooks.json"), []byte(`{"hooks":{"SessionStart":[{"command":"dyna home map --hook"}]}}`), 0o644)
@@ -1407,8 +1407,8 @@ func TestRetroReplayE2E(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer RemoveWorkDir(h.Dir)
-			if b, _ := os.ReadFile(filepath.Join(h.Dir, "projects", "demo-app", "SEO.md")); string(b) != "## 配图\n- OG 版式目录：`design/og`\n" {
-				t.Fatalf("%s SEO.md mismatch", side)
+			if b, _ := os.ReadFile(filepath.Join(h.Dir, "projects", "demo-app", "DESIGN.md")); string(b) != "## 组件\n- 按钮样式：`primary`\n" {
+				t.Fatalf("%s DESIGN.md mismatch", side)
 			}
 		}
 	})
@@ -1425,7 +1425,7 @@ func TestRetroReplayE2E(t *testing.T) {
 		_, _ = gitCmd(project, "remote", "add", "origin", "git@github.com:acme/Demo-App.git")
 		casesRoot := filepath.Join(root, "evals")
 		_ = os.MkdirAll(filepath.Join(casesRoot, "cases", "c", "home_fixture"), 0o755)
-		_ = os.WriteFile(filepath.Join(casesRoot, "cases", "c", "home_fixture", "SEO.md"), []byte("## 站点\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(casesRoot, "cases", "c", "home_fixture", "DESIGN.md"), []byte("## 颜色\n"), 0o644)
 		plugin := filepath.Join(root, "plugin")
 		_ = os.MkdirAll(filepath.Join(plugin, "hooks"), 0o755)
 		_ = os.WriteFile(filepath.Join(plugin, "hooks", "hooks.json"), []byte(`{"hooks":{"SessionStart":[{"command":"dyna home map --hook"}]}}`), 0o644)

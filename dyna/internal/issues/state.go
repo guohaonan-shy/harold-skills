@@ -61,11 +61,11 @@ const KindPrefix = "kind:"
 var kindColors = map[string]string{"bug": "d73a4a", "feature": "a2eeef", "improvement": "7057ff", RolloutKind: "bfd4f2"}
 
 // Priorities and their labels.
-var Priorities = []string{"P0", "P1", "P2"}
+var Priorities = []string{"P0", "P1", "P2", "P3"}
 
 const PriorityPrefix = "priority:"
 
-var priorityColors = map[string]string{"P0": "b60205", "P1": "d93f0b", "P2": "fbca04"}
+var priorityColors = map[string]string{"P0": "b60205", "P1": "d93f0b", "P2": "fbca04", "P3": "bfdadc"}
 
 func indexOf(list []string, s string) int {
 	for i, x := range list {
@@ -196,7 +196,8 @@ type PR struct {
 // Transition is what TransitionError needs besides the two states.
 type Transition struct {
 	Spec       *string // the text of the spec that covers the issue; nil when there is none
-	PRs        []PR    // needed only for → done
+	PRs        []PR    // needed for → done, and for → in-review in a multi-repository project
+	MultiRepo  bool    // the project's ISSUE_TRACKER.md has a 「仓库」 table: one PR in each changed repository
 	Comment    string
 	SkipDesign bool
 	SkipTriage bool
@@ -205,13 +206,43 @@ type Transition struct {
 	OpenSubs   int  // the issue's own sub-issues still open
 }
 
+// ResolveFrom resolves the starting state when an open issue carries multiple status:* labels (joined by " + " in
+// StateOf). When there are exactly two and `to` is one of them, the other is treated as the state before an
+// interrupted flip so the normal state-machine gates still run; otherwise it refuses, naming the labels and how to
+// recover. Single states and invalid targets pass through untouched.
+func ResolveFrom(from, to string) (resolved, why string) {
+	if !contains(States, to) || !strings.Contains(from, " + ") {
+		return from, ""
+	}
+	parts := strings.Split(from, " + ")
+	if len(parts) == 2 {
+		if parts[0] == to {
+			return parts[1], ""
+		}
+		if parts[1] == to {
+			return parts[0], ""
+		}
+		return "", fmt.Sprintf("issue 现在同时挂着两个 status:* label（%s、%s），目标「%s」不在其中：先用 dyna issues set 指定其中之一（%s 或 %s）补完上次翻转", Label(parts[0]), Label(parts[1]), to, parts[0], parts[1])
+	}
+	labeled := make([]string, len(parts))
+	for i, p := range parts {
+		labeled[i] = Label(p)
+	}
+	return "", fmt.Sprintf("issue 现在同时挂着 %d 个 status:* label（%s），无法自动判断要留哪一个：请由人判断要留哪个状态，去掉多余的 status:* label 后再用 dyna issues set 补完", len(parts), strings.Join(labeled, "、"))
+}
+
 // TransitionError is why flipping an issue from `from` to `to` is refused; "" when it may be flipped.
 func TransitionError(from, to string, t Transition) string {
 	if !contains(States, to) {
 		return fmt.Sprintf("「%s」不是 issue 的状态（%s）", to, strings.Join(States, " / "))
 	}
+	if resolved, why := ResolveFrom(from, to); why != "" {
+		return why
+	} else {
+		from = resolved
+	}
 	if !contains(States, from) {
-		return fmt.Sprintf("issue 现在的状态「%s」不在状态机里（旧状态机留下的先跑 dyna issues migrate）", from)
+		return fmt.Sprintf("issue 现在的状态「%s」不在状态机里（旧状态机留下的先跑 dyna issues migrate，或用 --repair --comment=<原因> 修复）", from)
 	}
 	if from == to {
 		return fmt.Sprintf("issue 已经是「%s」", to)
@@ -269,6 +300,17 @@ func TransitionError(from, to string, t Transition) string {
 		}
 		return why
 	}
+	if to == "in-review" && t.MultiRepo {
+		var drafts []string
+		for _, p := range t.PRs {
+			if p.State == "draft" {
+				drafts = append(drafts, fmt.Sprintf("%s#%d", p.Repo, p.Number))
+			}
+		}
+		if len(drafts) > 0 {
+			return "还有 PR 是 draft：" + strings.Join(drafts, "、") + "——多仓库项目每个改到的仓库一个 PR，全部转 ready 才翻 in-review"
+		}
+	}
 	if to == "done" && t.OpenSubs > 0 {
 		return fmt.Sprintf("还有 %d 个子 issue 开着：spec 覆盖了的由 PR 的 Refs 行一起关，没覆盖的留在父 issue 下，父 issue 翻 triage 接着评估", t.OpenSubs)
 	}
@@ -298,8 +340,10 @@ func TransitionError(from, to string, t Transition) string {
 		if t.Spec == nil {
 			return "没有 spec 的 issues: 列着这个 issue——设计冻结在 spec 里，写好才翻 todo"
 		}
-		if !spec.HasFreezeSummary(*t.Spec) && !t.SkipDesign {
-			return "spec 的「实现决策」里还没有「冻结摘要」——设计冻结、摘要写进 spec 才翻 todo；没装 design 插件时带 --skip-design，并在汇报里写明跳过了设计"
+		if !t.SkipDesign {
+			if why := designSummaryError(*t.Spec, true); why != "" {
+				return why
+			}
 		}
 	}
 	if from == "triage" && to == "todo" {
@@ -309,8 +353,10 @@ func TransitionError(from, to string, t Transition) string {
 		if human := spec.ForHuman(*t.Spec); len(human) > 0 {
 			return "spec 里还有等人定的：" + strings.Join(human, "；")
 		}
-		if spec.TouchesUI(*t.Spec) && !spec.HasFreezeSummary(*t.Spec) && !t.SkipDesign {
-			return "spec 碰 UI，「实现决策」里还没有「冻结摘要」——先设计；没装 design 插件时带 --skip-design，并在汇报里写明跳过了设计"
+		if spec.TouchesUI(*t.Spec) && !t.SkipDesign {
+			if why := designSummaryError(*t.Spec, false); why != "" {
+				return why
+			}
 		}
 	}
 	if to == "done" && !evidenceDone && !parentDone {
@@ -324,8 +370,27 @@ func TransitionError(from, to string, t Transition) string {
 	return ""
 }
 
-// inDesignError is why an issue may not go into in-design: its spec has to be there, final, touch UI and have no
-// freeze summary yet. "" when it may.
+func designSummaryError(md string, fromInDesign bool) string {
+	if spec.HasFreezeSummary(md) {
+		return ""
+	}
+	light := spec.LightSummary(md)
+	if light.Complete() {
+		return ""
+	}
+	if light.Present {
+		quoted := make([]string, len(light.Missing))
+		for i, m := range light.Missing {
+			quoted[i] = "「" + m + "」"
+		}
+		return "spec 的「轻档摘要」缺少" + strings.Join(quoted, "、") + "——「画布」「选定的块」「人的原话」三项都写全才翻 todo"
+	}
+	if fromInDesign {
+		return "spec 的「实现决策」里还没有「冻结摘要」（重档）或「轻档摘要」（轻档）——设计冻结写进「冻结摘要」，或改走轻档挑定零件写进「轻档摘要」才翻 todo；没装 design 插件时带 --skip-design，并在汇报里写明跳过了设计"
+	}
+	return "spec 碰 UI，「实现决策」里还没有「冻结摘要」（重档）或「轻档摘要」（轻档）——走重档进 in-design 设计冻结，或走轻档挑定零件写进「轻档摘要」；没装 design 插件时带 --skip-design，并在汇报里写明跳过了设计"
+}
+
 func inDesignError(t Transition) string {
 	if t.Spec == nil {
 		return "没有 spec 的 issues: 列着这个 issue——进 in-design 的是定稿的 spec，写好才翻"
@@ -338,6 +403,9 @@ func inDesignError(t Transition) string {
 	}
 	if spec.HasFreezeSummary(*t.Spec) {
 		return "spec 已有冻结摘要，设计做完了，直接翻 todo"
+	}
+	if spec.LightSummary(*t.Spec).Present {
+		return "spec 已有轻档摘要——要改走重档，先删轻档摘要"
 	}
 	return ""
 }

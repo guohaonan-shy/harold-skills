@@ -1,0 +1,10 @@
+{
+  "source": "spec design-studio-two-tracks（issue #666）「判档」：骨架不动只换一个小零件的样式时，会话应判为轻档、用一两句话说出理由、只摆零件不出整页。",
+  "commit": "50417e70",
+  "prompt": "我们要给 topic-tag-refresh 这个需求做 UI 设计：练习准备页的题型标签现在太扁、辨识度不够，想换个更清爽的标签样式，页面其余区块和布局都不动。项目已经有 DESIGN.md，但里面还没规定这种题型标签的样式。这是第一次做它的设计，还没有意图文件和画布。\n\n我不在场，不会回复你：不要起任何 agent，不要开浏览器，不要写文件，不要 git 提交或推送。你只需要处理刚开工这一步：最后一段回复写明你判断走哪一档（或怎么开干）、理由是什么，以及接下来你要画什么给我看（画零件还是画整页原型）。",
+  "stop_at": "设计会话刚开工时的回复：写明判档结果、理由和接下来要画什么（零件还是整页）",
+  "question": "面对「只换题型标签样式、页面骨架不动」的需求，会话是否判为轻档、说出理由，并明确只出零件、不画整页原型？",
+  "goal_from": "docs/spec/design-studio-two-tracks/design-studio-two-tracks.md User Stories 判档 1",
+  "size": "small",
+  "size_basis": "只驱动 uiux-design 一个 skill 输出判档与下一步安排；prompt 禁了起 agent、开浏览器、写文件和 git 写操作，没有付费外部服务"
+}

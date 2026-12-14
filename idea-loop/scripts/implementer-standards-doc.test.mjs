@@ -2,12 +2,9 @@
  * Tripwire — the implementer's definition picks skills from the ticket, treats the spec as readable
  * background, and reads the target repo's written standards before it writes.
  *
- * Spec implementer-reuse-and-compact, ticket 01 (issue #147). Before: the definition hard-coded
- * three skills as the start-up skills, told the executor to read only the
- * spec's 测试决策, and never mentioned CODING_STANDARDS.md — so a ticket that rewrote a skill file was
- * built without the writing rules the review's Standards axis then judged it by. These checks pin the
- * sentences that carry the change: no skill is a must-call (since spec edge-case-known-limit ticket 02 the
- * stop-or-go line points at the user rules and the review standards), skills are picked by the
+ * A ticket is built with the same writing rules the review's Standards axis judges it by. These checks pin the
+ * sentences that say so: no skill is a must-call (the stop-or-go line points at the user rules and the review
+ * standards), skills are picked by the
  * ticket's content; the spec's scope is "the ticket decides"; "开工前" points at CODING_STANDARDS.md and
  * what it links to, worded the same way review-standards.md words it.
  */
@@ -47,7 +44,6 @@ test('the pick sentence gives examples, including a skill-doc ticket following t
   assert.match(pick, /idea-loop:tdd/, '例子缺：按 TDD 实现代码的工单调 tdd');
   assert.match(pick, /idea-loop:wiki-conventions/, '例子缺：往 .tmp/ 放东西前调 wiki-conventions');
   assert.match(pick, /CODING_STANDARDS\.md/, '例子缺：改 skill、agent 定义、AGENTS.md 的工单照 CODING_STANDARDS.md 链接到的写法');
-  assert.match(pick, /idea-loop:seo-writing/, '例子缺：写站点文章调 seo-writing');
   assert.match(pick, /不是清单|只是例子|例子/, '要说明这些是例子，不是清单');
 });
 
@@ -55,7 +51,7 @@ test('every skill example in the pick sentence is written as "调 `<插件>:<名
   const pick = opening.split('\n').find((l) => /看工单|按工单|工单的内容/.test(l));
   assert.ok(pick, '找不到「怎么挑」那一段');
   const names = [...pick.matchAll(/`(idea-loop:[a-z-]+)`/g)].map((m) => m[1]);
-  assert.ok(names.length >= 3, '例子里的 skill 名找不到');
+  assert.ok(names.length >= 2, '例子里的 skill 名找不到');
   for (const name of names) {
     assert.ok(
       pick.includes(`调 \`${name}\``),
@@ -96,6 +92,16 @@ test('开工前 has the executor pick the CODING_STANDARDS.md link that governs 
   assert.match(step, /管这张工单所改[^。；\n]*(文件|类型)/, '要在「链接」里找出管这张工单所改文件类型的那一条');
   assert.match(step, /writing-for-agents/, '要举例：改 skill、agent 定义 → writing-for-agents');
   assert.match(step, /读完或调完再动手|读完或调完.{0,6}再/, '要读完或调完那一条再动手');
+});
+
+test('开工前 step 3 points at the Diff comment audit of review-standards.md for the comments the ticket adds or changes', () => {
+  const before = section(doc, '开工前');
+  const step = before.split('\n').find((l) => l.includes('CODING_STANDARDS.md'));
+  assert.ok(step, '「开工前」缺读 CODING_STANDARDS.md 那一步');
+  assert.match(step, /pr-review `review-standards\.md`「Diff 注释审计」/, '写法规范那一步要指向 pr-review 的 review-standards.md「Diff 注释审计」');
+  assert.match(step, /新增或改动的注释/, '说明管的是新增或改动的注释');
+  assert.match(step, /操作者底线/, '完整路径在操作者底线那一页，指过去');
+  assert.ok(standardsRule.includes('Diff 注释审计'), 'review-standards.md 不再有「Diff 注释审计」：两边一起改');
 });
 
 test('the hand-back asks verified to carry one line naming the written standards the executor read', () => {

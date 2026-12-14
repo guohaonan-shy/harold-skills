@@ -1,7 +1,7 @@
 /**
- * The rule behind scripts/plugin-version.test.mjs: a plugin whose directory has changes must have
- * a `version` larger than the one on the base ref. Pure — no git, no filesystem — so the test can
- * feed it constructed inputs.
+ * The rule behind scripts/plugin-version.test.mjs: a development PR leaves every plugin's `version` as it
+ * was at the fork point; the daily release raises it. Pure — no git, no filesystem — so the test can feed
+ * it constructed inputs. `compareVersions` is also what the release uses to order versions.
  */
 
 // `x.y.z`, optionally with a semver prerelease suffix such as `-beta.1` (a beta of x.y.z).
@@ -48,31 +48,20 @@ export function compareVersions(a, b) {
 
 /**
  * @param {object} input
- * @param {string[]} input.changedFiles  repo-relative paths changed since the fork point (working tree included)
- * @param {Record<string,string>} input.baseVersions     plugin dir -> version on the base ref (absent = new plugin)
+ * @param {Record<string,string>} input.baseVersions     plugin dir -> version at the fork point (absent = new plugin)
  * @param {Record<string,string>} input.currentVersions  plugin dir -> version in the working tree
  * @param {string} [input.baseRef]  only used in messages
- * @returns {string[]} one message per violating plugin
+ * @returns {string[]} one message per plugin whose version changed
  */
-export function findViolations({ changedFiles, baseVersions, currentVersions, baseRef = 'origin/main' }) {
+export function findViolations({ baseVersions, currentVersions, baseRef = 'origin/main' }) {
   const violations = [];
   for (const [plugin, current] of Object.entries(currentVersions)) {
     if (!(plugin in baseVersions)) continue;
-    if (!changedFiles.some((f) => f.startsWith(`${plugin}/`))) continue;
     const base = baseVersions[plugin];
-
-    if (!VERSION.test(current) || !VERSION.test(base)) {
-      violations.push(
-        `${plugin}: 版本号不是 x.y.z 或 x.y.z-<预发布>（${baseRef} 上是 ${base}，当前是 ${current}），没法比大小；改成三段数字（可带 -beta.1 这类后缀）。`,
-      );
-      continue;
-    }
-    if (compareVersions(current, base) > 0) continue;
-
+    if (current === base) continue;
     violations.push(
-      `${plugin}: 这个插件目录下有改动，但 version 是 ${current}，没有比 ${baseRef} 上的 ${base} 大。` +
-        `没升过：按 ~/home/projects/harold-skills/REVIEW.md 的三档规则（major / minor / patch）从 ${base} 往上升。` +
-        `升过但等于 ${base}（别的 PR 先合并，撞号）：从 ${baseRef} 的新版本 ${base} 重新按同一档升。`,
+      `${plugin}: version 从 ${base} 改成了 ${current}（相对 ${baseRef} 的分叉点）。` +
+        `版本由每日发版升，开发 PR 不改：把 ${plugin}/.claude-plugin/plugin.json 的 version 改回 ${base}（有 .antigravity-plugin、.codex-plugin 清单的一起改回）。`,
     );
   }
   return violations;

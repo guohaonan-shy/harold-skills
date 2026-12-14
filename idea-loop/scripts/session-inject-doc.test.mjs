@@ -1,11 +1,9 @@
 /**
  * Doc test — what the SessionStart injection changes in the documents agents read.
  *
- * Spec session-start-inject-rules, ticket 01 (the runtime half reworded when the runtime skill became the `dyna
- * runtime` data, ticket 18; spec edge-case-known-limit, ticket 02 took the last injected skill body away). A main
- * session starts with the capability list and the current runtime's data already in context (the hook is tested in
+ * A main session starts with the capability list and the current runtime's data already in context (the hook is tested in
  * session-start-inject.test.mjs), so:
- *   - no skill tells the session to fetch the runtime skill with the Skill tool: it is gone, the how is
+ *   - no skill tells the session to fetch a runtime skill with the Skill tool: there is none, the how is
  *     `dyna runtime show`;
  *   - a sub-agent gets no injection, so every agent definition that reaches a runtime capability says to fetch it
  *     itself with `dyna runtime show <能力>`.
@@ -27,7 +25,7 @@ const walk = (path) => (!existsSync(path) ? [] : statSync(path).isDirectory() ? 
 const mdUnder = (path) => walk(path).filter((f) => f.endsWith('.md'));
 const textOf = (files) => files.map((f) => readFileSync(f, 'utf8')).join('\n');
 
-/** The skill names that used to be fetched with the Skill tool and are not any more: the session has them without a call. */
+/** The skill names a session has without calling the Skill tool, so no text tells the reader to fetch them. */
 const NOT_FETCHED = ['runtime'];
 
 /** Does a sentence tell the reader to call a skill with the Skill tool and then name one of `names` (`idea-loop:<name>`)? A sentence ends at 。 */

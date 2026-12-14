@@ -1,9 +1,7 @@
 /**
  * Tripwire — the weekly triage flips states on the triager's suggestion and never waits for the human.
  *
- * Spec dreaming-triage-autonomous, ticket 03. Before: issue-triage laid the results out as one table, pushed
- * 「N 个 issue 等你批」 and stopped until the human approved row by row; a rejected request was written into the
- * `out-of-scope` list from that step. What stays: no step waits for approval, canceled has three sources and an
+ * What the text has to carry: no step waits for approval, canceled has three sources and an
  * unsure request goes to triage, a push happens in two cases only (an issue left in backlog asking for more, a
  * suspected P0), `全部` runs batch after batch, and the `out-of-scope` record is written where the human
  * decides not to do it (issue-session's draft-spec), with only a pointer left in issue-triage.
@@ -34,7 +32,7 @@ test('issue-triage says how each of the five routes is carried out', () => {
   assert.match(triage, /建议去向有五种/);
   assert.match(triage, /issues set <docs> todo <号>/);
   assert.match(triage, /issues set <docs> triage <号>/);
-  assert.match(triage, /issues priority <docs> <P1 或 P2> <号>/);
+  assert.match(triage, /issues priority <docs> <P1 \/ P2 \/ P3> <号>/);
   assert.match(triage, /issues set <docs> done <号> --comment=<理由>/);
   assert.match(triage, /issues set <docs> canceled <号> --comment=<理由>/);
   assert.match(triage, /留在 backlog[^\n]*什么都不做/);
@@ -59,7 +57,7 @@ test('issue-triage runs 全部 batch after batch, and completes when every row f
 });
 
 test('the out-of-scope record is written in draft-spec where the human decides not to do it', () => {
-  const line = draftSpec.split('\n').find((l) => l.startsWith('- 人决定不做'));
+  const line = draftSpec.split('\n').find((l) => l.trimStart().startsWith('- 人决定不做'));
   assert.ok(line, 'draft-spec has no 「人决定不做」 bullet');
   for (const k of ['<docs>/records/out-of-scope/<slug>.md', 'type: record', '追加', '`commit` 到 home']) {
     assert.ok(line.includes(k), `「人决定不做」 does not say「${k}」`);

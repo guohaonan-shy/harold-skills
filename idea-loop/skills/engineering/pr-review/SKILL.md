@@ -1,35 +1,45 @@
 ---
 name: pr-review
-description: 在一个 open 的 PR 上跑一轮两轴 review（Spec / Standards）并处理人的批示，或在人说合并时归档并合并它。implement 全部落地后、人说再跑一轮、人说合并时用。
+description: PR review 与合并（含归档与翻状态）：在 open 的 PR 上跑两轴 review 并处理批示，或把 PR 归档、合并并翻 issue 状态。implement 全部落地后、人说再跑一轮，或人一说「合并」「审核报告看完了」合并 PR 时立刻先调它。
 ---
 
-**一次调用跑一轮。** 一轮看这个 issue 的 PR（`prs.md` 里的那个），交出两轴汇报，处理完人的批示。调用这个 skill 的会话是**编排者**：自己跑审查、处理条目、给人看汇报、派修复、人说合并时合并。审查只读，做法在 [`references/run-a-round.md`](references/run-a-round.md)；一轮问什么、什么算问题在 [`references/review-standards.md`](references/review-standards.md)；修复归 `idea-loop:implementer`；人说合并时照 [`references/merge.md`](references/merge.md)。
+**一次调用跑一轮**（`prs.md` 里这个 issue 的 PR；多仓库每个改到的仓库一个，一轮一起看）：先全局验证，再两轴评审（标准见 [`references/review-standards.md`](references/review-standards.md)）、交汇报并处理批示；修复归 `idea-loop:implementer`，合并照 [`references/merge.md`](references/merge.md)。
 
-开工先调 `idea-loop:pr`（PR 描述的写法）。哪些条目不等人，照 `references/review-standards.md` 的「依据：只认四种」和会话已加载的用户规则（`~/home/AGENTS.md`）。往来都在会话里，PR 上不开 thread。改 spec、工单的提交单独提交到 home（`docs(spec): …` / `docs(tickets): …`，照 `idea-loop:wiki-conventions` 的「知识库落地」）。
+开工先调 `idea-loop:pr`。照规则与停下边界见 `references/review-standards.md`「依据：只认四种」与 `~/home/AGENTS.md`。往来都在会话里，PR 上不开 thread。改 spec、工单单独提交到 home（`docs(spec): …` / `docs(tickets): …`，照 `idea-loop:wiki-conventions`「知识库落地」）。
 
-下文 `<loop>` 指 review loop 文件 `.tmp/review-loop/<PR 号>.md`（项目目录：`idea-loop:wiki-conventions` 的「项目目录」）。**设计产物**指 `<项目目录>/docs/design/tmp/<spec-slug>/` 下除 `research/` 以外的东西。
+`<loop>` 指 `.tmp/review-loop/<PR 号>.md`；**设计产物**指 `<项目目录>/docs/design/tmp/<spec-slug>/` 下除 `research/` 以外的东西。
 
 ## 前提
 
-- PR 是 **ready**（open、不是 draft）。是 draft，说明工单没落地完或有等决定的事，回 `idea-loop:implement`。
+- PR 是 **ready**（open、不是 draft；几个 PR 的照 `idea-loop:issues`「一个 issue 几个 PR」，全部 ready）。是 draft，说明工单没落地完或有等决定的事，回 `idea-loop:implement`。
 - **PR 先合入最新主分支**：`dyna git merge origin/<基准分支>`（基准分支见 `<项目目录>/DEVELOPMENT.md`「分支」），合并而不 rebase；已是最新就什么都不做。有冲突就解决，命令生成的文件（例：spec 索引）重新生成、不手拼；判断不了保留哪边的，照用户规则的「停下问我」摆成一道题。然后推送，等 CI。
 - **PR 的 head 上 CI 全绿（或没有检查）**：`dyna pr checks <owner/repo> <PR 号>` 等这个 head 的检查跑完，`green`、`none` 往下；`red`、`timeout` 调 `idea-loop:implement`，看它的「等 CI」，照它处理。
 
+## 全局验证
+
+跨模型评审开跑前，先验 PR 是否解决了 spec 写的问题（输入、核对、限时、夜间模式与重验分档见 [`references/global-verify.md`](references/global-verify.md)）：
+
+1. 按分档决定是否重验；需要验时照『子代理』能力起 `idea-loop:verifier`，核对两边原始记录与提交号一致（缺则退回补一次，仍缺记「判断不了」）。
+2. 结论记进 `<loop>` 为本轮 `verify` 条目（`dyna pr loop next <loop> verify`）。
+3. 有「不成立」的件照「回工单」修（落地推送后回「前提」）、有「显著退步」的件停下交人判（细则见 `references/global-verify.md`），均不起跨模型评审；其余进「跑一轮」（「判断不了」写进本轮汇报「要你决定」）。
+
+完成条件：`<loop>` 已有本轮 `verify` 条目，且无「不成立」和未放行的「显著退步」才进「跑一轮」。
+
 ## 跑一轮
 
-1. 轮次取 `dyna pr loop next <loop> review`；工作目录 `.tmp/pr-review/<PR 号>/round-<N>/`。
-2. 自己跑这一轮：机械检查、并行起 Spec 与 Standards 两个跨模型评审进程、核实候选、写汇报（候选已过 `dyna pr candidates submit`；格式见下面的「Review 汇报」），照 [`references/run-a-round.md`](references/run-a-round.md)。有设计产物时，同一轮按『子代理』能力（`dyna runtime show 子代理`）多起 `idea-loop:ui-reviewer`，先读 [`references/ui-walkthrough.md`](references/ui-walkthrough.md)。
-3. **先记文件**：汇报原样追加进 `<loop>` 为新条目。
-4. **处理照规则的条目**（「处理条目」），不等人。
-5. **补全**：汇报里「已按规则处理」每行的 `〔链接〕` 补成提交或 issue 链接，一个不剩，`<loop>` 里的条目同步改成同一份；没来得及落地的修复写「已派修，提交随后补上」。第 1 轮另列 implement 期间开的存量问题 issue，照下面的「Review 汇报」。
-6. **给人看**：照「Review 汇报」里的「在会话里给人看」。汇报里有缺词，念出来（概念加推荐叫法），问人要不要开一轮 `idea-loop:grill` 定下来。
-7. 用『推送』能力（`dyna runtime show 推送`）通知：第几轮、几条已按规则处理、几条要你决定；未完成的轴或检查明说。
+1. 轮次取 `dyna pr loop next <loop> review`（缺本轮 `verify` 条目时拒绝）；工作目录 `.tmp/pr-review/<PR 号>/round-<N>/`。
+2. 照 [`references/run-a-round.md`](references/run-a-round.md) 跑机械检查、判档（轻档起一个、重档并行起 Spec / Standards 两个跨模型评审进程；人说「走轻档」「走重档」照人的）、核实候选、写汇报（过 `dyna pr candidates submit`；全局验证「判断不了」并入「要你决定」）。有设计产物时照『子代理』多起 `design-studio:ui-reviewer`，先读 [`references/ui-walkthrough.md`](references/ui-walkthrough.md)。
+3. 汇报原样追加进 `<loop>`。
+4. 处理照规则的条目（「处理条目」），不等人。
+5. 补全「已按规则处理」每行的 `〔链接〕` 并同步 `<loop>`；未落地修复写「已派修，提交随后补上」。第 1 轮另列 implement 期间开的存量问题 issue，照下面的「Review 汇报」。
+6. 照 [`references/review-report.md`](references/review-report.md)「在会话里给人看」发出汇报。
+7. 用『推送』能力（`dyna runtime show 推送`）通知轮次、照规则数、要你决定数及未完成的轴或检查。
 
-完成条件：汇报已记进 `<loop>`，照规则的条目处理完，人读到了汇报。
+完成条件：汇报已记进 `<loop>`，照规则条目已处理，人已读到。
 
 ## 处理条目
 
-条目来自两处：第 2 步标了「照规则」的（带依据和动作，`dyna pr candidates submit` 已校验依据，贴汇报之前就处理），和人在会话里的批示（先把人的话逐字记进这一轮条目的「你的批示」，再逐条办）。依据冲突或没有的条目留给人（「依据：只认四种」）。
+条目来自两处：第 2 步标了「照规则」的（已过 `dyna pr candidates submit` 校验，贴汇报前处理），和人的批示（先逐字记进本轮「你的批示」再办）。无依据或冲突的留给人（「依据：只认四种」）。
 
 | 动作 | 怎么做 | 链接记什么 |
 |---|---|---|
@@ -47,8 +57,8 @@ description: 在一个 open 的 PR 上跑一轮两轴 review（Spec / Standards�
 
 修复都走这一条，一处定义：
 
-1. **找归属工单**。Spec 条目：它引用的那张。Standards 条目：对代码片段所在的行做 blame，找到引入它的提交，`dyna spec ticket-of <提交>` 读出工单。UI 走查条目：改了那个状态或组件的工单（读各工单的「要建什么」，或对那处 blame 看 `Ticket:`）。都找不到（比如不带 trailer 的修复），问人归哪张。
-2. 在那张工单的验收标准末尾追加 `- [ ] review 第 <N> 轮 <编号>（<日期>）：<应有的行为，或要遵守的规则原文>`，写行为，不抄审查者给的文件、行号。单独提交到 home，消息 `docs(tickets): <NN> — review 第 <N> 轮 <编号>`。
+1. **找归属工单**。Spec：引用的那张；Standards：对代码行做 blame 找引入提交，`dyna spec ticket-of <提交>` 读出；UI 走查：改了该状态或组件的工单（读「要建什么」或 blame 看 `Ticket:`）；找不到问人归哪张。
+2. 在那张工单的验收标准末尾追加 `- [ ] review 第 <N> 轮 <编号>（<日期>）：<应有的行为，或要遵守的规则原文>`（写行为，不抄审查者给的文件、行号；全局验证「不成立」的写 `全局验证第 <N> 轮`；设计变更写 `- [ ] 设计变更（<日期>）：<格> 照 canvas/v<定稿>.html 做，比对命令对这一版`）。单独提交到 home，消息 `docs(tickets): <NN> — review 第 <N> 轮 <编号>`（或 `— 设计变更`）。
 3. 派 `idea-loop:implementer` 做这张工单：派工、核对、落地、回收调 `idea-loop:implement`，看它的「派工」「核对与落地」「回收」。它只做没勾的格，提交带同一个 `Ticket:` trailer。同一张工单的几条一次写完再派，多张工单并行派；全部落地后推送。
 
 ## 设计变更
@@ -61,10 +71,10 @@ description: 在一个 open 的 PR 上跑一轮两轴 review（Spec / Standards�
 
 前提成立，三选一：
 
-1. **这一轮有修复**（只数「修」，照规则的和人批的都算）：`dyna pr loop next` 给的下一轮编号不超过 5（人触发的轮次也计入；人要再跑随时可以，不受这个上限约束），先走完「前提」（合入最新主分支、推送、等 CI 绿），再自动起下一轮：会话里说一句「第 N 轮的修复已落地，自动起第 N+1 轮」，发推送通知，回到「跑一轮」。编号超过 5 就不自动起：第 5 轮的修复落地后停下，说「已跑满 5 轮，第 5 轮的修复还没审，要再跑或合并请直接说」，等人。
-2. **没有修复，且没有要人定的事 → 不等人，交审核报告**。要人定的事：「要你决定」、未过的设计停点（冻结、`ui-measure` 瓶颈、归档设计档案的草稿过目，后者在人说合并后走，见 `references/merge.md` 的「合并前归档」）。用户规则「只由我做」里的事（例：推迁移）和未勾的人验素材写进报告给人，合并只由人说。照 [`references/deliver.md`](references/deliver.md) 做，然后停下，人读报告、追问、说合并。`type:seo/*` 的 issue 例外：条件满足就不停下，自动合并（[`references/seo-auto-merge.md`](references/seo-auto-merge.md)）。
+1. **这一轮有修复**（只数「修」，照规则的和人批的都算）：`dyna pr loop next` 给的下一轮编号不超过 5（人触发的轮次也计入；人要再跑随时可以），先走完「前提」（合入最新主分支、推送、等 CI 绿），再自动起下一轮：会话里说一句「第 N 轮的修复已落地，自动起第 N+1 轮」，发推送通知，回到「全局验证」（按改动分档重验后再进「跑一轮」，按这轮修复重新判档，轻档连修 2 轮升重档）。编号超过 5 就不自动起：第 5 轮的修复落地后停下，说「已跑满 5 轮，第 5 轮的修复还没审，要再跑或合并请直接说」，等人。
+2. **没有修复，且没有要人定的事 → 不等人，交审核报告**。要人定的事含「要你决定」与未过的设计停点（详见 `references/deliver.md` 与 `references/merge.md`）；合并只由人说。照 [`references/deliver.md`](references/deliver.md) 做，然后停下，人读报告、追问、说合并。
 3. 其余：停下等人。
 
 ## Review 汇报
 
-汇报的格式和在会话里给人看的做法：[`references/review-report.md`](references/review-report.md)；存档它的 review loop 文件：[`references/review-loop.md`](references/review-loop.md)。实现卡住的汇报（`idea-loop:implement`）同一个格式。
+格式与发出做法：[`references/review-report.md`](references/review-report.md)；存档文件：[`references/review-loop.md`](references/review-loop.md)（实现卡住的汇报同格式）。

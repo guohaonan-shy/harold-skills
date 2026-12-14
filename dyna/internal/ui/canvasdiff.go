@@ -12,7 +12,7 @@ package ui
 //   - ParseChangeSet  the shape of the change set a designer hands in with a version
 //   - ClassifyChanges which of the changes the change set declared, and which it did not
 //
-// The shape of the change set is fixed here (and written up in the ui-measure skill's canvas-diff.md): one entry per
+// The shape of the change set is fixed here (and written up in measure_help.md): one entry per
 // decision the human made last round — { decision: "<round>.<n>", states: [state names], anchors: [anchor names] }.
 
 import (
@@ -261,10 +261,12 @@ type Shots struct {
 	After  string `json:"after"`
 }
 
-// Change is one anchor that changed in one cell. Decisions is set on a declared change only.
+// Change is one anchor that changed in one cell, or (Block set, Anchor empty) a whole block of a new canvas that only
+// one version has: added or removed, with no area screenshots. Decisions is set on a declared change only.
 type Change struct {
 	Cell         string         `json:"cell"`
 	State        string         `json:"state"`
+	Block        string         `json:"block,omitempty"`
 	Anchor       string         `json:"anchor"`
 	Kind         string         `json:"kind"`
 	Changes      []AnchorChange `json:"changes"`
@@ -370,10 +372,16 @@ func HasAttention(r DiffReport, hasChangeSet bool) bool {
 func describe(c Change) string {
 	where := c.Cell + " · " + c.Anchor
 	var what string
-	switch c.Kind {
-	case "added":
+	switch {
+	case c.Block != "" && c.Anchor == "":
+		where = c.Cell + " · 块 " + c.Block
+		what = "新版新增的块"
+		if c.Kind == "removed" {
+			what = "新版没有了这一块"
+		}
+	case c.Kind == "added":
 		what = "新版新增的锚点"
-	case "removed":
+	case c.Kind == "removed":
 		what = "新版没有了这个锚点"
 	default:
 		var parts []string

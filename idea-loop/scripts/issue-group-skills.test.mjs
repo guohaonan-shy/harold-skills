@@ -46,7 +46,7 @@ test('issue-dispatch：派 todo 和 triage，一个 issue 一个会话，对账�
   assert.match(md, /这一轮能开几个 = min\(`perRound`/);
   assert.match(md, /dyna runtime show/);
   for (const part of ['怎么一轮一轮跑', '怎么数开着的会话', '怎么交出 issue']) assert.ok(md.includes(part), `缺交给 runtime 的「${part}」`);
-  // the how is no longer in the body: no sidebar section, card or in-session loop
+  // the how is not in the body: no sidebar section, card or in-session loop
   assert.doesNotMatch(md, /section(?!Limit)|卡片|CronCreate|会话内循环|(?<![\w-])loop(?![\w-])/, 'dispatch 正文还写着 section、卡片或会话内循环的做法');
 });
 
@@ -73,20 +73,29 @@ test('issue-session：triage 会话、设计会话、todo 会话三条路，认�
 test('issue-session：triage 会话读证据评论、调 to-spec 起草并照 draft-spec；todo 会话没有分支就自己起草 spec，冒出要人定的翻回 triage', () => {
   const md = skill('issue-session');
   assert.match(md, /证据评论/);
-  assert.match(md, /调 `idea-loop:to-spec` 起草，再照 \[references\/draft-spec\.md\]/);
+  // #646：triage 会话先 grill、谈清了才写 spec；倒过来时人只能在会话自己选好的方案上挑错。
+  const step1 = md.slice(md.indexOf('## triage 会话'), md.indexOf('## 设计会话')).split('\n').find((l) => l.startsWith('1. '));
+  assert.ok(step1.indexOf('idea-loop:grill') > 0 && step1.indexOf('idea-loop:grill') < step1.indexOf('idea-loop:to-spec'), 'triage 会话第 1 步：grill 在 to-spec 前面');
+  assert.match(step1, /references\/draft-spec\.md/);
+  const draft = readFileSync(join(root, 'skills/engineering/issue-session/references/draft-spec.md'), 'utf8');
+  assert.ok(draft.indexOf('## 先跟人谈清') > draft.indexOf('## 输入') && draft.indexOf('## 先跟人谈清') < draft.indexOf('## 自己校验'), 'draft-spec：谈清在输入之后、校验之前');
+  assert.match(md.slice(md.indexOf('## 边界')), /两道题以上[^\n]*`idea-loop:grill` 的问法写在正文里/);
   assert.match(md, /调 `idea-loop:to-spec` 起草，上下文是 issue 全文和评论，再照 \[references\/draft-spec\.md\]/);
-  assert.match(md, /issues set <docs> triage \$ARGUMENTS --comment=/);
+  const handBack = readFileSync(join(root, 'skills/engineering/issue-session/references/hand-back.md'), 'utf8');
+  assert.match(handBack, /issues set <docs> triage \$ARGUMENTS --comment=/,'todo 会话把冒出要人定的翻回 triage，做法在 hand-back.md');
 });
 
-test('issue-session：triage 会话碰 UI 的 spec 定稿后 set in-design 收尾，设计交给设计会话；design-handoff 已删', () => {
+test('issue-session：triage 会话碰 UI 走 design-session.md 判档，轻档写摘要去第 3 步，重档 set in-design 收尾；design-handoff 不存在', () => {
   const md = skill('issue-session');
   const triage = md.slice(md.indexOf('## triage 会话'), md.indexOf('## 设计会话'));
   const step = triage.split('\n').find((l) => /^2\.\s+\*\*设计\*\*/.test(l));
   assert.ok(step, 'triage 会话有第 2 步「设计」');
+  assert.match(step, /references\/design-session\.md/);
+  assert.match(step, /判档/);
   assert.match(step, /issues set <docs> in-design \$ARGUMENTS --comment=/);
   assert.match(step, /收尾/);
-  assert.doesNotMatch(step, /uiux-imagine|uiux-design|design-handoff/, 'triage 会话不再带人做设计');
-  assert.ok(!existsSync(join(root, 'skills/engineering/issue-session/references/design-handoff.md')), 'design-handoff.md 已删');
+  assert.doesNotMatch(step, /uiux-imagine|design-handoff/, 'triage 会话不含退役名字');
+  assert.ok(!existsSync(join(root, 'skills/engineering/issue-session/references/design-handoff.md')), 'design-handoff.md 不存在');
 });
 
 test('issue-session：设计会话一节——调 uiux-design，冻结提交到 home 后 set todo、收尾；推翻 spec 的一句 set triage 带评论', () => {
@@ -95,17 +104,19 @@ test('issue-session：设计会话一节——调 uiux-design，冻结提交到 
   assert.ok(at >= 0, '有「## 设计会话」一节');
   const rest = md.slice(at + 1);
   const section = md.slice(at, at + 1 + (rest.indexOf('\n## ') < 0 ? rest.length : rest.indexOf('\n## ')));
-  assert.match(section, /调 `idea-loop:uiux-design`/);
+  assert.match(section, /调 `design-studio:uiux-design`/);
   assert.match(section, /提交到 home/);
   assert.match(section, /issues set <docs> todo \$ARGUMENTS --comment=/);
-  assert.match(section, /issues set <docs> triage \$ARGUMENTS --comment=/);
-  assert.match(section, /推翻/);
+  assert.match(section, /references\/design-session\.md/);
+  // 推翻 spec 的一句只有部分设计会话走到，所以写在 design-session.md 而不在 SKILL.md
+  const design = readFileSync(join(root, 'skills/engineering/issue-session/references/design-session.md'), 'utf8');
+  assert.match(design, /推翻了 spec 里的某一句[^\n]*issues set <docs> triage \$ARGUMENTS --comment=<推翻的是哪一句>[^\n]*「收尾」/);
   assert.match(section, /收尾/);
   assert.match(section, /完成条件/);
   const todo = md.slice(md.indexOf('## todo 会话'), md.indexOf('## 实现'));
   assert.match(todo, /references\/hand-back\.md/, 'todo 会话把交回的做法放在参考里');
   const handBack = readFileSync(join(root, 'skills/engineering/issue-session/references/hand-back.md'), 'utf8');
-  assert.match(handBack, /碰 UI[^\n]*没有冻结摘要[^\n]*\n?[^\n]*issues set <docs> in-design \$ARGUMENTS --comment=/, 'todo 会话碰 UI 没冻结、spec 已定稿：翻 in-design');
+  assert.match(handBack, /碰 UI[^\n]*没有冻结摘要也没有轻档摘要[^\n]*\n?[^\n]*issues set <docs> in-design \$ARGUMENTS --comment=/, 'todo 会话碰 UI 无冻结/轻档摘要、spec 已定稿：翻 in-design');
   assert.match(handBack, /issues set <docs> triage \$ARGUMENTS --comment=/, '要人定的仍翻回 triage');
 });
 
@@ -128,7 +139,7 @@ test('issue-session：先放着 = set backlog 带评论，下一个会话读评�
   assert.match(hold, /读这条评论接上/);
 });
 
-test('issue-session：一个 issue 只改一个仓库，不在别的仓库开 worktree', () => {
+test('issue-session：别的仓库的 worktree 不手写 git 建，多仓库项目交给 dyna worktree embed（references/multi-repo.md）', () => {
   const md = skill('issue-session');
   assert.doesNotMatch(md, /git -C <那个仓库的本地路径> worktree add/);
   assert.doesNotMatch(md, /「仓库」一节/);
@@ -201,16 +212,17 @@ test('issue-triage：三种调用、同时最多 5 个 issue-triager、15 个一
   assert.match(md, /同时最多 5 个/);
   assert.match(md, /『推送』/);
   assert.match(md, /<docs>\/records\/out-of-scope\/<slug>\.md/);
-  for (const k of ['todo + P1 或 P2', 'triage + P1 或 P2', 'canceled', '留在 backlog']) assert.ok(md.includes(k), `缺去向 ${k}`);
-  assert.match(md, /跳过 triage/);
+  for (const k of ['todo + P1 / P2 / P3', 'triage + P1 / P2 / P3', 'canceled', '留在 backlog']) assert.ok(md.includes(k), `缺去向 ${k}`);
+  assert.match(md, /triage 为「不用」/);
 });
 
-test('issue-triager：frontmatter 不硬编码 provider model/effort，只读不翻状态，五步、复现手段表、输出放 .tmp/triage、交回一行 JSON', () => {
+test('issue-triager：frontmatter 不硬编码 provider model/effort，只读不翻状态，五步、复现调 verify、输出放 .tmp/triage、交回一行 JSON', () => {
   const md = readFileSync(join(root, 'agents/issue-triager.md'), 'utf8');
   assert.doesNotMatch(front(md), /^model:/m);
   assert.doesNotMatch(front(md), /^effort:/m);
   for (const k of ['查重', '「不做」清单', '是否已实现', '复现', '打分类']) assert.ok(md.includes(k), `缺步骤 ${k}`);
-  for (const k of ['一个会红的测试', '一张截图加标注', '一条查询或一段日志']) assert.ok(md.includes(k), `缺复现手段 ${k}`);
+  assert.match(md, /^4\. \*\*复现\*\*：调 `idea-loop:verify`/m);
+  assert.doesNotMatch(md, /复现手段 \|/, '手段表在 verify，这里不再有自己的一张');
   assert.match(md, /\.tmp\/triage\/<号>\//);
   assert.match(md, /issues note/);
   assert.match(md, /交回一行 JSON/);
@@ -225,7 +237,7 @@ test('issue-triager 不设 tools 白名单（继承会话全部工具，浏览�
   assert.match(md, /已评论 <链接>/);
 });
 
-// 插件里（除 docs/raw 与 evals 的历史记录）不再有 issue-verify 与 issues open；开 issue 都指向 idea-loop:issues 的「开一个 issue」
+// 插件里（除 docs/raw 与 evals 的历史记录）没有 issue-verify 与 issues open；开 issue 都指向 idea-loop:issues 的「开一个 issue」
 function walk(dir, out = []) {
   for (const f of readdirSync(dir)) {
     const p = join(dir, f);

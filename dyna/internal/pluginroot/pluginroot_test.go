@@ -36,7 +36,6 @@ func TestResolvePrecedence(t *testing.T) {
 	pCacheOld := makePlugin(t, filepath.Join(homeDir, ".claude", "plugins", "cache", "harold-skills", "idea-loop", "0.2.0-beta.27"), ".claude-plugin/plugin.json")
 	pCacheNew := makePlugin(t, filepath.Join(homeDir, ".claude", "plugins", "cache", "harold-skills", "idea-loop", "0.2.0-beta.28"), ".claude-plugin/plugin.json")
 
-	// Write recorded plugin-root and installed_plugins.json
 	if _, err := pluginroot.Save(homeDir, pRecorded); err != nil {
 		t.Fatal(err)
 	}

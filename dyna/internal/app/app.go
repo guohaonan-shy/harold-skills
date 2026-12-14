@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -16,10 +17,11 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/agent"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/designmd"
-	designmcp "github.com/guohaonan-shy/harold-skills/dyna/internal/design/mcp"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/dreaming"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/env"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/eval"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/git"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/gitrun"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/issues"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
@@ -31,6 +33,7 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/semver"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/seo"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/serve"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/session"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/spec"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/testcmd"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/trace"
@@ -49,12 +52,15 @@ const (
 
 // IO is everything the process touches, so tests can run it in memory.
 type IO struct {
-	Stdin  io.Reader
-	Stdout io.Writer
-	Stderr io.Writer
-	Env    home.Env
-	GH     func(dir string) issues.GH
-	Git    func(dir string) issues.GH
+	Stdin         io.Reader
+	Stdout        io.Writer
+	Stderr        io.Writer
+	Env           home.Env
+	LookupEnv     home.LookupEnvFunc
+	GH            func(dir string) issues.GH
+	Git           func(dir string) issues.GH
+	Keyring       issues.Keyring
+	LinearGraphQL issues.LinearGraphQL
 	// Cwd is the directory the session runs in; empty means the process's. Now is the clock; nil means time.Now.
 	Cwd string
 	Now func() time.Time
@@ -69,7 +75,7 @@ type IO struct {
 
 // OSIO is the real process.
 func OSIO() IO {
-	return IO{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr, Env: home.OSEnv, CallLog: true}
+	return IO{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr, Env: home.OSEnv, LookupEnv: home.OSLookupEnv, CallLog: true}
 }
 
 // NewRoot is the command tree.
@@ -101,9 +107,12 @@ func NewRoot(io IO) *cobra.Command {
 	root.RunE = func(cmd *cobra.Command, args []string) error { return cmd.Help() }
 	root.SetFlagErrorFunc(flagError)
 
-	root.AddCommand(issues.Command(issues.Deps{Env: io.Env, Stdin: io.Stdin, Stdout: io.Stdout, GH: io.GH, Git: io.Git}))
-	root.AddCommand(design.CommandWith(design.Deps{Env: io.Env, DesignMD: io.DesignMD}), mcpCommand(io), testcmd.CommandWith(testcmd.Deps{Env: io.Env, Cwd: io.Cwd}))
-	root.AddCommand(home.Command(home.Deps{Env: io.Env, Stdin: io.Stdin, Stdout: io.Stdout, Cwd: io.Cwd, Now: io.Now}))
+	lookupEnv := home.ResolveLookupEnv(io.LookupEnv, io.Env)
+
+	root.AddCommand(issues.Command(issues.Deps{Env: io.Env, Stdin: io.Stdin, Stdout: io.Stdout, GH: io.GH, Git: io.Git, Keyring: io.Keyring, LinearGraphQL: io.LinearGraphQL}))
+	root.AddCommand(design.CommandWith(design.Deps{Env: io.Env, DesignMD: io.DesignMD}), testcmd.CommandWith(testcmd.Deps{Env: io.Env, Cwd: io.Cwd}))
+	root.AddCommand(home.Command(home.Deps{Env: io.Env, LookupEnv: lookupEnv, Stdin: io.Stdin, Stdout: io.Stdout, Cwd: io.Cwd, Now: io.Now}))
+	root.AddCommand(envCommand(io, lookupEnv))
 	root.AddCommand(spec.Command(spec.Deps{Stdout: io.Stdout, Home: func() string { return home.Dir(io.Env) }}))
 	root.AddCommand(git.Command(git.Deps{Stdout: io.Stdout}))
 	root.AddCommand(worktree.Command(worktree.Deps{Stdin: io.Stdin, Stdout: io.Stdout}))
@@ -113,8 +122,9 @@ func NewRoot(io IO) *cobra.Command {
 	root.AddCommand(dreaming.Command(dreaming.Deps{Stdout: io.Stdout}))
 	root.AddCommand(retro.Command(retro.Deps{Env: io.Env, Stdout: io.Stdout}))
 	root.AddCommand(agent.Command(agent.Deps{Env: io.Env, Stdout: io.Stdout, Stderr: io.Stderr}))
-	root.AddCommand(seo.Command(seo.Deps{Env: io.Env, Stdin: io.Stdin, Stdout: io.Stdout, GH: io.GH, Cwd: io.Cwd, Now: io.Now}))
-	root.AddCommand(rt.Command(rt.Deps{Env: io.Env, Stdin: io.Stdin, Stdout: io.Stdout, Stderr: io.Stderr, Now: io.Now, Cwd: io.Cwd}))
+	root.AddCommand(seo.Command(seo.Deps{Env: seo.Env(io.Env), Stdin: io.Stdin, Stdout: io.Stdout, Cwd: io.Cwd, Now: io.Now}))
+	root.AddCommand(rt.Command(rt.Deps{Env: io.Env, LookupEnv: lookupEnv, Stdin: io.Stdin, Stdout: io.Stdout, Stderr: io.Stderr, Now: io.Now, Cwd: io.Cwd}))
+	root.AddCommand(session.Command(session.Deps{Env: io.Env, LookupEnv: lookupEnv, Stdout: io.Stdout, Cwd: io.Cwd}))
 	root.AddCommand(pluginroot.Command(pluginroot.Deps{Env: io.Env, Stdout: io.Stdout}))
 	root.AddCommand(trace.Command(trace.Deps{Stdout: io.Stdout, Env: io.Env, Now: io.Now, GH: io.GH}))
 	root.AddCommand(eval.Command(eval.Deps{Env: io.Env, Stdout: io.Stdout, Stderr: io.Stderr, Cwd: io.Cwd, Now: io.Now}))
@@ -122,15 +132,104 @@ func NewRoot(io IO) *cobra.Command {
 	return root
 }
 
-// mcpCommand is the `mcp` module: servers the plugin's .mcp.json starts.
-func mcpCommand(io IO) *cobra.Command {
-	g := registry.Group("mcp", "MCP 服务器：插件的 .mcp.json 起它们，走标准输入输出")
-	env := io.Env
-	if env == nil {
-		env = home.OSEnv
+func envCommand(io IO, lookupEnv home.LookupEnvFunc) *cobra.Command {
+	e := io.Env
+	if e == nil {
+		e = home.OSEnv
 	}
-	g.AddCommand(designmcp.CommandWith(designmcp.Deps{Env: env}))
-	return g
+	cwd := func() string {
+		if io.Cwd != "" {
+			return io.Cwd
+		}
+		wd, _ := os.Getwd()
+		return wd
+	}
+	return env.Command(env.Deps{
+		Env:       env.Lookup(e),
+		LookupEnv: env.LookupEnvFunc(lookupEnv),
+		HomeDir:   func() string { return home.Dir(e) },
+		Stdout:    io.Stdout,
+		Runtime: env.RuntimeSource{
+			KnownNames: func() []string { return rt.KnownNames(e, cwd()) },
+			MatchMarker: func() (string, []string, bool) {
+				doc, notes, ok := rt.MatchMarkers(e, cwd())
+				if !ok {
+					return "", nil, false
+				}
+				return doc.Name, notes, true
+			},
+		},
+		Commit: func(message string, files []string) ([]string, error) {
+			res, err := home.Commit(message, files, cwd(), e)
+			return res.Lines, err
+		},
+		LoadLegacy: func() (env.LegacyImport, error) {
+			return loadLegacyEnv(e, cwd())
+		},
+	})
+}
+
+func loadLegacyEnv(e home.Env, cwd string) (env.LegacyImport, error) {
+	homeDir := home.Dir(e)
+	out := env.LegacyImport{Keys: map[string]string{}}
+
+	isTrackedInHome := func(absPath string) bool {
+		if homeDir == "" {
+			return false
+		}
+		realHome, err1 := filepath.EvalSymlinks(homeDir)
+		realPath, err2 := filepath.EvalSymlinks(absPath)
+		if err1 != nil || err2 != nil {
+			realHome, realPath = homeDir, absPath
+		}
+		rel, err := filepath.Rel(realHome, realPath)
+		if err != nil || strings.HasPrefix(rel, "..") || filepath.IsAbs(rel) {
+			return false
+		}
+		_, err = gitrun.Run(realHome, "ls-files", "--error-unmatch", "--", rel)
+		return err == nil
+	}
+
+	if homeDir != "" {
+		dispatchPath := filepath.Join(homeDir, home.DispatchFile)
+		if st, err := os.Stat(dispatchPath); err == nil && !st.IsDir() {
+			b, err := os.ReadFile(dispatchPath)
+			if err != nil {
+				return env.LegacyImport{}, fmt.Errorf("读不了 %s：%v", dispatchPath, err)
+			}
+			keys, err := home.ParseDispatchImport(string(b))
+			if err != nil {
+				return env.LegacyImport{}, err
+			}
+			for k, v := range keys {
+				out.Keys[k] = v
+			}
+			out.DeletePaths = append(out.DeletePaths, dispatchPath)
+			if isTrackedInHome(dispatchPath) {
+				out.HomeDeletePaths = append(out.HomeDeletePaths, dispatchPath)
+			}
+		}
+	}
+
+	pickedRuntime := false
+	for _, p := range rt.LegacySelectedFiles(e, cwd) {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return env.LegacyImport{}, fmt.Errorf("读不了 %s：%v", p, err)
+		}
+		if !pickedRuntime {
+			if sel := strings.TrimSpace(string(b)); sel != "" {
+				out.Keys["runtime"] = sel
+				pickedRuntime = true
+			}
+		}
+		out.DeletePaths = append(out.DeletePaths, p)
+		if isTrackedInHome(p) {
+			out.HomeDeletePaths = append(out.HomeDeletePaths, p)
+		}
+	}
+
+	return out, nil
 }
 
 // prDeps is the pr module's dependencies: what the process already has, and what a test put in IO.PR.
@@ -169,7 +268,7 @@ func registryCommand(io IO) *cobra.Command {
 		}
 		return nil
 	}
-	c.Flags().Bool("json", false, "输出 JSON（每版发布时存进 dyna/registry/<版本>.json）")
+	c.Flags().Bool("json", false, "输出 JSON（改了命令就存进 dyna/registry/current.json，发版时归档成 <版本>.json）")
 	registry.Mark(c, registry.CallerSession, "")
 	return c
 }

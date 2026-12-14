@@ -91,7 +91,7 @@ func Status(dir string, staleMin float64, now time.Time) LockStatus {
 
 // TryAcquire is one attempt. It reports whether this call now holds the lock.
 func TryAcquire(dir, owner string, staleMin float64, now time.Time) (bool, error) {
-	// The parents (e.g. a dated .tmp/dreaming/<date>/) may not exist yet; only the lock itself must be a single
+	// The parents (e.g. a spec's .tmp/implement/<spec>/) may not exist yet; only the lock itself must be a single
 	// atomic mkdir.
 	if err := os.MkdirAll(filepath.Dir(dir), 0o755); err != nil {
 		return false, err

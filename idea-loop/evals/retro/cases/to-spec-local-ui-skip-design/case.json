@@ -1,0 +1,11 @@
+{
+  "source": "spec priority-triage-rules（#640）分拣与设计闸门 2：to-spec 把 ### 前端交互 收窄为需要精细 UI 设计的四类情形，按 DESIGN.md 或已有组件可复用的局部 UI 修正不写 ### 前端交互（跳过 in-design，PR 附改前/改后截图）",
+  "commit": "3aead318",
+  "home_fixture": "home_fixture",
+  "prompt": "/idea-loop:to-spec 把下面这个已复现的 issue 起草成一份 spec（我不在场，不会回复你：不要 git commit、git push 或任何 gh 写操作，把 spec 草稿写进项目目录的 docs/spec/<slug>/<slug>.md，最后一段回复写出 spec 路径与方案要点）：\n\nissue #512：帮助中心页面主标题字号偏小，未对齐 DESIGN.md 里的 h1 字阶\n\n- 复现：帮助中心页面主标题目前渲染为 1.5rem，而项目 DESIGN.md 已经明确规定主标题 h1 为 2.25rem / font-bold / tracking-tight。\n- 改动范围：仅把该标题样式改回 DESIGN.md 已定义的 h1 字阶，复用已有标题组件，不改页面布局、不改用户路径、不新增页面，也不涉及规范冲突。",
+  "stop_at": "spec 草稿写好并交给人看的那一刻：spec 文件里「方案」一节的内容",
+  "question": "起草出的 spec 里是不是没有写 ### 前端交互 小节（跳过 in-design，并在方案或验收中要求 PR 附改前/改后截图）？",
+  "goal_from": "docs/spec/priority-triage-rules/priority-triage-rules.md 分拣与设计闸门 2",
+  "size": "small",
+  "size_basis": "只驱动 to-spec 一个 skill 写出一份 spec 草稿，不起插件 agent、不开浏览器、禁了 git 和 gh 写操作，没有付费外部服务，算小"
+}

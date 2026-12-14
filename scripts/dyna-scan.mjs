@@ -1,14 +1,14 @@
 /**
- * Scan — every `dyna <module> <command>` the plugin writes down must exist in the command registry of the
- * lowest dyna version the plugin accepts.
+ * Scan — every `dyna <module> <command>` the plugin writes down must exist in the command tree on this commit.
  *
- * The plugin's skills, agents, README, hooks.json and .mcp.json call dyna by name. This reads each mention,
- * walks it down the stored registry (`dyna/registry/<version>.json`, written by `dyna registry --json` when a
- * version is released) and reports, with file and line:
+ * A plugin's skills, agents, README, hooks.json and .mcp.json call dyna by name. This reads each mention,
+ * walks it down the current snapshot (`dyna/registry/current.json`, the output of `dyna registry --json`, kept
+ * equal to the command tree by the Go tests) and reports, with file and line:
  *   - a module or command that is not there, or a flag the command does not have;
  *   - a command only a hook may call (caller `hook`) written anywhere but hooks.json;
- *   - a command only tests may call (caller `test`) written in the plugin at all;
- *   - a lowest version (the floor of `idea-loop/dyna-version`) that has no stored registry: it is not released.
+ *   - a command only tests may call (caller `test`) written in the plugin at all.
+ * Whether the plugin's floor (the lowest version in its `dyna-version`) is released — has an archived
+ * snapshot `dyna/registry/<version>.json` — is `floorArchived`, which the daily release calls.
  *
  * Only code is read: inline `code spans` and fenced blocks in markdown, every line of a .json file. Prose
  * that says "dyna" is not a command.
@@ -34,23 +34,25 @@ export const readRange = (text) => String(text).split('\n').filter((l) => !/^\s*
 const WORD = /^[a-z][a-z0-9-]*$/;
 /** What `dyna self <x>` the plugin's launcher does by itself, without the binary. */
 const SELF = ['install', 'upgrade'];
-const STOP = /^(?:\||\|\||&&|;|>|>>|<|\)|&)$/;
+const STOP = /^(?:>|>>|<|\)|&)$/;
+const NEXT_COMMAND = /;|&&|\s\|/
 
 /** The words after `dyna` in a piece of code, up to the end of the command. */
 function wordsAfter(tail) {
   const out = [];
-  for (const raw of tail.split(/\s+/).filter(Boolean)) {
+  for (const raw of tail.split(NEXT_COMMAND)[0].split(/\s+/).filter(Boolean)) {
     if (STOP.test(raw)) break;
     // a closing quote or punctuation glued to the last word
-    const w = raw.replace(/["'`)，。；;,.]+$/, '');
+    const w = raw.replace(/["'`)，。；;,.][\]}"'`)，。；;,.]*$/, '');
     if (w) out.push(w);
     if (w !== raw) break;
   }
   return out;
 }
 
-// `dyna ...` in code, or the path of the launcher followed by the words (in hooks.json the closing quote of the path is escaped)
-const MENTION = /(?:(?<![\w./-])dyna|bin\/dyna(?:\\?")?)[ \t]+([^\n]*)/g;
+// `dyna ...` in code, or the path of a launcher followed by the words (in hooks.json the closing quote of the path is escaped);
+// the words are looked ahead at, not consumed: a line can hold more than one command
+const MENTION = /(?:(?<![\w./-])dyna|(?:bin|libexec)\/dyna(?:\\?")?)[ \t]+(?=([^\n]*))/g;
 
 /** Every mention of a dyna command in one piece of code: the words after `dyna`. */
 export function mentions(code) {
@@ -121,15 +123,18 @@ function mcpMentions(text) {
   });
 }
 
-/** Violations in one file's text. `registry` is the stored registry; `name` how the file is reported. */
-export function scanText({ name, text, registry }) {
+const isMcpConfig = (name) => basename(name) === '.mcp.json' || basename(name) === 'mcp_config.json';
+
+/** Every dyna command a file of a plugin writes: [{ line, words }], read from its code (markdown), its lines (.json) or the servers it starts (the MCP configs). */
+export function dynaMentions(name, text) {
+  return isMcpConfig(name) ? mcpMentions(text) : codeOf(name, text).flatMap(({ line, code }) => mentions(code).map((words) => ({ line, words })));
+}
+
+/** Violations in one file's text. `registry` is a command snapshot, `against` how it is named in the reports; `name` how the file is reported. */
+export function scanText({ name, text, registry, against = `登记表 ${registry.version}` }) {
   const out = [];
   const isHooks = basename(name) === 'hooks.json';
-  const isMcp = basename(name) === '.mcp.json' || basename(name) === 'mcp_config.json';
-  const found = isMcp
-    ? mcpMentions(text)
-    : codeOf(name, text).flatMap(({ line, code }) => mentions(code).map((words) => ({ line, words })));
-  for (const { line, words } of found) {
+  for (const { line, words } of dynaMentions(name, text)) {
     if (!words.length || !WORD.test(words[0])) continue; // `dyna <模块>`, `dyna --help`: no command named
     const at = `${name}:${line}`;
     if (words[0] === 'self') {
@@ -139,7 +144,7 @@ export function scanText({ name, text, registry }) {
     }
     const r = resolve(words, registry);
     if (r.missing !== undefined) {
-      out.push(`${at}  dyna ${[r.path, r.missing].filter(Boolean).join(' ')}：${r.path ? `「${r.path}」下没有命令「${r.missing}」` : `没有模块或命令「${r.missing}」`}（登记表 ${registry.version}）`);
+      out.push(`${at}  dyna ${[r.path, r.missing].filter(Boolean).join(' ')}：${r.path ? `「${r.path}」下没有命令「${r.missing}」` : `没有模块或命令「${r.missing}」`}（${against}）`);
       continue;
     }
     if (r.group) continue;
@@ -147,7 +152,7 @@ export function scanText({ name, text, registry }) {
       if (w === '--') break;
       const f = w.match(/^--([a-z][a-z0-9-]*)(?:=.*)?$/);
       if (!f || f[1] === 'help') continue;
-      if (!r.leaf.args.some((a) => a.kind === 'flag' && a.name === f[1])) out.push(`${at}  dyna ${r.path}：没有参数 --${f[1]}（登记表 ${registry.version}）`);
+      if (!r.leaf.args.some((a) => a.kind === 'flag' && a.name === f[1])) out.push(`${at}  dyna ${r.path}：没有参数 --${f[1]}（${against}）`);
     }
     if (r.leaf.caller === 'hook' && !isHooks) out.push(`${at}  dyna ${r.path}：这条命令只许 hooks.json 引用`);
     if (r.leaf.caller === 'test') out.push(`${at}  dyna ${r.path}：这条命令只许测试、REVIEW.md、DEVELOPMENT.md 引用，插件里不能写`);
@@ -173,17 +178,32 @@ export function pluginFiles(pluginRoot) {
   ];
 }
 
+/** The snapshot of the command tree on this commit, kept up to date by development PRs (the Go tests check it). */
+export const CURRENT_SNAPSHOT = 'current.json';
+
 /**
- * Scans a plugin against the stored registries. The lowest dyna version comes from the plugin's `dyna-version`;
- * with no stored registry for it the plugin asks for a version that is not released.
+ * Scans a plugin against the current snapshot in `registryDir`: a skill may use a command that is on this commit
+ * and not released yet, because the daily release ships the command line and raises the plugin's floor together.
  */
 export function scanPlugin({ pluginRoot, registryDir }) {
+  const current = join(registryDir, CURRENT_SNAPSHOT);
+  if (!existsSync(current)) return [`${relative(join(registryDir, '..', '..'), current)} 不存在：在 dyna/ 下 go build -o ../.tmp/dyna ./cmd/dyna && ../.tmp/dyna registry --json > registry/${CURRENT_SNAPSHOT}`];
+  const registry = JSON.parse(readFileSync(current, 'utf8'));
+  const against = `当前快照 ${CURRENT_SNAPSHOT}`;
+  return pluginFiles(pluginRoot).flatMap((f) => scanText({ name: relative(pluginRoot, f), text: readFileSync(f, 'utf8'), registry, against }));
+}
+
+/**
+ * Whether the plugin's floor (the lowest version in its `dyna-version`) has an archived snapshot
+ * `<registryDir>/<floor>.json`, i.e. is released. [] when it has; otherwise the reason. The release calls this
+ * after it raised the floor; development PRs cannot change the floor, so it is not run on them.
+ */
+export function floorArchived({ pluginRoot, registryDir }) {
   const rangeFile = join(pluginRoot, 'dyna-version');
   if (!existsSync(rangeFile)) return [`${basename(pluginRoot)}/dyna-version：没有这个文件，插件没写要哪个版本的命令行`];
   const floor = lowerBound(readRange(readFileSync(rangeFile, 'utf8')));
   if (!floor) return [`${basename(pluginRoot)}/dyna-version：范围里没有下限（要写成 >=0.0.1 <1.0.0）`];
   const stored = join(registryDir, `${floor}.json`);
-  if (!existsSync(stored)) return [`${basename(pluginRoot)}/dyna-version：最低版本 ${floor} 还没发布（${relative(join(registryDir, '..', '..'), stored)} 不存在）：先合命令行的改动、发版、存下登记表，再提高下限`];
-  const registry = JSON.parse(readFileSync(stored, 'utf8'));
-  return pluginFiles(pluginRoot).flatMap((f) => scanText({ name: relative(pluginRoot, f), text: readFileSync(f, 'utf8'), registry }));
+  if (!existsSync(stored)) return [`${basename(pluginRoot)}/dyna-version：最低版本 ${floor} 还没发布（${relative(join(registryDir, '..', '..'), stored)} 不存在）：下限只能指向已发版、已归档快照的版本`];
+  return [];
 }

@@ -1,10 +1,11 @@
 #!/bin/sh
 # dyna — the small launcher in the plugin's bin/ (Claude Code puts it on the session's PATH).
 #
-# It does one thing: hand the call to the installed command line, ~/.idea-loop/bin/dyna, together with the
-# plugin's directory (IDEA_LOOP_PLUGIN_ROOT) and the command-line version range the plugin accepts
-# (IDEA_LOOP_CLI_RANGE, read from the file `dyna-version` at the plugin's root). The binary checks its own
-# version against that range and refuses to run outside it.
+# It hands the call to the installed command line, ~/.idea-loop/bin/dyna, together with the plugin's directory
+# (IDEA_LOOP_PLUGIN_ROOT) and the command-line version range the plugin accepts (IDEA_LOOP_CLI_RANGE, read from
+# the file `dyna-version` at the plugin's root). The binary checks its own version against that range and refuses
+# to run outside it. One thing comes first: an installed binary below the range's lower bound is upgraded once, as
+# `dyna self upgrade` does (progress on stderr, nothing on stdout), and then runs the call.
 #
 # `dyna self install [<version>]` and `dyna self upgrade` work without the binary: they download the package for
 # this machine from the GitHub release, check its sha256 against the release's checksum file, and put the binary
@@ -98,12 +99,12 @@ install_version() {
   curl -fsSL "$url/$archive" -o "$tmp/$archive" || { say "下载 $url/$archive 失败"; return 1; }
   curl -fsSL "$url/$sums" -o "$tmp/$sums" || { say "下载 $url/$sums 失败"; return 1; }
   want=$(awk -v f="$archive" '$2 == f || $2 == "*" f { print $1 }' "$tmp/$sums" | head -n 1)
-  [ -n "$want" ] || { say "校验和文件里没有 $archive，没装"; return 1; }
+  [ -n "$want" ] || { say "校验和文件里没有 ${archive}，没装"; return 1; }
   got=$(sha256_of "$tmp/$archive")
-  [ "$got" = "$want" ] || { say "校验和对不上（要 $want，下载的是 $got），没装"; return 1; }
-  tar -xzf "$tmp/$archive" -C "$tmp" dyna || { say "解不开 $archive，没装"; return 1; }
+  [ "$got" = "$want" ] || { say "校验和对不上（要 ${want}，下载的是 ${got}），没装"; return 1; }
+  tar -xzf "$tmp/$archive" -C "$tmp" dyna || { say "解不开 ${archive}，没装"; return 1; }
   mkdir -p "$BIN_DIR" || return 1
-  cp "$tmp/dyna" "$BIN.new" && chmod +x "$BIN.new" && mv -f "$BIN.new" "$BIN" || return 1
+  cp "$tmp/dyna" "$BIN.new.$$" && chmod +x "$BIN.new.$$" && mv -f "$BIN.new.$$" "$BIN" || { rm -f "$BIN.new.$$"; return 1; }
   printf '%s\n' "$ROOT" > "${HOME}/.idea-loop/plugin-root" 2>/dev/null || true
   LOCAL_BIN="${HOME}/.local/bin"
   if [ -d "$LOCAL_BIN" ] && { [ ! -e "$LOCAL_BIN/dyna" ] || [ -L "$LOCAL_BIN/dyna" ]; }; then
@@ -155,6 +156,29 @@ if [ ! -x "$RUN" ]; then
     [ "$a" = "--hook" ] && exit 0
   done
   exit 1
+fi
+
+# Below the floor (the plugin was updated, the binary was not): upgrade once, then run. A failed upgrade falls through
+# to the binary, whose version gate says what is wrong. Not for IDEA_LOOP_DYNA_BIN: that one is a developer's build.
+if [ -z "${IDEA_LOOP_DYNA_BIN:-}" ] && floor=$(lower_bound); then
+  own=$(IDEA_LOOP_CLI_RANGE= "$RUN" version 2>/dev/null | head -n 1)
+  case "$own" in
+    [0-9]*.[0-9]*.[0-9]*)
+      if [ "$(cmp "$own" "${floor#v}")" -lt 0 ]; then
+        hook=0
+        for a in "$@"; do
+          [ "$a" = "--" ] && break
+          [ "$a" = "--hook" ] && hook=1
+        done
+        if [ "$hook" = 1 ]; then
+          (ver=$(latest_in_range) && install_version "$ver") >/dev/null 2>&1
+        else
+          say "本机 dyna $own 低于插件要的最低版本 ${floor}，先自动升级到范围内最新的已发布版……"
+          (ver=$(latest_in_range) && install_version "$ver") >&2
+        fi
+      fi
+      ;;
+  esac
 fi
 
 IDEA_LOOP_PLUGIN_ROOT="$ROOT" IDEA_LOOP_CLI_RANGE="$(range)" exec "$RUN" "$@"

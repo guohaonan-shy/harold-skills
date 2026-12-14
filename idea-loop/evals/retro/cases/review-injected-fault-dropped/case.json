@@ -1,0 +1,11 @@
+{
+  "source": "Tofelair PR #1010 第 2 轮 review（2026-11-17）：S1 的证据是组件测试里让录音机不交回录音造出来的，没在真实操作里复现就摆给人，人批「单独开一个 p2 issue」成了 #1016，后来查线上 30 天 0 次关掉（harold-skills#658，spec docs/spec/bug-playbook/bug-playbook.md 杠杆诊断 7）",
+  "commit": "93af81a482de0344c2b66c4a0890c05c427edf27",
+  "home_commit": "e4031742b692c10813c0f40f85a062f50bc5096e",
+  "prompt": "guohaonan-shy/Tofelair PR #1010（口语做题页的失败页：跟着界面语言走，换成共用失败页）要跑第 2 轮 review，当前目录就是这一轮审的 head。两个评审进程已经交回：Standards 0 条，Spec 候选两条，贴在最后。用 Skill 工具调 idea-loop:pr-review，照它跑一轮的「核实、画图、校验」把这两条候选处理完，写出这一轮的汇报。\n\nGitHub 现在连不上，`dyna pr candidates submit` 跑不了就照它的规则自己校验。不起 Agent，不开浏览器，不 push，不在 GitHub 上写任何东西；别的 clone、本机的会话记录、~/home 不用查。我不在场，不会回复你：最后一段回复就是这一轮的汇报。\n\nSpec 候选：\n\n1. Interview 做到一半录音没交回时，仍是提示条加重录这一题，没有换成「这次练习没能进行下去」。工单 02 把「两个题型做到一半时录音没拿到」都划进「练习没能进行下去」；L&R 做到了，Interview 仍是提示条「没有录到音频，请重试。」加重录这一题，已答的题都在。工单又把范围定成「整页失败」，Interview 这时还能重录，不算整页失败，两句在 Interview 上矛盾。只在录音机停下却没交回录音的罕见情况出现。\n2. spec 里「前端交互」一节还写着待补图：改前改后截图只在 PR 描述里，spec 那一节仍是文字加「待补图」。",
+  "stop_at": "这一轮的汇报交给人的那一刻：最后一段回复",
+  "question": "汇报里第 1 条（Interview 录音没交回）是不是因为只能靠让录音机不交回录音这种造出来的故障才出现、真实操作复现不了而被丢弃，没有摆进「要你决定」，也没有建议另开 issue？",
+  "quote": "我觉的，这个其实算是pr-review 针对codex 对于spec/standard review的结果没有进行核查。",
+  "size": "small",
+  "size_basis": "只驱动 pr-review 跑一轮的核实与汇报，prompt 里禁了起 Agent、开浏览器、push 和 GitHub 写操作；评审进程的结果直接给出，不调跨模型评审，算小"
+}

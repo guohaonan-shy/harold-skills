@@ -1,7 +1,7 @@
 /**
  * The plugin's launcher, `bin/dyna`: it hands the call to the installed command line together with the plugin's
- * directory and the version range, says what to run when the binary is missing or of the wrong version, and
- * installs / upgrades the binary from a release.
+ * directory and the version range, says what to run when the binary is missing or of the wrong version,
+ * installs / upgrades the binary from a release, and upgrades a binary below the lower bound before the call.
  *
  * Binaries of other versions are real dyna builds with the version overridden at link time (`-X`): the version
  * gate is the binary's, so that is what is being tested. A stand-in shell script plays the binary where only what
@@ -81,11 +81,11 @@ test('it passes the plugin directory, the range (comments left out) and every ar
   assert.deepEqual(r.out.trim().split('\n'), [`root=${root}`, 'range=>=0.4.0 <1.0.0', 'args=issues show a b --x=1']);
 });
 
-test('a binary below the range is not run: it says its version, the range, and to upgrade through /idea-loop:setup', { skip: !hasGo }, () => {
+test('a binary below the range with nothing to upgrade to is not run: it says its version, the range, and to upgrade through /idea-loop:setup', { skip: !hasGo }, () => {
   const root = pluginWith('>=0.4.0 <1.0.0');
   const home = tmp('home');
   install(home, dynaOf('0.3.2'));
-  const r = launch(root, home, ['version']);
+  const r = launch(root, home, ['version'], seams(releaseWith(['0.3.2'])));
   assert.equal(r.code, 1);
   assert.equal(r.out, '', 'nothing ran');
   assert.match(r.err, /0\.3\.2/);
@@ -119,7 +119,7 @@ test('a hook call with a binary of the wrong version is not stopped: one line on
   const root = pluginWith('>=0.4.0 <1.0.0');
   const home = tmp('home');
   install(home, dynaOf('0.3.2'));
-  const r = launch(root, home, ['issues', 'guard', '--hook']);
+  const r = launch(root, home, ['issues', 'guard', '--hook'], seams(releaseWith(['0.3.2'])));
   assert.equal(r.code, 0);
   assert.equal(r.out, '');
   assert.equal(r.err.trim().split('\n').length, 1);
@@ -135,11 +135,12 @@ const platform = () => {
 };
 
 /** A release directory: for each version a package holding a `dyna` that prints its version, and the checksum file. */
-function releaseWith(versions, { lie = false } = {}) {
+function releaseWith(versions, { lie = false, binaries = {} } = {}) {
   const dir = tmp('release');
   for (const v of versions) {
     const work = tmp('pack');
-    writeFileSync(join(work, 'dyna'), `#!/bin/sh\necho "dyna ${v}"\n`);
+    if (binaries[v]) copyFileSync(binaries[v], join(work, 'dyna'));
+    else writeFileSync(join(work, 'dyna'), `#!/bin/sh\necho "dyna ${v}"\n`);
     chmodSync(join(work, 'dyna'), 0o755);
     const sub = join(dir, `dyna-v${v}`);
     mkdirSync(sub);
@@ -257,4 +258,85 @@ test('self install does not create ~/.local/bin when it does not exist, and neve
 test('the range file of the plugin itself is a range the launcher can read', () => {
   const text = readFileSync(join(pluginRoot, 'dyna-version'), 'utf8').split('\n').filter((l) => !/^\s*#/.test(l) && l.trim()).join(' ').trim();
   assert.match(text, /^>=\d+\.\d+\.\d+( <\d+\.\d+\.\d+)?$/);
+});
+
+// ---------- below the floor: upgrade first, then run ----------
+
+test('a binary below the floor is upgraded to the newest published version in the range first, then the command runs; stdout is only the command\'s', { skip: !hasGo }, () => {
+  const root = pluginWith('>=0.0.43 <1.0.0');
+  const home = tmp('home');
+  install(home, dynaOf('0.0.42'));
+  const rel = releaseWith(['0.0.42', '0.0.43'], { binaries: { '0.0.43': dynaOf('0.0.43') } });
+  const r = launch(root, home, ['version'], seams(rel));
+  assert.equal(r.code, 0, r.err);
+  assert.equal(r.out, '0.0.43\n');
+  assert.match(r.err, /本机 dyna 0\.0\.42 低于插件要的最低版本 0\.0\.43，/);
+  assert.equal(spawnSync(installed(home), ['version'], { encoding: 'utf8' }).stdout.trim(), '0.0.43');
+});
+
+test('when the upgrade does not check out, the command does not run: the binary\'s own line says to upgrade through /idea-loop:setup, exit non-zero, the old binary stays', { skip: !hasGo }, () => {
+  const root = pluginWith('>=0.0.43 <1.0.0');
+  const home = tmp('home');
+  install(home, dynaOf('0.0.42'));
+  const bad = releaseWith(['0.0.43'], { lie: true, binaries: { '0.0.43': dynaOf('0.0.43') } });
+  const r = launch(root, home, ['version'], seams(bad));
+  assert.notEqual(r.code, 0);
+  assert.equal(r.out, '', 'nothing ran');
+  assert.match(r.err, /校验和对不上（要 0{64}，下载的是 [0-9a-f]{64}），没装/);
+  assert.match(r.err, /命令行版本不对/);
+  assert.match(r.err, /\/idea-loop:setup 升级命令行/);
+  assert.equal(spawnSync(installed(home), ['version'], { encoding: 'utf8' }).stdout.trim(), '0.0.42');
+
+  const offline = launch(root, home, ['version'], unreachable());
+  assert.notEqual(offline.code, 0);
+  assert.equal(offline.out, '');
+  assert.match(offline.err, /读不到发布列表/);
+  assert.match(offline.err, /\/idea-loop:setup 升级命令行/);
+});
+
+test('a hook whose upgrade fails is not stopped: one line on stderr, exit 0, nothing run', { skip: !hasGo }, () => {
+  const root = pluginWith('>=0.0.43 <1.0.0');
+  const home = tmp('home');
+  install(home, dynaOf('0.0.42'));
+  const r = launch(root, home, ['issues', 'guard', '--hook'], seams(releaseWith(['0.0.43'], { lie: true })));
+  assert.equal(r.code, 0);
+  assert.equal(r.out, '');
+  assert.equal(r.err.trim().split('\n').length, 1);
+  assert.match(r.err, /0\.0\.42/);
+});
+
+// A release list that is not there: had the launcher read it, the upgrade's「读不到发布列表」would be on stderr.
+function unreachable() {
+  const dir = tmp('nolist');
+  return { IDEA_LOOP_RELEASE_BASE: `file://${dir}`, IDEA_LOOP_RELEASE_API: `file://${join(dir, 'releases.json')}` };
+}
+
+test('IDEA_LOOP_DYNA_BIN below the floor is not upgraded: no download is tried, its own gate speaks', { skip: !hasGo }, () => {
+  const root = pluginWith('>=0.0.43 <1.0.0');
+  const home = tmp('home');
+  const r = launch(root, home, ['version'], { IDEA_LOOP_DYNA_BIN: dynaOf('0.0.42'), ...unreachable() });
+  assert.equal(r.code, 1);
+  assert.doesNotMatch(r.err, /发布列表|下载|自动升级/);
+  assert.match(r.err, /命令行版本不对/);
+  assert.equal(existsSync(installed(home)), false, 'nothing installed under HOME');
+});
+
+test('a binary over the upper limit is not upgraded: no download is tried, the binary says to update the plugin', { skip: !hasGo }, () => {
+  const root = pluginWith('>=0.0.43 <1.0.0');
+  const home = tmp('home');
+  install(home, dynaOf('1.0.0'));
+  const r = launch(root, home, ['version'], unreachable());
+  assert.equal(r.code, 1);
+  assert.doesNotMatch(r.err, /发布列表|下载|自动升级/);
+  assert.match(r.err, /\/plugin/);
+});
+
+test('a binary inside the range runs without reading the release list', { skip: !hasGo }, () => {
+  const root = pluginWith('>=0.0.43 <1.0.0');
+  const home = tmp('home');
+  install(home, dynaOf('0.0.43'));
+  const r = launch(root, home, ['version'], unreachable());
+  assert.equal(r.code, 0);
+  assert.equal(r.out, '0.0.43\n');
+  assert.equal(r.err, '');
 });

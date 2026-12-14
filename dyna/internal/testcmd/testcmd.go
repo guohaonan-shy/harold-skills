@@ -133,7 +133,7 @@ func isFile(p string) bool {
 func skillDoc(d Deps) *cobra.Command {
 	c := &cobra.Command{
 		Use:           "skill-doc <skill目录> [--plugin <插件根>] [--min-pointers <n>]",
-		Short:         "查一份 skill：插件里每处指向它的小节（idea-loop:<skill> 的「某节」）都是它的 SKILL.md 或 references/ 的标题；不对退出 1",
+		Short:         "查一份 skill：插件里每处指向它的小节（<插件>:<skill> 的「某节」）都是它的 SKILL.md 或 references/ 的标题；不对退出 1",
 		Args:          cobra.ArbitraryArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,

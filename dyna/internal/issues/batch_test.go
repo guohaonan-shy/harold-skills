@@ -21,13 +21,13 @@ func TestATriageParentIsATriageCandidateItsSubIssuesWaitUntilItIsInProgressThenO
 	p := docsWith(t, map[string]string{"batch": specText(sp{Issues: "[2]"})}, nil, "")
 	kid := open(3, "status:todo")
 	kid.SubOf = 2
-	f := newFake(open(2, "status:triage"), kid)
+	f := newFake(open(2, "status:triage", "priority:P1"), kid)
 	eq(t, batchCandidates(t, p, f, "--state=todo"), []int{})
 	eq(t, batchCandidates(t, p, f, "--state=triage"), []int{2})
 	r := run(p, f, "set", p.docs, "in-progress", "2")
 	eq(t, r.code, 0, r.err)
 	eq(t, r.lines(), []string{"#2: triage → in-progress"})
-	eq(t, f.issues[2].Labels, []string{"status:in-progress"})
+	eq(t, f.issues[2].Labels, []string{"priority:P1", "status:in-progress"})
 	eq(t, batchCandidates(t, p, f, "--state=todo"), []int{3})
 	eq(t, batchCandidates(t, p, f, "--state=triage"), []int{})
 	eq(t, batchCandidates(t, p, f, "--state=in-design"), []int{})
@@ -55,7 +55,7 @@ func TestATriageParentIsTakenLikeAnyTriageIssueARolloutOneTooParentsInOtherState
 
 func TestAParentInProgressDispatchesItsSubIssuesInTheirOwnStatesBlockedAndPrioritisedLikeAnyIssue(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
-	a, b, c, d := open(3, "status:todo", "priority:P2"), open(4, "status:todo", "priority:P0"), open(5, "status:todo"), open(6, "status:triage")
+	a, b, c, d := open(3, "status:todo", "priority:P2"), open(4, "status:todo", "priority:P0"), open(5, "status:todo"), open(6, "status:triage", "priority:P1")
 	for _, k := range []*fIssue{a, b, c, d} {
 		k.SubOf = 2
 	}
@@ -261,18 +261,24 @@ func TestSubRemoveRefusesTakingTheLastSubIssueOffAnInProgressParentAndWritesNoth
 	eq(t, f.issues[4].SubOf, 0)
 }
 
-// In a Linear project check cannot read whether an issue has sub-issues: the session says so with --parent.
-
 func TestCheckWithParentJudgesALinearIssueAsAParent(t *testing.T) {
-	ready := docsWith(t, map[string]string{"batch": specText(sp{Issues: "[FA-10]"})}, str(linearTracker), "")
-	forked := docsWith(t, map[string]string{"batch": specText(sp{Issues: "[FA-10]", Fork: true})}, str(linearTracker), "")
+	ready := docsWith(t, map[string]string{"batch": specText(sp{Issues: "[FA-10]"})}, str(linearStageTracker), "")
+	forked := docsWith(t, map[string]string{"batch": specText(sp{Issues: "[FA-10]", Fork: true})}, str(linearStageTracker), "")
+	srv := newFakeLinearServer()
+	srv.addIssue("FA-10", 10, "父 issue", "Backlog", []string{"triage"})
+	kid := srv.addIssue("FA-11", 11, "子 issue", "Todo", nil)
+	kid.ParentKey = "FA-10"
+	srv.addIssue("FA-20", 20, "普通 issue", "Backlog", []string{"triage"})
 	f := newFake()
-	eq(t, run(ready, f, "check", ready.docs, "in-progress", "FA-10", "--from=triage", "--parent").lines(), []string{"FA-10: triage → in-progress 可以翻"})
-	refused(t, run(forked, f, "check", forked.docs, "in-progress", "FA-10", "--from=triage", "--parent"), `FA-10：spec 里还有等人定的`)
-	refused(t, run(ready, f, "check", ready.docs, "in-progress", "FA-10", "--from=triage"), `FA-10：「triage」不能翻成「in-progress」`)
-	for _, c := range [][2]string{{"todo", "triage"}, {"in-design", "triage"}, {"in-review", "in-progress"}} {
-		refused(t, run(ready, f, "check", ready.docs, c[0], "FA-10", "--from="+c[1], "--parent"), `不能翻成「`+c[0]+`」.*父 issue 只走 triage → in-progress`)
+	eq(t, runLinear(ready, f, nil, srv, "check", ready.docs, "in-progress", "FA-10").lines(), []string{"FA-10: triage → in-progress 可以翻"})
+	refused(t, runLinear(forked, f, nil, srv, "check", forked.docs, "in-progress", "FA-10"), `FA-10：spec 里还有等人定的`)
+	refused(t, runLinear(ready, f, nil, srv, "check", ready.docs, "in-progress", "FA-20"), `FA-20：「triage」不能翻成「in-progress」`)
+	for _, target := range []string{"todo", "in-design"} {
+		refused(t, runLinear(ready, f, nil, srv, "check", ready.docs, target, "FA-10"), `不能翻成「`+target+`」.*父 issue 只走 triage → in-progress`)
 	}
+	srv.findIssue("FA-10").StateID = "st-inprog"
+	srv.findIssue("FA-10").LabelIDs = []string{"lbl-coding"}
+	refused(t, runLinear(ready, f, nil, srv, "check", ready.docs, "in-review", "FA-10"), `不能翻成「in-review」.*父 issue 只走 triage → in-progress`)
 	eq(t, len(f.raw), 0, "no gh call at all")
 }
 

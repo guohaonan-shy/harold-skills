@@ -1,8 +1,9 @@
 # dyna's release packages: Mac and Linux, arm64 and amd64, plus the checksum file the plugin's launcher checks.
-# Tag: dyna-v<version> (the version in internal/version/version.go). Releasing is a person's call and is not done
-# from here: this file only has to build with
+# Tag: dyna-v<version> (the version in internal/version/version.go). Releases are made by the daily GitHub Actions
+# run (.github/workflows/release.yml), which builds the packages with this file and uploads them with gh; this file
+# itself tags and uploads nothing. To build locally:
 #   goreleaser release --snapshot --clean
-# (run from dyna/; packages land in dyna/dist/, nothing is tagged or uploaded).
+# (run from dyna/; packages land in dyna/dist/).
 version: 2
 project_name: dyna
 
