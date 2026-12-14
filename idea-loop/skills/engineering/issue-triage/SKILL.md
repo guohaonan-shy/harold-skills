@@ -22,7 +22,7 @@ backlog 里的 issue 没人验证过。你把它们交给 `idea-loop:issue-triag
 
 1. **备环境**：把 origin 取到最新，`dyna worktree add triage-<批次或 P0 的号> --detach --base <主分支>` 切一个游离在最新主分支上的 worktree，给子代理查代码、复现用（它打印路径）；中间物放它的 `.tmp/triage/<号>/`。
 2. **取一批**：`dyna issues backlog <docs> 15`。`全部`：不带上限列出全部，每批取还没处理过的最早 15 个。
-3. **派子代理**：每个 issue 起一个 `idea-loop:issue-triager`，给 issue 号、项目目录的绝对路径（`<docs>` 就在它下面）和上面 worktree 的绝对路径；**同时最多 5 个**，一个交回再补下一个。它们各自在 issue 上贴证据评论，交回一行 JSON（号、结论、评论链接、建议去向、建议优先级）。
+3. **派子代理**：每个 issue 起一个 `idea-loop:issue-triager`，给 issue 号、项目目录的绝对路径（`<docs>` 就在它下面）和上面 worktree 的绝对路径，kickoff 第一行写「先读 `<插件根目录>/runtime/worker-contract.md`」；**同时最多 5 个**，一个交回再补下一个。它们各自在 issue 上贴证据评论，交回一行 JSON（号、结论、评论链接、建议去向、建议优先级）。
 4. **照建议执行**：每个 issue 按子代理交回的建议去向翻。建议去向有五种：
 
    | 建议 | 执行 |

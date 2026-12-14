@@ -94,6 +94,16 @@ test('开工前 has the executor pick the CODING_STANDARDS.md link that governs 
   assert.match(step, /读完或调完再动手|读完或调完.{0,6}再/, '要读完或调完那一条再动手');
 });
 
+test('开工前 step 3 points at the Diff comment audit of review-standards.md for the comments the ticket adds or changes', () => {
+  const before = section(doc, '开工前');
+  const step = before.split('\n').find((l) => l.includes('CODING_STANDARDS.md'));
+  assert.ok(step, '「开工前」缺读 CODING_STANDARDS.md 那一步');
+  assert.match(step, /pr-review `review-standards\.md`「Diff 注释审计」/, '写法规范那一步要指向 pr-review 的 review-standards.md「Diff 注释审计」');
+  assert.match(step, /新增或改动的注释/, '说明管的是新增或改动的注释');
+  assert.match(step, /操作者底线/, '完整路径在操作者底线那一页，指过去');
+  assert.ok(standardsRule.includes('Diff 注释审计'), 'review-standards.md 不再有「Diff 注释审计」：两边一起改');
+});
+
 test('the hand-back asks verified to carry one line naming the written standards the executor read', () => {
   const format = doc.slice(doc.indexOf('verified:'));
   const verifiedBlock = format.slice(0, format.indexOf('found:'));
