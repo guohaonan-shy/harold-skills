@@ -10,7 +10,7 @@
 - 改了某 plugin 的 skill、agent、hook、脚本或产物位置，同步改它自己的 `README.md`。
 - 开发 PR 不改版本号（CI 守着）；交审核报告写「版本由每日发版升，本 PR 不改」。
 - **每日自动发版是用户规则「只由我做：对外发布」的例外**：`.github/workflows/release.yml` 每天一次，main 当前提交 CI 绿、且上次发版后 `dyna/` 或插件有改动才发版、推 `release` 分支（插件只从它交付）；失败即停、不推 `release`，自动开 issue 进 triage。
-- 结构红线由 `dyna spec skill-lint` 机械检查（`SKILL.md` / agent 正文 ≤ 4500 字、`AGENTS.md` 6 KB 告警 / 8 KB 上限、相对链接无断链）。
+- 结构红线由 `dyna spec skill-lint` 机械检查（`SKILL.md` / agent 正文 ≤ 4500 字、`AGENTS.md` 6 KB 告警 / 8 KB 上限、相对链接无断链，含 skill 参考文件）。
 
 ### `idea-loop` 的约定与刻意例外
 

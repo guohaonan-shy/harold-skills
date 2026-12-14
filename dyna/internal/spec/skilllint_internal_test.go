@@ -3,7 +3,7 @@ package spec
 import "testing"
 
 // The adapter layer is exempt by its path under the plugin root, whatever the scope of the lint is today: these
-// are reference files, which the lint does not reach yet; the list says what the tripwire would let through.
+// are reference files, which the lint checks for broken links only; the list says what the tripwire would let through.
 func TestLintTextLetsTheAdapterLayerNameHostCommandsAndNoOtherFile(t *testing.T) {
 	text := "先看 `gh issue view 1` 再 `git checkout -B x`\n"
 	for rel := range adapterLayer {
