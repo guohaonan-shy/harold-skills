@@ -92,7 +92,7 @@ func openingText(o Opening) string {
 // CommandWith is `dyna design sweep …`. Exit 0 = done, 1 = bad arguments or the record cannot be read or written,
 // 2 = refused (the judgement says no; the record is left as it was).
 func CommandWith(d Deps) *cobra.Command {
-	root := registry.Group("sweep", "设计库清扫的清扫记录（<项目目录>/docs/design/sweep.json）：start 开跑、finish 跑完、show 读、advice 建议的记与定")
+	root := registry.Group("sweep", "设计库清扫的清扫记录（<项目目录>/docs/design/sweep.json）：start 开跑、finish 跑完、show 读、advice 建议的记与定；pr 判这次能不能开清扫 PR")
 
 	start := leaf("start <项目目录> [--interval <天>] [--json]", "开跑：读上次的起点、没判完的状态、没定的建议条数，报上次有没有没跑完，再记一笔开跑（不提交）", "", func(cmd *cobra.Command, args []string) error {
 		dir, err := dirArg(args, "start <项目目录>")
@@ -204,6 +204,41 @@ func CommandWith(d Deps) *cobra.Command {
 	})
 	advice.AddCommand(add, decide)
 
-	root.AddCommand(start, finish, show, advice)
+	prs := leaf("pr (--prs <文件> [--branches <文件>] | --unavailable <原因>) [--prefix <前缀>] [--json]", "判这次能不能开清扫 PR：读查到的 PR 列表和远端分支（不联网），只看分支名以前缀开头的，判四种情形之一：有开着的（不开新的，报链接和等了几天）、有没开的分支（对它重做自查、过了补开）、可以挑、查不了；人关掉没合并的记号列在 closed，不再提", "", func(cmd *cobra.Command, args []string) error {
+		prefix, _ := cmd.Flags().GetString("prefix")
+		if why, _ := cmd.Flags().GetString("unavailable"); why != "" {
+			s := PRState{Verdict: PRUnavailable, Reason: why, Open: []OpenPR{}, Unopened: []Branch{}, Closed: []string{}}
+			return d.print(cmd, s, prText(s))
+		}
+		prsFile, _ := cmd.Flags().GetString("prs")
+		if prsFile == "" {
+			return &nexterr.Exit{Code: 1, Msg: "要给 --prs（查到的 PR 列表）；查不了就给 --unavailable <原因>"}
+		}
+		b, err := os.ReadFile(prsFile)
+		if err != nil {
+			return &nexterr.Exit{Code: 1, Msg: err.Error()}
+		}
+		list, err := ParsePRs(b)
+		if err != nil {
+			return &nexterr.Exit{Code: 1, Msg: err.Error()}
+		}
+		branches := []string{}
+		if f, _ := cmd.Flags().GetString("branches"); f != "" {
+			bb, err := os.ReadFile(f)
+			if err != nil {
+				return &nexterr.Exit{Code: 1, Msg: err.Error()}
+			}
+			branches = ParseBranches(bb)
+		}
+		s := JudgePRs(list, branches, prefix, d.now())
+		return d.print(cmd, s, prText(s))
+	})
+	prs.Flags().String("prs", "", "PR 列表文件：gh pr list --state all --json number,url,state,headRefName,createdAt,body 的输出")
+	prs.Flags().String("branches", "", "远端分支文件：git ls-remote --heads <远端> 的输出，或一行一个分支名；不给就不判没开的分支")
+	prs.Flags().String("unavailable", "", "PR 列表查不了（没网、没权限）的原因；给了就判「查不了」")
+	prs.Flags().String("prefix", DefaultPRPrefix, "清扫 PR 的分支名前缀")
+	prs.Flags().Bool("json", false, "输出 JSON（verdict、mayOpen、open[number,url,branch,key,days]、unopened[branch,key]、closed、reason）")
+
+	root.AddCommand(start, finish, show, advice, prs)
 	return root
 }

@@ -63,3 +63,16 @@ test('the sweep skill exists, routes on its trigger words only, and points at th
   const done = text.match(/完成条件/g) ?? [];
   assert.ok(done.length >= 6, 'every step ends in a completion condition');
 });
+
+test('picking one PR: the skill asks the repository through dyna design sweep pr and keeps the rules in its reference', () => {
+  const skill = read('skills', 'sweep', 'SKILL.md');
+  assert.ok(skill.includes('dyna design sweep pr'), 'the skill does not run dyna design sweep pr');
+  assert.match(skill, /\(references\/pick-one\.md\)/, 'the skill does not point at the pick-one reference');
+  assert.match(skill, /等合并的 PR（链接和等了几天/, 'the report section for the waiting PR does not ask for the link and the days');
+  const ref = read('skills', 'sweep', 'references', 'pick-one.md');
+  for (const w of ['有开着的', '有没开的分支', '可以挑', '查不了']) assert.ok(ref.includes(w), `the reference lacks the case ${w}`);
+  for (const w of ['明显拉低质感', '重复造', '过期的', '只差一点', '各占一半', 'closed']) assert.ok(ref.includes(w), `the reference lacks ${w}`);
+  assert.match(ref, /<!-- design-sweep-key: <键> -->/, 'the machine-read marker line is not given verbatim');
+  const selfCheck = ref.split('## 3.')[1]?.split('## 4.')[0] ?? '';
+  for (const w of ['测试', '进得去', '同一视口']) assert.ok(selfCheck.includes(w), `the self-check lacks ${w}`);
+});
