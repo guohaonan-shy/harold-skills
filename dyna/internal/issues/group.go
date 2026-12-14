@@ -214,7 +214,6 @@ func newParent(gh GH, title, body, state string, subs []int, kind string) (int, 
 
 func subCommand(d Deps) *cobra.Command {
 	group := registry.Group("sub", "父子 issue：挂、摘、列（GitHub 包 sub-issues，Linear 写 parentId）；挂和摘之后父 issue 的优先级取开着的子 issue 里最高的")
-	// refs parses <parent> <child>... as Linear keys (FA-577).
 	refs := func(args []string) (spec.IssueRef, []spec.IssueRef, error) {
 		p, err := linearRef(args[1], "父 issue")
 		if err != nil {

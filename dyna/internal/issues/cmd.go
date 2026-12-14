@@ -114,7 +114,6 @@ func (s *session) linearFiles() (LinearFiles, error) {
 	return NewLinearFilesHTTP(key, nil), nil
 }
 
-// linearRows prints, as JSON, the rows a Linear `list` subcommand reads for the issue v.
 func (s *session) linearRows(v string, read func(*LinearClient, string, spec.IssueRef) ([]LinearIssueRow, error)) error {
 	r, err := linearRef(v, "issue")
 	if err != nil {
