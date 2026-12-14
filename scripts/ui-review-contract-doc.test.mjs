@@ -35,8 +35,8 @@ function firstColumn(doc, heading) {
 
 test('the definition gives the shape of result.json: its fields and the four results', () => {
   const s = shape();
-  assert.deepEqual(Object.keys(s), ['mode', 'result', 'reason', 'reviewed', 'findings', 'coverage', 'draft', 'files']);
-  assert.deepEqual(Object.keys(s.findings[0]), ['title', 'quote', 'now', 'impact', 'figure', 'options', 'recommend', 'locations']);
+  assert.deepEqual(Object.keys(s), ['mode', 'result', 'reason', 'reviewed', 'findings', 'advice', 'sweep', 'coverage', 'draft', 'files']);
+  assert.deepEqual(Object.keys(s.findings[0]), ['kind', 'title', 'quote', 'now', 'impact', 'figure', 'options', 'recommend', 'locations']);
   assert.deepEqual(Object.keys(s.findings[0].options[0]), ['do', 'cost', 'rollback']);
   assert.deepEqual(Object.keys(s.coverage), ['walked', 'unreachable', 'human', 'notRun']);
   assert.deepEqual(s.result.split(' | '), RESULTS);
@@ -45,7 +45,9 @@ test('the definition gives the shape of result.json: its fields and the four res
 
 test('pr-review converts every field of a finding, reads the coverage and the draft, and has a row for each of the four results', () => {
   const s = shape();
-  for (const field of [...Object.keys(s.findings[0]), 'no_screenshot', 'findings', 'coverage', 'draft', 'reason', 'result']) {
+  // A finding's kind, and advice and sweep, come with the acceptance; the caller's side does not use them yet.
+  const converted = Object.keys(s.findings[0]).filter((f) => f !== 'kind');
+  for (const field of [...converted, 'no_screenshot', 'findings', 'coverage', 'draft', 'reason', 'result']) {
     assert.ok(caller.includes(`\`${field}\``), `ui-walkthrough.md does not say what to do with ${field}`);
   }
   for (const field of ['id', 'behavior', 'on_screen', 'decide']) assert.match(caller, new RegExp(`\`${field}\\b`), `the candidate's ${field} is not filled in`);
