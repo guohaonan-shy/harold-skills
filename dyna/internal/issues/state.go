@@ -370,8 +370,6 @@ func TransitionError(from, to string, t Transition) string {
 	return ""
 }
 
-// designSummaryError checks that a UI spec carries either a 「冻结摘要」 (heavy track) or a complete
-// 「轻档摘要」 (light track). "" when satisfied.
 func designSummaryError(md string, fromInDesign bool) string {
 	if spec.HasFreezeSummary(md) {
 		return ""
@@ -393,8 +391,6 @@ func designSummaryError(md string, fromInDesign bool) string {
 	return "spec 碰 UI，「实现决策」里还没有「冻结摘要」（重档）或「轻档摘要」（轻档）——走重档进 in-design 设计冻结，或走轻档挑定零件写进「轻档摘要」；没装 design 插件时带 --skip-design，并在汇报里写明跳过了设计"
 }
 
-// inDesignError is why an issue may not go into in-design: its spec has to be there, final, touch UI and have no
-// freeze or light summary yet. "" when it may.
 func inDesignError(t Transition) string {
 	if t.Spec == nil {
 		return "没有 spec 的 issues: 列着这个 issue——进 in-design 的是定稿的 spec，写好才翻"

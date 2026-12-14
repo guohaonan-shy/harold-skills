@@ -220,14 +220,12 @@ func TestInDesignToTodoNeedsTheFreezeSummary(t *testing.T) {
 }
 
 func TestLightSummaryGateForTodo(t *testing.T) {
-	// Complete light summary passes both triage → todo and in-design → todo.
 	for _, from := range []string{"triage", "in-design"} {
 		if why := TransitionError(from, "todo", Transition{Spec: mdp(specOpts{UI: uiLine, Light: strp(fullLightSummary)})}); why != "" {
 			t.Errorf("%s → todo with full light summary: %s", from, why)
 		}
 	}
 
-	// Missing fields are named explicitly.
 	incomplete := []struct {
 		name string
 		body string
@@ -245,7 +243,6 @@ func TestLightSummaryGateForTodo(t *testing.T) {
 		}
 	}
 
-	// Neither summary: refusal mentions both 冻结摘要 and 轻档摘要.
 	for _, from := range []string{"triage", "in-design"} {
 		why := TransitionError(from, "todo", Transition{Spec: mdp(specOpts{UI: uiLine})})
 		mustMatch(t, `冻结摘要`, why)

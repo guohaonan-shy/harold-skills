@@ -237,20 +237,16 @@ func TestCheckAndSetRecognizeLightSummary(t *testing.T) {
 	f.labels = []string{"status:triage", "status:in-design", "status:todo"}
 	f.strict = true
 
-	// Incomplete light summary: check and set both refuse and name the missing field.
 	refused(t, run(p, f, "check", p.docs, "todo", "1"), `人的原话`)
 	refused(t, run(p, f, "set", p.docs, "todo", "1"), `人的原话`)
 
-	// Any light summary blocks entering in-design until removed.
 	refused(t, run(p, f, "check", p.docs, "in-design", "1"), `要改走重档，先删轻档摘要`)
 
-	// Complete light summary lets triage → todo pass.
 	must(t, os.WriteFile(filepath.Join(p.docs, specPath), []byte(specText(sp{Issues: "[1]", UI: "- 点重试", Light: strp(fullLight)})), 0o644))
 	eq(t, run(p, f, "check", p.docs, "todo", "1").code, 0)
 	eq(t, run(p, f, "set", p.docs, "todo", "1").lines(), []string{"#1: triage → todo"})
 	eq(t, f.issues[1].Labels, []string{"status:todo"})
 
-	// Removing light summary allows entering in-design, and complete light summary allows in-design → todo.
 	f2 := newFake(open(1, "status:triage"))
 	f2.labels = []string{"status:triage", "status:in-design", "status:todo"}
 	f2.strict = true
