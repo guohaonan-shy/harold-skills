@@ -1,9 +1,8 @@
 /**
  * Tripwire — a project keeps its observability profile in `<项目目录>/OBSERVABILITY.md`, and `idea-loop:observability`
  * is the one place that says how to read it, query live data and keep dashboards in step (spec observability-foundation-recall,
- * issue #761). It reads the skill text: it catches a missing file, section, guard or pointer, a connector written by its
- * full prefixed name, a project name, and a body over its length line. Whether an agent follows the pointers is what the
- * goal cases `observability-dashboard-readonly-guard`, `verify-recall-observability` and `to-spec-observability-plan` are for.
+ * issue #761). Whether an agent follows the pointers is what the goal cases `observability-dashboard-readonly-guard`,
+ * `verify-recall-observability` and `to-spec-observability-plan` are for.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
