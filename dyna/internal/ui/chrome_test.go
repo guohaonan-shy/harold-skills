@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -327,5 +328,33 @@ func TestFindChromeHonoursTheEnvironmentVariable(t *testing.T) {
 	}
 	if _, err := FindChrome(missing); err == nil || !strings.Contains(err.Error(), EnvChrome) {
 		t.Fatal(err)
+	}
+}
+
+// A Chrome on a busy machine can take more than chromedp's default 20 seconds to print the address it is driven
+// through; starting one must wait for it rather than give up (harold-skills#743). The stand-in prints an address
+// nothing answers on after 21 seconds, so getting past the wait shows as a failure to connect, not a timeout.
+func TestASlowStartingChromeIsWaitedFor(t *testing.T) {
+	if testing.Short() {
+		t.Skip("waits 21 seconds")
+	}
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in Chrome is a shell script")
+	}
+	t.Parallel()
+	slow := filepath.Join(t.TempDir(), "chrome")
+	script := "#!/bin/sh\nsleep 21\necho 'DevTools listening on ws://127.0.0.1:1/devtools/browser/x' >&2\nsleep 60\n"
+	if err := os.WriteFile(slow, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+	defer cancel()
+	b, err := launchChrome(ctx, slow)
+	if err == nil {
+		b.Close()
+		t.Fatal("a Chrome nothing answers on started")
+	}
+	if strings.Contains(err.Error(), "websocket url timeout reached") {
+		t.Fatal("gave up waiting for the address: ", err)
 	}
 }
