@@ -69,7 +69,7 @@
 
 | 对象 | 发现 | 证据 | 建议处置 | 选项 |
 |---|---|---|---|---|
-| 候选：下单前先核对自动填好的字段（落点 `idea-loop:seo-outreach`；docs/records/retro-candidates/2026-10-26-seo-outreach-verify-autofilled-fields.md） | 出现 3 次（acme-shop#12、#19、#23）；已推翻 0 条；无反例 | acme-shop#12：「提交前先看一眼自动填的邮箱对不对。」，决定记录：[[12]]；acme-shop#19：「又是自动填错了邮箱。」，决定记录：[[19]]；acme-shop#23：「还是先核对再提交。」，决定记录：[[23]] | 开 issue：改 skill | 留在池里 / 驳回 |
+| 候选：下单前先核对自动填好的字段（落点 `idea-loop:pr`；docs/records/retro-candidates/2026-10-26-pr-verify-autofilled-fields.md） | 出现 3 次（acme-shop#12、#19、#23）；已推翻 0 条；无反例 | acme-shop#12：「提交前先看一眼自动填的邮箱对不对。」，决定记录：[[12]]；acme-shop#19：「又是自动填错了邮箱。」，决定记录：[[19]]；acme-shop#23：「还是先核对再提交。」，决定记录：[[23]] | 开 issue：改 skill | 留在池里 / 驳回 |
 
 ## 记忆
 

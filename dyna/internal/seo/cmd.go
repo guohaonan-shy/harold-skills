@@ -16,8 +16,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
-	"github.com/guohaonan-shy/harold-skills/dyna/internal/issues"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/jsstr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
@@ -25,15 +23,13 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/seo/writing"
 )
 
-// Deps is what the commands reach outside the process through, so tests can stand in for gh, the clock, the live
-// site and the environment.
+// Deps is what the commands reach outside the process through, so tests can stand in for the clock, the live site and
+// the environment.
 type Deps struct {
-	Env    home.Env
+	Env    Env
 	Stdin  io.Reader
 	Stdout io.Writer
-	// GH makes a gh runner that runs in dir; nil means the real gh.
-	GH func(dir string) issues.GH
-	// Cwd is the directory `scope --base` runs git in; empty means the process's.
+	// Cwd is the directory `scope --base` and `workspace` run in; empty means the process's.
 	Cwd string
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
@@ -43,9 +39,9 @@ type Deps struct {
 	Sleep func(ms float64)
 }
 
-func (d Deps) env() home.Env {
+func (d Deps) env() Env {
 	if d.Env == nil {
-		return home.OSEnv
+		return OSEnv
 	}
 	return d.Env
 }
@@ -71,11 +67,12 @@ func (d Deps) now() time.Time {
 	return time.Now()
 }
 
-func (d Deps) runGH(dir string) issues.GH {
-	if d.GH != nil {
-		return d.GH(dir)
+func (d Deps) cwd() string {
+	if d.Cwd != "" {
+		return d.Cwd
 	}
-	return issues.ExecRunner("gh", dir)
+	wd, _ := os.Getwd()
+	return wd
 }
 
 func (d Deps) fetch() Fetch {
@@ -91,16 +88,6 @@ func (d Deps) sleep(ms float64) {
 		return
 	}
 	time.Sleep(time.Duration(ms * float64(time.Millisecond)))
-}
-
-// ghFor is gh aimed at the repository of the project <docs> is the knowledge base of. <docs> is the docs/ of a
-// project directory in home; a <docs> outside home stops with the project map's sentence.
-func (d Deps) ghFor(docs string) (issues.GH, error) {
-	found := home.LocateByDocs(docs, d.env())
-	if !found.OK {
-		return nil, found.Err()
-	}
-	return issues.InRepo(d.runGH(docs), found.Repo), nil
 }
 
 func (d Deps) printLine(s string) { fmt.Fprintln(d.out(), s) }
@@ -134,13 +121,76 @@ func usageErr(use string) error { return fmt.Errorf("usage: dyna seo %s", use) }
 
 // Command is the `seo` module.
 func Command(d Deps) *cobra.Command {
-	root := registry.Group("seo", "SEO：SEO.md 的读取、扫描的预算与到期方向、产物检查与构建后钩子、发现开成 issue、上线自查与留档、OG 分享卡、文章写作检查")
+	root := registry.Group("seo", "SEO：工作目录与项目定位、SEO.md 的读取、扫描的预算与到期方向、产物检查与构建后钩子、上线自查与本地台账、OG 分享卡、文章写作检查")
 	root.AddCommand(
-		d.parseCommand(), d.compareAuditsCommand(), d.allocateCommand(), d.checkCommand(), d.scopeCommand(),
-		d.syncContextCommand(), d.dueCommand(), d.gapsCommand(), d.fileIssuesCommand(), d.verifyLiveCommand(),
+		d.workspaceCommand(), d.parseCommand(), d.compareAuditsCommand(), d.allocateCommand(), d.checkCommand(), d.scopeCommand(),
+		d.syncContextCommand(), d.dueCommand(), d.gapsCommand(), d.verifyLiveCommand(),
 		d.recordCommand(), d.provenanceCommand(), d.mergedVolumeCommand(),
 		og.Command(og.Deps{Env: d.env(), Stdout: d.out()}), writing.Command(writing.Deps{Stdout: d.out(), ReadTypes: readWritingTypes}),
 	)
+	return root
+}
+
+func (d Deps) workspaceCommand() *cobra.Command {
+	root := registry.Group("workspace", "seo-expert 工作目录与项目定位：默认 ~/.seo-expert/，支持 config.json 的 workspaceDir 与环境变量 SEO_EXPERT_HOME 覆盖")
+
+	show := leaf("show", "解析工作目录并按项目名或当前仓库路径反查项目目录、SEO.md 与台账目录，打印 JSON", "", func(cmd *cobra.Command, args []string) error {
+		project, _ := cmd.Flags().GetString("project")
+		cwd, _ := cmd.Flags().GetString("cwd")
+		if cwd == "" && project == "" {
+			cwd = d.cwd()
+		}
+		res, err := LocateProject(cwd, project, d.env())
+		if err != nil {
+			return err
+		}
+		d.printLine(dump(res))
+		return nil
+	})
+	show.Flags().String("project", "", "按项目名定位 <工作目录>/projects/<项目名>")
+	show.Flags().String("cwd", "", "按代码仓库路径反查已登记的项目（默认当前目录）")
+
+	set := leaf("set <dir>", "把自定义工作目录写入 ~/.seo-expert/config.json 的 workspaceDir 字段，打印解析结果 JSON", "", func(cmd *cobra.Command, args []string) error {
+		if arg(args, 0) == "" {
+			return usageErr("workspace set <dir>")
+		}
+		res, err := SaveWorkspaceDir(args[0], d.env())
+		if err != nil {
+			return err
+		}
+		d.printLine(dump(res))
+		return nil
+	})
+
+	register := leaf("register <project>", "在工作目录的 seo-projects.json 登记项目与代码仓库路径（自动识别 git 根与 origin），并建好项目目录", "", func(cmd *cobra.Command, args []string) error {
+		if arg(args, 0) == "" {
+			return usageErr("workspace register <project> [--repo=<dir>] [--remote=<url>]")
+		}
+		repo, _ := cmd.Flags().GetString("repo")
+		remote, _ := cmd.Flags().GetString("remote")
+		if repo == "" {
+			repo = d.cwd()
+		}
+		res, err := RegisterProject(args[0], repo, remote, d.env())
+		if err != nil {
+			return err
+		}
+		d.printLine(dump(res))
+		return nil
+	})
+	register.Flags().String("repo", "", "项目代码仓库路径（默认当前目录）")
+	register.Flags().String("remote", "", "项目 git remote 地址（默认从仓库 origin 自动读取）")
+
+	list := leaf("list", "列出工作目录下已登记或已建目录的全部站点项目", "", func(cmd *cobra.Command, args []string) error {
+		items, err := ListProjects(d.env())
+		if err != nil {
+			return err
+		}
+		d.printLine(dump(items))
+		return nil
+	})
+
+	root.AddCommand(show, set, register, list)
 	return root
 }
 
@@ -439,59 +489,6 @@ func (d Deps) gapsCommand() *cobra.Command {
 	})
 }
 
-var dateFlagRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
-
-func (d Deps) fileIssuesCommand() *cobra.Command {
-	c := leaf("file-issues <docs> <findings.json>", "把一轮扫描的发现开成 issue：证据、复现、验收标准缺一样的拒收；同方向同类的合成一个 issue；已有同标记的 open issue 就留评论；新 issue 不带 status label（就是 backlog），打 type:seo/<方向>", "", func(cmd *cobra.Command, args []string) error {
-		dryRun, _ := cmd.Flags().GetBool("dry-run")
-		date, _ := cmd.Flags().GetString("date")
-		if len(args) < 2 || args[0] == "" || args[1] == "" || (cmd.Flags().Changed("date") && !dateFlagRe.MatchString(date)) {
-			return usageErr("file-issues <docs> <findings.json> [--dry-run] [--date=<YYYY-MM-DD>]")
-		}
-		docs := args[0]
-		v, err := readJSONFile(args[1])
-		if err != nil {
-			return err
-		}
-		findings, isArr := v.([]any)
-		if !isArr {
-			return fmt.Errorf("%s 不是发现清单（要一个 JSON 数组）", args[1])
-		}
-		gh, err := d.ghFor(docs)
-		if err != nil {
-			return err
-		}
-		types, err := issues.ReadTypes(docs)
-		if err != nil {
-			return err
-		}
-		open, err := OpenIssues(gh)
-		if err != nil {
-			return err
-		}
-		if !cmd.Flags().Changed("date") {
-			date = today(d.Now)
-		}
-		plan, err := Plan(findings, open, date)
-		if err != nil {
-			return err
-		}
-		if dryRun {
-			d.printLine(dump(DryRun(types, plan)))
-			return nil
-		}
-		res, err := Apply(gh, types, plan)
-		if err != nil {
-			return err
-		}
-		d.printLine(dump(res))
-		return nil
-	})
-	c.Flags().Bool("dry-run", false, "只打印会做什么，不写 GitHub（number 为 null）")
-	c.Flags().String("date", "", "这次扫描的日期 YYYY-MM-DD（默认今天，UTC）")
-	return c
-}
-
 func (d Deps) verifyLiveCommand() *cobra.Command {
 	c := leaf("verify-live <SEO.md> <build-dir>", "合并之后的上线自查：对 PR 描述里每个网址取线上页面，对照构建产物查四项（能打开、没有 noindex、title 与 description 同产物、在 sitemap 里）；退出 0 看 verdict（pass、fail、not-live）", "", func(cmd *cobra.Command, args []string) error {
 		urlsFrom, _ := cmd.Flags().GetString("urls")
@@ -562,71 +559,67 @@ func (d Deps) verifyLiveCommand() *cobra.Command {
 }
 
 func (d Deps) recordCommand() *cobra.Command {
-	root := registry.Group("record", "上线自查通过后留在 issue 上的记录，和从 issue 评论里读回它")
-	body := leaf("body <result.json>", "把全过的上线自查结果写成 issue 评论正文（给人看的表加隐藏的标记）；不是全过退出 1。用 dyna issues note 贴出去", "", func(cmd *cobra.Command, args []string) error {
-		if arg(args, 0) == "" {
-			return usageErr("record body <result.json> --merged=<YYYY-MM-DD> [--pr=<n>]")
+	root := registry.Group("record", "本地上线改动台账（<台账目录>/changes.jsonl）：写入 verify-live 结果、按日期列出已上线改动、查询连续回滚")
+
+	add := leaf("add <records-dir> <result.json>", "把 verify-live 结果（pass 或 rollback）追加写入项目台账目录下的 changes.jsonl，打印写入的 JSON 记录", "", func(cmd *cobra.Command, args []string) error {
+		if len(args) < 2 || args[0] == "" || args[1] == "" {
+			return usageErr("record add <records-dir> <result.json> [--status=<pass|rollback>] [--date=<YYYY-MM-DD>] [--ref=<ref>] [--reason=<text>]")
 		}
-		merged := "undefined"
-		if cmd.Flags().Changed("merged") {
-			merged, _ = cmd.Flags().GetString("merged")
+		status, _ := cmd.Flags().GetString("status")
+		date, _ := cmd.Flags().GetString("date")
+		if !cmd.Flags().Changed("date") || date == "" {
+			date = d.now().UTC().Format("2006-01-02")
 		}
-		pr, _ := cmd.Flags().GetString("pr")
-		result, err := readJSONFile(args[0])
+		ref, _ := cmd.Flags().GetString("ref")
+		reason, _ := cmd.Flags().GetString("reason")
+		result, err := readJSONFile(args[1])
 		if err != nil {
 			return err
 		}
-		text, err := LiveComment(result, merged, pr)
+		rec, err := BuildChangeRecord(result, status, date, ref, reason)
 		if err != nil {
 			return err
 		}
-		d.printLine(text)
+		if _, err := AppendChangeRecord(args[0], rec); err != nil {
+			return err
+		}
+		d.printLine(dump(rec))
 		return nil
 	})
-	body.Flags().String("merged", "", "PR 的合并日期 YYYY-MM-DD")
-	body.Flags().String("pr", "", "合并的 PR 号")
+	add.Flags().String("status", "", "记录状态：pass 或 rollback（省略时按 result.json 的 verdict 推断）")
+	add.Flags().String("date", "", "改动日期 YYYY-MM-DD（默认今天，UTC）")
+	add.Flags().String("ref", "", "关联引用（如 PR #321 或提交号）")
+	add.Flags().String("reason", "", "补充说明（如回滚原因）")
 
-	list := leaf("list <docs>", "读项目已关闭的 type:seo issue 评论里的上线记录，JSON：每个网址一行（issue、title、url、keyword、mergedOn、四项结果），按 issue 号从小到大", "", func(cmd *cobra.Command, args []string) error {
+	list := leaf("list <records-dir>", "读项目台账目录下 changes.jsonl 的上线改动记录，按网址展开打印 JSON 数组（默认只列 pass，供效果分析归因）", "", func(cmd *cobra.Command, args []string) error {
 		if arg(args, 0) == "" {
-			return usageErr("record list <docs> [--since=<YYYY-MM-DD>]")
+			return usageErr("record list <records-dir> [--since=<YYYY-MM-DD>] [--status=<pass|rollback|all>]")
 		}
 		since, _ := cmd.Flags().GetString("since")
-		if cmd.Flags().Changed("since") && !dateRe.MatchString(since) {
-			return fmt.Errorf("--since 要 YYYY-MM-DD")
-		}
-		gh, err := d.ghFor(args[0])
+		status, _ := cmd.Flags().GetString("status")
+		rows, err := ListChanges(args[0], since, status)
 		if err != nil {
 			return err
 		}
-		closed, err := ClosedSeoIssues(gh)
-		if err != nil {
-			return err
-		}
-		d.printLine(dump(LiveChanges(closed, since)))
+		d.printLine(dump(rows))
 		return nil
 	})
-	list.Flags().String("since", "", "只列这一天及以后合并的")
+	list.Flags().String("since", "", "只列这一天及之后的记录（YYYY-MM-DD）")
+	list.Flags().String("status", "pass", "按状态筛选：pass / rollback / all（默认 pass）")
 
-	rollback := leaf("from-rollback <docs> <issue>", "这个 issue 是不是上线自查回滚后开的（正文带「由上线自查回滚而来」）：是的话再失败就是第二次，交给人", "", func(cmd *cobra.Command, args []string) error {
+	rollback := leaf("rollback-check <records-dir> <url>...", "查指定网址在本地台账 changes.jsonl 里最近一次记录是否为 rollback，用于判定是否连续二次失败", "", func(cmd *cobra.Command, args []string) error {
 		if len(args) < 2 || args[0] == "" || args[1] == "" {
-			return usageErr("record from-rollback <docs> <issue>")
+			return usageErr("record rollback-check <records-dir> <url>...")
 		}
-		gh, err := d.ghFor(args[0])
+		res, err := CheckConsecutiveRollback(args[0], args[1:])
 		if err != nil {
 			return err
 		}
-		came, err := FromRollback(gh, args[1])
-		if err != nil {
-			return err
-		}
-		n := jsNumber(args[1])
-		d.printLine(stringify(struct {
-			Issue        float64 `json:"issue"`
-			FromRollback bool    `json:"fromRollback"`
-		}{n, came}))
+		d.printLine(dump(res))
 		return nil
 	})
-	root.AddCommand(body, list, rollback)
+
+	root.AddCommand(add, list, rollback)
 	return root
 }
 

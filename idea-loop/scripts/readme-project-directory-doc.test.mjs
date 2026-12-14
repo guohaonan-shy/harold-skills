@@ -1,6 +1,5 @@
-// The plugin README describes the design handoff and the SEO auto-merge scope the way the skills do: design process files sit under the project directory
-// (`<项目目录>/docs/design/tmp/<spec-slug>/`), not under "the worktree root"; an auto-merged SEO PR is judged against
-// `内容路径` only, because `docs/` and `SEO.md` live in the project directory and are not in a code PR.
+// The plugin README describes the design handoff the way the skills do: design process files sit under the project directory
+// (`<项目目录>/docs/design/tmp/<spec-slug>/`), not under "the worktree root".
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -23,10 +22,4 @@ test('README: the pr-review design check names the project directory', () => {
   assert.ok(review, 'a pr-review row');
   assert.match(review, /project directory's `docs\/design\/tmp\/<spec-slug>\/` holds design output/);
   assert.doesNotMatch(review, /the local `docs\/design\/tmp\/`/);
-});
-
-test('README: the SEO auto-merge scope is 内容路径 only; docs/ and SEO.md are not in a code PR', () => {
-  const review = row('/idea-loop:pr-review');
-  assert.match(review, /`内容路径` of `SEO\.md` and nothing else; `docs\/` and `SEO\.md` live in the project directory, not in a code PR/);
-  assert.doesNotMatch(review, /plus `docs\/` and the root `SEO\.md`/);
 });

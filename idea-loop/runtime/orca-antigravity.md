@@ -36,7 +36,6 @@ Orca 里的 Antigravity (`agy`) 会话。继承 `orca.md` 的定时任务、浏�
 |---|---|---|---|
 | `explorer` / 其它只读小任务 | 否 | `Model: "flash"`，`Workspace: "inherit"`（探路优先 `TypeName: "research"`） | 探路与轻量汇总 |
 | `issue-triager` | 否（共用批次） | `Model: "flash"`，`Workspace: "inherit"` | backlog 分拣复现 |
-| `technical-auditor` / `page-optimizer` / `keyword-miner` / `backlink-analyst` / `geo-analyst` / `results-analyst` | 否 | `Model: "inherit"`，`Workspace: "inherit"` | SEO 方向分析 |
 | `adr-reconciler` / `design-steward` / `ui-reviewer` / `ui-master` / `uiux-imaginer` | 否 | `Model: "inherit"`，`Workspace: "inherit"` | 对账、审查与设计 |
 | `verifier` | 否 | `Model: "inherit"`，`Workspace: "inherit"` | PR 独立全局验证 |
 | `implementer` | **是**（非 Orca） | `Model: "inherit"`，`Workspace: "inherit"`；`dyna worktree add` 建独立 worktree，落地后 `dyna worktree remove` 收回 | 工单实现与验证 |
@@ -58,7 +57,6 @@ Orca 里的 Antigravity (`agy`) 会话。继承 `orca.md` 的定时任务、浏�
 - **MCP**：用户级配置在 `~/.gemini/config/mcp_config.json`；Orca 共享 MCP 在 Orca 设置界面添加并用 `orca mcp list --json` 检查。
 - **Playwright MCP**：由 Orca 共享 MCP 提供（`orca mcp list --json` 含 `playwright`）；独立 `agy` 会话在 `~/.gemini/config/mcp_config.json` 配 `npx -y @playwright/mcp --headless --isolated`。
 - **Mobbin MCP**：同 `orca`（属 `design-studio`，可选，在 Orca MCP 设置界面配 `mobbin`）。
-- **OpenSEO MCP**：同 `orca`（可选，在 Orca MCP 设置界面配 `openseo`）。
 - **允许规则**：Antigravity 插件用 `agy plugin install <path>` 安装；命令行权限与批准策略由运行宿主管理，这边只打印规则、不替人改配置。
 - **把目录加成 Orca 的项目**：home 和各项目 clone 跑 `orca repo add --path <目录>`；查 `orca repo list`。
 - **看板状态**：Orca 看板设置（左下角「|ı|」→ 齿轮）把 Todo 改名 Triage，后加 Design 列给 `in-design`；从 `profiles/<profile>/profile-state.db` 的 `workspaceStatuses` 读出该列 id，与默认值 `status-7` 不同时跑 `dyna env set orca.status.in-design <id>` 写入。

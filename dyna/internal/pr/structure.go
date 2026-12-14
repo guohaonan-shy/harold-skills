@@ -411,8 +411,6 @@ func StructureProblems(name, content, problem string) (problems []string, needsM
 		text = content
 	case "your-todo":
 		text = withoutCode(content)
-	case "live-check":
-		text = content
 	}
 	if text != "" {
 		if hits := namingHits(text); len(hits) > 0 {

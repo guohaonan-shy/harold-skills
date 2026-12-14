@@ -36,7 +36,7 @@ function hits(markdown) {
     }
     return [...bare.matchAll(/[^。；！？]+/g)]
       // 执行方 / 执行段 / 执行者 are nouns, not the instruction.
-      .filter(([s]) => /[按照]\s*`(?:idea-loop|design-studio):[^`]+`.*执\s*行(?!\s*[方段者])/s.test(s))
+      .filter(([s]) => /[按照]\s*`(?:idea-loop|design-studio|seo-expert):[^`]+`.*执\s*行(?!\s*[方段者])/s.test(s))
       .map(({ 0: s, index }) => {
         const start = index + s.length - s.trimStart().length;
         return {
@@ -50,7 +50,7 @@ function hits(markdown) {
 test('no skill or agent definition says 「按 `idea-loop:<name>` … 执行」 instead of 「调」', () => {
   const found = [];
   let scanned = 0;
-  for (const dir of ['idea-loop', 'design-studio'].flatMap((p) => [join(p, 'skills'), join(p, 'agents')])) {
+  for (const dir of ['idea-loop', 'design-studio', 'seo-expert'].flatMap((p) => [join(p, 'skills'), join(p, 'agents')])) {
     for (const name of readdirSync(join(repoRoot, dir), { recursive: true })) {
       if (!name.endsWith('.md')) continue;
       scanned += 1;

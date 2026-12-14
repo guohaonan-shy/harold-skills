@@ -27,7 +27,7 @@ description: 项目目录、docs/ 知识库、术语表、worktree 下 .tmp/ 中
 
 ### 项目目录
 
-**项目目录**是这个项目在 home 里的目录 `<home>/projects/<名字>/`。`docs/`（别的 skill 里的 `<docs>`）和项目级规则 `DEVELOPMENT.md`、`REVIEW.md`、`CODING_STANDARDS.md`、`PRODUCT.md`、`ISSUE_TRACKER.md`、`GLOSSARY.md`、`DESIGN.md`、`SEO.md` 都在它下面；代码仓库只留代码和自己的 `AGENTS.md` / `CLAUDE.md`。读写这些文件、给命令的 `<docs>`，用项目目录里的路径；读源码、跑测试、起服务、开分支和 PR 仍在代码 worktree 里。设备地图、项目地图的模板（setup、dreaming 共用）见 [references/home-maps.md](references/home-maps.md)。怎么拿到，看你是谁：
+**项目目录**是这个项目在 home 里的目录 `<home>/projects/<名字>/`。`docs/`（别的 skill 里的 `<docs>`）和项目级规则 `DEVELOPMENT.md`、`REVIEW.md`、`CODING_STANDARDS.md`、`PRODUCT.md`、`ISSUE_TRACKER.md`、`GLOSSARY.md`、`DESIGN.md` 都在它下面；代码仓库只留代码和自己的 `AGENTS.md` / `CLAUDE.md`。读写这些文件、给命令的 `<docs>`，用项目目录里的路径；读源码、跑测试、起服务、开分支和 PR 仍在代码 worktree 里。设备地图、项目地图的模板（setup、dreaming 共用）见 [references/home-maps.md](references/home-maps.md)。怎么拿到，看你是谁：
 
 - **主会话开在代码 worktree 里**：会话开场注入的「项目目录：<路径>」那一行；没有，在这个 worktree 里跑 `dyna home where`（不带 `--project`）。
 - **主会话开在 home 里**：`dyna home where --project <名字>`，取输出的 `projectDir`。
@@ -83,9 +83,7 @@ dyna home commit "<消息>" <文件>...
 | 工单 | 切完提交；代码 PR 合并后，`idea-loop:pr-review` 的合并步骤删这份 spec 的 `tickets/` 并提交 |
 | 冻结的设计（画布、冻结记录、交互图） | 冻结时提交 |
 | 设计档案归档（`prod/`） | 合并前只写 `delta/` 并跑归档校验（review 看它）；代码 PR 合并成功后才跑归档命令，结果提交 |
-| dreaming 的执行段、「不做」记录、retro 决定记录、SEO 的效果报告 | 做完直接提交，不经 PR |
-
-SEO 的内容改动是代码 PR，不在表里。
+| dreaming 的执行段、「不做」记录、retro 决定记录 | 做完直接提交，不经 PR |
 
 ### 从平铺布局迁移
 
