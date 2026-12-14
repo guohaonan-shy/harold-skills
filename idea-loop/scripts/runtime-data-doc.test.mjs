@@ -2,7 +2,8 @@
  * Tripwire — the plugin's `runtime/` directory holds:
  *   - `capabilities.md`: the closed set of capabilities with fallbacks and the capability template;
  *   - bundled runtime descriptions (files with a `标记：` line, e.g. `orca.md`, `orca-antigravity.md`);
- *   - marker-less detail references pointed to by bundled descriptions (e.g. `fake-mic.md`).
+ *   - marker-less detail references pointed to by bundled descriptions (e.g. `fake-mic.md`);
+ *   - `worker-contract.md`: the operator baselines every sub-agent's kickoff points at on its first line (no marker).
  *
  * Every bundled runtime description is checked by `dyna runtime check` (with inheritance resolved),
  * must keep its SessionStart `inject reference` output under the 10,000-char hook limit, and must
@@ -76,8 +77,9 @@ test('capabilities.md states the fallback with its two exceptions and asking in 
 
 const HOOK_OUTPUT_LIMIT = 10000;
 
-test('the runtime directory holds capabilities.md, bundled Orca descriptions and the marker-less mic reference', () => {
-  assert.deepEqual(readdirSync(dir).sort(), ['capabilities.md', 'fake-mic.md', 'orca-antigravity.md', 'orca.md']);
+test('the runtime directory holds capabilities.md, bundled Orca descriptions, the marker-less mic reference and the operator baselines', () => {
+  assert.deepEqual(readdirSync(dir).sort(), ['capabilities.md', 'fake-mic.md', 'orca-antigravity.md', 'orca.md', 'worker-contract.md']);
+  assert.doesNotMatch(read('worker-contract.md'), /^标记：/m, 'the operator baselines are not a runtime description');
 
   const orca = read('orca.md');
   const agy = read('orca-antigravity.md');

@@ -41,7 +41,7 @@ Orca 里的 Antigravity (`agy`) 会话。继承 `orca.md` 的定时任务、浏�
 | `implementer` | **是**（非 Orca） | `Model: "inherit"`，`Workspace: "inherit"`；`dyna worktree add` 建独立 worktree，落地后 `dyna worktree remove` 收回 | 工单实现与验证 |
 | `memory-mechanizer` | **是**（非 Orca） | `Model: "inherit"`，`Workspace: "inherit"`；任务书即全部说明，`dyna worktree add` 建独立 worktree，收完 PR 后 `dyna worktree remove` 收回 | 记忆规矩机械化 |
 
-- **派一个子代理**：默认用原生 `invoke_subagent`（按表传 `Model` 与 `Workspace: "inherit"`；改代码角色在任务书里用 `dyna worktree add` / `remove` 隔离分支）。例外跨 provider 同 `orca`。
+- **派一个子代理**：任务书第一行写「先读 `<插件根目录>/runtime/worker-contract.md`」（操作者底线，`research` 等临时子代理同样）。默认用原生 `invoke_subagent`（按表传 `Model` 与 `Workspace: "inherit"`；改代码角色在任务书里用 `dyna worktree add` / `remove` 隔离分支）。例外跨 provider 同 `orca`。
 - **给子代理发后续消息**：默认用原生 `send_message` 传子代理会话 id；例外走 Orca 编排同 `orca`。
 
 ## 向人提问

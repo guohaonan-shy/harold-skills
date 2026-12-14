@@ -120,7 +120,7 @@ test('the proposal-table reference lists the 记忆 row type, executes its own r
 });
 
 test('setup 「每周对账」 creates the device-level task dreaming-home, never a per-repository dreaming-<仓库名>', () => {
-  // #420: 每周对账 is a row of setup's 「定时任务」 table; its hand-back line moved into references/handback.md
+  // 每周对账 is a row of setup's 「定时任务」 table; its hand-back line is in references/handback.md
   const s = section(setupSkill, '定时任务');
   assert.match(s, /dreaming-home/);
   assert.match(s, /references\/weekly-dreaming\.md/);

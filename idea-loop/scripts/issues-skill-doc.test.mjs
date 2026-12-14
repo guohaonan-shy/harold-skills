@@ -65,17 +65,19 @@ test('in-design: the state table says what it is and the flip table says who fli
   assert.match(body, /\| in-design \| todo \|[^|\n]*冻结摘要或轻档摘要[^|\n]*\|/, 'in-design → todo accepts freeze summary or light-track summary');
   assert.match(body, /\| in-design \| triage \|[^|\n]*评论[^|\n]*\|/, 'in-design → triage needs a comment');
   assert.match(body, /\| in-progress \| in-design \|[^|\n]*\|/, 'in-progress → in-design');
-  assert.match(body, /不用 in-design|不翻 in-design/, 'a project that skips triage does not use in-design');
+  assert.match(body, /`?in-design`?\s*不用|不用\s*`?in-design`?/, 'a project that disables in-design does design in todo session');
 });
 
-test('each platform reference states status, type, module and how a PR attaches to the issue', () => {
+test('opening pointer routes stages through dyna issues on both platforms; platform references state non-stage fields and PR attachment', () => {
+  const opening = body.split(/^## /m)[0];
+  assert.match(opening, /阶段只走 `dyna issues`/);
+  assert.doesNotMatch(opening, /Linear 用 MCP/);
   const github = read(skillDir, 'references', 'github.md');
   const linear = read(skillDir, 'references', 'linear.md');
   for (const text of [github, linear]) {
     for (const word of ['状态', '类型', '模块', '挂着的 PR']) assert.ok(text.includes(word), word);
   }
-  assert.match(github, /`status:in-design`/, 'github.md lists the in-design label');
-  assert.match(linear, /in-design/, 'linear.md says who flips in-design');
+  assert.match(github, /ISSUE_TRACKER\.md` 的状态表，只由 `dyna issues set` 写/);
   assert.match(github, /Refs <owner>\/<repo>#<号>/);
   assert.match(linear, /\[<号>\]/);
   assert.match(linear, /Linear: <号>/);
@@ -83,8 +85,7 @@ test('each platform reference states status, type, module and how a PR attaches 
   assert.match(body, /references\/linear\.md/);
 });
 
-// the repo's own ISSUE_TRACKER.md (moved to its project directory in home): the checks that read it are skipped
-// when it is not there
+// the repo's ISSUE_TRACKER.md normally lives in the project directory in home, so a checkout may not have it
 const repoTracker = join(pluginRoot, '..', 'ISSUE_TRACKER.md');
 const hasRepoTracker = existsSync(repoTracker);
 
@@ -104,7 +105,7 @@ for (const [name, file, section] of [
 test('the repo ISSUE_TRACKER.md has a choice for triage the command line can read (and does not skip triage)', { skip: !hasRepoTracker && 'this repository has no ISSUE_TRACKER.md' }, () => {
   const md = read(repoTracker);
   assert.doesNotMatch(md, /^triage：跳过\s*$/m);
-  assert.ok(md.match(/^triage：(用|跳过)\s*$/m));
+  assert.ok(md.match(/^triage：(用|不用|跳过)\s*$/m));
 });
 
 test('the issues SKILL.md points at its own reference for category and spec details', () => {

@@ -31,7 +31,7 @@ test('feature playbook covers recognition rules, five steps with step-1 done con
 
   const stepsBlock = section(playbook, '步骤');
   const stepsLead = stepsBlock.split(/\n(?=1\. \*\*)/)[0] ?? '';
-  assert.match(stepsLead, /triage 会话和跳过 triage 的 todo 会话走 1 到 5/);
+  assert.match(stepsLead, /triage 会话和 triage 为「不用」项目里从 backlog 接手的评估会话走 1 到 5/);
   assert.match(stepsLead, /todo 与夜间模式/);
   assert.doesNotMatch(
     stepsLead,

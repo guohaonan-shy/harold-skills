@@ -1,6 +1,6 @@
 # 委托设计：给什么、拿回什么、没装怎么退
 
-会话里要判档、定零件、做重档设计或接一份设计产物时读这份：triage 会话（碰 UI 判档与轻档当场定零件）、设计会话（in-design）、项目跳过 triage 的 todo 会话。判档标准与设计做法在 `design-studio:uiux-design`，这里不复述，只管它的两头。完成条件：冻结摘要、轻档摘要或「设计档位：重档」进了 spec、已提交到 home，issue 照最后一节翻了；或停下，人知道为什么。
+会话里要判档、定零件、做重档设计或接一份设计产物时读这份：triage 会话（碰 UI 判档与轻档当场定零件）、设计会话（in-design）、`in-design` 为「不用」时的 todo 会话。判档标准与设计做法在 `design-studio:uiux-design`，这里不复述，只管它的两头。完成条件：冻结摘要、轻档摘要或「设计档位：重档」进了 spec、已提交到 home，issue 照最后一节翻了；或停下，人知道为什么。
 
 `<项目目录>/docs/design/tmp/<spec-slug>/` 下已有 `canvas/freeze.json`（`result` 是 `pass`）时，重档设计已做完，从「写进 spec → 重档冻结」接着做；已有 `picked.json` 且 spec 尚无轻档摘要时，轻档零件已挑定，从「写进 spec → 轻档定零件」接着做。
 

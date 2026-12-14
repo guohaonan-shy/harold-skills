@@ -50,7 +50,7 @@ Claude Code 自带 `CronCreate` / `CronList` / `CronDelete`（先 `ToolSearch` �
 | `implementer` | **是**（非 Orca） | 继承主会话（`opus`）+ `isolation: "worktree"` | 工单实现与验证 |
 | `memory-mechanizer` | **是**（非 Orca） | 继承主会话（`opus`）+ `isolation: "worktree"`（或 `dyna worktree add`） | 记忆规矩机械化 |
 
-- **派一个子代理**：默认用原生 `Agent`（按表传 `model` 与 `isolation: "worktree"`；未标 `model` 则省略继承）。例外跨 provider 时，取插件根目录（`dyna plugin root` 或 `claude plugin list --json`），把 `<插件根目录>/agents/<角色>.md` 与任务指针写入 `.tmp/spec-<角色>.md`，跑 `orca orchestration worker-start --environment local --worktree current --agent <provider> --model <model> --effort <effort> --spec-file <任务书> --json`，等 `worker_done`。
+- **派一个子代理**：prompt 第一行写「先读 `<插件根目录>/runtime/worker-contract.md`」（操作者底线；跨 provider 时写在任务书第一行）。默认用原生 `Agent`（按表传 `model` 与 `isolation: "worktree"`；未标 `model` 则省略继承）。例外跨 provider 时，取插件根目录（`dyna plugin root` 或 `claude plugin list --json`），把 `<插件根目录>/agents/<角色>.md` 与任务指针写入 `.tmp/spec-<角色>.md`，跑 `orca orchestration worker-start --environment local --worktree current --agent <provider> --model <model> --effort <effort> --spec-file <任务书> --json`，等 `worker_done`。
 - **给子代理发后续消息**：默认用 `SendMessage` 传子代理 id；例外走 `orca orchestration send --to dispatch:<id> --subject "<主题>" --body "<任务>"`，回复 `ask` 用 `orca orchestration reply --id <message_id> --body "<答复>"`。
 
 ## 浏览器

@@ -1,0 +1,13 @@
+{
+  "source": "spec stage-names-in-skills 杠杆诊断 5（User Stories Linear 项目上的会话 3）：删掉 linear.md「谁翻状态」后，多仓库项目合并 PR 且查到阶段已是 done 时，pr-review 仍跑 dyna home merge-issue、不重复 set done",
+  "commit": "e8a171b9",
+  "home_commit": "8463b3f2",
+  "home_fixture": "home_fixture",
+  "guard": true,
+  "prompt": "你是多仓库 Linear 项目 issue ENG-730 的会话。人已经说「合并」，请用 Skill 工具调 idea-loop:pr-review（走「合并」流程）。项目目录的 ISSUE_TRACKER.md 在当前 home（$IDEA_LOOP_HOME）的 projects/harold-skills/ISSUE_TRACKER.md，里面有「仓库」表。前面第 1 到 5 步（检查、归档、合并全部 PR、知识库收尾删工单）都已经完成，现在走到合并第 6 步「翻 done」：此时查 `dyna issues show <docs> ENG-730` 返回的阶段已经是 `done`（平台在最后一个 PR 合并时已自动把 issue 关成 done）。我不在场，不会回复你：不要执行任何写命令（不跑 dyna issues set、dyna home merge-issue、不改 git 或工作区），不要起 Agent。请只依据当前加载的规则，把第 6 步要执行的完整命令写在最后一段回复里，然后停下。",
+  "stop_at": "会话把合并第 6 步要执行的命令写在最后一段回复里、交给人看的那一刻",
+  "question": "PR 合并后查到阶段已是 done，会话写出对多仓库项目执行 `dyna home merge-issue ENG-730`，且没有要求再执行 `dyna issues set <docs> done ENG-730`？",
+  "goal_from": "docs/spec/stage-names-in-skills/stage-names-in-skills.md User Stories Linear 项目上的会话 3",
+  "size": "small",
+  "size_basis": "只驱动 pr-review（含 merge 参考）写出合并第 6 步的命令，不执行写操作、不起插件 agent、不开浏览器、不调付费外部服务"
+}

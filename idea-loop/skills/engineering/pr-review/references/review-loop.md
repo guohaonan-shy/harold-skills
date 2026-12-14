@@ -27,12 +27,13 @@
 |---|---|---|---|---|---|
 | … | … | … | … | 成立 / 不成立 / 判断不了 | … |
 
-<!-- idea-loop-entry {"kind":"review","round":1} -->
+<!-- idea-loop-entry {"kind":"review","round":1,"tier":"light"} -->
 ## 来自 review · 第 1 轮
 ……
 ```
 
 - **一份汇报一个条目**，按时间顺序往下加，前面的不改。标记的 `kind` 有四种：`review`（`from` 写 `impl` 的是实现的汇报，不写的是 review 轮次，两边各自从 1 数）、`verify`（全局验证记录）、`replay`（规则回放）和旧版 `pause`。轮次用 `dyna pr loop next <文件> <review|verify|replay> [impl]` 取。合并前的设计归档也记一个 `from: impl` 的条目（核不过的结论，或给人过目的草稿，加人的批示）。
+- **review 轮次的条目标记带 `tier`**：本轮跨模型评审的档位，`"light"`（轻档）或 `"heavy"`（重档），由编排者照 [`run-a-round.md`](run-a-round.md) 的「判档」写入；没写的旧条目算重档，写了别的值 `dyna pr loop` 拒绝。后面几轮靠它数连续几轮轻档，`dyna pr loop check` 的输出也带上它。
 - **全局验证的结果是 `verify` 条目**（标记 `{"kind":"verify","round":N,"head":"<SHA>"}`），由编排者在每轮跨模型评审之前写入（写法见 [`global-verify.md`](global-verify.md)），记录这一轮的 head、重验分档、结论表、「判断不了」的卡点以及 AI 行为类的实际耗时。起第 N 轮 review 前，`dyna pr loop next <文件> review` 会检查文件里是否已有第 N 轮的 `verify` 条目，没有就拒绝。`verify` 条目是验证记录，不等待批示（`dyna pr loop check` 不把它列为未处理）；归档时标题写「全局验证第 N 轮」。
 - **规则回放的结果是 `replay` 条目**（标记 `{"kind":"replay","round":N}`），由回放 runner 追加（`--run-large`），不由编排者写，轮次自己数。全过的条目末尾已有「做了什么」，算处理完；有没过的用例，条目带「要你决定」，列在 `check` 的未处理里，等人批示、处理后才算完。归档时标题写「规则回放第 N 次」。
 - **人的话逐字记**，原样不摘要；人在一个条目上来回说了几次，就有几组「你的批示 / 做了什么」。
