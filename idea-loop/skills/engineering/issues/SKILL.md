@@ -61,7 +61,7 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 | 任意开着的 | done | 查出已被做掉或验证为不存在，带证据评论，没有活着的 PR |
 | 任意开着的 | canceled | 人决定不做 |
 
-- 项目没开 triage 的（`ISSUE_TRACKER.md` 的状态表写了「triage：跳过」），不翻 triage，也不用 in-design：backlog 直接翻 todo，grill 与设计在 todo 会话里做。
+- 阶段写了「不用」（`ISSUE_TRACKER.md` 对照表里该阶段写成「不用」）：翻不进这个阶段，`set` 会拒；`triage` 不用时 backlog 直接翻 todo，`in-design` 不用时设计在 todo 会话里做。
 - 翻状态前提由 `dyna issues set` / `check` 核（`--skip-design`、`--comment`、证据关闭等细则见 `dyna issues set --help` 与 [references/github.md](references/github.md)）。
 - **一个 issue 几个 PR**（多仓库项目）：每个改到的仓库一个 PR，全部 ready 才 in-review，全部合并才 done；`show / set / reconcile` 均算上「仓库」表里的 PR。
 - done、canceled 之后不再翻；重开是人的事。

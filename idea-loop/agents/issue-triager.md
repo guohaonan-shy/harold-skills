@@ -49,7 +49,7 @@ Linear 项目（`ISSUE_TRACKER.md` 第一个标题写 Linear）照 `idea-loop:is
 | AI 出错，用当时的输入重跑几乎不再错 | canceled | n/N |
 | 付款、丢数据、越权，代码或厂商文档证明会发生 | 照上面三种题判 todo / triage | 「未复现」和依据 |
 
-项目跳过 triage 的（`ISSUE_TRACKER.md` 写了「triage：跳过」），没有 triage 这一行：要人评估的也建议 todo。
+项目 triage 为「不用」的（见 `idea-loop:issues` 的「状态」节），没有 triage 这一行：要人评估的也建议 todo。
 
 ## 评论与交回
 

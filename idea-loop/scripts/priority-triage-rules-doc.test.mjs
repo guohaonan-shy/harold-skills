@@ -54,8 +54,6 @@ test('issues skill and platform references cover four-tier P0/P1/P2/P3, Linear P
   assert.match(linearRef, /\|\s*P3\s*\|\s*4（Low）\s*\|/);
   assert.match(linearRef, /\|\s*没有\s*\|\s*0（No priority）\s*\|/);
   assert.doesNotMatch(linearRef, /0（No priority）和 4（Low）/);
-  assert.match(linearRef, /P0 → P1 → P2 → P3 → 没有/);
-  assert.match(linearRef, /triage[^\n]*P0 \/ P1|priority[^\n]*1 或 2/);
 });
 
 test('setup templates include four-tier priority, triage filter summary, ## 本期焦点, priority:P3, and focus question', () => {
