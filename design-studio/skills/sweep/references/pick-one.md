@@ -6,7 +6,9 @@
 
 **处理了** = 合并了或关掉了。判法只看仓库里分支名以前缀（调用方给的，没给用 `design-sweep/`）开头的 PR，不看清扫记录：
 
-1. 查 PR 列表和远端分支，各存一个临时文件：调用方给了开 PR 的做法，照它查出同样的字段；没给用 `gh pr list --state all --limit 200 --json number,url,state,headRefName,createdAt,body` 和 `git -C <代码目录> ls-remote --heads origin`。
+1. 查两样，各存一个临时文件。调用方给了开 PR 的做法照它查，没给用 `gh` 查：
+   - **PR 列表**：仓库里开着、合并了、关掉了的 PR 全部（不只最近几条，早关掉的也要在），存成 JSON 数组，每条有 `number`、`url`、`state`（`OPEN` / `MERGED` / `CLOSED`）、`headRefName`、`createdAt`、`body`。
+   - **远端分支**：代码目录的远端上所有分支名，一行一个。
 2. 跑 `dyna design sweep pr --prs <PR 文件> --branches <分支文件> [--prefix <前缀>] --json`；任何一个查不出来（没网、没权限、命令报错），改跑 `dyna design sweep pr --unavailable <报错原文> --json`。
 3. 照 `verdict` 做：
 
@@ -53,7 +55,7 @@
 
 ## 4. 开 PR
 
-推分支，开成**可合并**的 PR（不是草稿）。调用方给了开 PR 的做法、截图怎么放上去，照它；没给用 `gh pr create`，截图只放报告，描述里写「截图见清扫报告」。描述写：
+推分支，开成**可合并**的 PR（不是草稿）。调用方给了开 PR 的做法、截图怎么放上去，照它；没给用 `gh` 开，截图只放报告，描述里写「截图见清扫报告」。描述写：
 
 - 改了哪一件、属哪类、依据（原文、组件或标杆零件）；
 - 牵到的状态，每个一对改前改后截图；
