@@ -13,7 +13,7 @@ spec 只给下游 agent 读；人读第 5 步写在会话里的那一段。
 
 2. **落 raw**：上下文里有跟人的讨论才写，照 [`references/raw-template.md`](references/raw-template.md)。
 
-3. **探代码并谈 seam**：没探过就先探，探到 spec 要写的每条现状都能说清在哪、什么时候查的（调 `idea-loop:verify` 核）。改给 agent 读的文档（skill、参考、agent 定义、`AGENTS.md`）时再读 [`references/agent-docs.md`](references/agent-docs.md)。项目目录有 `GLOSSARY.md` 就照 `idea-loop:wiki-conventions` 的「术语表」读它来命名；这一块有 ADR 就守它。涉及用户交互、核心路径或服务端行为且项目目录有 `OBSERVABILITY.md` 时，先调 `idea-loop:observability` 读线上现状与既有埋点，没有就跳过。
+3. **探代码并谈 seam**：没探过就先探，探到 spec 要写的每条现状都能说清在哪、什么时候查的（调 `idea-loop:verify` 核）。改给 agent 读的文档（skill、参考、agent 定义、`AGENTS.md`）时再读 [`references/agent-docs.md`](references/agent-docs.md)。项目目录有 `GLOSSARY.md` 就照 `idea-loop:wiki-conventions` 的「术语表」读它来命名；这一块有 ADR 就守它。涉及用户交互、核心路径或服务端行为且有 `OBSERVABILITY.md` 时，先调 `idea-loop:observability` 读线上现状与既有埋点，没有就跳过。
    seam 是测试喂输入、读输出的公共边界：优先复用已有的、用能用的最高一层，越少越好；要新的提在尽可能高的位置，每个带一行「它能抓到什么、漏掉什么」。人在场摆给人确认，不在场自己定，写进「测试决策」。
 
 4. **写 spec**：写进 `docs/spec/<slug>/<slug>.md`，slug 全局唯一、不同于 transcript 的。frontmatter 照 `idea-loop:wiki-conventions` 的「frontmatter」（`type: spec`），`related` 挂 transcript、相关 spec 与 ADR。完成条件：模板每节都有内容，或写明「不涉及」。
@@ -51,7 +51,7 @@ spec 只给下游 agent 读；人读第 5 步写在会话里的那一段。
 
 同一行为的其他入口（页面、接口、调用方）逐个标纳入还是排除，排除的写理由，只在这里列。
 
-涉及用户交互、核心路径或服务端行为且有 `OBSERVABILITY.md` 时，埋点、日志、指标与看板逐样写这次新增或变更，不涉及的写明不涉及；没有档案就跳过。
+有 `OBSERVABILITY.md` 才写：涉及用户交互、核心路径或服务端行为的，埋点、日志、指标与看板逐样写变动，不涉及的写不涉及。没有档案就跳过，「没有档案」也不写。
 
 只有需要精细 UI 设计（改页面布局、改用户路径、新增页面，或 `DESIGN.md` 没覆盖 / 规范冲突）才加 `### 前端交互` 子小节：每场景一行（触发 → 变化），开头标「待补图：设计冻结时按冻结画布补交互图，替换本节文字」，命令靠有没有这一小节判断 spec 碰不碰 UI；不涉及的不写，按 `DESIGN.md` 或已有组件可复用的局部 UI / a11y 修正也不写（跳过 `in-design`，在 PR 附改前 / 改后截图）。
 
