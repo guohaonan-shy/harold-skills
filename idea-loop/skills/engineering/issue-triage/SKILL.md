@@ -25,7 +25,7 @@ backlog 里的 issue 没人验证过。你把它们交给 `idea-loop:issue-triag
 3. **派子代理**：每个 issue 起一个 `idea-loop:issue-triager`，给 issue 号、项目目录的绝对路径（`<docs>` 就在它下面）和上面 worktree 的绝对路径，kickoff 第一行写「先读 `<插件根目录>/runtime/worker-contract.md`」；**同时最多 5 个**，一个交回再补下一个。它们各自在 issue 上贴证据评论，交回一行 JSON（号、结论、评论链接、建议去向、建议优先级，以及可选的 `relations` 关联提议）。**等本批全部子代理交回后再进入第 4 步。**
 4. **汇总并落关系**：先把本批所有 `relations` 提议汇总消解，再统一写关系并留依据评论：
    - **汇总规则**：① 本批建议 `done` 或 `canceled`（且理由合规范）的 issue，不再为它建组或标挡路；② 同批互指或传递 `group`（如 A↔B、A–B–C）合并为同一组，只开一个父 issue；③ 同批双向 `blocked_by`（B 挡 C 且 C 挡 B）不建环，属同一处冲突的改按 `group` 归组，其余降为 `related`。
-   - **落关系表**（每次落关系都在对应 issue 或父 issue 留依据评论）：
+   - **落关系表**（每次落关系都在对应 issue 或父 issue 留依据评论：首次落关系不带 `--supersede`；同一父 issue 重复巡检更新归组依据时用 `dyna issues note <docs> <父号> <依据文件> --supersede` 隐藏旧归组评论）：
 
      | 关系 | 目标状态 | 执行 | 对翻状态的影响 |
      |---|---|---|---|
@@ -42,8 +42,8 @@ backlog 里的 issue 没人验证过。你把它们交给 `idea-loop:issue-triag
    |---|---|
    | todo + P1 / P2 / P3 | `dyna issues set <docs> todo <号>`，`dyna issues priority <docs> <P1 / P2 / P3> <号>` |
    | triage + P1 / P2 / P3 | `dyna issues set <docs> triage <号>`，`dyna issues priority <docs> <P1 / P2 / P3> <号>`；白天的调度只为指派给本人或 `P0 / P1` 自动开 triage 会话（未指派的 `P2 / P3` 留在 triage 队列） |
-   | done | `dyna issues set <docs> done <号> --comment=<理由>` |
-   | canceled | `dyna issues set <docs> canceled <号> --comment=<理由>` |
+   | done | `dyna issues set <docs> done <号> --comment=<理由> --supersede` |
+   | canceled | `dyna issues set <docs> canceled <号> --comment=<理由> --supersede` |
    | 留在 backlog | 什么都不做 |
 
    项目 triage 为「不用」的（见 `idea-loop:issues` 的「状态」节），没有 triage 这一行。

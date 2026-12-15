@@ -63,7 +63,10 @@ test('issue-session：triage 会话、设计会话、todo 会话三条路，认�
   assert.match(md, /\| todo 会话 \|/);
   assert.match(md, /issues set <docs> triage \$ARGUMENTS/);
   assert.match(md, /issues set <docs> in-progress \$ARGUMENTS/);
-  assert.match(md, /issues set <docs> todo \$ARGUMENTS --comment=/);
+  assert.match(md, /issues set <docs> todo \$ARGUMENTS/);
+  assert.doesNotMatch(md, /spec 已提交到 home/, 'issue-session 不再要求 spec 已提交到 home 流水评论');
+  assert.doesNotMatch(md, /设计已冻结/, 'issue-session 不再要求设计已冻结流水评论');
+  assert.match(md, /dyna issues note <docs> \$ARGUMENTS[^\n]*--supersede/, 'triage 定稿写明 note --supersede 发最终方案摘要');
   assert.match(md, /issues show <docs> \$ARGUMENTS/);
   assert.match(md, /<仓库名>#<号> <标题>/);
   assert.match(md, /issue\/<号>-<slug>/);
@@ -92,7 +95,7 @@ test('issue-session：triage 会话碰 UI 走 design-session.md 判档，轻档�
   assert.ok(step, 'triage 会话有第 2 步「设计」');
   assert.match(step, /references\/design-session\.md/);
   assert.match(step, /判档/);
-  assert.match(step, /issues set <docs> in-design \$ARGUMENTS --comment=/);
+  assert.match(step, /issues set <docs> in-design \$ARGUMENTS(?![^\n]*--comment=)/);
   assert.match(step, /收尾/);
   assert.doesNotMatch(step, /uiux-imagine|design-handoff/, 'triage 会话不含退役名字');
   assert.ok(!existsSync(join(root, 'skills/engineering/issue-session/references/design-handoff.md')), 'design-handoff.md 不存在');
@@ -106,11 +109,14 @@ test('issue-session：设计会话一节——调 uiux-design，冻结提交到 
   const section = md.slice(at, at + 1 + (rest.indexOf('\n## ') < 0 ? rest.length : rest.indexOf('\n## ')));
   assert.match(section, /调 `design-studio:uiux-design`/);
   assert.match(section, /提交到 home/);
-  assert.match(section, /issues set <docs> todo \$ARGUMENTS --comment=/);
+  assert.match(section, /issues set <docs> todo \$ARGUMENTS(?![^\n]*--comment=)/);
+  assert.match(section, /note <docs> \$ARGUMENTS[^\n]*--supersede/, '设计会话仅改了方案时用 note --supersede 发更新摘要');
   assert.match(section, /references\/design-session\.md/);
   // 推翻 spec 的一句只有部分设计会话走到，所以写在 design-session.md 而不在 SKILL.md
   const design = readFileSync(join(root, 'skills/engineering/issue-session/references/design-session.md'), 'utf8');
   assert.match(design, /推翻了 spec 里的某一句[^\n]*issues set <docs> triage \$ARGUMENTS --comment=<推翻的是哪一句>[^\n]*「收尾」/);
+  assert.doesNotMatch(design, /--comment=[^\n]*设计已冻结/, 'design-session 不再要求「设计已冻结」流水 --comment');
+  assert.match(design, /note <docs> \$ARGUMENTS[^\n]*--supersede/, 'design-session 写明仅改方案时用 note --supersede');
   assert.match(section, /收尾/);
   assert.match(section, /完成条件/);
   const todo = md.slice(md.indexOf('## todo 会话'), md.indexOf('## 实现'));
@@ -124,7 +130,9 @@ test('draft-spec：自己校验、跟人定要 grill 的、起草时发现已被
   const md = readFileSync(join(root, 'skills/engineering/issue-session/references/draft-spec.md'), 'utf8');
   assert.match(md, /## 自己校验/);
   assert.match(md, /## 跟人定要 grill 的/);
-  assert.match(md, /issues set <docs> done <号> --comment=/);
+  assert.match(md, /issues set <docs> done <号> --comment=[^\n]*--supersede/);
+  assert.match(md, /issues set <docs> canceled <号> --comment=[^\n]*--supersede/);
+  assert.doesNotMatch(md, /Linear 项目把评论存成文件/, 'draft-spec 的 repro 已直接支持 Linear');
   assert.match(md, /人决定不做的才是 `set canceled`/, '人决定不做才走 canceled，已被做掉的不走');
   assert.match(md, /删掉这份 spec 的草稿/);
   assert.doesNotMatch(md, /gh pr create|gh pr merge/, '不存在的 issue 在分拣里就关了，不再有它的落地 PR');
@@ -135,8 +143,9 @@ test('issue-session：先放着 = set backlog 带评论，下一个会话读评�
   assert.match(md, /## 先放着/);
   assert.match(md, /references\/hold\.md/);
   const hold = readFileSync(join(root, 'skills/engineering/issue-session/references/hold.md'), 'utf8');
-  assert.match(hold, /issues set <docs> backlog \$ARGUMENTS --comment=<停在哪个阶段、有分支就写分支名>/);
-  assert.match(hold, /读这条评论接上/);
+  assert.match(hold, /issues set <docs> backlog \$ARGUMENTS --comment=/);
+  assert.match(hold, /dyna issues show/);
+  assert.match(hold, /读这条未隐藏评论/);
 });
 
 test('issue-session：别的仓库的 worktree 不手写 git 建，多仓库项目交给 dyna worktree embed（references/multi-repo.md）', () => {
@@ -209,6 +218,7 @@ test('issue-triage：三种调用、同时最多 5 个 issue-triager、15 个一
   assert.match(md, /idea-loop:issue-triager/);
   assert.match(md, /issues backlog <docs> 15/);
   assert.match(md, /issues note/);
+  assert.match(md, /--supersede/, 'issue-triage 归组更新与关闭写明 --supersede');
   assert.match(md, /同时最多 5 个/);
   assert.match(md, /『推送』/);
   assert.match(md, /<docs>\/records\/out-of-scope\/<slug>\.md/);
@@ -225,6 +235,7 @@ test('issue-triager：frontmatter 不硬编码 provider model/effort，只读不
   assert.doesNotMatch(md, /复现手段 \|/, '手段表在 verify，这里不再有自己的一张');
   assert.match(md, /\.tmp\/triage\/<号>\//);
   assert.match(md, /issues note/);
+  assert.match(md, /<details>/, 'issue-triager 证据评论模板含 <details> 折叠块');
   assert.match(md, /交回一行 JSON/);
   assert.match(md, /不翻状态/);
 });

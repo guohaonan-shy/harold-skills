@@ -63,6 +63,13 @@ test('the marker rule is written once, in issues 「评论」; the places that r
   assert.ok(section.includes(AI_MARKER), `issues 「评论」 must name the ${AI_MARKER} marker`);
   assert.match(section, /dyna issues note/);
   assert.match(section, /最近一条/);
+  assert.doesNotMatch(section, /Linear 上不加标记/, 'issues 「评论」 must not say Linear omits the marker');
+  assert.match(section, /--supersede/, 'issues 「评论」 must point to --supersede');
+  assert.match(section, /dyna issues hide/, 'issues 「评论」 must point to dyna issues hide');
+  assert.match(section, /dyna issues show/, 'issues 「评论」 must point state/branch/spec/PR reads to dyna issues show');
+  const linear = all.find((f) => f.rel === 'skills/engineering/issues/references/linear.md').lines.join('\n');
+  assert.doesNotMatch(linear, /不加标记/, 'linear.md must not say Linear omits the marker');
+  assert.match(linear, /commentResolve/, 'linear.md must state commentResolve for hiding');
   for (const rel of ['skills/engineering/issue-session/SKILL.md', 'skills/engineering/issue-dispatch/references/morning-summary.md', 'skills/engineering/issue-session/references/draft-spec.md', 'agents/issue-triager.md']) {
     const text = all.find((f) => f.rel === rel).lines.join('\n');
     assert.match(text, /`idea-loop:issues` 的「评论」/, `${rel} must point at issues 「评论」`);

@@ -22,7 +22,7 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 | 父 issue | 它所在的一组（见「一组」）；没有就是单独一个 |
 | 相关（relates to） | 无向关联（强度分界见「blocked by、相关与先放着」） |
 | 挂着的 PR | 这个 issue 的 PR，状态是 draft / ready / merged |
-| 评论 | 停在哪、等什么、为什么关；写法和认法见「评论」 |
+| 评论 | 结论、方案、停顿或关闭原因；见「评论」 |
 
 ## 一组
 
@@ -85,8 +85,10 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 
 ## 评论
 
-- **写**：走 `dyna issues note` 或 `set --comment`，命令把第一行 `<!-- idea-loop -->`（页面不显示）加上，不手写。Linear 上不加标记。
-- **读**：接上次的会话取最近一条 idea-loop 写的评论（GitHub 上认这个标记），它写着上次停在哪、分支叫什么。
+面向人看；状态/分支/spec/PR 读 `dyna issues show`。
+
+- **写/隐藏**：`dyna issues note` / `set --comment` 双端自动加 `<!-- idea-loop -->`；`--supersede` 隐藏旧自动评论（不碰人写的），清理用 `dyna issues hide`。
+- **读**：看最近一条未隐藏的带标记评论了解方案或暂停原因。
 
 ## blocked by、相关与先放着
 
@@ -97,7 +99,7 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 - **被别的 issue 挡**：用平台的 blocked by；调度跳过还被挡着的 todo。
 - **相关**：用平台的 relates to：`dyna issues related add / remove / list`。
 - **等人给条件**：评论「等你：X」，回 backlog。
-- **先放着**：`dyna issues set <docs> backlog <号> --comment=<停在哪、分支名>`，评论必填。
+- **先放着**：`dyna issues set <docs> backlog <号> --comment=<停在哪、在等什么>`，评论必填。
 
 ## 开一个 issue
 

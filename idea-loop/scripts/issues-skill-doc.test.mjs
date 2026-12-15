@@ -112,3 +112,13 @@ test('the issues SKILL.md points at its own reference for category and spec deta
   assert.match(body, /references\/category-and-spec\.md/);
   assert.ok(existsSync(join(skillDir, 'references', 'category-and-spec.md')));
 });
+
+test('评论 section unifies marker across GitHub and Linear and points to --supersede and dyna issues hide', () => {
+  const commentSec = body.slice(body.indexOf('## 评论'), body.indexOf('## blocked by'));
+  assert.doesNotMatch(commentSec, /Linear 上不加标记/);
+  assert.match(commentSec, /--supersede/);
+  assert.match(commentSec, /dyna issues hide/);
+  assert.match(commentSec, /dyna issues show/);
+  const linear = read(skillDir, 'references', 'linear.md');
+  assert.doesNotMatch(linear, /不加标记/);
+});

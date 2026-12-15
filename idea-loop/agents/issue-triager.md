@@ -53,7 +53,21 @@ Linear 项目（`ISSUE_TRACKER.md` 第一个标题写 Linear）的号形如 `ENG
 
 ## 评论与交回
 
-把评论正文写进 `.tmp/triage/<号>/comment.md`，`dyna issues note <docs> <号> .tmp/triage/<号>/comment.md` 贴上（标记由命令加，见 `idea-loop:issues` 的「评论」），它打印出这条评论的地址（`#<号>: 已评论 <链接>`，Linear 的号不带 `#`）。内容：结论、证据、建议去向与理由；issue 正文缺必填节的，把查到的补在评论里。判不了的评论分两栏：「已查清」（已经确认的）和「还要你补」（要人补什么，具体到一个问题）。
+把评论正文写进 `.tmp/triage/<号>/comment.md`，`dyna issues note <docs> <号> .tmp/triage/<号>/comment.md` 贴上（标记由命令加，见 `idea-loop:issues` 的「评论」），它打印出这条评论的地址（`#<号>: 已评论 <链接>`，Linear 的号不带 `#`）。顶部 3 行只写结论、复现判定与建议去向，原始命令、输出与查到的必填节补充收进 `<details>` 折叠块：
+
+```markdown
+- **结论**：<一句话结论>
+- **复现**：<已复现 / 未复现 / 判断不了，一句原因>
+- **建议去向**：<todo / triage / done / canceled / backlog>（<优先级或原因>）
+
+<details>
+<summary>复现命令与原始输出</summary>
+
+<跑过的命令、原样输出、查到的必填节补充、关联依据>
+</details>
+```
+
+判不了的评论另分两栏写清「已查清」（已经确认的）和「还要你补」（要人补什么，具体到一个问题）。
 
 交回一行 JSON，别的不写；`comment` 填上面取到的评论地址，不自己拼；有关联时带 `relations`（无则省或 `[]`）：
 
