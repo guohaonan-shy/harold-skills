@@ -88,18 +88,21 @@ func readCode(root, file string) string {
 // are paths relative to the repository root; the code is read from codeRoot (the archive's root when empty).
 //
 // `matched` is one entry per (object, file): `rule: 'code'`, or `rule: 'import'` with `via`, the registered code
-// file that imports it. `states` carry `via`: the ids of the pages / components that put them in. `totalStates` is
-// how many states the archive has, so a caller can say "n of m". Affected adds `unmatched`: the changed files no
-// object claimed (a global style, an import through an alias), for the caller to list.
+// file that imports it. `states` carry `via`: the ids of the pages / components that put them in. `journeys` lists
+// every journey whose path crosses at least one affected state (sorted by id, deduplicated), each with `id`,
+// `intent`, and its sorted deduplicated `matchedStates`. `totalStates` is how many states the archive has, so a
+// caller can say "n of m". Affected adds `unmatched`: the changed files no object claimed (a global style, an
+// import through an alias), for the caller to list.
 func AffectedByFiles(a *archive.Archive, files []string, codeRoot string) *frontmatter.Map {
 	m := affectedByFiles(a, files, codeRoot)
-	return obj("matched", m.matched, "states", m.states, "totalStates", float64(m.total))
+	return obj("matched", m.matched, "states", m.states, "journeys", m.journeys, "totalStates", float64(m.total))
 }
 
 type affectedResult struct {
 	matched   []any
 	unmatched []any
 	states    []any
+	journeys  []any
 	total     int
 }
 
@@ -200,9 +203,25 @@ func affectedByFiles(a *archive.Archive, files []string, codeRoot string) affect
 	}
 
 	sort.Strings(stateOrder)
+	affectedStates := make(map[string]bool, len(stateOrder))
 	states := []any{}
 	for _, id := range stateOrder {
+		affectedStates[id] = true
 		states = append(states, obj("id", id, "page", nilIf(archive.PageOfState(a.Objects[id])), "via", strList(stateVia[id])))
+	}
+	journeys := []any{}
+	for _, j := range sortObjects(archive.ObjectsOfKind(a, "journey")) {
+		var hit []string
+		for _, stop := range journeyPath(j) {
+			if affectedStates[stop.state] && !containsStr(hit, stop.state) {
+				hit = append(hit, stop.state)
+			}
+		}
+		if len(hit) == 0 {
+			continue
+		}
+		sort.Strings(hit)
+		journeys = append(journeys, obj("id", j.ID, "intent", nn(fmGet(j.FM, "intent")), "matchedStates", strList(hit)))
 	}
 	claimed := map[string]bool{}
 	for k := range matchedKeys {
@@ -214,7 +233,7 @@ func affectedByFiles(a *archive.Archive, files []string, codeRoot string) affect
 			unmatched = append(unmatched, n)
 		}
 	}
-	return affectedResult{matched: matched, unmatched: unmatched, states: states, total: len(archive.ObjectsOfKind(a, "state"))}
+	return affectedResult{matched: matched, unmatched: unmatched, states: states, journeys: journeys, total: len(archive.ObjectsOfKind(a, "state"))}
 }
 
 func gitRun(codeRoot string, args ...string) (string, string, error) {
@@ -267,5 +286,5 @@ func Affected(a *archive.Archive, since, codeRoot string) (*frontmatter.Map, err
 		}
 	}
 	r := affectedByFiles(a, files, codeRoot)
-	return obj("since", rev, "commit", commit, "changedFileCount", float64(len(files)), "matched", r.matched, "unmatched", r.unmatched, "states", r.states, "totalStates", float64(r.total)), nil
+	return obj("since", rev, "commit", commit, "changedFileCount", float64(len(files)), "matched", r.matched, "unmatched", r.unmatched, "states", r.states, "journeys", r.journeys, "totalStates", float64(r.total)), nil
 }
