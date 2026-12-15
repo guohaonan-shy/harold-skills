@@ -10,7 +10,7 @@
 
 1. 画布目录无画布时跑 `dyna design canvas init "<项目目录>/docs/design/tmp/<设计名>/canvas"` 建新画布；已有画布不建。
 2. 先读既有偏好（`TASTE.md`、`DESIGN.md` 的 `## Taste`、档案里的「否掉过」），排除项不再放进候选。
-3. 需要参考时起 `design-studio:uiux-imaginer` 找参考并把候选零件拆进 `docs/design/tmp/<设计名>/taste/`；也可由会话直接照 `design-studio:taste` 在 `taste/` 摆出候选零件。
+3. 需要参考时起 `design-studio:uiux-imaginer` 找参考并把候选零件拆进 `docs/design/tmp/<设计名>/taste/`；也可由会话直接照 `design-studio:taste` 在 `taste/` 摆出候选零件。会话自己摆零件前读 [design/design-law.md](design/design-law.md)，摆出前对 [design/slop.md](design/slop.md) 的静态一节过一遍。
 4. **并排放「现在的样子」**：改已上线界面时，把当前线上的样子放一块在候选零件旁边，方便人看出到底变了什么。
 5. 调 `design-studio:taste`（走「做设计时」入口）在对话里用能点的候选零件请人挑。**只画零件，不画整页，不请评委。**
 
