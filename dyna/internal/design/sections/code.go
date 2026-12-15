@@ -25,7 +25,6 @@ func source(name string) string {
 
 var commentLine = regexp.MustCompile(`^\s*//`)
 
-// compact is a function's source as it is printed: full-line comments and blank lines dropped, so the code stays short.
 func compact(name string) string {
 	var out []string
 	for _, l := range strings.Split(source(name), "\n") {
