@@ -698,8 +698,8 @@ const NO_DIGEST = { session: { tools: {}, referoCalls: 0 }, subagents: { tools: 
 
 /**
  * Run one `claude -p` to the end, through `dyna agent claude run`: the event stream is kept at `streamPath`, and the
- * command reads it as it comes. With `watch`, the first plugin-agent or browser tool call in the stream ends the session
- * at once and is returned as `escalation`. `plugin` (a plugin dir) also means the unattended run: permissions are skipped.
+ * command reads it as it comes. With `watch`, the first plugin-agent or browser tool call (an MCP browser tool, or Bash
+ * running playwright-cli) in the stream ends the session at once and is returned as `escalation`. `plugin` (a plugin dir) also means the unattended run: permissions are skipped.
  * Resolves `{ status, stderr, escalation, timedOut, digest }`: `status` is claude's own exit code, `digest` what the session did.
  */
 async function runClaude({ prompt, plugin, cwd, streamPath, timeoutMs, watch, env, model }) {

@@ -25,7 +25,6 @@ func source(name string) string {
 
 var commentLine = regexp.MustCompile(`^\s*//`)
 
-// compact is a function's source for the Playwright MCP: full-line comments and blank lines dropped (the tool echoes the code).
 func compact(name string) string {
 	var out []string
 	for _, l := range strings.Split(source(name), "\n") {
@@ -37,7 +36,7 @@ func compact(name string) string {
 	return strings.Join(out, "\n")
 }
 
-// withTime is the text of a function `browser_run_code_unsafe` takes: `fn(page, C, T)` (and `D`, the picture kit, when
+// withTime is the text of a function `playwright-cli run-code` takes: `fn(page, C, T)` (and `D`, the picture kit, when
 // asked for) with the kits built inside it.
 func withTime(fn string, c Obj, kit string, withDiff bool) string {
 	var b strings.Builder
@@ -69,7 +68,7 @@ func BuildStepCode(ms any) (string, error) {
 
 const clickSelector = `a[href],button,summary,input:not([type="hidden"]),select,textarea,[role="button"],[role="link"],[role="tab"],[role="menuitem"],[role="checkbox"],[role="radio"],[role="switch"],[tabindex]:not([tabindex="-1"])`
 
-// BuildMeasureCode is the text of the function `browser_run_code_unsafe` takes. config is
+// BuildMeasureCode is the text of the function `playwright-cli run-code` takes. config is
 // { state?, entry?, section?, page?, sections: [{id, locate, scrollDriven?}], viewport, theme, motion?, reload? }:
 // state is whose picture it is (the entry state, or — with section — a state inside one of its sections); reload lets
 // the code start the page time itself and reload the page once when `time` was not run (an entry state); a state
