@@ -21,7 +21,7 @@ Linear 项目（`ISSUE_TRACKER.md` 第一个标题写 Linear）的号形如 `ENG
 4. **复现**：调 `idea-loop:verify`（没调就是还没复现），按场景表对应行做到第 3 步下结论。证据落在「不算数的」一栏即没复现：评论和交回 `conclusion` 写「没复现」或「判断不了」，不写「属实」。复现测试不提交，测试、日志、输出、截图放 `.tmp/triage/<号>/`，只读回判断用的一两行；起浏览器前跑 `dyna runtime show 浏览器`。评论写：
    - 逻辑 / 数据 / API：白话写测了什么、看到什么、本该是什么，带具体例子。
    - 界面问题：截图位置和一句说明（标注调 `idea-loop:evidence`「视图菜单」）。
-   - 线上数据 / 日志 / 性能：查询范围、时间与结果（数字列小表）。
+   - 线上数据 / 日志 / 性能：查询范围、时间与结果（数字列小表）。项目目录有 `OBSERVABILITY.md` 时先调 `idea-loop:observability` 查线上信号与影响范围，没有就跳过这句。
 
    复现到了 → 建议 todo 或 triage（bug 见「建议去向」）；推翻 issue 说法的写「修正：issue 原先认为 X，实测是 Y」。复现不出的 bug 照「bug 复现不出」，其余复现不出 → 建议 canceled；均写清试了什么、卡在哪、何时对哪提交核的、手段。声称复现到了的评论草稿贴前跑 `dyna issues repro --file .tmp/triage/<号>/comment.md`，退出 1 回本步。
 5. **打分类**：模块 `dyna issues type <docs> <号> <父类>[/<子类>]`（见 `ISSUE_TRACKER.md`「分类 label」；无贴切的不打，评论写新分类名）；类型 `dyna issues kind <docs> <号> <bug|feature|improvement>`（Linear 照 `idea-loop:issues` 的 Linear 做法）。
