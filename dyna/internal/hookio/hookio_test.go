@@ -58,6 +58,60 @@ func TestParseCamelCasePayloads(t *testing.T) {
 	}
 }
 
+func TestParseCamelCaseMCPToolCall(t *testing.T) {
+	cases := []struct {
+		name       string
+		json       string
+		wantServer string
+		wantTool   string
+	}{
+		{
+			name:       "PascalCase",
+			json:       `{"conversationId":"c1","hookEventName":"PreToolUse","cwd":"/ws","toolCall":{"id":"tc1","name":"call_mcp_tool","args":{"ServerName":"linear-mock_linear","ToolName":"save_issue"}}}`,
+			wantServer: "linear-mock_linear",
+			wantTool:   "save_issue",
+		},
+		{
+			name:       "camelCase",
+			json:       `{"conversationId":"c1","hookEventName":"PreToolUse","toolCall":{"id":"tc2","name":"call_mcp_tool","args":{"serverName":"linear","toolName":"save_comment"}}}`,
+			wantServer: "linear",
+			wantTool:   "save_comment",
+		},
+		{
+			name:       "snake_case",
+			json:       `{"conversationId":"c1","hookEventName":"PreToolUse","toolCall":{"id":"tc3","name":"call_mcp_tool","args":{"server_name":"Linear","tool_name":"get_issue"}}}`,
+			wantServer: "Linear",
+			wantTool:   "get_issue",
+		},
+		{
+			name:       "missing args",
+			json:       `{"conversationId":"c1","hookEventName":"PreToolUse","toolCall":{"id":"tc4","name":"call_mcp_tool","args":{}}}`,
+			wantServer: "",
+			wantTool:   "",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ev, ok := hookio.Parse(strings.NewReader(tc.json))
+			if !ok {
+				t.Fatal("expected ok")
+			}
+			if ev.Protocol != hookio.ProtocolCamel {
+				t.Fatalf("got protocol %v, want ProtocolCamel", ev.Protocol)
+			}
+			if ev.ToolName != "call_mcp_tool" {
+				t.Fatalf("got ToolName %q, want call_mcp_tool", ev.ToolName)
+			}
+			if ev.MCPServer != tc.wantServer || ev.MCPTool != tc.wantTool {
+				t.Fatalf("got MCP (%q, %q), want (%q, %q)", ev.MCPServer, ev.MCPTool, tc.wantServer, tc.wantTool)
+			}
+			if ev.IsShellTool() {
+				t.Fatal("call_mcp_tool must not be shell tool")
+			}
+		})
+	}
+}
+
 func TestSnakeCaseOutputs(t *testing.T) {
 	ev := hookio.Event{Protocol: hookio.ProtocolSnake}
 

@@ -31,6 +31,8 @@ type Event struct {
 	ToolID    string
 	Command   string
 	FilePath  string
+	MCPServer string
+	MCPTool   string
 }
 
 var camelKeys = []string{
@@ -97,6 +99,8 @@ func ParseBytes(raw []byte) (Event, bool) {
 		if args, ok := tc["args"].(map[string]any); ok {
 			ev.Command = firstString(args, "CommandLine", "command", "commandLine")
 			ev.FilePath = firstString(args, "Path", "path", "file_path", "filePath")
+			ev.MCPServer = firstString(args, "ServerName", "serverName", "server_name")
+			ev.MCPTool = firstString(args, "ToolName", "toolName", "tool_name")
 		}
 	}
 
