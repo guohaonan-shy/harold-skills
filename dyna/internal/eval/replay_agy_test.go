@@ -199,7 +199,6 @@ func TestReplayAgyHarness(t *testing.T) {
 			t.Fatalf("stdout missing harness label:\n%s", r.stdout)
 		}
 
-		// Verify plugin staging and rules injection from fake-agy probe log.
 		rawLog, err := os.ReadFile(env.log + ".json")
 		if err != nil {
 			t.Fatalf("read probe log: %v", err)
@@ -233,7 +232,6 @@ func TestReplayAgyHarness(t *testing.T) {
 			}
 		}
 
-		// Verify artifact.md does not include .agents/plugins/ or .agents/rules/ as changed files.
 		mDir := runDirRe.FindStringSubmatch(r.stdout)
 		if mDir == nil {
 			t.Fatalf("no run dir in stdout:\n%s", r.stdout)
@@ -247,7 +245,6 @@ func TestReplayAgyHarness(t *testing.T) {
 			t.Fatalf("artifact.md polluted with .agents/ files:\n%s", string(afterArt))
 		}
 
-		// Verify --settle preserves harness field.
 		_ = os.WriteFile(filepath.Join(env.caseDir, "annotations.md"),
 			[]byte("# demo\n- 推翻 "+res.RunID+" 改后=否 ｜ 人工复核\n"), 0o644)
 		settleRes := execDyna(t, os.Environ(), "eval", "replay",
@@ -321,7 +318,6 @@ func TestReplayAgyHarness(t *testing.T) {
 
 	t.Run("judge fallback when codex unavailable: prefers cross-family claude, else agy marked same-family", func(t *testing.T) {
 		t.Parallel()
-		// With RETRO_CLAUDE_BIN available: falls back to cross-family claude.
 		envCross := setupE2E(t, e2eSetupOpts{
 			before: "reply: plain",
 			after:  "reply: FIXED",
@@ -340,7 +336,6 @@ func TestReplayAgyHarness(t *testing.T) {
 			t.Fatalf("cross fallback: judge=%q stdout=%s", resCross.Judge, rCross.stdout)
 		}
 
-		// With neither codex nor claude: falls back to agy and marks same-family.
 		envSame := setupE2E(t, e2eSetupOpts{
 			before: "reply: plain",
 			after:  "reply: FIXED",
