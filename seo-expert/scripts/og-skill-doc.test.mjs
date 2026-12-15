@@ -114,8 +114,6 @@ test('the layout notes keep no copy of the default title sizes, and point at the
   assert.match(LAYOUTS, /dyna seo og/);
 });
 
-// Plugin references must not hardcode repo-internal Go source paths or upward escapes outside the plugin root;
-// default title sizes are described semantically via `dyna seo og`.
 test('the layout and template docs describe default title sizes via dyna seo og without repo-internal source paths', () => {
   for (const [label, text] of [['layouts.md', LAYOUTS], ['templates.md', TEMPLATES]]) {
     assert.match(text, /`dyna seo og`/, `${label} should point to dyna seo og for default title sizes`);

@@ -517,7 +517,6 @@ func relativeTargetPath(raw string) (string, bool) {
 	return t, true
 }
 
-// repoRootOf walks up from start looking for a .git directory or file (worktree) and returns its parent directory.
 func repoRootOf(start string) string {
 	for dir := start; ; dir = filepath.Dir(dir) {
 		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
@@ -537,8 +536,6 @@ func hasFileExt(base string) bool {
 	return dot > 0 && dot < len(base)-1
 }
 
-// normalizeBacktickToken strips surrounding punctuation and query/fragment suffixes from a whitespace-delimited
-// token inside an inline backtick code span, returning ("", false) when it is not a candidate relative path.
 func normalizeBacktickToken(raw string) (string, bool) {
 	t := strings.Trim(raw, "'\"(),;[]")
 	if t == "" {
@@ -638,8 +635,6 @@ func backtickPathEscapes(tok, fileDir, realPluginRoot, repoRoot string) bool {
 	return false
 }
 
-// extractFrontmatter splits leading YAML frontmatter bounded by --- lines.
-// Returns the raw YAML text inside the fence and true when a closing --- fence is present.
 func extractFrontmatter(text string) (string, bool) {
 	s := strings.ReplaceAll(text, "\r\n", "\n")
 	if !strings.HasPrefix(s, "---\n") {

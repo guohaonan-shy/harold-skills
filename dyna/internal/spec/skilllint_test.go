@@ -768,7 +768,6 @@ func TestChangedChecksReferenceFileLinksWithoutCharOrCommandLimits(t *testing.T)
 
 func TestBacktickRelativePathEscapingPluginRoot(t *testing.T) {
 	w := newWorkspace(t)
-	// Mark w.root as a git repository root so repo-root relative paths resolve against it.
 	writeFile(t, filepath.Join(w.root, ".git", "HEAD"), "ref: refs/heads/main\n")
 	writeFile(t, filepath.Join(w.root, "dyna", "internal", "seo", "og", "og.go"), "package og\n")
 	writeFile(t, filepath.Join(w.root, "scripts", "no-project-leak.test.mjs"), "// test\n")
