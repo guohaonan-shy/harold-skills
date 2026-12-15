@@ -54,7 +54,7 @@ description 常驻每轮上下文，只写触发路由所需信息（细则见 [
 
 ### 5. Eval 策略
 
-**改 skill 的每处改动都要写明怎么验**：spec 杠杆诊断每处末尾一行「验证：」（检查 / 回放 / 目标用例 / 不改行为 / 判不了，见 [agent-docs.md](idea-loop/skills/engineering/to-spec/references/agent-docs.md)）。回放和目标用例是 skill 改动的验收手段（`dyna eval replay`，用例在 `idea-loop/evals/retro/cases/`）：改前「否」改后「是」才生效；能机械判定的写检查。不做主观定量 baseline；目标项目 AI 流水线评测归 `ai-eval`。
+**改 skill 的每处改动都要写明怎么验**：spec 杠杆诊断每处末尾一行「验证：」（检查 / 回放 / 目标用例 / 不改行为 / 判不了，定义见 [agent-docs.md](idea-loop/skills/engineering/to-spec/references/agent-docs.md)）。回放和目标用例是 skill 改动的验收手段（`dyna eval replay`，用例在 `idea-loop/evals/retro/cases/`，改前「否」改后「是」才算生效），但**冻结重型回放扩张**：不再为每次小文字微调新增重型回放现场，收敛为守护核心路由与底线回归（`core`/`guard`）+ 换代模型时的消融减法（`dyna eval ablate`）；能机械判定的规则直接写检查，不做主观定量 baseline，目标项目的 AI 流水线评测归 `ai-eval`。
 
 **路由用例**：一句原话加必载/禁载 skill（可选 reference），只跑改后插件前几轮、代码判，放 `idea-loop/evals/route/cases/<用例>/case.json`；新加模型可调 skill 须同改动带用例。**路由回归**：`dyna eval route --changed origin/<基准分支>`，退出 1 即挡（改 description 或增删 skill 跑整套，只改正文或 `references/` 跑期望含它的，没碰 skill 零花费退出 0；细则见 `dyna eval route --help`）。
 

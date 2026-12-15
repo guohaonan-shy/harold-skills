@@ -892,34 +892,44 @@ type NewIssueOpts struct {
 	Repo        string
 }
 
-// NewIssue opens an issue after checking it: the body has its five sections, the categories exist, `todo` comes
-// with a priority, and no open issue has the same title. Labels: `status:todo` for todo (backlog has none),
-// `priority:*`, `kind:*`, `type:*`. Returns the new number. Nothing is created unless every check passed.
-func NewIssue(gh GH, types *Types, o NewIssueOpts) (int, error) {
+// checkNewIssue is what `new` checks before reading anything, on either platform: a title, the state (backlog by
+// default, or todo with a priority), the priority and kind values, and the body's five sections. Returns the state.
+func checkNewIssue(o NewIssueOpts) (string, error) {
 	if strings.TrimSpace(o.Title) == "" {
-		return 0, fmt.Errorf("没给标题")
+		return "", fmt.Errorf("没给标题")
 	}
 	state := o.State
 	if state == "" {
 		state = "backlog"
 	}
 	if state != "backlog" && state != "todo" {
-		return 0, fmt.Errorf("--state 只能是 backlog 或 todo（给的是「%s」）", state)
+		return "", fmt.Errorf("--state 只能是 backlog 或 todo（给的是「%s」）", state)
 	}
 	if o.Priority != "" && !contains(Priorities, o.Priority) {
-		return 0, fmt.Errorf("--priority 只能是 %s（给的是「%s」）", strings.Join(Priorities, " / "), o.Priority)
+		return "", fmt.Errorf("--priority 只能是 %s（给的是「%s」）", strings.Join(Priorities, " / "), o.Priority)
 	}
 	if o.Kind != "" && !contains(Kinds, o.Kind) {
-		return 0, fmt.Errorf("--kind 只能是 %s（给的是「%s」）", strings.Join(Kinds, " / "), o.Kind)
+		return "", fmt.Errorf("--kind 只能是 %s（给的是「%s」）", strings.Join(Kinds, " / "), o.Kind)
 	}
 	if o.Kind == RolloutKind {
-		return 0, fmt.Errorf("--kind=%s 只给放量父 issue：带 --project=<号>… 和 --sub=<号>… 开（一个普通 issue 不带这个 kind）", RolloutKind)
+		return "", fmt.Errorf("--kind=%s 只给放量父 issue：带 --project=<号>… 和 --sub=<号>… 开（一个普通 issue 不带这个 kind）", RolloutKind)
 	}
 	if state == "todo" && o.Priority == "" {
-		return 0, fmt.Errorf("开成 todo 要带 --priority（%s）", strings.Join(Priorities, " / "))
+		return "", fmt.Errorf("开成 todo 要带 --priority（%s）", strings.Join(Priorities, " / "))
 	}
 	if errs := BodyErrors(o.Body); len(errs) > 0 {
-		return 0, fmt.Errorf("正文不合格，没开：%s", strings.Join(errs, "；"))
+		return "", fmt.Errorf("正文不合格，没开：%s", strings.Join(errs, "；"))
+	}
+	return state, nil
+}
+
+// NewIssue opens an issue after checking it: the body has its five sections, the categories exist, `todo` comes
+// with a priority, and no open issue has the same title. Labels: `status:todo` for todo (backlog has none),
+// `priority:*`, `kind:*`, `type:*`. Returns the new number. Nothing is created unless every check passed.
+func NewIssue(gh GH, types *Types, o NewIssueOpts) (int, error) {
+	state, err := checkNewIssue(o)
+	if err != nil {
+		return 0, err
 	}
 	typeLabelsOf, err := TypeSet(types, o.Types)
 	if err != nil {

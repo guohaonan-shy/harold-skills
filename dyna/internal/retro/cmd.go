@@ -3,16 +3,10 @@
 package retro
 
 import (
-	"bytes"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
-	"sort"
 	"strconv"
-	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -55,78 +49,9 @@ func leaf(use, short string, run func(cmd *cobra.Command, args []string) error) 
 	return c
 }
 
-func writeJSON(w io.Writer, v any) error {
-	var b bytes.Buffer
-	enc := json.NewEncoder(&b)
-	enc.SetEscapeHTML(false)
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(v); err != nil {
-		return err
-	}
-	_, err := w.Write(b.Bytes())
-	return err
-}
-
 // Command is the `retro` module.
 func Command(d Deps) *cobra.Command {
-	root := registry.Group("retro", "retro：候选池的计数与重新出现、会话记录的摘要与定位")
-
-	pool := registry.Group("pool", "候选池（docs/records/retro-candidates/）")
-	pool.AddCommand(
-		leaf("count <pool-dir>", "数候选池里每个候选出现过几次（不同会话数，已推翻的不算），到 3 次算过线；文件格式不对就列出来（退出 2）", func(cmd *cobra.Command, args []string) error {
-			if len(args) == 0 || args[0] == "" {
-				return fmt.Errorf("usage: dyna retro pool count <pool-dir>")
-			}
-			dir := args[0]
-			entries, err := os.ReadDir(dir)
-			if err != nil {
-				return fmt.Errorf("retro-pool-count: cannot read %s: %v", dir, err)
-			}
-			var names []string
-			for _, e := range entries {
-				if strings.HasSuffix(e.Name(), ".md") && e.Name() != "index.md" {
-					names = append(names, e.Name())
-				}
-			}
-			sort.Strings(names)
-			var files []PoolFile
-			for _, n := range names {
-				b, err := os.ReadFile(filepath.Join(dir, n))
-				if err != nil {
-					return fmt.Errorf("retro-pool-count: cannot read %s: %v", dir, err)
-				}
-				files = append(files, PoolFile{File: n, MD: string(b)})
-			}
-			res := CountPool(files)
-			if err := writeJSON(d.out(), res); err != nil {
-				return err
-			}
-			if len(res.Problems) > 0 {
-				return &nexterr.Exit{Code: 2}
-			}
-			return nil
-		}),
-		leaf("reopened <candidate-file>", "被驳回的候选自上次驳回以来有没有新的会话出现：从 git 历史答（候选文件要在 git 仓库里）；答不了（状态不是驳回、驳回还没提交）退出 2", func(cmd *cobra.Command, args []string) error {
-			if len(args) == 0 || args[0] == "" {
-				return fmt.Errorf("usage: dyna retro pool reopened <candidate-file>")
-			}
-			res, err := CheckReopened(args[0], func(p string) (string, error) {
-				b, err := os.ReadFile(p)
-				return string(b), err
-			})
-			var un Unanswerable
-			switch {
-			case errors.As(err, &un):
-				return &nexterr.Exit{Code: 2, Msg: "retro-pool-reopened: " + un.Error()}
-			case err != nil && os.IsNotExist(err):
-				return &nexterr.Exit{Code: 2, Msg: "retro-pool-reopened: " + err.Error()}
-			case err != nil:
-				return err
-			}
-			return writeJSON(d.out(), res)
-		}),
-	)
-	root.AddCommand(pool)
+	root := registry.Group("retro", "retro：会话记录的摘要与定位")
 
 	digest := leaf("digest <transcript.jsonl>", "把一份会话记录压成人的发言，每条带上它前一条 AI 回复的结论；人在提问卡片里的回答也是一条人的发言，标着「提问卡片」，带着题干和选项；别的工具调用和输出、压缩摘要都没有", func(cmd *cobra.Command, args []string) error {
 		if len(args) == 0 || args[0] == "" {

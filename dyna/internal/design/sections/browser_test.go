@@ -2,7 +2,7 @@ package sections
 
 // The browser side of the sections command, run for real: testdata/browser/browser.test.mjs hands the code `measure`,
 // `shoot`, `screen`, `cover`, `time`, `step` and `pinned` print to a Playwright page (the code is Playwright code by
-// design: the session runs it through the Playwright MCP) and checks what it measured and shot. The code builders,
+// design: the session runs it with `playwright-cli run-code`) and checks what it measured and shot. The code builders,
 // the `sections` command and the PNG decoding and comparison all answer from this package and package ui, through the
 // helper binary testdata/sectionscli; nothing here reads the old idea-loop scripts.
 //

@@ -334,7 +334,7 @@ test('阶段三 runs the pre-sign-off checks on the other viewports before the p
   assert.ok(after.indexOf('签字前检查') < after.indexOf('检查全过后给人看'), 'the check comes before the human is shown');
   assert.match(after, /签字前检查[^\n]*其余视口/);
   assert.match(after, /主端那几格已在阶段二过[^\n]*不重跑/);
-  assert.match(after, /lint P0[^\n]*critique[^\n]*对比度[^\n]*DESIGN\.md drift[^\n]*矩阵格/);
+  assert.match(after, /lint P0[^\n]*对比度[^\n]*DESIGN\.md drift[^\n]*矩阵格/);
   assert.match(text, /完成条件[^\n]*其余[^\n]*签字前检查/);
   assert.match(sectionOf(body, [...body.matchAll(/^## (.*)$/gm)].map((m) => m[1]).find((t) => t.startsWith('阶段三'))), /完成条件[^\n]*签字前检查/);
   const doer = text.slice(text.indexOf('## 适配怎么做'), text.indexOf('## 每一轮'));

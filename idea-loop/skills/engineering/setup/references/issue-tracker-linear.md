@@ -1,6 +1,6 @@
 # Issue tracker：Linear
 
-这个项目的需求以 Linear issue 的形式进来。阶段由 `dyna issues` 按下方对照表读写；其余字段（读全文与评论、开 issue、优先级、分类、评论、挂子 issue）用 Linear 的 MCP，做法见 `idea-loop:issues` 的 Linear 做法（调它）；翻阶段的前提、PR 怎么算、正文格式由 `dyna issues` 判。
+这个项目的需求以 Linear issue 的形式进来。读写 issue 都走 `dyna issues`（和 GitHub 项目同一套命令，Linear 上各字段是什么见 `idea-loop:issues` 的 Linear 做法），阶段按下方对照表读写；翻阶段的前提、PR 怎么算、正文格式由 `dyna issues` 判。
 
 issue 是需求的入口，也是工作的队列：idea-loop 的调度给每个 triage、todo 的 issue 出一个会话（一个 issue 一个会话），从评估、设计一路走到实现合并。要做的事写在 spec 里（`docs/spec/<slug>/` 下的文件，工单也在那里），issue 里不放 spec 正文。
 
@@ -21,7 +21,7 @@ issue 是需求的入口，也是工作的队列：idea-loop 的调度给每个 
 | in-progress | `<In Progress 状态名> + <label 或无>` | | 会话认领时 `dyna issues set` 翻；父 issue 由它的 triage 会话整组讨论完翻 |
 | in-review | `<In Progress 或 In Review 状态名> + <label 或无>` | `<如 In Review + in-review，没有留空>` | PR 全部转 ready 后由会话 `dyna issues set` 翻 |
 | done | `<Done 状态名> + 无` | | 全部 PR 合并后由平台关或会话 `dyna issues set` 翻；没有 PR、凭证据关的由会话翻；父 issue 由 `reconcile` 翻（见「父 issue」） |
-| canceled | `<Canceled 状态名> + 无` | `<Duplicate 状态名，没有留空>` | 由会话 `dyna issues set` 翻；重复的先 `set canceled` 再用 `save_issue` 写 `duplicateOf` 指向原 issue |
+| canceled | `<Canceled 状态名> + 无` | `<Duplicate 状态名，没有留空>` | 由会话 `dyna issues set` 翻；重复的用 `set canceled <号> --duplicate-of=<原号>` |
 
 triage：用 / 不用
 
@@ -33,7 +33,7 @@ triage：用 / 不用
 
 Parent auto-close：开 / 没开
 
-（选一个写在这一行，人在 Settings > Team > Workflow 看过的。开着时，子 issue 全标为 Done，父 issue 自动 Done；没开，或有子 issue 被取消而没触发的，父 issue 由人手动关。）
+（选一个写在这一行，setup 从团队设置读出的（Settings > Team > Workflow）。开着时，子 issue 全标为 Done，父 issue 自动 Done；没开，或有子 issue 被取消而没触发的，父 issue 由人手动关。）
 
 ## 优先级
 

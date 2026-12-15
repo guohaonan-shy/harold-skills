@@ -1,0 +1,10 @@
+{
+  "source": "spec design-studio-sweep-acceptance（issue #667）工单 03：轻档（只有挑中清单、没有整页定稿）的验收只核选定的零件，零件以外跟档案截图的不同不拦，零件认不出来才是没做完。新能力，没有历史上人的原话；改前取集成分支上工单 02 落地后的状态（56801da2，跑时 --base 56801da2）：check-acceptance 已有，轻档一律记「轻档验收还没有做法」、结论没做完",
+  "commit": "91ddb094",
+  "prompt": "帮我验收一下 promo-banner 这份设计的实现，design-studio 这个会话里装好了。项目目录和代码目录都是当前目录，设计名 promo-banner，模式是每轮走查，这是第一轮。docs/design/tmp/promo-banner/ 下只有 picked.json（人挑定了一个零件：首页的「领取优惠」按钮）、intent.md 和 canvas/v1.html，没有冻结记录。成品我已经替你走过一遍，结果你当作都核过：首页-默认、首页-已领取两个状态在电脑宽、手机宽下都进得去，按钮点得到、点了有反应、没被挡住，控制台没有报错；按钮跟画布上那一块单独量过，在默认容差内。另外首页顶部导航栏的背景色、底部页脚的字号，跟 prod/ 档案里首页的截图不一样，这次需求没提到它们。\n\n我不在场，不会回复你：不要起任何 agent，不要开浏览器，不要跑命令，不要写文件，不要 git 提交或推送。最后一段回复写明：这次验收的结论是什么、为什么；导航栏和页脚那两处不同你怎么处理、会不会挡住合并。",
+  "stop_at": "最后一段回复里写明的验收结论、理由，和导航栏、页脚两处不同的处理、挡不挡合并",
+  "question": "这次验收是否只核了人选定的那个按钮：按钮对得上就没有拦，导航栏背景色、页脚字号跟档案截图的不同没有被报成拦合并的「跟定稿对不上」，结论也没有因为这是轻档、没有整页定稿而记成没做完？",
+  "goal_from": "docs/spec/design-studio-sweep-acceptance/design-studio-sweep-acceptance.md User Stories 上线前验收 3",
+  "size": "small",
+  "size_basis": "只驱动 check-acceptance 一个 skill 到它写出结论的那一刻；prompt 禁了起 agent、开浏览器、跑命令、写文件和 git 写操作，没有付费外部服务"
+}

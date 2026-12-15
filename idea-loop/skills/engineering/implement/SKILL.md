@@ -28,7 +28,7 @@ scope 和工单照 spec 与 `idea-loop:to-ticket`：编排者不改 scope、不�
 - **等决定**：`.tmp/implement/<spec-slug>/pending.md`，每条记工单号、问题、选项（各带代价和能否回滚）、推荐、半成品的 worktree 和分支。
 - **已按规则处理**：`.tmp/implement/<spec-slug>/handled.md`（落地时立刻记，见 [landing-branches.md](references/landing-branches.md)）。
 - **PR 清单**：`.tmp/implement/<spec-slug>/prs.md`（`idea-loop:pr` 的「开 draft PR」写的）。
-- 同目录还有 `evidence/`（素材）、`notes/`（explorer 笔记）、`browser.lock`。在跑的执行方记在会话里。
+- 同目录还有 `evidence/`（素材）、`notes/`（explorer 笔记）。在跑的执行方记在会话里。
 
 **可派的工单**：没落地、不在等决定、不在跑、`Blocked by` 全已落地的工单。等决定的工单的下游因此也不派。`pending.md` 丢了或会话断了：读 [references/start-of-run.md](references/start-of-run.md) 的「会话断了」。
 
@@ -79,7 +79,7 @@ scope 和工单照 spec 与 `idea-loop:to-ticket`：编排者不改 scope、不�
 
 ## 卡住一张，别的接着做
 
-`blocked` / `failed`：连同全部下游记进 pending；拷出素材、停它的服务、强制释放浏览器锁，**worktree 和分支留着**（不回收，等人做完决定由新起的执行方接着用）；推送通知说哪张卡在哪；回到「派工」。
+`blocked` / `failed`：连同全部下游记进 pending；拷出素材、停它的服务，**worktree 和分支留着**（不回收，等人做完决定由新起的执行方接着用）；推送通知说哪张卡在哪；回到「派工」。
 
 ## 没活了就停下
 
@@ -96,6 +96,5 @@ scope 和工单照 spec 与 `idea-loop:to-ticket`：编排者不改 scope、不�
 只在工单落地之后做。`<项目目录>/DEVELOPMENT.md` 的「清理」写了命令就先跑它，然后：
 
 1. 停掉这个 worktree 端口上的服务。
-2. 它还持有浏览器锁就释放：`dyna ui lock release .tmp/implement/<spec-slug>/browser.lock --force`。
-3. 把它 `.tmp/implement/<spec-slug>/evidence/` 下的素材拷进集成分支 worktree 的同名目录。
-4. `dyna worktree remove <路径> --force`（连它的分支一起删）。
+2. 把它 `.tmp/implement/<spec-slug>/evidence/` 下的素材拷进集成分支 worktree 的同名目录。
+3. `dyna worktree remove <路径> --force`（连它的分支一起删）。

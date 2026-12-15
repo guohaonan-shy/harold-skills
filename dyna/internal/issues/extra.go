@@ -2,6 +2,7 @@ package issues
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -10,6 +11,7 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/hookio"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/spec"
 )
 
 // ---------- read: gh issue view ----------
@@ -80,7 +82,7 @@ func ReadView(gh GH, n int) (Read, error) {
 }
 
 func readCommand(d Deps) *cobra.Command {
-	return leaf("read <docs> <n>", "JSON：#n 的标题、状态、label、负责人、正文和全部评论（包 gh issue view）", registry.CallerSession,
+	return leaf("read <docs> <n>", "JSON：#n 的标题、状态、label、负责人、正文和全部评论（包 gh issue view）；Linear 上另有优先级、父 issue，正文与评论里 uploads.linear.app 的文件带 key 下到本机临时目录，files 列出原链接与本地路径（下不了的写原因）", registry.CallerSession,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "read", arg(args, 0), "")
 			if err != nil {
@@ -88,6 +90,23 @@ func readCommand(d Deps) *cobra.Command {
 			}
 			if len(args) < 2 {
 				return fmt.Errorf("usage: dyna issues read <docs> <issue 号>")
+			}
+			if s.linear {
+				r, err := ref(args[1], "issue")
+				if err != nil {
+					return err
+				}
+				lc, err := s.linearClient()
+				if err != nil {
+					return err
+				}
+				files, why := s.linearFiles()
+				v, err := LinearReadIssue(lc, s.docs, r, files, why, filepath.Join(s.tempDir(), "dyna-linear-files"))
+				if err != nil {
+					return err
+				}
+				s.json(v)
+				return nil
 			}
 			n, err := num(args[1], "issue")
 			if err != nil {
@@ -151,48 +170,54 @@ func ListBlockers(gh GH, n int) ([]Blocker, error) {
 }
 
 func blockCommand(d Deps) *cobra.Command {
-	group := registry.Group("block", "挡路关系：标、去、列（包 GitHub 的 blocked_by）")
-	two := func(name string) func(cmd *cobra.Command, args []string) (*session, int, int, error) {
-		return func(cmd *cobra.Command, args []string) (*session, int, int, error) {
+	group := registry.Group("block", "挡路关系：标、去、列（GitHub 包 blocked_by，Linear 是 blocks 关系）")
+	two := func(name string, op func(GH, int, int) error, linearOp func(*LinearClient, spec.IssueRef, spec.IssueRef) error, done string) func(cmd *cobra.Command, args []string) error {
+		return func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "block", arg(args, 0), "")
 			if err != nil {
-				return nil, 0, 0, err
+				return err
 			}
 			if len(args) < 3 {
-				return nil, 0, 0, fmt.Errorf("usage: dyna issues block %s <docs> <被挡的 issue 号> <挡路的 issue 号>", name)
+				return fmt.Errorf("usage: dyna issues block %s <docs> <被挡的 issue 号> <挡路的 issue 号>", name)
+			}
+			if s.linear {
+				n, err := linearRef(args[1], "issue")
+				if err != nil {
+					return err
+				}
+				b, err := linearRef(args[2], "挡路的 issue")
+				if err != nil {
+					return err
+				}
+				lc, err := s.linearClient()
+				if err != nil {
+					return err
+				}
+				if err := linearOp(lc, n, b); err != nil {
+					return err
+				}
+				s.println(fmt.Sprintf("%s: "+done, n.Key, b.Key))
+				return nil
 			}
 			n, err := num(args[1], "issue")
 			if err != nil {
-				return nil, 0, 0, err
+				return err
 			}
 			b, err := num(args[2], "挡路的 issue")
-			return s, n, b, err
+			if err != nil {
+				return err
+			}
+			if err := op(s.gh, n, b); err != nil {
+				return err
+			}
+			s.println(fmt.Sprintf("#%d: "+done, n, fmt.Sprintf("#%d", b)))
+			return nil
 		}
 	}
 	add := leaf("add <docs> <n> <blocker>", "标：#n 被 #blocker 挡着", registry.CallerSession, "dyna issues block list <docs> <n>",
-		func(cmd *cobra.Command, args []string) error {
-			s, n, b, err := two("add")(cmd, args)
-			if err != nil {
-				return err
-			}
-			if err := AddBlocker(s.gh, n, b); err != nil {
-				return err
-			}
-			s.println(fmt.Sprintf("#%d: 被 #%d 挡着", n, b))
-			return nil
-		})
+		two("add", AddBlocker, LinearBlockAdd, "被 %s 挡着"))
 	remove := leaf("remove <docs> <n> <blocker>", "去：#n 不再被 #blocker 挡着", registry.CallerSession, "dyna issues block list <docs> <n>",
-		func(cmd *cobra.Command, args []string) error {
-			s, n, b, err := two("remove")(cmd, args)
-			if err != nil {
-				return err
-			}
-			if err := RemoveBlocker(s.gh, n, b); err != nil {
-				return err
-			}
-			s.println(fmt.Sprintf("#%d: 不再被 #%d 挡着", n, b))
-			return nil
-		})
+		two("remove", RemoveBlocker, LinearBlockRemove, "不再被 %s 挡着"))
 	list := leaf("list <docs> <n>", "列：JSON，挡着 #n 的 issue", registry.CallerSession, "dyna issues show <docs> <n>",
 		func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "block", arg(args, 0), "")
@@ -201,6 +226,9 @@ func blockCommand(d Deps) *cobra.Command {
 			}
 			if len(args) < 2 {
 				return fmt.Errorf("usage: dyna issues block list <docs> <issue 号>")
+			}
+			if s.linear {
+				return s.linearRows(args[1], LinearBlockList)
 			}
 			n, err := num(args[1], "issue")
 			if err != nil {
@@ -227,7 +255,7 @@ func HandEditsStatus(command string) bool { return bypass.Has(command, bypass.Ke
 const GuardMessage = "不要用 gh issue edit 手改 status:* label：issue 的状态只从一个地方改，用 `dyna issues set <docs> <状态> <issue 号>`（先 `dyna issues check` 核对翻得了；`--help` 看参数）。别的 label（kind:、priority:、type:）照常用 gh issue edit。"
 
 func guardCommand(d Deps) *cobra.Command {
-	c := leaf("guard [command]", "拦下手写的 gh issue edit 加或去 status:* label，提示改用 dyna issues set；别的 label 放行", registry.CallerHook,
+	c := leaf("guard [command]", "拦下手写的 gh issue edit 加或去 status:* label，提示改用 dyna issues set；别的 label 放行。作钩子时也拦下会话对 Linear 连接器的写入工具，提示对应的 dyna issues 命令；读取工具放行", registry.CallerHook,
 		"dyna issues set <docs> <状态> <issue 号>", func(cmd *cobra.Command, args []string) error {
 			hook, _ := cmd.Flags().GetBool("hook")
 			command := arg(args, 0)
@@ -235,6 +263,9 @@ func guardCommand(d Deps) *cobra.Command {
 				ev, ok := hookio.Parse(d.Stdin)
 				if !ok {
 					return nil
+				}
+				if msg, write := LinearConnectorWrite(ev.ToolName); write {
+					return ev.PreToolDeny(d.out(), msg)
 				}
 				if !ev.IsShellTool() {
 					return ev.PreToolAllow(d.out())

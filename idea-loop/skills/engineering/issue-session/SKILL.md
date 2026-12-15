@@ -18,7 +18,7 @@ argument-hint: "<issue 号>"
 
 运行环境的能力（会话管理、推送等）照『<能力>』（`dyna runtime show <能力>`），下文只写能力名。
 
-**Linear 项目**读 issue 全文与评论、写评论、开 issue、改优先级与分类照 `idea-loop:issues` 的 Linear 做法（调它）；阶段照常用 `dyna issues`。`<docs>` 指 `<项目目录>/docs/`（项目目录：`idea-loop:wiki-conventions` 的「项目目录」），`<主分支>` 取 `<项目目录>/DEVELOPMENT.md` 的「分支」节；没有 `DEVELOPMENT.md`，停下告诉人跑 `/idea-loop:setup`。
+**Linear 项目**读写 issue（含阶段）与 GitHub 项目同一套 `dyna issues` 命令；Linear 上各字段是什么见 `idea-loop:issues` 的 Linear 做法（调它）。`<docs>` 指 `<项目目录>/docs/`（项目目录：`idea-loop:wiki-conventions` 的「项目目录」），`<主分支>` 取 `<项目目录>/DEVELOPMENT.md` 的「分支」节；没有 `DEVELOPMENT.md`，停下告诉人跑 `/idea-loop:setup`。
 
 **多仓库项目**（`ISSUE_TRACKER.md` 有「仓库」表）：开场、实现、收尾照 [references/multi-repo.md](references/multi-repo.md)。**父/子 issue**：照 [parent-issue.md](references/parent-issue.md)。
 
@@ -66,7 +66,7 @@ bug 走 [bug](references/bug-playbook.md)、功能与改进走 [功能](referenc
 
 ## 收尾
 
-issue 关了（done、canceled）、翻出这一路或先放着后，照 [references/wrap-up.md](references/wrap-up.md) 调 `idea-loop:retro`、`dyna worktree remove`，再用『会话管理』的「会话收尾」。
+issue 关了（done、canceled）、翻出这一路或先放着后，照 [references/wrap-up.md](references/wrap-up.md) 收尾：仅在本场会话出现人纠正、明显返工、或工具/查找卡顿时调 `idea-loop:retro`，顺畅会话跳过它，直接 `dyna worktree remove`，再用『会话管理』的「会话收尾」。
 
 ## 边界
 

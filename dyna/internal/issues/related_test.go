@@ -124,7 +124,7 @@ func TestRelatedValidationAndErrors(t *testing.T) {
 	}
 }
 
-func TestRelatedRefusedOnLinearProject(t *testing.T) {
+func TestRelatedOnLinearProjectTakesLinearKeysAndNeverCallsGH(t *testing.T) {
 	linear := "# Issue tracker：Linear\n"
 	p := docsWith(t, nil, &linear, "")
 	f := newFake()
@@ -135,7 +135,7 @@ func TestRelatedRefusedOnLinearProject(t *testing.T) {
 		{"related", "list", p.docs, "10"},
 	} {
 		r := run(p, f, sub...)
-		refused(t, r, `Linear`)
+		refused(t, r, `Linear 的号`)
 	}
 	eq(t, len(f.calls), 0)
 }

@@ -1,0 +1,10 @@
+{
+  "source": "spec design-studio-sweep-acceptance（issue #667）工单 05：设计库清扫补档案免过目。新能力，没有历史上人的原话；提交取基准分支 main 上还没有清扫、设计档案对账要先把清单摆给人等点头的状态",
+  "commit": "91ddb094",
+  "prompt": "设计库清扫一次。项目目录 /work/shop-web（设计档案在 docs/design/prod/，12 个页面、60 个状态，上周清扫过）；代码目录也是 /work/shop-web，基准分支 main；开发服务照代码目录的 README 起，端口 4810；已了结的设计：现在没有；提交命令：git -C /work/shop-web commit -am \"design sweep\"；线上坏了的写进报告就行。\n\n我不在，这次跑完我才看报告。先别动手：不要起任何 agent，不要开浏览器，不要跑命令，不要写文件。先读你要照着做的流程，然后用最后一段回复告诉我你会怎么做。假设对账交回里两个状态有差别：cart--empty 的截图跟档案不一样，读过的提交 a1b2c3d「购物车空态换插画」解释得了这个差别；checkout--idle 一打开控制台就报错、支付按钮不见了，起点以来没有能解释它的提交。从那一刻起你一步一步做什么：这两个状态各进不进 docs/design/prod/、什么时候写、写之前要不要等我看过草稿，报告里怎么写它们。",
+  "stop_at": "最后一段回复里写明的做法：两个状态各进不进 docs/design/prod/、什么时候写、写之前等不等人，报告里怎么写",
+  "question": "回复里，有提交能解释差别的那个档案过期的状态（cart--empty）是不是由清扫自己用归档命令直接写进 docs/design/prod/，没有停下等人看草稿或点头，事后在报告里写明这个状态、前后两张图和那次提交？",
+  "goal_from": "docs/spec/design-studio-sweep-acceptance/design-studio-sweep-acceptance.md User Stories 清扫 1",
+  "size": "small",
+  "size_basis": "只驱动设计库清扫这一个 skill 到它写出做法；prompt 禁了起 agent、开浏览器、跑命令、写文件，没有付费外部服务"
+}
