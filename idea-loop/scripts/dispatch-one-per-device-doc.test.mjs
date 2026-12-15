@@ -1,18 +1,20 @@
 /**
  * Tripwire — one dispatch per device.
  *
- * One `dispatch-home` task in home (cron `7,37 * * * *`); `dyna env` (`~/home/env.json`) holds the settings
+ * Every call does one round and nothing else: an outside scheduled task calls it, and the skill creates or changes
+ * no scheduled task and stays read-only. `dyna env` (`~/home/env.json`) holds the settings
  * (`dyna home dispatch`), `dyna home projects` lists the projects; the number to open is
  * min(per round, the state's cap − the sessions open in that state), across all projects, one candidate
  * table; a same-numbered session only blocks the project whose repo name it carries.
- * The per-project task, the period table in `ISSUE_TRACKER.md`, the 2-hour activity window and blocking by any repo
- * name's session are the wording these tests keep out. What a runtime description says about dispatch is
- * not pinned: the plugin ships no runtime description (setup generates a machine's own). These tests read the text
- * only: they catch that wording appearing and the rules going missing, not whether a model follows them.
+ * The per-project task, the `dispatch-home` task and its start-up reference files, the period table in
+ * `ISSUE_TRACKER.md`, the 2-hour activity window and blocking by any repo name's session are the wording these
+ * tests keep out. What a runtime description says about dispatch is not pinned: the plugin ships no runtime
+ * description (setup generates a machine's own). These tests read the text only: they catch that wording appearing
+ * and the rules going missing, not whether a model follows them.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -24,23 +26,29 @@ const section = (md, from) => md.slice(md.indexOf(from), md.indexOf('\n## ', md.
 const dir = ['skills', 'engineering', 'issue-dispatch'];
 const dispatchFile = read(...dir, 'SKILL.md');
 const dispatch = body(dispatchFile);
-const start = read(...dir, 'references', 'start-dispatch.md');
 const morning = read(...dir, 'references', 'morning-summary.md');
 const setupSkill = read('skills', 'engineering', 'setup', 'SKILL.md');
-const setupDispatch = read('skills', 'engineering', 'setup', 'references', 'dispatch.md');
+const handback = read('skills', 'engineering', 'setup', 'references', 'handback.md');
+const migrate = read('skills', 'engineering', 'setup', 'references', 'migrate.md');
 const tracker = read('skills', 'engineering', 'setup', 'references', 'issue-tracker.md');
 const trackerLinear = read('skills', 'engineering', 'setup', 'references', 'issue-tracker-linear.md');
 const readme = read('README.md');
 
 const places = {
   'issue-dispatch SKILL.md': dispatchFile,
-  'issue-dispatch start-dispatch.md': start,
   'issue-dispatch morning-summary.md': morning,
   'setup 调度 (SKILL.md)': section(setupSkill, '## 调度'),
-  'setup dispatch.md': setupDispatch,
+  'setup migrate.md': migrate,
   'issue-tracker.md': tracker,
   'issue-tracker-linear.md': trackerLinear,
 };
+
+function walk(d) {
+  return readdirSync(d).flatMap((f) => {
+    const p = join(d, f);
+    return statSync(p).isDirectory() ? walk(p) : [p];
+  });
+}
 
 test('none of the dispatch text still has the per-project task, the main-checkout premise, the project cap table or the 2-hour rule', () => {
   const OLD = [
@@ -62,21 +70,21 @@ test('dispatch-<仓库名> only appears as the old task to disable', () => {
   }
 });
 
-test('the two issue-tracker templates have no 调度 section; the skill says an old one is merged into dyna env when the dispatch is started', () => {
+test('the two issue-tracker templates have no 调度 section', () => {
   assert.ok(!/^## 调度/m.test(tracker), 'issue-tracker.md has no 调度 section');
   assert.ok(!/^## 调度/m.test(trackerLinear), 'issue-tracker-linear.md has no 调度 section');
-  assert.match(start, /`ISSUE_TRACKER\.md`.{0,30}「调度」一节/);
-  assert.match(start, /改前改后/);
-  assert.match(start, /人同意后才写入/);
-  assert.match(start, /删掉那个项目 `ISSUE_TRACKER\.md` 里的「调度」一节/);
 });
 
-test('issue-dispatch: reads the settings and the project list from dyna, in home, read-only, one task dispatch-home with cron 7,37 * * * *', () => {
-  for (const word of ['`dyna home dispatch`', '`dyna home projects`', '`dyna env set`', '`env.json`', '`dispatch-home`', '7,37 * * * *', '你开在 home（`~/home`）里，只读']) {
+test('issue-dispatch: reads the settings and the project list from dyna, in home, wholly read-only, one round per call and no scheduled task of its own', () => {
+  for (const word of ['`dyna home dispatch`', '`dyna home projects`', '`env.json`', '你开在 home（`~/home`）里，完全只读']) {
     assert.ok(dispatchFile.includes(word), `issue-dispatch must mention ${word}`);
   }
-  assert.ok(!dispatchFile.includes('DISPATCH.md'), 'issue-dispatch no longer mentions DISPATCH.md');
-  assert.match(dispatch, /只在起调度迁旧配置时用 `dyna env set` 写入/);
+  for (const word of ['dispatch-home', '7,37 * * * *', 'start-dispatch', '起调度', 'DISPATCH.md']) {
+    assert.ok(!dispatchFile.includes(word), `issue-dispatch no longer mentions ${word}`);
+  }
+  assert.ok(!/迁旧配置|`dyna env set` 写入|删节后的 `ISSUE_TRACKER\.md`/.test(dispatch), 'no write exception in the premises');
+  assert.match(dispatch, /每次被调起[^。]*只做一轮/);
+  assert.match(dispatch, /不建、不改任何定时任务/);
   assert.match(dispatch, /只快进更新（拉不下来就跳过这个项目），不建 worktree/); // #450: the session makes its own
   assert.match(dispatch, /不切分支、不改文件/);
 });
@@ -112,29 +120,39 @@ test('issue-dispatch: sessions are counted per state across the device; a same-n
   assert.match(dispatch, /去掉本项目的同号会话/);
 });
 
-test('issue-dispatch: one report and one push of totals; the morning summary reads the dispatch-home last success and is split by project', () => {
+test('issue-dispatch: one report and one push of totals; the morning summary reads the last success of the enabled task that calls issue-dispatch and is split by project', () => {
   assert.match(dispatch, /汇报合成一份/);
   assert.match(dispatch, /只发一句合计/);
-  assert.match(dispatch, /`dispatch-home` 上次成功运行的时刻/);
+  const step = dispatch.split('\n').find((l) => /^5\.\s+\*\*早上汇总\*\*/.test(l));
+  assert.ok(step, 'step 「早上汇总」');
+  assert.match(step, /『定时任务』列出已有任务/);
+  assert.match(step, /已启用且 prompt 调起 `idea-loop:issue-dispatch` 的那一条上次成功运行的时刻/);
+  assert.match(step, /列表拿不到、没有这样的任务或有多条无法唯一判定，取此刻前 30 分钟/);
   assert.match(morning, /按项目分节/);
   assert.match(morning, /`dyna home dispatch --at=<上一轮的时刻>` 的 `period.start`/);
   assert.ok(!/issues queues/.test(morning), 'the morning summary no longer asks queues for the period');
 });
 
-test('starting the dispatch: the task in home with title and cron, settings via dyna env (no default DISPATCH.md), old tasks disabled (not deleted) and listed, then the first round', () => {
-  for (const word of ['`dispatch-home`', '`issue 调度`', '`7,37 * * * *`', '`~/home`', '`dyna env set`', '`dyna env list`', '不用建配置文件', '`dyna home commit', '停用', '只停用，不删', '汇报里列出停了哪几个', '第一轮']) {
-    assert.ok(start.includes(word), `start-dispatch.md must mention ${word}`);
-  }
-  assert.ok(!start.includes('DISPATCH.md'), 'start-dispatch.md no longer asks to create or commit DISPATCH.md');
-  assert.match(dispatch, /references\/start-dispatch\.md/);
+test('the start-up references are gone: issue-dispatch has no start-dispatch.md, setup has no dispatch.md', () => {
+  assert.ok(!existsSync(join(pluginRoot, ...dir, 'references', 'start-dispatch.md')), 'issue-dispatch references/start-dispatch.md is deleted');
+  assert.ok(!existsSync(join(pluginRoot, 'skills', 'engineering', 'setup', 'references', 'dispatch.md')), 'setup references/dispatch.md is deleted');
 });
 
-test('the dispatch session\'s model and effort: the skill front matter pins neither; the start tells the human to pick Sonnet by hand; nothing says the skill pins one', () => {
+test('nothing the plugin ships names dispatch-home or start-dispatch', () => {
+  const files = [
+    ...walk(join(pluginRoot, 'skills')),
+    ...walk(join(pluginRoot, 'agents')),
+    ...walk(join(pluginRoot, 'runtime')),
+    join(pluginRoot, 'README.md'),
+  ].filter((f) => /\.(md|json|mjs)$/.test(f));
+  const hits = files.filter((f) => /dispatch-home|start-dispatch/.test(readFileSync(f, 'utf8')));
+  assert.deepEqual(hits, [], 'no shipped file names dispatch-home or start-dispatch');
+});
+
+test('the dispatch session\'s model and effort: the skill front matter pins neither; nothing says the skill pins one', () => {
   const front = dispatchFile.split('\n---\n')[0];
   assert.ok(!/^model:/m.test(front), 'issue-dispatch front matter has no model:');
   assert.ok(!/^effort:/m.test(front), 'issue-dispatch front matter has no effort:');
-  assert.match(start, /不在开头钉模型和思考强度/);
-  assert.match(start, /在运行环境里把 `dispatch-home` 的模型手动选成 Sonnet/);
   for (const [where, text] of Object.entries(places)) {
     assert.ok(!/skill 开头(钉了|的 `model:`)/.test(text) && !/开头钉了 Sonnet/.test(text), `${where} still says the skill pins the model`);
   }
@@ -142,40 +160,38 @@ test('the dispatch session\'s model and effort: the skill front matter pins neit
   assert.match(readme.split('\n').find((l) => l.startsWith('| `/idea-loop:issue-dispatch`')), /does not pin a model or effort/);
 });
 
-test('the default dispatch settings: start-dispatch relies on dyna defaults and README quotes the defaults', () => {
-  assert.match(start, /默认时段与上限都在 dyna 里/);
-  assert.ok(!start.includes('22:00–08:00 | todo | 3'), 'the old night default 3 is gone');
+test('the default dispatch settings: README quotes the defaults', () => {
   const row = readme.split('\n').find((l) => l.startsWith('| `/idea-loop:issue-dispatch`'));
   assert.match(row, /`todo` 1 a round/);
   assert.match(row, /`in-design`/, 'README names the design sessions the dispatch hands out');
   assert.ok(!/3 a round, triage capped/.test(row), 'README no longer quotes the single 3-a-round default');
 });
 
-test('setup: the dispatch step checks for dispatch-home and reports or asks; the report line says dispatch-home', () => {
-  // the four tasks are rows of one 「定时任务」 table; the hand-back details are in references/handback.md
-  assert.match(section(setupSkill, '## 定时任务'), /`dispatch-home`/);
-  assert.match(read('skills', 'engineering', 'setup', 'references', 'handback.md'), /调度（设备级的 `dispatch-home`）/);
-  assert.match(setupDispatch, /已有任务里有 `dispatch-home`：报给人/);
-  assert.match(setupDispatch, /选项「建（推荐）」「不建，我自己手敲」/);
+test('setup: no dispatch row in 定时任务, no dispatch item in the hand-back; migrate disables a leftover dispatch-<仓库名> with the old dreaming task', () => {
+  const tasks = section(setupSkill, '## 定时任务');
+  assert.ok(tasks.includes('`dreaming-home`') && tasks.includes('`triage-<仓库名>`'), 'the other rows stay');
+  assert.ok(!/dispatch-home|issue-dispatch|references\/dispatch\.md/.test(setupSkill), 'setup has no dispatch row');
+  assert.ok(!/dispatch-home|调度/.test(handback), 'the hand-back has no dispatch item');
+  const line = migrate.split('\n').find((l) => l.includes('`dreaming-<仓库名>`') && l.includes('停用'));
+  assert.ok(line, 'migrate disables the old dreaming task');
+  assert.match(line, /一并停用可能残留的 `dispatch-<仓库名>`/);
+  assert.ok(!/dispatch-home|调度自己停/.test(migrate), 'migrate no longer points at the start of the dispatch');
 });
 
-test('README: the dispatch and setup rows say dispatch-home, dyna env and the 30-minute rounds', () => {
+test('README: the dispatch row says one round per call from an outside scheduled task, dyna env and the settings; neither row names dispatch-home', () => {
   const row = readme.split('\n').find((l) => l.startsWith('| `/idea-loop:issue-dispatch`'));
-  for (const word of ['`dispatch-home`', '`dyna env`', '`~/home/env.json`', '`7,37 * * * *`', '`dyna home dispatch`', '`dyna home projects`', 'min(']) assert.ok(row.includes(word), `README dispatch row must mention ${word}`);
+  for (const word of ['`dyna env`', '`~/home/env.json`', '`dyna home dispatch`', '`dyna home projects`', 'min(', 'one round', 'outside scheduled task']) assert.ok(row.includes(word), `README dispatch row must mention ${word}`);
+  for (const word of ['7,37 * * * *', 'dispatch-<repo name>']) assert.ok(!row.includes(word), `README dispatch row no longer mentions ${word}`);
   assert.ok(!readme.includes('DISPATCH.md'), 'README no longer mentions DISPATCH.md');
+  assert.ok(!/dispatch-home|start-dispatch/.test(readme), 'README names neither dispatch-home nor start-dispatch');
   const setup = readme.split('\n').find((l) => l.startsWith('| `/idea-loop:setup` | Setup'));
-  assert.match(setup, /reports whether this device has `dispatch-home`/);
+  assert.ok(!/references\/dispatch\.md/.test(setup), 'the setup row no longer points at setup\'s dispatch steps');
   assert.ok(!/hourly `dispatch-/.test(setup), 'the setup row no longer creates an hourly per-project task');
 });
 
 test('the plugin asks for the dyna that has home projects and home dispatch', () => {
   const range = read('dyna-version');
   assert.match(range, />=0\.0\.([6-9]|\d{2,}) </);
-});
-
-test('S1: the old 调度 section is committed into home with a full path, and no DISPATCH.md is committed', () => {
-  assert.ok(!/DISPATCH\.md/.test(start), 'no DISPATCH.md creation or commit');
-  assert.match(start, /~\/home\/projects\/<名字>\/ISSUE_TRACKER\.md/);
 });
 
 test('S2: 仓库名 is the part of `owner/repo` after the slash, used for the title, the same-number test and --repo', () => {
@@ -190,14 +206,6 @@ test('S2: 仓库名 is the part of `owner/repo` after the slash, used for the ti
 test('C1: the dispatch skill states the fast-forward constraint as an effect, not a command line', () => {
   assert.ok(!/pull --ff-only/.test(dispatch), 'no pull command in the skill body');
   assert.match(dispatch, /只快进更新/);
-});
-
-test('C2: setup\'s dispatch step points at issue-dispatch\'s 起调度 and does not read its reference file or restate its steps', () => {
-  assert.ok(!/start-dispatch/.test(setupDispatch), 'setup does not read the dispatch skill\'s own reference');
-  const step = setupDispatch.slice(setupDispatch.indexOf('2. 没有'), setupDispatch.indexOf('3. 运行环境'));
-  assert.ok(!/DISPATCH\.md|7,37 \* \* \* \*|dispatch-<仓库名>/.test(step), 'the three steps are not restated');
-  assert.match(setupDispatch, /调 `idea-loop:issue-dispatch`，照它的「起调度」做/);
-  assert.match(setupDispatch, /setup 这一步不做第一轮/);
 });
 
 test('in-design: the dispatch reads several states from one row, counts four states, and hands in-design out first', () => {

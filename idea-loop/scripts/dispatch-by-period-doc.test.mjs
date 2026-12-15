@@ -1,11 +1,10 @@
 /**
  * Tripwire — the dispatcher hands out one kind of issue per period and opens the session itself.
  *
- * Dispatch is a scheduled task, one per device (`dispatch-home`, every 30 minutes, working directory home);
+ * Dispatch is one round per call, called every 30 minutes by an outside scheduled task; the skill creates no task;
  * `dyna home dispatch` says what this time of day is for (`dispatch`, `perRound`, `caps`); sessions are opened
- * directly; the first round after the night writes a summary; the setup prints the allow rule the unattended move
- * needs. This file pins how a session is opened, the morning summary, the allow rule, the period and free-slot
- * wording of the round, and the scheduled task's id, schedule and directory; the per-state caps and the same-number
+ * directly; the first round after the night writes a summary. This file pins how a session is opened, the morning
+ * summary, the period and free-slot wording of the round, and that the skill starts no scheduled task; the per-state caps and the same-number
  * rule are pinned in dispatch-one-per-device-doc.test.mjs. What a runtime description says about dispatch is not
  * pinned: the plugin ships no runtime description (setup generates a machine's own). These tests read the text
  * only: they catch ruled-out wording appearing and the rules going missing, not whether a model follows them.
@@ -25,8 +24,6 @@ const dispatchFile = read('skills', 'engineering', 'issue-dispatch', 'SKILL.md')
 const dispatch = body(dispatchFile);
 const triage = read('skills', 'engineering', 'issue-triage', 'SKILL.md');
 const session = read('skills', 'engineering', 'issue-session', 'SKILL.md');
-const setupDispatch = read('skills', 'engineering', 'setup', 'references', 'dispatch.md');
-const setup = read('skills', 'engineering', 'setup', 'SKILL.md');
 const readme = read('README.md');
 
 function walk(dir) {
@@ -47,10 +44,7 @@ const OLD = [
 ];
 
 test('the dispatch text has none of the old card / loop / two-cap wording', () => {
-  const places = { 'issue-dispatch': dispatchFile, 'setup dispatch.md': setupDispatch };
-  for (const [where, text] of Object.entries(places)) {
-    for (const [name, re] of OLD) assert.ok(!re.test(text), `${where} still says 「${name}」`);
-  }
+  for (const [name, re] of OLD) assert.ok(!re.test(dispatchFile), `issue-dispatch still says 「${name}」`);
 });
 
 test('nothing else in the plugin or the repo still says the dispatcher gives out cards', () => {
@@ -113,16 +107,11 @@ test('issue-dispatch: the dispatcher only moves the sessions it opened', () => {
   assert.match(dispatch, /只在开会话这一步移动它开出的会话/);
 });
 
-test('setup prints the allow rules the unattended move needs, as part of 装与设置', () => {
-  assert.match(setupDispatch, /装与设置/);
-  assert.match(setupDispatch, /允许规则/);
-  assert.match(setup, /要人自己加的允许规则/);
-});
-
-test('setup\'s dispatch steps check for the device\'s one task, create it every 30 minutes and ask no interval', () => {
-  assert.match(setupDispatch, /每 30 分钟/);
-  assert.ok(!/间隔/.test(setupDispatch), 'no interval question');
-  assert.match(setupDispatch, /dispatch-home/);
+test('issue-dispatch does one round per call and starts no scheduled task', () => {
+  assert.ok(!/dispatch-home|start-dispatch|起调度/.test(dispatchFile), 'no start of the dispatch, no dispatch-home');
+  assert.match(dispatch, /只做一轮，照「每一轮」做/);
+  assert.match(dispatch, /由外部定时任务/);
+  assert.match(dispatch, /不建、不改任何定时任务/);
 });
 
 test('the triage row of issue-triage\'s table says the daytime dispatch opens the session itself for mine or P0/P1; issue-session says a triage session is opened by the human or the dispatcher', () => {
@@ -132,11 +121,11 @@ test('the triage row of issue-triage\'s table says the daytime dispatch opens th
   assert.match(session, /\|\s*triage 会话\s*\|\s*人或调度\s*\|/);
 });
 
-test('README names the 30-minute rounds and no card', () => {
+test('README names the 30-minute rounds, no card and no dispatch-home', () => {
   const row = readme.split('\n').find((l) => l.startsWith('| `/idea-loop:issue-dispatch`'));
   assert.ok(row);
   assert.match(row, /no interval: it runs every 30 minutes/);
   assert.match(row, /morning summary/);
-  assert.match(row, /dispatch-home/);
+  assert.ok(!/dispatch-home/.test(row), 'the dispatch row no longer names dispatch-home');
   assert.ok(!/last 2 hours/.test(row), 'the 2-hour activity rule is gone');
 });

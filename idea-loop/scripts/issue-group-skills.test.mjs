@@ -229,12 +229,14 @@ test('issue-triager：frontmatter 不硬编码 provider model/effort，只读不
   assert.match(md, /不翻状态/);
 });
 
-test('issue-triager 不设 tools 白名单（继承会话全部工具，浏览器与 Linear MCP 才拿得到），skill 都写「调 `<插件>:<名字>`」，评论链接取自 issues note 的输出', () => {
+test('issue-triager 不设 tools 白名单（浏览器要用得上），skill 都写「调 `<插件>:<名字>`」，评论链接两个平台都取自 issues note 的输出', () => {
   const md = readFileSync(join(root, 'agents/issue-triager.md'), 'utf8');
   assert.doesNotMatch(front(md), /^tools:/m);
   assert.match(md, /调 `idea-loop:evidence`/, 'idea-loop:evidence 没写「调 `idea-loop:evidence`」');
   assert.match(md, /起浏览器前跑 `dyna runtime show 浏览器`/, '浏览器没写 dyna runtime show');
+  assert.match(md, /继承会话全部工具（浏览器要用得上）/);
   assert.match(md, /已评论 <链接>/);
+  assert.doesNotMatch(md, /save_comment|Linear MCP/);
 });
 
 // 插件里（除 docs/raw 与 evals 的历史记录）没有 issue-verify 与 issues open；开 issue 都指向 idea-loop:issues 的「开一个 issue」
@@ -262,7 +264,7 @@ test('implement、pr-review、retro、dreaming、issue-session 的开 issue 都�
     'skills/engineering/implement/references/landing-branches.md',
     'skills/engineering/pr-review/SKILL.md',
     'skills/productivity/retro/SKILL.md',
-    'skills/productivity/dreaming/references/retro-candidates.md',
+    'skills/productivity/dreaming/references/proposal-table.md',
     'skills/engineering/issue-session/SKILL.md',
   ];
   for (const f of files) {

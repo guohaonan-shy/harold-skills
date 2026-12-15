@@ -161,3 +161,27 @@ test('the round-cap number lives only in pr-review SKILL.md: night-mode and merg
     assert.doesNotMatch(doc, /[5五]\s*轮/, `${name} repeats the round-cap number`);
   }
 });
+
+// The acceptance hands back aesthetic advice next to its blocking findings. Advice is shown, never asked: where it goes and why
+// it leaves nothing unsettled is written where the report format is.
+test('the report has an 审美建议 section: listed with its figure, not a question, not unsettled, does not start another round', () => {
+  const template = readRef('PR_REVIEW_REPORT_REF', 'skills', 'engineering', 'pr-review', 'references', 'review-report.md');
+  assert.match(template, /^\| 审美建议 \|/m, 'the section table has no 审美建议 row');
+  assert.match(template, /^### 审美建议/m, 'the template has no 审美建议 section');
+  const rule = template.split('\n').find((l) => l.startsWith('- **审美建议**'));
+  assert.ok(rule, 'no rule line for 审美建议');
+  assert.match(rule, /`advice`/);
+  assert.match(rule, /不算未处理/);
+  assert.match(rule, /下一轮/);
+  assert.match(rule, /交审核报告/);
+  assert.match(rule, /这条改/);
+  assert.match(template, /`sweep`/, 'the conclusion line does not carry the sweep sentence');
+});
+
+test('a merge that bypassed the archive is left to the weekly design sweep, not to dreaming', () => {
+  const merge = readRef('PR_REVIEW_MERGE_REF', 'skills', 'engineering', 'pr-review', 'references', 'merge.md');
+  const bypass = merge.split('\n').find((l) => l.includes('没有钩子替你拦'));
+  assert.ok(bypass, 'the bypass sentence is gone');
+  assert.match(bypass, /每周设计清扫/);
+  assert.doesNotMatch(bypass, /dreaming/);
+});

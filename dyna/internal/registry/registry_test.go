@@ -82,3 +82,38 @@ func TestAGroupRefusesAWordThatIsNotItsCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A flag a group declares for all its commands (a persistent flag) is a real flag of each command under it,
+// however deep: `dyna issues labels --linear` is a valid call, so the snapshot lists --linear on `issues labels`.
+func TestAFlagAGroupGivesAllItsCommandsIsListedOnEachOfThem(t *testing.T) {
+	root := tree()
+	for _, c := range root.Commands() {
+		if c.Name() == "mod" {
+			c.PersistentFlags().Bool("other", false, "use the other tracker")
+		}
+	}
+	r := Export(root, "1.0.0")
+	inherited := Arg{Name: "other", Kind: "flag", Value: "bool", Description: "use the other tracker"}
+	for _, name := range []string{"mod guard", "mod show", "mod sub deep"} {
+		c, _ := r.Find(name)
+		found := false
+		for _, a := range c.Args {
+			if reflect.DeepEqual(a, inherited) {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("%s: %+v", name, c.Args)
+		}
+	}
+	show, _ := r.Find("mod show")
+	var flags []string
+	for _, a := range show.Args {
+		if a.Kind == "flag" {
+			flags = append(flags, a.Name)
+		}
+	}
+	if !reflect.DeepEqual(flags, []string{"apply", "other", "state", "type"}) {
+		t.Fatal(flags)
+	}
+}

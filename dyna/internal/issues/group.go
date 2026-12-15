@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/spec"
 	"github.com/spf13/cobra"
 )
 
@@ -143,19 +144,29 @@ func NewParent(gh GH, title, body, state string, subs []int) (int, error) {
 	return newParent(gh, title, body, state, subs, "")
 }
 
-// newParent is NewParent that also gives the parent a `kind:` label when kind is not empty (a rollout parent).
-func newParent(gh GH, title, body, state string, subs []int, kind string) (int, error) {
+// checkNewParent is what opening a parent checks before reading anything, on either platform: a title, the state
+// (triage by default, or backlog) and the parent's four sections. Returns the state.
+func checkNewParent(title, body, state string) (string, error) {
 	if strings.TrimSpace(title) == "" {
-		return 0, fmt.Errorf("没给标题")
+		return "", fmt.Errorf("没给标题")
 	}
 	if state == "" {
 		state = "triage"
 	}
 	if state != "backlog" && state != "triage" {
-		return 0, fmt.Errorf("父 issue 的 --state 只能是 backlog 或 triage（给的是「%s」）", state)
+		return "", fmt.Errorf("父 issue 的 --state 只能是 backlog 或 triage（给的是「%s」）", state)
 	}
 	if errs := ParentBodyErrors(body); len(errs) > 0 {
-		return 0, fmt.Errorf("父 issue 的正文不合格，没开：%s", strings.Join(errs, "；"))
+		return "", fmt.Errorf("父 issue 的正文不合格，没开：%s", strings.Join(errs, "；"))
+	}
+	return state, nil
+}
+
+// newParent is NewParent that also gives the parent a `kind:` label when kind is not empty (a rollout parent).
+func newParent(gh GH, title, body, state string, subs []int, kind string) (int, error) {
+	state, err := checkNewParent(title, body, state)
+	if err != nil {
+		return 0, err
 	}
 	open, err := OpenIssues(gh, "")
 	if err != nil {
@@ -202,34 +213,55 @@ func newParent(gh GH, title, body, state string, subs []int, kind string) (int, 
 }
 
 func subCommand(d Deps) *cobra.Command {
-	group := registry.Group("sub", "父子 issue：挂、摘、列（包 GitHub 的 sub-issues）；挂和摘之后父 issue 的优先级取开着的子 issue 里最高的")
-	many := func(cmd *cobra.Command, name string, args []string) (*session, int, []int, error) {
-		s, err := d.open(cmd, "sub", arg(args, 0), "")
+	group := registry.Group("sub", "父子 issue：挂、摘、列（GitHub 包 sub-issues，Linear 写 parentId）；挂和摘之后父 issue 的优先级取开着的子 issue 里最高的")
+	refs := func(args []string) (spec.IssueRef, []spec.IssueRef, error) {
+		p, err := linearRef(args[1], "父 issue")
 		if err != nil {
-			return nil, 0, nil, err
+			return spec.IssueRef{}, nil, err
 		}
-		if len(args) < 3 {
-			return nil, 0, nil, fmt.Errorf("usage: dyna issues sub %s <docs> <父 issue 号> <子 issue 号>...", name)
-		}
-		p, err := num(args[1], "父 issue")
-		if err != nil {
-			return nil, 0, nil, err
-		}
-		var kids []int
+		var kids []spec.IssueRef
 		for _, a := range args[2:] {
-			k, err := num(a, "子 issue")
+			k, err := linearRef(a, "子 issue")
 			if err != nil {
-				return nil, 0, nil, err
+				return spec.IssueRef{}, nil, err
 			}
 			kids = append(kids, k)
 		}
-		return s, p, kids, nil
+		return p, kids, nil
 	}
-	run := func(name, verb string, op func(GH, int, int) error, check func(GH, int, []int) error) func(*cobra.Command, []string) error {
+	run := func(name, verb string, op func(GH, int, int) error, check func(GH, int, []int) error, linearOp func(*LinearClient, string, spec.IssueRef, []spec.IssueRef) ([]string, error)) func(*cobra.Command, []string) error {
 		return func(cmd *cobra.Command, args []string) error {
-			s, p, kids, err := many(cmd, name, args)
+			s, err := d.open(cmd, "sub", arg(args, 0), "")
 			if err != nil {
 				return err
+			}
+			if len(args) < 3 {
+				return fmt.Errorf("usage: dyna issues sub %s <docs> <父 issue 号> <子 issue 号>...", name)
+			}
+			if s.linear {
+				p, kids, err := refs(args)
+				if err != nil {
+					return err
+				}
+				lc, err := s.linearClient()
+				if err != nil {
+					return err
+				}
+				lines, err := linearOp(lc, s.docs, p, kids)
+				s.println(lines...)
+				return err
+			}
+			p, err := num(args[1], "父 issue")
+			if err != nil {
+				return err
+			}
+			var kids []int
+			for _, a := range args[2:] {
+				k, err := num(a, "子 issue")
+				if err != nil {
+					return err
+				}
+				kids = append(kids, k)
 			}
 			if check != nil {
 				if err := check(s.gh, p, kids); err != nil {
@@ -251,9 +283,9 @@ func subCommand(d Deps) *cobra.Command {
 		}
 	}
 	add := leaf("add <docs> <parent> <child>...", "挂：子 issue 挂到父 issue 下（原来挂在别处的移过来），再同步父 issue 的优先级；父 issue 已是 in-progress 的拒绝（范围已定，新问题单独开 issue）", registry.CallerSession, "dyna issues sub list <docs> <parent>",
-		run("add", "挂到", AddSub, nil))
+		run("add", "挂到", AddSub, nil, LinearSubAdd))
 	remove := leaf("remove <docs> <parent> <child>...", "摘：子 issue 从父 issue 下摘掉，再同步父 issue 的优先级；父 issue 已是 in-progress 时，摘光它的子 issue 会被拒绝（先把父 issue 关成 done 或 canceled），还有别的子 issue 时照旧", registry.CallerSession, "dyna issues sub list <docs> <parent>",
-		run("remove", "摘离", RemoveSub, CheckRemoveSubs))
+		run("remove", "摘离", RemoveSub, CheckRemoveSubs, LinearSubRemove))
 	list := leaf("list <docs> <parent>", "列：JSON，父 issue 下的子 issue（开着的和关了的）", registry.CallerSession, "dyna issues show <docs> <n>",
 		func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "sub", arg(args, 0), "")
@@ -262,6 +294,22 @@ func subCommand(d Deps) *cobra.Command {
 			}
 			if len(args) < 2 {
 				return fmt.Errorf("usage: dyna issues sub list <docs> <父 issue 号>")
+			}
+			if s.linear {
+				p, err := linearRef(args[1], "父 issue")
+				if err != nil {
+					return err
+				}
+				lc, err := s.linearClient()
+				if err != nil {
+					return err
+				}
+				rows, err := LinearSubList(lc, s.docs, p)
+				if err != nil {
+					return err
+				}
+				s.json(rows)
+				return nil
 			}
 			p, err := num(args[1], "父 issue")
 			if err != nil {

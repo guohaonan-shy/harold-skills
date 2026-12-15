@@ -37,9 +37,8 @@ description: 知识库、记忆和术语表跟代码的对账：提议该订正�
 **提议段**，只读不写：
 
 1. **起环境**：上一节第 1 步的 worktree 就是环境；中间物放 home 的 `.tmp/dreaming/<YYYY-MM-DD>/<名字>/`。
-2. **retro 候选**（自己做，不起 agent）：候选池里出现 ≥ 3 次的，照 [references/retro-candidates.md](references/retro-candidates.md) 摆进提议表；照建议处置开成 issue，不改 skill。
-3. **派工**：照运行环境的『子代理』能力（`dyna runtime show 子代理`，由运行环境按角色选 provider、模型与思考强度）起 `idea-loop:adr-reconciler`，只给指针（项目目录和代码 worktree 的绝对路径、基准分支、中间物目录、范围；kickoff 第一行写「先读 `<插件根目录>/runtime/worker-contract.md`」）。它做 spec → ADR：判 spec 上线没有、起草 ADR、标被取代的 ADR 小节、找漏网的工单，顺带查 `docs/domain/`、参考手册、`GLOSSARY.md`、`REVIEW.md` 的过期，方法在 [references/docs-reconcile.md](references/docs-reconcile.md)；交回 `rows-docs.md`（`文档` 一节）。
-4. **汇提议表**：把它交回的行和 retro 候选的行并成一张表；开头的说明行、各类行的处置闭集、怎么摆给人，照 [references/proposal-table.md](references/proposal-table.md)。先过 `dyna dreaming table submit <表>`，退出码 0 才往下走。完整表是执行段的输入和提交消息正文的来源，不摆给人。完成条件：校验通过。
+2. **派工**：照运行环境的『子代理』能力（`dyna runtime show 子代理`，由运行环境按角色选 provider、模型与思考强度）起 `idea-loop:adr-reconciler`，只给指针（项目目录和代码 worktree 的绝对路径、基准分支、中间物目录、范围；kickoff 第一行写「先读 `<插件根目录>/runtime/worker-contract.md`」）。它做 spec → ADR：判 spec 上线没有、起草 ADR、标被取代的 ADR 小节、找漏网的工单，顺带查 `docs/domain/`、参考手册、`GLOSSARY.md`、`REVIEW.md` 的过期，方法在 [references/docs-reconcile.md](references/docs-reconcile.md)；交回 `rows-docs.md`（`文档` 一节）。
+3. **汇提议表**：把 `adr-reconciler` 交回的行和每项目 `skill-lint` 检出的行并成一张表；开头的说明行、各类行的处置闭集、怎么摆给人，照 [references/proposal-table.md](references/proposal-table.md)。先过 `dyna dreaming table submit <表>`，退出码 0 才往下走。完整表是执行段的输入和提交消息正文的来源，不摆给人。完成条件：校验通过。
 
 **执行段**（汇提议表后立刻做）：照 [references/proposal-table.md](references/proposal-table.md) 的「执行段」，按完整表里每一行自己的建议处置执行，改动照 `idea-loop:wiki-conventions` 的「知识库落地」`commit` 到 home。执行段不拆给 agent。提交前照该 reference 的「提交前检查」过一遍；没过就不提交，改动留在工作区。
 
@@ -47,4 +46,4 @@ description: 知识库、记忆和术语表跟代码的对账：提议该订正�
 
 **收尾**（何时推送、回滚、中间物清理、重跑）：照 [references/proposal-table.md](references/proposal-table.md) 的「收尾」。
 
-人说只跑某一部分（只跑记忆、只跑 spec → ADR、只跑 retro 候选、只跑健康度）：照 [references/partial-runs.md](references/partial-runs.md)。
+人说只跑某一部分（只跑记忆、只跑 spec → ADR、只跑健康度）：照 [references/partial-runs.md](references/partial-runs.md)。

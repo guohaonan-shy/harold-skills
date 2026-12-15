@@ -7,7 +7,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -41,4 +41,10 @@ test('which file the issue categories are written into is stated only in the SKI
   assert.match(body, /`ISSUE_TRACKER\.md` 的「分类 label」一节：把人确认的分类/);
   assert.doesNotMatch(read('references', 'issue-tracker.md'), /写进/, 'issue-tracker.md repeats where the categories are written');
   assert.doesNotMatch(read('references', 'issue-tracker.md'), /AGENTS\.md/, 'the categories no longer live in AGENTS.md');
+});
+
+test('the sweep prompt template is written once, in references/weekly-design-sweep.md', () => {
+  const files = ['SKILL.md', ...readdirSync(join(setupDir, 'references')).map((f) => join('references', f))];
+  const holders = files.filter((f) => /\/design-studio:sweep/.test(read(f)));
+  assert.deepEqual(holders, ['references/weekly-design-sweep.md']);
 });

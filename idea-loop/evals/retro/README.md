@@ -2,6 +2,13 @@
 
 `dyna eval` is the eval runner for `idea-loop` (cases stay under `idea-loop/evals/`). Beyond pre-change vs post-change rule replay (`dyna eval replay --case`, `--run-large`, `--settle`), `dyna eval ablate` runs **subtraction ablation** to audit whether a high-cost reference file, reference directory, or markdown rule section actually improves replay quality — without mutating the repository.
 
+## Convergence Policy: Freeze Heavy Replay Expansion
+
+- **No new heavy replay cases for routine minor wording tweaks.** Existing cases stay readable as history, but new prose edits must not keep inflating `evals/retro/cases/`. Rules that can be checked mechanically belong in static checks / unit tests; wording-only edits take `不改行为`; anything else is marked honestly as `判不了`.
+- **Two converged roles for `evals/retro` (and future unified `dyna eval` entry points):**
+  1. **Core routing & guardrail regression (`core` / `guard`)**: add or update cases only when a change touches core routing or non-negotiable guardrail boundaries (`"guard": true` or core regression set).
+  2. **Model-upgrade subtraction ablation (`--ablate`)**: run paired blind ablation when switching model generations or auditing oversized docs to prune zero-read / no-gain sediment.
+
 ## The cases for design-studio
 
 The plugin under test is `<worktree>/idea-loop` unless `--after-plugin` names another. The design cases (`refine-merge-*`) stay here with the other replay cases and are run with the plugin directory pointed at design-studio:
@@ -11,6 +18,25 @@ dyna eval replay --case refine-merge-primary-first --worktree "$PWD" --after-plu
 ```
 
 The pre-change plugin is the same directory on `--base` (default `main`), so there it has to exist; before it does, give one with `--before-plugin`.
+
+## A case that needs another plugin loaded
+
+A replayed session loads only the plugin under test. A case whose session has to call another plugin's skills or agents (an idea-loop case that calls `design-studio:` skills) names it in `case.json`:
+
+```json
+{ "plugins": ["design-studio"] }
+```
+
+Each name is a plugin dir that sits next to the plugin under test, and it changes sides with it:
+
+| Side | The plugin under test | Each plugin in `plugins` |
+|---|---|---|
+| post-change | `--after-plugin` (with `--worktree`: `<worktree>/idea-loop`) | `<dir of --after-plugin>/<name>` (`<worktree>/design-studio`) |
+| pre-change | the same dir on `--base`, or `--before-plugin` | the same dir on `--base`, or `<dir of --before-plugin>/<name>` |
+
+Each is copied like the plugin under test (its own dir name, under its own random temp dir, without its top-level `evals/`) and given to the session with its own `--plugin-dir`. Naming the plugin under test adds nothing. A name the runner cannot find on one side (no `.claude-plugin/plugin.json` there, or `--base` does not have it) refuses the case with exit 2 before any session starts. In `dyna eval ablate` both sides load the post-change copy; only the plugin under test is ablated.
+
+Only the plugin under test's files are swapped into the project copy and checked for use (`exercised`): when what changed is in the other plugin, run the case with `--after-plugin` pointed at that one.
 
 ## Subtraction Ablation (`dyna eval ablate`)
 
@@ -53,8 +79,8 @@ dyna eval ablate skills/uiux-design/references/design/motion.md \
 3. **Ablate a single markdown rule section inside a file**:
 
 ```bash
-dyna eval ablate skills/uiux-design/references/design/motion.md \
-  --section "Motion slop catalog" \
+dyna eval ablate skills/uiux-design/references/design/slop.md \
+  --section "Motion" \
   --case refine-merge-intent-grill-refs \
   --runs 3 \
   --worktree "$PWD" --after-plugin "$PWD/design-studio"

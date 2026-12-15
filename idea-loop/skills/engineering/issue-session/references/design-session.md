@@ -18,7 +18,7 @@
   - **设计会话**：开场先看 spec「实现决策」有没有「设计档位：重档」——有则直接传 `重档`，不重判；没有则先判档。人改口「走轻档」时就在本会话走 `轻档定零件`。
   - **`in-design` 为「不用」的 todo 会话**：先判档，按结果在本会话走完轻档或重档。
 - 个人品味文件：home 根目录的 `TASTE.md`（`<home>/TASTE.md`，即项目目录上两级下的 `TASTE.md`；文件尚不存在也照传，人点头后由设计侧新建）
-- 起子代理、开浏览器、发页的做法：照 `dyna runtime show 子代理`、`dyna runtime show 浏览器`、`dyna runtime show 发布审阅页`
+- 起子代理、开浏览器、发页的做法：照 `dyna runtime show 子代理`、`dyna runtime show 浏览器`（agent 自己看）、`dyna runtime show 交互浏览器`（在人面前打开画布、原型）、`dyna runtime show 发布审阅页`
 
 做设计时发现推翻了 spec 里的某一句：摆给人，人认了就 `dyna issues set <docs> triage $ARGUMENTS --comment=<推翻的是哪一句>`，去 `../SKILL.md` 的「收尾」，人在 triage 会话里接着 grill。人说「这块界面先不做」，它把设计挪到 `docs/design/pending/`：你在 spec 里写一句指向那里的指针和人说的理由，`commit` 到 home（不列 `pending/`）。
 

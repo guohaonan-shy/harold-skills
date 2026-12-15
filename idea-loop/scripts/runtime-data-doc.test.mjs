@@ -2,7 +2,7 @@
  * Tripwire — the plugin's `runtime/` directory holds:
  *   - `capabilities.md`: the closed set of capabilities with fallbacks and the capability template;
  *   - bundled runtime descriptions (files with a `标记：` line, e.g. `orca.md`, `orca-antigravity.md`);
- *   - marker-less detail references pointed to by bundled descriptions (e.g. `fake-mic.md`);
+ *   - marker-less detail references pointed to by bundled descriptions (`fake-mic.md`, `playwright-cli.md`);
  *   - `worker-contract.md`: the operator baselines every sub-agent's kickoff points at on its first line (no marker).
  *
  * Every bundled runtime description is checked by `dyna runtime check` (with inheritance resolved),
@@ -22,7 +22,7 @@ const dir = join(pluginRoot, 'runtime');
 const read = (name) => readFileSync(join(dir, name), 'utf8');
 const capabilitiesMd = read('capabilities.md');
 
-const CAPABILITIES = ['定时任务', '会话内循环', '会话管理', '子代理', '浏览器', '人的浏览器', '向人提问', '发布审阅页', '推送', '发文件给人', '调用 MCP', '装与设置'];
+const CAPABILITIES = ['定时任务', '会话内循环', '会话管理', '子代理', '浏览器', '交互浏览器', '向人提问', '发布审阅页', '推送', '发文件给人', '调用 MCP', '装与设置'];
 
 /** The capability names in the first column of the table under 「能力清单」. */
 export function capabilitiesOf(text) {
@@ -58,12 +58,12 @@ const sectionText = (text, name) => {
   return end < 0 ? rest : rest.slice(0, end + 3);
 };
 
-test('人的浏览器: the table row says it carries the human\'s own login, and the fallback is the shared one', () => {
-  const row = capabilitiesMd.split('\n').find((l) => l.startsWith('| 人的浏览器 |'));
-  assert.ok(row, 'no 人的浏览器 row');
-  assert.match(row, /人自己的浏览器/);
+test('交互浏览器: the table row is the browser the agent shares with the human, carrying their login, and the fallback is the shared one', () => {
+  const row = capabilitiesMd.split('\n').find((l) => l.startsWith('| 交互浏览器 |'));
+  assert.ok(row, 'no 交互浏览器 row');
+  assert.match(row, /人面前/);
   assert.match(row, /登录态/);
-  assert.match(row, /退路\s*\|$/);
+  assert.match(row, /\| 退路[^|]*\|$/);
 });
 
 test('capabilities.md states the fallback with its two exceptions and asking in the conversation, and nothing about the removed skill', () => {
@@ -78,12 +78,13 @@ test('capabilities.md states the fallback with its two exceptions and asking in 
 const HOOK_OUTPUT_LIMIT = 10000;
 
 test('the runtime directory holds capabilities.md, bundled Orca descriptions, the marker-less mic reference and the operator baselines', () => {
-  assert.deepEqual(readdirSync(dir).sort(), ['capabilities.md', 'fake-mic.md', 'orca-antigravity.md', 'orca.md', 'worker-contract.md']);
+  assert.deepEqual(readdirSync(dir).sort(), ['capabilities.md', 'fake-mic.md', 'orca-antigravity.md', 'orca.md', 'playwright-cli.md', 'worker-contract.md']);
   assert.doesNotMatch(read('worker-contract.md'), /^标记：/m, 'the operator baselines are not a runtime description');
 
   const orca = read('orca.md');
   const agy = read('orca-antigravity.md');
   const mic = read('fake-mic.md');
+  const cli = read('playwright-cli.md');
 
   assert.match(orca, /^标记：`ORCA_APP_VERSION`/m);
   assert.match(orca, /\| `ui-master` \|[^|\n]*\|[^|\n]*Fable[^|\n]*high[^|\n]*\|/, 'orca.md pins ui-master to Fable + high');
@@ -93,8 +94,9 @@ test('the runtime directory holds capabilities.md, bundled Orca descriptions, th
   assert.match(agy, /^标记：`ORCA_APP_VERSION` \+ `ANTIGRAVITY_APP_DATA_DIR`/m);
   assert.match(agy, /^基于：orca$/m);
   assert.doesNotMatch(mic, /^标记：/m, 'detail reference must not carry a marker line');
+  assert.doesNotMatch(cli, /^标记：/m, 'detail reference must not carry a marker line');
 
-  for (const [name, text] of [['orca.md', orca], ['orca-antigravity.md', agy], ['fake-mic.md', mic]]) {
+  for (const [name, text] of [['orca.md', orca], ['orca-antigravity.md', agy], ['fake-mic.md', mic], ['playwright-cli.md', cli]]) {
     for (const forbidden of ['vm-harold-1', 'fish-agent', '/home/harold', '~/home/runtime/', 'github-issue-triage', 'idea-loop 插件自带']) {
       assert.ok(!text.includes(forbidden), `${name} must not contain ${forbidden}`);
     }
@@ -214,4 +216,32 @@ test('the section diff goes red when a capability is missing or one is added', (
 
 test('capabilities.md names no removed skill, script or command', () => {
   for (const gone of ['runtime handoff', 'idea-loop:runtime', 'idea-loop:browser', 'SKILL.md', '.mjs', '${CLAUDE_PLUGIN_ROOT}/scripts']) assert.ok(!capabilitiesMd.includes(gone), gone);
+});
+
+test('every bundled description\'s 「浏览器」 points at runtime/playwright-cli.md with no mcp__playwright, and 「交互浏览器」 opens the page in front of the human', () => {
+  const root = mkdtempSync(join(tmpdir(), 'runtime-browser-pointer-'));
+  try {
+    const env = { IDEA_LOOP_PLUGIN_ROOT: pluginRoot, IDEA_LOOP_HOME: join(root, 'home'), HOME: root, ORCA_APP_VERSION: '1.4.300' };
+    mkdirSync(env.IDEA_LOOP_HOME, { recursive: true });
+    for (const [name, extra] of [['orca', {}], ['orca-antigravity', { ANTIGRAVITY_APP_DATA_DIR: join(root, 'agy') }]]) {
+      const browser = runDyna(['runtime', 'show', '浏览器'], { env: { ...env, ...extra }, cwd: root });
+      assert.equal(browser.status, 0, `${name}: ${browser.stderr}`);
+      assert.match(browser.stdout, /\*\*全部做法\*\*[^\n]*runtime\/playwright-cli\.md/, `${name}: 「浏览器」 does not point at runtime/playwright-cli.md`);
+      assert.doesNotMatch(browser.stdout, /mcp__playwright/, `${name}: 「浏览器」 still names a Playwright MCP tool`);
+      const shared = runDyna(['runtime', 'show', '交互浏览器'], { env: { ...env, ...extra }, cwd: root });
+      assert.equal(shared.status, 0, `${name}: ${shared.stderr}`);
+      assert.match(shared.stdout, /把一页摆给人看[^\n]*orca tab create/, `${name}: 「交互浏览器」 lacks showing a page with orca tab create`);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('playwright-cli.md says it holds in every runtime and covers every part of the agent\'s own browser', () => {
+  const cli = read('playwright-cli.md');
+  assert.match(cli, /跟运行环境无关/);
+  for (const word of ['npm i -g @playwright/cli', 'playwright-cli --version', '-s=', 'run-code --filename', 'route', 'state-load', '要登录：', 'playwright-cli show', 'state-save', '.tmp/auth/', 'fake-mic.md']) {
+    assert.ok(cli.includes(word), `playwright-cli.md lacks ${word}`);
+  }
+  assert.doesNotMatch(cli, /mcp__playwright|npx -y @playwright\/cli/);
 });

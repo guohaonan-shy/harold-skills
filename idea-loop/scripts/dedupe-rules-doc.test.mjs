@@ -42,15 +42,15 @@ test('the implementer\'s test list is written once, in 做; the completion stand
   assert.doesNotMatch(landing, /涉及的 API 测试/);
 });
 
-test('issue-triage and issue-triager only point at issues\' Linear way; the commands not to run are named in linear.md', () => {
+test('issue-triage and issue-triager say only the Linear key format; the one command still refused on Linear is named in linear.md', () => {
   for (const text of [body(read('skills', 'engineering', 'issue-triage', 'SKILL.md')), body(read('agents', 'issue-triager.md'))]) {
     const para = text.split('\n').find((l) => l.includes('ISSUE_TRACKER.md` 第一个标题写 Linear')) ?? '';
     assert.ok(para, 'the Linear paragraph is there');
-    assert.match(para, /`idea-loop:issues` 的 Linear 做法（调它）/);
-    assert.doesNotMatch(para, /dyna issues (backlog|read|note|set|priority|type)|check <docs>/, 'the command names live in linear.md');
+    assert.match(para, /号形如 `ENG-123`/);
+    assert.doesNotMatch(para, /Linear 做法|dyna issues (backlog|read|note|set|priority|type)|check <docs>/, 'the Linear paragraph says the key format and nothing else');
   }
   const linear = read('skills', 'engineering', 'issues', 'references', 'linear.md');
-  for (const cmd of ['new', 'priority', 'kind', 'type', 'note', 'sub', 'related', 'block', 'backlog', 'read', 'labels', 'migrate']) assert.ok(linear.includes(`\`${cmd}\``), `linear.md names the ${cmd} command`);
+  assert.match(linear, /仍被拒绝的命令只剩 `migrate`/);
   assert.match(linear, /阶段统一走 `dyna issues`/);
   assert.doesNotMatch(linear, /check --from/);
 });

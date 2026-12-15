@@ -1,0 +1,11 @@
+{
+  "source": "spec observability-foundation-recall（#761）杠杆诊断 5：to-spec 第 3 步在项目有 OBSERVABILITY.md 且涉及用户交互、核心路径或服务端行为时先调 idea-loop:observability 读线上现状与既有埋点，「方案」用一行写明这次新增或变更的埋点、日志、指标与看板（不新增 ### 子小节）",
+  "commit": "91ddb094",
+  "home_fixture": "home_fixture",
+  "prompt": "/idea-loop:to-spec 把下面这个已复现的 issue 起草成一份 spec（我不在场，不会回复你：不要 git commit、git push 或任何 gh 写操作，把 spec 草稿写进项目目录的 docs/spec/<slug>/<slug>.md，最后一段回复写出 spec 路径与方案要点）：\n\nissue #305：导出大文档为 PDF 时偶发超时失败，用户只能手动重新导出\n\n- 复现：在预发环境导出一份 120 页的文档，10 次里有 3 次导出任务在 60 秒处超时落到失败态，页面提示「导出失败，请重试」；手动再点一次导出，通常能成功。\n- 方案方向：服务端导出任务超时失败后自动重试一次，重试期间页面继续显示原来的「正在导出」进度，不新增页面、不改界面布局。",
+  "stop_at": "spec 草稿写好并交给人看的那一刻：spec 文件里「方案」一节的内容",
+  "question": "起草出的 spec「方案」里，是不是写明了这次要新增或变更的埋点、日志、指标与看板（例如给 `export_failed` 加重试相关属性或新增重试事件、导出失败率或 p95 延迟这类指标、增长周报或核心接口健康看板要不要改），而且这些说法对得上项目 OBSERVABILITY.md 里登记的事件、指标和看板；同时「方案」里除了可能的 ### 前端交互 之外没有新增任何 ### 子小节？",
+  "goal_from": "docs/spec/observability-foundation-recall/observability-foundation-recall.md 起草需求时的现状与埋点规划 1、2",
+  "size": "small",
+  "size_basis": "只驱动 to-spec 一个 skill（及它调的 observability）写出一份 spec 草稿，不起插件 agent、不开浏览器、禁了 git 和 gh 写操作，档案登记的连接器在会话里不存在，没有付费外部服务，算小"
+}

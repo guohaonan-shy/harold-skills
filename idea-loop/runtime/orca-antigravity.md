@@ -3,7 +3,7 @@
 标记：`ORCA_APP_VERSION` + `ANTIGRAVITY_APP_DATA_DIR`
 基于：orca
 
-Orca 里的 Antigravity (`agy`) 会话。继承 `orca.md` 的定时任务、浏览器、人的浏览器、发布审阅页、推送与发文件给人，仅覆写与 Claude Code 不同的能力小节。
+Orca 里的 Antigravity (`agy`) 会话。继承 `orca.md` 的定时任务、浏览器、交互浏览器、发布审阅页、推送与发文件给人，仅覆写与 Claude Code 不同的能力小节。
 
 ## 会话内循环
 
@@ -55,7 +55,7 @@ Orca 里的 Antigravity (`agy`) 会话。继承 `orca.md` 的定时任务、浏�
 ## 装与设置
 
 - **MCP**：用户级配置在 `~/.gemini/config/mcp_config.json`；Orca 共享 MCP 在 Orca 设置界面添加并用 `orca mcp list --json` 检查。
-- **Playwright MCP**：由 Orca 共享 MCP 提供（`orca mcp list --json` 含 `playwright`）；独立 `agy` 会话在 `~/.gemini/config/mcp_config.json` 配 `npx -y @playwright/mcp --headless --isolated`。
+- **`@playwright/cli`**：同 `orca`（全局装 `npm i -g @playwright/cli`，查 `playwright-cli --version`）。
 - **Mobbin MCP**：同 `orca`（属 `design-studio`，可选，在 Orca MCP 设置界面配 `mobbin`）。
 - **允许规则**：Antigravity 插件用 `agy plugin install <path>` 安装；命令行权限与批准策略由运行宿主管理，这边只打印规则、不替人改配置。
 - **把目录加成 Orca 的项目**：home 和各项目 clone 跑 `orca repo add --path <目录>`；查 `orca repo list`。

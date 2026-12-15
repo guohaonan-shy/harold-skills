@@ -137,15 +137,15 @@ test('initial-scan.md: the sentence that points at the modelling trade-offs carr
   assert.match(line, /滚动驱动的段的步骤不算重复项/);
 });
 
-// ---------- reconciling the archive by hand ----------
+// ---------- reconciling the archive, called by the sweep ----------
 
-test('a reconcile shows its findings first: the list, then a stop, then only what the human agreed to goes into prod/', () => {
+test('a reconcile is the sweep\'s: judge, then write what holds, the broken stays out of prod/; a first scan still waits for the human', () => {
   const text = read('skills/design-archive/references/reconcile.md');
-  const at = ['派 `design-studio:ui-reviewer` 去对', '把清单摆给人', '写人点过头的'].map((h) => text.indexOf(h + '\n'));
+  const at = ['2. 派 `design-studio:ui-reviewer` 去对', '3. 按判定落', '4. 校验、归档'].map((h) => text.indexOf('## ' + h + '\n'));
   assert.ok(at.every((i, n) => i > 0 && (n === 0 || i > at[n - 1])), `${at}`);
-  assert.match(text, /结论先摆给人，人逐条点头才写 `prod\/`/);
-  assert.match(sectionOf(text, '3. 把清单摆给人'), /摆完就停/);
-  assert.match(sectionOf(text, '4. 写人点过头的'), /删掉没点头的产物/);
+  assert.match(text, /design-studio:sweep/);
+  assert.match(sectionOf(text, '3. 按判定落'), /\| 产品坏了 \| 不进档案/);
+  assert.match(sectionOf(text, '3. 按判定落'), /能解释差别的提交找不到，就不替换档案/);
   assert.match(sectionOf(scan, '写人点过头的页'), /整页删掉没点头的/);
   const skill = read('skills/design-archive/SKILL.md');
   assert.match(skill.match(/^description: (.*)$/m)[1], /对账设计档案/);
