@@ -296,11 +296,9 @@ func ranInATest(cwd string) bool {
 	return strings.Contains(cwd, "sbx-") || strings.Contains(cwd+"/", "/dyna/internal/")
 }
 
-// readCallLog reads the call log files of the months the window covers (dyna files a line under the month it ended
-// in, local time) and counts only lines whose ts parses as RFC3339 and falls in [since, until]. A session with
-// valid non-test lines outside the window still gets an empty call_log entry so Scan does not fall back to its
-// transcript. Lines of test runs or with unparseable timestamps are skipped. It also says how many month files it
-// found.
+// readCallLog loads monthly call logs for the window (dyna files a line under the month it ended in, local time).
+// A session with non-test lines outside the window still gets an empty call_log entry so Scan does not fall back
+// to its transcript.
 func readCallLog(userHome string, since, until time.Time) (map[string]*DynaUse, int) {
 	out := map[string]*DynaUse{}
 	found := 0
