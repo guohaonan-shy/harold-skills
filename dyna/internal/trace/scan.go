@@ -297,8 +297,10 @@ func ranInATest(cwd string) bool {
 }
 
 // readCallLog reads the call log files of the months the window covers (dyna files a line under the month it ended
-// in, local time) and hangs the lines on their sessions: calls and errors per command, source "call_log"; lines of
-// test runs are left out. It also says how many month files it found.
+// in, local time) and counts only lines whose ts parses as RFC3339 and falls in [since, until]. A session with
+// valid non-test lines outside the window still gets an empty call_log entry so Scan does not fall back to its
+// transcript. Lines of test runs or with unparseable timestamps are skipped. It also says how many month files it
+// found.
 func readCallLog(userHome string, since, until time.Time) (map[string]*DynaUse, int) {
 	out := map[string]*DynaUse{}
 	found := 0
@@ -314,17 +316,20 @@ func readCallLog(userHome string, since, until time.Time) (map[string]*DynaUse, 
 			line, err := r.ReadBytes('\n')
 			var c callLine
 			if len(strings.TrimSpace(string(line))) > 0 && json.Unmarshal(line, &c) == nil && c.SessionID != "" && c.Command != "" && !ranInATest(c.Cwd) {
-				u := out[c.SessionID]
-				if u == nil {
-					u = &DynaUse{Calls: map[string]int{}, Errors: map[string]int{}, Source: "call_log"}
-					out[c.SessionID] = u
+				if at, perr := time.Parse(time.RFC3339, c.TS); perr == nil {
+					u := out[c.SessionID]
+					if u == nil {
+						u = &DynaUse{Calls: map[string]int{}, Errors: map[string]int{}, Source: "call_log"}
+						out[c.SessionID] = u
+					}
+					if !at.Before(since) && !at.After(until) {
+						u.Calls[c.Command]++
+						if c.Exit != 0 {
+							u.Errors[c.Command]++
+						}
+						u.log = append(u.log, dynaCall{at: at, command: c.Command, failed: c.Exit != 0})
+					}
 				}
-				u.Calls[c.Command]++
-				if c.Exit != 0 {
-					u.Errors[c.Command]++
-				}
-				at, _ := time.Parse(time.RFC3339, c.TS)
-				u.log = append(u.log, dynaCall{at: at, command: c.Command, failed: c.Exit != 0})
 			}
 			if err != nil {
 				break
