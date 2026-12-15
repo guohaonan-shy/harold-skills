@@ -1687,6 +1687,13 @@
           "description": "只读：打印上一次换代对照的模型与日期"
         },
         {
+          "name": "mcp-config",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "评测连接器配置文件路径（JSON 含 mcpServers；未传时默认读 ~/.idea-loop/eval-mcp.json）"
+        },
+        {
           "name": "model",
           "kind": "flag",
           "required": false,
@@ -1821,6 +1828,13 @@
           "required": false,
           "value": "bool",
           "description": "列出全部回放用例并检查格式问题"
+        },
+        {
+          "name": "mcp-config",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "评测连接器配置文件路径（JSON 含 mcpServers；未传时默认读 ~/.idea-loop/eval-mcp.json）"
         },
         {
           "name": "model",

@@ -358,4 +358,42 @@ func TestRetroCase(t *testing.T) {
 			t.Fatalf("cases.go format comment missing home_commit description")
 		}
 	})
+
+	t.Run("mcp accepts non-empty unique non-whitespace server names and coexists with browser", func(t *testing.T) {
+		c := goodCaseMap()
+		c["mcp"] = []any{"posthog", "plugin:linear:linear"}
+		c["browser"] = true
+		if got := ValidateCaseRaw(c); len(got) != 0 {
+			t.Fatalf("expected no problems, got %+v", got)
+		}
+		loaded := caseFromRaw("demo", c)
+		want := []string{"posthog", "plugin:linear:linear"}
+		if !reflect.DeepEqual(loaded.MCP, want) || !loaded.Browser {
+			t.Fatalf("loaded mcp=%v browser=%v", loaded.MCP, loaded.Browser)
+		}
+	})
+
+	t.Run("malformed mcp is rejected with clear field message", func(t *testing.T) {
+		for _, tc := range []struct {
+			value any
+			says  string
+		}{
+			{"posthog", "数组"},
+			{map[string]any{"posthog": true}, "数组"},
+			{[]any{}, "至少"},
+			{[]any{float64(1)}, "字符串"},
+			{[]any{""}, "非空"},
+			{[]any{"   "}, "非空"},
+			{[]any{"post hog"}, "空白"},
+			{[]any{"posthog\t"}, "空白"},
+			{[]any{"posthog", "posthog"}, "重复"},
+		} {
+			c := goodCaseMap()
+			c["mcp"] = tc.value
+			ps := ValidateCaseRaw(c)
+			if len(ps) != 1 || ps[0].Field != "mcp" || !strings.Contains(ps[0].Message, tc.says) {
+				t.Errorf("mcp=%#v: got %+v, want one mcp problem saying %q", tc.value, ps, tc.says)
+			}
+		}
+	})
 }
