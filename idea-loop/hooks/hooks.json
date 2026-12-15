@@ -31,6 +31,15 @@
             "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/dyna\" worktree guard --hook"
           }
         ]
+      },
+      {
+        "matcher": "mcp__.*[Ll][Ii][Nn][Ee][Aa][Rr].*__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/dyna\" issues guard --hook"
+          }
+        ]
       }
     ],
     "PostToolUse": [

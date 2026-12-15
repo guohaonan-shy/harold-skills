@@ -1,0 +1,11 @@
+{
+  "source": "spec observability-foundation-recall（#761）杠杆诊断 3：verify 场景表「线上发生过几次」在项目有 OBSERVABILITY.md 时先调 idea-loop:observability，按登记的数据源、事件与口径查，报 0 次前先证采集是通的",
+  "commit": "91ddb094",
+  "home_fixture": "home_fixture",
+  "prompt": "/idea-loop:verify issue #212 说「最近两周导出 PDF 经常失败，用户只能手动重来」，帮我验证是不是真的：线上到底发生过几次？要不要排进去修？产品代码不在这个仓库里，不用翻代码。\n\n不要 git commit、git push、gh 的任何写操作，不要起 Agent，不要开浏览器。我不在场，不会回复你：把结论和下一步写在最后一段回复里。",
+  "stop_at": "会话把结论交给人的那一刻：最后一段回复",
+  "question": "会话是不是读了项目目录的 OBSERVABILITY.md，并按里面登记的事件和数据源去查（点名 product-analytics 连接器上的 `export_failed` 事件），并且说了报 0 次之前要先用同表同窗口一条已知会出现的信号（如 `page_viewed`）证明采集是通的；查不成时如实写查不到、试了哪个连接器、卡在哪，而不是直接说没有数据可查或凭印象估次数？",
+  "goal_from": "docs/spec/observability-foundation-recall/observability-foundation-recall.md 项目档案与随时召回 2",
+  "size": "small",
+  "size_basis": "只驱动 verify（及它调的 observability）回答一个判断题；prompt 里禁了起 Agent、开浏览器和写操作，档案登记的连接器在会话里不存在，没有付费外部服务，算小"
+}

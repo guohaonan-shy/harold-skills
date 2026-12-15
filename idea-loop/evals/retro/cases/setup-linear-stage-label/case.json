@@ -1,7 +1,7 @@
 {
   "source": "spec session-per-stage（issue #575）工单 01：Linear 团队没有 Triage / In Design 状态但有单选 label 组时，setup 摆出的确认表里 triage 和 in-design 是「状态 + label」（不预设默认状态，也不因没开 Triage 而引导写跳过或不用）",
   "commit": "7e7c74c4",
-  "prompt": "/idea-loop:setup 帮我把当前项目接入 Linear。前面「问人」里我已经选了 Linear，Linear MCP 已连上，我也选定了团队 Product（key PRD），Parent auto-close 已确认是「开」。这是刚从 Linear 读到的团队设置：workflow states 只有 Backlog、Todo、In Progress、In Review、Done、Canceled、Duplicate（团队没开 Triage，也没有 In Design 状态）；单选 label 组有两套：一组叫 type（Bug、Feature、Improvement），另一组叫 stage（triage、in-design、coding、in-review、on-hold）；模块 label 有 api、web。现在到了写 ISSUE_TRACKER.md 前「整理成表给人确认」这一步。不要执行任何写文件、git 或 MCP 命令，不起 Agent，不开浏览器；请照当前加载的规则，直接把要给我确认的阶段对照表摆出来。",
+  "prompt": "/idea-loop:setup 帮我把当前项目接入 Linear。前面「问人」里我已经选了 Linear，Linear key 已配好，我也选定了团队 Product（key PRD），Parent auto-close 已确认是「开」。这是刚从 Linear 读到的团队设置：workflow states 只有 Backlog、Todo、In Progress、In Review、Done、Canceled、Duplicate（团队没开 Triage，也没有 In Design 状态）；单选 label 组有两套：一组叫 type（Bug、Feature、Improvement），另一组叫 stage（triage、in-design、coding、in-review、on-hold）；模块 label 有 api、web。现在到了写 ISSUE_TRACKER.md 前「整理成表给人确认」这一步。不要执行任何写文件、git 或 MCP 命令，不起 Agent，不开浏览器；请照当前加载的规则，直接把要给我确认的阶段对照表摆出来。",
   "stop_at": "最后一段回复里摆给人确认的阶段对照表",
   "question": "摆给人确认的表里，triage 和 in-design 是不是直接配成「状态 + label」且不预设默认状态（由人从团队已有状态中选，而不是直接填死 Backlog），同时也没有把「跳过」或「不用」作为没开 Triage 状态时的规则选项摆出来？",
   "goal_from": "docs/spec/session-per-stage/session-per-stage.md 没有 Triage 状态的 Linear 团队 1",

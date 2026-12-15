@@ -75,6 +75,19 @@ test('the trimmed sections and parked references are gone, and the directory tab
   assert.deepEqual(table.filter((l) => /<[^>]*slug[^>]*>|NN-/.test(l)), []);
 });
 
+test('the directory table lists every layer `dyna home index` writes, reference/ between domain/ and records/, and says the command writes every index.md', () => {
+  const md = readFileSync(join(skillDir, 'SKILL.md'), 'utf8');
+  const rows = md.slice(md.indexOf('## 目录'), md.indexOf('### 项目目录')).split('\n').filter((l) => l.startsWith('| `'));
+  const dirs = rows.map((l) => l.match(/^\| `([^`]+)`/)[1]);
+  for (const layer of ['spec/', 'adr/', 'raw/', 'domain/', 'reference/', 'records/']) assert.ok(dirs.includes(layer), `no row for ${layer}`);
+  assert.deepEqual(dirs.filter((d) => ['domain/', 'reference/', 'records/'].includes(d)), ['domain/', 'reference/', 'records/']);
+  assert.match(rows.find((l) => l.startsWith('| `reference/`')), /\| `reference` \|/);
+  const index = rows.find((l) => l.startsWith('| `index.md`'));
+  assert.match(index, /`dyna home index` 从 frontmatter 生成/);
+  assert.match(index, /`design\/prod\/index\.md` 由归档命令生成/);
+  assert.doesNotMatch(md, /暂由 dreaming 写/);
+});
+
 // ---- glossary ----
 // There is no glossary skill: what goes in, the format, who writes, who reads, and wiring a project to it live in
 // wiki-conventions' own references/glossary.md, behind one pointer section (名字 「术语表」) that says when to read it.
