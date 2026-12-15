@@ -21,13 +21,11 @@ type UnmergedBranch struct {
 
 type repoTarget struct {
 	repo string
-	base string // empty until resolved lazily
+	base string
 }
 
 var devBaseBranchRe = regexp.MustCompile("(?m)^\\s*[-*]?\\s*基准分支\\s*[：:]\\s*`?([^`\\s]+)`?")
 
-// readBaseBranchFromDev reads the base branch from DEVELOPMENT.md next to docs/ (under `## 分支`).
-// Returns "" when the file or field is missing.
 func readBaseBranchFromDev(docs string) string {
 	abs, _ := filepath.Abs(docs)
 	b, err := os.ReadFile(filepath.Join(filepath.Dir(abs), "DEVELOPMENT.md"))
