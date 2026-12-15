@@ -4,8 +4,7 @@ import "strings"
 
 // Writes to a Linear connector (the MCP service that gives a session its Linear tools) go through dyna issues, so
 // that a write the idea-loop flow depends on (state, label groups, comment marker) is made the one way the
-// commands make it. The guard checks either the tool's full name (mcp__<service>__<tool>) or the (service, short)
-// pair from a call_mcp_tool payload.
+// commands make it.
 
 // linearReadPrefixes are the short-name prefixes of a connector's read tools; whoami is the one read tool without one.
 var linearReadPrefixes = []string{"get_", "list_", "search_", "extract_"}
