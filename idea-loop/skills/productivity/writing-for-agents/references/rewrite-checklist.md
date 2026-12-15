@@ -66,7 +66,7 @@ awk 'f>=2; /^---$/{f++}' <文件> | LC_ALL=en_US.UTF-8 wc -m
 | 第 1 轮 review 把实现期间开的存量 issue 列进「已按规则处理」 | `pr-review` 的 Review 汇报 |
 | 执行方交回前要跑的那一组测试 | `implementer` 定义「做」里「交回前跑」 |
 | dreaming 的收尾（推送三种情况、回滚、中间物清理、幂等） | `dreaming` 的 `proposal-table.md`「收尾」 |
-| UI 走查与归档的结果（`result.json`）长什么样 | `design-studio:ui-reviewer` 的定义；怎么换成 review 候选归 `pr-review` 的 `ui-walkthrough.md` |
+| UI 走查与归档的结果（`result.json`） | 形状归 `design-studio:ui-reviewer` 的定义；拦与不拦（`findings.kind`、`advice`）归 `design-studio:check-acceptance`，`result` 由 `dyna design acceptance result` 算；怎么换成 review 候选归 `pr-review` 的 `ui-walkthrough.md` |
 | PR 描述、PR 从 spec 提交就挂着 | `pr` |
 | red → green、什么测试值得留、只在系统边界 mock | `tdd` |
 | 运行环境的能力做法 | `dyna runtime show <能力>` |
