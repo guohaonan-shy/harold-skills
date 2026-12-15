@@ -54,7 +54,7 @@ description 常驻每轮上下文，只写触发路由所需信息（细则见 [
 
 ### 5. Eval 策略
 
-**改 skill 的每处改动都要写明怎么验**：spec 杠杆诊断每处末尾一行「验证：」（检查 / 回放 / 目标用例 / 不改行为 / 判不了，定义见 [agent-docs.md](idea-loop/skills/engineering/to-spec/references/agent-docs.md)）。回放和目标用例是 skill 改动的验收手段（runner 在 `idea-loop/evals/retro/`）：在改前、改后各跑一遍，改前「否」改后「是」才算生效；能机械判定的规则直接写检查，不走这里。不做主观输出的定量 baseline 对比；目标项目的 AI 流水线评测归 `ai-eval`。
+**改 skill 的每处改动都要写明怎么验**：spec 杠杆诊断每处末尾一行「验证：」（检查 / 回放 / 目标用例 / 不改行为 / 判不了，定义见 [agent-docs.md](idea-loop/skills/engineering/to-spec/references/agent-docs.md)）。回放和目标用例是 skill 改动的验收手段（runner 在 `idea-loop/evals/retro/`，改前「否」改后「是」才算生效），但**冻结重型回放扩张**：不再为每次小文字微调新增重型回放现场，收敛为守护核心路由与底线回归（`core`/`guard`）+ 换代模型时的消融减法（`--ablate`）；能机械判定的规则直接写检查，不做主观定量 baseline，目标项目的 AI 流水线评测归 `ai-eval`。
 
 **有意例外：`idea-loop` 的「标注样本」**（放 `idea-loop/evals/<skill>/cases/`，**不打分**）：面向人的交付物（spec、PR 描述、汇报、决策题）难用静态断言衡量，改对应 skill 时复用 `retro-replay.mjs --cases-root idea-loop/evals/<skill>` 在真实历史现场对比改前改后，人工推翻记在 `annotations.md` 再 `--settle`。现有三组：`evidence`、`to-spec`（#451）、`pr`（#452，跨仓样本需 `--repo` 指到目标仓库），各组具体样本清单以目录及对应测试为准。
 

@@ -66,7 +66,7 @@ bug 走 [bug](references/bug-playbook.md)、功能与改进走 [功能](referenc
 
 ## 收尾
 
-issue 关了（done、canceled）、翻出这一路或先放着后，照 [references/wrap-up.md](references/wrap-up.md) 调 `idea-loop:retro`、`dyna worktree remove`，再用『会话管理』的「会话收尾」。
+issue 关了（done、canceled）、翻出这一路或先放着后，照 [references/wrap-up.md](references/wrap-up.md) 收尾：仅在本场会话出现人纠正、明显返工、或工具/查找卡顿时调 `idea-loop:retro`，顺畅会话跳过它，直接 `dyna worktree remove`，再用『会话管理』的「会话收尾」。
 
 ## 边界
 

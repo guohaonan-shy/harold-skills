@@ -76,13 +76,11 @@ test('retro\'s candidate format has a 归并 field, and so does everywhere that 
   assert.ok(block, 'retro/SKILL.md 里找不到候选格式的代码块');
   assert.match(block[1], /^- 归并：.*特例/m);
   assert.match(block[1], /没有写「无」/);
-  // order: 新文 comes before 归并, 归并 before 同类
-  assert.ok(block[1].indexOf('- 新文') < block[1].indexOf('- 归并') && block[1].indexOf('- 归并') < block[1].indexOf('- 同类'));
+  // order: 新文 comes before 归并, 归并 before 验证
+  assert.ok(block[1].indexOf('- 新文') < block[1].indexOf('- 归并') && block[1].indexOf('- 归并') < block[1].indexOf('- 验证'));
 
-  for (const f of ['decision-record.md', 'candidate-pool.md']) {
-    const text = read('skills', 'productivity', 'retro', 'references', f);
-    assert.match(text, /^- 归并：/m, `${f} 的格式里没有「归并」一栏`);
-  }
+  const text = read('skills', 'productivity', 'retro', 'references', 'decision-record.md');
+  assert.match(text, /^- 归并：/m, 'decision-record.md 的格式里没有「归并」一栏');
 });
 
 // the pool files live in this repository's own docs/ (a project directory in home once the repository is migrated)

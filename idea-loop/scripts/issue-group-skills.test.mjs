@@ -264,7 +264,7 @@ test('implement、pr-review、retro、dreaming、issue-session 的开 issue 都�
     'skills/engineering/implement/references/landing-branches.md',
     'skills/engineering/pr-review/SKILL.md',
     'skills/productivity/retro/SKILL.md',
-    'skills/productivity/dreaming/references/retro-candidates.md',
+    'skills/productivity/dreaming/references/proposal-table.md',
     'skills/engineering/issue-session/SKILL.md',
   ];
   for (const f of files) {
