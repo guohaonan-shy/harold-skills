@@ -218,8 +218,6 @@ test('capabilities.md names no removed skill, script or command', () => {
   for (const gone of ['runtime handoff', 'idea-loop:runtime', 'idea-loop:browser', 'SKILL.md', '.mjs', '${CLAUDE_PLUGIN_ROOT}/scripts']) assert.ok(!capabilitiesMd.includes(gone), gone);
 });
 
-// The agent's own browser is the same in every runtime: each description's 「浏览器」 points at the shared
-// playwright-cli reference and names no Playwright MCP tool; showing a page to the human is 「交互浏览器」.
 test('every bundled description\'s 「浏览器」 points at runtime/playwright-cli.md with no mcp__playwright, and 「交互浏览器」 opens the page in front of the human', () => {
   const root = mkdtempSync(join(tmpdir(), 'runtime-browser-pointer-'));
   try {
