@@ -55,23 +55,20 @@ Claude Code 自带 `CronCreate` / `CronList` / `CronDelete`（先 `ToolSearch` �
 
 ## 浏览器
 
-- **无头操作**：用户级 `playwright` MCP（`mcp__playwright__browser_*`，`--headless --isolated`）；不收 `file:`，本地文件经静态服务器打开；只能往工作区写文件；工具不在则停下让跑 `/idea-loop:setup`。
-- **执行任意 JS**：`browser_evaluate`；长代码用 `browser_run_code_unsafe` 传工作区根目录内的 `filename`。
-- **造慢网络、失败的请求**：`page.route` 先等再 `continue`，失败用 `route.fulfill({ status: 500 })` 或 `route.abort()`。
+- **全部做法**：读 `${CLAUDE_PLUGIN_ROOT}/runtime/playwright-cli.md`（`playwright-cli` 命名会话，跟运行环境无关）。
+
+## 交互浏览器
+
+用 Orca 内置浏览器（带 Orca 里的登录态，可从 Chrome/Edge 导入 cookie；Google 登录需在 Orca 直登）。SSH 工作区的前提与 `desktop_browser_bridge_unavailable` 排障见「把一页摆给人看」下两条。
+
 - **把一页摆给人看**：本地文件先 `dyna serve` 或 `python3 -m http.server <port>`，再用 Orca 内置浏览器打开：`orca tab create --url <地址> --worktree path:<会话自己的 worktree> --json`（切前景加 `orca tab switch`）；打不开则截图经「发文件给人」发出并说明看不到交互。
   - SSH 工作区：访问远端 `localhost` 需开启 Settings → Browser → Browse through SSH workspace hosts（不行用 Ports 转发），且已开 SSH CLI 控制权限。
   - SSH 工作区：报 `desktop_browser_bridge_unavailable` 先比版本——远端看 `orca status --json` 的 `runtime.appVersion`（或 `~/.orca-remote/orcad-active.json` 的 `activeAppVersion`），桌面端看 Orca → About；不一致则在桌面端终端跑 `orca environment update --environment <主机名> --force --yes --json`（会重启远端 orcad，静态服务需重启）。升级报「couldn't confirm the current server exited」时，查 `~/.orca-remote/orcad-<activeVersion>/.orcad-pid` 是否缺失，缺失则把 `orca status` 的 `app.pid`（`~/.orca/orcad.lock` 的 `pid`）写入该文件（`echo <pid> > .orcad-pid`）后重试。
-- **并行时抢锁**：Playwright MCP 每会话一个浏览器，给了锁目录则用前 `dyna ui lock acquire <锁目录> --owner <名字>` 后先 `browser_close`，用完 `browser_close` 再 `dyna ui lock release`（等 30 分钟未拿到则停下并在交回注明）。Orca 内置浏览器按 `--worktree` 或 `--page <id>` 隔离。
-- **要麦克风的流程**：读 `${CLAUDE_PLUGIN_ROOT}/runtime/fake-mic.md`（`@playwright/cli` 带假麦克风，跟运行环境无关）。
-
-## 人的浏览器
-
-用 Orca 内置浏览器（带 Orca 里的登录态，可从 Chrome/Edge 导入 cookie；Google 登录需在 Orca 直登）。SSH 工作区：前提与 `desktop_browser_bridge_unavailable` 排障同「浏览器」。
-
 - **开页面**：`orca tab create --url <地址> --worktree path:<会话自己的 worktree> --json`（指定登录态加 `--profile <profile>`，`orca tab profile list --json` 列出）。
 - **读页面**：`orca snapshot --worktree path:<会话自己的 worktree> --json`（或 `--page <id>`，得 `@e…` 引用）；等文字用 `orca wait --text "<文字>" --json`。
 - **填表**：`orca fill --element <@e…> --value "<值>" --json`、`orca click --element <@e…> --json`，每步后重 `snapshot`（防跳页加 `--expect-url <绝对地址>`）；登录页、验证码、支付页停下交给人。
 - **截图**：`orca screenshot --worktree path:<会话自己的 worktree> --json`（整页 `orca full-screenshot`）；SSH 工作区若本机读不到返回路径则走退路。
+- **被目标站拦住时**：目标站拦住 Orca 内置浏览器（如部分 Google 登录），改用 Claude in Chrome（`mcp__claude-in-chrome__*`，先 `ToolSearch` 加载）。
 
 ## 向人提问
 
@@ -79,7 +76,7 @@ Claude Code 自带 `CronCreate` / `CronList` / `CronDelete`（先 `ToolSearch` �
 
 ## 发布审阅页
 
-- **发布一页**：`Artifact` 发布 HTML，权限一律私有，地址写进对话。工具不在或不能私有则写进工作区 `.tmp/`，经「浏览器」的「把一页摆给人看」打开。
+- **发布一页**：`Artifact` 发布 HTML，权限一律私有，地址写进对话。工具不在或不能私有则写进工作区 `.tmp/`，经「交互浏览器」的「把一页摆给人看」打开。
 - **收回人的批示**：人在会话（Orca chat）里回复。
 
 ## 推送
@@ -97,7 +94,7 @@ Claude Code 自带 `CronCreate` / `CronList` / `CronDelete`（先 `ToolSearch` �
 ## 装与设置
 
 - **MCP**：用户级 `claude mcp add --scope user …`，终端 `claude` 后 `/mcp` 授权，查 `claude mcp get <名字>`；或 Orca 设置界面登记共享 MCP（查 `orca mcp list --json`），不重复登记。
-- **Playwright MCP**：查 `claude mcp get playwright`（或 `orca mcp list --json`），需 `--headless --isolated`；修法 `claude mcp add --scope user playwright -- npx -y @playwright/mcp --headless --isolated`。
+- **`@playwright/cli`**：全局装 `npm i -g @playwright/cli`，查 `playwright-cli --version`；不在 `PATH` 上就重装。
 - **Mobbin MCP**：属 `design-studio`（可选，找参考用，不随 `idea-loop` 带）。在 Orca MCP 设置界面加 HTTP 服务 `mobbin`（`https://api.mobbin.com/mcp`，全 provider 开启并 OAuth 登录），查 `orca mcp list --json`。
 - **允许规则**：Orca 默认 `--dangerously-skip-permissions` 起 Claude；改逐条批准时规则打印给人加进 `~/.claude/settings.json` 的 `permissions.allow`。SSH 工作区：提醒开启 Settings → SSH → 编辑主机 → Advanced Connection → Allow this host's orca CLI to control Orca。
 - **把目录加成 Orca 的项目**：home 和各项目 clone 跑 `orca repo add --path <目录>`；查 `orca repo list`。
