@@ -219,7 +219,6 @@ func TestRouteAgyHarness(t *testing.T) {
 		agyLog := filepath.Join(env.root, "agy-calls.log")
 		_ = os.WriteFile(agyLog, nil, 0o644)
 
-		// 1. Run default claude first -> populates claude cache.
 		rClaude := runRouteCLI(t, env, []string{"--case", "grill-a-plan"}, nil, nil)
 		if rClaude.code != ExitPass {
 			t.Fatalf("claude route failed: code=%d\nstdout=%s\nstderr=%s", rClaude.code, rClaude.stdout, rClaude.stderr)
@@ -228,7 +227,6 @@ func TestRouteAgyHarness(t *testing.T) {
 			t.Fatalf("expected 1 claude session, got %d", routeSessionCount(t, env))
 		}
 
-		// 2. Run --harness antigravity (alias for agy) -> must NOT hit claude's cache, runs fake-agy.
 		rAgy := runRouteCLI(t, env, []string{"--case", "grill-a-plan", "--harness", "antigravity"}, nil, map[string]string{
 			"RETRO_AGY_BIN": agyBin,
 			"FAKE_AGY_LOG":  agyLog,
@@ -243,7 +241,6 @@ func TestRouteAgyHarness(t *testing.T) {
 		if got := len(strings.Split(strings.TrimSpace(string(agyLogBytes)), "\n")); got != 1 {
 			t.Fatalf("expected 1 agy session (cache miss vs claude), got %d", got)
 		}
-		// Verify staged plugin and rules from fake-agy probe log.
 		probeBytes, err := os.ReadFile(agyLog + ".json")
 		if err != nil {
 			t.Fatalf("read agy probe log: %v", err)
@@ -264,7 +261,6 @@ func TestRouteAgyHarness(t *testing.T) {
 			t.Fatalf("missing always_on home-rules.md in agy route: %+v", probe.Rules)
 		}
 
-		// Verify two distinct cache files exist (one claude, one agy) and agy cache records harness: "agy".
 		cacheDir := filepath.Join(env.repo, ".tmp", "route")
 		cacheEntries, err := os.ReadDir(cacheDir)
 		if err != nil {
@@ -285,7 +281,6 @@ func TestRouteAgyHarness(t *testing.T) {
 			t.Fatalf("expected cache files for both claude and agy, got %+v", harnesses)
 		}
 
-		// 3. Re-run --harness agy -> must hit agy cache (no new fake-agy call).
 		rAgyCached := runRouteCLI(t, env, []string{"--case", "grill-a-plan", "--harness", "agy"}, nil, map[string]string{
 			"RETRO_AGY_BIN": agyBin,
 			"FAKE_AGY_LOG":  agyLog,
@@ -354,7 +349,6 @@ func TestAblateAgyHarness(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		// Case A: Codex available -> cross-family Codex judge.
 		childEnv := cleanHarnessEnv(os.Environ())
 		childEnv = setEnvVar(childEnv, "RETRO_AGY_BIN", agyBin)
 		childEnv = setEnvVar(childEnv, "RETRO_CODEX_BIN", env.codex)
@@ -409,7 +403,6 @@ func TestAblateAgyHarness(t *testing.T) {
 			t.Fatalf("ablation-report.md missing harness:\n%s", string(reportBytes))
 		}
 
-		// Case B: Codex unavailable, Claude available -> falls back to cross-family Claude judge.
 		envCross := setupAblationE2e(t, "small")
 		agyBinCross := filepath.Join(envCross.root, "fake-agy-ablate")
 		if err := os.WriteFile(agyBinCross, []byte(fakeAblateAgyScript), 0o755); err != nil {
@@ -446,7 +439,6 @@ func TestAblateAgyHarness(t *testing.T) {
 			t.Fatalf("cross-family result: judge=%q harness=%q", resCross.Judge, resCross.Harness)
 		}
 
-		// Case C: Neither Codex nor Claude available -> falls back to agy judge marked same-family.
 		envSame := setupAblationE2e(t, "small")
 		agyBinSame := filepath.Join(envSame.root, "fake-agy-ablate")
 		if err := os.WriteFile(agyBinSame, []byte(fakeAblateAgyScript), 0o755); err != nil {
@@ -488,7 +480,6 @@ func TestAblateAgyHarness(t *testing.T) {
 
 	t.Run("ablate claude 429 exits 5 with --harness agy hint; agy quota exits 5 without hint", func(t *testing.T) {
 		t.Parallel()
-		// Claude 429 in ablate --core (uses fakeCoreClaudeScript which supports "limit").
 		cEnv := setupCoreE2e(t, map[string][]any{"c-limit": {coreMotion}})
 		rClaude := cEnv.run(t, []string{"--core", "--model", "claude-next", "--runs", "1"}, map[string]string{
 			"FAKE_CORE_PLAN": `{"c-limit":{"with":["limit"]}}`,
@@ -497,7 +488,6 @@ func TestAblateAgyHarness(t *testing.T) {
 			t.Fatalf("ablate claude 429: code=%d\nstdout=%s\nstderr=%s", rClaude.code, rClaude.stdout, rClaude.stderr)
 		}
 
-		// Agy quota error in regular ablate.
 		envAgy := setupAblationE2e(t, "small")
 		agyBin := filepath.Join(envAgy.root, "fake-agy-ablate")
 		if err := os.WriteFile(agyBin, []byte(fakeAblateAgyScript), 0o755); err != nil {
