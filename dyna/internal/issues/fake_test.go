@@ -57,12 +57,13 @@ type fIssue struct {
 }
 
 type fPR struct {
-	Number  int    `json:"number"`
-	Title   string `json:"title"`
-	Body    string `json:"body"`
-	State   string `json:"state"`
-	IsDraft bool   `json:"isDraft"`
-	URL     string `json:"url"`
+	Number      int    `json:"number"`
+	Title       string `json:"title"`
+	Body        string `json:"body"`
+	State       string `json:"state"`
+	IsDraft     bool   `json:"isDraft"`
+	URL         string `json:"url"`
+	BaseRefName string `json:"baseRefName"`
 }
 
 // fItem is one card of a fake GitHub Project: an issue or pull request of some repository, or a draft card.
@@ -82,15 +83,18 @@ type fProject struct {
 type fake struct {
 	projects []*fProject
 	// itemPage is how many project items one GraphQL page holds (default 100)
-	itemPage int
-	issues   map[int]*fIssue
-	labels   []string
-	prs      map[string][]*fPR
-	strict   bool
-	login    string
-	repo     string
-	calls    [][]string // writes, with `-R <repo>` taken out
-	raw      [][]string // everything, as given
+	itemPage      int
+	issues        map[int]*fIssue
+	labels        []string
+	prs           map[string][]*fPR
+	strict        bool
+	login         string
+	repo          string
+	branches      map[string]map[string]int // repo -> branch name -> ahead_by relative to base
+	defaultBranch map[string]string         // repo -> default_branch (defaults to "main")
+	compareBase   map[string]string         // repo -> last base branch compared against
+	calls         [][]string                // writes, with `-R <repo>` taken out
+	raw           [][]string                // everything, as given
 	// fails makes a call fail (a dropped connection, say)
 	fails func(args []string) bool
 	// what was said on pull requests: reviews[n] and reviewComments[n] of PR n (its plain comments are the Comments
@@ -409,7 +413,39 @@ func (f *fake) gh(given []string) (string, error) {
 
 func (f *fake) apiRead(raw string) (string, error) {
 	u, _ := url.Parse("http://gh/" + raw)
-	path := apiPath.ReplaceAllString(strings.TrimPrefix(u.Path, "/"), "")
+	rawPath := strings.TrimPrefix(u.Path, "/")
+	repo := f.repo
+	if m := regexp.MustCompile(`^repos/([^/]+/[^/]+)(?:/|$)`).FindStringSubmatch(rawPath); m != nil && !strings.HasPrefix(m[1], "{") {
+		repo = m[1]
+	}
+	if regexp.MustCompile(`^repos/[^/]+/[^/]+$`).MatchString(rawPath) {
+		def := "main"
+		if d := f.defaultBranch[repo]; d != "" {
+			def = d
+		}
+		return js(map[string]string{"default_branch": def}), nil
+	}
+	path := apiPath.ReplaceAllString(rawPath, "")
+	if pfx, ok := strings.CutPrefix(path, "git/matching-refs/heads/"); ok {
+		rows := []map[string]string{}
+		for b := range f.branches[repo] {
+			if strings.HasPrefix(b, pfx) {
+				rows = append(rows, map[string]string{"ref": "refs/heads/" + b})
+			}
+		}
+		return js(rows), nil
+	}
+	if spec, ok := strings.CutPrefix(path, "compare/"); ok {
+		parts := strings.SplitN(spec, "...", 2)
+		if len(parts) == 2 {
+			if f.compareBase == nil {
+				f.compareBase = map[string]string{}
+			}
+			f.compareBase[repo] = parts[0]
+			ahead := f.branches[repo][parts[1]]
+			return js(map[string]int{"ahead_by": ahead}), nil
+		}
+	}
 	q := u.Query()
 	switch {
 	case path == "issues":

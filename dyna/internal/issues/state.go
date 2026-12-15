@@ -187,10 +187,11 @@ func StateOf(labels []string, open bool, reason string) string {
 
 // PR is a pull request of the project's repository that is attached to an issue.
 type PR struct {
-	Repo   string
-	Number int
-	URL    *string
-	State  string // draft | ready | merged | closed
+	Repo    string
+	Number  int
+	URL     *string
+	State   string // draft | ready | merged | closed
+	BaseRef string
 }
 
 // Transition is what TransitionError needs besides the two states.
