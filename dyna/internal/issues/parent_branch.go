@@ -144,10 +144,7 @@ func aheadBy(gh GH, repo, base, head string) (int, error) {
 	return cmp.AheadBy, nil
 }
 
-// unmergedParentBranches checks whether a parent issue still has integration branch commits not merged into its
-// base branch across the project's repositories. It inspects remote branches matching `issue/<key>-` (plus lowercase
-// when key has uppercase letters, e.g. Linear keys) as well as any non-base target branches observed on merged
-// sub-issue PRs (extraByRepo). Any API error is returned (fail-closed) so the parent is never closed on uncertainty.
+// Fail-closed: any API error aborts so a parent issue is never closed on uncertainty.
 func unmergedParentBranches(gh GH, docs, key, issueRepo string, extraByRepo map[string][]string) ([]UnmergedBranch, bool, error) {
 	if gh == nil {
 		return nil, false, nil
