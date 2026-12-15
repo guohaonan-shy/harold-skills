@@ -15,6 +15,7 @@
 //	size_basis   criterion deciding the size
 //	guard        optional bool: watches that a rule does not reach too far
 //	browser      optional bool: seeds headless isolated playwright MCP into the project copy
+//	mcp          optional array of non-empty, whitespace-free, unique connector names required by the case
 //	fixture      optional relative folder inside the case dir copied into the project copy
 //	home_fixture optional relative folder inside the case dir copied into the temporary home's project dir
 //	source       optional session provenance
@@ -34,6 +35,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 var (
@@ -88,6 +90,7 @@ type Case struct {
 	SizeBasis   string         `json:"size_basis"`
 	Guard       bool           `json:"guard,omitempty"`
 	Browser     bool           `json:"browser,omitempty"`
+	MCP         []string       `json:"mcp,omitempty"`
 	Fixture     string         `json:"fixture,omitempty"`
 	HomeFixture string         `json:"home_fixture,omitempty"`
 	Source      string         `json:"source,omitempty"`
@@ -132,6 +135,34 @@ func guardsProblem(v any) string {
 				return fmt.Sprintf("guards 第 %d 条的 section %s 要写成非空的 Markdown 小节标题；守整个文件就别写 section", i+1, jsonRepr(section))
 			}
 		}
+	}
+	return ""
+}
+
+func mcpProblem(v any) string {
+	list, ok := v.([]any)
+	if !ok {
+		return fmt.Sprintf("mcp 要写成连接器名数组（现在是 %s）；不需要外部连接器的用例就别写这个字段", jsonRepr(v))
+	}
+	if len(list) == 0 {
+		return "mcp 至少写一个连接器名；不需要外部连接器的用例就别写这个字段"
+	}
+	seen := make(map[string]bool, len(list))
+	for i, item := range list {
+		s, ok := item.(string)
+		if !ok {
+			return fmt.Sprintf("mcp 第 %d 条 %s 要写成字符串", i+1, jsonRepr(item))
+		}
+		if strings.TrimSpace(s) == "" {
+			return fmt.Sprintf("mcp 第 %d 条要写成非空的连接器名", i+1)
+		}
+		if strings.IndexFunc(s, unicode.IsSpace) >= 0 {
+			return fmt.Sprintf("mcp 第 %d 条 %q 不能含空白字符", i+1, s)
+		}
+		if seen[s] {
+			return fmt.Sprintf("mcp 里重复写了连接器 %q", s)
+		}
+		seen[s] = true
 	}
 	return ""
 }
@@ -205,6 +236,12 @@ func ValidateCaseRaw(raw any) []CaseProblem {
 	if v, exists := m["browser"]; exists {
 		if _, ok := v.(bool); !ok {
 			need("browser", fmt.Sprintf("browser 要写 true 或 false（现在是 %s）；现场用不到浏览器的用例就别写这个字段", jsonRepr(v)))
+		}
+	}
+
+	if v, exists := m["mcp"]; exists {
+		if msg := mcpProblem(v); msg != "" {
+			need("mcp", msg)
 		}
 	}
 
@@ -306,6 +343,13 @@ func caseFromRaw(name string, raw any) Case {
 	c.SizeBasis = strField("size_basis")
 	c.Guard = boolField("guard")
 	c.Browser = boolField("browser")
+	if list, ok := m["mcp"].([]any); ok {
+		for _, item := range list {
+			if s, ok := item.(string); ok {
+				c.MCP = append(c.MCP, s)
+			}
+		}
+	}
 	c.Fixture = strField("fixture")
 	c.HomeFixture = strField("home_fixture")
 	c.Source = strField("source")

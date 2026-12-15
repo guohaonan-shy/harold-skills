@@ -262,3 +262,60 @@ func TestDigestTellsASessionEndedByTheUsageLimitFromOtherEndings(t *testing.T) {
 		t.Errorf("the digest JSON of `dyna agent claude run` changed: %s (%v)", b, err)
 	}
 }
+
+func TestCheckInitMCPMatchesFullOrLastColonSegmentAndRequiresConnectedStatus(t *testing.T) {
+	initLine := func(servers ...map[string]string) *Event {
+		b, _ := json.Marshal(map[string]any{
+			"type":        "system",
+			"subtype":     "init",
+			"mcp_servers": servers,
+		})
+		return ParseEvent(string(b))
+	}
+
+	ev := initLine(
+		map[string]string{"name": "posthog", "status": "connected"},
+		map[string]string{"name": "plugin:linear:linear", "status": "Connected"},
+		map[string]string{"name": "plugin:stripe:stripe", "status": "needs-auth"},
+		map[string]string{"name": "broken", "status": "failed"},
+		map[string]string{"name": "PostHog", "status": "connected"},
+	)
+
+	checked, probs := CheckInitMCP(ev, []string{"posthog", "linear", "plugin:linear:linear"})
+	if !checked || len(probs) != 0 {
+		t.Fatalf("expected all connected, got checked=%v probs=%+v", checked, probs)
+	}
+
+	checked, probs = CheckInitMCP(ev, []string{"stripe", "broken", "workspace-mcp", "posthog"})
+	want := []MCPProblem{
+		{Name: "stripe", Status: "needs-auth", Actual: "plugin:stripe:stripe"},
+		{Name: "broken", Status: "failed", Actual: "broken"},
+		{Name: "workspace-mcp", Status: "missing"},
+	}
+	if !checked || !reflect.DeepEqual(probs, want) {
+		t.Fatalf("got checked=%v probs=%+v, want %+v", checked, probs, want)
+	}
+
+	caseEv := initLine(map[string]string{"name": "PostHog", "status": "connected"})
+	_, probs = CheckInitMCP(caseEv, []string{"posthog"})
+	if len(probs) != 1 || probs[0].Status != "missing" {
+		t.Fatalf("expected case-sensitive miss for posthog vs PostHog, got %+v", probs)
+	}
+
+	mixedEv := initLine(
+		map[string]string{"name": "plugin:posthog:posthog", "status": "needs-auth"},
+		map[string]string{"name": "posthog", "status": "connected"},
+	)
+	_, probs = CheckInitMCP(mixedEv, []string{"posthog"})
+	if len(probs) != 0 {
+		t.Fatalf("expected connected entry to satisfy posthog, got %+v", probs)
+	}
+
+	nonInit := ParseEvent(`{"type":"assistant","message":{"content":[]}}`)
+	if c, p := CheckInitMCP(nonInit, []string{"posthog"}); c || len(p) != 0 {
+		t.Fatalf("non-init should not check: %v %+v", c, p)
+	}
+	if c, p := CheckInitMCP(ev, nil); c || len(p) != 0 {
+		t.Fatalf("empty required should not check: %v %+v", c, p)
+	}
+}
