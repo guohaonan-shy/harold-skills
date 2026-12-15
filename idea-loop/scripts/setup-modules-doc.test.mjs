@@ -80,9 +80,9 @@ test('the evaluation steps say EVAL.md is at the code repository root and setup 
   assert.match(ev, /setup 不替人提交/);
 });
 
-test('the four tasks sit in one 「定时任务」 section and the body is at most 4500 characters', () => {
+test('the three tasks sit in one 「定时任务」 section and the body is at most 4500 characters', () => {
   const t = section(SETUP, '定时任务');
-  for (const f of ['replay-runner.md', 'weekly-dreaming.md', 'weekly-triage.md', 'dispatch.md']) assert.ok(t.includes(`references/${f}`), f);
+  for (const f of ['replay-runner.md', 'weekly-dreaming.md', 'weekly-triage.md']) assert.ok(t.includes(`references/${f}`), f);
   for (const old of ['规则回放 runner', '每周对账', '每周分拣', '调度']) assert.equal(section(SETUP, old), '', `no separate 「${old}」 section`);
   assert.ok([...SETUP.replace(/^\n/, '')].length <= 4500, `body is ${[...SETUP].length} characters`);
 });
