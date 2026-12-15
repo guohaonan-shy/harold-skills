@@ -33,11 +33,92 @@ type Event struct {
 	// What the session health reader (dyna trace) takes from the events on top of the tool calls: every event carries
 	// the session id; the system `init` event has the working directory and the Claude Code version; a system event's
 	// subtype tells `init` from `compact_boundary`. Timestamp is there only when the stream has one (it usually has not).
-	SessionID         string `json:"session_id"`
-	Subtype           string `json:"subtype"`
-	CWD               string `json:"cwd"`
-	ClaudeCodeVersion string `json:"claude_code_version"`
-	Timestamp         string `json:"timestamp"`
+	SessionID         string      `json:"session_id"`
+	Subtype           string      `json:"subtype"`
+	CWD               string      `json:"cwd"`
+	ClaudeCodeVersion string      `json:"claude_code_version"`
+	Timestamp         string      `json:"timestamp"`
+	MCPServers        []MCPServer `json:"mcp_servers"`
+}
+
+// MCPServer is one entry in a system/init event's mcp_servers list.
+type MCPServer struct {
+	Name   string `json:"name"`
+	Status string `json:"status"`
+}
+
+// MCPProblem describes a required MCP server that is missing or not connected in system/init.
+type MCPProblem struct {
+	Name   string `json:"name"`
+	Status string `json:"status"`
+	Actual string `json:"actual,omitempty"`
+}
+
+// MatchMCPServerName reports whether candidate matches required by exact name or by its last
+// colon-delimited segment (case-sensitive).
+func MatchMCPServerName(required, candidate string) bool {
+	if required == "" || candidate == "" {
+		return false
+	}
+	if candidate == required {
+		return true
+	}
+	if idx := strings.LastIndexByte(candidate, ':'); idx >= 0 {
+		return candidate[idx+1:] == required
+	}
+	return false
+}
+
+// IsMCPConnected reports whether status equals "connected" (case-insensitive).
+func IsMCPConnected(status string) bool {
+	return strings.EqualFold(strings.TrimSpace(status), "connected")
+}
+
+// CheckInitMCP verifies that every required server appears as connected in a system/init event.
+// Returns checked=false for non-init events or when required is empty.
+func CheckInitMCP(ev *Event, required []string) (bool, []MCPProblem) {
+	if ev == nil || ev.Type != "system" || ev.Subtype != "init" || len(required) == 0 {
+		return false, nil
+	}
+	var problems []MCPProblem
+	for _, req := range required {
+		var exact, suffix *MCPServer
+		connected := false
+		for i := range ev.MCPServers {
+			srv := &ev.MCPServers[i]
+			if !MatchMCPServerName(req, srv.Name) {
+				continue
+			}
+			if IsMCPConnected(srv.Status) {
+				connected = true
+				break
+			}
+			if srv.Name == req {
+				if exact == nil {
+					exact = srv
+				}
+			} else if suffix == nil {
+				suffix = srv
+			}
+		}
+		if connected {
+			continue
+		}
+		matched := exact
+		if matched == nil {
+			matched = suffix
+		}
+		if matched == nil {
+			problems = append(problems, MCPProblem{Name: req, Status: "missing"})
+			continue
+		}
+		st := strings.TrimSpace(matched.Status)
+		if st == "" {
+			st = "unknown"
+		}
+		problems = append(problems, MCPProblem{Name: req, Status: st, Actual: matched.Name})
+	}
+	return true, problems
 }
 
 type block struct {

@@ -29,13 +29,14 @@ const maxStderr = 1 << 20
 // ClaudeSummary is what `claude run --json` prints: how the session ended and the digest of what it did. The field
 // names of the digest are the ones the eval runners have always written to digest.json.
 type ClaudeSummary struct {
-	ExitCode    int                      `json:"exitCode"`
-	TimedOut    bool                     `json:"timedOut"`
-	Interrupted bool                     `json:"-"`
-	Escalation  *claudestream.Escalation `json:"escalation"`
-	Stderr      string                   `json:"stderr"`
-	Stream      string                   `json:"stream"`
-	Digest      claudestream.Digest      `json:"digest"`
+	ExitCode    int                       `json:"exitCode"`
+	TimedOut    bool                      `json:"timedOut"`
+	Interrupted bool                      `json:"-"`
+	Escalation  *claudestream.Escalation  `json:"escalation"`
+	MCPProblems []claudestream.MCPProblem `json:"mcpProblems,omitempty"`
+	Stderr      string                    `json:"stderr"`
+	Stream      string                    `json:"stream"`
+	Digest      claudestream.Digest       `json:"digest"`
 }
 
 // ClaudeRunOptions configures a programmatic `claude -p` run.
@@ -45,6 +46,8 @@ type ClaudeRunOptions struct {
 	Cwd              string
 	Env              []string
 	PluginDirs       []string
+	MCPConfig        string
+	RequiredMCP      []string
 	SkipPermissions  bool
 	Model            string
 	MaxTurns         int
@@ -149,6 +152,9 @@ func RunClaude(o ClaudeRunOptions) (ClaudeSummary, error) {
 	for _, dir := range o.PluginDirs {
 		args = append(args, "--plugin-dir", dir)
 	}
+	if o.MCPConfig != "" {
+		args = append(args, "--mcp-config", o.MCPConfig)
+	}
 	if o.SkipPermissions {
 		args = append(args, "--dangerously-skip-permissions")
 	}
@@ -179,25 +185,41 @@ func RunClaude(o ClaudeRunOptions) (ClaudeSummary, error) {
 	var proc *proctree.Proc
 	started := make(chan struct{}) // closed once proc is set: output can arrive before Start has returned
 	var escalation *claudestream.Escalation
-	var escMu sync.Mutex
+	var mcpProblems []claudestream.MCPProblem
+	var stopMu sync.Mutex
 	lines := &lineWriter{fn: func(line string) {
 		ev := claudestream.ParseEvent(line)
 		if ev == nil {
 			return
 		}
 		digester.AddEvent(ev)
+		if len(o.RequiredMCP) > 0 {
+			if checked, probs := claudestream.CheckInitMCP(ev, o.RequiredMCP); checked && len(probs) > 0 {
+				stopMu.Lock()
+				if len(mcpProblems) == 0 {
+					mcpProblems = probs
+					stopMu.Unlock()
+					<-started
+					proc.Kill()
+					return
+				}
+				stopMu.Unlock()
+			}
+		}
 		if !o.StopOnEscalation {
 			return
 		}
-		escMu.Lock()
-		defer escMu.Unlock()
-		if escalation == nil {
+		stopMu.Lock()
+		if len(mcpProblems) == 0 && escalation == nil {
 			if hit := claudestream.EscalationOfEvent(ev); hit != nil {
 				escalation = hit
+				stopMu.Unlock()
 				<-started
 				proc.Kill()
+				return
 			}
 		}
+		stopMu.Unlock()
 	}}
 	var stdout io.Writer = lines
 	if streamFile != nil {
@@ -218,6 +240,7 @@ func RunClaude(o ClaudeRunOptions) (ClaudeSummary, error) {
 		TimedOut:    res.TimedOut,
 		Interrupted: res.Interrupted,
 		Escalation:  escalation,
+		MCPProblems: mcpProblems,
 		Stderr:      strings.TrimRight(stderr.buf.String(), "\n"),
 		Stream:      streamPath,
 		Digest:      digester.Digest(),
