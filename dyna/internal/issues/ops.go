@@ -59,12 +59,13 @@ func PRState(state string, isDraft bool) string {
 }
 
 type prRow struct {
-	Number  int     `json:"number"`
-	Title   string  `json:"title"`
-	Body    string  `json:"body"`
-	State   string  `json:"state"`
-	IsDraft bool    `json:"isDraft"`
-	URL     *string `json:"url"`
+	Number      int     `json:"number"`
+	Title       string  `json:"title"`
+	Body        string  `json:"body"`
+	State       string  `json:"state"`
+	IsDraft     bool    `json:"isDraft"`
+	URL         *string `json:"url"`
+	BaseRefName string  `json:"baseRefName"`
 }
 
 func listPRs(gh GH, repo, search, fields string) ([]prRow, error) {
@@ -84,14 +85,14 @@ func PRsOf(gh GH, n int, repo string) ([]PR, error) { return prsIn(gh, n, repo, 
 
 // prsIn is the PRs of prRepo that attach to issue #n of issueRepo (a bare `Refs #n` counts only in issueRepo).
 func prsIn(gh GH, n int, issueRepo, prRepo string) ([]PR, error) {
-	rows, err := listPRs(gh, prRepo, fmt.Sprintf("%d in:body", n), "number,body,state,isDraft,url")
+	rows, err := listPRs(gh, prRepo, fmt.Sprintf("%d in:body", n), "number,body,state,isDraft,url,baseRefName")
 	if err != nil {
 		return nil, err
 	}
 	out := []PR{}
 	for _, p := range rows {
 		if RefsIssue(p.Body, n, issueRepo, prRepo) {
-			out = append(out, PR{Repo: prRepo, Number: p.Number, URL: p.URL, State: PRState(p.State, p.IsDraft)})
+			out = append(out, PR{Repo: prRepo, Number: p.Number, URL: p.URL, State: PRState(p.State, p.IsDraft), BaseRef: p.BaseRefName})
 		}
 	}
 	return out, nil
@@ -137,7 +138,7 @@ func PRsOfLinear(gh GH, key, repo string) ([]PR, error) {
 	out := []PR{}
 	seen := map[int]bool{}
 	for _, where := range []string{"title", "body"} {
-		rows, err := listPRs(gh, repo, fmt.Sprintf("%s in:%s", key, where), "number,title,body,state,isDraft,url")
+		rows, err := listPRs(gh, repo, fmt.Sprintf("%s in:%s", key, where), "number,title,body,state,isDraft,url,baseRefName")
 		if err != nil {
 			return nil, err
 		}
@@ -146,7 +147,7 @@ func PRsOfLinear(gh GH, key, repo string) ([]PR, error) {
 				continue
 			}
 			seen[p.Number] = true
-			out = append(out, PR{Repo: repo, Number: p.Number, URL: p.URL, State: PRState(p.State, p.IsDraft)})
+			out = append(out, PR{Repo: repo, Number: p.Number, URL: p.URL, State: PRState(p.State, p.IsDraft), BaseRef: p.BaseRefName})
 		}
 	}
 	return out, nil
@@ -1406,6 +1407,33 @@ func Reconcile(gh GH, docs string, onClose func(n int) ([]string, error)) (done,
 	for _, i := range open {
 		byNumber[i.Number] = i
 	}
+	filtered := make([]Action, 0, len(actions))
+	for _, a := range actions {
+		it := byNumber[a.N]
+		if it.SubTotal > 0 && a.To == "done" && a.Why == "子 issue 全关了" {
+			extra := map[string][]string{}
+			for _, sub := range open {
+				if sub.Parent != a.N {
+					continue
+				}
+				for _, p := range prs[sub.Number] {
+					if p.State == "merged" && p.BaseRef != "" {
+						extra[p.Repo] = append(extra[p.Repo], p.BaseRef)
+					}
+				}
+			}
+			unmerged, multi, err := unmergedParentBranches(gh, docs, fmt.Sprintf("%d", a.N), it.Repo, extra)
+			if err != nil {
+				return done, problems, err
+			}
+			if len(unmerged) > 0 {
+				problems = append(problems, formatUnmergedParentProblem(fmt.Sprintf("#%d", a.N), unmerged, multi))
+				continue
+			}
+		}
+		filtered = append(filtered, a)
+	}
+	actions = filtered
 	gone, moved := map[int]bool{}, map[int]string{}
 	for _, a := range actions {
 		if err := move(gh, byNumber[a.N], a.To, fmt.Sprintf("%s，翻成 %s。", a.Why, a.To)); err != nil {

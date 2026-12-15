@@ -1003,7 +1003,12 @@ func TestLinearReconcile(t *testing.T) {
 
 	r := runLinear(p, f, nil, srv, "reconcile", p.docs)
 	eq(t, r.code, 0, r.err)
-	eq(t, len(f.raw), 0)
+	eq(t, len(writes(f.calls)), 0)
+	for _, call := range f.raw {
+		if len(call) > 0 && call[0] == "pr" {
+			t.Fatalf("linear reconcile must not inspect PRs directly, got %v", call)
+		}
+	}
 	eq(t, len(srv.updateCalls), 1)
 	eq(t, srv.findIssue("FA-10").StateID, "st-done")
 	eq(t, srv.findIssue("FA-20").StateID, "st-inprog")

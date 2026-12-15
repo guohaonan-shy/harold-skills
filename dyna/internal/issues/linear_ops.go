@@ -497,9 +497,10 @@ func LinearCandidates(lc *LinearClient, docs string, limit int, state string) ([
 	return out, nil
 }
 
-// LinearReconcile closes in-progress parent issues whose sub-issues are all closed (leaving PR-driven transitions
-// to Linear's GitHub integration), and reports mismatched issues or parents sitting in illegal stages as problems.
-func LinearReconcile(lc *LinearClient, docs string) (done, problems []string, err error) {
+// LinearReconcile closes in-progress parent issues whose sub-issues are all closed (unless an integration branch
+// still has commits not merged into the base branch; leaving PR-driven transitions to Linear's GitHub integration),
+// and reports mismatched issues or parents sitting in illegal stages as problems.
+func LinearReconcile(lc *LinearClient, docs string, gh GH, repo string) (done, problems []string, err error) {
 	tracker := ReadTracker(docs)
 	sm, err := ParseStageMap(tracker)
 	if err != nil {
@@ -545,6 +546,14 @@ func LinearReconcile(lc *LinearClient, docs string) (done, problems []string, er
 			switch match.Stage {
 			case "in-progress":
 				if it.SubOpen == 0 {
+					unmerged, multi, err := unmergedParentBranches(gh, docs, it.Identifier, repo, nil)
+					if err != nil {
+						return done, problems, err
+					}
+					if len(unmerged) > 0 {
+						problems = append(problems, formatUnmergedParentProblem(it.Identifier, unmerged, multi))
+						continue
+					}
 					actions = append(actions, linearAction{
 						issue: it,
 						from:  "in-progress",

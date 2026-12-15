@@ -17,12 +17,13 @@ import (
 
 // Deps holds external dependencies for `eval` commands so tests can run them in memory.
 type Deps struct {
-	Env    home.Env
-	EnvRaw []string // optional full environment slice; nil means os.Environ()
-	Stdout io.Writer
-	Stderr io.Writer
-	Cwd    string
-	Now    func() time.Time
+	Env     home.Env
+	EnvRaw  []string // optional full environment slice; nil means os.Environ()
+	Stdout  io.Writer
+	Stderr  io.Writer
+	Cwd     string
+	Now     func() time.Time
+	ListMCP func(env []string) (string, error)
 }
 
 func (d Deps) out() io.Writer {
@@ -112,6 +113,7 @@ func replayCommand(d Deps) *cobra.Command {
 	f.String("home-repo", "", "home 仓库目录（用例带 home_commit 时必填）")
 	f.String("before-dyna", "", "改前会话使用的 dyna 路径（覆盖 IDEA_LOOP_DYNA_BIN）")
 	f.String("after-dyna", "", "改后会话使用的 dyna 路径（覆盖 IDEA_LOOP_DYNA_BIN）")
+	f.String("mcp-config", "", "评测连接器配置文件路径（JSON 含 mcpServers；未传时默认读 ~/.idea-loop/eval-mcp.json）")
 
 	registry.Mark(c, registry.CallerSession, "dyna eval replay --help")
 	return c
@@ -158,6 +160,9 @@ func parseReplayOptions(cmd *cobra.Command) (ReplayOptions, error) {
 		return o, err
 	}
 	if o.AfterDyna, err = absIfSet(mustStr(f, "after-dyna")); err != nil {
+		return o, err
+	}
+	if o.MCPConfig, err = absIfSet(mustStr(f, "mcp-config")); err != nil {
 		return o, err
 	}
 	if rawCases := mustStr(f, "cases"); rawCases != "" {

@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/agent"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/app"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 )
@@ -712,6 +713,87 @@ func TestEveryAgentCommandIsInTheRegistryForSessions(t *testing.T) {
 	for k, v := range want {
 		if got[k] != v {
 			t.Errorf("%s: caller %q, want %q", k, got[k], v)
+		}
+	}
+}
+
+func TestRunClaudePassesMCPConfigAndAbortsImmediatelyOnInitMCPProblem(t *testing.T) {
+	dir := t.TempDir()
+	argsFile := filepath.Join(dir, "args.txt")
+	childPidFile := filepath.Join(dir, "child.pid")
+	fake := filepath.Join(dir, "fake-claude")
+	script := `#!/bin/sh
+printf '%s\n' "$@" > "` + argsFile + `"
+if [ "$FAKE_INIT_MODE" = "ok" ]; then
+  echo '{"type":"system","subtype":"init","mcp_servers":[{"name":"posthog","status":"connected"}]}'
+  echo '{"type":"result","result":"done","total_cost_usd":0.1}'
+  exit 0
+fi
+sleep 60 &
+echo $! > "` + childPidFile + `"
+echo '{"type":"system","subtype":"init","mcp_servers":[{"name":"plugin:posthog:posthog","status":"needs-auth"}]}'
+sleep 60
+`
+	writeFile(t, fake, script)
+	if err := os.Chmod(fake, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	mcpCfg := filepath.Join(dir, "mcp.json")
+	writeFile(t, mcpCfg, `{"mcpServers":{"posthog":{"command":"echo"}}}`)
+
+	sum, err := agent.RunClaude(agent.ClaudeRunOptions{
+		Bin:         fake,
+		Prompt:      "hi",
+		Cwd:         dir,
+		Env:         append(os.Environ(), "FAKE_INIT_MODE=ok"),
+		MCPConfig:   mcpCfg,
+		RequiredMCP: []string{"posthog"},
+		Timeout:     5 * time.Second,
+	})
+	if err != nil {
+		t.Fatalf("RunClaude ok: %v", err)
+	}
+	if len(sum.MCPProblems) != 0 {
+		t.Fatalf("expected no MCPProblems, got %+v", sum.MCPProblems)
+	}
+	if sum.Digest.Result == nil || sum.Digest.Result.Text != "done" {
+		t.Fatalf("unexpected result: %+v", sum.Digest.Result)
+	}
+	rawArgs, _ := os.ReadFile(argsFile)
+	if !strings.Contains(string(rawArgs), "--mcp-config\n"+mcpCfg) {
+		t.Errorf("args missing --mcp-config %s:\n%s", mcpCfg, rawArgs)
+	}
+
+	start := time.Now()
+	sum, err = agent.RunClaude(agent.ClaudeRunOptions{
+		Bin:         fake,
+		Prompt:      "hi",
+		Cwd:         dir,
+		Env:         append(os.Environ(), "FAKE_INIT_MODE=bad"),
+		MCPConfig:   mcpCfg,
+		RequiredMCP: []string{"posthog", "workspace-mcp"},
+		Timeout:     30 * time.Second,
+	})
+	if err != nil {
+		t.Fatalf("RunClaude bad: %v", err)
+	}
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Errorf("expected immediate abort on init MCP problem, took %v", elapsed)
+	}
+	if sum.TimedOut {
+		t.Errorf("should not time out when aborted by init MCP check")
+	}
+	if len(sum.MCPProblems) != 2 ||
+		sum.MCPProblems[0].Name != "posthog" || sum.MCPProblems[0].Status != "needs-auth" ||
+		sum.MCPProblems[1].Name != "workspace-mcp" || sum.MCPProblems[1].Status != "missing" {
+		t.Fatalf("unexpected MCPProblems: %+v", sum.MCPProblems)
+	}
+	if pidRaw, err := os.ReadFile(childPidFile); err == nil {
+		if pid, err := strconv.Atoi(strings.TrimSpace(string(pidRaw))); err == nil {
+			if !gone(pid) {
+				t.Errorf("child process %d is still running after init MCP abort", pid)
+			}
 		}
 	}
 }
