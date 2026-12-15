@@ -1,6 +1,6 @@
 # taste-answer-mismatch
 
-> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle taste-answer-mismatch --run <那次的 run dir>`。
+> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle taste-answer-mismatch --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。样本本身有想改的地方（换了现场、改了题、改了 prompt），记在「样本改动」。
 
 **原话（quote）**：R2-2A，我觉的 B 这个克制的渐变……和黑色很相近；R2-3A，B 和 C 比较一般，某种情况下不失为一种不错的设计

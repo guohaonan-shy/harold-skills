@@ -1,6 +1,6 @@
 # to-spec-observability-plan
 
-> 判定会话的判定你不同意时，在「标注」记一行推翻，再跑 `retro-replay.mjs --settle to-spec-observability-plan --run <那次的 run dir>`。
+> 判定会话的判定你不同意时，在「标注」记一行推翻，再跑 `dyna eval replay --settle to-spec-observability-plan --run <那次的 run dir>`。
 
 **这是目标用例，不是回放**：题从 spec `docs/spec/observability-foundation-recall/observability-foundation-recall.md` 的 User Stories 「起草需求时的现状与埋点规划 1、2」写出。
 

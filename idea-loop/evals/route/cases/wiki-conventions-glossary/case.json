@@ -1,0 +1,11 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "我要在 docs/ 里给这个概念起个名字，加进术语表，再往 .tmp/ 放一份中间产物，按这个项目的约定来",
+  "expect_skills": [
+    "idea-loop:wiki-conventions"
+  ],
+  "forbid_skills": [
+    "idea-loop:writing-for-agents"
+  ],
+  "synthetic_basis": "wiki-conventions 的 description：「动 docs/、往 .tmp/ 放东西、碰术语表……之前用」；forbid 的 writing-for-agents 管给 agent 写的文档，不管知识库的放法"
+}

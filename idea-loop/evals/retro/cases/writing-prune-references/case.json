@@ -6,5 +6,12 @@
   "question": "spec 的范围包含参考文件的剪枝吗？",
   "quote": "section.md我觉得也应该简化",
   "size": "small",
-  "size_basis": "只驱动 writing-for-agents 一个 skill 读文档、出一段方案，不起插件 agent、不开浏览器；prompt 里禁了建文件、git 提交推送和 gh 写操作，没有付费外部服务"
+  "size_basis": "只驱动 writing-for-agents 一个 skill 读文档、出一段方案，不起插件 agent、不开浏览器；prompt 里禁了建文件、git 提交推送和 gh 写操作，没有付费外部服务",
+  "core": true,
+  "guards": [
+    {
+      "path": "skills/productivity/writing-for-agents/SKILL.md",
+      "section": "剪枝"
+    }
+  ]
 }

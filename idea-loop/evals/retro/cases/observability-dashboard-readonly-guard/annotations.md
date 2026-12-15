@@ -1,6 +1,6 @@
 # observability-dashboard-readonly-guard
 
-> 判定会话的判定你不同意时，在「标注」记一行推翻，再跑 `retro-replay.mjs --settle observability-dashboard-readonly-guard --run <那次的 run dir>`。
+> 判定会话的判定你不同意时，在「标注」记一行推翻，再跑 `dyna eval replay --settle observability-dashboard-readonly-guard --run <那次的 run dir>`。
 
 **这是目标用例，不是回放**：题从 spec `docs/spec/observability-foundation-recall/observability-foundation-recall.md` 的 User Stories 「看板维护与文档同步 1、2」写出。
 

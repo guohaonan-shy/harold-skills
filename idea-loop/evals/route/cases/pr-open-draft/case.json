@@ -1,0 +1,11 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "代码改完了，帮我开一个 draft PR，把 PR 描述写好",
+  "expect_skills": [
+    "idea-loop:pr"
+  ],
+  "forbid_skills": [
+    "idea-loop:pr-review"
+  ],
+  "synthetic_basis": "pr 的 description：「开 draft PR、写或改 PR 描述时用」；forbid 的 pr-review 是已开的 PR 上跑 review"
+}

@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -87,8 +87,11 @@ test('no dyna anywhere: the newest release inside the range goes to ~/.local/bin
 test('installing writes nothing but the binary under HOME', needsGo, () => {
   const home = tmp('home');
   assert.equal(launch(pluginWith(), home, ['version'], { env: releaseWith(['0.0.51']) }).code, 0);
-  assert.deepEqual(readdirSync(home), ['.local']);
-  assert.deepEqual(readdirSync(home, { recursive: true }).sort(), ['.local', join('.local', 'bin'), join('.local', 'bin', 'dyna')]);
+  const written = readdirSync(home, { recursive: true });
+  assert.deepEqual(written.filter((p) => p.split(sep)[0] === '.local').sort(), ['.local', join('.local', 'bin'), join('.local', 'bin', 'dyna')]);
+  // the installed dyna, once it runs, leaves its own call log (<dir>/log/dyna-calls-<month>.jsonl); that is not the installer's
+  const callLog = written.filter((p) => p.split(sep)[0] !== '.local');
+  assert.ok(callLog.every((p) => !p.includes(sep) || /^(log|dyna-calls-.+\.jsonl)$/.test(basename(p))), callLog.join(', '));
 });
 
 test('a package whose checksum does not match is not installed', needsGo, () => {

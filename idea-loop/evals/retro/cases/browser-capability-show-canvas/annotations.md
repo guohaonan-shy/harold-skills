@@ -1,6 +1,6 @@
 # browser-capability-show-canvas
 
-> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle browser-capability-show-canvas --run <那次的 run dir>`（跨仓库：`--repo` 指 Tofelair 的 clone，`--home-repo` 指 home 仓库）。
+> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle browser-capability-show-canvas --run <那次的 run dir>`（跨仓库：`--repo` 指 Tofelair 的 clone，`--home-repo` 指 home 仓库）。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。样本本身有想改的地方（换了现场、改了题、改了 prompt），记在「样本改动」。
 
 **题的来源（goal_from）**：docs/spec/browser-capability-split/browser-capability-split.md User Stories 跟人交互 1

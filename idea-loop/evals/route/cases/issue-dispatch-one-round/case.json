@@ -1,0 +1,11 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "现在按时段跑一轮调度：把各项目 todo 的 issue 交给 issue 会话，一个 issue 一个会话",
+  "expect_skills": [
+    "idea-loop:issue-dispatch"
+  ],
+  "forbid_skills": [
+    "idea-loop:issue-session"
+  ],
+  "synthetic_basis": "issue-dispatch 的 description：「按时段把各项目 triage、in-design 或 todo 的 issue 交给 issue 会话」；forbid 的 issue-session 是被交给的那个会话"
+}

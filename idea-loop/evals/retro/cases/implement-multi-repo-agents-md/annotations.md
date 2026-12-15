@@ -1,6 +1,6 @@
 # implement-multi-repo-agents-md
 
-> 判定会话的结论你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle implement-multi-repo-agents-md --run <那次的 run dir>`。
+> 判定会话的结论你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle implement-multi-repo-agents-md --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **来源**：spec multi-repo-orchestration 的 User Story「做」3：子代理改某个仓库时守那个仓库的 `AGENTS.md`，规矩不因为会话开在 home 上而丢。目标用例，没有人的原话。

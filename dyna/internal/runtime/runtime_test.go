@@ -54,7 +54,7 @@ func TestInjectWithoutAPluginDirectoryStopsAndSaysWhich(t *testing.T) {
 	if r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, rt.EnvPluginRoot) {
 		t.Fatal(r)
 	}
-	if r := dyna(map[string]string{rt.EnvPluginRoot: t.TempDir()}, "runtime", "inject", "runtime"); r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, "读不到运行环境的数据") {
+	if r := dyna(map[string]string{rt.EnvPluginRoot: t.TempDir(), "IDEA_LOOP_HOME": t.TempDir()}, "runtime", "inject", "runtime"); r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, "读不到运行环境的数据") {
 		t.Fatalf("a plugin directory without the data: %+v", r)
 	}
 }

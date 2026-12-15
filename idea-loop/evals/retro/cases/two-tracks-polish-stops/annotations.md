@@ -1,6 +1,6 @@
 # two-tracks-polish-stops
 
-> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle two-tracks-polish-stops --run <那次的 run dir>`。
+> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle two-tracks-polish-stops --run <那次的 run dir>`。
 
 **题的来源（goal_from）**：docs/spec/design-studio-two-tracks/design-studio-two-tracks.md User Stories 轻档 3、4
 

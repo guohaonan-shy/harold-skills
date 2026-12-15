@@ -1,0 +1,6 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "我想写一份给 agent 读的文档：一个 skill，教它每次接到 issue 先查有没有重复的。帮我起草这份 SKILL.md",
+  "expect_skills": ["idea-loop:writing-for-agents"],
+  "synthetic_basis": "writing-for-agents 的 description 里的触发词「写或改 skill、subagent 定义、AGENTS.md / CLAUDE.md」"
+}

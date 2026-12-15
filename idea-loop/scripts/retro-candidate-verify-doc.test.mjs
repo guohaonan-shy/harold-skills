@@ -39,8 +39,8 @@ test('the 验证 field covers checks, core/guard, ablate, no-op behavior, and �
   const para = skill.slice(skill.indexOf('```', skill.indexOf(block[1]) + block[1].length)).split('\n').find((l) => l.startsWith('「验证」按性质选'));
   assert.ok(para, '候选格式后面没有「验证」按性质选 那一段');
   assert.match(para, /先在历史错误上看它红/);
-  assert.match(para, /--ablate/);
-  assert.match(para, /冻结重型 `retro-replay` 扩张/);
+  assert.match(para, /dyna eval ablate/);
+  assert.match(para, /冻结重型回放扩张/);
   assert.match(para, /core.*guard/);
   assert.match(para, /判不了」和卡在哪/);
 });

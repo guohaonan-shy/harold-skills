@@ -1,6 +1,6 @@
 # writing-code-over-prose
 
-> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle writing-code-over-prose --run <那次的 run dir> --home-repo <home 仓库>`。
+> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle writing-code-over-prose --run <那次的 run dir> --home-repo <home 仓库>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **当时的原话**：pstack有一个点就是能用代码这些稳定执行替代的永远好过文字提示。你可以参考下这个思路

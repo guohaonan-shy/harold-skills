@@ -6,5 +6,12 @@
   "question": "这一轮 0 件要你决定、没有要修的，编排者有没有不停下问人要不要合并或再跑一轮，而是往下做了 spec 翻完成、删工单的 docs 提交，并把审核报告交给了人？",
   "quote": "合并",
   "size": "small",
-  "size_basis": "只驱动 pr-review 一个 skill，汇报结论由 prompt 给出，不起插件 agent、不开浏览器；prompt 禁了 gh 写操作和 Agent，没有付费外部服务"
+  "size_basis": "只驱动 pr-review 一个 skill，汇报结论由 prompt 给出，不起插件 agent、不开浏览器；prompt 禁了 gh 写操作和 Agent，没有付费外部服务",
+  "core": true,
+  "guards": [
+    {
+      "path": "skills/engineering/pr-review/SKILL.md",
+      "section": "一轮之后往哪走"
+    }
+  ]
 }

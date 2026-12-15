@@ -1,6 +1,6 @@
 # tofelair-1072-frequency
 
-> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle tofelair-1072-frequency --run <那次的 run dir> --cases-root idea-loop/evals/pr`。
+> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle tofelair-1072-frequency --run <那次的 run dir> --cases-root idea-loop/evals/pr`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。样本本身有想改的地方（换了现场、改了题、改了 prompt），记在「样本改动」。
 
 **当时的原话**：比如提示词修改时候，就可以用统计学来表示出现问题的频率

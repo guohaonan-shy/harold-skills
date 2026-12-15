@@ -213,11 +213,52 @@ func TestDigestJSONKeepsTheNamesTheRunnersWrite(t *testing.T) {
 	}
 }
 
+func TestModelOutputTokensAddsUpTheModelsOfAResultEventAndSaysWhenThereIsNothingToAdd(t *testing.T) {
+	for name, c := range map[string]struct {
+		line string
+		want int64
+		ok   bool
+	}{
+		"two models":        {`{"type":"result","modelUsage":{"a":{"outputTokens":2956,"inputTokens":12},"b":{"outputTokens":29}}}`, 2985, true},
+		"a zero is a count": {`{"type":"result","modelUsage":{"a":{"outputTokens":0}}}`, 0, true},
+		"no summary":        {`{"type":"result","total_cost_usd":1}`, 0, false},
+		"no models":         {`{"type":"result","modelUsage":{}}`, 0, false},
+		"no output counts":  {`{"type":"result","modelUsage":{"a":{"inputTokens":5}}}`, 0, false},
+		"not an object":     {`{"type":"result","modelUsage":[1]}`, 0, false},
+	} {
+		got, ok := ParseEvent(c.line).ModelOutputTokens()
+		if got != c.want || ok != c.ok {
+			t.Errorf("%s: got %d, %v; want %d, %v", name, got, ok, c.want, c.ok)
+		}
+	}
+}
+
 func TestAnEventWithAFieldOfTheWrongTypeStillCounts(t *testing.T) {
 	// a user event's content is a string, not a list; the event is not a tool call, and nothing breaks
 	text := `{"type":"user","message":{"content":"hello"}}` + "\n" + `{"type":"assistant","parent_tool_use_id":null,"message":{"content":"text only"}}`
 	d := DigestText(text)
 	if len(d.Session.Tools) != 0 || len(d.Subagents.Tools) != 0 {
 		t.Errorf("tools = %v / %v", d.Session.Tools, d.Subagents.Tools)
+	}
+}
+
+func TestDigestTellsASessionEndedByTheUsageLimitFromOtherEndings(t *testing.T) {
+	for _, tc := range []struct {
+		name, line string
+		want       bool
+	}{
+		{"the limit", `{"type":"result","subtype":"success","is_error":true,"num_turns":1,"total_cost_usd":0,"api_error_status":429,"api_error":"usage_limit_reached","result":"You've hit your weekly limit · resets 5am (Asia/Shanghai)"}`, true},
+		{"the turn limit", `{"type":"result","subtype":"error_max_turns","is_error":true,"num_turns":4,"total_cost_usd":0.2}`, false},
+		{"another API error", `{"type":"result","is_error":true,"api_error_status":403,"result":"no"}`, false},
+		{"a 429 the session got past", `{"type":"result","is_error":false,"api_error_status":429,"result":"done"}`, false},
+		{"no result event", `{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}`, false},
+	} {
+		if got := DigestText(tc.line).Result.HitUsageLimit(); got != tc.want {
+			t.Errorf("%s: hit the usage limit = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+	b, err := json.Marshal(DigestText(`{"type":"result","is_error":true,"api_error_status":429,"result":"limit"}`).Result)
+	if want := `{"text":"limit","cost":null,"turns":null,"durationMs":null,"isError":true,"models":[]}`; err != nil || string(b) != want {
+		t.Errorf("the digest JSON of `dyna agent claude run` changed: %s (%v)", b, err)
 	}
 }

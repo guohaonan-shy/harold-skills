@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/calllog"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 )
 
@@ -46,6 +47,13 @@ func buildDyna(t *testing.T) string {
 		t.Fatal(builtErr)
 	}
 	return builtPath
+}
+
+// asHome points the child process's HOME at the temporary directory the binary was built in and turns its call log
+// off: a test run must not leave lines in the machine's own ~/.idea-loop/log.
+func asHome(cmd *exec.Cmd) *exec.Cmd {
+	cmd.Env = append(os.Environ(), "HOME="+builtDir, calllog.EnvOff+"=1")
+	return cmd
 }
 
 func TestMain(m *testing.M) {
@@ -89,7 +97,7 @@ func get(t *testing.T, url string) (int, string, http.Header) {
 
 func dyna(t *testing.T, args ...string) (stdout, stderr string, code int) {
 	t.Helper()
-	cmd := exec.Command(buildDyna(t), args...)
+	cmd := asHome(exec.Command(buildDyna(t), args...))
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	err := cmd.Run()

@@ -82,22 +82,22 @@ test('retro enforces environment-first scan, second-offense prose escalation red
 });
 
 test('retro, evals/retro, to-spec, and root AGENTS.md freeze heavy retro-replay expansion and converge to core/guard + ablate', () => {
-  assert.match(retroSkill, /冻结重型 `retro-replay` 扩张/);
+  assert.match(retroSkill, /冻结重型回放扩张/);
   assert.match(retroSkill, /core.*guard/);
-  assert.match(retroSkill, /--ablate/);
+  assert.match(retroSkill, /dyna eval ablate/);
 
   assert.match(evalReadme, /Freeze Heavy Replay Expansion/);
   assert.match(evalReadme, /`core` \/ `guard`/);
-  assert.match(evalReadme, /`--ablate`/);
+  assert.match(evalReadme, /`dyna eval ablate`|`--ablate`/);
 
   assert.match(agentDocs, /冻结重型回放扩张/);
   assert.match(agentDocs, /`core` \/ `guard`/);
-  assert.match(agentDocs, /`--ablate`/);
+  assert.match(agentDocs, /`dyna eval ablate`/);
 
   const evalSec = rootAgents.split(/^### /m).find((s) => s.startsWith('5. Eval 策略')) ?? '';
   assert.match(evalSec, /冻结重型回放扩张/);
   assert.match(evalSec, /`core`\/`guard`/);
-  assert.match(evalSec, /`--ablate`/);
+  assert.match(evalSec, /`dyna eval ablate`/);
 });
 
 test('modified SKILL.md bodies stay within the 4500-character limit', () => {

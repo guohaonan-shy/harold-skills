@@ -25,6 +25,28 @@ func isolatedTmp(t *testing.T) string {
 	return tmp
 }
 
+func TestExecHandsTheChildDynaNoCallLogOverWhatTheCallerHad(t *testing.T) {
+	isolatedTmp(t)
+	t.Setenv("DYNA_NO_CALL_LOG", "0")
+	var gotEnv []string
+	runner := func(ctx context.Context, dir, name string, args, env []string, stdout, stderr io.Writer) (int, error) {
+		gotEnv = env
+		return 0, nil
+	}
+	if _, _, err := execCmd(Deps{Cwd: t.TempDir(), Run: runner}, "exec", "--", "go", "test"); err != nil {
+		t.Fatal(err)
+	}
+	var seen []string
+	for _, kv := range gotEnv {
+		if strings.HasPrefix(kv, "DYNA_NO_CALL_LOG=") {
+			seen = append(seen, kv)
+		}
+	}
+	if len(seen) != 1 || seen[0] != "DYNA_NO_CALL_LOG=1" {
+		t.Fatalf("the dyna the child starts must not write the machine's call log: %v", seen)
+	}
+}
+
 func leftIn(t *testing.T, dir string) []string {
 	t.Helper()
 	var all []string

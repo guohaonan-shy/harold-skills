@@ -1,6 +1,6 @@
 # writing-branch-by-caller
 
-> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle writing-branch-by-caller --run <那次的 run dir>`。
+> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle writing-branch-by-caller --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **当时的原话**：写档案和读档案的对象不是一个吗？我倾向于将节点、边关联以及图实体描述清楚就行。（harold-skills#125 会话，决定记录 `docs/raw/decisions/125.md` 题 1；retro 候选 2 落成 #155）

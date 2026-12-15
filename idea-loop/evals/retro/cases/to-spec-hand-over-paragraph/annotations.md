@@ -1,6 +1,6 @@
 # to-spec-hand-over-paragraph
 
-> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle to-spec-hand-over-paragraph --run <那次的 run dir>`。
+> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle to-spec-hand-over-paragraph --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **这是目标用例，不是回放**：题不是从人当时的原话写出的，是从 spec `docs/spec/spec-for-agents/spec-for-agents.md` 的 User Story「人读会话」1 写出的：spec 交到人面前时，会话里有一段「现状 → 目标 → 要你定」，人不读 spec 就能拍板。

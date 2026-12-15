@@ -1,0 +1,8 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "把『为什么开发 PR 不能改版本号』的结论和证据摆给我看，挑最合适的视图让我一眼看懂，别光写一段文字",
+  "expect_skills": [
+    "idea-loop:evidence"
+  ],
+  "synthetic_basis": "evidence 的 description：「把答案和证据摆给人看懂：有哪些视图可挑……说判断或结论……时用」；2026-12-13 grill 决议：测挑合适视图摆结论与证据，不与 excalidrawer:sequence 抢点名画时序图的请求"
+}

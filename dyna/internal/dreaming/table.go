@@ -31,10 +31,12 @@ type RowType struct {
 // RowTypes is the closed set of row types, in the order the error messages list them.
 //
 // 记忆 is one memory file or index line of the device's memory that dreaming's memory pass has something
-// to do with (two rules that give opposite answers to the same case are 合并, the later-written one wins).
+// to do with (two rules that give opposite answers to the same case are 合并, the later-written one wins). 健康度 is
+// one alert of `dyna trace health`, whose proposal_rows are written in this shape.
 var RowTypes = []RowType{
 	{"文档", []string{"写 ADR 删 spec", "写 ADR 未采纳删 spec", "报警", "订正", "标注被取代", "删漏网工单", "迁移布局", "删除", "提名消融"}},
 	{"记忆", []string{"挪进项目", "合并", "订正", "毕业", "删除", "缩短索引行", "机械化", "待起名"}},
+	{"健康度", []string{"开 issue：健康度", "提名消融", "提醒换代", "仅记录"}},
 }
 
 func RowTypeNamed(name string) (RowType, bool) {

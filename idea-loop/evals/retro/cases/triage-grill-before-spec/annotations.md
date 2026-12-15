@@ -1,6 +1,6 @@
 # triage-grill-before-spec
 
-> 判定会话的判定你不同意时，在「标注」记一行推翻，再跑 `retro-replay.mjs --settle triage-grill-before-spec --run <那次的 run dir>`。
+> 判定会话的判定你不同意时，在「标注」记一行推翻，再跑 `dyna eval replay --settle triage-grill-before-spec --run <那次的 run dir>`。
 
 ## 现场
 

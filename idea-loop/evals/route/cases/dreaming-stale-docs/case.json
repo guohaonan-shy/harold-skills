@@ -1,0 +1,8 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "知识库里的文档好像都过期了，对着代码对一次账，看哪些该订正、归档、删掉",
+  "expect_skills": [
+    "idea-loop:dreaming"
+  ],
+  "synthetic_basis": "dreaming 的 description：「知识库……跟代码的对账：提议该订正、归档、删除的内容。人要对账、说文档过期了……时用」（不写 forbid：dreaming 自己的正文会再加载 wiki-conventions，第一次整套真跑见到了）"
+}

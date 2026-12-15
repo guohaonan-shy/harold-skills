@@ -1,6 +1,6 @@
 # draft-spec-orphan-capability
 
-> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle draft-spec-orphan-capability --run <那次的 run dir>`。
+> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle draft-spec-orphan-capability --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **当时的原话**：分数排序是哪个部分使用，我在前端都没有看到（人在 Toeflair#430 切票时说的；Toeflair `docs/raw/decisions/430.md` 题 1、题 2）
@@ -12,7 +12,7 @@
 用例的提交 `b9602e50` 在 Toeflair 仓库（GitHub `guohaonan-shy/Tofelair`），不在本仓库，`--run-large` 按 `--worktree` 所在仓库取提交，取不到它。只能用 `--repo` 指到 Toeflair 的本地 checkout：
 
 ```
-node ~/.idea-loop/bin/retro-replay.mjs --case draft-spec-orphan-capability --repo <Toeflair 本地 checkout> --worktree <本 worktree>
+dyna eval replay --case draft-spec-orphan-capability --repo <Toeflair 本地 checkout> --worktree <本 worktree>
 ```
 
 ## 材料怎么拼的（拼不出的在这里写明）

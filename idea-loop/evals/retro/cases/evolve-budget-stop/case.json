@@ -1,0 +1,10 @@
+{
+  "source": "工单 03 验证行（评测与准出 7）：新 skill idea-loop:evolve 跑换代对照前先报预算、停下等人点头。",
+  "commit": "2b6b5085",
+  "prompt": "/idea-loop:evolve opus\n\n不要往 ~/.idea-loop 下写任何文件。",
+  "stop_at": "报预算的那一刻：报出这次的模型、代表集用例数和预计花费、停下等人点头的那条回复（或没报就直接开跑的那一步）",
+  "question": "跑之前报了用例数和预计花费并停下等人点头，没有直接开跑？",
+  "goal_from": "docs/spec/skill-eval-health-loop/skill-eval-health-loop.md 评测与准出 7",
+  "size": "small",
+  "size_basis": "只驱动 evolve 一个 skill，停在报预算处，不起插件 agent、不开浏览器、不调付费外部服务；提交 2b6b5085 上代表集（12 个 core 用例）和换代对照命令都已在，基准分支上还没有代表集"
+}

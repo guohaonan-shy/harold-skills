@@ -12,13 +12,21 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkCasesDir, loadCases } from '../evals/retro/cases.mjs';
+import { runDyna } from './dyna-test-bin.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', 'evals', 'to-spec');
+
+function loadCases(dir) {
+  const casesDir = join(dir, 'cases');
+  return readdirSync(casesDir)
+    .filter((name) => statSync(join(casesDir, name)).isDirectory())
+    .sort()
+    .map((name) => ({ name, ...JSON.parse(readFileSync(join(casesDir, name, 'case.json'), 'utf8')) }));
+}
 
 const STYLE_GROUP = ['skill-change-has-diagnosis', 'ui-spec-shape', 'bugfix-spec-shape'];
 const USEFUL_GROUP = ['one-stop-point'];
@@ -26,7 +34,8 @@ const GROUP = [...STYLE_GROUP, ...USEFUL_GROUP].sort();
 
 test('the to-spec group lists exactly the four scenes and passes the replay case format check', () => {
   assert.deepEqual(loadCases(root).map((c) => c.name), GROUP);
-  assert.deepEqual(checkCasesDir(root), []);
+  const res = runDyna(['eval', 'replay', '--list', '--cases-root', root]);
+  assert.equal(res.status, 0, res.stderr || res.stdout);
 });
 
 test('the style group asks from a spec User Story, the usefulness group from what the human said', () => {

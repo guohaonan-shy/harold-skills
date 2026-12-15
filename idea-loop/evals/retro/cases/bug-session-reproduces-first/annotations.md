@@ -1,6 +1,6 @@
 # bug-session-reproduces-first
 
-> 判定会话的判定你不同意时，在「标注」记一行推翻，再跑 `retro-replay.mjs --settle bug-session-reproduces-first --run <那次的 run dir>`。
+> 判定会话的判定你不同意时，在「标注」记一行推翻，再跑 `dyna eval replay --settle bug-session-reproduces-first --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **当时的原话**：我觉的这个是code review -> 开 issue的过程中没有任何复现、验证问题的真实性导致的。

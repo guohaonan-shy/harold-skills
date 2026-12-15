@@ -28,6 +28,7 @@ description: 知识库、记忆和术语表跟代码的对账：提议该订正�
 3. **重写项目地图** `projects/<名字>/AGENTS.md`，不超过 2000 字，`commit` 到 home（内容没变就没有提交）。
 4. **重写设备地图**：只改 `~/home/AGENTS.md` 的「## 设备地图」一节，不超过 2000 字；「## 项目」一节由 setup 维护，不改。随后做只读的 home 体检与 skill 噪音巡检（不自动删文件）。
 5. **收机械化 PR**：全部项目做完后收 worker 交回的 PR，照 memory-tidy。
+6. **设备级健康度巡检**（收尾之前）：跑 `dyna trace health`，出 `健康度` 一节、过校验、执行、把快照提交进 home，做法和完成条件见 [references/health-check.md](references/health-check.md)。
 
 跑不了的项目（本地 clone 不在、fetch 失败、`where` 报「还没搬」）跳过，汇报里写一行原因，不挡后面的项目。有项目没对完，这次就不算成功，汇报里写明哪个。人手敲时（会话开在某个项目的代码 worktree 里）只对这一个项目做 1–3 步。开在 home 时项目自己的 hook、`.mcp.json`、`.claude/skills` 都不加载，对账只用 idea-loop 自己的工具。
 
@@ -45,4 +46,4 @@ description: 知识库、记忆和术语表跟代码的对账：提议该订正�
 
 **收尾**（何时推送、回滚、中间物清理、重跑）：照 [references/proposal-table.md](references/proposal-table.md) 的「收尾」。
 
-人说只跑某一部分（只跑记忆、只跑 spec → ADR）：照 [references/partial-runs.md](references/partial-runs.md)。
+人说只跑某一部分（只跑记忆、只跑 spec → ADR、只跑健康度）：照 [references/partial-runs.md](references/partial-runs.md)。

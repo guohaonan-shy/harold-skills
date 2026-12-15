@@ -10,6 +10,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"iter"
 	"regexp"
@@ -26,7 +27,17 @@ type Event struct {
 	NumTurns        *float64        `json:"num_turns"`
 	DurationMs      *float64        `json:"duration_ms"`
 	IsError         *bool           `json:"is_error"`
+	APIErrorStatus  *float64        `json:"api_error_status"`
 	ModelUsage      json.RawMessage `json:"modelUsage"`
+
+	// What the session health reader (dyna trace) takes from the events on top of the tool calls: every event carries
+	// the session id; the system `init` event has the working directory and the Claude Code version; a system event's
+	// subtype tells `init` from `compact_boundary`. Timestamp is there only when the stream has one (it usually has not).
+	SessionID         string `json:"session_id"`
+	Subtype           string `json:"subtype"`
+	CWD               string `json:"cwd"`
+	ClaudeCodeVersion string `json:"claude_code_version"`
+	Timestamp         string `json:"timestamp"`
 }
 
 type block struct {
@@ -87,8 +98,35 @@ func (ev *Event) toolUses() []block {
 	return out
 }
 
-// fromSubagent is whether the event came from a sub-agent: its parent_tool_use_id is set (JavaScript truthiness,
-// as the old reader had it).
+// Subagent is whether the event came from a sub-agent: its parent_tool_use_id is set (JavaScript truthiness, as the
+// old reader had it).
+func (ev *Event) Subagent() bool { return ev.fromSubagent() }
+
+// ParentID is the parent_tool_use_id of a sub-agent's event, which names the sub-agent; "" for the calling session.
+func (ev *Event) ParentID() string {
+	if !ev.fromSubagent() {
+		return ""
+	}
+	if s, ok := ev.ParentToolUseID.(string); ok {
+		return s
+	}
+	return fmt.Sprint(ev.ParentToolUseID)
+}
+
+// MessageObject is the event's message as a generic object, the shape a session log's `message` has; nil when the
+// event has none.
+func (ev *Event) MessageObject() map[string]any {
+	if len(ev.Message) == 0 {
+		return nil
+	}
+	var m map[string]any
+	if json.Unmarshal(ev.Message, &m) != nil {
+		return nil
+	}
+	return m
+}
+
+// fromSubagent is the test behind Subagent.
 func (ev *Event) fromSubagent() bool {
 	switch v := ev.ParentToolUseID.(type) {
 	case nil:
@@ -117,7 +155,15 @@ type Result struct {
 	DurationMs *float64 `json:"durationMs"`
 	IsError    bool     `json:"isError"`
 	Models     []string `json:"models"`
+
+	// usageLimit stays out of the JSON: the digest `dyna agent claude run` prints keeps its shape.
+	usageLimit bool
 }
+
+// HitUsageLimit is whether the session ended because the account ran out of usage: an error result whose API status is
+// 429. A rejected `rate_limit_event` does not say so (an account with extra usage goes on after one), and the wording of
+// the text changes. A nil Result (no result event) gives false.
+func (r *Result) HitUsageLimit() bool { return r != nil && r.usageLimit }
 
 // Digest is the facts about who did what. Result is nil when the stream has no result event.
 type Digest struct {
@@ -163,6 +209,7 @@ func (g *Digester) AddEvent(ev *Event) {
 		}
 		if ev.IsError != nil {
 			r.IsError = *ev.IsError
+			r.usageLimit = r.IsError && ev.APIErrorStatus != nil && *ev.APIErrorStatus == 429
 		}
 		g.d.Result = r
 	case "assistant":
@@ -244,6 +291,31 @@ func keysOf(raw json.RawMessage) []string {
 		}
 	}
 	return keys
+}
+
+// ModelOutputTokens is the output tokens the result event's per-model summary (`modelUsage`) gives, added up over the
+// models: the whole run, sub-agents included. The second value is false when the event has no such summary, or it names
+// no model with an `outputTokens` count; the per-reply usage of an event is a snapshot taken as the reply begins, with
+// the output still uncounted, so it cannot stand in for this sum.
+func (ev *Event) ModelOutputTokens() (int64, bool) {
+	if len(ev.ModelUsage) == 0 {
+		return 0, false
+	}
+	var byModel map[string]struct {
+		OutputTokens *float64 `json:"outputTokens"`
+	}
+	if json.Unmarshal(ev.ModelUsage, &byModel) != nil {
+		return 0, false
+	}
+	var sum int64
+	found := false
+	for _, u := range byModel {
+		if u.OutputTokens != nil {
+			sum += int64(*u.OutputTokens)
+			found = true
+		}
+	}
+	return sum, found
 }
 
 // Escalation is a session starting a plugin agent or opening a browser.

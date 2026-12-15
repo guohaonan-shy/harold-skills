@@ -1,8 +1,8 @@
 # 规则回放 runner
 
-回放用例由 `~/.idea-loop/bin/retro-replay.mjs` 跑：执行方当场跑小的，编排者在 PR 开出后当场跑大的。这一步装的是整台机器共用的东西，不属于哪个仓库：已经装过的就核对，不重复建。四件事：
+回放、路由回归与减法消融都由 `dyna eval`（`dyna eval replay`、`dyna eval route`、`dyna eval ablate`）跑：执行方当场跑小的，编排者在 PR 开出后当场跑大的。这一步核对的是整台机器共用的东西，不属于哪个仓库：已经到位的就核对，不重复建。四件事：
 
-1. **装 runner 到固定路径**：`dyna retro install`。它把 runner 拷到 `~/.idea-loop/bin/`（入口是 `~/.idea-loop/bin/retro-replay.mjs`，不随 worktree 和插件升级变），再跑一次会换成插件现在的版本；runner 起会话和请 Codex 当评委都调命令行（`dyna agent claude run`、`dyna agent codex run`），所以机器上要装 `dyna`；认被验会话在哪个运行环境，它问 `dyna runtime name`。
+1. **确认 `dyna` 已装且带 `eval`**：`dyna eval --help`。评测执行器内置在 `dyna` 里，不再另装到 `~/.idea-loop/bin/`；机器上没装或版本过旧的先装或升级 `dyna`（`dyna self upgrade`）。`dyna eval` 起会话与请 Codex 当评委都在 `dyna` 内完成，并按当前运行环境核对改动是否被用到。
 2. **删掉旧的计划任务**：用『定时任务』（做法照 `dyna runtime show 定时任务`）列出已有的，有 `idea-loop-retro-replay` 就删掉；没有就跳过。
 3. **删掉旧的队列目录**：`~/.idea-loop/replay-queue/` 在就整个删掉，不在就跳过。
-4. **打印允许规则，让人自己加**：`dyna retro install` 打印的 `Bash(node ~/.idea-loop/bin/retro-replay.mjs:*)`，在交回里原样给人，请他按『装与设置』里「允许规则」写的位置，加进 `permissions.allow`。**setup 不改权限设置**，不替人加。
+4. **打印允许规则，让人自己加**：在交回里原样给出 `Bash(dyna eval:*)`，请他按『装与设置』里「允许规则」写的位置，加进 `permissions.allow`。**setup 不改权限设置**，不替人加。

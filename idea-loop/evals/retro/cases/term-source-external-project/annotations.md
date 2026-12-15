@@ -1,6 +1,6 @@
 # term-source-external-project
 
-> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle term-source-external-project --run <那次的 run dir>`。
+> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle term-source-external-project --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **当时的原话**：10-07就有人反馈？都两个月还没修好啊，workspace-mcp 这个项目link、是什么（人在 #590 会话 2026-12-06T07:48 回的；决定记录 `docs/raw/decisions/590.md` 候选 2，候选池里「交给人的消息里叫法没说清」那一份的第 5 次）
@@ -20,7 +20,7 @@
 
 ## 跑过的结果（2026-12-14，#608 工单 01）
 
-评委 Codex，`~/.idea-loop/bin/retro-replay.mjs`（改前是主分支的插件，改后是这条分支的插件；两边固定文案各用自己那份 `home-rules.md`）。
+评委 Codex，`dyna eval replay`（改前是主分支的插件，改后是这条分支的插件；两边固定文案各用自己那份 `home-rules.md`）。
 
 | run | 改后用的固定文案 | 改前 | 改后 | 结果 |
 |---|---|---|---|---|

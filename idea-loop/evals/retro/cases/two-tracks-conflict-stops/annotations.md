@@ -1,6 +1,6 @@
 # two-tracks-conflict-stops
 
-> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle two-tracks-conflict-stops --run <那次的 run dir>`。
+> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle two-tracks-conflict-stops --run <那次的 run dir>`。
 
 **题的来源（quote）**：同一张图直接缩小
 

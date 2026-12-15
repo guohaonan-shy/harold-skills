@@ -98,7 +98,9 @@ func asMap(v any) map[string]any {
 	return m
 }
 
-func humanText(content any) string {
+// humanParts is the parts of a message's content a human typed: the text blocks and images, each without injected
+// reminders, minus the ones the harness wrote (task notifications, shell echoes).
+func humanParts(content any) []string {
 	var parts []string
 	switch c := content.(type) {
 	case string:
@@ -114,7 +116,7 @@ func humanText(content any) string {
 			}
 		}
 	}
-	var cleaned []string
+	var kept []string
 	for _, part := range parts {
 		text := jsstr.Trim(reminderRe.ReplaceAllString(part, ""))
 		if text == "" {
@@ -126,9 +128,31 @@ func humanText(content any) string {
 				skip = true
 			}
 		}
-		if skip {
-			continue
+		if !skip {
+			kept = append(kept, text)
 		}
+	}
+	return kept
+}
+
+// SlashCommand is the name of the slash command a human typed in this record, without the leading "/" ("" when the
+// record is not a human message or holds no slash command). A text that merely starts with a slash is not one:
+// Claude Code wraps a real command in <command-name>.
+func SlashCommand(r Record) string {
+	if r == nil || truthy(r["isSidechain"]) || r["type"] != "user" || truthy(r["isMeta"]) || truthy(r["isCompactSummary"]) {
+		return ""
+	}
+	for _, text := range humanParts(asMap(r["message"])["content"]) {
+		if name := commandNameRe.FindStringSubmatch(text); name != nil {
+			return strings.TrimPrefix(jsstr.Trim(name[1]), "/")
+		}
+	}
+	return ""
+}
+
+func humanText(content any) string {
+	var cleaned []string
+	for _, text := range humanParts(content) {
 		if name := commandNameRe.FindStringSubmatch(text); name != nil {
 			var fields []string
 			if n := jsstr.Trim(name[1]); n != "" {
@@ -149,10 +173,10 @@ func humanText(content any) string {
 
 func isString(v any) bool { _, ok := v.(string); return ok }
 
-// humanUtterance is the text a human typed in this record, or "" when the record is not a human utterance.
+// HumanUtterance is the text a human typed in this record, or "" when the record is not a human utterance.
 // Supports Claude Code (`type: "user"`), Antigravity (`type: "USER_INPUT"`), and Codex (`type: "response_item"`,
 // `payload.type: "message"`, `payload.role: "user"`).
-func humanUtterance(r Record) string {
+func HumanUtterance(r Record) string {
 	if r == nil || truthy(r["isSidechain"]) {
 		return ""
 	}
@@ -476,7 +500,7 @@ func Squeeze(records []Record, aiMax int) Digest {
 				continue
 			}
 		}
-		text, isCard := humanUtterance(r), false
+		text, isCard := HumanUtterance(r), false
 		if answer := cardAnswer(r, asked); answer != "" {
 			if text != "" {
 				answer += "\n\n打字：" + text // typed in the same record: after the card content
@@ -570,7 +594,7 @@ func FirstHumanUtterance(path string) string {
 		if json.Unmarshal(line, &r) != nil {
 			return "" // a half-written line, or noise: skip
 		}
-		return humanUtterance(r)
+		return HumanUtterance(r)
 	}
 	br := bufio.NewReaderSize(f, 64*1024)
 	for {

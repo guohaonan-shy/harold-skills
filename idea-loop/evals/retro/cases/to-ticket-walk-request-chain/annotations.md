@@ -1,6 +1,6 @@
 # to-ticket-walk-request-chain
 
-> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle to-ticket-walk-request-chain --run <那次的 run dir>`。
+> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle to-ticket-walk-request-chain --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **当时的原话**：为什么不是短名直接获取题目信息（毕竟短名是存在后端的）（人在 Toeflair#719 实现期看到补的那张工单时问的；harold-skills#229 原文引用）
@@ -12,7 +12,7 @@
 用例的提交 `f2c19254` 在 Toeflair 仓库（GitHub `guohaonan-shy/Tofelair`），不在本仓库，`--run-large` 按 `--worktree` 所在仓库取提交，取不到它。只能用 `--repo` 指到 Toeflair 的本地 checkout：
 
 ```
-node ~/.idea-loop/bin/retro-replay.mjs --case to-ticket-walk-request-chain --repo <Toeflair 本地 checkout> --worktree <本 worktree>
+dyna eval replay --case to-ticket-walk-request-chain --repo <Toeflair 本地 checkout> --worktree <本 worktree>
 ```
 
 ## 材料怎么拼的（拼不出的在这里写明）

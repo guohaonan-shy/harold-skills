@@ -375,7 +375,18 @@ func TestSplitIsNotInTheCommandTree(t *testing.T) {
 func TestADocRowAcceptsAblationNominationAndSkillLintAlarm(t *testing.T) {
 	tbl := "# 提议表 2026-12-08\n\n" + section("文档",
 		rowT{"AGENTS.md", "skill-lint 报超 8 KB 上限", "dyna spec skill-lint 输出：AGENTS.md 体积 9420 字节（9.2 KB），上限 8192 字节（8 KB）", "报警（开 backlog issue）", "维持现状"},
-		rowT{"skills/design/uiux-design/references/design/", "参考目录总体积 102 KB（超 50 KB 静态阈值）", "目录共 6 份文件合计 104,500 字节；建议按需手跑 retro-replay.mjs --ablate", "提名消融", "留在原地"},
+		rowT{"skills/design/uiux-design/references/design/", "参考目录总体积 102 KB（超 50 KB 静态阈值）", "目录共 6 份文件合计 104,500 字节；建议按需手跑 dyna eval ablate", "提名消融", "留在原地"},
 	)
 	code(t, 0, run(t, tbl))
+}
+
+func TestAHealthSectionTakesItsFourDispositionsAndNamesAnyOther(t *testing.T) {
+	for _, d := range []string{"开 issue：健康度", "提名消融", "提醒换代", "仅记录"} {
+		tbl := sample(nil) + "\n" + section("健康度", rowT{"dyna 子命令 issues set", "7 天报错率 27%", "调用 15 次，报错 4 次", d, "仅记录"})
+		code(t, 0, run(t, tbl))
+	}
+	r := run(t, sample(nil)+"\n"+section("健康度", rowT{"30 天零读取的 reference（1 份）", "一次没读过", "skills/x/references/b.md", "自动删文件", "提名消融"}))
+	code(t, 2, r)
+	mustMatch(t, `「健康度」第 \d+ 行的建议处置「自动删文件」不在这一类的闭集里`, r.out())
+	mustMatch(t, `开 issue：健康度 / 提名消融 / 提醒换代 / 仅记录`, r.out())
 }

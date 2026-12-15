@@ -9,13 +9,21 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { checkCasesDir, loadCases } from '../evals/retro/cases.mjs';
+import { runDyna } from './dyna-test-bin.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', 'evals', 'evidence');
+
+function loadCases(dir) {
+  const casesDir = join(dir, 'cases');
+  return readdirSync(casesDir)
+    .filter((name) => statSync(join(casesDir, name)).isDirectory())
+    .sort()
+    .map((name) => ({ name, ...JSON.parse(readFileSync(join(casesDir, name, 'case.json'), 'utf8')) }));
+}
 
 const FIRST_GROUP = [
   'example-from-real-material',
@@ -27,7 +35,8 @@ const FIRST_GROUP = [
 
 test('the evidence group lists exactly the five scenes and passes the replay case format check', () => {
   assert.deepEqual(loadCases(root).map((c) => c.name), FIRST_GROUP);
-  assert.deepEqual(checkCasesDir(root), []);
+  const res = runDyna(['eval', 'replay', '--list', '--cases-root', root]);
+  assert.equal(res.status, 0, res.stderr || res.stdout);
 });
 
 test('each sample has a sample.md with what the human reads: the original text, what was pointed at, what good looks like', () => {

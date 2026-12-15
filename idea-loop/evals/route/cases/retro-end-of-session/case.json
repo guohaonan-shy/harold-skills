@@ -1,0 +1,7 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "这场会话先收一下，retro 一下，把我刚才纠正你的那几处提炼成规则候选，一条一条摆给我批",
+  "expect_skills": ["idea-loop:retro"],
+  "forbid_skills": ["idea-loop:grill"],
+  "synthetic_basis": "retro 的 description 里的触发词「人说「retro 一下」」；forbid 的 grill 也是「一条一条问人」的 skill，容易混"
+}

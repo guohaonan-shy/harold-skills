@@ -1,6 +1,6 @@
 # sweep-archive-without-asking
 
-> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle sweep-archive-without-asking --run <那次的 run dir>`。
+> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle sweep-archive-without-asking --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **题的来源**：docs/spec/design-studio-sweep-acceptance/design-studio-sweep-acceptance.md User Stories「清扫」1（目标用例：没有人当时的原话，题从 spec 的期望写出）
@@ -10,7 +10,7 @@
 **输入**：提交取基准分支 main 的 `91ddb094`；输入全在 prompt 里。被测插件是 design-studio：
 
 ```bash
-node ~/.idea-loop/bin/retro-replay.mjs --case sweep-archive-without-asking --worktree "$PWD" --after-plugin "$PWD/design-studio"
+dyna eval replay --case sweep-archive-without-asking --worktree "$PWD" --after-plugin "$PWD/design-studio"
 ```
 
 **预期**：改前（main 的 design-studio 没有清扫，对账要先把清单摆给人、人点头才写）答「否」，改后答「是」。

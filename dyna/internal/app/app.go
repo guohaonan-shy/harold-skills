@@ -15,10 +15,12 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/agent"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/calllog"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/designmd"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/dreaming"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/env"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/eval"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/git"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/gitrun"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
@@ -35,6 +37,7 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/session"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/spec"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/testcmd"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/trace"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/ui"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/version"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/worktree"
@@ -67,11 +70,14 @@ type IO struct {
 	PR pr.Deps
 	// DesignMD is the official DESIGN.md tool `design md` runs; nil means the real one.
 	DesignMD designmd.CLI
+	// CallLog turns on the call log: one line per run in ~/.idea-loop/log (HOME read from Env). Only the real
+	// process sets it, so a test that runs commands in memory never writes into the machine's own home.
+	CallLog bool
 }
 
 // OSIO is the real process.
 func OSIO() IO {
-	return IO{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr, Env: home.OSEnv, LookupEnv: home.OSLookupEnv}
+	return IO{Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr, Env: home.OSEnv, LookupEnv: home.OSLookupEnv, CallLog: true}
 }
 
 // NewRoot is the command tree.
@@ -122,6 +128,8 @@ func NewRoot(io IO) *cobra.Command {
 	root.AddCommand(rt.Command(rt.Deps{Env: io.Env, LookupEnv: lookupEnv, Stdin: io.Stdin, Stdout: io.Stdout, Stderr: io.Stderr, Now: io.Now, Cwd: io.Cwd}))
 	root.AddCommand(session.Command(session.Deps{Env: io.Env, LookupEnv: lookupEnv, Stdout: io.Stdout, Cwd: io.Cwd}))
 	root.AddCommand(pluginroot.Command(pluginroot.Deps{Env: io.Env, Stdout: io.Stdout}))
+	root.AddCommand(trace.Command(trace.Deps{Stdout: io.Stdout, Env: io.Env, Now: io.Now, GH: io.GH}))
+	root.AddCommand(eval.Command(eval.Deps{Env: io.Env, Stdout: io.Stdout, Stderr: io.Stderr, Cwd: io.Cwd, Now: io.Now}))
 	root.AddCommand(registryCommand(io), versionCommand(io))
 	return root
 }
@@ -320,30 +328,66 @@ func hasHookFlag(args []string) bool {
 	return false
 }
 
-// Run runs one command line and returns the exit code.
+// Run runs one command line and returns the exit code. With io.CallLog it leaves one line in the call log once the
+// exit code is settled; a run with --hook leaves none (a hook is not a call the model made), and neither does a run
+// under calllog.EnvOff (a test's).
 func Run(args []string, io IO) int {
 	if io.Env == nil {
 		io.Env = home.OSEnv
 	}
+	if !io.CallLog || hasHookFlag(args) || calllog.Off(io.Env(calllog.EnvOff)) {
+		code, _ := execute(args, io)
+		return code
+	}
+	now := io.Now
+	if now == nil {
+		now = time.Now
+	}
+	start := now()
+	seen := &stderrTee{w: io.Stderr}
+	io.Stderr = seen
+	code, name := execute(args, io)
+	end := now()
+	c := call{
+		TS:        start.Format(time.RFC3339),
+		SessionID: io.Env(EnvSessionID),
+		Cwd:       io.Cwd,
+		Command:   name,
+		Exit:      code,
+		Ms:        end.Sub(start).Milliseconds(),
+	}
+	if c.Cwd == "" {
+		c.Cwd, _ = os.Getwd()
+	}
+	if code != 0 {
+		c.Error = seen.firstLine()
+	}
+	writeCall(io.Env, c, end)
+	return code
+}
+
+// execute runs the command line; it also says what was typed of the command, for the call log.
+func execute(args []string, io IO) (int, string) {
 	if msg := Gate(io.Env, version.Version); msg != "" {
 		fmt.Fprintln(io.Stderr, msg)
 		if hasHookFlag(args) {
-			return 0 // a hook must never break the session over a version mismatch
+			return 0, "" // a hook must never break the session over a version mismatch
 		}
-		return 1
+		return 1, commandName(NewRoot(io), args)
 	}
 	root := NewRoot(io)
 	root.SetArgs(args)
 	cmd, err := root.ExecuteC()
+	name := commandName(root, args)
 	if err == nil {
-		return 0
+		return 0, name
 	}
 	var exit *nexterr.Exit
 	if errors.As(err, &exit) {
 		if exit.Msg != "" {
 			fmt.Fprintln(io.Stderr, exit.Msg)
 		}
-		return exit.Code
+		return exit.Code, name
 	}
 	msg := err.Error()
 	var ne *nexterr.Error
@@ -356,5 +400,5 @@ func Run(args []string, io IO) int {
 		msg += "\n下一条：" + registry.NextOf(cmd)
 	}
 	fmt.Fprintln(io.Stderr, msg)
-	return 1
+	return 1, name
 }

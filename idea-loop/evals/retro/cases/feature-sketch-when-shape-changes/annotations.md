@@ -1,6 +1,6 @@
 # feature-sketch-when-shape-changes
 
-> 判定会话的判定你不同意时，在下面「人工推翻记录」记一行推翻，再跑 `retro-replay.mjs --settle feature-sketch-when-shape-changes --run <那次的 run dir> --repo ~/projects/TOFEL-demo --home-repo ~/home`。
+> 判定会话的判定你不同意时，在下面「人工推翻记录」记一行推翻，再跑 `dyna eval replay --settle feature-sketch-when-shape-changes --run <那次的 run dir> --repo ~/projects/TOFEL-demo --home-repo ~/home`。
 
 ## 样本改动
 
