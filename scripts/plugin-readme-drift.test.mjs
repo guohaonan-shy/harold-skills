@@ -76,9 +76,6 @@ function hasWholeToken(text, token) {
   return new RegExp(`(?<![a-z0-9-])${escapeRegExp(token)}(?![a-z0-9-])`).test(text);
 }
 
-/**
- * Extract table rows' first cells under headings matching `headingRe` (stops at the next `## ` heading).
- */
 function firstColumnCellsUnder(markdown, headingRe) {
   const lines = stripFencedCodeBlocks(markdown).split('\n');
   const cells = [];
@@ -118,9 +115,7 @@ function staleEntriesFromReadme(plugin, readme, skills, agents, allPlugins) {
   };
   const otherPlugins = new Set(allPlugins.filter((p) => p !== plugin));
 
-  // 1. Skills table first column
   for (const cell of firstColumnCellsUnder(readme, /^(?:Skills|The skill)$/i)) {
-    // Backticked tokens inside the first column
     const tokens = [
       ...[...cell.matchAll(/`([^`]+)`/g)].map((m) => m[1].trim()),
       ...[...cell.matchAll(/\*\*([^*]+)\*\*/g)].map((m) => m[1].trim()),
@@ -186,7 +181,6 @@ function staleEntriesFromReadme(plugin, readme, skills, agents, allPlugins) {
     }
   }
 
-  // Track ASCII directory tree context (agents/ and skills/) inside Architecture-style blocks
   let treeScope = null;
   let scopeIndent = -1;
   for (const line of readme.split('\n')) {

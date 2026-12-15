@@ -43,7 +43,6 @@ function discoverPlugins(rootDir) {
   return plugins.sort();
 }
 
-/** Blank lines inside fenced code blocks while keeping 1-based line numbers intact. */
 function blankFencedCodeBlocks(markdown) {
   const lines = markdown.split('\n');
   let inFence = false;
@@ -111,7 +110,6 @@ export function scanSkillCrossRefs(rootDir) {
 
   const catalog = buildCatalog(rootDir, plugins);
   const pluginPattern = plugins.map(escapeRegExp).join('|');
-  // Excludes placeholders like `<plugin>:<skill>` or `idea-loop:<name>` via `<`/`>` guards and `[a-z][a-z0-9-]*`.
   const refRe = new RegExp(`(?<![a-z0-9-<])(${pluginPattern}):([a-z][a-z0-9-]*)(?![a-z0-9->])`, 'g');
 
   const violations = [];
@@ -124,7 +122,10 @@ export function scanSkillCrossRefs(rootDir) {
     const docs = [
       ...walkFiles(join(pluginDir, 'skills')).filter((f) => f.endsWith('.md')),
       ...walkFiles(join(pluginDir, 'agents')).filter((f) => f.endsWith('.md')),
+      ...walkFiles(join(pluginDir, 'references')).filter((f) => f.endsWith('.md')),
+      ...walkFiles(join(pluginDir, 'runtime')).filter((f) => f.endsWith('.md')),
       ...(existsSync(join(pluginDir, 'README.md')) ? [join(pluginDir, 'README.md')] : []),
+      ...(existsSync(join(pluginDir, 'AGENTS.md')) ? [join(pluginDir, 'AGENTS.md')] : []),
     ];
 
     for (const file of docs) {
@@ -269,6 +270,24 @@ test('dangling section pointer after an existing <plugin>:<skill> is reported', 
       assert.equal(violations.length, 2, violations.join('\n'));
       assert.match(violations[0], /alpha\/skills\/caller\/SKILL\.md:5: alpha:target has no section 「已删掉的章节」/);
       assert.match(violations[1], /alpha\/skills\/caller\/SKILL\.md:6: alpha:worker has no section 「没有这一节」/);
+    },
+  );
+});
+
+test('dangling references in plugin references/, runtime/ and AGENTS.md are also reported', () => {
+  withTempRepo(
+    (root) => {
+      seedCrossRefRepo(root);
+      writeText(join(root, 'alpha', 'references', 'shared.md'), '调 `alpha:ghost-ref`。\n');
+      writeText(join(root, 'alpha', 'runtime', 'orca.md'), '照 `alpha:target` 的「不存在的小节」做。\n');
+      writeText(join(root, 'alpha', 'AGENTS.md'), '入口是 `beta:missing-peer`。\n');
+    },
+    (root) => {
+      const { violations } = scanSkillCrossRefs(root);
+      assert.equal(violations.length, 3, violations.join('\n'));
+      assert.match(violations[0], /alpha\/references\/shared\.md:1: unknown alpha:ghost-ref/);
+      assert.match(violations[1], /alpha\/runtime\/orca\.md:1: alpha:target has no section 「不存在的小节」/);
+      assert.match(violations[2], /alpha\/AGENTS\.md:1: unknown beta:missing-peer/);
     },
   );
 });
