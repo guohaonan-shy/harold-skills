@@ -201,7 +201,6 @@ func TestRouteAgyHarness(t *testing.T) {
 				},
 			}},
 		})
-		// Add fixed home rules so SeedAgyRules produces home-rules.md.
 		rulesPath := filepath.Join(env.repo, "idea-loop", filepath.FromSlash(RulesFile))
 		if err := os.MkdirAll(filepath.Dir(rulesPath), 0o755); err != nil {
 			t.Fatal(err)
