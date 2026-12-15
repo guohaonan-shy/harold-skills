@@ -3722,36 +3722,6 @@
       ]
     },
     {
-      "command": "retro pool count",
-      "module": "retro",
-      "use": "count <pool-dir>",
-      "summary": "数候选池里每个候选出现过几次（不同会话数，已推翻的不算），到 3 次算过线；文件格式不对就列出来（退出 2）",
-      "caller": "session",
-      "next": "",
-      "args": [
-        {
-          "name": "pool-dir",
-          "kind": "positional",
-          "required": true
-        }
-      ]
-    },
-    {
-      "command": "retro pool reopened",
-      "module": "retro",
-      "use": "reopened <candidate-file>",
-      "summary": "被驳回的候选自上次驳回以来有没有新的会话出现：从 git 历史答（候选文件要在 git 仓库里）；答不了（状态不是驳回、驳回还没提交）退出 2",
-      "caller": "session",
-      "next": "",
-      "args": [
-        {
-          "name": "candidate-file",
-          "kind": "positional",
-          "required": true
-        }
-      ]
-    },
-    {
       "command": "runtime check",
       "module": "runtime",
       "use": "check [file]",

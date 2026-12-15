@@ -2,6 +2,13 @@
 
 `retro-replay.mjs` is the replay runner for `idea-loop`. Beyond pre-change vs post-change rule replay (`--case`, `--run-large`, `--settle`), it supports a **subtraction ablation mode (`--ablate`)** to audit whether a high-cost reference file, reference directory, or markdown rule section actually improves replay quality — without mutating the repository.
 
+## Convergence Policy: Freeze Heavy Replay Expansion
+
+- **No new heavy replay cases for routine minor wording tweaks.** Existing cases stay readable as history, but new prose edits must not keep inflating `evals/retro/cases/`. Rules that can be checked mechanically belong in static checks / unit tests; wording-only edits take `不改行为`; anything else is marked honestly as `判不了`.
+- **Two converged roles for `evals/retro` (and future unified `dyna eval` entry points):**
+  1. **Core routing & guardrail regression (`core` / `guard`)**: add or update cases only when a change touches core routing or non-negotiable guardrail boundaries (`"guard": true` or core regression set).
+  2. **Model-upgrade subtraction ablation (`--ablate`)**: run paired blind ablation when switching model generations or auditing oversized docs to prune zero-read / no-gain sediment.
+
 ## The cases for design-studio
 
 The plugin under test is `<worktree>/idea-loop` unless `--after-plugin` names another. The design cases (`refine-merge-*`) stay here, next to the runner, and are run with the plugin directory pointed at design-studio:

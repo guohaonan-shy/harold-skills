@@ -16,8 +16,7 @@
 
 | 段 | 谁写 | 放哪 |
 |---|---|---|
-| 文档 | `idea-loop:adr-reconciler` | `.tmp/dreaming/<YYYY-MM-DD>/rows-docs.md` |
-| retro 候选 | dreaming 自己（[retro-candidates.md](retro-candidates.md)：读候选池、调计数命令） | 直接写进表 |
+| 文档 | `idea-loop:adr-reconciler`（外加 per-project 的 `dyna spec skill-lint` 违规项） | `.tmp/dreaming/<YYYY-MM-DD>/rows-docs.md` |
 | 记忆 | dreaming 自己（[memory-tidy.md](memory-tidy.md)：量索引、判每一条）；这一节在 home 里单独成表、单独执行，不并进项目的那张 | home 的 `.tmp/dreaming/<YYYY-MM-DD>/proposal.md` |
 
 同一行类型只出现在一节里。并好后过校验命令，退出码 0 才交出去。
@@ -33,7 +32,7 @@
 | 对象 | 发现 | 证据 | 建议处置 | 选项 |
 |---|---|---|---|---|
 
-- 一行一个对象（一份文档、一条攒够次数的 retro 候选、一条记忆）。五列都要填。
+- 一行一个对象（一份文档、一条记忆）。五列都要填。
 - 「建议处置」从该行类型自己的闭集里取，后面可以跟一个括号写补充（`订正（路径改名）`）。闭集里找不到合适的，说明这份文件缺一条：先补闭集和校验命令的单测，再写表。
 - 「选项」写这一行另外能走的做法（闭集里别的处置，各一句；两种解释分不清时把两种都写上）。执行只读「建议处置」，不读这一格。
 - 跑过的部分，一节没有行就写一行 `无`：节在，才说明这一部分跑过了。没跑的部分整节不写。
@@ -43,12 +42,7 @@
 | 节（行类型） | 一行是什么 | 建议处置的闭集 |
 |---|---|---|
 | `文档` | 文档对账（`adr-reconciler`）里一份有话要说的文档，或 `per-project` 的 `dyna spec skill-lint` 违规项 | 写 ADR 删 spec · 写 ADR 未采纳删 spec · 报警 · 订正 · 标注被取代 · 删漏网工单 · 迁移布局 · 删除 · 提名消融 |
-| `retro 候选` | 候选池（`docs/records/retro-candidates/`）里出现 ≥ 3 次、还在池里的一条候选，见 [retro-candidates.md](retro-candidates.md) | 开 issue：机械检查 · 开 issue：改 skill · 留在池里 · 驳回 |
 | `记忆` | 设备记忆（`<home>/memory/`）里一条有话要说的记忆文件或索引行，见 [memory-tidy.md](memory-tidy.md) | 挪进项目 · 合并 · 订正 · 毕业 · 删除 · 缩短索引行 · 机械化 · 待起名 |
-
-### 证据格要有的东西
-
-- **`retro 候选`**：证据格放各次出现的逐字原话和决定记录链接，不能空；它是开出去的 issue 的正文素材，也是这条候选攒够次数的凭据。
 
 ## 样例
 
@@ -64,12 +58,6 @@
 | 对象 | 发现 | 证据 | 建议处置 | 选项 |
 |---|---|---|---|---|
 | docs/spec/cart-promo/cart-promo.md | 它 `issues:` 里的 #31 还开着；促销徽章组件与接口都已在树上，PR 标题对得上 | src/cart/promo.ts、PR 已合并 | 写 ADR 删 spec | 留着 spec 并重开 issue |
-
-## retro 候选
-
-| 对象 | 发现 | 证据 | 建议处置 | 选项 |
-|---|---|---|---|---|
-| 候选：下单前先核对自动填好的字段（落点 `idea-loop:pr`；docs/records/retro-candidates/2026-10-26-pr-verify-autofilled-fields.md） | 出现 3 次（acme-shop#12、#19、#23）；已推翻 0 条；无反例 | acme-shop#12：「提交前先看一眼自动填的邮箱对不对。」，决定记录：[[12]]；acme-shop#19：「又是自动填错了邮箱。」，决定记录：[[19]]；acme-shop#23：「还是先核对再提交。」，决定记录：[[23]] | 开 issue：改 skill | 留在池里 / 驳回 |
 
 ## 记忆
 
@@ -92,7 +80,6 @@
 | `文档` | 照 [docs-reconcile.md](docs-reconcile.md) 的「几种情况怎么处置」：先写 ADR（提议段把草稿放在 `adr-drafts/`），再删掉整个 spec 目录；写 ADR、删 spec 时，顺带把设计档案里「决定」的来源链接 `[[<spec-slug>]]` 改指新 ADR（编号不复用、原地改写）。知识库还是旧平铺布局时，提议表先提议 `迁移布局`，执行照 `idea-loop:wiki-conventions` 的「从平铺布局迁移」 |
 | `文档` 的「报警」 | 照 `idea-loop:issues` 的「开一个 issue」查重后开成 backlog issue，开到**目标仓库**，已经开着的用那一条（若是 spec 与代码不符，正文写两边各是什么，spec 不动，文档也不动；若是 `dyna spec skill-lint` 检出的 `AGENTS.md` / `SKILL.md` 超标或相对路径断链，正文贴原始输出，绝不直接改业务仓库代码或 `AGENTS.md`） |
 | `文档` 的「提名消融」 | 只把该路径、体积与手跑 `retro-replay.mjs --ablate <路径>` 提示记入本次 dreaming 汇报的「减法消融候选」清单；不改任何文件，绝不在每周 dreaming 里直接跑付费消融回放 |
-| `retro 候选` | 照 [retro-candidates.md](retro-candidates.md) 的「执行段」：建议开 issue 的，开到落点所在的仓库，并把候选文件的状态改成 `已开 issue（<链接>）`；建议驳回的改成 `驳回（<理由>）`；留在池里的不动。dreaming 不改 skill |
 | `记忆` | 照 [memory-tidy.md](memory-tidy.md) 的「执行」与「机械化」两节：在 home 里做、直接提交，不走下面第 3、4 步 |
 
 **没执行成的行**：某一行执行时失败（旧文对不上、开 issue 失败），不重试：把那一行改过的路径上的改动撤掉，不进提交，记下哪一行、卡在哪，其余的行照常做完。撤掉后工作区里不留那一行的半成品。

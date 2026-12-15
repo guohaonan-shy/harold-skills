@@ -26,7 +26,6 @@ const section = (md, heading) => md.split(`\n## ${heading}`)[1]?.split('\n## ')[
 const skillFull = read(...dir, 'SKILL.md');
 const skill = body(skillFull);
 const proposal = ref('proposal-table.md');
-const retro = ref('retro-candidates.md');
 const docsReconcile = ref('docs-reconcile.md');
 const memory = ref('memory-tidy.md');
 const perProject = ref('per-project.md');
@@ -39,7 +38,6 @@ const agents = readFileSync(join(repoRoot, 'AGENTS.md'), 'utf8');
 const dreamingDocs = {
   'SKILL.md': skill,
   'proposal-table.md': proposal,
-  'retro-candidates.md': retro,
   'docs-reconcile.md': docsReconcile,
   'memory-tidy.md': memory,
   'per-project.md': perProject,
@@ -152,18 +150,6 @@ test('three push cases, rollback, when the tmp directory goes and idempotence ar
 
 test('the commit report says how many rows each project committed and the commit id', () => {
   assert.match(proposal, /每个项目提交了几行[^\n]*提交号/);
-});
-
-test('no row waits for approval: retro candidates run on their own suggestion', () => {
-  assert.match(retro, /按每一行的建议处置执行，不等人批/);
-  assert.doesNotMatch(retro, /只执行人批了的行/);
-  assert.match(retro, /驳回[^\n]*候选文件里记着人说过驳回/);
-});
-
-test('a retro candidate whose issue could not be opened is a row that did not execute, not a part that did not run', () => {
-  const open = retro.split('\n').find((l) => l.startsWith('- **`开 issue：…`**')) ?? '';
-  assert.match(open, /开不成[^\n]*是没执行成的行[^\n]*状态不动[^\n]*没执行成的小表/);
-  assert.doesNotMatch(open, /没跑成/);
 });
 
 test('a row that fails to execute is a row that did not execute in every dreaming doc, not a part that did not run', () => {
