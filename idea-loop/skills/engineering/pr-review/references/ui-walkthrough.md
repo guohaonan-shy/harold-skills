@@ -26,7 +26,6 @@
 | 需求文件 | 这份 spec | 同左 |
 | 人的批示文件 | 不给 | `<loop>` |
 | 浏览器做法 | `dyna runtime show 浏览器` 的输出 | 同左 |
-| 锁目录 | `<集成 worktree>/.tmp/implement/<spec-slug>/browser.lock` | 同左 |
 
 ## 拿回什么
 

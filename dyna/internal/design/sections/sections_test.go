@@ -528,7 +528,8 @@ func TestBuildMeasureCodeASingleAsyncFunctionOfPage(t *testing.T) {
 	match(t, code, `scrollTo`)
 	match(t, code, `display === 'contents'`, "a wrapper that takes no room is looked through")
 	match(t, code, `clock\.install`)
-	match(t, code, `window\.__dsMeasure`, "the result stays in the page, where browser_evaluate can save it")
+	match(t, code, `return result;`, "the measurement is the return value playwright-cli run-code prints")
+	noMatch(t, code, `__dsMeasure`, "the result is not parked in the page to be read back")
 	noMatch(t, code, `fullPage`, "measuring takes no picture any more; each section is shot by itself")
 	noMatch(t, code, `(?m)^\s*//`, "full-line comments are not sent to the tool")
 }
@@ -682,7 +683,7 @@ func TestCliTimePrintsTheCodeThatStartsThePageTime(t *testing.T) {
 	isAsyncFunction(t, r.stdout)
 	match(t, r.stdout, `"viewport":\{"width":1440,"height":900\}`)
 	match(t, r.stdout, `"theme":"light"`)
-	match(t, r.stderr, `browser_navigate`, "says when to run it: after navigating to the entry, before any interaction")
+	match(t, r.stderr, `浏览器打开入口之后、做任何交互之前`, "says when to run it: after navigating to the entry, before any interaction")
 	flagged := run("time", root, "--viewport", "1280x800", "--theme", "dark", "--motion", "reduce")
 	match(t, flagged.stdout, `"viewport":\{"width":1280,"height":800\}`)
 	match(t, flagged.stdout, `"motion":"reduce"`)
