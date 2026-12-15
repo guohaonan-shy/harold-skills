@@ -258,7 +258,20 @@ func (d Deps) runRouteAttempt(c RouteCase, t resolvedTargets, clone string, opts
 		return routeAttemptInternal{}, err
 	}
 
-	attemptEnv := WithHome(childEnv, h.Dir)
+	attemptEnv, dynaBinDir, removeDyna, err := StageDynaBin(WithHome(childEnv, h.Dir), opts.Dyna, tmpBase)
+	if err != nil {
+		return routeAttemptInternal{}, err
+	}
+	defer removeDyna()
+	allowPaths := []string{project, h.Dir, stagedDir, dynaBinDir}
+	denyPaths := BuildEvalDenyPaths(SandboxDenyOptions{
+		HostEnv:    d.envSlice(),
+		Repos:      []string{t.Repo, clone, gitTopLevel(t.AfterPlugin)},
+		HomeRepo:   t.HomeRepo,
+		OutRoot:    opts.Out,
+		AllowPaths: allowPaths,
+	})
+	ghConfigDir, _ := envLookup(childEnv, "GH_CONFIG_DIR")
 	streamPath := filepath.Join(dir, "run.stream.jsonl")
 	maxTurns := RouteMaxTurns
 	if c.MaxTurns != nil && *c.MaxTurns > 0 {
@@ -266,18 +279,22 @@ func (d Deps) runRouteAttempt(c RouteCase, t resolvedTargets, clone string, opts
 	}
 
 	started := time.Now()
-	sum, runErr := agent.RunClaude(agent.ClaudeRunOptions{
-		Bin:              claudeBinFromEnv(attemptEnv),
-		Prompt:           c.Prompt,
-		Cwd:              project,
-		Env:              attemptEnv,
-		PluginDirs:       []string{stagedDir},
-		SkipPermissions:  true,
-		Model:            opts.Model,
-		MaxTurns:         maxTurns,
-		StreamPath:       streamPath,
-		StopOnEscalation: true,
-		Timeout:          time.Duration(RouteTimeoutSec) * time.Second,
+	sum, runErr := d.runClaude(agent.ClaudeRunOptions{
+		Bin:                claudeBinFromEnv(attemptEnv),
+		Prompt:             c.Prompt,
+		Cwd:                project,
+		Env:                attemptEnv,
+		PluginDirs:         []string{stagedDir},
+		SkipPermissions:    true,
+		Model:              opts.Model,
+		MaxTurns:           maxTurns,
+		StreamPath:         streamPath,
+		StopOnEscalation:   true,
+		Timeout:            time.Duration(RouteTimeoutSec) * time.Second,
+		DenyPaths:          denyPaths,
+		AllowPaths:         allowPaths,
+		ReadOnlyAllowPaths: []string{ghConfigDir},
+		WarnWriter:         d.out(),
 	})
 	wallS := math.Round(float64(time.Since(started).Milliseconds())/100.0) / 10.0
 
@@ -606,9 +623,6 @@ func (d Deps) runRoute(opts RouteOptions) error {
 	}
 
 	env := d.envSlice()
-	if opts.Dyna != "" {
-		env = WithDyna(env, opts.Dyna)
-	}
 	homeDir := home.Dir(envFuncOf(env))
 	clones := make(map[string]string, len(selected))
 	var missing []string
