@@ -21,7 +21,6 @@ func TestLandTicketSquashesMultipleCommitsOntoMovedBaseWithTicketTrailer(t *test
 	sh(t, repo, "add", "feature2.txt")
 	sh(t, repo, "commit", "-q", "-m", "wip: part 2")
 
-	// Move main forward with a non-conflicting change.
 	sh(t, repo, "checkout", "-q", "main")
 	write(t, repo, "other.txt", "from base\n")
 	sh(t, repo, "add", "other.txt")
@@ -56,7 +55,6 @@ func TestLandTicketCommitsUncommittedWorkingTreeChanges(t *testing.T) {
 	repo := newRepo(t)
 	sh(t, repo, "checkout", "-q", "-b", "ticket-dirty")
 
-	// Advance main so merge happens too.
 	sh(t, repo, "checkout", "-q", "main")
 	write(t, repo, "base-only.txt", "base\n")
 	sh(t, repo, "add", "base-only.txt")
@@ -94,7 +92,6 @@ func TestLandTicketConflictPreservesStateAndRerunCompletes(t *testing.T) {
 	sh(t, repo, "add", "a.txt")
 	sh(t, repo, "commit", "-q", "-m", "ticket change")
 
-	// Conflicting change on main.
 	sh(t, repo, "checkout", "-q", "main")
 	write(t, repo, "a.txt", "base version\n")
 	write(t, repo, "c.txt", "base extra\n")
@@ -123,7 +120,6 @@ func TestLandTicketConflictPreservesStateAndRerunCompletes(t *testing.T) {
 		t.Fatalf("conflict markers must be preserved in a.txt, got %q", string(data))
 	}
 
-	// Rerunning before removing conflict markers must still fail and keep conflict state.
 	if _, err := run("land-ticket", "--repo", repo, "--base", baseSHA, "--ticket", "05-conflict-case", "-m", "feat: resolve later"); err == nil {
 		t.Fatal("rerunning while conflict markers remain must fail")
 	}
@@ -131,7 +127,6 @@ func TestLandTicketConflictPreservesStateAndRerunCompletes(t *testing.T) {
 		t.Fatal("MERGE_HEAD must still be open when markers remain")
 	}
 
-	// Resolve conflict and rerun the exact same land-ticket command.
 	write(t, repo, "a.txt", "merged version\n")
 	out, err := run("land-ticket", "--repo", repo, "--base", baseSHA, "--ticket", "05-conflict-case", "-m", "feat: resolved conflict")
 	if err != nil {

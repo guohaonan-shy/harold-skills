@@ -60,7 +60,6 @@ func landTicket(d Deps, repo, base, ticket string, msgs []string) error {
 			"没有提交说明：-m 要给，而且不能是空的")
 	}
 
-	// If caller already included a Ticket: line in -m, make sure it does not conflict with --ticket.
 	joinedMsg := strings.Join(msgs, "\n\n")
 	if existing, ok := ledger.TicketOf(joinedMsg); ok && existing != ticket {
 		return nexterr.New(landTicketRerunCmd(repo, base, ticket),
@@ -83,7 +82,6 @@ func landTicket(d Deps, repo, base, ticket string, msgs []string) error {
 				return nexterr.New(rerun+"（先解决冲突标记后再重跑）",
 					"合并基线 %s 仍有未解决的冲突标记，已保留冲突现场，文件：%s", base, strings.Join(marked, "、"))
 			}
-			// Conflict markers removed by user; stage resolved files to finish the merge.
 			if _, err := gitrun.Run(repo, "add", "-A"); err != nil {
 				return err
 			}
@@ -96,7 +94,6 @@ func landTicket(d Deps, repo, base, ticket string, msgs []string) error {
 			return err
 		}
 	} else {
-		// Commit any dirty working-tree changes first so merge will not fail on local edits.
 		status, err := gitrun.Run(repo, "status", "--porcelain")
 		if err != nil {
 			return err
@@ -111,7 +108,6 @@ func landTicket(d Deps, repo, base, ticket string, msgs []string) error {
 		}
 	}
 
-	// Merge baseSHA if it is not yet an ancestor of HEAD.
 	if _, err := gitrun.Run(repo, "merge-base", "--is-ancestor", baseSHA, "HEAD"); err != nil {
 		if _, merr := gitrun.Run(repo, "merge", "--no-edit", "-q", baseSHA); merr != nil {
 			if left := unmerged(repo); len(left) > 0 {
@@ -122,7 +118,6 @@ func landTicket(d Deps, repo, base, ticket string, msgs []string) error {
 		}
 	}
 
-	// Soft-reset to baseSHA so all ticket changes become a single staged diff on top of baseSHA.
 	if _, err := gitrun.Run(repo, "reset", "--soft", baseSHA); err != nil {
 		return err
 	}
@@ -135,7 +130,6 @@ func landTicket(d Deps, repo, base, ticket string, msgs []string) error {
 		return nexterr.New(rerun, "相对基线 %s 没有任何改动可提交，没有产生提交", base)
 	}
 
-	// Build final commit with Ticket: <NN>-<slug> trailer.
 	cargs := []string{"commit", "-q"}
 	for _, m := range msgs {
 		cargs = append(cargs, "-m", m)
@@ -147,7 +141,6 @@ func landTicket(d Deps, repo, base, ticket string, msgs []string) error {
 		return err
 	}
 
-	// Verify parent equals baseSHA and ticket-of HEAD matches --ticket.
 	parents, err := gitrun.Run(repo, "show", "--no-patch", "--format=%P", "HEAD")
 	if err != nil {
 		return err

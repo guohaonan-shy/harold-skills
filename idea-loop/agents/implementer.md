@@ -47,10 +47,10 @@ skill 按工单挑，下面是例子：按 TDD 实现代码，调 `idea-loop:tdd
 
 三条都过，钉住集成分支此刻的提交 T，用单条命令压成一个 commit：
 
-`dyna git land-ticket --base <T> --ticket <NN>-<slug> -m "<提交说明>"`（自动提交工作区改动、合并 T、软重置到 T、生成带 `Ticket: <NN>-<slug>` trailer 的单一提交并校验 `ticket-of HEAD`；遇合并冲突会保留现场并报错，解决冲突、核对依赖、上面三条再过一遍后重跑本命令）。只含代码和测试改动；工单在 home 里不进 commit，勾框和继承格留给编排者。
+`dyna git land-ticket --base <T> --ticket <NN>-<slug> -m "<提交说明>"`（自动提交工作区改动、合并 T、软重置到 T、生成带 `Ticket: <NN>-<slug>` trailer 的单一提交并校验 `ticket-of HEAD`；遇合并冲突会保留现场并报错，解决冲突、核对依赖、上面三条再过一遍后重跑本命令；若 T 比起点前移且无冲突，压完 commit 后同样须核对依赖并复验「做」里「交回前跑」的那一组，不通过则修完重跑本命令）。只含代码和测试改动；工单在 home 里不进 commit，勾框和继承格留给编排者。
 
 多仓库：每个要改的仓库各压一个 commit，trailer 相同（每个仓库各跑一次并传 `--repo <仓库路径>`）。被退回时换新 T 重跑；没过就交回 `failed`。推送、碰集成分支、开 PR 都不归你；spec 的 scope 不动。
 
 ## 交回
 
-交回以 `status: landed | blocked | failed` 开头，字段名照写（会被机械核对）；完整字段模板与逐项填写细则读 `handback.md`（写交回前必读）。只影响怎么写代码的事自己定，不交回；工单没覆盖、spec 要求的行为照常落地，记进 `found`。
+交回以 `status: landed | blocked | failed` 开头，字段名照写（会被机械核对）；完整字段模板、边界规则与逐项填写细则读 `handback.md`（写交回前必读）。
