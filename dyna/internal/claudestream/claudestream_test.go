@@ -122,6 +122,43 @@ func TestDetectEscalationReportsABrowserWhicheverBrowserToolFamilyOpenedIt(t *te
 	}
 }
 
+func bash(command string) map[string]any {
+	return map[string]any{
+		"type":    "assistant",
+		"message": map[string]any{"content": []any{map[string]any{"type": "tool_use", "id": "id-bash", "name": "Bash", "input": map[string]any{"command": command}}}},
+	}
+}
+
+func TestDetectEscalationReportsABrowserWhenBashRunsPlaywrightCli(t *testing.T) {
+	for _, command := range []string{"playwright-cli -s=x open http://localhost:4512/", "npx -y @playwright/cli open http://localhost:4512/"} {
+		e := DetectEscalation(slices.Values(strings.Split(stream(toolUse("Read", nil), bash(command)), "\n")))
+		if want := (&Escalation{Kind: "browser", Tool: "Bash: playwright-cli"}); !reflect.DeepEqual(e, want) {
+			t.Errorf("%s: escalation = %+v, want %+v", command, e, want)
+		}
+	}
+}
+
+func TestAToolWhoseInputHasANonStringCommandStillLetsALaterBrowserCallBeSeen(t *testing.T) {
+	odd := map[string]any{
+		"type": "assistant",
+		"message": map[string]any{"content": []any{
+			map[string]any{"type": "tool_use", "id": "id-x", "name": "mcp__x__run", "input": map[string]any{"command": map[string]any{"argv": []string{"a"}}}},
+			map[string]any{"type": "tool_use", "id": "id-p", "name": "mcp__playwright__browser_navigate", "input": map[string]any{}},
+		}},
+	}
+	e := DetectEscalation(slices.Values(strings.Split(stream(odd), "\n")))
+	if want := (&Escalation{Kind: "browser", Tool: "mcp__playwright__browser_navigate"}); !reflect.DeepEqual(e, want) {
+		t.Errorf("escalation = %+v, want %+v", e, want)
+	}
+}
+
+func TestABashCommandThatDoesNotRunPlaywrightCliIsNotAnEscalation(t *testing.T) {
+	text := stream(bash("ls"), bash("orca tab create --url http://localhost:4512/"), bash("orca snapshot"))
+	if e := DetectEscalation(slices.Values(strings.Split(text, "\n"))); e != nil {
+		t.Errorf("escalation = %+v, want none", e)
+	}
+}
+
 func TestAToolThatMerelyHasAgentOrBrowserInItsNameIsNotAnEscalation(t *testing.T) {
 	text := stream(toolUse("Bash", nil), toolUse("mcp__plugin_idea-loop_mobbin__search_screens", nil), toolUse("mcp__x__reagent_check", nil))
 	if e := DetectEscalation(slices.Values(strings.Split(text, "\n"))); e != nil {

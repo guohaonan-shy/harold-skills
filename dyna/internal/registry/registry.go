@@ -137,12 +137,14 @@ func argsOf(c *cobra.Command) []Arg {
 		}
 	}
 	var flags []Arg
-	c.Flags().VisitAll(func(f *pflag.Flag) {
+	add := func(f *pflag.Flag) {
 		if f.Name == "help" {
 			return
 		}
 		flags = append(flags, Arg{Name: f.Name, Kind: "flag", Value: f.Value.Type(), Repeatable: f.Value.Type() == "stringArray", Description: f.Usage})
-	})
+	}
+	c.LocalFlags().VisitAll(add)
+	c.InheritedFlags().VisitAll(add)
 	sort.Slice(flags, func(i, j int) bool { return flags[i].Name < flags[j].Name })
 	return append(out, flags...)
 }

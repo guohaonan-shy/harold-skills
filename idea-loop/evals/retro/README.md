@@ -43,7 +43,7 @@ How it works:
 
 ### Minimal Usage Example (`uiux-design/references/design/`, in design-studio)
 
-1. **Ablate the entire `uiux-design/references/design/` directory** (6 files, ~102 KB) across 3 independent copies with a pre-registered 0.5-point threshold:
+1. **Ablate the entire `uiux-design/references/design/` directory** (8 files, ~72 KB) across 3 independent copies with a pre-registered 0.5-point threshold:
 
 ```bash
 node idea-loop/evals/retro/retro-replay.mjs \
@@ -69,8 +69,8 @@ node idea-loop/evals/retro/retro-replay.mjs \
 
 ```bash
 node idea-loop/evals/retro/retro-replay.mjs \
-  --ablate skills/uiux-design/references/design/motion.md \
-  --ablate-section "Motion slop catalog" \
+  --ablate skills/uiux-design/references/design/slop.md \
+  --ablate-section "Motion" \
   --case refine-merge-intent-grill-refs \
   --runs 3 \
   --threshold 0.5 \

@@ -128,7 +128,7 @@ func runHook(stdin io.Reader, stdout io.Writer) error {
 	report := strings.Join([]string{
 		"design-lint on " + path + ":",
 		Render(findings),
-		"\nFix P0 before continuing (design-law.md, section Close-out protocol); P1 should be fixed or consciously justified in the review list.",
+		"\nFix P0 before continuing (design-law.md, section Close-out); P1 should be fixed or consciously justified in the review list.",
 	}, "\n")
 	return ev.PostToolFeedback(stdout, report)
 }

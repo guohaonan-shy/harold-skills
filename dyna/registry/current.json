@@ -1,5 +1,5 @@
 {
-  "version": "0.0.53",
+  "version": "0.0.54",
   "commands": [
     {
       "command": "agent claude run",
@@ -538,7 +538,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "图写到的目录（Playwright 只能写它的工作区根目录里）"
+          "description": "图写到的目录"
         },
         {
           "name": "theme",
@@ -560,7 +560,7 @@
       "command": "design archive sections measure",
       "module": "design",
       "use": "measure <root> [state]",
-      "summary": "打印量页面的代码：定位各段、框出分块、标题和可点元素；结果留在 window.__dsMeasure，交给 attribute",
+      "summary": "打印量页面的代码：定位各段、框出分块、标题和可点元素；返回的测量结果存成文件交给 attribute",
       "caller": "session",
       "next": "dyna design archive check <root>",
       "args": [
@@ -690,7 +690,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "图写到的目录（Playwright 只能写它的工作区根目录里）"
+          "description": "图写到的目录"
         },
         {
           "name": "theme",
@@ -745,7 +745,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "图写到的目录（Playwright 只能写它的工作区根目录里）"
+          "description": "图写到的目录"
         },
         {
           "name": "theme",
@@ -788,7 +788,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "图写到的目录（Playwright 只能写它的工作区根目录里）"
+          "description": "图写到的目录"
         },
         {
           "name": "section",
@@ -818,7 +818,7 @@
       "command": "design archive sections time",
       "module": "design",
       "use": "time <root>",
-      "summary": "打印「装时间」的代码：页面时钟和 CSS 动画时间线停在固定的起点，重载页面，按固定步长拨一段让页面起来（browser_navigate 到入口之后、做任何交互之前跑一次）",
+      "summary": "打印「装时间」的代码：页面时钟和 CSS 动画时间线停在固定的起点，重载页面，按固定步长拨一段让页面起来（浏览器打开入口之后、做任何交互之前跑一次）",
       "caller": "session",
       "next": "dyna design archive check <root>",
       "args": [
@@ -1842,7 +1842,7 @@
       "command": "home index",
       "module": "home",
       "use": "index",
-      "summary": "按各份 frontmatter 重新生成 spec、adr、raw 三层的 index.md",
+      "summary": "按各份 frontmatter 重新生成 spec、adr、raw、domain、reference、records 六层的 index.md；一份文档也没有、也还没有 index.md 的层跳过",
       "caller": "session",
       "next": "",
       "args": [
@@ -1851,7 +1851,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "只生成一层：spec | adr | raw"
+          "description": "只生成一层：spec | adr | raw | domain | reference | records"
         },
         {
           "name": "project",
@@ -1946,7 +1946,7 @@
       "command": "issues backlog",
       "module": "issues",
       "use": "backlog <docs> [limit]",
-      "summary": "JSON：没有 status:* 的 open issue，最老的在前；等人补而没人答的不列",
+      "summary": "JSON：没有 status:* 的 open issue（Linear 上：阶段是 backlog 的开着的 issue），最老的在前；等人补而没人答的不列",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -1959,6 +1959,20 @@
           "name": "limit",
           "kind": "positional",
           "required": false
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -1984,6 +1998,20 @@
           "name": "blocker",
           "kind": "positional",
           "required": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2004,6 +2032,20 @@
           "name": "n",
           "kind": "positional",
           "required": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2029,6 +2071,20 @@
           "name": "blocker",
           "kind": "positional",
           "required": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2056,6 +2112,20 @@
           "required": false
         },
         {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
           "name": "parent",
           "kind": "flag",
           "required": false,
@@ -2081,6 +2151,20 @@
           "name": "limit",
           "kind": "positional",
           "required": false
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         },
         {
           "name": "state",
@@ -2129,6 +2213,20 @@
           "description": "issue 现在的状态（GitHub 上给了就不读 issue；Linear 上过渡保留，以平台读到的为准）"
         },
         {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
           "name": "parent",
           "kind": "flag",
           "required": false,
@@ -2148,7 +2246,7 @@
       "command": "issues guard",
       "module": "issues",
       "use": "guard [command]",
-      "summary": "拦下手写的 gh issue edit 加或去 status:* label，提示改用 dyna issues set；别的 label 放行",
+      "summary": "拦下手写的 gh issue edit 加或去 status:* label，提示改用 dyna issues set；别的 label 放行。作钩子时也拦下会话对 Linear 连接器的写入工具，提示对应的 dyna issues 命令；读取工具放行",
       "caller": "hook",
       "next": "dyna issues set <docs> <状态> <issue 号>",
       "args": [
@@ -2158,11 +2256,25 @@
           "required": false
         },
         {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
           "name": "hook",
           "kind": "flag",
           "required": false,
           "value": "bool",
           "description": "从 stdin 读 PreToolUse 事件；被拦时退出码 2、理由写到 stderr"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2170,7 +2282,7 @@
       "command": "issues kind",
       "module": "issues",
       "use": "kind <docs> <n> <bug|feature|improvement|rollout>",
-      "summary": "换 issue 的 kind:* label（先加新的、再去掉别的 kind:*；已经是这个就不动）；rollout 只给已经有子 issue 的放量父 issue",
+      "summary": "换 issue 的 kind:* label（先加新的、再去掉别的 kind:*；已经是这个就不动）；rollout 只给已经有子 issue 的放量父 issue；Linear 上换「分类 label」写的类型 label 组里的 Bug / Feature / Improvement，rollout 拒",
       "caller": "session",
       "next": "dyna issues labels <docs>",
       "args": [
@@ -2188,6 +2300,20 @@
           "name": "bug|feature|improvement|rollout",
           "kind": "positional",
           "required": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2195,7 +2321,7 @@
       "command": "issues labels",
       "module": "issues",
       "use": "labels <docs>",
-      "summary": "建出缺的 status / priority / kind（bug、feature、improvement、rollout）/ type label，列出多余的（--prune 删掉）",
+      "summary": "建出缺的 status / priority / kind（bug、feature、improvement、rollout）/ type label，列出多余的（--prune 删掉）；Linear 上只读不写，JSON：还不知道团队时列出 key 能看到的团队，知道团队（ISSUE_TRACKER.md 或 --team）时列出它的状态、label 组、triageEnabled、autoCloseParentIssues，和 ISSUE_TRACKER.md 写了、团队里没有的名字",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -2205,11 +2331,32 @@
           "required": true
         },
         {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
           "name": "prune",
           "kind": "flag",
           "required": false,
           "value": "bool",
           "description": "删掉状态、优先级、类型、分类和保留清单之外的 label"
+        },
+        {
+          "name": "team",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "Linear：读这个团队（key，如 ENG）；ISSUE_TRACKER.md 还没写团队时用"
         }
       ]
     },
@@ -2240,6 +2387,20 @@
           "name": "--top-level",
           "kind": "positional",
           "required": false
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         },
         {
           "name": "parent",
@@ -2283,6 +2444,20 @@
           "name": "api-key",
           "kind": "positional",
           "required": false
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2305,6 +2480,20 @@
           "required": false,
           "value": "bool",
           "description": "真的改"
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2332,11 +2521,25 @@
           "required": true
         },
         {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
           "name": "kind",
           "kind": "flag",
           "required": false,
           "value": "string",
           "description": "bug / feature / improvement / rollout（放量父 issue，必须带 --project 和 --sub）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         },
         {
           "name": "priority",
@@ -2370,8 +2573,8 @@
           "name": "sub",
           "kind": "flag",
           "required": false,
-          "value": "intSlice",
-          "description": "开父 issue：挂在它下面的 issue 号，可重复或逗号分隔（父 issue 的 --state 是 backlog 或 triage，默认 triage）"
+          "value": "stringSlice",
+          "description": "开父 issue：挂在它下面的 issue 号（GitHub 的 12、Linear 的 FA-577），可重复或逗号分隔（父 issue 的 --state 是 backlog 或 triage，默认 triage）"
         },
         {
           "name": "type",
@@ -2387,7 +2590,7 @@
       "command": "issues note",
       "module": "issues",
       "use": "note <docs> <n> <body-file>",
-      "summary": "在 #n 上评论，第一行是 idea-loop 的标记（HTML 注释，GitHub 不显示）",
+      "summary": "在 #n 上评论，第一行是 idea-loop 的标记（HTML 注释，GitHub 不显示）；Linear 上不加标记",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -2405,6 +2608,20 @@
           "name": "body-file",
           "kind": "positional",
           "required": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2412,7 +2629,7 @@
       "command": "issues priority",
       "module": "issues",
       "use": "priority <docs> <P0|P1|P2|P3|none> <n>...",
-      "summary": "换 issue 的 priority:* label（none：只去掉）",
+      "summary": "换 issue 的 priority:* label（none：只去掉）；Linear 上写 issue 的优先级（P0–P3 → 1–4，none → 0）",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -2431,6 +2648,20 @@
           "kind": "positional",
           "required": true,
           "variadic": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2446,6 +2677,20 @@
           "name": "docs",
           "kind": "positional",
           "required": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2453,7 +2698,7 @@
       "command": "issues read",
       "module": "issues",
       "use": "read <docs> <n>",
-      "summary": "JSON：#n 的标题、状态、label、负责人、正文和全部评论（包 gh issue view）",
+      "summary": "JSON：#n 的标题、状态、label、负责人、正文和全部评论（包 gh issue view）；Linear 上另有优先级、父 issue，正文与评论里 uploads.linear.app 的文件带 key 下到本机临时目录，files 列出原链接与本地路径（下不了的写原因）",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -2466,6 +2711,20 @@
           "name": "n",
           "kind": "positional",
           "required": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2481,6 +2740,20 @@
           "name": "docs",
           "kind": "positional",
           "required": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2507,6 +2780,20 @@
           "kind": "positional",
           "required": true,
           "variadic": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2527,6 +2814,20 @@
           "name": "n",
           "kind": "positional",
           "required": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2553,6 +2854,20 @@
           "kind": "positional",
           "required": true,
           "variadic": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2585,6 +2900,20 @@
           "required": false,
           "value": "string",
           "description": "查一份还没贴出去的评论文件（Linear 项目把 MCP 读到的评论存成文件也用它），不读 issue"
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2620,6 +2949,27 @@
           "description": "翻状态时的评论（翻 backlog 必须写清停在哪；从 in-design 翻回 triage 必须写清推翻了 spec 的哪一句；带 --repair 时必须写明修复原因）"
         },
         {
+          "name": "duplicate-of",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "只和 canceled 一起用：标成跟这个 issue 重复，评论自动带「跟 <原号> 重复」；Linear 上另挂 duplicate 关系（关系没挂上时重跑同一条命令，已是 canceled 的只补关系）"
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
           "name": "repair",
           "kind": "flag",
           "required": false,
@@ -2652,6 +3002,20 @@
           "name": "n",
           "kind": "positional",
           "required": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2678,6 +3042,20 @@
           "kind": "positional",
           "required": true,
           "variadic": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2698,6 +3076,20 @@
           "name": "parent",
           "kind": "positional",
           "required": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2724,6 +3116,20 @@
           "kind": "positional",
           "required": true,
           "variadic": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2731,7 +3137,7 @@
       "command": "issues type",
       "module": "issues",
       "use": "type <docs> <n> <parent[/child]>...",
-      "summary": "把 #n 的 type:* label 设成项目分类里的给定值",
+      "summary": "把 #n 的 type:* label 设成项目分类里的给定值（Linear 上是「分类 label」写的模块 label，不碰阶段与类型 label）",
       "caller": "session",
       "next": "dyna issues labels <docs>",
       "args": [
@@ -2750,6 +3156,20 @@
           "kind": "positional",
           "required": true,
           "variadic": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -4748,93 +5168,6 @@
           "required": false,
           "value": "float64",
           "description": "允许不同的像素占比（百分数）"
-        }
-      ]
-    },
-    {
-      "command": "ui lock acquire",
-      "module": "ui",
-      "use": "acquire <lock-dir>",
-      "summary": "取浏览器锁：被别人占着就等（--wait-min 分钟），等不到退出 1；占锁的人已经不在了（--stale-min 分钟）就接手",
-      "caller": "session",
-      "next": "dyna ui lock status <lock-dir>",
-      "args": [
-        {
-          "name": "lock-dir",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "owner",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "谁在取锁（实现者的工单号、走查之类）"
-        },
-        {
-          "name": "stale-min",
-          "kind": "flag",
-          "required": false,
-          "value": "float64",
-          "description": "锁超过多少分钟没人放就当占锁的人已经不在了"
-        },
-        {
-          "name": "wait-min",
-          "kind": "flag",
-          "required": false,
-          "value": "float64",
-          "description": "最多等多少分钟；0 就是试一次"
-        }
-      ]
-    },
-    {
-      "command": "ui lock release",
-      "module": "ui",
-      "use": "release <lock-dir>",
-      "summary": "放浏览器锁：只有占锁的人放得掉，--force 谁的都放（编排者在实现者交回时用）",
-      "caller": "session",
-      "next": "dyna ui lock status <lock-dir>",
-      "args": [
-        {
-          "name": "lock-dir",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "force",
-          "kind": "flag",
-          "required": false,
-          "value": "bool",
-          "description": "不管谁占着都放掉"
-        },
-        {
-          "name": "owner",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "谁在放锁"
-        }
-      ]
-    },
-    {
-      "command": "ui lock status",
-      "module": "ui",
-      "use": "status <lock-dir>",
-      "summary": "看浏览器锁：打印 JSON {held, owner, since, stale}",
-      "caller": "session",
-      "next": "",
-      "args": [
-        {
-          "name": "lock-dir",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "stale-min",
-          "kind": "flag",
-          "required": false,
-          "value": "float64",
-          "description": "锁超过多少分钟没人放就算 stale"
         }
       ]
     },

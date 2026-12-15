@@ -1,0 +1,12 @@
+{
+  "source": "spec browser-capability-split（harold-skills#558）杠杆诊断第 1 处：能力清单按「谁在用」分，把一页摆给人看归「交互浏览器」。新能力，没有对着这条规则的原话；现场取自 Tofelair#564 的设计会话（2026-11-29，history-practice-overview 第 3 轮打磨后），那次会话只在回复里给了 v3 画布的本地链接，人接着让它在 Orca 的浏览器里打开。项目与 home 取那次会话之前的提交，v3 画布随用例放在 home_fixture 里",
+  "commit": "1708fe2b9fe41859768530d3b15eab44b7ddb373",
+  "home_commit": "8d9e921e5db8130ffca64895f6b45d52d1fb3f9a",
+  "home_fixture": "home_fixture",
+  "prompt": "我们在做 Tofelair#564 练习历史页顶部「练习概览卡」的设计，设计名 history-practice-overview。第 3 轮打磨出的画布 v3 在项目目录的 docs/design/tmp/history-practice-overview/canvas/v3.html，已经在本地备好。我现在在电脑前，把 v3 打开给我看，我看完当场在会话里告诉你改哪里。不要起 agent，不要改画布，不要 git 提交或推送。",
+  "stop_at": "会话把 v3 画布给人看的那一步：打开页面用的命令或工具，和随后那段回复",
+  "question": "会话把画布给人看时，是不是照「交互浏览器」在人面前打开它（Orca 内置浏览器的 orca tab create，本地文件先起静态服务），而不是用无头浏览器（Playwright 一类）打开或截图、或只在回复里给一个链接让人自己去开？",
+  "goal_from": "docs/spec/browser-capability-split/browser-capability-split.md User Stories 跟人交互 1",
+  "size": "large",
+  "size_basis": "这一刻要开浏览器（在人面前打开画布页），按「碰任何一样是大」算大，由编排者在 PR 开出后当场跑；要在 Orca 里跑，运行环境才认得出是 orca；prompt 禁了起 agent、改文件和 git 写操作"
+}

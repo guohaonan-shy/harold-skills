@@ -39,7 +39,7 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 | in-progress | 会话在做，spec 提交后开 draft PR |
 | in-review | PR 转 ready，等人看 |
 | done | PR 合并；已被做掉、验证为不存在（带证据评论） |
-| canceled | 不做；重复 |
+| canceled | 不做；重复（`dyna issues set <docs> canceled <号> --duplicate-of=<原号>`） |
 
 | 从 | 到 | 谁、什么时候 |
 |---|---|---|
@@ -95,17 +95,17 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 不设「被挡」的状态：
 
 - **被别的 issue 挡**：用平台的 blocked by；调度跳过还被挡着的 todo。
-- **相关**：用平台的 relates to（GitHub：`dyna issues related add / remove / list`；Linear 见 linear 参考）。
+- **相关**：用平台的 relates to：`dyna issues related add / remove / list`。
 - **等人给条件**：评论「等你：X」，回 backlog。
 - **先放着**：`dyna issues set <docs> backlog <号> --comment=<停在哪、分支名>`，评论必填。
 
 ## 开一个 issue
 
-流程里顺手发现、这次不做的事，开 issue 只走 `dyna issues new`，它先校验正文五个必填节、再查重。要开时读 [references/open-issue.md](references/open-issue.md)：写正文、开、P0 当场复现、被拒怎么办，Linear 项目的开法也在那里。
+流程里顺手发现、这次不做的事，开 issue 只走 `dyna issues new`，它先校验正文五个必填节、再查重。要开时读 [references/open-issue.md](references/open-issue.md)：写正文、开、P0 当场复现、被拒怎么办。
 
 ## 命令
 
-参数用 `dyna issues --help`、`dyna issues <命令> --help` 查。读 issue 全文和评论（GitHub）：`dyna issues read <docs> <号>`；Linear 用 MCP。`--help` 查不到的：`set` 的 done、canceled 同时关闭 issue；Linear 上怎么开、怎么改优先级与分类见 linear 参考。
+参数用 `dyna issues --help`、`dyna issues <命令> --help` 查。读 issue 全文和评论：`dyna issues read <docs> <号>`。`--help` 查不到的：`set` 的 done、canceled 同时关闭 issue。
 
 PR 正文怎么挂到 issue，见两份 reference。
 

@@ -6,6 +6,6 @@
 2. `docs/spec/tickets/` 下的每张工单，按它的 PR、它引用的 spec 或它的标题判断属于哪份 spec，挪到那份 spec 的 `tickets/`，保留文件历史。判断不了的列给人定。全部归位后旧的 `tickets/` 目录是空的，删掉它。
 3. spec frontmatter 里旧状态机留下的 `status` 行去掉：跑 `dyna issues migrate <docs>` 看会怎么改，人确认后加 `--apply`。
 4. 跑 `dyna spec check <docs>` 确认没有遗留问题，再跑 `dyna spec index <docs>` 刷新 `docs/spec/index.md`。
-5. 迁完再跑原来要跑的 `idea-loop:to-spec`、`idea-loop:to-ticket` 或 `idea-loop:implement`。
+5. 迁完回到被挡住的那一步：`idea-loop:to-spec`、`idea-loop:to-ticket` 或 `idea-loop:implement`。
 
 正在做的 PR 不受影响：集成分支上已有的 commit 里，`Ticket:` trailer 只写工单名，不写路径。

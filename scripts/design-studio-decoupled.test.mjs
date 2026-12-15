@@ -33,7 +33,7 @@ test('rule 2: an issue state is red; `status:` followed by anything else is not'
 
 test('rule 3: in markdown code and in .json, only the design and ui commands', () => {
   for (const text of ['`dyna issues set x todo`', '`dyna runtime show 浏览器`', '```\ndyna plugin root\n```', '`dyna serve start`', '`dyna mcp design-archive`', '`dyna mcp other`']) assert.deepEqual(rulesOf('a.md', text), [3], text);
-  for (const text of ['`dyna design lint x`', '`dyna ui lock a`', '`dyna --help`', '`dyna`', '文字里说 dyna issues 不算']) assert.deepEqual(rulesOf('a.md', text), [], text);
+  for (const text of ['`dyna design lint x`', '`dyna ui measure a`', '`dyna --help`', '`dyna`', '文字里说 dyna issues 不算']) assert.deepEqual(rulesOf('a.md', text), [], text);
   for (const text of ['`dyna design lint; dyna home map`', '`dyna design lint && dyna home map`', '```\ndyna design lint | dyna home map\n```']) assert.deepEqual(rulesOf('a.md', text), [3], text);
   assert.deepEqual(rulesOf('hooks/hooks.json', '"command": "dyna design lint --hook && dyna home map"'), [3]);
   const server = (args) => JSON.stringify({ mcpServers: { x: { command: './libexec/dyna', args } } }, null, 2);

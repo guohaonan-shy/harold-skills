@@ -50,6 +50,10 @@ The sweep reads only the parameters in its prompt (the table at the top of `skil
 
 The sweep keeps its own record of where it got to (`docs/design/sweep.json`), so the scheduler's run history does not matter.
 
+## Design principles
+
+Before drawing, `uiux-design` reads two principle files: `references/drawing.md` (how to draw) and `references/design/design-law.md` (hard constraints and project contracts). The looks that read as AI-made live in one file, `references/design/slop.md` (a static and a motion section), checked before each version is handed over. Copy, landing pages, and motion sit behind pointers in `drawing.md` that say when to read each. `scripts/design-principles-doc.test.mjs` keeps it that way: one drawing flow, each AI tell named in `slop.md` only, the two must-reads at most 2000 words together, and no retired textbook files.
+
 ## Agents
 
 | Agent | Role |

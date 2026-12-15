@@ -1,9 +1,9 @@
 /**
- * Tripwire — issues on Linear are read and written through the Linear MCP, and the skills say so in one place.
- * `references/linear.md` names the MCP tools and `issues check --from`; setup asks which platform the issues are
- * on and has a Linear template; session, dispatch and triage point at linear.md instead of repeating tool
- * parameters; retro opens plugin issues through `issues new --repo`. Whether a session follows the wording is
- * left to the dogfood on a real Linear team.
+ * Tripwire — issues on Linear are read and written through the same `dyna issues` commands as on GitHub, and the
+ * skills say so in one place. `references/linear.md` keeps only what each field is on Linear, the priority numbers
+ * and the key; setup asks which platform the issues are on, checks the key and reads the team through `labels`, and
+ * has a Linear template; the session points at linear.md instead of repeating it; retro opens plugin issues through
+ * `issues new --repo`. The connector tools are kept out by linear-no-connector-doc.test.mjs.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,15 +16,16 @@ const read = (...p) => readFileSync(join(root, ...p), 'utf8');
 const eng = (...p) => read('skills', 'engineering', ...p);
 const linear = eng('issues', 'references', 'linear.md');
 
-test('linear.md names every MCP tool it relies on, with no connection prefix, and routes stages through dyna issues', () => {
-  for (const tool of ['get_issue', 'list_issues', 'save_issue', 'save_comment', 'list_comments', 'list_issue_statuses', 'list_issue_labels', 'list_teams', 'get_team']) {
-    assert.ok(linear.includes(`\`${tool}\``), `linear.md does not name ${tool}`);
-  }
+test('linear.md points at the issues skill\'s 命令 section and --help for operations instead of listing them, and routes stages through dyna issues', () => {
+  const ops = linear.split(/^## 每个操作$/m)[1].split(/^## /m)[0].trim();
+  assert.equal(ops, '操作都是 GitHub 项目上的同名 `dyna issues` 命令，用法看 `issues` 的「命令」节与 `--help`。');
+  assert.match(eng('issues', 'SKILL.md'), /^## 命令$[\s\S]*dyna issues --help/m, 'the issues skill\'s 命令 section catches the pointer');
   assert.doesNotMatch(linear, /mcp__|[0-9a-f]{8}-[0-9a-f]{4}-/, 'tool names carry no prefix');
-  assert.match(linear, /阶段由 `dyna issues` 按项目 `ISSUE_TRACKER\.md` 对照表读写/);
+  assert.match(linear, /阶段由它按项目 `ISSUE_TRACKER\.md` 对照表读写/);
   assert.doesNotMatch(linear, /--from=|谁翻状态|不手翻 in-review、done/);
-  assert.match(linear, /issues body/);
   assert.match(linear, /缺 Linear key/);
+  assert.match(linear, /LINEAR_API_KEY/);
+  assert.match(linear, /dyna issues login --linear/);
   for (const row of ['P0 | 1', 'P1 | 2', 'P2 | 3', 'P3 | 4']) assert.ok(linear.includes(row), `priority map ${row}`);
   assert.match(linear, /ISSUE_TRACKER\.md/);
 });
@@ -57,28 +58,33 @@ test('setup asks which platform the issues are on, surveys it, and has a Linear 
   assert.match(md, /Linear 项目\*\*[^\n]*不建 GitHub label/, 'a Linear project builds no GitHub labels');
   assert.match(md, /issue-tracker\.md\]/, 'the file table still lists the GitHub template');
   const steps = eng('setup', 'references', 'linear-setup.md');
-  // the connecting is a capability: the steps name the MCP address and the capabilities, the how is in the machine's own runtime description
-  assert.match(steps, /https:\/\/mcp\.linear\.app\/mcp/);
-  assert.match(steps, /『调用 MCP』/);
-  assert.match(steps, /『装与设置』/);
-  for (const tool of ['list_teams', 'list_issue_statuses', 'get_team', 'list_issue_labels']) assert.ok(steps.includes(tool), tool);
+  // the key is the human's: dyna lists the teams once it is there, and reads the team (Parent auto-close included) with no question
+  assert.match(steps, /dyna issues labels <docs> --linear`，列出团队就算接上/);
+  assert.match(steps, /dyna issues login --linear/);
+  assert.match(steps, /LINEAR_API_KEY/);
+  assert.match(steps, /key 不经过会话/);
+  assert.match(steps, /dyna issues labels <docs> --linear --team=<KEY>/);
+  assert.match(steps, /autoCloseParentIssues/);
+  assert.match(steps, /`null`[^\n]*没开/);
+  assert.doesNotMatch(steps, /『向人提问』|https:\/\/mcp\.linear\.app|『调用 MCP』/);
   assert.match(steps, /人确认再写/);
+  for (const f of ['questions.md', 'survey.md']) assert.match(eng('setup', 'references', f), /LINEAR_API_KEY/, f);
 });
 
-test('session and triage (skill and agent) each point at the issues skill\'s Linear way; dispatch uses dyna issues uniformly; none repeats tool parameters', () => {
+test('the session points at the issues skill\'s Linear way; triage (skill and agent) only say the key format; dispatch uses dyna issues uniformly; none repeats tool parameters', () => {
+  assert.match(eng('issue-session', 'SKILL.md'), /`idea-loop:issues` 的 Linear 做法/, 'issue-session does not point at the issues skill\'s Linear way');
   for (const [name, md] of [
     ['issue-session', eng('issue-session', 'SKILL.md')],
     ['issue-triage', eng('issue-triage', 'SKILL.md')],
     ['issue-triager', read('agents', 'issue-triager.md')],
   ]) {
-    assert.match(md, /`idea-loop:issues` 的 Linear 做法/, `${name} does not point at the issues skill's Linear way`);
     assert.doesNotMatch(md, /references\/linear\.md/, `${name} reads another skill's private reference`);
     assert.doesNotMatch(md, /includeRelations|addLabels|removeLabels|orderBy/, `${name} repeats tool parameters`);
   }
   const dispatch = eng('issue-dispatch', 'SKILL.md');
   assert.doesNotMatch(dispatch, /`idea-loop:issues` 的 Linear 做法/);
   assert.match(dispatch, /Linear 项目跳过 `dyna issues labels`/);
-  assert.match(eng('issue-session', 'SKILL.md'), /阶段照常用 `dyna issues`/);
+  assert.match(eng('issue-session', 'SKILL.md'), /读写 issue（含阶段）与 GitHub 项目同一套 `dyna issues` 命令/);
 });
 
 test('retro opens plugin issues through issues new --repo, not gh issue create', () => {
@@ -87,17 +93,15 @@ test('retro opens plugin issues through issues new --repo, not gh issue create',
   assert.doesNotMatch(md, /gh issue create -R/);
 });
 
-test('linear.md: newest first so the oldest takes the last page; duplicates flip canceled via dyna then set duplicateOf', () => {
-  const md = read('skills', 'engineering', 'issues', 'references', 'linear.md');
-  assert.match(md, /新的在前/);
-  assert.match(md, /hasNextPage/);
-  assert.match(md, /dyna issues set <docs> canceled <号> --comment=跟 <原号> 重复/);
-  assert.match(md, /duplicateOf/);
-  assert.match(eng('setup', 'references', 'issue-tracker-linear.md'), /duplicateOf/);
+test('duplicates are one command, set canceled --duplicate-of, in linear.md, the issues skill and the Linear template', () => {
+  assert.match(linear, /set canceled --duplicate-of/);
+  assert.match(eng('issues', 'SKILL.md'), /\| canceled \|[^\n]*--duplicate-of=<原号>/);
+  assert.match(eng('setup', 'references', 'issue-tracker-linear.md'), /set canceled <号> --duplicate-of=<原号>/);
 });
 
-test('README says Linear is supported through the MCP', () => {
+test('README says Linear is supported through dyna issues and a personal key', () => {
   const md = read('README.md');
-  assert.match(md, /Linear MCP/);
   assert.match(md, /Issues on Linear/);
+  assert.match(md, /LINEAR_API_KEY/);
+  assert.match(md, /dyna issues login --linear/);
 });

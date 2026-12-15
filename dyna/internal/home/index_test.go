@@ -134,3 +134,82 @@ func TestADRNewRefusesNamesThatAreNotAName(t *testing.T) {
 		}
 	}
 }
+
+func TestIndexOfTheDomainReferenceAndRecordsLayersWalksSubdirectoriesKeepsHandWrittenTextAndIsStable(t *testing.T) {
+	w := moved(t, opts{})
+	write(t, w.home, docsRel+"/domain/scoring.md", "---\ntype: domain\nsummary: 打分规则\n---\n")
+	write(t, w.home, docsRel+"/domain/agent/loop.md", "---\ntype: domain\ntitle: 没有 summary 就用 title\n---\n")
+	write(t, w.home, docsRel+"/domain/agent/a-first.md", "---\ntype: domain\nsummary: 子目录里的 | 带竖线\n---\n")
+	write(t, w.home, docsRel+"/domain/.hidden/secret.md", "---\nsummary: 隐藏目录不收\n---\n")
+	write(t, w.home, docsRel+"/reference/manual.md", "---\ntype: reference\nsummary: 手册\n---\n")
+	write(t, w.home, docsRel+"/reference/design/tokens.md", "---\ntype: reference\n---\n")
+	write(t, w.home, docsRel+"/reference/design/shot.png", "png")
+	write(t, w.home, docsRel+"/reference/design/page.html", "<html></html>")
+	write(t, w.home, docsRel+"/records/retro-candidates/b.md", "---\ntype: record\nsummary: 候选乙\n---\n")
+	write(t, w.home, docsRel+"/records/out-of-scope/a.md", "---\ntype: record\nsummary: 不做甲\n---\n")
+	records := "# records\n> 人写的契约\n\n| 目录 | 收什么 | 谁写 | 谁读 |\n|---|---|---|---|\n| `out-of-scope/` | 不做清单 | 会话 | triage |\n\n一段人写的说明。\n"
+	write(t, w.home, docsRel+"/records/index.md", records)
+
+	r := w.run(w.home, "home", "index", "--project", "example-app").ok(t)
+	for _, l := range []string{"domain：3 条", "reference：2 条", "records：2 条"} {
+		if !strings.Contains(r.out, l) {
+			t.Errorf("missing %q in:\n%s", l, r.out)
+		}
+	}
+	wantDomain := "# domain\n> 契约：领域知识——业务机制、规则、数据结论，跨特性、长期有效。\n\n| 文件 | summary |\n|---|---|\n" +
+		"| [[a-first]] | 子目录里的 \\| 带竖线 |\n| [[loop]] | 没有 summary 就用 title |\n| [[scoring]] | 打分规则 |\n"
+	if got := readFile(t, docsOf(w)+"/domain/index.md"); got != wantDomain {
+		t.Errorf("domain got:\n%q\nwant:\n%q", got, wantDomain)
+	}
+	wantReference := "# reference\n> 契约：常驻手册——随时查询的约定、工作流定义与参考资料。\n\n| 文件 | summary |\n|---|---|\n" +
+		"| [[tokens]] |  |\n| [[manual]] | 手册 |\n"
+	if got := readFile(t, docsOf(w)+"/reference/index.md"); got != wantReference {
+		t.Errorf("reference got:\n%q\nwant:\n%q", got, wantReference)
+	}
+	wantRecords := records + "\n| 文件 | summary |\n|---|---|\n| [[a]] | 不做甲 |\n| [[b]] | 候选乙 |\n"
+	if got := readFile(t, docsOf(w)+"/records/index.md"); got != wantRecords {
+		t.Errorf("records got:\n%q\nwant:\n%q", got, wantRecords)
+	}
+
+	r = w.run(w.home, "home", "index", "--project", "example-app").ok(t)
+	for _, l := range []string{"domain：3 条，索引没有变化", "reference：2 条，索引没有变化", "records：2 条，索引没有变化"} {
+		if !strings.Contains(r.out, l) {
+			t.Errorf("second run: missing %q in:\n%s", l, r.out)
+		}
+	}
+}
+
+func TestIndexSkipsALayerWithNothingToIndexAndNoIndexButEmptiesOneThatHasAnIndex(t *testing.T) {
+	w := moved(t, opts{})
+	write(t, w.home, docsRel+"/domain/.gitkeep", "")
+	write(t, w.home, docsRel+"/spec/index.md", "# spec\n> 契约\n\n| 文件 | summary |\n|---|---|\n| [[gone]] | 已删的 spec |\n")
+	r := w.run(w.home, "home", "index", "--project", "example-app").ok(t)
+	if !strings.Contains(r.out, "domain：0 条，跳过") {
+		t.Fatal(r.out)
+	}
+	if _, err := os.Stat(docsOf(w) + "/domain/index.md"); err == nil {
+		t.Fatal("wrote an index for a placeholder directory")
+	}
+	if got, want := readFile(t, docsOf(w)+"/spec/index.md"), "# spec\n> 契约\n\n| 文件 | summary |\n|---|---|\n"; got != want {
+		t.Fatalf("spec got:\n%q", got)
+	}
+}
+
+func TestIndexTakesEachNewLayerAloneAndNamesAllSixWhenALayerIsUnknown(t *testing.T) {
+	w := moved(t, opts{})
+	for _, layer := range []string{"domain", "reference", "records"} {
+		write(t, w.home, docsRel+"/"+layer+"/sub/x.md", "---\nsummary: 一份\n---\n")
+		r := w.run(w.home, "home", "index", "--project", "example-app", "--layer", layer).ok(t)
+		if !strings.Contains(r.out, layer+"：1 条，已写入") || strings.Count(r.out, "\n") != 1 {
+			t.Errorf("--layer %s: %q", layer, r.out)
+		}
+	}
+	r := w.run(w.home, "home", "index", "--project", "example-app", "--layer", "design")
+	if r.code == 0 || !strings.Contains(r.err, "spec / adr / raw / domain / reference / records") {
+		t.Fatal(r)
+	}
+	help := w.run(w.home, "home", "index", "--help").ok(t)
+	if !strings.Contains(help.out, "spec | adr | raw | domain | reference | records") || !strings.Contains(help.out, "spec、adr、raw、domain、reference、records 六层") {
+		t.Fatal(help.out)
+	}
+}
