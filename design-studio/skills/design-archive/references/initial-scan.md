@@ -9,7 +9,7 @@
 
 对象的格式完全照 SKILL.md 的「图的实体」「目录与命名」「进入方式从图上推导」；写对象文件（含「进不去」的写法）照 [writing.md](writing.md)，拍图照 [shooting.md](shooting.md)。这份只写扫的做法、产物放哪、怎么摆给人、怎么落。
 
-环境（目录、端口、设计名 `reconcile-<日期>`）照 [reconcile.md](reconcile.md) 的「1. 准备」。服务照调用方给的说明文件起，没给就照代码目录的 README；浏览器用会话里的无头浏览器工具，给了锁目录的先 `dyna ui lock acquire <锁目录> --owner ui-reconcile`，用完释放。截图前的环境：同 viewport 与 DPR、等字体；动画与过渡不关，页面时间停住、只按固定步长拨（下面第 7 步），所以隔多久拍都是同一张。设计档案的拍图不用 `dyna ui measure --help` 的「三条环境约定」，那三条只留给 UI 实现环。
+环境（目录、端口、设计名 `reconcile-<日期>`）照 [reconcile.md](reconcile.md) 的「1. 准备」。服务照调用方给的说明文件起，没给就照代码目录的 README；浏览器用自己的任务名开一个 `playwright-cli` 会话（默认无头：`playwright-cli -s=ui-reconcile open`，每条命令带 `-s=ui-reconcile`），用完 `close`。截图前的环境：同 viewport 与 DPR、等字体；动画与过渡不关，页面时间停住、只按固定步长拨（下面第 7 步），所以隔多久拍都是同一张。设计档案的拍图不用 `dyna ui measure --help` 的「三条环境约定」，那三条只留给 UI 实现环。
 
 ## 一页一页扫
 

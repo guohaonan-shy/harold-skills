@@ -1,0 +1,615 @@
+<!doctype html>
+<!--
+  history-practice-overview · canvas v3 (round 3: decisions 2.1-2.9, two-subject profile)
+  No handoff canvas: rebuilt from imagine/direction-note.md.
+  Page shell = the shipped Practice History page, captured 2026-11-29 from the dev state route
+  http://127.0.0.1:5199/__design/history?state=history-landed&lang=en&theme=light|dark
+  at 1440x900 and 1024x900, DPR 1 (computed styles read off the real DOM). Everything outside
+  [data-anchor=history-overview] reproduces that page; the list rows' scores are re-keyed so they
+  agree with the overview card (fixture data, not design).
+  URL: v3.html?state=<name>&lang=en|zh&theme=light|dark
+  States: speaking-gap (default) | writing-gap | no-target | reached | partial | legacy |
+          subject-unpracticed | new | loading | failed   (subject-menu removed in v3: no dropdown)
+-->
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice Overview v3</title>
+<!-- Fonts: the app's own loading path (app/index.html) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* DESIGN.md tokens */
+  --primary: #137fec;
+  --primary-hover: #0f6fd1;
+  --primary-subtle: #eff6fe;
+  --background: #f8fafc;
+  --surface: #ffffff;
+  --surface-muted: #f1f5f9;
+  --foreground: #0f172a;
+  --muted-foreground: #64748b;
+  --secondary-foreground: #475569;
+  --border: #e2e8f0;
+  --skeleton: #edf1f5;
+  --destructive-text: #dc2626;
+  --btn-from: #4fabf7;
+  --btn-to: #0b62d8;
+  --btn-hover-from: #5fb4f9;
+  --btn-hover-to: #1470e0;
+  --btn-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.1), 0 3px 10px -3px rgba(19, 127, 236, 0.3);
+  --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+  --card-shadow: var(--shadow-sm);
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --font: Inter, ui-sans-serif, system-ui, sans-serif;
+
+  /* Overview rings (1.5, 2.2): four hues next to the brand blue but not blue, one per improvement
+     band (teal-green, teal, cyan, petrol). Solids are all mid-strong so "solid = reached,
+     pale = not yet" reads the same in every band; hue only says which band. */
+  --ring-1: #25a884;
+  --ring-2: #13a3a3;
+  --ring-3: #0e98c2;
+  --ring-4: #0b6b8f;
+  --ring-track-mix: 18%;
+
+  /* Shipped shell (Tailwind slate / blue / green / emerald / yellow steps, as rendered) */
+  --shell-sidebar: #ffffff;
+  --shell-sidebar-border: #e2e8f0;
+  --shell-nav-label: #90a1b9;
+  --shell-nav-text: #45556c;
+  --shell-nav-icon: #90a1b9;
+  --shell-nav-active-bg: #eff6fe;
+  --shell-nav-active-text: #0f6fd1;
+  --shell-nav-active-border: rgba(19, 127, 236, 0.2);
+  --shell-nav-active-shadow: 0 10px 15px -3px rgba(19, 127, 236, 0.1), 0 4px 6px -4px rgba(19, 127, 236, 0.1);
+  --shell-header: rgba(255, 255, 255, 0.9);
+  --shell-logo-light: #42a5f5;
+  --shell-logo-deep: #0056d2;
+  --shell-logo-text: #1d293d;
+  --shell-quiet-border: #e2e8f0;
+  --shell-quiet-text: #62748e;
+  --shell-avatar-ring: #f1f5f9;
+  --shell-avatar-from: #2b7fff;
+  --shell-avatar-to: #ad46ff;
+  --shell-tab-active: #137fec;
+  --shell-row-time-bg: #f8fafc;
+  --shell-dot: #cad5e2;
+  --shell-chev: #cad5e2;
+  --tag-speaking-bg: #eff6ff;
+  --tag-speaking-text: #155dfc;
+  --tag-writing-bg: #f0fdf4;
+  --tag-writing-text: #00a63e;
+  --tag-topic-bg: #f1f5f9;
+  --tag-topic-text: #45556c;
+  --score-high-bg: #ecfdf5;
+  --score-high-border: #d0fae5;
+  --score-high-text: #009966;
+  --score-mid-bg: #fefce8;
+  --score-mid-border: #fef9c2;
+  --score-mid-text: #d08700;
+  --empty-ground: rgba(255, 255, 255, 0.5);
+  --empty-icon: #90a1b9;
+  --empty-speaking: #155dfc;
+  --empty-writing: #009966;
+}
+:root[data-theme="dark"] {
+  --primary: #3b82f6;
+  --primary-hover: #60a5fa;
+  --primary-subtle: #223657;
+  --background: #0f172a;
+  --surface: #1e293b;
+  --surface-muted: #334155;
+  --foreground: #f8fafc;
+  --muted-foreground: #94a3b8;
+  --secondary-foreground: #cbd5e1;
+  --border: #334155;
+  --skeleton: #334155;
+  --destructive-text: #ff6467;
+  --card-shadow: none;
+
+  /* dark (2.5): its own set, reached bands bright, the rest dim */
+  --ring-1: #34b98a;
+  --ring-2: #35cfc8;
+  --ring-3: #52c4ec;
+  --ring-4: #a8e6f7;
+  --ring-track-mix: 20%;
+
+  --shell-sidebar: #0f172b;
+  --shell-sidebar-border: #1d293d;
+  --shell-nav-label: #62748e;
+  --shell-nav-text: #90a1b9;
+  --shell-nav-icon: #62748e;
+  --shell-nav-active-bg: rgba(19, 127, 236, 0.2);
+  --shell-nav-active-text: #60a5fa;
+  --shell-header: rgba(15, 23, 43, 0.9);
+  --shell-logo-text: #f1f5f9;
+  --shell-quiet-border: rgba(255, 255, 255, 0.12);
+  --shell-quiet-text: #90a1b9;
+  --shell-avatar-ring: #314158;
+  --shell-row-time-bg: rgba(29, 41, 61, 0.5);
+  --shell-dot: #45556c;
+  --shell-chev: #45556c;
+  --tag-speaking-bg: rgba(28, 57, 142, 0.2);
+  --tag-speaking-text: #51a2ff;
+  --tag-writing-bg: rgba(13, 84, 43, 0.2);
+  --tag-writing-text: #05df72;
+  --tag-topic-bg: #314158;
+  --tag-topic-text: #90a1b9;
+  --score-high-bg: rgba(0, 79, 59, 0.3);
+  --score-high-border: #006045;
+  --score-high-text: #00d492;
+  --score-mid-bg: rgba(115, 62, 10, 0.3);
+  --score-mid-border: #894b00;
+  --score-mid-text: #fdc700;
+  --empty-ground: rgba(29, 41, 61, 0.5);
+  --empty-speaking: #51a2ff;
+  --empty-writing: #00d492;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--background); color: var(--foreground); font-family: var(--font); font-size: 16px; line-height: 24px; -webkit-font-smoothing: antialiased; }
+html[lang="zh-CN"] body { font-family: Inter, "PingFang SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+svg.icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+p, h1, h2, h3 { margin: 0; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* ---------- shipped shell ---------- */
+.app { display: flex; height: 100vh; width: 100%; overflow: hidden; background: var(--background); }
+.sidebar { position: fixed; left: 0; top: 0; z-index: 30; width: 288px; height: 100vh; background: var(--shell-sidebar); border-right: 1px solid var(--shell-sidebar-border); box-shadow: var(--shadow-sm); }
+.sidebar-inner { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
+.logo { display: flex; align-items: center; padding: 4px 8px 0; }
+.logo svg { height: 44px; width: auto; }
+.nav { display: flex; flex-direction: column; gap: 8px; }
+.nav-label { padding: 16px 12px 8px; font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--shell-nav-label); }
+.nav-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border-radius: var(--radius-lg); color: var(--shell-nav-text); font-weight: 500; }
+.nav-item .icon { color: var(--shell-nav-icon); }
+.nav-item p { font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; }
+.nav-item.is-active { background: var(--shell-nav-active-bg); color: var(--shell-nav-active-text); border: 1px solid var(--shell-nav-active-border); box-shadow: var(--shell-nav-active-shadow); }
+.nav-item.is-active .icon { color: currentColor; }
+.content { display: flex; flex-direction: column; min-height: 100vh; min-width: 0; margin-left: 288px; width: calc(100% - 288px); }
+.topbar { position: sticky; top: 0; z-index: 20; display: flex; height: 64px; align-items: center; justify-content: space-between; padding: 0 24px; background: var(--shell-header); border-bottom: 1px solid var(--shell-sidebar-border); backdrop-filter: blur(4px); }
+.topbar-left { display: flex; align-items: center; gap: 16px; }
+.icon-btn { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: var(--radius-md); color: var(--shell-nav-icon); }
+.crumb { font-size: 14px; line-height: 20px; font-weight: 600; }
+.topbar-right { display: flex; align-items: center; gap: 12px; }
+.quiet-btn { display: flex; align-items: center; justify-content: center; height: 36px; padding: 0 12px; border: 1px solid var(--shell-quiet-border); border-radius: var(--radius-md); color: var(--shell-quiet-text); font-size: 14px; line-height: 20px; font-weight: 500; }
+.quiet-btn.square { width: 36px; padding: 0; color: var(--shell-nav-icon); }
+.avatar { width: 36px; height: 36px; border-radius: 9999px; box-shadow: 0 0 0 2px var(--shell-avatar-ring); background: linear-gradient(to bottom right, var(--shell-avatar-from), var(--shell-avatar-to)); }
+.main { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+.page { flex: 1; padding: 40px; }
+.page-col { display: flex; flex-direction: column; gap: 24px; max-width: 1400px; width: 100%; }
+.page-head { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.page-head h1 { font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -0.75px; }
+.page-head p { color: var(--muted-foreground); font-size: 16px; line-height: 24px; }
+html[data-theme="dark"] .page-head p { color: var(--shell-quiet-text); }
+.tabs { display: flex; width: fit-content; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
+.tab { padding: 8px 16px; border-radius: var(--radius-md); font-size: 14px; line-height: 20px; font-weight: 600; color: var(--muted-foreground); }
+.tab.is-active { background: var(--shell-tab-active); color: #fff; box-shadow: var(--shadow-sm); }
+.filters { display: flex; gap: 12px; align-items: center; }
+.search { position: relative; flex: 1 1 auto; min-width: 0; width: 100%; max-width: 448px; }
+.filters .tabs { flex-shrink: 0; }
+.search .icon { position: absolute; left: 12px; top: 13px; color: var(--muted-foreground); }
+.search input { display: block; width: 100%; padding: 12px 12px 12px 40px; font: inherit; font-size: 14px; line-height: 20px; color: var(--foreground); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
+.search input::placeholder { color: var(--muted-foreground); }
+.select-btn { display: flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 8px; padding: 8px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); font-weight: 500; }
+.select-btn span { font-size: 14px; line-height: 21px; font-weight: 500; color: var(--foreground); }
+.select-btn .icon { width: 16px; height: 16px; color: var(--muted-foreground); }
+.results { display: flex; flex-direction: column; gap: 16px; }
+.results-count { margin-bottom: 8px; color: var(--muted-foreground); font-size: 14px; line-height: 20px; font-weight: 500; }
+.groups { display: flex; flex-direction: column; gap: 32px; }
+.group-head { display: flex; align-items: center; gap: 8px; padding-left: 4px; }
+.group-head i { width: 6px; height: 6px; border-radius: 9999px; background: var(--shell-dot); }
+.group-head h3 { font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted-foreground); }
+html[data-theme="dark"] .group-head h3 { color: var(--shell-quiet-text); }
+.row-wrap { margin-top: -20px; }
+.row { display: flex; align-items: center; gap: 16px; padding: 16px; border-radius: var(--radius-xl); border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow-sm); }
+.row-score { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; flex-shrink: 0; border-radius: 9999px; border: 1px solid; font-weight: 700; font-size: 16px; box-shadow: var(--shadow-sm); }
+.row-score.high { background: var(--score-high-bg); border-color: var(--score-high-border); color: var(--score-high-text); }
+.row-score.mid { background: var(--score-mid-bg); border-color: var(--score-mid-border); color: var(--score-mid-text); }
+.row-main { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 6px; }
+.row-main h3 { font-size: 16px; line-height: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 12px; line-height: 16px; }
+.type-tag { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: var(--radius-md); font-weight: 500; white-space: nowrap; }
+.type-tag .icon { width: 12px; height: 12px; }
+.type-tag.speaking { background: var(--tag-speaking-bg); color: var(--tag-speaking-text); }
+.type-tag.writing { background: var(--tag-writing-bg); color: var(--tag-writing-text); }
+.topic-tag { padding: 4px 8px; border-radius: var(--radius-md); background: var(--tag-topic-bg); color: var(--tag-topic-text); white-space: nowrap; }
+.row-time { margin-left: 16px; flex-shrink: 0; padding: 4px 8px; border-radius: 4px; background: var(--shell-row-time-bg); color: var(--muted-foreground); font-size: 12px; line-height: 16px; font-weight: 500; }
+html[data-theme="dark"] .row-time { color: var(--shell-quiet-text); }
+.row-chev { color: var(--shell-chev); display: flex; }
+.list-spinner { display: flex; align-items: center; justify-content: center; padding: 64px 0; }
+.list-spinner i { width: 48px; height: 48px; border-radius: 9999px; border-bottom: 2px solid var(--shell-tab-active); animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.list-error { text-align: center; padding: 64px 0; color: var(--destructive-text); }
+.empty { display: flex; flex-direction: column; align-items: center; padding: 80px 16px; text-align: center; border-radius: 18px; background: var(--empty-ground); border: 1px dashed var(--border); }
+.empty-mark { position: relative; margin-bottom: 32px; }
+.empty-mark .ring-a { position: absolute; inset: -32px; border-radius: 9999px; border: 2px dashed var(--border); opacity: 0.4; }
+.empty-mark .ring-b { position: absolute; inset: -16px; border-radius: 9999px; border: 1px solid var(--border); opacity: 0.6; }
+.empty-mark .disc { position: relative; display: flex; align-items: center; justify-content: center; width: 96px; height: 96px; border-radius: 9999px; background: var(--surface); box-shadow: var(--shadow-md), 0 0 0 1px rgba(15, 23, 42, 0.05); color: var(--empty-icon); }
+.empty-mark .disc .icon { width: 40px; height: 40px; }
+.empty h3 { margin-bottom: 12px; font-size: 24px; line-height: 32px; font-weight: 700; letter-spacing: -0.6px; }
+.empty p { max-width: 672px; margin-bottom: 40px; padding: 0 16px; color: var(--muted-foreground); line-height: 26px; }
+.empty-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: 100%; max-width: 576px; }
+.empty-card { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-radius: var(--radius-xl); border: 1px solid var(--border); background: var(--surface); text-align: left; }
+.empty-card .label { flex: 1; font-size: 18px; line-height: 28px; font-weight: 700; letter-spacing: -0.4px; }
+.empty-card.speaking .icon { color: var(--empty-speaking); }
+.empty-card.writing .icon { color: var(--empty-writing); }
+.empty-card .lead { width: 24px; height: 24px; }
+
+/* ---------- practice overview card (the redesign) ---------- */
+.overview { container: ov / inline-size; position: relative; padding: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--card-shadow); }
+.ov-title { font-size: 16px; line-height: 21px; font-weight: 700; }
+/* wide card: summary left, the two-subject profile right; narrow card: stacked (2.6, 2.8) */
+.ov-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 40px; align-items: center; }
+@container ov (max-width: 899px) {
+  .ov-body { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .ov-rings { justify-self: start; }
+}
+.ov-summary { display: flex; flex-direction: column; align-items: flex-start; }
+.ov-summary .ov-title { margin-bottom: 12px; }
+.ov-gap { max-width: 30ch; font-size: 30px; line-height: 38px; font-weight: 700; letter-spacing: -0.6px; text-wrap: balance; }
+html[lang="zh-CN"] .ov-gap { max-width: 20em; letter-spacing: 0; }
+.ov-gap .clause { white-space: nowrap; }
+.ov-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 24px; }
+.btn-primary { display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 24px; border-radius: var(--radius-md); color: #fff; font-size: 14px; line-height: 20px; font-weight: 700; white-space: nowrap; background-image: linear-gradient(135deg, var(--btn-from) 0%, var(--btn-to) 100%); box-shadow: var(--btn-shadow); transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1); }
+.btn-primary:hover { background-image: linear-gradient(135deg, var(--btn-hover-from) 0%, var(--btn-hover-to) 100%); transform: scale(1.03); }
+.ov-reason { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 9999px; border: 1px solid var(--border); background: var(--surface-muted); color: var(--secondary-foreground); font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; }
+html[data-theme="dark"] .ov-reason { color: var(--foreground); }
+/* profile: two half rings side by side, one shared legend under them */
+.ov-rings { display: grid; grid-template-columns: repeat(2, 220px); column-gap: 32px; row-gap: 16px; }
+.ov-subj { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.ov-subj-name { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--foreground); margin-bottom: 8px; }
+.ov-subj-detail { margin-top: 6px; font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
+.ov-subj-detail span { display: block; }
+.ov-ring { display: block; width: 220px; height: auto; overflow: visible; }
+/* sizes below are viewBox units (192 wide -> 220px rendered) */
+.ov-ring .score { font-size: 36px; font-weight: 700; letter-spacing: -0.6px; fill: var(--foreground); font-variant-numeric: tabular-nums; }
+.ov-ring .none { font-size: 14px; font-weight: 600; fill: var(--muted-foreground); }
+.ov-ring .task { font-size: 12.5px; font-weight: 500; fill: var(--muted-foreground); }
+.ov-ring path { fill: none; stroke-width: 16; stroke-linecap: round; }
+.ov-ring .seg-1 { stroke: var(--ring-1); }
+.ov-ring .seg-2 { stroke: var(--ring-2); }
+.ov-ring .seg-3 { stroke: var(--ring-3); }
+.ov-ring .seg-4 { stroke: var(--ring-4); }
+.ov-ring .track.seg-1 { stroke: color-mix(in srgb, var(--ring-1) var(--ring-track-mix), var(--surface)); }
+.ov-ring .track.seg-2 { stroke: color-mix(in srgb, var(--ring-2) var(--ring-track-mix), var(--surface)); }
+.ov-ring .track.seg-3 { stroke: color-mix(in srgb, var(--ring-3) var(--ring-track-mix), var(--surface)); }
+.ov-ring .track.seg-4 { stroke: color-mix(in srgb, var(--ring-4) var(--ring-track-mix), var(--surface)); }
+.ov-legend { grid-column: 1 / -1; display: grid; grid-template-columns: auto auto; justify-content: center; gap: 6px 24px; margin: 0; padding: 0; list-style: none; font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
+.ov-legend li { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ov-legend i { width: 14px; height: 6px; border-radius: 9999px; }
+.ov-legend b { font-weight: 600; color: var(--secondary-foreground); font-variant-numeric: tabular-nums; }
+.ov-legend .seg-1 { background: var(--ring-1); } .ov-legend .seg-2 { background: var(--ring-2); }
+.ov-legend .seg-3 { background: var(--ring-3); } .ov-legend .seg-4 { background: var(--ring-4); }
+/* first state only */
+.overview.is-new .ov-body { grid-template-columns: minmax(0, 1fr); }
+.overview.is-new .ov-summary .ov-title { margin-bottom: 16px; }
+.overview.is-new .ov-actions { margin-top: 20px; }
+/* skeleton */
+.sk { display: block; border-radius: 6px; background: var(--skeleton); animation: breathe 1.6s ease-in-out infinite; }
+.sk-line { display: flex; align-items: center; width: 100%; }
+.sk-center { justify-content: center; }
+@keyframes breathe { 50% { opacity: 0.55; } }
+.overview.is-loading .ov-ring path { stroke: var(--skeleton); animation: breathe 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .sk, .overview.is-loading .ov-ring path, .list-spinner i { animation: none; }
+  .btn-primary { transition: none; }
+  .btn-primary:hover { transform: none; }
+}
+</style>
+</head>
+<body>
+<div data-anchor="history-page">
+  <div class="app">
+    <aside class="sidebar" aria-label="Sidebar">
+      <div class="sidebar-inner">
+        <div class="logo">
+          <svg width="200" height="50" viewBox="0 0 200 50" fill="none" aria-label="TOEFLAIR">
+            <svg x="4" y="9" width="32" height="32" viewBox="2 6 26 26"><path d="M2 8H20L28 16H10L2 8Z" fill="var(--shell-logo-light)"></path><path d="M20 8L12 30L28 16L20 8Z" fill="var(--shell-logo-deep)"></path></svg>
+            <text x="55" y="32" fill="var(--shell-logo-text)" font-family="Arial, sans-serif" font-weight="bold" font-size="20" letter-spacing="0.5">TOEFLAIR</text>
+          </svg>
+        </div>
+        <nav class="nav" id="nav"></nav>
+      </div>
+    </aside>
+    <div class="content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn" aria-label="Close sidebar"><svg class="icon" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="m16 15-3-3 3-3"/></svg></button>
+          <span class="crumb" data-t="pageTitle"></span>
+        </div>
+        <div class="topbar-right">
+          <button class="quiet-btn" data-t="feedback"></button>
+          <button class="quiet-btn square" aria-label="Notifications"><svg class="icon" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></svg></button>
+          <span class="avatar" aria-hidden="true"></span>
+        </div>
+      </header>
+      <main class="main">
+        <div class="page">
+          <div class="page-col">
+            <section class="page-head" data-anchor="history-title">
+              <h1 data-t="pageTitle"></h1>
+              <p data-t="pageDescription"></p>
+            </section>
+            <section id="overview-slot"></section>
+            <section class="filters" data-anchor="history-filters">
+              <div class="tabs" data-anchor="history-tabs" role="tablist">
+                <button class="tab is-active" role="tab" aria-selected="true" data-t="tabAll"></button>
+                <button class="tab" role="tab" aria-selected="false" data-t="tabSpeaking"></button>
+                <button class="tab" role="tab" aria-selected="false" data-t="tabWriting"></button>
+              </div>
+              <div class="search">
+                <svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input type="text" id="search-input" aria-label="Search">
+              </div>
+              <button class="select-btn"><span data-t="dateRange"></span><svg class="icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>
+            </section>
+            <section class="results" data-anchor="history-results" id="results"></section>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+</div>
+
+<script>
+const ICON = {
+  headphones: '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>',
+  mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/>',
+  mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+  cap: '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
+  history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+  chevDown: '<path d="m6 9 6 6 6-6"/>',
+  chevRight: '<path d="m9 18 6-6-6-6"/>',
+};
+const icon = (name, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`;
+
+const params = new URLSearchParams(location.search);
+const STATE = params.get('state') || 'speaking-gap';
+const LANG = params.get('lang') === 'zh' ? 'zh' : 'en';
+const THEME = params.get('theme') === 'dark' ? 'dark' : 'light';
+document.documentElement.lang = LANG === 'zh' ? 'zh-CN' : 'en';
+document.documentElement.dataset.theme = THEME;
+
+const T = {
+  en: {
+    pageTitle: 'Practice History', pageDescription: 'Track your progress across Speaking and Writing practice.',
+    feedback: 'Feedback', tabAll: 'All', tabSpeaking: 'Speaking', tabWriting: 'Writing',
+    search: 'Search by topic or keywords...', dateRange: 'Date Range',
+    navSpeaking: 'Speaking', navWriting: 'Writing', navReviews: 'Reviews', navHistory: 'History',
+    showing: 'Showing 6 of 200 results', today: 'Today', yesterday: 'Yesterday', prev7: 'Previous 7 Days',
+    loadFailed: 'Failed to load practice history',
+    emptyTitle: 'Your Learning Journey Begins Here',
+    emptyDesc: 'Your personalized learning path starts here. Practice Speaking, Writing, or both to boost your TOEFL score.',
+    emptySpeaking: 'Start Speaking', emptyWriting: 'Start Writing',
+    task: { lr: 'Listen & Repeat', interview: 'Interview', email: 'Email Writing', ad: 'Academic Discussion' },
+    subject: { speaking: 'Speaking', writing: 'Writing' },
+    ovTitle: 'Practice overview',
+    partGap: (s, n, t, i) => (i === 0 ? `${s} is ${n} ${n === 1 ? 'step' : 'steps'} from your target of ${t}` : `${s} ${n} ${n === 1 ? 'step' : 'steps'} from ${t}`),
+    partReached: (s, t, i) => (i === 0 ? `${s} has reached your target of ${t}` : `${s} has reached ${t}`),
+    partNoScore: (s) => `${s} has no score yet`,
+    joinParts: (p) => p.join(', '),
+    bothReached: 'Speaking and Writing have both reached your targets',
+    noTarget: (s, tip) => `${s}: ${tip}`,
+    noScore: 'No score yet',
+    bands: [['1-3', 'Be understood'], ['3-4', 'Complete, cover the points'], ['4-5', 'Develop, be accurate'], ['5-6', 'Precise, flexible']],
+    noTargetTips: { speaking: ['Speak in full sentences people can follow to reach 3', 'Restart sentences less often to reach 4', 'Find words without hesitating to reach 5'],
+                writing: ['Cover every point the task asks for to reach 3', 'Get complex ideas right to reach 4', 'Use complex sentences accurately to reach 5'] },
+    notPracticed: (k) => `${k} not practiced yet`, legacyOnly: (k) => `${k}: no 1-6 score yet`,
+    practice: (k) => `Practice ${k}`,
+    reasonFurthest: () => 'Furthest from target', reasonLowest: 'Your lowest score', reasonNew: 'Not practiced yet',
+    bothNotPracticed: (a, b) => `${a} and ${b} not practiced yet`,
+    newLine: 'Do one Listen & Repeat to get your first score', newButton: 'Start Listen & Repeat',
+  },
+  zh: {
+    pageTitle: '练习记录', pageDescription: '查看你在口语和写作练习中的进展。',
+    feedback: '反馈', tabAll: '全部', tabSpeaking: '口语', tabWriting: '写作',
+    search: '按题目或关键词搜索...', dateRange: '时间范围',
+    navSpeaking: '口语', navWriting: '写作', navReviews: '历史回顾', navHistory: '练习记录',
+    showing: '显示 6 / 200 条记录', today: '今天', yesterday: '昨天', prev7: '近 7 天',
+    loadFailed: '加载练习记录失败',
+    emptyTitle: '你的学习旅程从这里开始',
+    emptyDesc: '从这里开启你的个性化学习路径：口语、写作，全面提升你的 TOEFL 成绩。',
+    emptySpeaking: '开始口语练习', emptyWriting: '开始写作',
+    task: { lr: '听力复述', interview: '模拟面试', email: '邮件写作', ad: '学术讨论' },
+    subject: { speaking: '口语', writing: '写作' },
+    ovTitle: '练习概览',
+    partGap: (s, n, t) => `${s}还差 ${n} 档到目标 ${t}`,
+    partReached: (s, t) => `${s}已达到目标 ${t}`,
+    partNoScore: (s) => `${s}还没有分数`,
+    joinParts: (p) => p.join('，'),
+    bothReached: '口语、写作都已达到目标',
+    noTarget: (s, tip) => `${s}${tip}`,
+    noScore: '还没有分数',
+    bands: [['1-3', '让人听懂、看懂'], ['3-4', '说完整、写全要点'], ['4-5', '展开、说准'], ['5-6', '精确、灵活']],
+    noTargetTips: { speaking: ['再注意把每句话说完整、让人听得懂，就能提升到 3 分', '再注意说的时候少停顿、少说半句重来，就能提升到 4 分', '再注意找表达时少迟疑，就能提升到 5 分'],
+                writing: ['再注意把题目要求的每个要点写到，就能提升到 3 分', '再注意写复杂的意思时也不出错，就能提升到 4 分', '再注意复杂句式用得自然、准确，就能提升到 5 分'] },
+    notPracticed: (k) => `${k} 还没练`, legacyOnly: (k) => `${k} 还没有新分制成绩`,
+    practice: (k) => `去练${k}`,
+    reasonFurthest: (s) => `${s}里离目标最远`, reasonLowest: '分数最低', reasonNew: '还没练过',
+    bothNotPracticed: (a, b) => `${a}、${b}都还没练`,
+    newLine: '先做一次听力复述，拿到你的第一个分数', newButton: '开始听力复述',
+  },
+};
+const L = T[LANG];
+
+/* Card data per state. score: current level (avg of last 3 full reports, to 0.5); null = not practiced; 'legacy' = only 0-30 reports.
+   targets: user_profiles.target_scores (null = not set). */
+const SUBJECTS = ['speaking', 'writing'];
+const SUBJECT_TASKS = { speaking: ['lr', 'interview'], writing: ['email', 'ad'] };
+const SIDEBAR_ORDER = ['lr', 'interview', 'email', 'ad'];
+const STATES = {
+  'speaking-gap':        { targets: { speaking: 5, writing: 4 },   scores: { lr: 4.5, interview: 4.0, email: 3.5, ad: 4.0 } },
+  'writing-gap':         { targets: { speaking: 4.5, writing: 5 }, scores: { lr: 4.5, interview: 4.0, email: 3.5, ad: 4.0 } },
+  'no-target':           { targets: { speaking: null, writing: null }, scores: { lr: 4.5, interview: 4.0, email: 3.5, ad: 4.0 } },
+  'reached':             { targets: { speaking: 4.5, writing: 4 }, scores: { lr: 5.0, interview: 4.5, email: 4.0, ad: 4.5 } },
+  'partial':             { targets: { speaking: 5, writing: 4 },   scores: { lr: 4.0, interview: null, email: 3.5, ad: 4.0 } },
+  'legacy':              { targets: { speaking: 5, writing: 4 },   scores: { lr: 4.5, interview: 'legacy', email: 3.5, ad: 4.0 } },
+  'subject-unpracticed': { targets: { speaking: 5, writing: 4 },   scores: { lr: 4.5, interview: 4.0, email: null, ad: null } },
+  'new':                 { kind: 'new' },
+  'loading':             { kind: 'loading' },
+  'failed':              { kind: 'failed' },
+};
+const S = STATES[STATE] || STATES['speaking-gap'];
+
+/* ---------- shell text ---------- */
+document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = L[el.dataset.t]; });
+document.getElementById('search-input').placeholder = L.search;
+document.getElementById('nav').innerHTML = [
+  `<div class="nav-label">${L.navSpeaking}</div>`,
+  `<button class="nav-item">${icon('headphones')}<p>${L.task.lr}</p></button>`,
+  `<button class="nav-item">${icon('mic')}<p>${L.task.interview}</p></button>`,
+  `<div class="nav-label">${L.navWriting}</div>`,
+  `<button class="nav-item">${icon('mail')}<p>${L.task.email}</p></button>`,
+  `<button class="nav-item">${icon('cap')}<p>${L.task.ad}</p></button>`,
+  `<div class="nav-label">${L.navReviews}</div>`,
+  `<button class="nav-item is-active" aria-current="page">${icon('history')}<p>${L.navHistory}</p></button>`,
+].join('');
+
+/* ---------- half ring ---------- */
+/* 1-6 on a 180° arc, open at the bottom (2.1); band edges on 3, 4 and 5. Each band keeps round
+   ends (1.1) and a 4° clear gap (1.6). Colour says only which band (2.2): the part already
+   reached is the band's solid colour, the rest the same hue pale. A half-step fill is the solid
+   band clipped by a wedge, so its seam is flat and only the band's two ends stay round (2.4). */
+const BANDS = [[1, 3], [3, 4], [4, 5], [5, 6]];
+const CX = 96, CY = 92, R = 80, SW = 16, SWEEP = 180, START = -90;
+const CAP = ((SW / 2) / R) * (180 / Math.PI), GAP = 4;
+const ang = (v) => START + ((v - 1) / 5) * SWEEP;
+const pt = (a, r) => [CX + r * Math.sin((a * Math.PI) / 180), CY - r * Math.cos((a * Math.PI) / 180)];
+const P = (p) => `${p[0].toFixed(2)} ${p[1].toFixed(2)}`;
+const arc = (a0, a1) => `M${P(pt(a0, R))}A${R} ${R} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${P(pt(a1, R))}`;
+const wedge = (a0, a1) => { const r = R + SW; return `M${CX} ${CY}L${P(pt(a0, r))}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${P(pt(a1, r))}Z`; };
+function halfRing({ id, score, task, skeleton }) {
+  let defs = '', paths = '';
+  BANDS.forEach(([s, e], i) => {
+    const a0 = ang(s) + CAP + (s > 1 ? GAP / 2 : 0), a1 = ang(e) - CAP - (e < 6 ? GAP / 2 : 0), d = arc(a0, a1);
+    paths += `<path class="track seg-${i + 1}" d="${d}"/>`;
+    if (skeleton || typeof score !== 'number' || score <= s) return;
+    if (score >= e) { paths += `<path class="seg-${i + 1}" d="${d}"/>`; return; }
+    const cid = `clip-${id}-${i}`;
+    defs += `<clipPath id="${cid}"><path d="${wedge(a0 - CAP - 2, ang(score))}"/></clipPath>`;
+    paths += `<path class="seg-${i + 1}" clip-path="url(#${cid})" d="${d}"/>`;
+  });
+  const vb = 'viewBox="0 0 192 116"';
+  if (skeleton) return `<svg class="ov-ring" ${vb} aria-hidden="true">${paths}</svg>`;
+  const has = typeof score === 'number';
+  return `<svg class="ov-ring" ${vb} aria-hidden="true">${defs ? `<defs>${defs}</defs>` : ''}${paths}` +
+    (has ? `<text class="score" data-anchor="overview-ring-${id}-score" x="${CX}" y="${CY - 6}" text-anchor="middle">${fmt(score)}</text>` +
+      `<text class="task" data-anchor="overview-ring-${id}-task" x="${CX}" y="${CY + 18}" text-anchor="middle">${L.task[task]}</text>`
+      : `<text class="none" data-anchor="overview-ring-${id}-score" x="${CX}" y="${CY - 10}" text-anchor="middle">${L.noScore}</text>`) + `</svg>`;
+}
+const fmt = (v) => (Number.isInteger(v) ? v.toFixed(1) : String(v));
+const fmtTarget = (v) => String(v);
+const legend = () => `<ul class="ov-legend" data-anchor="overview-legend">` +
+  L.bands.map(([range, name], i) => `<li><i class="seg-${i + 1}"></i><b>${range}</b>${name}</li>`).join('') + `</ul>`;
+
+/* ---------- card ---------- */
+/* zh lines break only between clauses, never inside a word */
+const clauses = (t) => (LANG === 'zh' ? t.split(/(?<=，)/).map((c) => `<span class="clause">${c}</span>`).join('') : t);
+const bandOf = (v) => BANDS.findIndex(([a, b]) => v >= a && v < b);
+function subjectSummary(s, k) {
+  const tasks = SUBJECT_TASKS[k];
+  const known = tasks.filter((t) => typeof s.scores[t] === 'number');
+  if (!known.length) return { practiced: tasks.some((t) => s.scores[t] != null), rep: null, score: null, steps: null };
+  const rep = known.reduce((a, b) => (s.scores[b] < s.scores[a] ? b : a));
+  const score = s.scores[rep], target = s.targets[k];
+  return { practiced: true, rep, score, target, steps: target == null ? null : Math.max(0, Math.round((target - score) / 0.5)) };
+}
+function card(s) {
+  if (s.kind === 'failed') return '';
+  if (s.kind === 'loading') {
+    const bar = (w, line, h, extra = '', cls = '') => `<span class="sk-line ${cls}" style="height:${line}px"><span class="sk" style="width:${w};height:${h}px;${extra}"></span></span>`;
+    const subj = (id) => `<div class="ov-subj" data-anchor="overview-ring-${id}">${bar('72px', 20, 12, '', 'sk-center')}<div style="height:8px"></div>${halfRing({ id, skeleton: true })}<div style="height:6px;width:100%"></div>${bar('124px', 18, 10, '', 'sk-center')}${bar('96px', 18, 10, '', 'sk-center')}</div>`;
+    return `<section class="overview is-loading" data-anchor="history-overview" aria-busy="true"><div class="ov-body">` +
+      `<div class="ov-summary" data-anchor="overview-summary" style="width:100%">` +
+      `<div style="margin-bottom:12px;width:100%">${bar('132px', 21, 14)}</div>` +
+      bar('min(440px, 92%)', 38, 26) + bar('min(300px, 64%)', 38, 26) +
+      `<div class="ov-actions"><span class="sk" style="width:176px;height:44px;border-radius:8px"></span><span class="sk" style="width:160px;height:24px;border-radius:9999px"></span></div>` +
+      `</div><div class="ov-rings" data-anchor="overview-rings">${subj('speaking')}${subj('writing')}` +
+      `<div style="grid-column:1/-1">${bar('300px', 16, 10, '', 'sk-center')}<div style="height:6px"></div>${bar('300px', 16, 10, '', 'sk-center')}</div></div></div></section>`;
+  }
+  if (s.kind === 'new') {
+    return `<section class="overview is-new" data-anchor="history-overview"><div class="ov-body">` +
+      `<div class="ov-summary" data-anchor="overview-summary"><h2 class="ov-title" data-anchor="overview-title">${L.ovTitle}</h2>` +
+      `<p class="ov-gap" data-anchor="overview-gap">${clauses(L.newLine)}</p>` +
+      `<div class="ov-actions"><button class="btn-primary" data-anchor="overview-next">${L.newButton}</button></div>` +
+      `</div></div></section>`;
+  }
+  const sum = { speaking: subjectSummary(s, 'speaking'), writing: subjectSummary(s, 'writing') };
+  const hasTarget = SUBJECTS.some((k) => s.targets[k] != null);
+  // next step over all four task types: first unpracticed in sidebar order; else the weakest task
+  // of the subject furthest from its target (ties: sidebar order); without targets the lowest of all
+  const unpracticed = SIDEBAR_ORDER.find((t) => s.scores[t] == null);
+  let next, reason, focus;
+  if (unpracticed) { next = unpracticed; reason = L.reasonNew; }
+  else if (hasTarget && SUBJECTS.some((k) => sum[k].steps > 0)) {
+    focus = SUBJECTS.reduce((a, b) => ((sum[b].steps ?? -1) > (sum[a].steps ?? -1) ? b : a));
+    next = sum[focus].rep; reason = L.reasonFurthest(L.subject[focus]);
+  } else {
+    next = SIDEBAR_ORDER.filter((t) => typeof s.scores[t] === 'number').reduce((a, b) => (s.scores[b] < s.scores[a] ? b : a));
+    reason = L.reasonLowest;
+  }
+  // headline: both subjects against their targets; without targets, the next band of the subject the button points at
+  let gap;
+  if (!hasTarget) {
+    const k = SUBJECTS.find((x) => SUBJECT_TASKS[x].includes(next)), v = s.scores[next];
+    gap = L.noTarget(L.subject[k], L.noTargetTips[k][bandOf(v)]);
+  } else if (SUBJECTS.every((k) => sum[k].steps === 0)) gap = L.bothReached;
+  else gap = L.joinParts(SUBJECTS.map((k, i) => {
+    const m = sum[k], name = L.subject[k];
+    if (m.score == null) return L.partNoScore(name, i);
+    if (m.steps === 0) return L.partReached(name, fmtTarget(m.target), i);
+    return L.partGap(name, m.steps, fmtTarget(m.target), i);
+  }));
+  const detail = (k) => (SUBJECT_TASKS[k].every((t) => s.scores[t] == null) ? L.bothNotPracticed(...SUBJECT_TASKS[k].map((t) => L.task[t])) : SUBJECT_TASKS[k].map((t) => {
+    const v = s.scores[t];
+    if (v == null) return L.notPracticed(L.task[t]);
+    if (v === 'legacy') return L.legacyOnly(L.task[t]);
+    return `${L.task[t]} ${fmt(v)}`;
+  }).map((x) => `<span>${x}</span>`).join(''));
+  const subj = (k) => `<div class="ov-subj" data-anchor="overview-ring-${k}" role="img" aria-label="${L.subject[k]}: ${sum[k].score == null ? L.noScore : `${L.task[sum[k].rep]} ${fmt(sum[k].score)}`}">` +
+    `<div class="ov-subj-name">${L.subject[k]}</div>${halfRing({ id: k, score: sum[k].score, task: sum[k].rep })}` +
+    `<p class="ov-subj-detail" data-anchor="overview-detail-${k}">${detail(k)}</p></div>`;
+  return `<section class="overview" data-anchor="history-overview" aria-labelledby="ov-title"><div class="ov-body">` +
+    `<div class="ov-summary" data-anchor="overview-summary">` +
+    `<h2 class="ov-title" id="ov-title" data-anchor="overview-title">${L.ovTitle}</h2>` +
+    `<p class="ov-gap" data-anchor="overview-gap">${clauses(gap)}</p>` +
+    `<div class="ov-actions"><button class="btn-primary" data-anchor="overview-next">${L.practice(L.task[next])}</button>` +
+    `<span class="ov-reason" data-anchor="overview-reason">${reason}</span></div>` +
+    `</div>` +
+    `<div class="ov-rings" data-anchor="overview-rings">${subj('speaking')}${subj('writing')}${legend()}</div>` +
+    `</div></section>`;
+}
+const slot = document.getElementById('overview-slot');
+const html = card(S);
+if (html) slot.outerHTML = html; else slot.remove();
+/* ---------- list ---------- */
+const ROWS = [
+  ['today', [['4.0', 'mid', 'Remote Work', 'interview', 'Work', 'a few seconds ago', '刚刚'], ['3.5', 'mid', 'Group Trip Refund Appeal', 'email', 'Travel', '12 hours ago', '12 小时前']]],
+  ['yesterday', [['4.5', 'mid', 'Campus Job Interview', 'interview', 'Campus', 'Nov 28', '11月28日'], ['4.0', 'mid', 'Should Voting Be Mandatory?', 'ad', 'Government', 'Nov 28', '11月28日']]],
+  ['prev7', [['4.0', 'mid', 'Banning Plastic or Recycling?', 'ad', 'Environment', 'Nov 26', '11月26日'], ['3.5', 'mid', 'Remote Work', 'interview', 'Work', 'Nov 26', '11月26日']]],
+];
+const results = document.getElementById('results');
+if (S.kind === 'loading') results.innerHTML = `<div class="list-spinner"><i></i></div>`;
+else if (S.kind === 'failed') results.innerHTML = `<div class="list-error">${L.loadFailed}</div>`;
+else if (S.kind === 'new') results.innerHTML = `<div class="empty"><div class="empty-mark"><span class="ring-a"></span><span class="ring-b"></span><span class="disc">${icon('history')}</span></div>` +
+  `<h3>${L.emptyTitle}</h3><p>${L.emptyDesc}</p><div class="empty-actions">` +
+  `<button class="empty-card speaking">${icon('mic', 'lead')}<span class="label">${L.emptySpeaking}</span>${icon('chevRight')}</button>` +
+  `<button class="empty-card writing">${icon('cap', 'lead')}<span class="label">${L.emptyWriting}</span>${icon('chevRight')}</button></div></div>`;
+else results.innerHTML = `<div class="results-count">${L.showing}</div><div class="groups" data-anchor="history-groups">` +
+  ROWS.map(([g, rows]) => `<div class="group-head"><i></i><h3>${L[g]}</h3></div>` + rows.map(([sc, tone, title, k, topic, en, zh]) => {
+    const writing = k === 'email' || k === 'ad';
+    return `<div class="row-wrap"><div class="row" data-anchor="history-card-done"><div class="row-score ${tone}">${sc}</div>` +
+      `<div class="row-main"><h3>${title}</h3><div class="row-tags"><span class="type-tag ${writing ? 'writing' : 'speaking'}">${icon(writing ? 'cap' : 'mic')}<span>${L.task[k]}</span></span><span class="topic-tag">${topic}</span></div></div>` +
+      `<span class="row-time">${LANG === 'zh' ? zh : en}</span><span class="row-chev">${icon('chevRight')}</span></div></div>`;
+  }).join('')).join('') + `</div>`;
+</script>
+</body>
+</html>

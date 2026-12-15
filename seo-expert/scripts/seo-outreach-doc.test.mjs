@@ -67,11 +67,11 @@ test('放进草稿箱: reads each built draft back and points an inconsistent ur
   assert.match(s, /完成条件：[^\n]*读回过/);
 });
 
-test('redirected-links reference: retypes wrapped urls through 人的浏览器, tells the human in the first sentence when it cannot', () => {
+test('redirected-links reference: retypes wrapped urls through 交互浏览器, tells the human in the first sentence when it cannot', () => {
   const s = ref('redirected-links.md');
   assert.match(s, /跳转地址/);
   assert.match(s, /google\.com\/url\?q=/);
-  assert.match(s, /『人的浏览器』[\s\S]*重新打入原始网址/);
+  assert.match(s, /『交互浏览器』[\s\S]*重新打入原始网址/);
   assert.match(s, /整页刷新后再读回/);
   assert.match(s, /第一句告诉人/);
   assert.match(s, /推送/);
@@ -142,9 +142,9 @@ test('联系表单: records 联系表单 <网址>, drafts get 表单怎么填, n
   assert.match(ref('follow-up.md'), /联系表单/);
 });
 
-test('发送联系表单: fills in 人的浏览器, asks return email, signature and who clicks, records 已发送 only on success', () => {
+test('发送联系表单: fills in 交互浏览器, asks return email, signature and who clicks, records 已发送 only on success', () => {
   const s = ref('send-form.md');
-  assert.match(s, /『人的浏览器』/);
+  assert.match(s, /『交互浏览器』/);
   assert.match(s, /directory-submission\.md/);
   assert.match(s, /『向人提问』/);
   assert.match(s, /回信邮箱/);
@@ -158,7 +158,7 @@ test('发送联系表单: fills in 人的浏览器, asks return email, signature
   assert.match(s, /已发送/);
   assert.match(s, /实际发出的版本/);
   assert.match(s, /落盘保存/);
-  assert.match(s, /没有『人的浏览器』[\s\S]*表单网址[\s\S]*草稿/);
+  assert.match(s, /没有『交互浏览器』[\s\S]*表单网址[\s\S]*草稿/);
   assert.match(s, /完成条件/);
 });
 
@@ -210,16 +210,16 @@ test('跟进: step 1 takes every 已发送 row; rows without 线程 id are searc
   assert.match(endLine, /按自己的读法查过/);
 });
 
-test('目录提交: fills through 人的浏览器, stops at login, human check and submit button, clicks only after 提交', () => {
+test('目录提交: fills through 交互浏览器, stops at login, human check and submit button, clicks only after 提交', () => {
   const s = ref('directory-submission.md');
-  assert.match(s, /『人的浏览器』/);
+  assert.match(s, /『交互浏览器』/);
   assert.match(s, /截图/);
   assert.match(s, /登录页/);
   assert.match(s, /人机验证/);
   assert.match(s, /提交按钮/);
   assert.match(s, /人说「提交」/);
   assert.match(s, /不注册账号、不输入密码/);
-  assert.match(s, /没有『人的浏览器』[\s\S]*<台账目录>\/outreach\//);
+  assert.match(s, /没有『交互浏览器』[\s\S]*<台账目录>\/outreach\//);
   assert.match(s, /目录提交页已填好等你点/);
 });
 
