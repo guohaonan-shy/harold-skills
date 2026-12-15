@@ -16,7 +16,7 @@ description: 项目目录、docs/ 知识库、术语表、worktree 下 .tmp/ 中
 | `spec/` | 还没了结的规格，每份一个目录，目录与正文同名 | 会话产物 | `spec` | issue 全关后 dreaming 写 ADR、删 spec |
 | `spec/` 里每份的 `tickets/` | 工单，单 PR 的临时凭据 | `idea-loop:to-ticket` | 无 | 代码 PR 合并后删 |
 | `adr/` | spec 了结后的总结 | dreaming | `adr` | 永久 |
-| `design/tmp/` | 设计过程，一个需求一个目录：`intent.md` 设计意图，`canvas/` 画布、参考图与冻结记录（冻结后是唯一的设计真相），`delta/` 对 `prod/` 的差异；放弃的需求只丢画布（只是先不做的挪去 `design/pending/`），有价值的结论写回 spec 或 issue | `design-studio:uiux-design`；`delta/` 合并前写 | 冻结记录 `design` | 代码 PR 合并后归档时清掉 |
+| `design/tmp/` | 设计过程，一需求一目录：`intent.md` 意图、`canvas/` 画布与冻结记录（冻结后是唯一设计真相）、`delta/` 差异；放弃只丢画布（暂缓挪去 `design/pending/`），结论写回 spec/issue | `design-studio:uiux-design`；`delta/` 合并前写 | 冻结记录 `design` | 代码 PR 合并后归档时清掉 |
 | `design/pending/` | 暂缓的设计，只在本地、从不提交；怎么挪来、怎么接回在 `design-studio:uiux-design` | `design-studio:uiux-design` | 无 | 人说删 |
 | `design/prod/` | 设计档案：线上现在的样子，提交；对象与字段见 `design-studio:design-archive` 的「图的实体」 | 归档命令 | `design-*` | 下个需求归档时覆盖或删除 |
 | `design/sweep.json` | 清扫记录：起点、没判完的状态、建议；随档案提交 | `dyna design sweep` | 无 | 不消失 |
@@ -76,9 +76,8 @@ spec → design/tmp/（碰 UI 时）→ 工单 → 代码 PR 合并（工单删�
 dyna home commit "<消息>" <文件>...
 ```
 
-- **只提交列出的文件**：home 是所有会话共用的一个 checkout，别的会话暂存区里的东西不带进来。home 有 `origin` 的，接着 rebase 到最新再推送。
-- **推送失败不挡**：输出里有「home 没推上去：<原因>」时，在交给人的汇报里写这一句，流程照走。
-- 出错了回退那次提交。
+- **只提交列出的文件**：home 多会话共用，不带入别人暂存区；有 `origin` 的会 rebase 到最新再推。
+- **推送失败不挡**：输出含「home 没推上去：<原因>」时写进汇报，流程照走；出错则回退该提交。
 
 | 产物 | 什么时候提交 |
 |---|---|
@@ -100,4 +99,4 @@ dyna home commit "<消息>" <文件>...
 
 ### 本地忽略
 
-第一次用时确认 `.tmp/` 在本仓库的本地忽略文件（`info/exclude`）里，没有就追加一行：只在本地忽略，`.gitignore` 不动。`docs/design/tmp/` 不加进去：冻结的画布要 `commit` 进 home，被忽略的路径加不进提交。过程产物和 `docs/design/pending/` 不会被带进提交：`commit` 只提交列出的文件。
+首次用时确认 `.tmp/` 在本仓库 `info/exclude` 里，没有就追加（不动 `.gitignore`）。`docs/design/tmp/` 不加进去：冻结画布要提交进 home；过程产物和 `docs/design/pending/` 不会误带，因 `commit` 只提交列出的文件。
