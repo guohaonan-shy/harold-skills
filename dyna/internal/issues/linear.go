@@ -161,13 +161,17 @@ type LinearLabel struct {
 	ParentName string `json:"parentName,omitempty"`
 }
 
-// LinearTeamMeta holds a Linear team's workflow states and available labels (including workspace labels).
+// LinearTeamMeta holds a Linear team's workflow states and available labels (including workspace labels), and the
+// two team settings setup reads: whether the Triage state is on and whether parents close with their sub-issues
+// (nil when Linear leaves it unset).
 type LinearTeamMeta struct {
-	ID     string
-	Key    string
-	Name   string
-	States []LinearState
-	Labels []LinearLabel
+	ID                    string
+	Key                   string
+	Name                  string
+	States                []LinearState
+	Labels                []LinearLabel
+	TriageEnabled         bool
+	AutoCloseParentIssues *bool
 }
 
 // StateByName finds a workflow state by name (exact match first, case-insensitive fallback).
@@ -238,6 +242,8 @@ const queryTeamMeta = `query($key: String!) {
       id
       key
       name
+      triageEnabled
+      autoCloseParentIssues
       states(first: 100) {
         nodes {
           id
@@ -302,10 +308,12 @@ func (c *LinearClient) TeamMeta(teamKey string) (*LinearTeamMeta, error) {
 	var resp struct {
 		Teams struct {
 			Nodes []struct {
-				ID     string `json:"id"`
-				Key    string `json:"key"`
-				Name   string `json:"name"`
-				States struct {
+				ID                    string `json:"id"`
+				Key                   string `json:"key"`
+				Name                  string `json:"name"`
+				TriageEnabled         bool   `json:"triageEnabled"`
+				AutoCloseParentIssues *bool  `json:"autoCloseParentIssues"`
+				States                struct {
 					Nodes []LinearState `json:"nodes"`
 				} `json:"states"`
 				Labels struct {
@@ -325,10 +333,12 @@ func (c *LinearClient) TeamMeta(teamKey string) (*LinearTeamMeta, error) {
 	}
 	t := resp.Teams.Nodes[0]
 	meta := &LinearTeamMeta{
-		ID:     t.ID,
-		Key:    t.Key,
-		Name:   t.Name,
-		States: t.States.Nodes,
+		ID:                    t.ID,
+		Key:                   t.Key,
+		Name:                  t.Name,
+		States:                t.States.Nodes,
+		TriageEnabled:         t.TriageEnabled,
+		AutoCloseParentIssues: t.AutoCloseParentIssues,
 	}
 	seen := map[string]bool{}
 	for _, r := range t.Labels.Nodes {

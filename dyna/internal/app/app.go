@@ -59,6 +59,7 @@ type IO struct {
 	Git           func(dir string) issues.GH
 	Keyring       issues.Keyring
 	LinearGraphQL issues.LinearGraphQL
+	LinearFiles   issues.LinearFiles
 	// Cwd is the directory the session runs in; empty means the process's. Now is the clock; nil means time.Now.
 	Cwd string
 	Now func() time.Time
@@ -104,7 +105,7 @@ func NewRoot(io IO) *cobra.Command {
 
 	lookupEnv := home.ResolveLookupEnv(io.LookupEnv, io.Env)
 
-	root.AddCommand(issues.Command(issues.Deps{Env: io.Env, Stdin: io.Stdin, Stdout: io.Stdout, GH: io.GH, Git: io.Git, Keyring: io.Keyring, LinearGraphQL: io.LinearGraphQL}))
+	root.AddCommand(issues.Command(issues.Deps{Env: io.Env, Stdin: io.Stdin, Stdout: io.Stdout, GH: io.GH, Git: io.Git, Keyring: io.Keyring, LinearGraphQL: io.LinearGraphQL, LinearFiles: io.LinearFiles}))
 	root.AddCommand(design.CommandWith(design.Deps{Env: io.Env, DesignMD: io.DesignMD}), testcmd.CommandWith(testcmd.Deps{Env: io.Env, Cwd: io.Cwd}))
 	root.AddCommand(home.Command(home.Deps{Env: io.Env, LookupEnv: lookupEnv, Stdin: io.Stdin, Stdout: io.Stdout, Cwd: io.Cwd, Now: io.Now}))
 	root.AddCommand(envCommand(io, lookupEnv))

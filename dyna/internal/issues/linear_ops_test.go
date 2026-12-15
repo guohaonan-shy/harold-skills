@@ -3,6 +3,7 @@ package issues_test
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -22,9 +23,24 @@ type fakeLinearServer struct {
 	failUpdateOn  string
 	failCommentOn string
 
+	triageEnabled bool
+	autoClose     *bool
+	otherTeams    []issues.LinearTeam
+
 	updateCalls  []map[string]any
 	commentCalls []map[string]any
 	queries      []string
+
+	relations      []fakeLinearRelation
+	nextRelation   int
+	createCalls    []map[string]any
+	relationCalls  []map[string]any // issueRelationCreate inputs, and {"delete": id} for issueRelationDelete
+	failRelationOn string           // issueRelationCreate of this type fails
+}
+
+// fakeLinearRelation is From <Type> To, by identifier.
+type fakeLinearRelation struct {
+	ID, Type, From, To string
 }
 
 type fakeLinearIssue struct {
@@ -42,6 +58,12 @@ type fakeLinearIssue struct {
 	Priority    int
 	CreatedAt   string
 	UpdatedAt   string
+	Comments    []fakeLinearComment
+}
+
+type fakeLinearComment struct {
+	ID, Body, CreatedAt string
+	User                issues.LinearUser
 }
 
 func newFakeLinearServer() *fakeLinearServer {
@@ -184,7 +206,13 @@ func (s *fakeLinearServer) encodeIssue(it *fakeLinearIssue) map[string]any {
 		}
 	}
 	relNodes := []map[string]any{}
-	for _, bkey := range it.BlockedBy {
+	blockedBy := append([]string{}, it.BlockedBy...)
+	for _, r := range s.relations {
+		if r.Type == "blocks" && strings.EqualFold(r.To, it.Identifier) {
+			blockedBy = append(blockedBy, r.From)
+		}
+	}
+	for _, bkey := range blockedBy {
 		b := s.findIssue(bkey)
 		bType := "started"
 		bid := "id-" + bkey
@@ -231,6 +259,33 @@ func (s *fakeLinearServer) encodeIssue(it *fakeLinearIssue) map[string]any {
 	}
 }
 
+func (s *fakeLinearServer) sortedKeys() []string {
+	keys := make([]string, 0, len(s.issues))
+	for k := range s.issues {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
+}
+
+// encodeBrief is an issue as a relation or a child node carries it.
+func (s *fakeLinearServer) encodeBrief(it *fakeLinearIssue) map[string]any {
+	if it == nil {
+		return nil
+	}
+	st := s.stateByID(it.StateID)
+	lbls := []map[string]any{}
+	for _, lid := range it.LabelIDs {
+		if l, ok := s.labelByID(lid); ok {
+			lbls = append(lbls, map[string]any{"name": l.Name})
+		}
+	}
+	return map[string]any{
+		"id": it.ID, "identifier": it.Identifier, "title": it.Title, "priority": it.Priority,
+		"state": map[string]any{"name": st.Name, "type": st.Type}, "labels": map[string]any{"nodes": lbls},
+	}
+}
+
 func (s *fakeLinearServer) gql() issues.LinearGraphQL {
 	return func(query string, vars map[string]any) ([]byte, error) {
 		s.queries = append(s.queries, query)
@@ -248,12 +303,20 @@ func (s *fakeLinearServer) gql() issues.LinearGraphQL {
 					lblNodes = append(lblNodes, node)
 				}
 				nodes = append(nodes, map[string]any{
-					"id":     s.teamID,
-					"key":    s.teamKey,
-					"name":   s.teamName,
-					"states": map[string]any{"nodes": s.states},
-					"labels": map[string]any{"nodes": lblNodes},
+					"id":                    s.teamID,
+					"key":                   s.teamKey,
+					"name":                  s.teamName,
+					"triageEnabled":         s.triageEnabled,
+					"autoCloseParentIssues": s.autoClose,
+					"states":                map[string]any{"nodes": s.states},
+					"labels":                map[string]any{"nodes": lblNodes},
 				})
+			}
+			if key == "" {
+				nodes = append(nodes, map[string]any{"key": s.teamKey, "name": s.teamName})
+				for _, t := range s.otherTeams {
+					nodes = append(nodes, map[string]any{"key": t.Key, "name": t.Name})
+				}
 			}
 			return json.Marshal(map[string]any{
 				"data": map[string]any{
@@ -277,6 +340,100 @@ func (s *fakeLinearServer) gql() issues.LinearGraphQL {
 					},
 				},
 			})
+
+		case strings.Contains(query, "comments("):
+			id, _ := vars["id"].(string)
+			it := s.findIssue(id)
+			if it == nil {
+				return json.Marshal(map[string]any{"data": map[string]any{"issue": nil}})
+			}
+			nodes := []map[string]any{}
+			for _, c := range it.Comments {
+				nodes = append(nodes, map[string]any{
+					"id": c.ID, "body": c.Body, "url": "https://linear.app/test/comment/" + c.ID, "createdAt": c.CreatedAt,
+					"user": map[string]any{"id": c.User.ID, "name": c.User.Name, "displayName": c.User.DisplayName, "email": c.User.Email},
+				})
+			}
+			return json.Marshal(map[string]any{"data": map[string]any{"issue": map[string]any{"comments": map[string]any{
+				"nodes": nodes, "pageInfo": map[string]any{"hasNextPage": false, "endCursor": ""},
+			}}}})
+
+		case strings.Contains(query, "children(first: 100)"):
+			id, _ := vars["id"].(string)
+			it := s.findIssue(id)
+			if it == nil {
+				return json.Marshal(map[string]any{"data": map[string]any{"issue": nil}})
+			}
+			nodes := []map[string]any{}
+			for _, key := range s.sortedKeys() {
+				if other := s.issues[key]; strings.EqualFold(other.ParentKey, it.Identifier) {
+					nodes = append(nodes, s.encodeBrief(other))
+				}
+			}
+			return json.Marshal(map[string]any{"data": map[string]any{"issue": map[string]any{"children": map[string]any{"nodes": nodes}}}})
+
+		case strings.Contains(query, "relatedIssue {"):
+			id, _ := vars["id"].(string)
+			it := s.findIssue(id)
+			if it == nil {
+				return json.Marshal(map[string]any{"data": map[string]any{"issue": nil}})
+			}
+			out, in := []map[string]any{}, []map[string]any{}
+			for _, r := range s.relations {
+				if strings.EqualFold(r.From, it.Identifier) {
+					out = append(out, map[string]any{"id": r.ID, "type": r.Type, "relatedIssue": s.encodeBrief(s.findIssue(r.To))})
+				}
+				if strings.EqualFold(r.To, it.Identifier) {
+					in = append(in, map[string]any{"id": r.ID, "type": r.Type, "issue": s.encodeBrief(s.findIssue(r.From))})
+				}
+			}
+			return json.Marshal(map[string]any{"data": map[string]any{"issue": map[string]any{
+				"id": it.ID, "identifier": it.Identifier, "title": it.Title,
+				"relations": map[string]any{"nodes": out}, "inverseRelations": map[string]any{"nodes": in},
+			}}})
+
+		case strings.Contains(query, "issueCreate("):
+			input, _ := vars["input"].(map[string]any)
+			s.createCalls = append(s.createCalls, input)
+			n := 100 + len(s.createCalls)
+			key := fmt.Sprintf("%s-%d", s.teamKey, n)
+			title, _ := input["title"].(string)
+			it := s.addIssue(key, n, title, "", nil)
+			it.Description, _ = input["description"].(string)
+			it.StateID, _ = input["stateId"].(string)
+			if ids, ok := input["labelIds"].([]string); ok {
+				it.LabelIDs = append([]string{}, ids...)
+			}
+			if p, ok := input["priority"].(int); ok {
+				it.Priority = p
+			}
+			return json.Marshal(map[string]any{"data": map[string]any{"issueCreate": map[string]any{
+				"success": true, "issue": map[string]any{"id": it.ID, "identifier": it.Identifier, "url": it.URL},
+			}}})
+
+		case strings.Contains(query, "issueRelationCreate("):
+			input, _ := vars["input"].(map[string]any)
+			s.relationCalls = append(s.relationCalls, input)
+			typ, _ := input["type"].(string)
+			if s.failRelationOn != "" && s.failRelationOn == typ {
+				return []byte(`{"errors":[{"message":"injected issueRelationCreate failure"}]}`), nil
+			}
+			from, _ := input["issueId"].(string)
+			to, _ := input["relatedIssueId"].(string)
+			a, b := s.findIssue(from), s.findIssue(to)
+			if a == nil || b == nil {
+				return nil, fmt.Errorf("relation between unknown issues %s %s", from, to)
+			}
+			s.nextRelation++
+			s.relations = append(s.relations, fakeLinearRelation{ID: fmt.Sprintf("rel-%d", s.nextRelation), Type: typ, From: a.Identifier, To: b.Identifier})
+			return json.Marshal(map[string]any{"data": map[string]any{"issueRelationCreate": map[string]any{"success": true}}})
+
+		case strings.Contains(query, "issueRelationDelete("):
+			id, _ := vars["id"].(string)
+			s.relationCalls = append(s.relationCalls, map[string]any{"delete": id})
+			before := len(s.relations)
+			s.relations = slices.DeleteFunc(s.relations, func(r fakeLinearRelation) bool { return r.ID == id })
+			return json.Marshal(map[string]any{"data": map[string]any{"issueRelationDelete": map[string]any{"success": len(s.relations) < before}}})
 
 		case strings.Contains(query, "issue(id:"):
 			id, _ := vars["id"].(string)
@@ -317,6 +474,29 @@ func (s *fakeLinearServer) gql() issues.LinearGraphQL {
 			}
 			if sid, ok := input["stateId"].(string); ok && sid != "" {
 				it.StateID = sid
+			}
+			if p, ok := input["priority"].(int); ok {
+				it.Priority = p
+			}
+			if pid, ok := input["parentId"]; ok {
+				it.ParentKey = ""
+				if id, _ := pid.(string); id != "" {
+					p := s.findIssue(id)
+					if p == nil {
+						return nil, fmt.Errorf("parent %s not found", id)
+					}
+					it.ParentKey = p.Identifier
+				}
+			}
+			if add, ok := input["addedLabelIds"].([]string); ok {
+				for _, id := range add {
+					if !slices.Contains(it.LabelIDs, id) {
+						it.LabelIDs = append(it.LabelIDs, id)
+					}
+				}
+			}
+			if rm, ok := input["removedLabelIds"].([]string); ok {
+				it.LabelIDs = slices.DeleteFunc(it.LabelIDs, func(id string) bool { return slices.Contains(rm, id) })
 			}
 			if rawIDs, ok := input["labelIds"].([]string); ok {
 				it.LabelIDs = append([]string{}, rawIDs...)
@@ -378,20 +558,11 @@ func runLinear(p project, f *fake, git func([]string) (string, error), srv *fake
 	}, append([]string{"issues"}, argv...)...)
 }
 
-func TestLinearStillRefusesNonStageWriteCommands(t *testing.T) {
+func TestLinearStillRefusesOnlyTheCommandsLinearHasNoWayFor(t *testing.T) {
 	p := docsWith(t, nil, str(linearStageTracker), "")
 	body := fileWith(t, goodBody)
 	refusedCmds := map[string][]string{
-		"new":      {"new", p.docs, "标题", body},
-		"priority": {"priority", p.docs, "P0", "1"},
-		"kind":     {"kind", p.docs, "1", "bug"},
-		"type":     {"type", p.docs, "1", "seo"},
-		"note":     {"note", p.docs, "1", body},
-		"sub":      {"sub", "list", p.docs, "1"},
-		"block":    {"block", "list", p.docs, "1"},
-		"backlog":  {"backlog", p.docs},
-		"labels":   {"labels", p.docs},
-		"migrate":  {"migrate", p.docs},
+		"migrate": {"migrate", p.docs},
 	}
 	for cmd, argv := range refusedCmds {
 		r := cli(p, nil, nil, append([]string{"issues"}, argv...)...)
@@ -400,6 +571,25 @@ func TestLinearStillRefusesNonStageWriteCommands(t *testing.T) {
 		if !strings.Contains(r.err, "「"+cmd+"」") {
 			t.Errorf("%s: want refusal naming %q, got %s", cmd, cmd, r.err)
 		}
+		if strings.Contains(r.err, "MCP") {
+			t.Errorf("%s: refusal still sends the session to the Linear connector: %s", cmd, r.err)
+		}
+	}
+	// on Linear, the field commands go through the provider (here: the fake server) and exit 0
+	srv := newFakeLinearServer()
+	srv.addIssue("FA-1", 1, "一个 issue", "Backlog", nil)
+	for _, argv := range [][]string{
+		{"priority", p.docs, "P0", "FA-1"},
+		{"note", p.docs, "FA-1", body},
+		{"read", p.docs, "FA-1"},
+		{"backlog", p.docs},
+		{"labels", p.docs},
+		{"sub", "list", p.docs, "FA-1"},
+		{"block", "list", p.docs, "FA-1"},
+		{"related", "list", p.docs, "FA-1"},
+	} {
+		r := runLinear(p, nil, nil, srv, argv...)
+		eq(t, r.code, 0, argv[0], r.err)
 	}
 	f := newFake()
 	r := run(p, f, "new", p.docs, "跨仓库问题", body, "--repo=plugin/repo")
