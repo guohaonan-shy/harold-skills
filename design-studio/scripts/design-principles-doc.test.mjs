@@ -1,11 +1,13 @@
 /**
  * Tripwire — the design principles `uiux-design` reads before drawing describe one flow, say each AI tell in one
- * place, keep the must-read pair short, and drop the retired Open Design textbook files.
+ * place, keep the five-level precedence in `design-law.md` only, keep the must-read pair short, and drop the retired
+ * Open Design textbook files.
  *
  * Catches: the old static protocol (sign-off before pixels, the React port) coming back into `references/`; a tell
- * named in more than one file; `drawing.md` + `design/design-law.md` growing past 2000 words; retired textbook
- * references (`laws-of-ux`, `accessibility-baseline`, `critique`) coming back; or `drawing.md` losing a pointer to
- * any of the 5 live principle files.
+ * named in more than one file; `taste-file.md` repeating the five-level precedence list or dropping its pointer to
+ * `design-law.md` or conflict handling; `drawing.md` + `design/design-law.md` growing past 2000 words; retired
+ * textbook references (`laws-of-ux`, `accessibility-baseline`, `critique`) coming back; or `drawing.md` losing a
+ * pointer to any of the 5 live principle files.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -67,4 +69,45 @@ test('drawing.md says when to read each principle file', () => {
   for (const name of ['design-law', 'slop', 'copy', 'landing', 'motion']) {
     assert.match(drawing, new RegExp(`\\]\\(design/${name}\\.md\\)`), `drawing.md has no pointer to design/${name}.md`);
   }
+});
+
+test('the five-level precedence lives only in design/design-law.md; taste-file.md points at it and keeps conflict handling', () => {
+  const designLaw = docs.find((d) => d.name === join('design', 'design-law.md')).text;
+  assert.match(designLaw, /^## Whose word wins$/m, 'design-law.md must hold the Whose word wins section');
+  const whoseStart = designLaw.indexOf('## Whose word wins');
+  const whoseEnd = designLaw.indexOf('\n## ', whoseStart + 1);
+  const whoseSection = whoseEnd < 0 ? designLaw.slice(whoseStart) : designLaw.slice(whoseStart, whoseEnd);
+  for (const level of ['1.', '2.', '3.', '4.', '5.']) {
+    assert.ok(whoseSection.includes(`\n${level} `), `design-law.md Whose word wins is missing level ${level}`);
+  }
+
+  const tasteFile = readFileSync(join(pluginRoot, 'skills', 'taste', 'references', 'taste-file.md'), 'utf8');
+  const precStart = tasteFile.indexOf('## 听谁的优先级');
+  assert.ok(precStart >= 0, 'taste-file.md must keep the ## 听谁的优先级 section');
+  const precEnd = tasteFile.indexOf('\n## ', precStart + 1);
+  const precSection = precEnd < 0 ? tasteFile.slice(precStart) : tasteFile.slice(precStart, precEnd);
+
+  assert.match(
+    precSection,
+    /\]\(\.\.\/\.\.\/uiux-design\/references\/design\/design-law\.md\)/,
+    'taste-file.md must link to ../../uiux-design/references/design/design-law.md',
+  );
+  assert.match(precSection, /Whose word wins/, 'taste-file.md must point to the Whose word wins section');
+  for (const repeated of ['无障碍底线', '人这次说的', '插件通用设计原则']) {
+    assert.ok(!precSection.includes(repeated), `taste-file.md repeats precedence item: ${repeated}`);
+  }
+  assert.doesNotMatch(precSection, /^\d+\.\s/m, 'taste-file.md must not repeat a numbered precedence list');
+  assert.match(precSection, /\*\*冲突处理\*\*[^\n]*并排摆给人/, 'taste-file.md must keep its conflict handling rule');
+
+  const tasteSkill = readFileSync(join(pluginRoot, 'skills', 'taste', 'SKILL.md'), 'utf8');
+  assert.match(
+    tasteSkill,
+    /\[`references\/taste-file\.md`\]\(references\/taste-file\.md\)（[^）]*冲突处理[^）]*）/,
+    'taste/SKILL.md pointer summary for taste-file.md must mention 冲突处理',
+  );
+  assert.doesNotMatch(
+    tasteSkill,
+    /\[`references\/taste-file\.md`\]\(references\/taste-file\.md\)（[^）]*优先级顺序[^）]*）/,
+    'taste/SKILL.md pointer summary for taste-file.md must not say 优先级顺序',
+  );
 });
