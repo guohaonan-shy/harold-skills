@@ -130,6 +130,9 @@ func TestMain(m *testing.M) {
 	if fakeBin != "" {
 		os.RemoveAll(fakeBin)
 	}
+	if fakeAgyBin != "" {
+		os.RemoveAll(fakeAgyBin)
+	}
 	os.Exit(code)
 }
 
@@ -705,6 +708,7 @@ func TestEveryAgentCommandIsInTheRegistryForSessions(t *testing.T) {
 		"agent codex run":     "session",
 		"agent codex image":   "session",
 		"agent claude run":    "session",
+		"agent agy run":       "session",
 	}
 	if len(got) != len(want) {
 		t.Fatalf("agent commands = %v, want %v", got, want)

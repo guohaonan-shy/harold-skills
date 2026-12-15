@@ -465,7 +465,10 @@ func ReadSessionWith(path string, d Deps, scope PluginScope) (Session, error) {
 	if events := streamEvents(text); events != nil {
 		return readStream(path, text, events, d, scope), nil
 	}
-	return Session{}, fmt.Errorf("认不出 %s 的日志格式：既不是 Claude Code 的会话日志（一行一条 JSON，记录带 sessionId），也不是 claude -p --output-format stream-json 的事件流（事件带 session_id）", path)
+	if agyEvents := agyStreamEvents(text); agyEvents != nil {
+		return readAgyStream(path, text, agyEvents, d, scope), nil
+	}
+	return Session{}, fmt.Errorf("认不出 %s 的日志格式：既不是 Claude Code 的会话日志（一行一条 JSON，记录带 sessionId），也不是 claude -p / agy -p --output-format stream-json 的事件流", path)
 }
 
 // readTranscript reads a session log and its subagent logs.
