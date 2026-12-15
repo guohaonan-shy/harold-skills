@@ -98,7 +98,13 @@ test('Antigravity hooks.json executes SessionStart, PreToolUse, and PostToolUse 
   const hook = cfg['idea-loop'];
   assert.ok(hook, 'hooks.json must have top-level idea-loop key');
   assert.equal(hook.SessionStart.length, 3);
+  assert.equal(hook.PreToolUse.length, 2);
   assert.equal(hook.PreToolUse[0].matcher, 'run_command');
+  assert.equal(hook.PreToolUse[1].matcher, 'call_mcp_tool');
+  assert.deepEqual(
+    hook.PreToolUse[1].hooks.map((h) => h.command),
+    ['./bin/dyna issues guard --hook'],
+  );
   assert.equal(hook.PostToolUse[0].matcher, 'write_file|edit_file');
   assert.equal(hook.PostToolUse.length, 1);
 
@@ -157,6 +163,43 @@ test('Antigravity hooks.json executes SessionStart, PreToolUse, and PostToolUse 
     });
     assert.equal(preAllow.status, 0, preAllow.stderr);
     assert.deepEqual(JSON.parse(preAllow.stdout), { decision: 'allow' });
+
+    const mcpCommand = hook.PreToolUse[1].hooks[0].command;
+    const mcpSaveIssue = runHook(mcpCommand, {
+      conversationId: 'conv-1',
+      hookEventName: 'PreToolUse',
+      cwd: ws,
+      toolCall: { id: 'tc-mcp-1', name: 'call_mcp_tool', args: { ServerName: 'linear-mock_linear', ToolName: 'save_issue' } },
+    });
+    assert.equal(mcpSaveIssue.status, 0, mcpSaveIssue.stderr);
+    const mcpSaveIssueJson = JSON.parse(mcpSaveIssue.stdout);
+    assert.equal(mcpSaveIssueJson.decision, 'deny');
+    assert.match(mcpSaveIssueJson.reason, /dyna issues new/);
+
+    const mcpSaveComment = runHook(mcpCommand, {
+      conversationId: 'conv-1',
+      hookEventName: 'PreToolUse',
+      cwd: ws,
+      toolCall: { id: 'tc-mcp-2', name: 'call_mcp_tool', args: { ServerName: 'linear', ToolName: 'save_comment' } },
+    });
+    assert.equal(mcpSaveComment.status, 0, mcpSaveComment.stderr);
+    const mcpSaveCommentJson = JSON.parse(mcpSaveComment.stdout);
+    assert.equal(mcpSaveCommentJson.decision, 'deny');
+    assert.match(mcpSaveCommentJson.reason, /dyna issues note/);
+
+    for (const args of [
+      { ServerName: 'Linear', ToolName: 'get_issue' },
+      { ServerName: 'supabase', ToolName: 'execute_sql' },
+    ]) {
+      const mcpAllow = runHook(mcpCommand, {
+        conversationId: 'conv-1',
+        hookEventName: 'PreToolUse',
+        cwd: ws,
+        toolCall: { id: 'tc-mcp-allow', name: 'call_mcp_tool', args },
+      });
+      assert.equal(mcpAllow.status, 0, mcpAllow.stderr);
+      assert.deepEqual(JSON.parse(mcpAllow.stdout), { decision: 'allow' });
+    }
 
     // 4. PostToolUse feedback returns exit 0 + {"overwriteResult":"..."} on broken spec
     const badSpec = join(ws, 'docs', 'spec', 'demo', 'demo.md');

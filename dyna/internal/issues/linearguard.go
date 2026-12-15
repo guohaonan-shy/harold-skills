@@ -4,7 +4,8 @@ import "strings"
 
 // Writes to a Linear connector (the MCP service that gives a session its Linear tools) go through dyna issues, so
 // that a write the idea-loop flow depends on (state, label groups, comment marker) is made the one way the
-// commands make it. The guard looks at the tool's full name only: mcp__<service>__<tool>.
+// commands make it. The guard checks either the tool's full name (mcp__<service>__<tool>) or the (service, short)
+// pair from a call_mcp_tool payload.
 
 // linearReadPrefixes are the short-name prefixes of a connector's read tools; whoami is the one read tool without one.
 var linearReadPrefixes = []string{"get_", "list_", "search_", "extract_"}
@@ -37,6 +38,16 @@ func LinearConnectorWrite(tool string) (string, bool) {
 		return "", false
 	}
 	service, short := strings.Join(parts[1:len(parts)-1], "__"), parts[len(parts)-1]
+	return LinearConnectorWriteTool(service, short)
+}
+
+// LinearConnectorWriteTool reports whether an MCP call with service and short tool name is a write tool of a Linear
+// connector, and what the session is told. Empty service or short name is allowed so incomplete payloads do not trip
+// the fail-closed check.
+func LinearConnectorWriteTool(service, short string) (string, bool) {
+	if service == "" || short == "" {
+		return "", false
+	}
 	if !strings.Contains(strings.ToLower(service), "linear") {
 		return "", false
 	}

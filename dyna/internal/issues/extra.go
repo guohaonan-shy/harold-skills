@@ -267,6 +267,11 @@ func guardCommand(d Deps) *cobra.Command {
 				if msg, write := LinearConnectorWrite(ev.ToolName); write {
 					return ev.PreToolDeny(d.out(), msg)
 				}
+				if ev.ToolName == "call_mcp_tool" {
+					if msg, write := LinearConnectorWriteTool(ev.MCPServer, ev.MCPTool); write {
+						return ev.PreToolDeny(d.out(), msg)
+					}
+				}
 				if !ev.IsShellTool() {
 					return ev.PreToolAllow(d.out())
 				}
