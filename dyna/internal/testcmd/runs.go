@@ -15,6 +15,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/calllog"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/proctree"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
@@ -67,16 +68,17 @@ func openRun(dir string, stderr io.Writer) (*run, error) {
 	return r, nil
 }
 
-// env is base with TMPDIR pointed into the run (and the built dyna handed over).
+// env is base with TMPDIR pointed into the run, the call log off for every dyna the child starts (and the built
+// dyna handed over).
 func (r *run) env(base []string) []string {
-	out := make([]string, 0, len(base)+2)
+	out := make([]string, 0, len(base)+3)
 	for _, kv := range base {
-		if strings.HasPrefix(kv, "TMPDIR=") || strings.HasPrefix(kv, envTestBin+"=") {
+		if strings.HasPrefix(kv, "TMPDIR=") || strings.HasPrefix(kv, envTestBin+"=") || strings.HasPrefix(kv, calllog.EnvOff+"=") {
 			continue
 		}
 		out = append(out, kv)
 	}
-	out = append(out, "TMPDIR="+r.tmp)
+	out = append(out, "TMPDIR="+r.tmp, calllog.EnvOff+"=1")
 	if r.bin != "" {
 		out = append(out, envTestBin+"="+r.bin)
 	}
@@ -164,7 +166,7 @@ func groupRunner(ctx context.Context, dir, name string, args, env []string, stdo
 func execCommand(d Deps) *cobra.Command {
 	c := &cobra.Command{
 		Use:           "exec -- <命令> [参数…]",
-		Short:         "在本次运行自己的临时目录里跑一条命令（测试、eval）：子进程的 TMPDIR 指到 $TMPDIR/dyna-runs/run-*/tmp，仓库里有 dyna 源码就先编一份经 DYNA_TEST_BIN 交给它；跑完、失败、被中断都停掉它起的进程、删掉这个目录；开始时先删以前被强停留下的；退出码照子进程的",
+		Short:         "在本次运行自己的临时目录里跑一条命令（测试、eval）：子进程的 TMPDIR 指到 $TMPDIR/dyna-runs/run-*/tmp，仓库里有 dyna 源码就先编一份经 DYNA_TEST_BIN 交给它；子进程带 DYNA_NO_CALL_LOG=1，它起的 dyna 不写本机调用记录；跑完、失败、被中断都停掉它起的进程、删掉这个目录；开始时先删以前被强停留下的；退出码照子进程的",
 		Args:          cobra.MinimumNArgs(1),
 		SilenceUsage:  true,
 		SilenceErrors: true,

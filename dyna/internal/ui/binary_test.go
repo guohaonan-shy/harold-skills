@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"sync"
 	"testing"
+
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/calllog"
 )
 
 var (
@@ -36,10 +38,10 @@ func buildDyna(t *testing.T) string {
 	return builtPath
 }
 
-// asHome points the child process's HOME at the temporary directory the binary was built in: the real binary writes
-// a call line into ~/.idea-loop/log, and a test run must not leave lines in the machine's own.
+// asHome points the child process's HOME at the temporary directory the binary was built in and turns its call log
+// off: a test run must not leave lines in the machine's own ~/.idea-loop/log.
 func asHome(cmd *exec.Cmd) *exec.Cmd {
-	cmd.Env = append(os.Environ(), "HOME="+builtDir)
+	cmd.Env = append(os.Environ(), "HOME="+builtDir, calllog.EnvOff+"=1")
 	return cmd
 }
 

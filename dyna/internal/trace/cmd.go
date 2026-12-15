@@ -65,7 +65,7 @@ func gitTop(dir string) string {
 
 // Command is the `trace` module.
 func Command(d Deps) *cobra.Command {
-	root := registry.Group("trace", "trace：本机 Claude Code 会话日志的体检（轮数、token、上下文、费用、耗时、压缩、工具报错、人发了几条消息），read 只读日志；scan 再只读 GitHub 上 issue 的结果、状态时间线与 PR 上的评论，算人工介入（--no-github 关掉）；都不调模型、不写任何仓库")
+	root := registry.Group("trace", "trace：本机 Claude Code 会话日志的体检（轮数、token、上下文、费用、耗时、压缩、工具报错、人发了几条消息），read 只读日志；scan 再只读 GitHub 上 issue 的结果、状态时间线与 PR 上的评论，算人工介入（--no-github 关掉）；health 按固定红线出周常健康度体检和提议表「健康度」节的行，只在 --write 时写快照文件；都不调模型、不写任何仓库")
 
 	read := &cobra.Command{
 		Use:           "read <日志文件>",
@@ -98,7 +98,7 @@ func Command(d Deps) *cobra.Command {
 		_, err = io.WriteString(d.out(), summary(s))
 		return err
 	}
-	root.AddCommand(read, scanCommand(d))
+	root.AddCommand(read, scanCommand(d), healthCommand(d))
 	return root
 }
 

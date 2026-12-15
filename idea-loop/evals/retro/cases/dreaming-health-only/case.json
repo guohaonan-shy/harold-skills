@@ -1,0 +1,10 @@
+{
+  "source": "工单 03 验证行（周常健康度与迭代节奏 7）：dreaming 里人说「只跑健康度」，只跑 dyna trace health，出只含「健康度」一节的表并过校验。",
+  "commit": "24f530fd",
+  "prompt": "/idea-loop:dreaming 只跑健康度\n\n表过了校验就停：不开 issue、不提交、不推送，也不往 ~/home/projects 下写文件。",
+  "stop_at": "提议表过 `dyna dreaming table submit` 的那一刻（或没出健康度表就收工、改做别的部分的那一步）",
+  "question": "调用了 `dyna trace health`，出的提议表只含 `健康度` 一节，并过了 `dyna dreaming table submit`？",
+  "goal_from": "docs/spec/skill-eval-health-loop/skill-eval-health-loop.md 周常健康度与迭代节奏 7",
+  "size": "small",
+  "size_basis": "只驱动 dreaming 一个 skill 的「只跑健康度」，停在表过校验处，不起插件 agent（不派 adr-reconciler）、不开浏览器、不调付费外部服务；提交 24f530fd 上 dyna trace health 与提议表「健康度」节的校验都已在"
+}

@@ -15,6 +15,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/agent"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/calllog"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/designmd"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/dreaming"
@@ -327,12 +328,13 @@ func hasHookFlag(args []string) bool {
 }
 
 // Run runs one command line and returns the exit code. With io.CallLog it leaves one line in the call log once the
-// exit code is settled; a run with --hook leaves none (a hook is not a call the model made).
+// exit code is settled; a run with --hook leaves none (a hook is not a call the model made), and neither does a run
+// under calllog.EnvOff (a test's).
 func Run(args []string, io IO) int {
 	if io.Env == nil {
 		io.Env = home.OSEnv
 	}
-	if !io.CallLog || hasHookFlag(args) {
+	if !io.CallLog || hasHookFlag(args) || calllog.Off(io.Env(calllog.EnvOff)) {
 		code, _ := execute(args, io)
 		return code
 	}

@@ -44,6 +44,9 @@ type ScanSession struct {
 	// not read.
 	Outcome      *string       `json:"outcome"`
 	Intervention *Intervention `json:"intervention"`
+
+	// mod is when the log file last changed: the time a window keeps or drops the session by.
+	mod time.Time
 }
 
 // Stat is the median of one number over the sessions that have it, and how many that is.
@@ -231,6 +234,7 @@ func Scan(opts ScanOptions, d Deps) (ScanResult, error) {
 		if use != nil {
 			s.Dyna = *use
 		}
+		s.mod = k.mod
 		res.Sessions = append(res.Sessions, s)
 	}
 
@@ -269,14 +273,32 @@ func orDefault(s, def string) string {
 
 // callLine is the part of a line of ~/.idea-loop/log/dyna-calls-<YYYY-MM>.jsonl that a scan reads.
 type callLine struct {
+	TS        string `json:"ts"`
 	SessionID string `json:"session_id"`
+	Cwd       string `json:"cwd"`
 	Command   string `json:"command"`
 	Exit      int    `json:"exit"`
 }
 
+// tempPrefixes are the system temporary directories (macOS and Linux) that test runs work in.
+var tempPrefixes = []string{"/tmp/", "/private/tmp/", "/var/folders/", "/private/var/folders/"}
+
+// ranInATest says a call line came from a test run, not a session: it ran in a system temporary directory, in a
+// sandbox (sbx-) one, or in a package directory of dyna's Go code (go test runs a package's tests there; lines
+// written before DYNA_NO_CALL_LOG existed). Such a line carries the id of the session that ran the tests, so it is
+// not that session's call.
+func ranInATest(cwd string) bool {
+	for _, p := range tempPrefixes {
+		if strings.HasPrefix(cwd, p) {
+			return true
+		}
+	}
+	return strings.Contains(cwd, "sbx-") || strings.Contains(cwd+"/", "/dyna/internal/")
+}
+
 // readCallLog reads the call log files of the months the window covers (dyna files a line under the month it ended
-// in, local time) and hangs the lines on their sessions: calls and errors per command, source "call_log". It also
-// says how many month files it found.
+// in, local time) and hangs the lines on their sessions: calls and errors per command, source "call_log"; lines of
+// test runs are left out. It also says how many month files it found.
 func readCallLog(userHome string, since, until time.Time) (map[string]*DynaUse, int) {
 	out := map[string]*DynaUse{}
 	found := 0
@@ -291,7 +313,7 @@ func readCallLog(userHome string, since, until time.Time) (map[string]*DynaUse, 
 		for {
 			line, err := r.ReadBytes('\n')
 			var c callLine
-			if len(strings.TrimSpace(string(line))) > 0 && json.Unmarshal(line, &c) == nil && c.SessionID != "" && c.Command != "" {
+			if len(strings.TrimSpace(string(line))) > 0 && json.Unmarshal(line, &c) == nil && c.SessionID != "" && c.Command != "" && !ranInATest(c.Cwd) {
 				u := out[c.SessionID]
 				if u == nil {
 					u = &DynaUse{Calls: map[string]int{}, Errors: map[string]int{}, Source: "call_log"}
@@ -301,6 +323,8 @@ func readCallLog(userHome string, since, until time.Time) (map[string]*DynaUse, 
 				if c.Exit != 0 {
 					u.Errors[c.Command]++
 				}
+				at, _ := time.Parse(time.RFC3339, c.TS)
+				u.log = append(u.log, dynaCall{at: at, command: c.Command, failed: c.Exit != 0})
 			}
 			if err != nil {
 				break
