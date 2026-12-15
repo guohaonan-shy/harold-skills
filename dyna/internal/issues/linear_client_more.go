@@ -11,11 +11,12 @@ import (
 
 // LinearComment is one comment on a Linear issue.
 type LinearComment struct {
-	ID        string
-	Body      string
-	URL       string
-	CreatedAt string
-	User      *LinearUser
+	ID         string
+	Body       string
+	URL        string
+	CreatedAt  string
+	ResolvedAt string
+	User       *LinearUser
 }
 
 const queryIssueComments = `query($id: String!, $after: String) {
@@ -26,6 +27,7 @@ const queryIssueComments = `query($id: String!, $after: String) {
         body
         url
         createdAt
+        resolvedAt
         user {
           id
           name
@@ -54,11 +56,12 @@ func (c *LinearClient) Comments(idOrKey string) ([]LinearComment, error) {
 			Issue *struct {
 				Comments struct {
 					Nodes []struct {
-						ID        string      `json:"id"`
-						Body      string      `json:"body"`
-						URL       string      `json:"url"`
-						CreatedAt string      `json:"createdAt"`
-						User      *LinearUser `json:"user"`
+						ID         string      `json:"id"`
+						Body       string      `json:"body"`
+						URL        string      `json:"url"`
+						CreatedAt  string      `json:"createdAt"`
+						ResolvedAt string      `json:"resolvedAt"`
+						User       *LinearUser `json:"user"`
 					} `json:"nodes"`
 					PageInfo struct {
 						HasNextPage bool   `json:"hasNextPage"`
@@ -74,7 +77,7 @@ func (c *LinearClient) Comments(idOrKey string) ([]LinearComment, error) {
 			return nil, fmt.Errorf("Linear 中找不到 issue「%s」", idOrKey)
 		}
 		for _, n := range resp.Issue.Comments.Nodes {
-			out = append(out, LinearComment{ID: n.ID, Body: n.Body, URL: n.URL, CreatedAt: n.CreatedAt, User: n.User})
+			out = append(out, LinearComment{ID: n.ID, Body: n.Body, URL: n.URL, CreatedAt: n.CreatedAt, ResolvedAt: n.ResolvedAt, User: n.User})
 		}
 		pi := resp.Issue.Comments.PageInfo
 		if !pi.HasNextPage || pi.EndCursor == "" {

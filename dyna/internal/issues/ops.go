@@ -805,27 +805,27 @@ func Candidates(gh GH, limit int, state string) ([]Candidate, error) {
 
 const minute = time.Minute
 
-func lastComment(gh GH, n int) (body, createdAt string, found bool, err error) {
-	for page := 1; ; page++ {
-		raw, err := gh([]string{"api", fmt.Sprintf("repos/{owner}/{repo}/issues/%d/comments?per_page=%d&page=%d", n, pageSize, page)})
-		if err != nil {
-			return "", "", false, err
-		}
-		var rows []struct {
-			Body      string `json:"body"`
-			CreatedAt string `json:"created_at"`
-		}
-		if err := decode(raw, &rows); err != nil {
-			return "", "", false, err
-		}
-		if len(rows) > 0 {
-			last := rows[len(rows)-1]
-			body, createdAt, found = last.Body, last.CreatedAt, true
-		}
-		if len(rows) < pageSize {
-			return body, createdAt, found, nil
+func lastUnhiddenComment(gh GH, n int) (body, createdAt string, found bool, err error) {
+	raw, err := gh([]string{"issue", "view", fmt.Sprint(n), "--json", "comments"})
+	if err != nil {
+		return "", "", false, err
+	}
+	var v struct {
+		Comments []struct {
+			Body        string `json:"body"`
+			CreatedAt   string `json:"createdAt"`
+			IsMinimized bool   `json:"isMinimized"`
+		} `json:"comments"`
+	}
+	if err := decode(raw, &v); err != nil {
+		return "", "", false, err
+	}
+	for i := len(v.Comments) - 1; i >= 0; i-- {
+		if !v.Comments[i].IsMinimized {
+			return v.Comments[i].Body, v.Comments[i].CreatedAt, true, nil
 		}
 	}
+	return "", "", false, nil
 }
 
 // BacklogRow is an issue the weekly triage should look at.
@@ -836,8 +836,8 @@ type BacklogRow struct {
 	CreatedAt *string  `json:"createdAt"`
 }
 
-// Backlog are the open issues with no status:* label, oldest first, at most limit. One whose newest comment is
-// triage's 「还要你补」 and that has not been updated since (up to a minute after the comment, which the comment
+// Backlog are the open issues with no status:* label, oldest first, at most limit. One whose newest unhidden comment
+// is triage's 「还要你补」 and that has not been updated since (up to a minute after the comment, which the comment
 // itself causes) is left out and does not use up the limit: nobody has answered, asking again is noise. Comments
 // are read only for the issues that would otherwise be listed.
 func Backlog(gh GH, limit int) ([]BacklogRow, error) {
@@ -857,7 +857,7 @@ func Backlog(gh GH, limit int) ([]BacklogRow, error) {
 		if len(out) >= limit {
 			break
 		}
-		body, created, found, err := lastComment(gh, it.Number)
+		body, created, found, err := lastUnhiddenComment(gh, it.Number)
 		if err != nil {
 			return nil, err
 		}
@@ -1318,8 +1318,7 @@ func CheckState(gh GH, docs, state string, ref spec.IssueRef, o FlipOpts) (line 
 }
 
 // SetState makes checked flips: every one is checked before any is made, so one refusal leaves them all where
-// they were. A flip to done opens its comment with the PRs that were merged (「合并的 PR：o/r#10、o/api#20。」); a
-// comment the caller gave follows.
+// they were. Only an explicit comment from the caller is posted.
 func SetState(gh GH, docs, state string, numbers []int, o FlipOpts) ([]string, error) {
 	o.From = nil // a flip that writes always reads the issue
 	var flips []flip
@@ -1332,19 +1331,7 @@ func SetState(gh GH, docs, state string, numbers []int, o FlipOpts) ([]string, e
 	}
 	var lines []string
 	for _, f := range flips {
-		prefix := ""
-		if state == "done" {
-			var merged []PR
-			for _, p := range f.prs {
-				if p.State == "merged" {
-					merged = append(merged, p)
-				}
-			}
-			if len(merged) > 0 {
-				prefix = "合并的 PR：" + prList(merged) + "。"
-			}
-		}
-		if err := move(gh, *f.it, state, prefix+o.Comment); err != nil {
+		if err := move(gh, *f.it, state, o.Comment); err != nil {
 			var cre *closeRelabelError
 			if errors.As(err, &cre) {
 				return lines, fmt.Errorf("%w；#%d 已关闭（%s），status:* label 没去掉：网络恢复后重跑同一条命令补完", err, f.it.Number, cre.reason)
@@ -1436,7 +1423,11 @@ func Reconcile(gh GH, docs string, onClose func(n int) ([]string, error)) (done,
 	actions = filtered
 	gone, moved := map[int]bool{}, map[int]string{}
 	for _, a := range actions {
-		if err := move(gh, byNumber[a.N], a.To, fmt.Sprintf("%s，翻成 %s。", a.Why, a.To)); err != nil {
+		comment := ""
+		if a.To != "done" && a.To != "in-review" {
+			comment = fmt.Sprintf("%s，翻成 %s。", a.Why, a.To)
+		}
+		if err := move(gh, byNumber[a.N], a.To, comment); err != nil {
 			return done, problems, err
 		}
 		done = append(done, fmt.Sprintf("#%d: %s → %s（%s）", a.N, a.From, a.To, a.Why))

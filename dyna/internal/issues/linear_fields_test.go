@@ -61,7 +61,7 @@ func noMutation(t *testing.T, srv *fakeLinearServer) {
 	}
 }
 
-func TestLinearNotePostsOneCommentWithoutTheMarkerAndPrintsItsAddress(t *testing.T) {
+func TestLinearNotePostsOneCommentWithTheAIMarkerAndPrintsItsAddress(t *testing.T) {
 	p := docsWith(t, nil, str(linearStageTracker), "")
 	srv := newFakeLinearServer()
 	srv.addIssue("FA-7", 7, "重试", "Backlog", nil)
@@ -71,12 +71,20 @@ func TestLinearNotePostsOneCommentWithoutTheMarkerAndPrintsItsAddress(t *testing
 	eq(t, r.lines(), []string{"FA-7: 已评论 https://linear.app/test/comment/cmt-1"})
 	eq(t, len(srv.commentCalls), 1)
 	eq(t, srv.commentCalls[0]["issueId"], "id-FA-7")
-	eq(t, srv.commentCalls[0]["body"], "评估：成立。")
+	eq(t, srv.commentCalls[0]["body"], issues.AIMarker+"\n评估：成立。")
 	eq(t, len(srv.updateCalls), 0)
+
+	r2 := runLinear(p, nil, nil, srv, "note", p.docs, "FA-7", fileWith(t, issues.AIMarker+"\n已带标记"))
+	eq(t, r2.code, 0, r2.err)
+	eq(t, srv.commentCalls[1]["body"], issues.AIMarker+"\n已带标记")
+
+	r3 := runLinear(p, nil, nil, srv, "note", p.docs, "FA-7", fileWith(t, "🤖 idea-loop：旧前缀内容"))
+	eq(t, r3.code, 0, r3.err)
+	eq(t, srv.commentCalls[2]["body"], issues.AIMarker+"\n旧前缀内容")
 
 	empty := runLinear(p, nil, nil, srv, "note", p.docs, "FA-7", fileWith(t, "  \n"))
 	refused(t, empty, `评论是空的`)
-	eq(t, len(srv.commentCalls), 1)
+	eq(t, len(srv.commentCalls), 3)
 }
 
 func TestLinearPriorityMapsP0ToP3OntoOneToFourAndNoneOntoZero(t *testing.T) {
@@ -180,7 +188,7 @@ func TestLinearReadDownloadsTheUploadsAndOneFailureDoesNotFailTheRead(t *testing
 	other := issues.LinearUser{ID: "u-2", Name: "Ann", DisplayName: "ann"}
 	it.Comments = []fakeLinearComment{
 		{ID: "c2", Body: "第二条，另一张 https://uploads.linear.app/org/bbb/big.png", CreatedAt: "2026-12-02T00:00:00Z", User: other},
-		{ID: "c1", Body: "第一条，同一张 https://uploads.linear.app/org/aaa/shot.png", CreatedAt: "2026-12-01T00:00:00Z", User: srv.viewer.LinearUser},
+		{ID: "c1", Body: "第一条，同一张 https://uploads.linear.app/org/aaa/shot.png", CreatedAt: "2026-12-01T00:00:00Z", ResolvedAt: "2026-12-03T00:00:00Z", User: srv.viewer.LinearUser},
 	}
 	var asked []string
 	files := func(url string) ([]byte, error) {
@@ -207,7 +215,9 @@ func TestLinearReadDownloadsTheUploadsAndOneFailureDoesNotFailTheRead(t *testing
 	eq(t, got.Assignees, []string{"harold"})
 	eq(t, len(got.Comments), 2)
 	eq(t, got.Comments[0].Body, "第一条，同一张 https://uploads.linear.app/org/aaa/shot.png")
+	eq(t, got.Comments[0].Hidden, true)
 	eq(t, got.Comments[1].Author, "ann")
+	eq(t, got.Comments[1].Hidden, false)
 	eq(t, asked, []string{"https://uploads.linear.app/org/aaa/shot.png", "https://uploads.linear.app/org/ccc/3f2a9c", "https://uploads.linear.app/org/bbb/big.png"})
 	eq(t, len(got.Files), 3)
 	eq(t, got.Files[0].URL, "https://uploads.linear.app/org/aaa/shot.png")
@@ -274,6 +284,21 @@ func TestLinearBacklogSkipsWhatTriageAskedAndNobodyAnswered(t *testing.T) {
 	f := mk("FA-22", 22, "2026-12-02T12:00:00Z")
 	f.Comments = []fakeLinearComment{{ID: "f1", Body: "还要你补", CreatedAt: "2026-12-05T00:00:00Z", User: me}}
 	f.UpdatedAt = "2026-12-06T00:00:00Z"
+	g := mk("FA-23", 23, "2026-12-02T13:00:00Z")
+	g.Comments = []fakeLinearComment{{ID: "g1", Body: issues.AIMarker + "\n还要你补：日志", CreatedAt: "2026-12-05T00:00:00Z", User: other}}
+	g.UpdatedAt = "2026-12-05T00:00:30Z"
+	h := mk("FA-24", 24, "2026-12-02T14:00:00Z")
+	h.Comments = []fakeLinearComment{{ID: "h1", Body: "🤖 idea-loop：还要你补：旧前缀", CreatedAt: "2026-12-05T00:00:00Z", User: other}}
+	h.UpdatedAt = "2026-12-05T00:00:30Z"
+	j := mk("FA-25", 25, "2026-12-02T15:00:00Z")
+	j.Comments = []fakeLinearComment{{ID: "j1", Body: issues.AIMarker + "\n还要你补：已隐藏不挡", CreatedAt: "2026-12-05T00:00:00Z", ResolvedAt: "2026-12-05T00:00:10Z", User: me}}
+	j.UpdatedAt = "2026-12-05T00:00:30Z"
+	k := mk("FA-26", 26, "2026-12-02T16:00:00Z")
+	k.Comments = []fakeLinearComment{
+		{ID: "k1", Body: issues.AIMarker + "\n还要你补：未隐藏", CreatedAt: "2026-12-05T00:00:00Z", User: other},
+		{ID: "k2", Body: issues.AIMarker + "\n过时草稿", CreatedAt: "2026-12-05T00:00:10Z", ResolvedAt: "2026-12-05T00:00:15Z", User: other},
+	}
+	k.UpdatedAt = "2026-12-05T00:00:30Z"
 	srv.addIssue("FA-40", 40, "triage 的", "Backlog", []string{"triage"})
 
 	r := runLinear(p, nil, nil, srv, "backlog", p.docs)
@@ -284,7 +309,7 @@ func TestLinearBacklogSkipsWhatTriageAskedAndNobodyAnswered(t *testing.T) {
 	for _, row := range rows {
 		keys = append(keys, row.Number)
 	}
-	eq(t, keys, []string{"FA-21", "FA-22", "FA-30"})
+	eq(t, keys, []string{"FA-21", "FA-22", "FA-25", "FA-30"})
 
 	limited := runLinear(p, nil, nil, srv, "backlog", p.docs, "1")
 	must(t, json.Unmarshal([]byte(limited.out), &rows))

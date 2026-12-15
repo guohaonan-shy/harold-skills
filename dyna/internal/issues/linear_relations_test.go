@@ -206,7 +206,7 @@ func TestLinearSetCanceledDuplicateOfWritesTheStageThenTheDuplicateRelation(t *t
 	eq(t, r.lines(), []string{"FA-2: in-progress → canceled", "FA-2: 标成 FA-1 的重复"})
 	eq(t, mutationsOf(srv), []string{"issueUpdate", "commentCreate", "issueRelationCreate"})
 	eq(t, srv.updateCalls[0]["input"], map[string]any{"stateId": "st-canceled", "labelIds": []string{}})
-	eq(t, srv.commentCalls[0]["body"], "跟 FA-1 重复。一样的报错")
+	eq(t, srv.commentCalls[0]["body"], issues.AIMarker+"\n跟 FA-1 重复。一样的报错")
 	eq(t, srv.relationCalls, []map[string]any{{"issueId": "id-FA-2", "relatedIssueId": "id-FA-1", "type": "duplicate"}})
 
 	refused(t, runLinear(p, nil, nil, srv, "set", p.docs, "done", "FA-1", "--duplicate-of=FA-2"), `只和 canceled 一起用`)
@@ -223,7 +223,7 @@ func TestLinearDuplicateRelationFailureSaysSoAndARerunOnlyAddsTheRelation(t *tes
 	r := runLinear(p, nil, nil, srv, "set", p.docs, "canceled", "FA-2", "--duplicate-of=FA-1")
 	refused(t, r, `FA-2 已取消，重复关系没挂上.*重跑同一条命令`)
 	eq(t, srv.stateByID(srv.issues["FA-2"].StateID).Name, "Canceled")
-	eq(t, srv.commentCalls[0]["body"], "跟 FA-1 重复。")
+	eq(t, srv.commentCalls[0]["body"], issues.AIMarker+"\n跟 FA-1 重复。")
 
 	srv.failRelationOn = ""
 	updates, comments := len(srv.updateCalls), len(srv.commentCalls)

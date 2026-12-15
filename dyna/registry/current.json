@@ -2994,7 +2994,7 @@
       "command": "issues note",
       "module": "issues",
       "use": "note <docs> <n> <body-file>",
-      "summary": "在 #n 上评论，第一行是 idea-loop 的标记（HTML 注释，GitHub 不显示）；Linear 上不加标记",
+      "summary": "在 #n 上评论，第一行是 idea-loop 的标记（HTML 注释，不显示）",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -3102,7 +3102,7 @@
       "command": "issues read",
       "module": "issues",
       "use": "read <docs> <n>",
-      "summary": "JSON：#n 的标题、状态、label、负责人、正文和全部评论（包 gh issue view）；Linear 上另有优先级、父 issue，正文与评论里 uploads.linear.app 的文件带 key 下到本机临时目录，files 列出原链接与本地路径（下不了的写原因）",
+      "summary": "JSON：#n 的标题、状态、label、负责人、正文和全部评论（含隐藏状态，包 gh issue view）；Linear 上另有优先级、父 issue，正文与评论里 uploads.linear.app 的文件带 key 下到本机临时目录，files 列出原链接与本地路径（下不了的写原因）",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -3303,7 +3303,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "查一份还没贴出去的评论文件（Linear 项目把 MCP 读到的评论存成文件也用它），不读 issue"
+          "description": "查一份还没贴出去的评论文件，不读 issue"
         },
         {
           "name": "github",

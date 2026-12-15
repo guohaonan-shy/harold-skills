@@ -36,6 +36,7 @@ type comment struct {
 	CreatedAt string   `json:"created_at"`
 	User      *account `json:"user,omitempty"`
 	State     string   `json:"state,omitempty"` // a review's
+	Minimized bool     `json:"isMinimized,omitempty"`
 }
 
 type fIssue struct {
@@ -252,7 +253,7 @@ func (f *fake) gh(given []string) (string, error) {
 		}
 		comments := []map[string]any{}
 		for _, c := range i.Comments {
-			comments = append(comments, map[string]any{"author": map[string]string{"login": "someone"}, "createdAt": c.CreatedAt, "body": c.Body})
+			comments = append(comments, map[string]any{"author": map[string]string{"login": "someone"}, "createdAt": c.CreatedAt, "body": c.Body, "isMinimized": c.Minimized})
 		}
 		return js(map[string]any{"number": i.Number, "title": i.Title, "body": i.Body, "state": state, "stateReason": reason, "url": "https://github.com/o/r/issues/" + third, "labels": labels, "assignees": []any{}, "comments": comments}), nil
 	case noun == "pr" && verb == "list":

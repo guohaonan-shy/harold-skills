@@ -63,9 +63,35 @@ func TestReproFileChecksACommentNotPostedYetWithoutDocsOrGH(t *testing.T) {
 	refused(t, cli(p, nil, nil, "issues", "repro", "--file", filepath.Join(dir, "none.md")), `none.md`)
 }
 
-func TestReproInALinearProjectPointsToTheFileForm(t *testing.T) {
-	p := docsWith(t, nil, str(linearTracker), "")
-	refused(t, cli(p, nil, nil, "issues", "repro", p.docs, "FA-7"), `--file`)
+func TestReproPassesOnAMinimizedCommentWithACommandAndItsOutput(t *testing.T) {
+	p := docsWith(t, nil, nil, "")
+	i := open(7, "status:todo", "kind:bug")
+	i.Comments = []comment{{Body: ranIt, CreatedAt: "2026-12-02T00:00:00Z", Minimized: true}}
+	r := run(p, newFake(i), "repro", p.docs, "7")
+	eq(t, r.code, 0, r.err)
+	mustMatch(t, `#7`, r.out)
+}
+
+func TestReproOnLinearReadsCommentsIncludingResolvedOnes(t *testing.T) {
+	p := docsWith(t, nil, str(linearStageTracker), "")
+	srv := newFakeLinearServer()
+
+	resolved := srv.addIssue("FA-7", 7, "已定稿隐藏分拣评论", "Todo", nil)
+	resolved.Comments = []fakeLinearComment{
+		{ID: "c1", Body: ranIt, CreatedAt: "2026-12-02T00:00:00Z", ResolvedAt: "2026-12-03T00:00:00Z", User: srv.viewer.LinearUser},
+	}
+	r := runLinear(p, nil, nil, srv, "repro", p.docs, "FA-7")
+	eq(t, r.code, 0, r.err)
+	mustMatch(t, `FA-7.*有跑过的命令和输出`, r.out)
+
+	missing := srv.addIssue("FA-8", 8, "只读代码没跑", "Backlog", []string{"triage"})
+	missing.Comments = []fakeLinearComment{
+		{ID: "c2", Body: readTheCodeOnly, CreatedAt: "2026-12-02T00:00:00Z", User: srv.viewer.LinearUser},
+		{ID: "c3", Body: "人写的：\n\n```\n$ npm test\n1 failing\n```\n", CreatedAt: "2026-12-02T01:00:00Z", User: srv.viewer.LinearUser},
+	}
+	r = runLinear(p, nil, nil, srv, "repro", p.docs, "FA-8")
+	refused(t, r, `FA-8`)
+	mustMatch(t, `没有跑过的命令和输出`, r.err)
 }
 
 func TestHasRunOutputNeedsAFencedBlockOfAtLeastTwoLines(t *testing.T) {

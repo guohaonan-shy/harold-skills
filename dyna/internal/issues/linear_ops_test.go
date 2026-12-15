@@ -62,8 +62,8 @@ type fakeLinearIssue struct {
 }
 
 type fakeLinearComment struct {
-	ID, Body, CreatedAt string
-	User                issues.LinearUser
+	ID, Body, CreatedAt, ResolvedAt string
+	User                            issues.LinearUser
 }
 
 func newFakeLinearServer() *fakeLinearServer {
@@ -349,8 +349,12 @@ func (s *fakeLinearServer) gql() issues.LinearGraphQL {
 			}
 			nodes := []map[string]any{}
 			for _, c := range it.Comments {
+				var resolved any
+				if c.ResolvedAt != "" {
+					resolved = c.ResolvedAt
+				}
 				nodes = append(nodes, map[string]any{
-					"id": c.ID, "body": c.Body, "url": "https://linear.app/test/comment/" + c.ID, "createdAt": c.CreatedAt,
+					"id": c.ID, "body": c.Body, "url": "https://linear.app/test/comment/" + c.ID, "createdAt": c.CreatedAt, "resolvedAt": resolved,
 					"user": map[string]any{"id": c.User.ID, "name": c.User.Name, "displayName": c.User.DisplayName, "email": c.User.Email},
 				})
 			}
@@ -782,6 +786,7 @@ func TestLinearSetAndRepair(t *testing.T) {
 	eq(t, r.code, 0, r.err)
 	eq(t, len(srv.updateCalls), 1)
 	eq(t, len(srv.commentCalls), 1)
+	eq(t, srv.commentCalls[0]["body"], issues.AIMarker+"\n修复手工改乱的状态")
 	eq(t, srv.findIssue("FA-717").StateID, "st-inprog")
 	eq(t, srv.findIssue("FA-717").LabelIDs, []string{"lbl-coding"})
 }
@@ -1010,6 +1015,7 @@ func TestLinearReconcile(t *testing.T) {
 		}
 	}
 	eq(t, len(srv.updateCalls), 1)
+	eq(t, len(srv.commentCalls), 0)
 	eq(t, srv.findIssue("FA-10").StateID, "st-done")
 	eq(t, srv.findIssue("FA-20").StateID, "st-inprog")
 	eq(t, srv.findIssue("FA-30").StateID, "st-inprog")
@@ -1017,4 +1023,26 @@ func TestLinearReconcile(t *testing.T) {
 	mustMatch(t, `FA-10: in-progress → done（子 issue 全关了）`, r.out)
 	mustMatch(t, `问题：FA-40 是父 issue，却在 todo`, r.out)
 	mustMatch(t, `问题：FA-50 .*mismatch.*--repair`, r.out)
+}
+
+func TestLinearSetDoneWithMergedPRPostsNoCommentAndWithoutPRRequiresComment(t *testing.T) {
+	p := docsWith(t, nil, str(linearStageTracker), "")
+	srv := newFakeLinearServer()
+	srv.addIssue("FA-60", 60, "带合并 PR", "In Review", []string{"in-review"})
+	srv.addIssue("FA-61", 61, "无 PR", "In Review", []string{"in-review"})
+
+	f := newFake()
+	f.prs["o/r"] = []*fPR{linearPR(10, "[FA-60] merged", "", "MERGED", false)}
+
+	r := runLinear(p, f, nil, srv, "set", p.docs, "done", "FA-60")
+	eq(t, r.code, 0, r.err)
+	eq(t, srv.findIssue("FA-60").StateID, "st-done")
+	eq(t, len(srv.commentCalls), 0)
+
+	refused(t, runLinear(p, f, nil, srv, "set", p.docs, "done", "FA-61"), `--comment`)
+	r = runLinear(p, f, nil, srv, "set", p.docs, "done", "FA-61", "--comment=线上核对无残留")
+	eq(t, r.code, 0, r.err)
+	eq(t, srv.findIssue("FA-61").StateID, "st-done")
+	eq(t, len(srv.commentCalls), 1)
+	eq(t, srv.commentCalls[0]["body"], issues.AIMarker+"\n线上核对无残留")
 }

@@ -925,7 +925,7 @@ const mutationCommentCreate = `mutation($input: CommentCreateInput!) {
   }
 }`
 
-// Comment posts a plain comment on a Linear issue without GitHub's HTML comment marker.
+// Comment posts a comment on a Linear issue and returns its URL.
 func (c *LinearClient) Comment(issueID, body string) (string, error) {
 	if strings.TrimSpace(issueID) == "" {
 		return "", fmt.Errorf("Linear issue 标识不能为空")

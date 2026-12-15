@@ -120,7 +120,7 @@ func LinearReadIssue(lc *LinearClient, docs string, r spec.IssueRef, files Linea
 	}
 	texts := []string{it.Description}
 	for _, c := range comments {
-		out.Comments = append(out.Comments, Comment{Author: linearUserName(c.User), CreatedAt: c.CreatedAt, Body: c.Body})
+		out.Comments = append(out.Comments, Comment{Author: linearUserName(c.User), CreatedAt: c.CreatedAt, Body: c.Body, Hidden: c.ResolvedAt != ""})
 		texts = append(texts, c.Body)
 	}
 	links := LinearUploads(texts...)
@@ -166,7 +166,8 @@ func LinearReadIssue(lc *LinearClient, docs string, r spec.IssueRef, files Linea
 
 // ---------- note ----------
 
-// LinearNote comments on a Linear issue (no idea-loop marker) and returns the comment's URL.
+// LinearNote comments on a Linear issue with the AI marker (the old prefix dropped, the marker not doubled)
+// and returns the comment's URL.
 func LinearNote(lc *LinearClient, r spec.IssueRef, text string) (string, error) {
 	key, err := linearKeyOf(r)
 	if err != nil {
@@ -180,7 +181,7 @@ func LinearNote(lc *LinearClient, r spec.IssueRef, text string) (string, error) 
 	if err != nil {
 		return "", err
 	}
-	return lc.Comment(it.ID, t)
+	return lc.Comment(it.ID, withMarker(t))
 }
 
 // ---------- priority ----------
@@ -476,8 +477,9 @@ type LinearBacklogRow struct {
 }
 
 // LinearBacklog are the team's open issues in the backlog stage, oldest first, at most limit. One whose newest
-// comment was written by the key's own user, says 「还要你补」, and that has not been updated since (up to a minute
-// after the comment, which the comment itself may cause) is left out and does not use up the limit.
+// unhidden comment carries the idea-loop marker (or legacy prefix, or was written by the key's own user for
+// older unmarked comments), says 「还要你补」, and that has not been updated since (up to a minute after the
+// comment, which the comment itself may cause) is left out and does not use up the limit.
 func LinearBacklog(lc *LinearClient, docs string, limit int) ([]LinearBacklogRow, error) {
 	tracker := ReadTracker(docs)
 	sm, err := ParseStageMap(tracker)
@@ -514,19 +516,31 @@ func LinearBacklog(lc *LinearClient, docs string, limit int) ([]LinearBacklogRow
 		if err != nil {
 			return nil, err
 		}
-		if n := len(comments); n > 0 && strings.Contains(comments[n-1].Body, "还要你补") && comments[n-1].User != nil {
-			if me == nil {
-				v, err := lc.Viewer()
-				if err != nil {
-					return nil, err
-				}
-				me = &v
+		var last *LinearComment
+		for i := len(comments) - 1; i >= 0; i-- {
+			if comments[i].ResolvedAt == "" {
+				last = &comments[i]
+				break
 			}
-			last := comments[n-1]
-			upd, e1 := time.Parse(time.RFC3339, it.UpdatedAt)
-			cr, e2 := time.Parse(time.RFC3339, last.CreatedAt)
-			if last.User.ID == me.ID && e1 == nil && e2 == nil && upd.Sub(cr) <= minute {
-				continue
+		}
+		if last != nil && strings.Contains(last.Body, "还要你补") {
+			byIdeaLoop := IsIdeaLoopComment(last.Body)
+			if !byIdeaLoop && last.User != nil {
+				if me == nil {
+					v, err := lc.Viewer()
+					if err != nil {
+						return nil, err
+					}
+					me = &v
+				}
+				byIdeaLoop = last.User.ID == me.ID
+			}
+			if byIdeaLoop {
+				upd, e1 := time.Parse(time.RFC3339, it.UpdatedAt)
+				cr, e2 := time.Parse(time.RFC3339, last.CreatedAt)
+				if e1 == nil && e2 == nil && upd.Sub(cr) <= minute {
+					continue
+				}
 			}
 		}
 		created := it.CreatedAt

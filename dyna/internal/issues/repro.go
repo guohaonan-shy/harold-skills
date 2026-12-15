@@ -66,7 +66,25 @@ func reproCommand(d Deps) *cobra.Command {
 				return fmt.Errorf("usage: dyna issues repro <docs> <issue 号> | --file <评论文件>")
 			}
 			if s.linear {
-				return nexterr.Plain("这个项目的 issue 在 Linear 上，命令读不到评论：用 Linear MCP 读到那条评论，存成文件，再跑 dyna issues repro --file <文件>")
+				r, err := linearRef(args[1], "issue")
+				if err != nil {
+					return err
+				}
+				lc, err := s.linearClient()
+				if err != nil {
+					return err
+				}
+				comments, err := lc.Comments(r.Key)
+				if err != nil {
+					return err
+				}
+				for _, c := range comments {
+					if IsIdeaLoopComment(c.Body) && HasRunOutput(c.Body) {
+						s.println(fmt.Sprintf("%s：%s 的评论里有跑过的命令和输出", r.Key, c.CreatedAt))
+						return nil
+					}
+				}
+				return nexterr.Plain("%s：idea-loop 写的评论里%s", r.Key, reproMissing)
 			}
 			n, err := num(args[1], "issue")
 			if err != nil {
@@ -84,6 +102,6 @@ func reproCommand(d Deps) *cobra.Command {
 			}
 			return nexterr.Plain("#%d：idea-loop 写的评论里%s", n, reproMissing)
 		})
-	c.Flags().String("file", "", "查一份还没贴出去的评论文件（Linear 项目把 MCP 读到的评论存成文件也用它），不读 issue")
+	c.Flags().String("file", "", "查一份还没贴出去的评论文件，不读 issue")
 	return c
 }
