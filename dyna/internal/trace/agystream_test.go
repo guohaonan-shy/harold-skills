@@ -69,16 +69,11 @@ func TestReadAgyStreamMapsFilesCommandsSkillsSubagentsTurnsDurationAndTokens(t *
 		// ACTIVE + DONE for same step_index must only count once
 		agyTool(1, "ACTIVE", "read_file", map[string]any{"Path": filepath.Join(pluginRoot, filepath.FromSlash(skillRel))}, ""),
 		agyTool(1, "DONE", "read_file", map[string]any{"Path": filepath.Join(pluginRoot, filepath.FromSlash(skillRel))}, ""),
-		// view_file reading a reference file
 		agyTool(2, "DONE", "view_file", map[string]any{"Path": filepath.Join(pluginRoot, filepath.FromSlash(refRel))}, ""),
-		// run_command with glob matching plugin file & reference
 		agyTool(3, "DONE", "run_command", map[string]any{"CommandLine": "cat idea-loop/skills/engineering/*/references/*.md"}, ""),
-		// run_command calling dyna that errors
 		agyTool(4, "ERROR", "run_command", map[string]any{"CommandLine": "dyna issues show 778"}, "exit status 1"),
-		// invoke_subagent
 		agyTool(5, "ACTIVE", "invoke_subagent", map[string]any{"TypeName": "implementer"}, ""),
 		agyTool(5, "DONE", "invoke_subagent", map[string]any{"TypeName": "implementer"}, ""),
-		// agent_response steps
 		map[string]any{
 			"event": "step_update",
 			"step_update": map[string]any{

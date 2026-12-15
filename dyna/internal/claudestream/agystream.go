@@ -110,7 +110,6 @@ func (s *AgyStepUpdate) ToolNameOf() string {
 	return ""
 }
 
-// agyUsageLimitPattern matches 429, quota, usage limit, and rate limit signals in agy result/stderr text.
 var agyUsageLimitPattern = regexp.MustCompile(`(?i)\b429\b|quota|usage[\s_-]*limit|rate[\s_-]*limit|resource[\s_-]*exhausted|too many requests`)
 
 // IsUsageLimitText reports whether text contains a 429 / quota / usage limit / rate limit keyword.

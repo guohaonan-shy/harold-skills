@@ -146,7 +146,7 @@ func TestAgyRunDigestsStreamPassesFlagsClosesStdinAndKeepsRawStream(t *testing.T
 func TestAgyRunWithoutJSONPrintsFinalResponseAndSupportsCustomBin(t *testing.T) {
 	e := setupAgy(t)
 	customBin := filepath.Join(e.bin, "agy")
-	t.Setenv("PATH", t.TempDir()) // not on PATH; must use --bin
+	t.Setenv("PATH", t.TempDir())
 	code, stdout, stderr := run("agent", "agy", "run", "--prompt", "hi", "--bin", customBin)
 	if code != 0 || strings.TrimSpace(stdout) != "agy done" {
 		t.Errorf("exit %d, stdout %q: %s", code, stdout, stderr)

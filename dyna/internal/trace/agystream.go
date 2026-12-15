@@ -10,8 +10,6 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/claudestream"
 )
 
-// agyStreamEvents parses text as an `agy --output-format stream-json` NDJSON stream.
-// Returns nil when text contains no recognized agy events.
 func agyStreamEvents(text string) []*claudestream.AgyEvent {
 	var events []*claudestream.AgyEvent
 	for line := range claudestream.Lines(strings.NewReader(text)) {
@@ -40,8 +38,6 @@ type agyStep struct {
 
 var semverSeg = regexp.MustCompile(`^\d+\.\d+\.\d+`)
 
-// skillNameFromPath extracts "<plugin>:<slug>" (or "<slug>" when no plugin directory precedes skills/)
-// when p points to a skill's SKILL.md file; returns "" otherwise.
 func skillNameFromPath(p string) string {
 	s := filepath.ToSlash(strings.TrimSpace(p))
 	if s == "" || filepath.Base(s) != "SKILL.md" {
@@ -96,7 +92,6 @@ func agyParam(params map[string]any, keys ...string) string {
 	return ""
 }
 
-// readAgyStream reads an `agy --output-format stream-json` event stream into the unified Session shape.
 func readAgyStream(path, text string, events []*claudestream.AgyEvent, d Deps, scope PluginScope) Session {
 	a := analysis{
 		scope: scope, matchers: scope.matchers(), refFiles: d.refFiles,
