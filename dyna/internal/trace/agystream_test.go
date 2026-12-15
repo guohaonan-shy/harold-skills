@@ -66,7 +66,6 @@ func TestReadAgyStreamMapsFilesCommandsSkillsSubagentsTurnsDurationAndTokens(t *
 				"model": "gemini-3-pro",
 			},
 		},
-		// ACTIVE + DONE for same step_index must only count once
 		agyTool(1, "ACTIVE", "read_file", map[string]any{"Path": filepath.Join(pluginRoot, filepath.FromSlash(skillRel))}, ""),
 		agyTool(1, "DONE", "read_file", map[string]any{"Path": filepath.Join(pluginRoot, filepath.FromSlash(skillRel))}, ""),
 		agyTool(2, "DONE", "view_file", map[string]any{"Path": filepath.Join(pluginRoot, filepath.FromSlash(refRel))}, ""),
