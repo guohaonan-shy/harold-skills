@@ -54,7 +54,7 @@ func TestInjectWithoutAPluginDirectoryStopsAndSaysWhich(t *testing.T) {
 	if r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, rt.EnvPluginRoot) {
 		t.Fatal(r)
 	}
-	if r := dyna(map[string]string{rt.EnvPluginRoot: t.TempDir()}, "runtime", "inject", "runtime"); r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, "读不到运行环境的数据") {
+	if r := dyna(map[string]string{rt.EnvPluginRoot: t.TempDir(), "IDEA_LOOP_HOME": t.TempDir()}, "runtime", "inject", "runtime"); r.code != 1 || r.stdout != "" || !strings.Contains(r.stderr, "读不到运行环境的数据") {
 		t.Fatalf("a plugin directory without the data: %+v", r)
 	}
 }
@@ -132,8 +132,7 @@ func TestTheInjectedRuntimeTextNamesNeitherTheOldSkillNorTheOldScript(t *testing
 }
 
 // The runtime and browser skills are deleted and their content lives in the data: nothing in the plugin's data
-// points back at them, at SKILL.md, or at an old script (the lock is `dyna ui lock …`, the dispatch bookkeeping
-// `dyna runtime record`).
+// points back at them, at SKILL.md, or at an old script (the dispatch bookkeeping is `dyna runtime record`).
 func TestTheDataPointsAtNoDeletedSkillAndNoOldScript(t *testing.T) {
 	entries, err := os.ReadDir(filepath.Join(pluginRoot(), rt.DataDir))
 	if err != nil {
@@ -209,7 +208,7 @@ func capabilities(t *testing.T) []string {
 }
 
 func TestTheCapabilityListIsTheClosedSetOfTwelve(t *testing.T) {
-	want := "定时任务 会话内循环 会话管理 子代理 浏览器 人的浏览器 向人提问 发布审阅页 推送 发文件给人 调用 MCP 装与设置"
+	want := "定时任务 会话内循环 会话管理 子代理 浏览器 交互浏览器 向人提问 发布审阅页 推送 发文件给人 调用 MCP 装与设置"
 	if got := strings.Join(capabilities(t), " "); got != want {
 		t.Fatal(got)
 	}

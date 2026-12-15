@@ -50,10 +50,7 @@ func open(t *testing.T, url string) seen {
 	if err != nil {
 		t.Skip("no Chrome or Chromium on this machine: ", err)
 	}
-	opts := append(chromedp.DefaultExecAllocatorOptions[:], chromedp.ExecPath(path), chromedp.WindowSize(1440, 900))
-	alloc, cancel := chromedp.NewExecAllocator(context.Background(), opts...)
-	defer cancel()
-	ctx, cancel := chromedp.NewContext(alloc)
+	ctx, cancel := ui.NewChromeContext(context.Background(), path, chromedp.WindowSize(1440, 900))
 	defer cancel()
 	ctx, cancel = context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()

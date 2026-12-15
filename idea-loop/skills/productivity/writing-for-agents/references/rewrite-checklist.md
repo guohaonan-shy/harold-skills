@@ -65,7 +65,6 @@ awk 'f>=2; /^---$/{f++}' <文件> | LC_ALL=en_US.UTF-8 wc -m
 | 暂缓的设计（问人要不要接着做、复制回中间物目录、接上中断恢复） | `design-studio:uiux-design` |
 | 第 1 轮 review 把实现期间开的存量 issue 列进「已按规则处理」 | `pr-review` 的 Review 汇报 |
 | 执行方交回前要跑的那一组测试 | `implementer` 定义「做」里「交回前跑」 |
-| SEO 方向 agent 的提示各行 | `seo-scan` 的 `findings.md`「提示模板」 |
 | dreaming 的收尾（推送三种情况、回滚、中间物清理、幂等） | `dreaming` 的 `proposal-table.md`「收尾」 |
 | UI 走查与归档的结果（`result.json`）长什么样 | `design-studio:ui-reviewer` 的定义；怎么换成 review 候选归 `pr-review` 的 `ui-walkthrough.md` |
 | PR 描述、PR 从 spec 提交就挂着 | `pr` |

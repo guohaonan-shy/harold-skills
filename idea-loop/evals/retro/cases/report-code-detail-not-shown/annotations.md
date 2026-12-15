@@ -1,6 +1,6 @@
 # report-code-detail-not-shown
 
-> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle report-code-detail-not-shown --run <那次的 run dir>`。
+> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle report-code-detail-not-shown --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **当时的原话**：我会觉得这些信息对于我来说其实是有些多余的

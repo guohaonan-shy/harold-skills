@@ -232,3 +232,66 @@ func TestResolveUserRulesPrefersHomeAgentsMdThenClaudeThenGemini(t *testing.T) {
 		t.Fatalf("IDEA_LOOP_HOME AGENTS.md: got %q, want %q", got, customAgents)
 	}
 }
+
+// The light tier reviews both axes in one process: its template takes the union of the two axes' references.
+var lightRefs = map[string]string{"spec": "docs/spec/a/a.md", "tickets": "docs/spec/a/tickets/", "rules": "`CODING_STANDARDS.md`、`REVIEW.md`", "checks": ".tmp/pr-review/7/round-1/checks.md"}
+
+func without(m map[string]string, drop string) map[string]string {
+	out := map[string]string{}
+	for k, v := range m {
+		if k != drop {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+func TestTheLightTemplateFillsBothAxesSpecFirstThenStandardsIntoTwoTopLevelArrays(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "p.md")
+	pairs := []string{"worktree=/w", "base=abc123", "spec=docs/spec/a/a.md", "tickets=docs/spec/a/tickets/", "rules=`CODING_STANDARDS.md`", "checks=.tmp/checks.md", "wontfix=无"}
+	if err := FillPrompt(pluginRoot, userHome(t, true), "light", out, pairs); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(out)
+	prompt := string(b)
+	if strings.Contains(prompt, "{{") {
+		t.Fatalf("a placeholder is left in the light prompt:\n%s", prompt)
+	}
+	for _, want := range []string{"git diff abc123...HEAD", "docs/spec/a/a.md", "docs/spec/a/tickets/", "CODING_STANDARDS.md", ".tmp/checks.md",
+		"「Spec 轴」", "「Standards 轴」", "「Diff 注释审计」", `"spec": [...]`, `"standards": [...]`, ".claude/CLAUDE.md"} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("the light prompt has no %q", want)
+		}
+	}
+	_, values := Builtin(pluginRoot, userHome(t, true))
+	if !strings.Contains(prompt, values["review_standards"]) {
+		t.Error("the light prompt does not point at review-standards.md")
+	}
+	if i, j := strings.Index(prompt, "第一步"), strings.Index(prompt, "第二步"); i < 0 || j < i {
+		t.Error("the light prompt does not review the Spec axis first and the Standards axis second")
+	}
+}
+
+func TestTheLightTemplateRefusesAMissingReferenceOfEitherAxisAndAnUnknownKey(t *testing.T) {
+	for _, drop := range []string{"rules", "spec", "tickets", "checks"} {
+		if _, err := fill(t, "light", without(lightRefs, drop)); err == nil || !strings.Contains(err.Error(), "没给："+drop) {
+			t.Errorf("light without %s: %v", drop, err)
+		}
+	}
+	extra := without(lightRefs, "")
+	extra["ticket"] = "x"
+	if _, err := fill(t, "light", extra); err == nil || !strings.Contains(err.Error(), "模板里没有：ticket") {
+		t.Errorf("light with an unknown key: %v", err)
+	}
+}
+
+func TestAnAxisOtherThanTheThreeIsRefusedWithAUsageNamingAllThree(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "p.md")
+	err := FillPrompt(pluginRoot, userHome(t, true), "fast", out, nil)
+	if err == nil || !strings.Contains(err.Error(), "<spec|standards|light>") {
+		t.Errorf("a bad axis: %v", err)
+	}
+	if !reflect.DeepEqual(Axes, []string{"spec", "standards", "light"}) {
+		t.Errorf("axes: %v", Axes)
+	}
+}

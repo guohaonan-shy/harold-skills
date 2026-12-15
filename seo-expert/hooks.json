@@ -1,0 +1,26 @@
+{
+  "seo-expert": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./libexec/dyna seo check --hook"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./libexec/dyna seo check --hook"
+          }
+        ]
+      }
+    ]
+  }
+}

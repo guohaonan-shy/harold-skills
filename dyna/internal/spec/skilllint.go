@@ -48,10 +48,14 @@ var (
 	skillRefFile = regexp.MustCompile(`(^|/)skills/.+/references/.+\.md$`)
 	agentFile    = regexp.MustCompile(`(^|/)agents/[^/]+\.md$`)
 	agentsFile   = regexp.MustCompile(`(^|/)AGENTS\.md$`)
-	inlineCode   = regexp.MustCompile("`([^`\n]+)`")
-	fenceOpen    = regexp.MustCompile("^\\s*(`{3,}|~{3,})")
-	refLinkDef   = regexp.MustCompile(`^[ ]{0,3}\[[^\]]+\]:[ \t]+(.+)$`)
-	uriScheme    = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
+	skillDocFile = regexp.MustCompile(`(^|/)skills/.+\.md$`)
+	// pluginRefFile is a Markdown file under a references/ directory; it is a plugin-level reference only when that
+	// references/ sits right under a plugin root, which linkScope checks.
+	pluginRefFile = regexp.MustCompile(`(^|/)references/.+\.md$`)
+	inlineCode    = regexp.MustCompile("`([^`\n]+)`")
+	fenceOpen     = regexp.MustCompile("^\\s*(`{3,}|~{3,})")
+	refLinkDef    = regexp.MustCompile(`^[ ]{0,3}\[[^\]]+\]:[ \t]+(.+)$`)
+	uriScheme     = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
 	// hostCommand is an inline code span that starts as a `gh <subcommand>` or `git <subcommand>` command. Options
 	// (each with at most one value: `-C <dir>`, `--repo <repo>`, `-c k=v`, `--no-pager`) may sit between the command
 	// name and the subcommand, as in `git -C <dir> pull`; options with nothing after them (`git --version`) are not.
@@ -59,7 +63,7 @@ var (
 )
 
 // IsLintedFile: is this path a SKILL.md under a skills/ directory, or an agent definition directly under agents/?
-// Reference files and AGENTS.md / CLAUDE.md are not.
+// Reference files (IsLinkOnlyFile) and AGENTS.md (IsAgentsFile) have checks of their own; CLAUDE.md has none.
 func IsLintedFile(path string) bool {
 	p := filepath.ToSlash(path)
 	return skillFile.MatchString(p) || agentFile.MatchString(p)
@@ -81,6 +85,18 @@ func isSkillFile(path string) bool {
 
 func isAgentFile(path string) bool {
 	return agentFile.MatchString(filepath.ToSlash(path))
+}
+
+// IsLinkOnlyFile: is this path a Markdown file the lint checks for broken relative links and nothing else, a skill's
+// reference (or any other Markdown file under skills/ that is not a SKILL.md) or a plugin-level reference? These are
+// allowed to be long and some of them name host commands on purpose, so the length line and the inline-command
+// tripwire are not theirs. By name only; linkScope decides whether the file is really in scope.
+func IsLinkOnlyFile(path string) bool {
+	p := filepath.ToSlash(path)
+	if isSkillFile(p) {
+		return false
+	}
+	return skillDocFile.MatchString(p) || pluginRefFile.MatchString(p)
 }
 
 // Problem is one thing the lint found in a file: the sentence to say, and where.
@@ -145,17 +161,26 @@ func lintScope(path, homeDir string) (ok bool, pluginRoot, pluginName string) {
 	return false, "", ""
 }
 
-// refScope says whether a skill reference file is in scope (under a plugin root or under home).
-func refScope(path, homeDir string) (ok bool, pluginRoot string) {
-	if !IsSkillRefFile(path) {
+func linkScope(path, homeDir string) (ok bool, pluginRoot string) {
+	if !IsLinkOnlyFile(path) {
 		return false, ""
 	}
 	real := realPath(path)
 	if root, _ := pluginRootOf(real); root != "" {
-		return true, root
+		rel, err := filepath.Rel(root, real)
+		if err != nil {
+			return false, ""
+		}
+		rel = filepath.ToSlash(rel)
+		if skillDocFile.MatchString(rel) || strings.HasPrefix(rel, "references/") {
+			return true, root
+		}
+		return false, ""
 	}
 	if homeDir != "" && within(realPath(homeDir), real) {
-		return true, ""
+		if skillDocFile.MatchString(filepath.ToSlash(path)) {
+			return true, ""
+		}
 	}
 	return false, ""
 }
@@ -710,14 +735,16 @@ func lintFile(display, path, homeDir string) (problems []Problem, checked bool, 
 		out = append(out, LintMarkdownLinks(display, path, string(raw), root)...)
 		return out, true, nil
 	}
-	if ok, root := refScope(path, homeDir); ok {
+	if ok, root := linkScope(path, homeDir); ok {
 		raw, err := os.ReadFile(path)
 		if err != nil {
 			return nil, false, fmt.Errorf("读不到「%s」：%v", display, err)
 		}
 		text := string(raw)
 		out := LintMarkdownLinks(display, path, text, root)
-		out = append(out, LintBacktickPaths(display, path, text, root)...)
+		if root != "" && skillDocFile.MatchString(filepath.ToSlash(path)) {
+			out = append(out, LintBacktickPaths(display, path, text, root)...)
+		}
 		return out, true, nil
 	}
 	ok, root, name := lintScope(path, homeDir)
@@ -745,7 +772,7 @@ func lintFile(display, path, homeDir string) (problems []Problem, checked bool, 
 func skillLintCommand(d Deps) *cobra.Command {
 	c := &cobra.Command{
 		Use:           "skill-lint [file]...",
-		Short:         "skill、agent 定义、skill 参考文件与 AGENTS.md 的结构检查：SKILL.md / agent 定义主体超 4500 字、frontmatter 缺失/非法或 name 错配、插件内 agent 写 model/effort/tools 报；idea-loop 插件正文写行内 gh / git 命令报；插件内 skills/ 与 agents/ 反引号具体文件或 ../ 相对路径越出插件根报；AGENTS.md 超 6 KB 告警、超 8 KB 报；受检 Markdown 相对链接断链、越出插件根（含符号链接）与 file: 链接报（参考文件仅查链接与越界）；--hook 从 PostToolUse 事件取被写的文件，--changed <base-ref> 只查 <base-ref>...HEAD 里改到的",
+		Short:         "skill、agent 定义、参考文件与 AGENTS.md 的结构检查：SKILL.md / agent 定义主体超 4500 字、frontmatter 缺失/非法或 name 错配、插件内 agent 写 model/effort/tools 报；idea-loop 插件正文写行内 gh / git 命令报；插件内 skills/ 与 agents/ 反引号具体文件或 ../ 相对路径越出插件根报；AGENTS.md 超 6 KB 告警、超 8 KB 报；受检 Markdown 相对链接断链、越出插件根（含符号链接）与 file: 链接报（参考文件仅查链接与越界，--changed 时分支删了或挪了文件会再查全仓断链）；--hook 从 PostToolUse 事件取被写的文件，--changed <base-ref> 只查 <base-ref>...HEAD 里改到的",
 		Args:          cobra.ArbitraryArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -775,7 +802,11 @@ func skillLintCommand(d Deps) *cobra.Command {
 		var all []Problem
 		checked := 0
 		for _, f := range files {
-			ps, ok, err := lintFile(f.display, f.path, d.homeDir())
+			lint := lintFile
+			if f.linksOnly {
+				lint = lintLinks
+			}
+			ps, ok, err := lint(f.display, f.path, d.homeDir())
 			if err != nil {
 				return &nexterr.Exit{Code: 1, Msg: err.Error()}
 			}
@@ -808,24 +839,70 @@ func skillLintCommand(d Deps) *cobra.Command {
 	return c
 }
 
-// lintTarget is a file to lint: the path it opens at, and the name the report calls it.
-type lintTarget struct{ display, path string }
+// lintTarget is a file to lint: the path it opens at, the name the report calls it, and whether only its relative
+// links are checked (a file the branch did not change, looked at because the branch removed or moved something).
+type lintTarget struct {
+	display, path string
+	linksOnly     bool
+}
+
+func lintLinks(display, path, homeDir string) (problems []Problem, checked bool, err error) {
+	var root string
+	if IsAgentsFile(path) {
+		root, _ = pluginRootOf(realPath(path))
+	} else if ok, r := linkScope(path, homeDir); ok {
+		root = r
+	} else if ok, r, _ := lintScope(path, homeDir); ok {
+		root = r
+	} else {
+		return nil, false, nil
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return nil, false, fmt.Errorf("读不到「%s」：%v", display, err)
+	}
+	return LintMarkdownLinks(display, path, string(raw), root), true, nil
+}
+
+func inScopeByName(f string) bool {
+	return IsLintedFile(f) || IsAgentsFile(f) || IsLinkOnlyFile(f)
+}
 
 // changedFiles are the files <base-ref>...HEAD changed and did not delete, in scope by name; reported by their path
-// in the repository.
+// in the repository. When the branch removed or renamed any file, a link pointing at the old path may now be broken
+// in a file the branch never touched, so every other in-scope file in the tree is added for its links alone.
 func (d Deps) changedFiles(base string) ([]lintTarget, error) {
 	top, err := d.git("rev-parse", "--show-toplevel")
 	if err != nil {
 		return nil, err
 	}
+	top = strings.TrimSpace(top)
 	raw, err := d.git("diff", "--name-only", "--diff-filter=d", base+"...HEAD")
 	if err != nil {
 		return nil, err
 	}
 	var out []lintTarget
+	seen := map[string]bool{}
 	for _, f := range strings.Split(raw, "\n") {
-		if f != "" && (IsLintedFile(f) || IsAgentsFile(f) || IsSkillRefFile(f)) {
-			out = append(out, lintTarget{display: f, path: filepath.Join(strings.TrimSpace(top), f)})
+		if f != "" && inScopeByName(f) {
+			seen[f] = true
+			out = append(out, lintTarget{display: f, path: filepath.Join(top, f)})
+		}
+	}
+	gone, err := d.git("diff", "--name-only", "--diff-filter=DR", base+"...HEAD")
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(gone) == "" {
+		return out, nil
+	}
+	tracked, err := d.git("-C", top, "ls-files")
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range strings.Split(tracked, "\n") {
+		if f != "" && !seen[f] && inScopeByName(f) {
+			out = append(out, lintTarget{display: f, path: filepath.Join(top, f), linksOnly: true})
 		}
 	}
 	return out, nil

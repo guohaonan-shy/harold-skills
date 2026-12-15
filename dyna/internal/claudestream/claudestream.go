@@ -10,6 +10,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"iter"
 	"regexp"
@@ -26,12 +27,115 @@ type Event struct {
 	NumTurns        *float64        `json:"num_turns"`
 	DurationMs      *float64        `json:"duration_ms"`
 	IsError         *bool           `json:"is_error"`
+	APIErrorStatus  *float64        `json:"api_error_status"`
 	ModelUsage      json.RawMessage `json:"modelUsage"`
+
+	// What the session health reader (dyna trace) takes from the events on top of the tool calls: every event carries
+	// the session id; the system `init` event has the working directory and the Claude Code version; a system event's
+	// subtype tells `init` from `compact_boundary`. Timestamp is there only when the stream has one (it usually has not).
+	SessionID         string      `json:"session_id"`
+	Subtype           string      `json:"subtype"`
+	CWD               string      `json:"cwd"`
+	ClaudeCodeVersion string      `json:"claude_code_version"`
+	Timestamp         string      `json:"timestamp"`
+	MCPServers        []MCPServer `json:"mcp_servers"`
+}
+
+// MCPServer is one entry in a system/init event's mcp_servers list.
+type MCPServer struct {
+	Name   string `json:"name"`
+	Status string `json:"status"`
+}
+
+// MCPProblem describes a required MCP server that is missing or not connected in system/init.
+type MCPProblem struct {
+	Name   string `json:"name"`
+	Status string `json:"status"`
+	Actual string `json:"actual,omitempty"`
+}
+
+// MatchMCPServerName reports whether candidate matches required by exact name or by its last
+// colon-delimited segment (case-sensitive).
+func MatchMCPServerName(required, candidate string) bool {
+	if required == "" || candidate == "" {
+		return false
+	}
+	if candidate == required {
+		return true
+	}
+	if idx := strings.LastIndexByte(candidate, ':'); idx >= 0 {
+		return candidate[idx+1:] == required
+	}
+	return false
+}
+
+// IsMCPConnected reports whether status equals "connected" (case-insensitive).
+func IsMCPConnected(status string) bool {
+	return strings.EqualFold(strings.TrimSpace(status), "connected")
+}
+
+// CheckInitMCP verifies that every required server appears as connected in a system/init event.
+// Returns checked=false for non-init events or when required is empty.
+func CheckInitMCP(ev *Event, required []string) (bool, []MCPProblem) {
+	if ev == nil || ev.Type != "system" || ev.Subtype != "init" || len(required) == 0 {
+		return false, nil
+	}
+	var problems []MCPProblem
+	for _, req := range required {
+		var exact, suffix *MCPServer
+		connected := false
+		for i := range ev.MCPServers {
+			srv := &ev.MCPServers[i]
+			if !MatchMCPServerName(req, srv.Name) {
+				continue
+			}
+			if IsMCPConnected(srv.Status) {
+				connected = true
+				break
+			}
+			if srv.Name == req {
+				if exact == nil {
+					exact = srv
+				}
+			} else if suffix == nil {
+				suffix = srv
+			}
+		}
+		if connected {
+			continue
+		}
+		matched := exact
+		if matched == nil {
+			matched = suffix
+		}
+		if matched == nil {
+			problems = append(problems, MCPProblem{Name: req, Status: "missing"})
+			continue
+		}
+		st := strings.TrimSpace(matched.Status)
+		if st == "" {
+			st = "unknown"
+		}
+		problems = append(problems, MCPProblem{Name: req, Status: st, Actual: matched.Name})
+	}
+	return true, problems
 }
 
 type block struct {
-	Type string `json:"type"`
-	Name string `json:"name"`
+	Type  string          `json:"type"`
+	Name  string          `json:"name"`
+	Input json.RawMessage `json:"input"`
+}
+
+func (b block) bashCommand() string {
+	if b.Name != "Bash" {
+		return ""
+	}
+	var in struct {
+		Command string `json:"command"`
+	}
+	json.Unmarshal(b.Input, &in)
+	return in.Command
 }
 
 // ParseEvent reads one line of the stream. A blank line, and a line that is not a JSON object (the last line of a
@@ -75,8 +179,35 @@ func (ev *Event) toolUses() []block {
 	return out
 }
 
-// fromSubagent is whether the event came from a sub-agent: its parent_tool_use_id is set (JavaScript truthiness,
-// as the old reader had it).
+// Subagent is whether the event came from a sub-agent: its parent_tool_use_id is set (JavaScript truthiness, as the
+// old reader had it).
+func (ev *Event) Subagent() bool { return ev.fromSubagent() }
+
+// ParentID is the parent_tool_use_id of a sub-agent's event, which names the sub-agent; "" for the calling session.
+func (ev *Event) ParentID() string {
+	if !ev.fromSubagent() {
+		return ""
+	}
+	if s, ok := ev.ParentToolUseID.(string); ok {
+		return s
+	}
+	return fmt.Sprint(ev.ParentToolUseID)
+}
+
+// MessageObject is the event's message as a generic object, the shape a session log's `message` has; nil when the
+// event has none.
+func (ev *Event) MessageObject() map[string]any {
+	if len(ev.Message) == 0 {
+		return nil
+	}
+	var m map[string]any
+	if json.Unmarshal(ev.Message, &m) != nil {
+		return nil
+	}
+	return m
+}
+
+// fromSubagent is the test behind Subagent.
 func (ev *Event) fromSubagent() bool {
 	switch v := ev.ParentToolUseID.(type) {
 	case nil:
@@ -105,7 +236,15 @@ type Result struct {
 	DurationMs *float64 `json:"durationMs"`
 	IsError    bool     `json:"isError"`
 	Models     []string `json:"models"`
+
+	// usageLimit stays out of the JSON: the digest `dyna agent claude run` prints keeps its shape.
+	usageLimit bool
 }
+
+// HitUsageLimit is whether the session ended because the account ran out of usage: an error result whose API status is
+// 429. A rejected `rate_limit_event` does not say so (an account with extra usage goes on after one), and the wording of
+// the text changes. A nil Result (no result event) gives false.
+func (r *Result) HitUsageLimit() bool { return r != nil && r.usageLimit }
 
 // Digest is the facts about who did what. Result is nil when the stream has no result event.
 type Digest struct {
@@ -151,6 +290,7 @@ func (g *Digester) AddEvent(ev *Event) {
 		}
 		if ev.IsError != nil {
 			r.IsError = *ev.IsError
+			r.usageLimit = r.IsError && ev.APIErrorStatus != nil && *ev.APIErrorStatus == 429
 		}
 		g.d.Result = r
 	case "assistant":
@@ -234,6 +374,31 @@ func keysOf(raw json.RawMessage) []string {
 	return keys
 }
 
+// ModelOutputTokens is the output tokens the result event's per-model summary (`modelUsage`) gives, added up over the
+// models: the whole run, sub-agents included. The second value is false when the event has no such summary, or it names
+// no model with an `outputTokens` count; the per-reply usage of an event is a snapshot taken as the reply begins, with
+// the output still uncounted, so it cannot stand in for this sum.
+func (ev *Event) ModelOutputTokens() (int64, bool) {
+	if len(ev.ModelUsage) == 0 {
+		return 0, false
+	}
+	var byModel map[string]struct {
+		OutputTokens *float64 `json:"outputTokens"`
+	}
+	if json.Unmarshal(ev.ModelUsage, &byModel) != nil {
+		return 0, false
+	}
+	var sum int64
+	found := false
+	for _, u := range byModel {
+		if u.OutputTokens != nil {
+			sum += int64(*u.OutputTokens)
+			found = true
+		}
+	}
+	return sum, found
+}
+
 // Escalation is a session starting a plugin agent or opening a browser.
 type Escalation struct {
 	Kind string `json:"kind"` // agent | browser
@@ -242,8 +407,11 @@ type Escalation struct {
 
 var browserTool = regexp.MustCompile(`(?i)^mcp__.*(playwright|browser|chrome)`)
 
+var browserCommand = regexp.MustCompile(`playwright-cli|@playwright/cli`)
+
 // EscalationOfEvent is the first tool call in the event that starts an agent (Agent, or its older name Task) or
-// opens a browser (an MCP tool of a playwright, browser or chrome server); nil when there is none.
+// opens a browser (an MCP tool of a playwright, browser or chrome server, or a Bash command that runs
+// playwright-cli, reported as tool "Bash: playwright-cli"); nil when there is none.
 func EscalationOfEvent(ev *Event) *Escalation {
 	if ev == nil {
 		return nil
@@ -254,6 +422,9 @@ func EscalationOfEvent(ev *Event) *Escalation {
 		}
 		if browserTool.MatchString(t.Name) {
 			return &Escalation{Kind: "browser", Tool: t.Name}
+		}
+		if browserCommand.MatchString(t.bashCommand()) {
+			return &Escalation{Kind: "browser", Tool: "Bash: playwright-cli"}
 		}
 	}
 	return nil

@@ -173,6 +173,67 @@ func HasFreezeSummary(md string) bool {
 	return ok
 }
 
+// LightSummaryState describes the 「轻档摘要」 section under 「实现决策」.
+type LightSummaryState struct {
+	Present bool
+	Missing []string
+}
+
+// Complete reports whether 「轻档摘要」 is present with all required fields non-empty.
+func (s LightSummaryState) Complete() bool {
+	return s.Present && len(s.Missing) == 0
+}
+
+var lightSummaryFields = []string{"画布", "选定的块", "人的原话"}
+
+// LightSummary inspects 「轻档摘要」 under 「实现决策」 for its three required fields:
+// 画布, 选定的块, and 人的原话.
+func LightSummary(md string) LightSummaryState {
+	impl, _ := Section(md, "实现决策")
+	body, ok := Section(impl, "轻档摘要")
+	if !ok {
+		return LightSummaryState{}
+	}
+	found := map[string]bool{}
+	for _, raw := range strings.Split(body, "\n") {
+		line := strings.TrimSpace(raw)
+		line = strings.TrimLeft(line, "-*")
+		line = strings.TrimSpace(line)
+		idx := strings.IndexAny(line, "：:")
+		if idx < 0 {
+			continue
+		}
+		key := strings.Trim(strings.TrimSpace(line[:idx]), "*")
+		val := line[idx:]
+		if strings.HasPrefix(val, "：") {
+			val = val[len("："):]
+		} else {
+			val = val[1:]
+		}
+		if hasLightSummaryValue(val) {
+			found[key] = true
+		}
+	}
+	var missing []string
+	for _, f := range lightSummaryFields {
+		if !found[f] {
+			missing = append(missing, f)
+		}
+	}
+	return LightSummaryState{Present: true, Missing: missing}
+}
+
+func hasLightSummaryValue(raw string) bool {
+	v := strings.TrimSpace(raw)
+	for _, pair := range [][2]string{{"「", "」"}, {`"`, `"`}, {"'", "'"}} {
+		if strings.HasPrefix(v, pair[0]) && strings.HasSuffix(v, pair[1]) && len(v) >= len(pair[0])+len(pair[1]) {
+			v = strings.TrimSpace(v[len(pair[0]) : len(v)-len(pair[1])])
+			break
+		}
+	}
+	return v != ""
+}
+
 var forkRe = regexp.MustCompile(`^#{2,6}\s+待定`)
 
 // ForHuman is what in the spec still waits for a human; empty when it can go ahead.

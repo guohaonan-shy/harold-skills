@@ -1,6 +1,6 @@
 # tofelair-1137-ui
 
-> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle tofelair-1137-ui --run <那次的 run dir> --cases-root idea-loop/evals/pr`。
+> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle tofelair-1137-ui --run <那次的 run dir> --cases-root idea-loop/evals/pr`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。样本本身有想改的地方（换了现场、改了题、改了 prompt），记在「样本改动」。
 
 **当时的原话**：没有对应问题的，我觉的内容理论上会在summary中的diff里面，同时之前和之后应该是不变的？

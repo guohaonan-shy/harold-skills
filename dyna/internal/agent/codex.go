@@ -87,6 +87,68 @@ func codexRunCommand(d Deps) *cobra.Command {
 	return c
 }
 
+// CodexRunOptions configures a programmatic `codex exec` run.
+type CodexRunOptions struct {
+	Bin     string
+	Prompt  string
+	Cwd     string
+	Env     []string
+	Model   string
+	Effort  string
+	Sandbox string
+	Out     string
+	Timeout time.Duration
+}
+
+// RunCodex runs `codex exec` with stdin closed and returns its final message text.
+// On timeout or non-zero exit, err carries *nexterr.Exit with the exit code.
+func RunCodex(o CodexRunOptions) (string, error) {
+	sandbox := o.Sandbox
+	if sandbox == "" {
+		sandbox = "read-only"
+	}
+	if sandbox != "read-only" && sandbox != "workspace-write" {
+		return "", fmt.Errorf("--sandbox 只认 read-only 或 workspace-write；收到「%s」", sandbox)
+	}
+	if o.Effort != "" && !effortWord.MatchString(o.Effort) {
+		return "", fmt.Errorf("--effort 写成 low / medium / high 这样的词；收到「%s」", o.Effort)
+	}
+	timeout := o.Timeout
+	if timeout <= 0 {
+		timeout = DefaultCodexTimeout
+	}
+	binName := o.Bin
+	if binName == "" {
+		binName = "codex"
+	}
+	bin, err := lookPathWithEnv(binName, o.Env)
+	if err != nil {
+		return "", nexterr.New("装好 Codex 命令行（brew install codex，或 npm install -g @openai/codex）后重跑同一条命令",
+			"没找到 %s 命令（PATH 上没有）；不猜路径、不改 Codex 配置", binName)
+	}
+	cwd := o.Cwd
+	if cwd == "" {
+		cwd, err = os.Getwd()
+		if err != nil {
+			return "", err
+		}
+	}
+	var out bytes.Buffer
+	err = runReviewProvider(Deps{Stdout: &out}, reviewExecConfig{
+		Provider: "codex",
+		Bin:      bin,
+		Prompt:   o.Prompt,
+		Cwd:      cwd,
+		Env:      o.Env,
+		Model:    o.Model,
+		Effort:   o.Effort,
+		Sandbox:  sandbox,
+		Out:      o.Out,
+		Timeout:  timeout,
+	})
+	return out.String(), err
+}
+
 func codexRun(d Deps, cmd *cobra.Command) error {
 	prompt, err := promptOf(cmd)
 	if err != nil {

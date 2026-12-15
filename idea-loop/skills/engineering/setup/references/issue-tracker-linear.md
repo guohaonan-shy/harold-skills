@@ -1,6 +1,6 @@
 # Issue tracker：Linear
 
-这个项目的需求以 Linear issue 的形式进来。读写 issue 用 Linear 的 MCP，做法见 `idea-loop:issues` 的 Linear 做法（调它）；翻状态的前提、PR 怎么算、正文格式仍由 idea-loop 的 `dyna issues` 判。
+这个项目的需求以 Linear issue 的形式进来。读写 issue 都走 `dyna issues`（和 GitHub 项目同一套命令，Linear 上各字段是什么见 `idea-loop:issues` 的 Linear 做法），阶段按下方对照表读写；翻阶段的前提、PR 怎么算、正文格式由 `dyna issues` 判。
 
 issue 是需求的入口，也是工作的队列：idea-loop 的调度给每个 triage、todo 的 issue 出一个会话（一个 issue 一个会话），从评估、设计一路走到实现合并。要做的事写在 spec 里（`docs/spec/<slug>/` 下的文件，工单也在那里），issue 里不放 spec 正文。
 
@@ -15,25 +15,25 @@ issue 是需求的入口，也是工作的队列：idea-loop 的调度给每个 
 | 阶段 | 写成 | 也认作 | 谁翻 |
 |---|---|---|---|
 | backlog | `<Backlog 状态名> + 无` | | 开出来就是；分拣、先放着时翻 |
-| triage | `<Triage 状态名或 Backlog> + <label 或无>（不用写「不用」）` | | 分拣后翻 |
-| in-design | `<In Design 状态名或 Backlog> + <label 或无>（不用写「不用」）` | | triage 会话收尾翻进来，设计冻结后翻 todo |
+| triage | `<状态名> + <单选 label 组里的 label 或无>（团队没有 Triage 状态时用已有状态 + label，不预设默认状态；连可用 label 组都没有且不建时写「不用」）` | | 分拣后翻 |
+| in-design | `<状态名> + <单选 label 组里的 label 或无>（团队没有 In Design 状态时用已有状态 + label，不预设默认状态；连可用 label 组都没有且不建时写「不用」）` | | triage 会话收尾翻进来，设计冻结后翻 todo |
 | todo | `<Todo 状态名> + 无` | | 同上 |
-| in-progress | `<In Progress 状态名> + <label 或无>` | | PR 一开集成推；会话认领时翻；父 issue 由它的 triage 会话整组讨论完翻 |
-| in-review | `<In Progress 或 In Review 状态名> + <label 或无>` | `<如 In Review + in-review，没有留空>` | 集成按 PR 转 ready 推或会话翻 |
-| done | `<Done 状态名> + 无` | | 集成在全部 PR 合并后推；没有 PR、凭证据关的由会话翻；父 issue 见「父 issue」 |
-| canceled | `<Canceled 状态名> + 无` | `<Duplicate 状态名，没有留空>` | 重复的翻 Duplicate（`save_issue` 带 `duplicateOf` 指向原 issue），其余翻 Canceled |
+| in-progress | `<In Progress 状态名> + <label 或无>` | | 会话认领时 `dyna issues set` 翻；父 issue 由它的 triage 会话整组讨论完翻 |
+| in-review | `<In Progress 或 In Review 状态名> + <label 或无>` | `<如 In Review + in-review，没有留空>` | PR 全部转 ready 后由会话 `dyna issues set` 翻 |
+| done | `<Done 状态名> + 无` | | 全部 PR 合并后由平台关或会话 `dyna issues set` 翻；没有 PR、凭证据关的由会话翻；父 issue 由 `reconcile` 翻（见「父 issue」） |
+| canceled | `<Canceled 状态名> + 无` | `<Duplicate 状态名，没有留空>` | 由会话 `dyna issues set` 翻；重复的用 `set canceled <号> --duplicate-of=<原号>` |
 
-triage：用 / 跳过
+triage：用 / 不用
 
-（旧格式兼容行：新项目直接在上方表格的 `triage` 行「写成」列写「不用」即可；保留此行供既有模板检查与旧版本过渡。）
+（旧格式兼容行：新项目直接在上方表格的 `triage` 行「写成」列配状态 + label 或写「不用」即可；保留此行供旧版本过渡。）
 
 ## 父 issue
 
-改同一处的几个 issue 归成一组：一个父 issue，其余挂在它下面当子 issue（Linear 原生的 sub-issue）。父 issue 不被调度派发，它的 triage 会话讨论完整组就翻 In Progress；子 issue 在父 issue 进了 In Progress 后各自被派。
+改同一处的几个 issue 归成一组：一个父 issue，其余挂在它下面当子 issue（Linear 原生的 sub-issue）。父 issue 不被调度派发，它的 triage 会话讨论完整组就翻 `in-progress`；子 issue 在父 issue 进了 `in-progress` 后各自被派。
 
 Parent auto-close：开 / 没开
 
-（选一个写在这一行，人在 Settings > Team > Workflow 看过的。开着时，子 issue 全标为 Done，父 issue 自动 Done；没开，或有子 issue 被取消而没触发的，父 issue 由人手动关。）
+（选一个写在这一行，setup 从团队设置读出的（Settings > Team > Workflow）。开着时，子 issue 全标为 Done，父 issue 自动 Done；没开，或有子 issue 被取消而没触发的，父 issue 由人手动关。）
 
 ## 优先级
 
@@ -41,7 +41,7 @@ P0 = Urgent，P1 = High，P2 = Medium，P3 = Low；No priority 按「没有」�
 
 - **P0**：线上坏了、安全问题（权限、付款、数据越权）、核心主路径阻塞，拿不准不判。
 - **P1**：直接服务于下方「本期焦点」，或明显损伤核心用户 / 工作流主路径。
-- **P2**：成立、值得做，但不属于本期焦点（常规体验修补、局部规范对齐、SEO / 内容维护、影响效率的测试债务）。
+- **P2**：成立、值得做，但不属于本期焦点（常规体验修补、局部规范对齐、内容维护、影响效率的测试债务）。
 - **P3**：低频毛刺、边角打磨、锦上添花的小改进、不阻塞日常的纯清理。
 
 调度优先级规则：

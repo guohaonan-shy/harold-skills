@@ -64,12 +64,11 @@ func section(typ string, rows ...rowT) string {
 
 // rows holds one valid row per row type; tests bend a single cell of a single section.
 var rows = map[string]rowT{
-	"文档":       {"docs/spec/cart-promo/cart-promo.md", "自称 在飞；代码物已在树上", "src/cart/promo.ts", "写 ADR 删 spec", opts},
-	"retro 候选": {"候选：下单前先核对自动填好的字段（落点 `idea-loop:seo-outreach`）", "出现 3 次（harold-skills#108、#112、#115）；无已推翻；无反例", "#108：「留在候选吧。」；决定记录：[[108]]", "开 issue：改 skill", opts},
-	"记忆":       {"memory/acme-shop-launch-batch.md", "只讲 acme-shop 的上线批次，别的项目用不到", "正文第一句「On acme-shop」；frontmatter originSessionId 的工作目录是 acme-shop", "挪进项目", opts},
+	"文档": {"docs/spec/cart-promo/cart-promo.md", "自称 在飞；代码物已在树上", "src/cart/promo.ts", "写 ADR 删 spec", opts},
+	"记忆": {"memory/acme-shop-launch-batch.md", "只讲 acme-shop 的上线批次，别的项目用不到", "正文第一句「On acme-shop」；frontmatter originSessionId 的工作目录是 acme-shop", "挪进项目", opts},
 }
 
-var types = []string{"文档", "retro 候选", "记忆"}
+var types = []string{"文档", "记忆"}
 
 // sample is a table with every row type; over replaces the rows of a type (an empty slice drops them).
 func sample(over map[string][]rowT) string {
@@ -91,7 +90,6 @@ func with(typ string, i int, cell string) []rowT {
 }
 
 func withDisposition(typ, d string) []rowT { return with(typ, 3, d) }
-func withEvidence(typ, e string) []rowT    { return with(typ, 2, e) }
 
 func over(typ string, r []rowT) map[string][]rowT { return map[string][]rowT{typ: r} }
 
@@ -202,25 +200,10 @@ func TestEveryRowTypeAndDispositionTheReferenceListsIsOneTheCheckAcceptsAndNothi
 	}
 }
 
-func TestARetroCandidateRowWithALegalDispositionPassesAllFourOfThem(t *testing.T) {
-	for _, d := range []string{"开 issue：机械检查", "开 issue：改 skill", "留在池里", "驳回", "驳回（理由已写在候选文件里）"} {
-		code(t, 0, run(t, sample(over("retro 候选", withDisposition("retro 候选", d)))))
-	}
-}
-
-func TestARetroCandidateRowProposingImproveSkillIsOutsideTheClosedSet(t *testing.T) {
-	r := run(t, sample(over("retro 候选", withDisposition("retro 候选", "改进 skill"))))
+func TestARetroCandidateSectionIsOutsideTheClosedSet(t *testing.T) {
+	r := run(t, sample(nil)+"\n"+section("retro 候选", rowT{"x", "y", "z", "开 issue：改 skill", opts}))
 	code(t, 2, r)
-	mustMatch(t, `retro 候选`, r.out())
-	mustMatch(t, `「改进 skill」`, r.out())
-	mustMatch(t, `开 issue：机械检查 / 开 issue：改 skill / 留在池里 / 驳回`, r.out())
-}
-
-func TestARetroCandidateRowWithAnEmptyEvidenceCellFails(t *testing.T) {
-	r := run(t, sample(over("retro 候选", withEvidence("retro 候选", ""))))
-	code(t, 2, r)
-	mustMatch(t, `retro 候选`, r.out())
-	mustMatch(t, `证据`, r.out())
+	mustMatch(t, `「retro 候选」不在闭集里`, r.out())
 }
 
 func emptySections(placeholder string) string {
@@ -257,7 +240,7 @@ func TestATableWithNoRowsAnywhereIsEmptyValidAndReportedAsEmpty(t *testing.T) {
 }
 
 func TestATableWithEvenOneRowIsNotEmpty(t *testing.T) {
-	r := run(t, sample(map[string][]rowT{"retro 候选": nil, "记忆": nil}), "--json")
+	r := run(t, sample(map[string][]rowT{"记忆": nil}), "--json")
 	code(t, 0, r)
 	p := parsed(t, r)
 	if p.Empty || p.Counts["文档"] != 1 {
@@ -392,7 +375,18 @@ func TestSplitIsNotInTheCommandTree(t *testing.T) {
 func TestADocRowAcceptsAblationNominationAndSkillLintAlarm(t *testing.T) {
 	tbl := "# 提议表 2026-12-08\n\n" + section("文档",
 		rowT{"AGENTS.md", "skill-lint 报超 8 KB 上限", "dyna spec skill-lint 输出：AGENTS.md 体积 9420 字节（9.2 KB），上限 8192 字节（8 KB）", "报警（开 backlog issue）", "维持现状"},
-		rowT{"skills/design/uiux-design/references/design/", "参考目录总体积 102 KB（超 50 KB 静态阈值）", "目录共 6 份文件合计 104,500 字节；建议按需手跑 retro-replay.mjs --ablate", "提名消融", "留在原地"},
+		rowT{"skills/design/uiux-design/references/design/", "参考目录总体积 102 KB（超 50 KB 静态阈值）", "目录共 6 份文件合计 104,500 字节；建议按需手跑 dyna eval ablate", "提名消融", "留在原地"},
 	)
 	code(t, 0, run(t, tbl))
+}
+
+func TestAHealthSectionTakesItsFourDispositionsAndNamesAnyOther(t *testing.T) {
+	for _, d := range []string{"开 issue：健康度", "提名消融", "提醒换代", "仅记录"} {
+		tbl := sample(nil) + "\n" + section("健康度", rowT{"dyna 子命令 issues set", "7 天报错率 27%", "调用 15 次，报错 4 次", d, "仅记录"})
+		code(t, 0, run(t, tbl))
+	}
+	r := run(t, sample(nil)+"\n"+section("健康度", rowT{"30 天零读取的 reference（1 份）", "一次没读过", "skills/x/references/b.md", "自动删文件", "提名消融"}))
+	code(t, 2, r)
+	mustMatch(t, `「健康度」第 \d+ 行的建议处置「自动删文件」不在这一类的闭集里`, r.out())
+	mustMatch(t, `开 issue：健康度 / 提名消融 / 提醒换代 / 仅记录`, r.out())
 }

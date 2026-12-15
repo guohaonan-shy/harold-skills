@@ -1,5 +1,5 @@
 {
-  "version": "0.0.51",
+  "version": "0.0.56",
   "commands": [
     {
       "command": "agent claude run",
@@ -29,6 +29,13 @@
           "required": false,
           "value": "bool",
           "description": "打印 JSON：退出码、是否超时、escalation、stderr、digest（session / subagents / result）；不带时只打印会话最后说的话"
+        },
+        {
+          "name": "max-turns",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "会话最多跑几轮，原样传给 claude 的 --max-turns（不给：不限）；到了上限 claude 自己结束会话"
         },
         {
           "name": "model",
@@ -151,13 +158,13 @@
     {
       "command": "agent codex prompt",
       "module": "agent",
-      "use": "prompt <spec|standards> <out-file> [key=value...]",
-      "summary": "把 pr-review 固定的评审 prompt 模板（Spec 轴或 Standards 轴）填好写进 <out-file>（`dyna agent review prompt` 的兼容别名）：模板与 review-standards 的路径从插件目录读，用户规则依次取 home 的 AGENTS.md（其次 ~/.claude/CLAUDE.md、~/.gemini/GEMINI.md，都不在就填「无」），key=value 是这一轮不一样的引用；没填的占位或模板里没有的 key 都拒绝（退出 1）",
+      "use": "prompt <spec|standards|light> <out-file> [key=value...]",
+      "summary": "把 pr-review 固定的评审 prompt 模板（Spec 轴、Standards 轴，或轻档一个进程审两轴的 light）填好写进 <out-file>（`dyna agent review prompt` 的兼容别名）：模板与 review-standards 的路径从插件目录读，用户规则依次取 home 的 AGENTS.md（其次 ~/.claude/CLAUDE.md、~/.gemini/GEMINI.md，都不在就填「无」），key=value 是这一轮不一样的引用；没填的占位或模板里没有的 key 都拒绝（退出 1）",
       "caller": "session",
       "next": "dyna agent codex prompt --help",
       "args": [
         {
-          "name": "spec|standards",
+          "name": "spec|standards|light",
           "kind": "positional",
           "required": true
         },
@@ -249,13 +256,13 @@
     {
       "command": "agent review prompt",
       "module": "agent",
-      "use": "prompt <spec|standards> <out-file> [key=value...]",
-      "summary": "把 pr-review 固定的评审 prompt 模板（Spec 轴或 Standards 轴）填好写进 <out-file>：模板与 review-standards 的路径从插件目录读，用户规则依次取 home 的 AGENTS.md（其次 ~/.claude/CLAUDE.md、~/.gemini/GEMINI.md，都不在就填「无」），key=value 是这一轮不一样的引用；没填的占位或模板里没有的 key 都拒绝（退出 1）",
+      "use": "prompt <spec|standards|light> <out-file> [key=value...]",
+      "summary": "把 pr-review 固定的评审 prompt 模板（Spec 轴、Standards 轴，或轻档一个进程审两轴的 light）填好写进 <out-file>：模板与 review-standards 的路径从插件目录读，用户规则依次取 home 的 AGENTS.md（其次 ~/.claude/CLAUDE.md、~/.gemini/GEMINI.md，都不在就填「无」），key=value 是这一轮不一样的引用；没填的占位或模板里没有的 key 都拒绝（退出 1）",
       "caller": "session",
       "next": "dyna agent review prompt --help",
       "args": [
         {
-          "name": "spec|standards",
+          "name": "spec|standards|light",
           "kind": "positional",
           "required": true
         },
@@ -355,6 +362,45 @@
           "required": false,
           "value": "string",
           "description": "超过这个时长就结束它（如 20m、90s）"
+        }
+      ]
+    },
+    {
+      "command": "design acceptance result",
+      "module": "design",
+      "use": "result <result.json> --project <项目目录> --design <设计名>",
+      "summary": "验收结果：校验 result.json 的形状（findings 每条的 kind 只能是走不通、跟定稿对不上、归档没过；advice、coverage），算出 result 写回：没有设计产物 skipped，findings 不空 fail，coverage 的 unreachable 或 notRun 不空 incomplete，都空 pass；advice、sweep、coverage.human 不参与。sweep 也由它写回：读清扫记录 docs/design/sweep.json，上次跑完距今超过两个周期写「设计库 N 天没清扫」，否则或从没清扫过写 null。形状不对退出 2，逐条说哪里不对，文件不动",
+      "caller": "session",
+      "next": "dyna design acceptance result <result.json> --project <项目目录> --design <设计名>",
+      "args": [
+        {
+          "name": "result.json",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "项目目录",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "设计名",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "design",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "设计名"
+        },
+        {
+          "name": "project",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "项目目录（设计产物在 docs/design/tmp/<设计名>/）"
         }
       ]
     },
@@ -499,7 +545,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "图写到的目录（Playwright 只能写它的工作区根目录里）"
+          "description": "图写到的目录"
         },
         {
           "name": "theme",
@@ -521,7 +567,7 @@
       "command": "design archive sections measure",
       "module": "design",
       "use": "measure <root> [state]",
-      "summary": "打印量页面的代码：定位各段、框出分块、标题和可点元素；结果留在 window.__dsMeasure，交给 attribute",
+      "summary": "打印量页面的代码：定位各段、框出分块、标题和可点元素；返回的测量结果存成文件交给 attribute",
       "caller": "session",
       "next": "dyna design archive check <root>",
       "args": [
@@ -651,7 +697,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "图写到的目录（Playwright 只能写它的工作区根目录里）"
+          "description": "图写到的目录"
         },
         {
           "name": "theme",
@@ -706,7 +752,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "图写到的目录（Playwright 只能写它的工作区根目录里）"
+          "description": "图写到的目录"
         },
         {
           "name": "theme",
@@ -749,7 +795,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "图写到的目录（Playwright 只能写它的工作区根目录里）"
+          "description": "图写到的目录"
         },
         {
           "name": "section",
@@ -779,7 +825,7 @@
       "command": "design archive sections time",
       "module": "design",
       "use": "time <root>",
-      "summary": "打印「装时间」的代码：页面时钟和 CSS 动画时间线停在固定的起点，重载页面，按固定步长拨一段让页面起来（browser_navigate 到入口之后、做任何交互之前跑一次）",
+      "summary": "打印「装时间」的代码：页面时钟和 CSS 动画时间线停在固定的起点，重载页面，按固定步长拨一段让页面起来（浏览器打开入口之后、做任何交互之前跑一次）",
       "caller": "session",
       "next": "dyna design archive check <root>",
       "args": [
@@ -954,7 +1000,7 @@
       "command": "design lint",
       "module": "design",
       "use": "lint [file.html]...",
-      "summary": "设计画布的机械检查（AI 味特征；新画布另查块里看窗口的写法和块的标注，其余规则逐块查）：P0/P1 退出 2；--hook 从 PostToolUse 事件里取被写的画布，只拦 docs/design/tmp/<spec-slug>/canvas/ 下的",
+      "summary": "设计画布的机械检查（AI 味特征；新画布另查块里看窗口的写法和块的标注，其余规则逐块查）：P0/P1 退出 2；--hook 从 PostToolUse 事件里取被写的画布，只拦 docs/design/tmp/<spec-slug>/canvas/ 与组件画布 docs/design/library/ 下的（组件画布的块带 data-page、data-device、data-state 任一个即 P0）",
       "caller": "hook",
       "next": "",
       "args": [
@@ -1197,6 +1243,264 @@
       ]
     },
     {
+      "command": "design sweep advice add",
+      "module": "design",
+      "use": "add <项目目录> --key <键> --target <文件> --text <一句话> [--json]",
+      "summary": "记一条没定的建议；人说过不要的、已经开着的同一个键不再记（status 写 declined / open）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "项目目录",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "键",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "文件",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "一句话",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "--json",
+          "kind": "positional",
+          "required": false
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "输出 JSON（key、status、openAdvice）"
+        },
+        {
+          "name": "key",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "这条建议的键：同一件事每次用同一个（如目标文件加章节加一个短名）"
+        },
+        {
+          "name": "target",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "DESIGN.md 或 TASTE.md"
+        },
+        {
+          "name": "text",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "一句话：改什么；旧文、新文、为什么、图放在报告里"
+        }
+      ]
+    },
+    {
+      "command": "design sweep advice decide",
+      "module": "design",
+      "use": "decide <项目目录> <键> <采纳|不要>",
+      "summary": "记人对一条没定的建议的话：采纳的移出，不要的记下、之后 add 同一个键不再记",
+      "caller": "session",
+      "next": "dyna design sweep show <项目目录>",
+      "args": [
+        {
+          "name": "项目目录",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "键",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "采纳|不要",
+          "kind": "positional",
+          "required": true
+        }
+      ]
+    },
+    {
+      "command": "design sweep finish",
+      "module": "design",
+      "use": "finish <项目目录> --result <结论> [--base <提交>] [--pending <状态 id>]… [--json]",
+      "summary": "跑完：记结论；不是「没跑成」时起点前移到 --base，--pending 记这次没判完的状态（下次一定在范围里）；没有开跑的清扫退出 2",
+      "caller": "session",
+      "next": "dyna design sweep start <项目目录>",
+      "args": [
+        {
+          "name": "项目目录",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "结论",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "--json",
+          "kind": "positional",
+          "required": false
+        },
+        {
+          "name": "base",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "这次对到的代码提交（基准分支的完整 SHA）；没跑成时不用给"
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "输出 JSON（写好的整份记录）"
+        },
+        {
+          "name": "pending",
+          "kind": "flag",
+          "required": false,
+          "value": "stringArray",
+          "repeatable": true,
+          "description": "这次没判完的状态 id，可重复"
+        },
+        {
+          "name": "result",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "做完了 | 没做完 | 没跑成 | 没有要做的"
+        }
+      ]
+    },
+    {
+      "command": "design sweep pr",
+      "module": "design",
+      "use": "pr (--prs <文件> [--branches <文件>] | --unavailable <原因>) [--prefix <前缀>] [--json]",
+      "summary": "判这次能不能开清扫 PR：读查到的 PR 列表和远端分支（不联网），只看分支名以前缀开头的，判四种情形之一：有开着的（不开新的，报链接和等了几天）、有没开的分支（对它重做自查、过了补开）、可以挑、查不了；人关掉没合并的记号列在 closed，不再提",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "文件",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "--json",
+          "kind": "positional",
+          "required": false
+        },
+        {
+          "name": "branches",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "远端分支文件：git ls-remote --heads <远端> 的输出，或一行一个分支名；不给就不判没开的分支"
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "输出 JSON（verdict、mayOpen、open[number,url,branch,key,days]、unopened[branch,key]、closed、reason）"
+        },
+        {
+          "name": "prefix",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "清扫 PR 的分支名前缀"
+        },
+        {
+          "name": "prs",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "PR 列表文件：gh pr list --state all --json number,url,state,headRefName,createdAt,body 的输出"
+        },
+        {
+          "name": "unavailable",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "PR 列表查不了（没网、没权限）的原因；给了就判「查不了」"
+        }
+      ]
+    },
+    {
+      "command": "design sweep show",
+      "module": "design",
+      "use": "show <项目目录> [--json]",
+      "summary": "只读清扫记录，不写；从没清扫过的项目给空记录",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "项目目录",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "--json",
+          "kind": "positional",
+          "required": false
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "输出 JSON（整份记录）"
+        }
+      ]
+    },
+    {
+      "command": "design sweep start",
+      "module": "design",
+      "use": "start <项目目录> [--interval <天>] [--json]",
+      "summary": "开跑：读上次的起点、没判完的状态、没定的建议条数，报上次有没有没跑完，再记一笔开跑（不提交）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "项目目录",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "--json",
+          "kind": "positional",
+          "required": false
+        },
+        {
+          "name": "interval",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "隔几天跑一次；给了就记下，没给用记录里的（默认 7）"
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "输出 JSON（unfinished、base、scope、pendingStates、openAdvice、declined、interval、lastFinish）"
+        }
+      ]
+    },
+    {
       "command": "dreaming table submit",
       "module": "dreaming",
       "use": "submit <proposal-table.md>",
@@ -1298,6 +1602,403 @@
           "name": "key",
           "kind": "positional",
           "required": true
+        }
+      ]
+    },
+    {
+      "command": "eval ablate",
+      "module": "eval",
+      "use": "ablate <插件内路径> | --core --model <模型> | --last-run",
+      "summary": "跑减法消融：去掉插件里一个文件、目录或 Markdown 章节，看用例的是/否题还答不答得出「是」",
+      "caller": "session",
+      "next": "dyna eval ablate --help",
+      "args": [
+        {
+          "name": "插件内路径",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "模型",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "after-dyna",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "会话使用的 dyna 路径（覆盖 IDEA_LOOP_DYNA_BIN）"
+        },
+        {
+          "name": "after-plugin",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "要消融的插件目录"
+        },
+        {
+          "name": "budget",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "--core 整轮花费上限（美元，默认 150）"
+        },
+        {
+          "name": "case",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "要跑的单个用例名"
+        },
+        {
+          "name": "cases",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "要跑的多个用例名，逗号分隔"
+        },
+        {
+          "name": "cases-root",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "用例根目录（其下放 cases/）"
+        },
+        {
+          "name": "core",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "换代对照：跑全部 core: true 的用例，「不带」去掉各用例 guards 的规则（要配 --model）"
+        },
+        {
+          "name": "home-repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "home 仓库目录（用例带 home_commit 时必填）"
+        },
+        {
+          "name": "last-run",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "只读：打印上一次换代对照的模型与日期"
+        },
+        {
+          "name": "mcp-config",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "评测连接器配置文件路径（JSON 含 mcpServers；未传时默认读 ~/.idea-loop/eval-mcp.json）"
+        },
+        {
+          "name": "model",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "传给 Claude 会话的模型别名"
+        },
+        {
+          "name": "out",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "运行产物输出目录（结果落在 <out>/ablation/<runId>）"
+        },
+        {
+          "name": "repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "被测项目的 git 仓库目录（默认从 --worktree 或当前目录的 git 根取）"
+        },
+        {
+          "name": "runs",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "每个用例跑的独立对照副本数"
+        },
+        {
+          "name": "section",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "只删去指定 Markdown 文件中的这一章节（标题可带或不带 # 号）"
+        },
+        {
+          "name": "threshold",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "已去掉：判定改成了用例的是/否题"
+        },
+        {
+          "name": "timeout-min",
+          "kind": "flag",
+          "required": false,
+          "value": "float64",
+          "description": "单个会话超时分钟数（小用例默认 20，含大用例默认 45）"
+        },
+        {
+          "name": "worktree",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "工作树目录，等价于 --repo <dir> --after-plugin <dir>/idea-loop --cases-root <dir>/idea-loop/evals/retro"
+        }
+      ]
+    },
+    {
+      "command": "eval replay",
+      "module": "eval",
+      "use": "replay",
+      "summary": "跑 skill 规则改动的改前 / 改后回放：用改前插件（--base）与当前插件各跑一遍，匿名交给判官答是/否题，记录每边体检（trace）与改动核对（exercised），写 result.json；--run-large 跑大用例并追加到 PR 的 review loop 文件；--settle 按 annotations.md 重新结算；--list 列出用例与格式问题。退出码：0 过 · 1 不过/没测到改动 · 2 参数或用例格式错 · 3 大用例交 --run-large · 4 判定无结论 · 5 会话无产出",
+      "caller": "session",
+      "next": "dyna eval replay --help",
+      "args": [
+        {
+          "name": "after-dyna",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "改后会话使用的 dyna 路径（覆盖 IDEA_LOOP_DYNA_BIN）"
+        },
+        {
+          "name": "after-plugin",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "改后插件目录"
+        },
+        {
+          "name": "base",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "改前插件取自哪个 git 引用（默认 main）"
+        },
+        {
+          "name": "before-dyna",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "改前会话使用的 dyna 路径（覆盖 IDEA_LOOP_DYNA_BIN）"
+        },
+        {
+          "name": "before-plugin",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "改前插件目录（跳过从 --base 导出）"
+        },
+        {
+          "name": "case",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "要跑的单个用例名"
+        },
+        {
+          "name": "cases",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "要跑的多个用例名，逗号分隔（用于 --run-large）"
+        },
+        {
+          "name": "cases-root",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "用例根目录（其下放 cases/）"
+        },
+        {
+          "name": "home-repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "home 仓库目录（用例带 home_commit 时必填）"
+        },
+        {
+          "name": "list",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "列出全部回放用例并检查格式问题"
+        },
+        {
+          "name": "mcp-config",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "评测连接器配置文件路径（JSON 含 mcpServers；未传时默认读 ~/.idea-loop/eval-mcp.json）"
+        },
+        {
+          "name": "model",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "传给 Claude 会话的模型别名"
+        },
+        {
+          "name": "out",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "运行产物输出目录"
+        },
+        {
+          "name": "pr",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "PR 号（--run-large 必填，写进 <worktree>/.tmp/review-loop/<PR>.md）"
+        },
+        {
+          "name": "repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "被测项目的 git 仓库目录（默认从 --worktree 或当前目录的 git 根取）"
+        },
+        {
+          "name": "run",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "要结算的运行目录（配 --settle）"
+        },
+        {
+          "name": "run-large",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "当场跑大用例（起 agent、开浏览器不中止），结果追加到 PR 的 review loop 文件（必带 --pr）"
+        },
+        {
+          "name": "settle",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "按用例旁的 annotations.md 推翻记录重新结算指定用例（配 --run）"
+        },
+        {
+          "name": "timeout-min",
+          "kind": "flag",
+          "required": false,
+          "value": "float64",
+          "description": "单个会话超时分钟数（普通回放默认 20，--run-large 默认 45）"
+        },
+        {
+          "name": "worktree",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "工作树目录，等价于 --repo <dir> --after-plugin <dir>/idea-loop --cases-root <dir>/idea-loop/evals/retro"
+        }
+      ]
+    },
+    {
+      "command": "eval route",
+      "module": "eval",
+      "use": "route",
+      "summary": "跑路由回归：对一句人的原话只跑当前插件的前几轮，用代码核对必须加载的 skill 与 reference、不该加载的 skill（仅看第一个期望 skill 之前）；--changed 按 git diff 选用例，没碰 skill 时零花费退出 0；相同插件内容、用例和模型命中缓存不重跑。退出码：0 全过（含 known_fail） · 1 有不过或预算用完 · 2 参数/格式错或环境缺 · 5 会话无产出",
+      "caller": "session",
+      "next": "dyna eval route --help",
+      "args": [
+        {
+          "name": "after-plugin",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "改后插件目录"
+        },
+        {
+          "name": "all",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "跑全部路由用例"
+        },
+        {
+          "name": "budget",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "整轮花费上限（美元，默认 25）"
+        },
+        {
+          "name": "case",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "要跑的单个路由用例名"
+        },
+        {
+          "name": "cases-root",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "路由用例根目录（其下放 cases/）"
+        },
+        {
+          "name": "changed",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "按 git diff 选路由用例（相对指定基准，如 origin/main）"
+        },
+        {
+          "name": "dyna",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "会话使用的 dyna 路径（覆盖 IDEA_LOOP_DYNA_BIN）"
+        },
+        {
+          "name": "home-repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "home 仓库目录（用例带 home_commit 时使用，默认 home 目录）"
+        },
+        {
+          "name": "list",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "列出全部路由用例并检查格式问题"
+        },
+        {
+          "name": "model",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "传给 Claude 会话的模型别名（默认本机设置里的模型）"
+        },
+        {
+          "name": "out",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "运行产物输出目录"
+        },
+        {
+          "name": "repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "被测项目的 git 仓库目录（默认从 --worktree 或插件所在 git 根取）"
+        },
+        {
+          "name": "worktree",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "工作树目录，等价于 --repo <dir> --after-plugin <dir>/idea-loop --cases-root <dir>/idea-loop/evals/route"
         }
       ]
     },
@@ -1584,7 +2285,7 @@
       "command": "home index",
       "module": "home",
       "use": "index",
-      "summary": "按各份 frontmatter 重新生成 spec、adr、raw 三层的 index.md",
+      "summary": "按各份 frontmatter 重新生成 spec、adr、raw、domain、reference、records 六层的 index.md；一份文档也没有、也还没有 index.md 的层跳过",
       "caller": "session",
       "next": "",
       "args": [
@@ -1593,7 +2294,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "只生成一层：spec | adr | raw"
+          "description": "只生成一层：spec | adr | raw | domain | reference | records"
         },
         {
           "name": "project",
@@ -1688,7 +2389,7 @@
       "command": "issues backlog",
       "module": "issues",
       "use": "backlog <docs> [limit]",
-      "summary": "JSON：没有 status:* 的 open issue，最老的在前；等人补而没人答的不列",
+      "summary": "JSON：没有 status:* 的 open issue（Linear 上：阶段是 backlog 的开着的 issue），最老的在前；等人补而没人答的不列",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -1701,6 +2402,20 @@
           "name": "limit",
           "kind": "positional",
           "required": false
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -1726,6 +2441,20 @@
           "name": "blocker",
           "kind": "positional",
           "required": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -1746,6 +2475,20 @@
           "name": "n",
           "kind": "positional",
           "required": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -1771,6 +2514,20 @@
           "name": "blocker",
           "kind": "positional",
           "required": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -1798,6 +2555,20 @@
           "required": false
         },
         {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
           "name": "parent",
           "kind": "flag",
           "required": false,
@@ -1823,6 +2594,20 @@
           "name": "limit",
           "kind": "positional",
           "required": false
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         },
         {
           "name": "state",
@@ -1871,6 +2656,20 @@
           "description": "issue 现在的状态（GitHub 上给了就不读 issue；Linear 上过渡保留，以平台读到的为准）"
         },
         {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
           "name": "parent",
           "kind": "flag",
           "required": false,
@@ -1890,7 +2689,7 @@
       "command": "issues guard",
       "module": "issues",
       "use": "guard [command]",
-      "summary": "拦下手写的 gh issue edit 加或去 status:* label，提示改用 dyna issues set；别的 label 放行",
+      "summary": "拦下手写的 gh issue edit 加或去 status:* label，提示改用 dyna issues set；别的 label 放行。作钩子时也拦下会话对 Linear 连接器的写入工具，提示对应的 dyna issues 命令；读取工具放行",
       "caller": "hook",
       "next": "dyna issues set <docs> <状态> <issue 号>",
       "args": [
@@ -1900,11 +2699,25 @@
           "required": false
         },
         {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
           "name": "hook",
           "kind": "flag",
           "required": false,
           "value": "bool",
           "description": "从 stdin 读 PreToolUse 事件；被拦时退出码 2、理由写到 stderr"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -1912,7 +2725,7 @@
       "command": "issues kind",
       "module": "issues",
       "use": "kind <docs> <n> <bug|feature|improvement|rollout>",
-      "summary": "换 issue 的 kind:* label（先加新的、再去掉别的 kind:*；已经是这个就不动）；rollout 只给已经有子 issue 的放量父 issue",
+      "summary": "换 issue 的 kind:* label（先加新的、再去掉别的 kind:*；已经是这个就不动）；rollout 只给已经有子 issue 的放量父 issue；Linear 上换「分类 label」写的类型 label 组里的 Bug / Feature / Improvement，rollout 拒",
       "caller": "session",
       "next": "dyna issues labels <docs>",
       "args": [
@@ -1930,6 +2743,20 @@
           "name": "bug|feature|improvement|rollout",
           "kind": "positional",
           "required": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -1937,7 +2764,7 @@
       "command": "issues labels",
       "module": "issues",
       "use": "labels <docs>",
-      "summary": "建出缺的 status / priority / kind（bug、feature、improvement、rollout）/ type label，列出多余的（--prune 删掉）",
+      "summary": "建出缺的 status / priority / kind（bug、feature、improvement、rollout）/ type label，列出多余的（--prune 删掉）；Linear 上只读不写，JSON：还不知道团队时列出 key 能看到的团队，知道团队（ISSUE_TRACKER.md 或 --team）时列出它的状态、label 组、triageEnabled、autoCloseParentIssues，和 ISSUE_TRACKER.md 写了、团队里没有的名字",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -1947,11 +2774,32 @@
           "required": true
         },
         {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
           "name": "prune",
           "kind": "flag",
           "required": false,
           "value": "bool",
           "description": "删掉状态、优先级、类型、分类和保留清单之外的 label"
+        },
+        {
+          "name": "team",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "Linear：读这个团队（key，如 ENG）；ISSUE_TRACKER.md 还没写团队时用"
         }
       ]
     },
@@ -1982,6 +2830,20 @@
           "name": "--top-level",
           "kind": "positional",
           "required": false
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         },
         {
           "name": "parent",
@@ -2025,6 +2887,20 @@
           "name": "api-key",
           "kind": "positional",
           "required": false
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2047,6 +2923,20 @@
           "required": false,
           "value": "bool",
           "description": "真的改"
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2074,11 +2964,25 @@
           "required": true
         },
         {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
           "name": "kind",
           "kind": "flag",
           "required": false,
           "value": "string",
           "description": "bug / feature / improvement / rollout（放量父 issue，必须带 --project 和 --sub）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         },
         {
           "name": "priority",
@@ -2112,8 +3016,8 @@
           "name": "sub",
           "kind": "flag",
           "required": false,
-          "value": "intSlice",
-          "description": "开父 issue：挂在它下面的 issue 号，可重复或逗号分隔（父 issue 的 --state 是 backlog 或 triage，默认 triage）"
+          "value": "stringSlice",
+          "description": "开父 issue：挂在它下面的 issue 号（GitHub 的 12、Linear 的 FA-577），可重复或逗号分隔（父 issue 的 --state 是 backlog 或 triage，默认 triage）"
         },
         {
           "name": "type",
@@ -2129,7 +3033,7 @@
       "command": "issues note",
       "module": "issues",
       "use": "note <docs> <n> <body-file>",
-      "summary": "在 #n 上评论，第一行是 idea-loop 的标记（HTML 注释，GitHub 不显示）",
+      "summary": "在 #n 上评论，第一行是 idea-loop 的标记（HTML 注释，GitHub 不显示）；Linear 上不加标记",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -2147,6 +3051,20 @@
           "name": "body-file",
           "kind": "positional",
           "required": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2154,7 +3072,7 @@
       "command": "issues priority",
       "module": "issues",
       "use": "priority <docs> <P0|P1|P2|P3|none> <n>...",
-      "summary": "换 issue 的 priority:* label（none：只去掉）",
+      "summary": "换 issue 的 priority:* label（none：只去掉）；Linear 上写 issue 的优先级（P0–P3 → 1–4，none → 0）",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -2173,6 +3091,20 @@
           "kind": "positional",
           "required": true,
           "variadic": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2188,6 +3120,20 @@
           "name": "docs",
           "kind": "positional",
           "required": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2195,7 +3141,7 @@
       "command": "issues read",
       "module": "issues",
       "use": "read <docs> <n>",
-      "summary": "JSON：#n 的标题、状态、label、负责人、正文和全部评论（包 gh issue view）",
+      "summary": "JSON：#n 的标题、状态、label、负责人、正文和全部评论（包 gh issue view）；Linear 上另有优先级、父 issue，正文与评论里 uploads.linear.app 的文件带 key 下到本机临时目录，files 列出原链接与本地路径（下不了的写原因）",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -2208,6 +3154,20 @@
           "name": "n",
           "kind": "positional",
           "required": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2215,7 +3175,7 @@
       "command": "issues reconcile",
       "module": "issues",
       "use": "reconcile <docs>",
-      "summary": "PR 全合并 → done（多仓库项目跟 set 一样合 home 的 issue 分支）；PR 全 ready → in-review；in-progress 的父 issue 子 issue 全关 → done；每个开着的、有子 issue 的放量父 issue（kind:rollout）把它所在 Project 里新进的、还没被它挡的开着的同仓库 issue 补标成被它挡着，写出补了哪些（在做的单列）；旧 label、两个 status label、在 in-design / todo / in-review 的父 issue 报问题",
+      "summary": "PR 全合并 → done（多仓库项目跟 set 一样合 home 的 issue 分支）；PR 全 ready → in-review；in-progress 的父 issue 子 issue 全关且无未合入主分支的集成分支 → done（有未合入集成分支则报问题）；每个开着的、有子 issue 的放量父 issue（kind:rollout）把它所在 Project 里新进的、还没被它挡的开着的同仓库 issue 补标成被它挡着，写出补了哪些（在做的单列）；旧 label、两个 status label、在 in-design / todo / in-review 的父 issue 报问题",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -2223,6 +3183,134 @@
           "name": "docs",
           "kind": "positional",
           "required": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
+        }
+      ]
+    },
+    {
+      "command": "issues related add",
+      "module": "issues",
+      "use": "add <docs> <n> <other>...",
+      "summary": "标：#n 与 #<other> 相关（无向，设一次两端可见）",
+      "caller": "session",
+      "next": "dyna issues related list <docs> <n>",
+      "args": [
+        {
+          "name": "docs",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "n",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "other",
+          "kind": "positional",
+          "required": true,
+          "variadic": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
+        }
+      ]
+    },
+    {
+      "command": "issues related list",
+      "module": "issues",
+      "use": "list <docs> <n>",
+      "summary": "列：JSON，与 #n 相关的 issue",
+      "caller": "session",
+      "next": "dyna issues show <docs> <n>",
+      "args": [
+        {
+          "name": "docs",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "n",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
+        }
+      ]
+    },
+    {
+      "command": "issues related remove",
+      "module": "issues",
+      "use": "remove <docs> <n> <other>...",
+      "summary": "去：取消 #n 与 #<other> 的相关关系",
+      "caller": "session",
+      "next": "dyna issues related list <docs> <n>",
+      "args": [
+        {
+          "name": "docs",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "n",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "other",
+          "kind": "positional",
+          "required": true,
+          "variadic": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2255,6 +3343,20 @@
           "required": false,
           "value": "string",
           "description": "查一份还没贴出去的评论文件（Linear 项目把 MCP 读到的评论存成文件也用它），不读 issue"
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2290,6 +3392,27 @@
           "description": "翻状态时的评论（翻 backlog 必须写清停在哪；从 in-design 翻回 triage 必须写清推翻了 spec 的哪一句；带 --repair 时必须写明修复原因）"
         },
         {
+          "name": "duplicate-of",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "只和 canceled 一起用：标成跟这个 issue 重复，评论自动带「跟 <原号> 重复」；Linear 上另挂 duplicate 关系（关系没挂上时重跑同一条命令，已是 canceled 的只补关系）"
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
           "name": "repair",
           "kind": "flag",
           "required": false,
@@ -2322,6 +3445,20 @@
           "name": "n",
           "kind": "positional",
           "required": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2348,6 +3485,20 @@
           "kind": "positional",
           "required": true,
           "variadic": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2368,6 +3519,20 @@
           "name": "parent",
           "kind": "positional",
           "required": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2394,6 +3559,20 @@
           "kind": "positional",
           "required": true,
           "variadic": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2401,7 +3580,7 @@
       "command": "issues type",
       "module": "issues",
       "use": "type <docs> <n> <parent[/child]>...",
-      "summary": "把 #n 的 type:* label 设成项目分类里的给定值",
+      "summary": "把 #n 的 type:* label 设成项目分类里的给定值（Linear 上是「分类 label」写的模块 label，不碰阶段与类型 label）",
       "caller": "session",
       "next": "dyna issues labels <docs>",
       "args": [
@@ -2420,6 +3599,20 @@
           "kind": "positional",
           "required": true,
           "variadic": true
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
         }
       ]
     },
@@ -2444,7 +3637,7 @@
       "command": "pr body get",
       "module": "pr",
       "use": "get <owner/repo> <pr> <section>",
-      "summary": "打印 PR 描述的一个小节（problem|outline|evidence|risk|your-todo|live-check）；没有这一节就打印空行",
+      "summary": "打印 PR 描述的一个小节（problem|outline|evidence|risk|your-todo）；没有这一节就打印空行",
       "caller": "session",
       "next": "",
       "args": [
@@ -2709,7 +3902,7 @@
       "command": "pr loop check",
       "module": "pr",
       "use": "check <file>",
-      "summary": "JSON：文件里每条汇报和它有没有处理完；unsettled 列出没处理完的",
+      "summary": "JSON：文件里每条汇报和它有没有处理完，review 轮带档位 tier（light / heavy，标记里没写的是 heavy）；unsettled 列出没处理完的",
       "caller": "session",
       "next": "",
       "args": [
@@ -2924,23 +4117,6 @@
       ]
     },
     {
-      "command": "retro install",
-      "module": "retro",
-      "use": "install",
-      "summary": "把回放 runner 装到固定路径（默认 ~/.idea-loop/bin），打印要加进权限设置的允许规则；不改任何权限设置",
-      "caller": "session",
-      "next": "",
-      "args": [
-        {
-          "name": "dest",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "装到哪个目录（默认 ~/.idea-loop/bin）"
-        }
-      ]
-    },
-    {
       "command": "retro locate",
       "module": "retro",
       "use": "locate",
@@ -2968,36 +4144,6 @@
           "required": false,
           "value": "string",
           "description": "会话 id；不给就依次读环境变量 CLAUDE_CODE_SESSION_ID、ANTIGRAVITY_CONVERSATION_ID、CODEX_THREAD_ID"
-        }
-      ]
-    },
-    {
-      "command": "retro pool count",
-      "module": "retro",
-      "use": "count <pool-dir>",
-      "summary": "数候选池里每个候选出现过几次（不同会话数，已推翻的不算），到 3 次算过线；文件格式不对就列出来（退出 2）",
-      "caller": "session",
-      "next": "",
-      "args": [
-        {
-          "name": "pool-dir",
-          "kind": "positional",
-          "required": true
-        }
-      ]
-    },
-    {
-      "command": "retro pool reopened",
-      "module": "retro",
-      "use": "reopened <candidate-file>",
-      "summary": "被驳回的候选自上次驳回以来有没有新的会话出现：从 git 历史答（候选文件要在 git 仓库里）；答不了（状态不是驳回、驳回还没提交）退出 2",
-      "caller": "session",
-      "next": "",
-      "args": [
-        {
-          "name": "candidate-file",
-          "kind": "positional",
-          "required": true
         }
       ]
     },
@@ -3263,40 +4409,6 @@
       ]
     },
     {
-      "command": "seo file-issues",
-      "module": "seo",
-      "use": "file-issues <docs> <findings.json>",
-      "summary": "把一轮扫描的发现开成 issue：证据、复现、验收标准缺一样的拒收；同方向同类的合成一个 issue；已有同标记的 open issue 就留评论；新 issue 不带 status label（就是 backlog），打 type:seo/<方向>",
-      "caller": "session",
-      "next": "",
-      "args": [
-        {
-          "name": "docs",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "findings.json",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "date",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "这次扫描的日期 YYYY-MM-DD（默认今天，UTC）"
-        },
-        {
-          "name": "dry-run",
-          "kind": "flag",
-          "required": false,
-          "value": "bool",
-          "description": "只打印会做什么，不写 GitHub（number 为 null）"
-        }
-      ]
-    },
-    {
       "command": "seo gaps",
       "module": "seo",
       "use": "gaps <SEO.md> <context.json|-> <direction>...",
@@ -3360,7 +4472,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "版式目录；不给就用插件的 skills/seo/og/assets（IDEA_LOOP_PLUGIN_ROOT 由插件的 bin/dyna 设）"
+          "description": "版式目录；不给就用插件的 skills/og/assets（IDEA_LOOP_PLUGIN_ROOT 由插件的 libexec/dyna 设）"
         }
       ]
     },
@@ -3377,7 +4489,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "版式目录；不给就用插件的 skills/seo/og/assets（IDEA_LOOP_PLUGIN_ROOT 由插件的 bin/dyna 设）"
+          "description": "版式目录；不给就用插件的 skills/og/assets（IDEA_LOOP_PLUGIN_ROOT 由插件的 libexec/dyna 设）"
         }
       ]
     },
@@ -3426,7 +4538,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "版式目录；不给就用插件的 skills/seo/og/assets（IDEA_LOOP_PLUGIN_ROOT 由插件的 bin/dyna 设）"
+          "description": "版式目录；不给就用插件的 skills/og/assets（IDEA_LOOP_PLUGIN_ROOT 由插件的 libexec/dyna 设）"
         },
         {
           "name": "html",
@@ -3500,64 +4612,63 @@
       ]
     },
     {
-      "command": "seo record body",
+      "command": "seo record add",
       "module": "seo",
-      "use": "body <result.json>",
-      "summary": "把全过的上线自查结果写成 issue 评论正文（给人看的表加隐藏的标记）；不是全过退出 1。用 dyna issues note 贴出去",
+      "use": "add <records-dir> <result.json>",
+      "summary": "把 verify-live 结果（pass 或 rollback）追加写入项目台账目录下的 changes.jsonl，打印写入的 JSON 记录",
       "caller": "session",
       "next": "",
       "args": [
+        {
+          "name": "records-dir",
+          "kind": "positional",
+          "required": true
+        },
         {
           "name": "result.json",
           "kind": "positional",
           "required": true
         },
         {
-          "name": "merged",
+          "name": "date",
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "PR 的合并日期 YYYY-MM-DD"
+          "description": "改动日期 YYYY-MM-DD（默认今天，UTC）"
         },
         {
-          "name": "pr",
+          "name": "reason",
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "合并的 PR 号"
-        }
-      ]
-    },
-    {
-      "command": "seo record from-rollback",
-      "module": "seo",
-      "use": "from-rollback <docs> <issue>",
-      "summary": "这个 issue 是不是上线自查回滚后开的（正文带「由上线自查回滚而来」）：是的话再失败就是第二次，交给人",
-      "caller": "session",
-      "next": "",
-      "args": [
-        {
-          "name": "docs",
-          "kind": "positional",
-          "required": true
+          "description": "补充说明（如回滚原因）"
         },
         {
-          "name": "issue",
-          "kind": "positional",
-          "required": true
+          "name": "ref",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "关联引用（如 PR #321 或提交号）"
+        },
+        {
+          "name": "status",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "记录状态：pass 或 rollback（省略时按 result.json 的 verdict 推断）"
         }
       ]
     },
     {
       "command": "seo record list",
       "module": "seo",
-      "use": "list <docs>",
-      "summary": "读项目已关闭的 type:seo issue 评论里的上线记录，JSON：每个网址一行（issue、title、url、keyword、mergedOn、四项结果），按 issue 号从小到大",
+      "use": "list <records-dir>",
+      "summary": "读项目台账目录下 changes.jsonl 的上线改动记录，按网址展开打印 JSON 数组（默认只列 pass，供效果分析归因）",
       "caller": "session",
       "next": "",
       "args": [
         {
-          "name": "docs",
+          "name": "records-dir",
           "kind": "positional",
           "required": true
         },
@@ -3566,7 +4677,35 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "只列这一天及以后合并的"
+          "description": "只列这一天及之后的记录（YYYY-MM-DD）"
+        },
+        {
+          "name": "status",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "按状态筛选：pass / rollback / all（默认 pass）"
+        }
+      ]
+    },
+    {
+      "command": "seo record rollback-check",
+      "module": "seo",
+      "use": "rollback-check <records-dir> <url>...",
+      "summary": "查指定网址在本地台账 changes.jsonl 里最近一次记录是否为 rollback，用于判定是否连续二次失败",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "records-dir",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "url",
+          "kind": "positional",
+          "required": true,
+          "variadic": true
         }
       ]
     },
@@ -3671,6 +4810,83 @@
           "required": false,
           "value": "bool",
           "description": "先等部署：每隔 --interval 秒取一遍，每页 title、description 与正文都同产物才算上线；超过 SEO.md 的「上线等待」分钟还没上线就报 not-live，不算失败"
+        }
+      ]
+    },
+    {
+      "command": "seo workspace list",
+      "module": "seo",
+      "use": "list",
+      "summary": "列出工作目录下已登记或已建目录的全部站点项目",
+      "caller": "session",
+      "next": "",
+      "args": []
+    },
+    {
+      "command": "seo workspace register",
+      "module": "seo",
+      "use": "register <project>",
+      "summary": "在工作目录的 seo-projects.json 登记项目与代码仓库路径（自动识别 git 根与 origin），并建好项目目录",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "project",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "remote",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "项目 git remote 地址（默认从仓库 origin 自动读取）"
+        },
+        {
+          "name": "repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "项目代码仓库路径（默认当前目录）"
+        }
+      ]
+    },
+    {
+      "command": "seo workspace set",
+      "module": "seo",
+      "use": "set <dir>",
+      "summary": "把自定义工作目录写入 ~/.seo-expert/config.json 的 workspaceDir 字段，打印解析结果 JSON",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "dir",
+          "kind": "positional",
+          "required": true
+        }
+      ]
+    },
+    {
+      "command": "seo workspace show",
+      "module": "seo",
+      "use": "show",
+      "summary": "解析工作目录并按项目名或当前仓库路径反查项目目录、SEO.md 与台账目录，打印 JSON",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "cwd",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "按代码仓库路径反查已登记的项目（默认当前目录）"
+        },
+        {
+          "name": "project",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "按项目名定位 <工作目录>/projects/<项目名>"
         }
       ]
     },
@@ -4183,7 +5399,7 @@
       "command": "spec skill-lint",
       "module": "spec",
       "use": "skill-lint [file]...",
-      "summary": "skill、agent 定义、skill 参考文件与 AGENTS.md 的结构检查：SKILL.md / agent 定义主体超 4500 字、frontmatter 缺失/非法或 name 错配、插件内 agent 写 model/effort/tools 报；idea-loop 插件正文写行内 gh / git 命令报；插件内 skills/ 与 agents/ 反引号具体文件或 ../ 相对路径越出插件根报；AGENTS.md 超 6 KB 告警、超 8 KB 报；受检 Markdown 相对链接断链、越出插件根（含符号链接）与 file: 链接报（参考文件仅查链接与越界）；--hook 从 PostToolUse 事件取被写的文件，--changed <base-ref> 只查 <base-ref>...HEAD 里改到的",
+      "summary": "skill、agent 定义、参考文件与 AGENTS.md 的结构检查：SKILL.md / agent 定义主体超 4500 字、frontmatter 缺失/非法或 name 错配、插件内 agent 写 model/effort/tools 报；idea-loop 插件正文写行内 gh / git 命令报；插件内 skills/ 与 agents/ 反引号具体文件或 ../ 相对路径越出插件根报；AGENTS.md 超 6 KB 告警、超 8 KB 报；受检 Markdown 相对链接断链、越出插件根（含符号链接）与 file: 链接报（参考文件仅查链接与越界，--changed 时分支删了或挪了文件会再查全仓断链）；--hook 从 PostToolUse 事件取被写的文件，--changed <base-ref> 只查 <base-ref>...HEAD 里改到的",
       "caller": "session",
       "next": "",
       "args": [
@@ -4228,7 +5444,7 @@
       "command": "test exec",
       "module": "test",
       "use": "exec -- <命令> [参数…]",
-      "summary": "在本次运行自己的临时目录里跑一条命令（测试、eval）：子进程的 TMPDIR 指到 $TMPDIR/dyna-runs/run-*/tmp，仓库里有 dyna 源码就先编一份经 DYNA_TEST_BIN 交给它；跑完、失败、被中断都停掉它起的进程、删掉这个目录；开始时先删以前被强停留下的；退出码照子进程的",
+      "summary": "在本次运行自己的临时目录里跑一条命令（测试、eval）：子进程的 TMPDIR 指到 $TMPDIR/dyna-runs/run-*/tmp，仓库里有 dyna 源码就先编一份经 DYNA_TEST_BIN 交给它；子进程带 DYNA_NO_CALL_LOG=1，它起的 dyna 不写本机调用记录；跑完、失败、被中断都停掉它起的进程、删掉这个目录；开始时先删以前被强停留下的；退出码照子进程的",
       "caller": "test",
       "next": "",
       "args": [
@@ -4311,6 +5527,141 @@
       ]
     },
     {
+      "command": "trace health",
+      "module": "trace",
+      "use": "health",
+      "summary": "本机的周常健康度体检：扫一次 --refs-since 窗口的会话日志，从中切出 --since 窗口，按固定红线判 dyna 子命令报错（去掉测试运行与校验类命令）、绕路、登记开发项目的趋势（纠正轮、AI 干活时间、单会话费用、压缩占比、工具报错率，样本 ≥ 10 个会话才判）、零读取的 reference（去掉插件仓库首次提交不满窗口的新文件）和换代提醒（主力模型比 ~/.idea-loop/evolve/runs.jsonl 最后一行），出提议表「健康度」节的行与要不要推送；--write 把当天的聚合数写进 --snapshot 文件（同一天覆盖那一行，不存会话正文），不带它不写任何文件；--json 出完整数据；不调模型",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "输出完整数据的 JSON，不打印摘要"
+        },
+        {
+          "name": "no-github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "不读 GitHub：不判纠正轮"
+        },
+        {
+          "name": "refs-since",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "零读取 reference 的窗口，写法同 --since"
+        },
+        {
+          "name": "since",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "报错、绕路、趋势与主力模型的窗口：7d、12h、30m（从现在往回数）或 2026-12-01（日期）"
+        },
+        {
+          "name": "snapshot",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "快照文件（每行一天的聚合数）；只在 --write 时写"
+        },
+        {
+          "name": "write",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "把当天这一行写进 --snapshot 文件（已有当天的行就覆盖它）"
+        }
+      ]
+    },
+    {
+      "command": "trace read",
+      "module": "trace",
+      "use": "read <日志文件>",
+      "summary": "把一份会话日志读成会话级指标（轮数、token、上下文、费用、耗时、压缩、工具报错、人的消息数，加载的 skill（子代理加载的另列在 subagents.skills；主会话加载的先后另列在 skill_order，一次加载一项）、读过的 reference、dyna 调用与报错、绕开 dyna 手写 gh/git 的次数，及项目、issue、idea-loop 版本等标签）；同名目录下的子代理日志一并读；也读 claude -p --output-format stream-json 的事件流（回放留下的），按记录形状认格式，字段同名（事件流的输出 token 取结尾 result 事件按模型的汇总，output_tokens_from 说取自哪里）；给 --plugin-root 时另数读过的插件文件（plugin_files）和起过的 agent（agents）；--json 出 JSON",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "日志文件",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "输出一个 JSON 对象，不打印摘要"
+        },
+        {
+          "name": "plugin-rel-dir",
+          "kind": "flag",
+          "required": false,
+          "value": "stringArray",
+          "repeatable": true,
+          "description": "插件在项目里的相对目录，如 idea-loop（可多次），只在同时给了 --plugin-root 时作补充：Bash 命令里以项目相对路径点名的插件文件也算进 plugin_files；Read 的路径是绝对的，由 --plugin-root 认；单给它不统计，plugin_files 和 agents 仍是空对象"
+        },
+        {
+          "name": "plugin-root",
+          "kind": "flag",
+          "required": false,
+          "value": "stringArray",
+          "repeatable": true,
+          "description": "插件所在的绝对目录（可多次）：给了才统计 plugin_files（Read 的路径，或 Bash 命令里写出的路径，落在它下面的，按相对插件根的路径计数）；不给时 plugin_files 和 agents 都是空对象"
+        }
+      ]
+    },
+    {
+      "command": "trace scan",
+      "module": "trace",
+      "use": "scan",
+      "summary": "扫本机一个时间窗内的 Claude Code 会话日志，按「项目 × idea-loop 版本」出体检表（会话数、轮数、上下文、token、费用、AI 干活时间、工具报错率、dyna 报错、绕路、压缩占比），再列 dyna 报错最多的子命令、绕路最多的对照表行、零读取的 reference；对得上登记项目的 issue 还读它在 GitHub 上的结果、状态时间线和 PR 上的评论，算人工介入（纠正轮：实现阶段人打断、批示的次数，决策轮：评估、设计阶段人回答 grill 的次数），只读，--no-github 关掉；--json 出完整数据；不调模型、不写任何仓库",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "输出完整数据的 JSON，不打印摘要"
+        },
+        {
+          "name": "no-github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "不读 GitHub：会话的 outcome 和 intervention 留空，汇总里没有 done 组和纠正轮、决策轮"
+        },
+        {
+          "name": "project",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "只看这个项目（仓库名，不分大小写）"
+        },
+        {
+          "name": "refs",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "终端摘要里列出每份 reference 的读取次数（按次数升序）"
+        },
+        {
+          "name": "since",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "窗口起点：7d、30d、12h、30m（从现在往回数）或 2026-12-01（日期，当天 0 点）；终点是现在"
+        }
+      ]
+    },
+    {
       "command": "ui compare",
       "module": "ui",
       "use": "compare <archive.png> <fresh.png>",
@@ -4348,93 +5699,6 @@
           "required": false,
           "value": "float64",
           "description": "允许不同的像素占比（百分数）"
-        }
-      ]
-    },
-    {
-      "command": "ui lock acquire",
-      "module": "ui",
-      "use": "acquire <lock-dir>",
-      "summary": "取浏览器锁：被别人占着就等（--wait-min 分钟），等不到退出 1；占锁的人已经不在了（--stale-min 分钟）就接手",
-      "caller": "session",
-      "next": "dyna ui lock status <lock-dir>",
-      "args": [
-        {
-          "name": "lock-dir",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "owner",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "谁在取锁（实现者的工单号、走查之类）"
-        },
-        {
-          "name": "stale-min",
-          "kind": "flag",
-          "required": false,
-          "value": "float64",
-          "description": "锁超过多少分钟没人放就当占锁的人已经不在了"
-        },
-        {
-          "name": "wait-min",
-          "kind": "flag",
-          "required": false,
-          "value": "float64",
-          "description": "最多等多少分钟；0 就是试一次"
-        }
-      ]
-    },
-    {
-      "command": "ui lock release",
-      "module": "ui",
-      "use": "release <lock-dir>",
-      "summary": "放浏览器锁：只有占锁的人放得掉，--force 谁的都放（编排者在实现者交回时用）",
-      "caller": "session",
-      "next": "dyna ui lock status <lock-dir>",
-      "args": [
-        {
-          "name": "lock-dir",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "force",
-          "kind": "flag",
-          "required": false,
-          "value": "bool",
-          "description": "不管谁占着都放掉"
-        },
-        {
-          "name": "owner",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "谁在放锁"
-        }
-      ]
-    },
-    {
-      "command": "ui lock status",
-      "module": "ui",
-      "use": "status <lock-dir>",
-      "summary": "看浏览器锁：打印 JSON {held, owner, since, stale}",
-      "caller": "session",
-      "next": "",
-      "args": [
-        {
-          "name": "lock-dir",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "stale-min",
-          "kind": "flag",
-          "required": false,
-          "value": "float64",
-          "description": "锁超过多少分钟没人放就算 stale"
         }
       ]
     },

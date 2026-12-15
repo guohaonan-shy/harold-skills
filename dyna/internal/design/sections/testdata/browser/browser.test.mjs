@@ -4,9 +4,9 @@
  * has to cope with — sections wrapped in `display: contents` islands, a heading with a line break in it, a fixed table
  * of contents that only fades in at the second section, a see-through button, a native <summary>, a counter that
  * ticks by itself, a scroll container inside an app shell, a pin that holds a screen, … The generated code is
- * Playwright code by design (the session runs it through the Playwright MCP), so the page that runs it is a
+ * Playwright code by design (the session runs it with `playwright-cli run-code`), so the page that runs it is a
  * Playwright page. Playwright and a Chromium are looked up where this machine has them (the project's own
- * node_modules, the npx cache the plugin's Playwright MCP uses, the Playwright browser cache); with none found the
+ * node_modules, the npx cache, the Playwright browser cache); with none found the
  * tests are skipped, not failed.
  *
  * The code builders, the `sections` command and the PNG decoding and comparison all answer from dyna's Go code,
@@ -1163,7 +1163,7 @@ ${live ? "const w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => 
 const SCREEN_STATE = 's-login--entry';
 const screenUrl = (variant) => `data:text/html;charset=utf-8,${encodeURIComponent(screenPage(variant))}`;
 
-/** The way a single-screen state used to be shot: wait for the network, put the no-animation style in, shoot; the page's own time runs. */
+/** Control: a single-screen shot without the page time — the page's own clock keeps running through `gap`, so what it moves differs between shots. */
 async function oldWayShot(gap) {
   const p = await freshPage();
   try {

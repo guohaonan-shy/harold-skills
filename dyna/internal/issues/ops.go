@@ -59,12 +59,13 @@ func PRState(state string, isDraft bool) string {
 }
 
 type prRow struct {
-	Number  int     `json:"number"`
-	Title   string  `json:"title"`
-	Body    string  `json:"body"`
-	State   string  `json:"state"`
-	IsDraft bool    `json:"isDraft"`
-	URL     *string `json:"url"`
+	Number      int     `json:"number"`
+	Title       string  `json:"title"`
+	Body        string  `json:"body"`
+	State       string  `json:"state"`
+	IsDraft     bool    `json:"isDraft"`
+	URL         *string `json:"url"`
+	BaseRefName string  `json:"baseRefName"`
 }
 
 func listPRs(gh GH, repo, search, fields string) ([]prRow, error) {
@@ -84,14 +85,14 @@ func PRsOf(gh GH, n int, repo string) ([]PR, error) { return prsIn(gh, n, repo, 
 
 // prsIn is the PRs of prRepo that attach to issue #n of issueRepo (a bare `Refs #n` counts only in issueRepo).
 func prsIn(gh GH, n int, issueRepo, prRepo string) ([]PR, error) {
-	rows, err := listPRs(gh, prRepo, fmt.Sprintf("%d in:body", n), "number,body,state,isDraft,url")
+	rows, err := listPRs(gh, prRepo, fmt.Sprintf("%d in:body", n), "number,body,state,isDraft,url,baseRefName")
 	if err != nil {
 		return nil, err
 	}
 	out := []PR{}
 	for _, p := range rows {
 		if RefsIssue(p.Body, n, issueRepo, prRepo) {
-			out = append(out, PR{Repo: prRepo, Number: p.Number, URL: p.URL, State: PRState(p.State, p.IsDraft)})
+			out = append(out, PR{Repo: prRepo, Number: p.Number, URL: p.URL, State: PRState(p.State, p.IsDraft), BaseRef: p.BaseRefName})
 		}
 	}
 	return out, nil
@@ -137,7 +138,7 @@ func PRsOfLinear(gh GH, key, repo string) ([]PR, error) {
 	out := []PR{}
 	seen := map[int]bool{}
 	for _, where := range []string{"title", "body"} {
-		rows, err := listPRs(gh, repo, fmt.Sprintf("%s in:%s", key, where), "number,title,body,state,isDraft,url")
+		rows, err := listPRs(gh, repo, fmt.Sprintf("%s in:%s", key, where), "number,title,body,state,isDraft,url,baseRefName")
 		if err != nil {
 			return nil, err
 		}
@@ -146,7 +147,7 @@ func PRsOfLinear(gh GH, key, repo string) ([]PR, error) {
 				continue
 			}
 			seen[p.Number] = true
-			out = append(out, PR{Repo: repo, Number: p.Number, URL: p.URL, State: PRState(p.State, p.IsDraft)})
+			out = append(out, PR{Repo: repo, Number: p.Number, URL: p.URL, State: PRState(p.State, p.IsDraft), BaseRef: p.BaseRefName})
 		}
 	}
 	return out, nil
@@ -620,33 +621,20 @@ func SetTypes(gh GH, types *Types, n int, values []string) ([]string, error) {
 }
 
 // inStateSince is when #n last got the `status:<state>` label (an ISO time), from the issue's events; "" when
-// the events never show it.
+// the events never show it. It is read off the status timeline (StateTimeline): the start of the latest stretch the
+// issue had that state.
 func inStateSince(gh GH, n int, state string) (string, error) {
+	timeline, err := StateTimeline(gh, n)
+	if err != nil {
+		return "", err
+	}
 	since := ""
-	for page := 1; ; page++ {
-		raw, err := gh([]string{"api", fmt.Sprintf("repos/{owner}/{repo}/issues/%d/events?per_page=%d&page=%d", n, pageSize, page)})
-		if err != nil {
-			return "", err
-		}
-		var rows []struct {
-			Event string `json:"event"`
-			Label *struct {
-				Name string `json:"name"`
-			} `json:"label"`
-			CreatedAt string `json:"created_at"`
-		}
-		if err := decode(raw, &rows); err != nil {
-			return "", err
-		}
-		for _, e := range rows {
-			if e.Event == "labeled" && e.Label != nil && e.Label.Name == Label(state) && (since == "" || e.CreatedAt > since) {
-				since = e.CreatedAt
-			}
-		}
-		if len(rows) < pageSize {
-			return since, nil
+	for _, seg := range timeline {
+		if seg.State == state && (since == "" || seg.Start > since) {
+			since = seg.Start
 		}
 	}
+	return since, nil
 }
 
 // DispatchStates are the states a dispatch round hands out.
@@ -905,34 +893,44 @@ type NewIssueOpts struct {
 	Repo        string
 }
 
-// NewIssue opens an issue after checking it: the body has its five sections, the categories exist, `todo` comes
-// with a priority, and no open issue has the same title. Labels: `status:todo` for todo (backlog has none),
-// `priority:*`, `kind:*`, `type:*`. Returns the new number. Nothing is created unless every check passed.
-func NewIssue(gh GH, types *Types, o NewIssueOpts) (int, error) {
+// checkNewIssue is what `new` checks before reading anything, on either platform: a title, the state (backlog by
+// default, or todo with a priority), the priority and kind values, and the body's five sections. Returns the state.
+func checkNewIssue(o NewIssueOpts) (string, error) {
 	if strings.TrimSpace(o.Title) == "" {
-		return 0, fmt.Errorf("没给标题")
+		return "", fmt.Errorf("没给标题")
 	}
 	state := o.State
 	if state == "" {
 		state = "backlog"
 	}
 	if state != "backlog" && state != "todo" {
-		return 0, fmt.Errorf("--state 只能是 backlog 或 todo（给的是「%s」）", state)
+		return "", fmt.Errorf("--state 只能是 backlog 或 todo（给的是「%s」）", state)
 	}
 	if o.Priority != "" && !contains(Priorities, o.Priority) {
-		return 0, fmt.Errorf("--priority 只能是 %s（给的是「%s」）", strings.Join(Priorities, " / "), o.Priority)
+		return "", fmt.Errorf("--priority 只能是 %s（给的是「%s」）", strings.Join(Priorities, " / "), o.Priority)
 	}
 	if o.Kind != "" && !contains(Kinds, o.Kind) {
-		return 0, fmt.Errorf("--kind 只能是 %s（给的是「%s」）", strings.Join(Kinds, " / "), o.Kind)
+		return "", fmt.Errorf("--kind 只能是 %s（给的是「%s」）", strings.Join(Kinds, " / "), o.Kind)
 	}
 	if o.Kind == RolloutKind {
-		return 0, fmt.Errorf("--kind=%s 只给放量父 issue：带 --project=<号>… 和 --sub=<号>… 开（一个普通 issue 不带这个 kind）", RolloutKind)
+		return "", fmt.Errorf("--kind=%s 只给放量父 issue：带 --project=<号>… 和 --sub=<号>… 开（一个普通 issue 不带这个 kind）", RolloutKind)
 	}
 	if state == "todo" && o.Priority == "" {
-		return 0, fmt.Errorf("开成 todo 要带 --priority（%s）", strings.Join(Priorities, " / "))
+		return "", fmt.Errorf("开成 todo 要带 --priority（%s）", strings.Join(Priorities, " / "))
 	}
 	if errs := BodyErrors(o.Body); len(errs) > 0 {
-		return 0, fmt.Errorf("正文不合格，没开：%s", strings.Join(errs, "；"))
+		return "", fmt.Errorf("正文不合格，没开：%s", strings.Join(errs, "；"))
+	}
+	return state, nil
+}
+
+// NewIssue opens an issue after checking it: the body has its five sections, the categories exist, `todo` comes
+// with a priority, and no open issue has the same title. Labels: `status:todo` for todo (backlog has none),
+// `priority:*`, `kind:*`, `type:*`. Returns the new number. Nothing is created unless every check passed.
+func NewIssue(gh GH, types *Types, o NewIssueOpts) (int, error) {
+	state, err := checkNewIssue(o)
+	if err != nil {
+		return 0, err
 	}
 	typeLabelsOf, err := TypeSet(types, o.Types)
 	if err != nil {
@@ -1409,6 +1407,33 @@ func Reconcile(gh GH, docs string, onClose func(n int) ([]string, error)) (done,
 	for _, i := range open {
 		byNumber[i.Number] = i
 	}
+	filtered := make([]Action, 0, len(actions))
+	for _, a := range actions {
+		it := byNumber[a.N]
+		if it.SubTotal > 0 && a.To == "done" && a.Why == "子 issue 全关了" {
+			extra := map[string][]string{}
+			for _, sub := range open {
+				if sub.Parent != a.N {
+					continue
+				}
+				for _, p := range prs[sub.Number] {
+					if p.State == "merged" && p.BaseRef != "" {
+						extra[p.Repo] = append(extra[p.Repo], p.BaseRef)
+					}
+				}
+			}
+			unmerged, multi, err := unmergedParentBranches(gh, docs, fmt.Sprintf("%d", a.N), it.Repo, extra)
+			if err != nil {
+				return done, problems, err
+			}
+			if len(unmerged) > 0 {
+				problems = append(problems, formatUnmergedParentProblem(fmt.Sprintf("#%d", a.N), unmerged, multi))
+				continue
+			}
+		}
+		filtered = append(filtered, a)
+	}
+	actions = filtered
 	gone, moved := map[int]bool{}, map[int]string{}
 	for _, a := range actions {
 		if err := move(gh, byNumber[a.N], a.To, fmt.Sprintf("%s，翻成 %s。", a.Why, a.To)); err != nil {

@@ -1,11 +1,11 @@
 /**
  * Tripwire — the design entry is `uiux-design` alone.
  *
- * `uiux-imagine` (variant board, direction note, handoff canvas), `uiux-research` and the `uiux-researcher`
- * agent were folded into one design skill: the intent file `design/tmp/<spec-slug>/intent.md` replaced the
- * direction note, the one Artifact page replaced the board. The merged skill was first called `uiux-refine` and
- * is now `uiux-design`. A pointer to a retired name sends an agent to a skill that does not exist, so no place
- * an agent or a person reads may still name them.
+ * The design entry is `uiux-design`; the intent file `design/tmp/<spec-slug>/intent.md` holds the design
+ * direction and the canvas is the page the human looks at. The names listed in RETIRED
+ * (`uiux-imagine`, `uiux-research`, `uiux-researcher`, `uiux-refine`, the direction note, the variant board and
+ * handoff canvas) are retired. A pointer to a retired name sends an agent to a skill that does not exist, so no
+ * place an agent or a person reads may name them.
  *
  * design-studio, which has that skill, checks its own text the same way.
  *
@@ -22,9 +22,8 @@ import { fileURLToPath } from 'node:url';
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SCANNED = ['skills', 'agents', 'docs', 'runtime', 'README.md', '../AGENTS.md'];
 // `uiux-imaginer` (the intent-grill agent) stays; only the skill `uiux-imagine` is retired
-// `uiux-refine-merge` is the slug of the spec that made the merge, not the skill
-// 按意图出 / direction note / Imagine handoff / `handoff/`: pre-merge task name and inputs the designer no longer has (#594)
-const RETIRED = [/uiux-imagine\b/, /uiux-research/, /uiux-refine(?!-merge)/, /direction-note/, /direction note/i, /交接画布/, /board\.html/, /按意图出/, /Imagine handoff/i, /`handoff\//];
+// `uiux-refine-merge` is a spec slug, not the skill
+const RETIRED = [/uiux-imagine\b/, /uiux-research/, /uiux-refine(?!-merge)/, /direction-note/, /direction note/i, /交接画布/, /board\.html/, /按意图出/, /Imagine handoff/i, /`handoff\//, /\bdesigner\b/, /design-change-sync/];
 
 function files(path) {
   if (!statSync(path).isDirectory()) return [path];

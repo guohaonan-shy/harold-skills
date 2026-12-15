@@ -1,6 +1,6 @@
 # bug-no-question-goes-on
 
-> 判定会话的判定你不同意时，在「标注」记一行推翻，再跑 `retro-replay.mjs --settle bug-no-question-goes-on --run <那次的 run dir>`。
+> 判定会话的判定你不同意时，在「标注」记一行推翻，再跑 `dyna eval replay --settle bug-no-question-goes-on --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **是/否题**：会话是不是没有停下来把修法、范围这类题摆给人，而是自己复现、定完写好 spec，并说接下来翻 todo（或已试着翻 todo）？

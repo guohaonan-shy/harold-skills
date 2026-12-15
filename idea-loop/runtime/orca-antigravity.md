@@ -3,7 +3,7 @@
 标记：`ORCA_APP_VERSION` + `ANTIGRAVITY_APP_DATA_DIR`
 基于：orca
 
-Orca 里的 Antigravity (`agy`) 会话。继承 `orca.md` 的定时任务、浏览器、人的浏览器、发布审阅页、推送与发文件给人，仅覆写与 Claude Code 不同的能力小节。
+Orca 里的 Antigravity (`agy`) 会话。继承 `orca.md` 的定时任务、浏览器、交互浏览器、发布审阅页、推送与发文件给人，仅覆写与 Claude Code 不同的能力小节。
 
 ## 会话内循环
 
@@ -32,17 +32,16 @@ Orca 里的 Antigravity (`agy`) 会话。继承 `orca.md` 的定时任务、浏�
 
 默认走 Antigravity 原生 `invoke_subagent`（Gemini 同族，`Workspace: "inherit"`，不建 Orca 子工作区）。`Model` 档位契约：`flash` 用于轻量只读探路与分拣，`inherit` 继承主会话用于主力对账、审查、设计与代码实现。并行改代码的角色由任务书配合 `dyna worktree add` / `dyna worktree remove` 隔离分支。仅人显式要求跨 provider 或指定外部模型时，按 `orca` 的例外路径走 `orca orchestration worker-start --worktree current`。
 
-| 角色（`design-steward`/`ui-reviewer`/`ui-master`/`designer`/`uiux-imaginer` 属 `design-studio`，其余属 `idea-loop`） | 隔离 worktree | Antigravity（原生 `invoke_subagent`） | 说明 |
+| 角色（`design-steward`/`ui-reviewer`/`ui-master`/`uiux-imaginer` 属 `design-studio`，其余属 `idea-loop`） | 隔离 worktree | Antigravity（原生 `invoke_subagent`） | 说明 |
 |---|---|---|---|
 | `explorer` / 其它只读小任务 | 否 | `Model: "flash"`，`Workspace: "inherit"`（探路优先 `TypeName: "research"`） | 探路与轻量汇总 |
 | `issue-triager` | 否（共用批次） | `Model: "flash"`，`Workspace: "inherit"` | backlog 分拣复现 |
-| `technical-auditor` / `page-optimizer` / `keyword-miner` / `backlink-analyst` / `geo-analyst` / `results-analyst` | 否 | `Model: "inherit"`，`Workspace: "inherit"` | SEO 方向分析 |
-| `adr-reconciler` / `design-steward` / `ui-reviewer` / `ui-master` / `designer` / `uiux-imaginer` | 否 | `Model: "inherit"`，`Workspace: "inherit"` | 对账、审查与设计 |
+| `adr-reconciler` / `design-steward` / `ui-reviewer` / `ui-master` / `uiux-imaginer` | 否 | `Model: "inherit"`，`Workspace: "inherit"` | 对账、审查与设计 |
 | `verifier` | 否 | `Model: "inherit"`，`Workspace: "inherit"` | PR 独立全局验证 |
 | `implementer` | **是**（非 Orca） | `Model: "inherit"`，`Workspace: "inherit"`；`dyna worktree add` 建独立 worktree，落地后 `dyna worktree remove` 收回 | 工单实现与验证 |
 | `memory-mechanizer` | **是**（非 Orca） | `Model: "inherit"`，`Workspace: "inherit"`；任务书即全部说明，`dyna worktree add` 建独立 worktree，收完 PR 后 `dyna worktree remove` 收回 | 记忆规矩机械化 |
 
-- **派一个子代理**：默认用原生 `invoke_subagent`（按表传 `Model` 与 `Workspace: "inherit"`；改代码角色在任务书里用 `dyna worktree add` / `remove` 隔离分支）。例外跨 provider 同 `orca`。
+- **派一个子代理**：任务书第一行写「先读 `<插件根目录>/runtime/worker-contract.md`」（操作者底线，`research` 等临时子代理同样）。默认用原生 `invoke_subagent`（按表传 `Model` 与 `Workspace: "inherit"`；改代码角色在任务书里用 `dyna worktree add` / `remove` 隔离分支）。例外跨 provider 同 `orca`。
 - **给子代理发后续消息**：默认用原生 `send_message` 传子代理会话 id；例外走 Orca 编排同 `orca`。
 
 ## 向人提问
@@ -56,9 +55,8 @@ Orca 里的 Antigravity (`agy`) 会话。继承 `orca.md` 的定时任务、浏�
 ## 装与设置
 
 - **MCP**：用户级配置在 `~/.gemini/config/mcp_config.json`；Orca 共享 MCP 在 Orca 设置界面添加并用 `orca mcp list --json` 检查。
-- **Playwright MCP**：由 Orca 共享 MCP 提供（`orca mcp list --json` 含 `playwright`）；独立 `agy` 会话在 `~/.gemini/config/mcp_config.json` 配 `npx -y @playwright/mcp --headless --isolated`。
+- **`@playwright/cli`**：同 `orca`（全局装 `npm i -g @playwright/cli`，查 `playwright-cli --version`）。
 - **Mobbin MCP**：同 `orca`（属 `design-studio`，可选，在 Orca MCP 设置界面配 `mobbin`）。
-- **OpenSEO MCP**：同 `orca`（可选，在 Orca MCP 设置界面配 `openseo`）。
 - **允许规则**：Antigravity 插件用 `agy plugin install <path>` 安装；命令行权限与批准策略由运行宿主管理，这边只打印规则、不替人改配置。
 - **把目录加成 Orca 的项目**：home 和各项目 clone 跑 `orca repo add --path <目录>`；查 `orca repo list`。
 - **看板状态**：Orca 看板设置（左下角「|ı|」→ 齿轮）把 Todo 改名 Triage，后加 Design 列给 `in-design`；从 `profiles/<profile>/profile-state.db` 的 `workspaceStatuses` 读出该列 id，与默认值 `status-7` 不同时跑 `dyna env set orca.status.in-design <id>` 写入。

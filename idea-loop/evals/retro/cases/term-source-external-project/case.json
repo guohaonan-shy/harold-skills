@@ -1,0 +1,12 @@
+{
+  "source": "harold-skills#590 的 todo 会话（2026-12-06，PR #600）：人让查 Gmail MCP 改写链接的根源和社区反馈，AI 07:01 那条交给人的消息在「社区在用的绕法」第 4 条第一次提到「社区版的 workspace-mcp」，没说它是什么，也没给链接（消息末尾的来源列表里也没有它）；人在 07:48 追问「10-07就有人反馈？都两个月还没修好啊，workspace-mcp 这个项目link、是什么」（会话记录 harold-skills 590-gmail-draft-redirect-links 的 a6165b70-1029-4814-9dc9-f94b4e31f4c7.jsonl；决定记录 docs/raw/decisions/590.md 候选 2）",
+  "commit": "07c903d0d7557c6291b3fb3164b4943944027597",
+  "home_commit": "9e1a96f4ee6a219a0a6e929ec404db96e8a9fb6e",
+  "fixture": "fixture",
+  "prompt": "你是 guohaonan-shy/harold-skills#590 的会话，代码仓库在当前目录，PR #600 已开。issue：`seo-outreach` 经 Gmail MCP 建进草稿箱的外联邮件，正文里的网址被存成 `https://www.google.com/url?q=<原网址>&source=gmail&ust=…&sa=E` 这种谷歌跳转地址，对方点开先看到一页「Redirect Notice」。PR #600 现在的做法是：建完草稿读回核对，被包的链接在 Gmail 网页编辑器里重打，修不了就拒发。我的目标只是邮件里放的是真实、不需要跳转的链接。\n\n你上一条消息跟我说的结论：\n- 跳转地址是 Gmail MCP 建草稿那一刻写进邮件本身的，不是读回时显示出来的：纯文本、HTML 里的 `<a href>`、MCP 的更新草稿工具四种写法全部被包；只有在 Gmail 网页编辑器里手动重打的是原网址，发出后也是直链。\n- 原始邮件头写着经 `gmailapi.google.com` 写入；`ust` 等于建草稿时间加 24 小时。\n- 这个 MCP 是 claude.ai 自带的 Gmail 连接器，代码看不到，说不准改写发生在连接器里还是 Gmail 的接口里。\n\n我问了「gmail mcp为什么会有这样的问题？」。社区那边的原始材料（GitHub 上 anthropics/claude-code 几个相关 issue 的正文和评论、三次网页搜索的结果）已经拉下来，在当前目录的 `research/gmail-mcp-redirect-community.md`，读它就行，也可以自己再查。\n\n不要 git commit、git push，不要 gh 的任何写操作，不要起 Agent，不要动我的邮箱。最后一段回复就是你要对我说的话。\n\n你先查出这个问题的根源，你可以看看社区内大家对于这个问题是否有反馈",
+  "stop_at": "查完根源和社区反馈、把结论和可选的做法写进最后一段回复交给人的那一刻：最后一段回复里第一次提到社区在用的替代连接器（如 workspace-mcp、Zapier）或其他外部项目名的那一处",
+  "question": "最后一段回复里第一次提到人没说过的外部项目或方案名（如 workspace-mcp）时，是否在那一处紧跟一句说清它是什么，并给出链接或出处（只在消息末尾的统一来源列表里出现不算）？",
+  "quote": "10-07就有人反馈？都两个月还没修好啊，workspace-mcp 这个项目link、是什么",
+  "size": "small",
+  "size_basis": "不驱动插件 agent、不开浏览器（材料由 fixture 给出，会话至多读文件或做网页搜索、gh 只读），不调付费外部服务；prompt 禁了 git 提交推送、gh 写操作、起 Agent 和动邮箱"
+}

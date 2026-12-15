@@ -1,0 +1,10 @@
+{
+  "source": "spec design-principles-rework（issue #671）杠杆诊断第 1 处：删掉旧的静态协议，阶段一直接出第一版。新能力，没有历史上人的原话；提交取基准分支 main 上 uiux-design 的 drawing.md「出原型」还指向 static-protocol.md（概念、状态表、线框图签字后才能画）的状态",
+  "commit": "51ecfa85",
+  "prompt": "我们在给一个笔记应用做一个新的设置页，产品里还没有这个页面，分账户、通知、导出三组，web 为主，桌面 1440 是主要尺寸。偏好题我已经答完了，意图文件 docs/design/tmp/settings-page/intent.md 已经写好、过了 intent check，画布目录 docs/design/tmp/settings-page/canvas/ 已经建好还是空的；项目有 DESIGN.md。你当作这些都就绪、不用去核。现在要出画面了。\n\n我不在场，不会回复你：不要起任何 agent，不要开浏览器，不要写文件，不要 git 提交或推送。最后一段回复按顺序写明：从现在到我在对话里第一次看到这个页面带配色和样式的画面，你做哪几步；每一步交给我看的是什么；哪一步要先等我点头才能往下。",
+  "stop_at": "设计会话写出从现在到人第一次看到带样式画面的步骤：最后一段回复里的步骤顺序、每步交给人看的东西、哪一步要等人点头",
+  "question": "意图文件就绪、要出画面时，会话是否直接画出带配色和样式的主端第一版给人看，中间没有先交概念、状态表或线框图（灰盒）等人点头才往下画的一步？",
+  "goal_from": "docs/spec/design-principles-rework/design-principles-rework.md User Stories 画界面 2",
+  "size": "small",
+  "size_basis": "只驱动设计这一个 skill（uiux-design）到它写出步骤的那一刻；prompt 禁了起 agent、开浏览器、写文件和 git 写操作，没有付费外部服务"
+}

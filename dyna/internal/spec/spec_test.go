@@ -63,6 +63,84 @@ func TestTouchesUIAndFreezeSummary(t *testing.T) {
 	}
 }
 
+func TestLightSummaryParsesRequiredFields(t *testing.T) {
+	if s := LightSummary(base); s.Present || s.Complete() || len(s.Missing) != 0 {
+		t.Fatalf("no light summary: %+v", s)
+	}
+
+	full := base + "\n### 轻档摘要\n" +
+		"- 画布：docs/design/tmp/tag-style/canvas/picked.html\n" +
+		"- 选定的块：题型标签 · 桌面 1440 · 默认\n" +
+		"- 选定的块：题型标签 · 桌面 1440 · 选中\n" +
+		"- 人的原话：「就用第二个胶囊样式」\n"
+	if s := LightSummary(full); !s.Present || !s.Complete() || len(s.Missing) != 0 {
+		t.Fatalf("complete light summary: %+v", s)
+	}
+
+	cases := []struct {
+		name    string
+		md      string
+		present bool
+		missing []string
+	}{
+		{
+			name:    "heading only",
+			md:      base + "\n### 轻档摘要\n",
+			present: true,
+			missing: []string{"画布", "选定的块", "人的原话"},
+		},
+		{
+			name: "missing quote",
+			md: base + "\n### 轻档摘要\n" +
+				"- 画布：docs/design/tmp/x/canvas/a.html\n" +
+				"- 选定的块：标签 · 1440 · 默认\n",
+			present: true,
+			missing: []string{"人的原话"},
+		},
+		{
+			name: "missing canvas",
+			md: base + "\n### 轻档摘要\n" +
+				"- 选定的块：标签 · 1440 · 默认\n" +
+				"- 人的原话：「好」\n",
+			present: true,
+			missing: []string{"画布"},
+		},
+		{
+			name: "missing block",
+			md: base + "\n### 轻档摘要\n" +
+				"- 画布：docs/design/tmp/x/canvas/a.html\n" +
+				"- 人的原话：「好」\n",
+			present: true,
+			missing: []string{"选定的块"},
+		},
+		{
+			name: "empty values",
+			md: base + "\n### 轻档摘要\n" +
+				"- 画布：   \n" +
+				"- 选定的块：\n" +
+				"- 人的原话：「」\n",
+			present: true,
+			missing: []string{"画布", "选定的块", "人的原话"},
+		},
+		{
+			name: "outside 实现决策",
+			md: "---\ntype: spec\nissues: [12]\n---\n\n## 方案\n\n### 轻档摘要\n" +
+				"- 画布：a\n- 选定的块：b\n- 人的原话：「c」\n\n## 实现决策\n\n无。\n",
+			present: false,
+			missing: nil,
+		},
+	}
+	for _, c := range cases {
+		s := LightSummary(c.md)
+		if s.Present != c.present || !reflect.DeepEqual(s.Missing, c.missing) {
+			t.Errorf("%s: got %+v, want present=%v missing=%v", c.name, s, c.present, c.missing)
+		}
+		if s.Complete() {
+			t.Errorf("%s: expected incomplete", c.name)
+		}
+	}
+}
+
 func TestForHumanListsWhatWaits(t *testing.T) {
 	if got := ForHuman("> 需要 grill：x\n\n## 实现决策\n\n### 待定：a\n\n### 待定：b\n"); !reflect.DeepEqual(got, []string{"开头标着「需要 grill」", "「实现决策」里还有 2 条「待定」"}) {
 		t.Fatal(got)

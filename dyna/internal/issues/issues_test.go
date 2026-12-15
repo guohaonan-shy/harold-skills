@@ -23,6 +23,7 @@ type sp struct {
 	Issues string
 	UI     string
 	Freeze bool
+	Light  *string
 	Grill  bool
 	Fork   bool
 	Status string
@@ -49,7 +50,14 @@ func specText(o sp) string {
 	sb.WriteString("\n## 实现决策\n")
 	if o.Freeze {
 		sb.WriteString("\n### 冻结摘要\n- 画布\n")
-	} else {
+	}
+	if o.Light != nil {
+		sb.WriteString("\n### 轻档摘要\n")
+		if *o.Light != "" {
+			sb.WriteString(*o.Light + "\n")
+		}
+	}
+	if !o.Freeze && o.Light == nil {
 		sb.WriteString("\n无分歧。\n")
 	}
 	if o.Fork {
@@ -216,6 +224,36 @@ func TestSetInDesignRefusesASpecWithNothingToDesignAndOneAlreadyFrozen(t *testin
 	refused(t, run(p, f, "set", p.docs, "in-design", "1"), `已有冻结摘要`)
 	eq(t, len(writes(f.calls)), 0)
 	eq(t, f.issues[1].Labels, []string{"status:triage"})
+}
+
+func TestCheckAndSetRecognizeLightSummary(t *testing.T) {
+	strp := func(s string) *string { return &s }
+	fullLight := "- 画布：docs/design/tmp/retry/canvas/picked.html\n- 选定的块：重试按钮 · 桌面 1440 · 默认\n- 人的原话：「就用第二个」"
+	missingQuote := "- 画布：docs/design/tmp/retry/canvas/picked.html\n- 选定的块：重试按钮 · 桌面 1440 · 默认"
+
+	specPath := filepath.Join("spec", "retry", "retry.md")
+	p := docsWith(t, map[string]string{"retry": specText(sp{Issues: "[1]", UI: "- 点重试", Light: strp(missingQuote)})}, nil, "")
+	f := newFake(open(1, "status:triage"))
+	f.labels = []string{"status:triage", "status:in-design", "status:todo"}
+	f.strict = true
+
+	refused(t, run(p, f, "check", p.docs, "todo", "1"), `人的原话`)
+	refused(t, run(p, f, "set", p.docs, "todo", "1"), `人的原话`)
+
+	refused(t, run(p, f, "check", p.docs, "in-design", "1"), `要改走重档，先删轻档摘要`)
+
+	must(t, os.WriteFile(filepath.Join(p.docs, specPath), []byte(specText(sp{Issues: "[1]", UI: "- 点重试", Light: strp(fullLight)})), 0o644))
+	eq(t, run(p, f, "check", p.docs, "todo", "1").code, 0)
+	eq(t, run(p, f, "set", p.docs, "todo", "1").lines(), []string{"#1: triage → todo"})
+	eq(t, f.issues[1].Labels, []string{"status:todo"})
+
+	f2 := newFake(open(1, "status:triage"))
+	f2.labels = []string{"status:triage", "status:in-design", "status:todo"}
+	f2.strict = true
+	must(t, os.WriteFile(filepath.Join(p.docs, specPath), []byte(specText(sp{Issues: "[1]", UI: "- 点重试"})), 0o644))
+	eq(t, run(p, f2, "set", p.docs, "in-design", "1").lines(), []string{"#1: triage → in-design"})
+	must(t, os.WriteFile(filepath.Join(p.docs, specPath), []byte(specText(sp{Issues: "[1]", UI: "- 点重试", Light: strp(fullLight)})), 0o644))
+	eq(t, run(p, f2, "set", p.docs, "todo", "1").lines(), []string{"#1: in-design → todo"})
 }
 
 func TestInDesignBackToTriageNeedsACommentAndTheCommentIsPosted(t *testing.T) {
@@ -1262,13 +1300,7 @@ func linearPR(number int, title, body, state string, draft bool) *fPR {
 func TestInALinearProjectTheCommandsThatWriteGitHubAreRefusedAndGHIsNeverCalled(t *testing.T) {
 	p := docsWith(t, nil, str(linearStageTracker), "")
 	body := fileWith(t, goodBody)
-	lines := map[string][]string{
-		"labels": {"labels", p.docs}, "type": {"type", p.docs, "1", "seo"},
-		"migrate": {"migrate", p.docs}, "new": {"new", p.docs, "标题", body}, "priority": {"priority", p.docs, "P0", "1"},
-		"kind":    {"kind", p.docs, "1", "bug"},
-		"backlog": {"backlog", p.docs}, "note": {"note", p.docs, "1", body},
-		"sub": {"sub", "list", p.docs, "1"}, "block": {"block", "list", p.docs, "1"},
-	}
+	lines := map[string][]string{"migrate": {"migrate", p.docs}}
 	for cmd, argv := range lines {
 		r := cli(p, nil, nil, append([]string{"issues"}, argv...)...)
 		refused(t, r, `Linear`)
@@ -1698,6 +1730,55 @@ func TestGuardHook(t *testing.T) {
 	r = cli(p, nil, nil, "issues", "guard", "gh issue edit 1 --remove-label status:triage")
 	eq(t, r.code, 1)
 	mustMatch(t, `dyna issues set`, r.err)
+}
+
+func TestGuardHookStopsWritesToALinearConnectorAndLetsReadsThrough(t *testing.T) {
+	p := docsWith(t, nil, nil, "")
+	// the host's two wire protocols: snake_case (exit 2 + stderr) and camelCase (JSON decision on stdout)
+	snake := func(tool string) (bool, string) {
+		b, _ := json.Marshal(map[string]any{"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": map[string]any{"title": "x"}})
+		r := cliStdin(p, string(b), "issues", "guard", "--hook")
+		if r.code != 0 && r.code != 2 {
+			t.Fatalf("%s: exit %d %s", tool, r.code, r.err)
+		}
+		return r.code == 2, r.err
+	}
+	camel := func(tool string) (bool, string) {
+		b, _ := json.Marshal(map[string]any{"hookEventName": "PreToolUse", "conversationId": "c1", "toolCall": map[string]any{"id": "t1", "name": tool, "args": map[string]any{"title": "x"}}})
+		r := cliStdin(p, string(b), "issues", "guard", "--hook")
+		eq(t, r.code, 0, tool)
+		var out struct{ Decision, Reason string }
+		if err := json.Unmarshal([]byte(r.out), &out); err != nil {
+			t.Fatalf("%s: stdout %q: %v", tool, r.out, err)
+		}
+		return out.Decision == "deny", out.Reason
+	}
+	for name, hook := range map[string]func(string) (bool, string){"snake": snake, "camel": camel} {
+		denied := map[string][]string{
+			"mcp__claude_ai_Linear__save_issue":       {`dyna issues new`, `priority`, `kind`, `type`, `sub add`, `block add`, `related add`, `--duplicate-of`, `dyna issues set`},
+			"mcp__linear__save_comment":               {`dyna issues note`},
+			"mcp__claude_ai_Linear__save_document":    {`Linear 网页`},
+			"mcp__claude_ai_Linear__some_new_tool":    {`Linear 网页`},
+			"mcp__plugin_x_LINEAR-server__save_issue": {`dyna issues new`},
+		}
+		for tool, want := range denied {
+			stopped, reason := hook(tool)
+			if !stopped {
+				t.Errorf("%s %s: let through, want stopped", name, tool)
+				continue
+			}
+			for _, w := range want {
+				mustMatch(t, regexp.QuoteMeta(w), reason)
+			}
+		}
+		for _, tool := range []string{"mcp__claude_ai_Linear__get_issue", "mcp__claude_ai_Linear__list_issues", "mcp__claude_ai_Linear__search_documentation",
+			"mcp__claude_ai_Linear__extract_images", "mcp__claude_ai_Linear__whoami", "mcp__linear__whoami",
+			"mcp__supabase__execute_sql", "mcp__notes__save_linear_issue", "Write"} {
+			if stopped, reason := hook(tool); stopped {
+				t.Errorf("%s %s: stopped (%s), want let through", name, tool, reason)
+			}
+		}
+	}
 }
 
 // markerThen matches a comment that opens with the marker on its own line, then rest.

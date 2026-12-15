@@ -1,6 +1,6 @@
 # implementer-reads-standards
 
-> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle implementer-reads-standards --run <那次的 run dir>`。
+> 回放判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle implementer-reads-standards --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **当时的原话**：实现者照不到的规范，要等 review 才被指出来，多一轮返工。（harold-skills#147 正文里的一句，不是对话里的口述；#147 里没有别的人的原话）

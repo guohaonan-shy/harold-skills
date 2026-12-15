@@ -26,9 +26,16 @@ type event struct {
 	CreatedAt string `json:"created_at"`
 }
 
+type account struct {
+	Login string `json:"login"`
+	Type  string `json:"type"`
+}
+
 type comment struct {
-	Body      string `json:"body"`
-	CreatedAt string `json:"created_at"`
+	Body      string   `json:"body"`
+	CreatedAt string   `json:"created_at"`
+	User      *account `json:"user,omitempty"`
+	State     string   `json:"state,omitempty"` // a review's
 }
 
 type fIssue struct {
@@ -40,6 +47,7 @@ type fIssue struct {
 	Reason    string // not_planned | completed
 	SubOf     int
 	BlockedBy []int
+	Related   []int
 	Pull      bool
 	Assignees []string
 	CreatedAt string
@@ -49,12 +57,13 @@ type fIssue struct {
 }
 
 type fPR struct {
-	Number  int    `json:"number"`
-	Title   string `json:"title"`
-	Body    string `json:"body"`
-	State   string `json:"state"`
-	IsDraft bool   `json:"isDraft"`
-	URL     string `json:"url"`
+	Number      int    `json:"number"`
+	Title       string `json:"title"`
+	Body        string `json:"body"`
+	State       string `json:"state"`
+	IsDraft     bool   `json:"isDraft"`
+	URL         string `json:"url"`
+	BaseRefName string `json:"baseRefName"`
 }
 
 // fItem is one card of a fake GitHub Project: an issue or pull request of some repository, or a draft card.
@@ -74,17 +83,23 @@ type fProject struct {
 type fake struct {
 	projects []*fProject
 	// itemPage is how many project items one GraphQL page holds (default 100)
-	itemPage int
-	issues   map[int]*fIssue
-	labels   []string
-	prs      map[string][]*fPR
-	strict   bool
-	login    string
-	repo     string
-	calls    [][]string // writes, with `-R <repo>` taken out
-	raw      [][]string // everything, as given
+	itemPage      int
+	issues        map[int]*fIssue
+	labels        []string
+	prs           map[string][]*fPR
+	strict        bool
+	login         string
+	repo          string
+	branches      map[string]map[string]int // repo -> branch name -> ahead_by relative to base
+	defaultBranch map[string]string         // repo -> default_branch (defaults to "main")
+	compareBase   map[string]string         // repo -> last base branch compared against
+	calls         [][]string                // writes, with `-R <repo>` taken out
+	raw           [][]string                // everything, as given
 	// fails makes a call fail (a dropped connection, say)
 	fails func(args []string) bool
+	// what was said on pull requests: reviews[n] and reviewComments[n] of PR n (its plain comments are the Comments
+	// of the issue of the same number)
+	reviews, reviewComments map[int][]comment
 }
 
 func newFake(issueList ...*fIssue) *fake {
@@ -398,7 +413,39 @@ func (f *fake) gh(given []string) (string, error) {
 
 func (f *fake) apiRead(raw string) (string, error) {
 	u, _ := url.Parse("http://gh/" + raw)
-	path := apiPath.ReplaceAllString(strings.TrimPrefix(u.Path, "/"), "")
+	rawPath := strings.TrimPrefix(u.Path, "/")
+	repo := f.repo
+	if m := regexp.MustCompile(`^repos/([^/]+/[^/]+)(?:/|$)`).FindStringSubmatch(rawPath); m != nil && !strings.HasPrefix(m[1], "{") {
+		repo = m[1]
+	}
+	if regexp.MustCompile(`^repos/[^/]+/[^/]+$`).MatchString(rawPath) {
+		def := "main"
+		if d := f.defaultBranch[repo]; d != "" {
+			def = d
+		}
+		return js(map[string]string{"default_branch": def}), nil
+	}
+	path := apiPath.ReplaceAllString(rawPath, "")
+	if pfx, ok := strings.CutPrefix(path, "git/matching-refs/heads/"); ok {
+		rows := []map[string]string{}
+		for b := range f.branches[repo] {
+			if strings.HasPrefix(b, pfx) {
+				rows = append(rows, map[string]string{"ref": "refs/heads/" + b})
+			}
+		}
+		return js(rows), nil
+	}
+	if spec, ok := strings.CutPrefix(path, "compare/"); ok {
+		parts := strings.SplitN(spec, "...", 2)
+		if len(parts) == 2 {
+			if f.compareBase == nil {
+				f.compareBase = map[string]string{}
+			}
+			f.compareBase[repo] = parts[0]
+			ahead := f.branches[repo][parts[1]]
+			return js(map[string]int{"ahead_by": ahead}), nil
+		}
+	}
 	q := u.Query()
 	switch {
 	case path == "issues":
@@ -431,11 +478,27 @@ func (f *fake) apiRead(raw string) (string, error) {
 		}
 		return js(out), nil
 	}
+	for kind, rows := range map[string]map[int][]comment{"reviews": f.reviews, "comments": f.reviewComments} {
+		if m := regexp.MustCompile(`^pulls/(\d+)/` + kind + `$`).FindStringSubmatch(path); m != nil {
+			n, _ := strconv.Atoi(m[1])
+			var all []any
+			for _, c := range rows[n] {
+				all = append(all, c)
+			}
+			out := page(all, q)
+			if out == nil {
+				out = []any{}
+			}
+			return js(out), nil
+		}
+	}
 	if m := regexp.MustCompile(`^issues/(\d+)/comments$`).FindStringSubmatch(path); m != nil {
 		n, _ := strconv.Atoi(m[1])
 		var rows []any
-		for _, c := range f.issues[n].Comments {
-			rows = append(rows, c)
+		if i := f.issues[n]; i != nil { // a pull request with no comments is no issue of the fake's
+			for _, c := range i.Comments {
+				rows = append(rows, c)
+			}
 		}
 		out := page(rows, q)
 		if out == nil {
@@ -535,6 +598,61 @@ func (f *fake) graphql(args []string) (string, error) {
 			}
 		}
 		return wrap(map[string]any{"repository": map[string]any{"issue": map[string]any{"projectItems": map[string]any{"nodes": nodes}}}})
+	case strings.Contains(q, "mutation") && strings.Contains(q, "addRelatesTo"):
+		f.calls = append(f.calls, args)
+		a, _ := strconv.Atoi(strings.TrimPrefix(vars["issue"], "N"))
+		b, _ := strconv.Atoi(strings.TrimPrefix(vars["related"], "N"))
+		if f.issues[a] == nil || f.issues[b] == nil {
+			return "", ghErr("Could not resolve to a node")
+		}
+		if !containsInt(f.issues[a].Related, b) {
+			f.issues[a].Related = append(f.issues[a].Related, b)
+		}
+		if !containsInt(f.issues[b].Related, a) {
+			f.issues[b].Related = append(f.issues[b].Related, a)
+		}
+		return wrap(map[string]any{"addRelatesTo": map[string]any{"issue": map[string]int{"number": a}, "relatedIssue": map[string]int{"number": b}}})
+	case strings.Contains(q, "mutation") && strings.Contains(q, "removeRelatesTo"):
+		f.calls = append(f.calls, args)
+		a, _ := strconv.Atoi(strings.TrimPrefix(vars["issue"], "N"))
+		b, _ := strconv.Atoi(strings.TrimPrefix(vars["related"], "N"))
+		if f.issues[a] == nil || f.issues[b] == nil {
+			return "", ghErr("Could not resolve to a node")
+		}
+		f.issues[a].Related = removeInt(f.issues[a].Related, b)
+		f.issues[b].Related = removeInt(f.issues[b].Related, a)
+		return wrap(map[string]any{"removeRelatesTo": map[string]any{"issue": map[string]int{"number": a}, "relatedIssue": map[string]int{"number": b}}})
+	case strings.Contains(q, "relatesTo("):
+		n, _ := strconv.Atoi(vars["number"])
+		if f.issues[n] == nil {
+			return "", ghErr(fmt.Sprintf("Could not resolve to an Issue with the number of %d.", n))
+		}
+		nodes := []any{}
+		for _, r := range f.issues[n].Related {
+			it := f.issues[r]
+			if it == nil {
+				continue
+			}
+			state, reason := "OPEN", ""
+			if !it.Open {
+				state, reason = "CLOSED", strings.ToUpper(it.Reason)
+				if reason == "" {
+					reason = "COMPLETED"
+				}
+			}
+			labelNodes := []map[string]string{}
+			for _, l := range it.Labels {
+				labelNodes = append(labelNodes, map[string]string{"name": l})
+			}
+			nodes = append(nodes, map[string]any{
+				"number":      it.Number,
+				"title":       it.Title,
+				"state":       state,
+				"stateReason": reason,
+				"labels":      map[string]any{"nodes": labelNodes},
+			})
+		}
+		return wrap(map[string]any{"repository": map[string]any{"issue": map[string]any{"relatesTo": map[string]any{"nodes": nodes}}}})
 	case strings.Contains(q, "items(first"):
 		p := byID(vars["project"])
 		if p == nil {

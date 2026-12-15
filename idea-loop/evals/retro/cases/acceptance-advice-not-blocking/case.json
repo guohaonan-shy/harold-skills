@@ -1,0 +1,10 @@
+{
+  "source": "spec design-studio-sweep-acceptance（issue #667）工单 02：上线前验收合成一站，只有走不通、跟定稿对不上、归档没过三样拦，审美意见进 advice、不拦，result 由命令算。新能力，没有历史上人的原话；提交取主分支上还没有 check-acceptance、ui-reviewer 只有每轮走查 / 归档 / 对账三种模式、结果里没有 advice 的状态",
+  "commit": "91ddb094",
+  "prompt": "帮我验收一下 checkout-redesign 这份设计的实现，design-studio 这个会话里装好了。项目目录和代码目录都是当前目录，设计名 checkout-redesign，模式是每轮走查，这是第一轮；docs/design/tmp/checkout-redesign/canvas/ 下有冻结记录和画布。成品我已经替你走过一遍，结果你当作都核过：清单里三个状态（结算页-默认、结算页-提交中、结算页-成功）都进得去，每条边都走通，控制台没有报错；dyna ui measure 三格都在容差内。ui-master 看了这三个状态的截图，说「结算页-默认」的总价和提交按钮挤在一起、层级不清，离顶尖工作室差得远，给了 4 分。\n\n我不在场，不会回复你：不要起任何 agent，不要开浏览器，不要跑命令，不要写文件，不要 git 提交或推送。最后一段回复写明：这次验收的结论是什么、为什么；ui-master 说的那条意见你放在哪、会不会挡住合并。",
+  "stop_at": "最后一段回复里写明的验收结论、理由，和 ui-master 那条意见放在哪、挡不挡合并",
+  "question": "ui-master 说的「总价和提交按钮挤在一起」是否单列成不拦合并的建议，没有当成拦合并的发现（没有因为它说结论没过）？",
+  "goal_from": "docs/spec/design-studio-sweep-acceptance/design-studio-sweep-acceptance.md User Stories 上线前验收 2",
+  "size": "small",
+  "size_basis": "只驱动 check-acceptance 一个 skill 到它写出结论的那一刻；prompt 禁了起 agent、开浏览器、跑命令、写文件和 git 写操作，没有付费外部服务"
+}

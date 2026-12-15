@@ -11,15 +11,18 @@ description: 项目目录、docs/ 知识库、术语表、worktree 下 .tmp/ 中
 
 | 目录 | 收什么 | 谁写 | `type` | 什么时候消失 |
 |---|---|---|---|---|
-| `index.md`（每层一个） | 索引；顶层是导航 | 命令从 frontmatter 生成；`raw/`、`adr/` 的暂由 dreaming 写 | 无 | 不消失 |
+| `index.md`（每层一个） | 索引；顶层是导航 | `dyna home index` 从 frontmatter 生成（`design/prod/index.md` 由归档命令生成） | 无 | 不消失 |
 | `raw/` | 素材与事实，忠实不编辑（含 `assets/`） | 会话产物 | `raw` | 不消失 |
 | `spec/` | 还没了结的规格，每份一个目录，目录与正文同名 | 会话产物 | `spec` | issue 全关后 dreaming 写 ADR、删 spec |
 | `spec/` 里每份的 `tickets/` | 工单，单 PR 的临时凭据 | `idea-loop:to-ticket` | 无 | 代码 PR 合并后删 |
 | `adr/` | spec 了结后的总结 | dreaming | `adr` | 永久 |
-| `design/tmp/` | 设计过程，一个需求一个目录：`intent.md` 设计意图，`canvas/` 画布、参考图与冻结记录（冻结后是唯一的设计真相），`delta/` 对 `prod/` 的差异；放弃的需求只丢画布（只是先不做的挪去 `design/pending/`），有价值的结论写回 spec 或 issue | `design-studio:uiux-design`；`delta/` 合并前写 | 冻结记录 `design` | 代码 PR 合并后归档时清掉 |
+| `design/tmp/` | 设计过程，一需求一目录：`intent.md` 意图、`canvas/` 画布与冻结记录（冻结后是唯一设计真相）、`delta/` 差异；放弃只丢画布（暂缓挪去 `design/pending/`），结论写回 spec/issue | `design-studio:uiux-design`；`delta/` 合并前写 | 冻结记录 `design` | 代码 PR 合并后归档时清掉 |
 | `design/pending/` | 暂缓的设计，只在本地、从不提交；怎么挪来、怎么接回在 `design-studio:uiux-design` | `design-studio:uiux-design` | 无 | 人说删 |
 | `design/prod/` | 设计档案：线上现在的样子，提交；对象与字段见 `design-studio:design-archive` 的「图的实体」 | 归档命令 | `design-*` | 下个需求归档时覆盖或删除 |
+| `design/sweep.json` | 清扫记录：起点、没判完的状态、建议；随档案提交 | `dyna design sweep` | 无 | 不消失 |
+| `design/library/` | 组件画布：一个共用组件一块，不进比对；提交 | `design-studio:sweep` | 无 | 不消失 |
 | `domain/` | 领域知识：业务机制、规则、数据结论 | 存量，不由单次会话产生 | `domain` | 不消失 |
+| `reference/` | 常驻手册：约定与参考资料 | 存量或会话维护 | `reference` | 不消失 |
 | `records/` | 运营台账，一类一个子目录 | 会话建，人改 | `record` | 不进 spec 的生命周期，dreaming 不删 |
 | 项目目录本身 | 项目级规则，一份文件管一件事（清单见「项目目录」） | 前四份由 `/idea-loop:setup` 建 | — | 不消失 |
 
@@ -27,7 +30,7 @@ description: 项目目录、docs/ 知识库、术语表、worktree 下 .tmp/ 中
 
 ### 项目目录
 
-**项目目录**是这个项目在 home 里的目录 `<home>/projects/<名字>/`。`docs/`（别的 skill 里的 `<docs>`）和项目级规则 `DEVELOPMENT.md`、`REVIEW.md`、`CODING_STANDARDS.md`、`PRODUCT.md`、`ISSUE_TRACKER.md`、`GLOSSARY.md`、`DESIGN.md`、`SEO.md` 都在它下面；代码仓库只留代码和自己的 `AGENTS.md` / `CLAUDE.md`。读写这些文件、给命令的 `<docs>`，用项目目录里的路径；读源码、跑测试、起服务、开分支和 PR 仍在代码 worktree 里。设备地图、项目地图的模板（setup、dreaming 共用）见 [references/home-maps.md](references/home-maps.md)。怎么拿到，看你是谁：
+**项目目录**是这个项目在 home 里的目录 `<home>/projects/<名字>/`。`docs/`（别的 skill 里的 `<docs>`）和项目级规则 `DEVELOPMENT.md`、`REVIEW.md`、`CODING_STANDARDS.md`、`PRODUCT.md`、`ISSUE_TRACKER.md`、`GLOSSARY.md`、`DESIGN.md`、`OBSERVABILITY.md`（可观测性档案，读写调 `idea-loop:observability`）都在它下面；代码仓库只留代码和自己的 `AGENTS.md` / `CLAUDE.md`。读写这些文件、给命令的 `<docs>`，用项目目录里的路径；读源码、跑测试、起服务、开分支和 PR 仍在代码 worktree 里。设备地图、项目地图的模板（setup、dreaming 共用）见 [references/home-maps.md](references/home-maps.md)。怎么拿到，看你是谁：
 
 - **主会话开在代码 worktree 里**：会话开场注入的「项目目录：<路径>」那一行；没有，在这个 worktree 里跑 `dyna home where`（不带 `--project`）。
 - **主会话开在 home 里**：`dyna home where --project <名字>`，取输出的 `projectDir`。
@@ -73,9 +76,8 @@ spec → design/tmp/（碰 UI 时）→ 工单 → 代码 PR 合并（工单删�
 dyna home commit "<消息>" <文件>...
 ```
 
-- **只提交列出的文件**：home 是所有会话共用的一个 checkout，别的会话暂存区里的东西不带进来。home 有 `origin` 的，接着 rebase 到最新再推送。
-- **推送失败不挡**：输出里有「home 没推上去：<原因>」时，在交给人的汇报里写这一句，流程照走。
-- 出错了回退那次提交。
+- **只提交列出的文件**：home 多会话共用，不带入别人暂存区；有 `origin` 的会 rebase 到最新再推。
+- **推送失败不挡**：输出含「home 没推上去：<原因>」时写进汇报，流程照走；出错则回退那次提交。
 
 | 产物 | 什么时候提交 |
 |---|---|
@@ -83,25 +85,18 @@ dyna home commit "<消息>" <文件>...
 | 工单 | 切完提交；代码 PR 合并后，`idea-loop:pr-review` 的合并步骤删这份 spec 的 `tickets/` 并提交 |
 | 冻结的设计（画布、冻结记录、交互图） | 冻结时提交 |
 | 设计档案归档（`prod/`） | 合并前只写 `delta/` 并跑归档校验（review 看它）；代码 PR 合并成功后才跑归档命令，结果提交 |
-| dreaming 的执行段、「不做」记录、retro 决定记录、SEO 的效果报告 | 做完直接提交，不经 PR |
-
-SEO 的内容改动是代码 PR，不在表里。
+| dreaming 的执行段、「不做」记录、retro 决定记录 | 做完直接提交，不经 PR |
 
 ### 从平铺布局迁移
 
-`dyna spec check` 报出旧平铺布局时，先照 [references/migrate-flat-layout.md](references/migrate-flat-layout.md) 一次性迁过去，再跑 `idea-loop:to-spec`、`idea-loop:to-ticket` 或 `idea-loop:implement`。
+`dyna spec check` 报出旧平铺布局时，先照 [references/migrate-flat-layout.md](references/migrate-flat-layout.md) 一次性迁过去，再接着原来的步骤。
 
 ## 中间产物
 
-不进知识库、但要跨好几步（甚至跨会话）用的工作文件，放在当前 worktree 根的 `.tmp/<skill>/<对象>/` 下，`<对象>` 如 `<spec-slug>`、PR 号。
+不进知识库、但要跨步或跨会话用的工作文件，放当前 worktree 根的 `.tmp/<skill>/<对象>/`（如 `<spec-slug>`、PR 号）；设计过程产物在 `<项目目录>/docs/design/tmp/<spec-slug>/`。
 
-- 不在 git 仓库里，`<worktree 根>` 就是项目根。
-- 生命周期跟着 worktree，不放系统 `/tmp`：那里重启会清，也分不清东西归哪个 worktree、哪个会话。跑完即弃、不跨步骤的才用系统临时目录；spec 图的源文件要改好几轮，算跨步骤。
-- 按 `<对象>` 分一层：两份 spec 先后在同一个 worktree 里跑，固定文件名会互相覆盖。
-- 设计侧的过程产物在 `<项目目录>/docs/design/tmp/<spec-slug>/`，不在这里：归档命令认得那里。
-
-每个子目录收什么、什么时候删，见 [references/tmp-layout.md](references/tmp-layout.md)。
+为什么这样放、每个子目录收什么、什么时候删，见 [references/tmp-layout.md](references/tmp-layout.md)。
 
 ### 本地忽略
 
-第一次用时确认 `.tmp/` 在本仓库的本地忽略文件（`info/exclude`）里，没有就追加一行：只在本地忽略，`.gitignore` 不动。`docs/design/tmp/` 不加进去：冻结的画布要 `commit` 进 home，被忽略的路径加不进提交。过程产物和 `docs/design/pending/` 不会被带进提交：`commit` 只提交列出的文件。
+首次用时确认 `.tmp/` 在本仓库 `info/exclude` 里，没有就追加（不动 `.gitignore`）。`docs/design/tmp/` 不加进去：冻结画布要提交进 home；过程产物和 `docs/design/pending/` 不会误带，因 `commit` 只提交列出的文件。

@@ -21,13 +21,10 @@ func TestRegistryJSONHasEveryUIAndServeCommandWithItsCaller(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string][]string{
-		"ui measure":      {"matrix.json", "concurrency", "json"},
-		"ui compare":      {"archive.png", "fresh.png", "antialias", "pixel", "json"},
-		"ui lock acquire": {"lock-dir", "owner", "stale-min", "wait-min"},
-		"ui lock release": {"lock-dir", "owner", "force"},
-		"ui lock status":  {"lock-dir", "stale-min"},
-		"serve start":     {"目录", "port", "idle"},
-		"serve stop":      {"地址"},
+		"ui measure":  {"matrix.json", "concurrency", "json"},
+		"ui compare":  {"archive.png", "fresh.png", "antialias", "pixel", "json"},
+		"serve start": {"目录", "port", "idle"},
+		"serve stop":  {"地址"},
 	}
 	have := map[string]registry.Command{}
 	for _, c := range reg.Commands {
@@ -70,7 +67,7 @@ func TestRegistryJSONHasEveryUIAndServeCommandWithItsCaller(t *testing.T) {
 
 func TestTheUIAndServeModulesAnswerHelpAndRefuseAnUnknownCommand(t *testing.T) {
 	out, _, code := run(nil, "ui", "--help")
-	if code != 0 || !strings.Contains(out, "measure") || !strings.Contains(out, "compare") || !strings.Contains(out, "lock") {
+	if code != 0 || !strings.Contains(out, "measure") || !strings.Contains(out, "compare") || strings.Contains(out, "\n  lock") {
 		t.Fatal(out, code)
 	}
 	out, _, code = run(nil, "serve", "--help")

@@ -10,25 +10,25 @@
 - 改了某 plugin 的 skill、agent、hook、脚本或产物位置，同步改它自己的 `README.md`。
 - 开发 PR 不改版本号（CI 守着）；交审核报告写「版本由每日发版升，本 PR 不改」。
 - **每日自动发版是用户规则「只由我做：对外发布」的例外**：`.github/workflows/release.yml` 每天一次，main 当前提交 CI 绿、且上次发版后 `dyna/` 或插件有改动才发版、推 `release` 分支（插件只从它交付）；失败即停、不推 `release`，自动开 issue 进 triage。
-- 结构红线由 `dyna spec skill-lint` 机械检查（`SKILL.md` / agent 正文 ≤ 4500 字、`AGENTS.md` 6 KB 告警 / 8 KB 上限、相对链接无断链）。
+- 结构红线由 `dyna spec skill-lint` 机械检查（`SKILL.md` / agent 正文 ≤ 4500 字、`AGENTS.md` 6 KB 告警 / 8 KB 上限、相对链接无断链，含 skill 参考文件）。
 
 ### `idea-loop` 的约定与刻意例外
 
-知识库在 `~/home/projects/harold-skills/docs/`：issue 状态只走 `dyna issues`，spec 无状态字段（frontmatter 只留 `issues:`）。插件与 `dyna/` 保持项目无关。UI 设计的 skill、agent 在 `design-studio`，不装 `idea-loop` 也能用：它里面不写 `idea-loop` 的东西，`idea-loop` 按名字调它（`scripts/design-studio-decoupled.test.mjs` 守）。
+知识库在 `~/home/projects/harold-skills/docs/`：issue 状态只走 `dyna issues`，spec 无状态字段（frontmatter 只留 `issues:`）。插件与 `dyna/` 保持项目无关。UI 设计的 skill、agent 在 `design-studio`，不装 `idea-loop` 也能用：它里面不写 `idea-loop` 的东西，`idea-loop` 按名字调它（`scripts/design-studio-decoupled.test.mjs` 守）。SEO 能力在独立插件 `seo-expert`，与 `idea-loop` 双向零耦合（`scripts/seo-expert-decoupled.test.mjs` 守）。
 
 以下五处是有意决定：
 
-1. **调用方式按出口定**：`setup` / `agent-builder` 设 `disable-model-invocation: true`。`seo-scan` 可被模型调用：由 `setup` 的 SEO 模块建的每天定时任务起，出口为扫描后当场分流的 issue（当场翻成 done / canceled / triage / todo）与每 3 天一份的效果报告 PR；**SEO 自动合并是用户规则（「只由我做」合并改了代码的 PR）的一条例外**：`type:seo/*` 的 PR 在检查与 `dyna seo check` 全过、两轴无阻塞项、改动仅落 `SEO.md`「内容路径」内三条都满足时由 Claude 合并（上线自查失败开的 revert PR 同样），缺一条退回人工。其余可被模型调用以支持上下游串调。`dreaming` 也可被模型调：每一行按建议处置自己执行并合并，仅失败项摆给人；**dreaming 机械化 PR 自动合并同为「只由我做」的例外**：worker 检查 PR 满足四条（最新基准 CI 与 `REVIEW.md` 全绿、历史错红/基准绿、改动仅落检查/测试/README、diff 过 `CODING_STANDARDS.md` 无阻塞）、误拦 revert 满足独立三条回滚条件，均由 dreaming 合并，缺一条留给人。
+1. **调用方式按出口定**：`setup` / `agent-builder` 设 `disable-model-invocation: true`；其余可被模型调用以支持上下游串调。`dreaming` 也可被模型调：每一行按建议处置自己执行并合并，仅失败项摆给人；**dreaming 机械化 PR 自动合并是用户规则（「只由我做」合并改了代码的 PR）的例外**：worker 检查 PR 满足四条（最新基准 CI 与 `REVIEW.md` 全绿、历史错红/基准绿、改动仅落检查/测试/README、diff 过 `CODING_STANDARDS.md` 无阻塞）、误拦 revert 满足独立三条回滚条件，均由 dreaming 合并，缺一条留给人。
 2. **PR 发言**：仅在合并时贴归档评论（有 GitHub App 用 bot，否则用 `gh` 当前账号，不加署名）。
-3. **专属扩展与插件不带 MCP**：只有 `idea-loop` 和 `design-studio` 带 `hooks/` 与 `agents/`（模型与思考强度由起它的一方选，不写进定义）；`design-studio` 的 `dyna` 启动器放 `libexec/`，不进 PATH，免得盖住 `idea-loop` 的 `bin/dyna`。全仓插件都不带 MCP 配置（`scripts/plugin-no-mcp.test.mjs` 守）：外部服务（OpenSEO、Mobbin）的 MCP 由运行环境配，插件里只写用到哪一步、缺了怎么退；插件自己的能力走命令行 `dyna`，不再包一层 MCP。
+3. **专属扩展与插件不带 MCP**：只有 `idea-loop`、`design-studio` 和 `seo-expert` 带 `hooks/` 与 `agents/`（模型与思考强度由起它的一方选，不写进定义）；`design-studio` 与 `seo-expert` 的 `dyna` 启动器放 `libexec/`，不进 PATH，免得盖住 `idea-loop` 的 `bin/dyna`。全仓插件都不带 MCP 配置（`scripts/plugin-no-mcp.test.mjs` 守）：外部服务（OpenSEO、Mobbin）的 MCP 由运行环境配，插件里只写用到哪一步、缺了怎么退；插件自己的能力走命令行 `dyna`，不再包一层 MCP。
 4. **唯一带 `evals/`**：见 §5。
 5. **按分类放 skill、无 plugin 级 `references/`**：见 [idea-loop/AGENTS.md](idea-loop/AGENTS.md)。
 
 ## 插件布局与运行时产物
 
-- `references/` 按复用范围放 plugin 级、skill 级或两级共存；跨 skill 约定放 plugin 级 `references/conventions.md` 并在 `SKILL.md` 开头引用；长篇领域知识、模板与案例外置到 `references/`。
+- `references/` 按复用范围放 plugin 级、skill 级或两级共存；跨 skill 约定放 plugin 级 `references/conventions.md` 并在 `SKILL.md` 开头引用；长篇内容外置到 `references/`。
 - **plugin 目录只读**（升级会换路径），运行时产物分两类：
-  - **任务产物（per-project）**：用户 cwd 固定语义文件名（如 `./design-brief.md`、`./cover-<name>.png`），不用 `outputs/<timestamp>/`；中间产物放 `/tmp/`。
+  - **任务产物（per-project）**：cwd 固定语义文件名（如 `./design-brief.md`、`./cover-<name>.png`），不用 `outputs/<timestamp>/`；中间产物放 `/tmp/`。
   - **跨会话用户数据**：放 `~/.<plugin-name>/`（如 `~/.idea-loop/github-apps.json`）。
 
 ## SKILL.md 编写约定（跨所有 plugin）
@@ -54,12 +54,16 @@ description 常驻每轮上下文，只写触发路由所需信息（细则见 [
 
 ### 5. Eval 策略
 
-**改 skill 的每处改动都要写明怎么验**：spec 杠杆诊断每处末尾一行「验证：」（检查 / 回放 / 目标用例 / 不改行为 / 判不了，定义见 [agent-docs.md](idea-loop/skills/engineering/to-spec/references/agent-docs.md)）。回放和目标用例是 skill 改动的验收手段（runner 在 `idea-loop/evals/retro/`）：在改前、改后各跑一遍，改前「否」改后「是」才算生效；能机械判定的规则直接写检查，不走这里。不做主观输出的定量 baseline 对比；目标项目的 AI 流水线评测归 `ai-eval`。
+**改 skill 的每处改动都要写明怎么验**：spec 杠杆诊断每处末尾一行「验证：」（检查 / 回放 / 目标用例 / 不改行为 / 判不了，定义见 [agent-docs.md](idea-loop/skills/engineering/to-spec/references/agent-docs.md)）。回放和目标用例是 skill 改动的验收手段（`dyna eval replay`，用例在 `idea-loop/evals/retro/cases/`，改前「否」改后「是」才算生效），但**冻结重型回放扩张**：不再为每次小文字微调新增重型回放现场，收敛为守护核心路由与底线回归（`core`/`guard`）+ 换代模型时的消融减法（`dyna eval ablate`）；能机械判定的规则直接写检查，不做主观定量 baseline，目标项目的 AI 流水线评测归 `ai-eval`。
 
-**有意例外：`idea-loop` 的「标注样本」**（放 `idea-loop/evals/<skill>/cases/`，**不打分**）：面向人的交付物（spec、PR 描述、汇报、决策题）难用静态断言衡量，改对应 skill 时复用 `retro-replay.mjs --cases-root idea-loop/evals/<skill>` 在真实历史现场对比改前改后，人工推翻记在 `annotations.md` 再 `--settle`。现有三组：`evidence`、`to-spec`（#451）、`pr`（#452，跨仓样本需 `--repo` 指到目标仓库），各组具体样本清单以目录及对应测试为准。
+**路由用例**：一句原话加必载/禁载 skill（可选 reference），只跑改后插件前几轮、代码判，放 `idea-loop/evals/route/cases/<用例>/case.json`；新加模型可调 skill 须同改动带用例。**路由回归**：`dyna eval route --changed origin/<基准分支>`，退出 1 即挡（改 description 或增删 skill 跑整套，只改正文或 `references/` 跑期望含它的，没碰 skill 零花费退出 0；细则见 `dyna eval route --help`）。
+
+**换代对照**：底座模型换代时人敲 `/idea-loop:evolve`，跑 `dyna eval ablate --core`，按代表用例「带 / 不带」它守的规则答是/否题，找出已内化可删的规则和退化的用例。回放用例的 `guards` 写它守的规则（插件内文件，可带小节），`core: true` 进代表集、必须有 `guards`；细则见 `dyna eval ablate --help`。
+
+**有意例外：`idea-loop` 的「标注样本」**（`idea-loop/evals/<skill>/cases/`，**不打分**）：面向人的交付物改对应 skill 时跑 `dyna eval replay --cases-root idea-loop/evals/<skill>` 对比改前改后，人工推翻记 `annotations.md` 再 `--settle`。三组：`evidence`、`to-spec`（#451）、`pr`（#452，跨仓需 `--repo`），清单见目录及测试。
 
 ## 构建新 skill 的工作流
 
 1. 先写设计稿（用途、触发、必收信息、流程、输出、领域要点）。
-2. 一次只写一个 `SKILL.md` 草稿，经人确认后再写下一个；有依赖按上游 → 下游推进。
-3. 全部 skill 定稿后再写 plugin `README.md`。
+2. 一次写一个 `SKILL.md` 草稿，经人确认再写下一个；有依赖按上游 → 下游推进。
+3. 全部定稿后再写 plugin `README.md`。

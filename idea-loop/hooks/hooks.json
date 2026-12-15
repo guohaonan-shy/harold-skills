@@ -29,10 +29,15 @@
           {
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/dyna\" worktree guard --hook"
-          },
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*[Ll][Ii][Nn][Ee][Aa][Rr].*__.*",
+        "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/dyna\" seo check --hook"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/dyna\" issues guard --hook"
           }
         ]
       }
@@ -52,15 +57,6 @@
           {
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/dyna\" spec check --hook"
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/dyna\" seo check --hook"
           }
         ]
       }

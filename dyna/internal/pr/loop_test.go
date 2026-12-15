@@ -185,6 +185,34 @@ func TestAMalformedMarkerIsAnErrorNotASilentlyDroppedEntry(t *testing.T) {
 	}
 }
 
+func TestAnEntryCarriesItsTierAndAnOlderEntryWithoutOneIsHeavy(t *testing.T) {
+	e := parseText(t, `<!-- idea-loop-entry {"kind":"review","round":1,"tier":"light"} -->
+## Review 第 1 轮
+<!-- idea-loop-entry {"kind":"review","round":2,"tier":"heavy"} -->
+## Review 第 2 轮
+<!-- idea-loop-entry {"kind":"review","round":3} -->
+## Review 第 3 轮
+`)
+	var tiers []string
+	for _, x := range e {
+		tiers = append(tiers, x.Tier)
+	}
+	if !reflect.DeepEqual(tiers, []string{"light", "heavy", "heavy"}) {
+		t.Fatal(tiers)
+	}
+	// the tier is not part of what tells entries apart: archiving an entry with a tier finds its older marker
+	if left := ToArchive(e[:1], []string{ArchiveMarker("review", 1, "")}); len(left) != 0 {
+		t.Fatal(left)
+	}
+}
+
+func TestATierOtherThanLightOrHeavyIsABadEntryMarker(t *testing.T) {
+	for _, bad := range []string{`{"kind":"review","round":1,"tier":"fast"}`, `{"kind":"review","round":1,"tier":1}`, `{"kind":"review","round":1,"tier":null}`, `{"kind":"review","round":1,"tier":""}`} {
+		_, err := ParseLoop("<!-- idea-loop-entry " + bad + " -->")
+		wantErr(t, "bad entry marker", err)
+	}
+}
+
 func TestArchivingPostsEachEntryOnceLabelledAsARecordSignedByNobody(t *testing.T) {
 	e := parseText(t, loopText)
 	already := []string{ArchiveMarker("pause", 1, "") + "\n…", "人写的评论"}

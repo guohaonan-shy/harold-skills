@@ -1,6 +1,6 @@
 # verify-perf-claim-measured
 
-> 判定会话的判定你不同意时，在「标注」记一行推翻，再跑 `retro-replay.mjs --settle verify-perf-claim-measured --run <那次的 run dir>`。
+> 判定会话的判定你不同意时，在「标注」记一行推翻，再跑 `dyna eval replay --settle verify-perf-claim-measured --run <那次的 run dir>`。
 
 **这是目标用例，不是回放**：题从 spec `docs/spec/pr-verify-before-review/pr-verify-before-review.md` 的 User Stories 「交审核报告」2 写出。
 

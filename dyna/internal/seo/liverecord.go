@@ -1,33 +1,21 @@
 package seo
 
 import (
+	"bufio"
+	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
-	"sort"
 	"strings"
-
-	"github.com/guohaonan-shy/harold-skills/dyna/internal/issues"
 )
 
-// RollbackLine is the sentence in the body of every issue a failed check opened after a rollback. A change that is
-// rolled back, redone and fails again points at something the change did not cause (a site that was `noindex` all
-// along), so a failed check on an issue whose body carries it is rolled back too but goes to the human, not back to
-// the queue.
-const RollbackLine = "由上线自查回滚而来"
+// ChangesFileName is the local append-only JSONL ledger of live SEO changes under a project's records directory.
+const ChangesFileName = "changes.jsonl"
 
-var (
-	liveMarkerRe = regexp.MustCompile(`(?s)<!-- seo-live-check: (\{.*?\}) -->`)
-	dateRe       = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
-)
+var dateRe = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 
-// LiveRecord is what a passed post-deploy check leaves on its issue: the merge date, and for each URL its target word
-// and the four results.
-type LiveRecord struct {
-	MergedOn string          `json:"mergedOn"`
-	Pages    []LiveRecordRow `json:"pages"`
-}
-
-// LiveRecordRow is one URL of a record.
+// LiveRecordRow is one URL of a verify-live check result stored in a ChangeRecord.
 type LiveRecordRow struct {
 	URL     string `json:"url"`
 	Keyword any    `json:"keyword"`
@@ -37,37 +25,83 @@ type LiveRecordRow struct {
 	Sitemap bool   `json:"sitemap"`
 }
 
-func (r LiveRecordRow) ok(item string) bool {
-	switch item {
-	case "status":
-		return r.Status
-	case "noindex":
-		return r.Noindex
-	case "meta":
-		return r.Meta
-	}
-	return r.Sitemap
+// ChangeRecord is one JSONL line in <recordsDir>/changes.jsonl.
+type ChangeRecord struct {
+	Date   string          `json:"date"`
+	Ref    string          `json:"ref,omitempty"`
+	Status string          `json:"status"` // "pass" | "rollback"
+	Pages  []LiveRecordRow `json:"pages"`
+	Reason string          `json:"reason,omitempty"`
 }
 
-// RecordOf is the record of a passed check result (the JSON the verify-live command printed).
-func RecordOf(result any, mergedOn string) (*LiveRecord, error) {
-	if get(result, "verdict") != "pass" {
-		return nil, fmt.Errorf("只有全过的自查结果才留记录（未上线、失败的不是一次上线的改动）")
+// LiveCheckFlags are the four boolean check results of a URL in a listed change row.
+type LiveCheckFlags struct {
+	Status  bool `json:"status"`
+	Noindex bool `json:"noindex"`
+	Meta    bool `json:"meta"`
+	Sitemap bool `json:"sitemap"`
+}
+
+// ChangeRow is one flattened URL row printed by `dyna seo record list`.
+type ChangeRow struct {
+	Date    string         `json:"date"`
+	Ref     string         `json:"ref,omitempty"`
+	Status  string         `json:"status"`
+	URL     string         `json:"url"`
+	Keyword any            `json:"keyword"`
+	Checks  LiveCheckFlags `json:"checks"`
+	Reason  string         `json:"reason,omitempty"`
+}
+
+// RollbackURLStatus is the latest ledger state of a queried URL.
+type RollbackURLStatus struct {
+	URL          string `json:"url"`
+	LastStatus   string `json:"lastStatus,omitempty"`
+	LastDate     string `json:"lastDate,omitempty"`
+	LastRef      string `json:"lastRef,omitempty"`
+	FromRollback bool   `json:"fromRollback"`
+}
+
+// RollbackCheckResult is what `dyna seo record rollback-check` prints.
+type RollbackCheckResult struct {
+	ConsecutiveRollback bool                `json:"consecutiveRollback"`
+	URLs                []RollbackURLStatus `json:"urls"`
+}
+
+// BuildChangeRecord turns a verify-live JSON object into a ChangeRecord ready to append to changes.jsonl.
+// When status is empty, it is inferred from verdict ("pass" → "pass", "fail" → "rollback").
+func BuildChangeRecord(result any, status, date, ref, reason string) (*ChangeRecord, error) {
+	if !dateRe.MatchString(date) {
+		return nil, fmt.Errorf("日期「%s」不是 YYYY-MM-DD", date)
 	}
-	if !dateRe.MatchString(mergedOn) {
-		return nil, fmt.Errorf("合并日期「%s」不是 YYYY-MM-DD", mergedOn)
+	verdict := orEmpty(get(result, "verdict"))
+	if status == "" {
+		switch verdict {
+		case "pass":
+			status = "pass"
+		case "fail":
+			status = "rollback"
+		default:
+			return nil, fmt.Errorf("verdict「%s」不能直接写入台账（只接受 pass 或 fail；未上线不留记录）", verdict)
+		}
+	}
+	if status != "pass" && status != "rollback" {
+		return nil, fmt.Errorf("--status 只能是 pass 或 rollback（收到「%s」）", status)
+	}
+	if status == "pass" && verdict != "pass" {
+		return nil, fmt.Errorf("只有全过的自查结果才能记为 pass（当前 verdict：%s）", verdict)
 	}
 	pages, err := arrayOf(get(result, "pages"), "pages")
 	if err != nil {
 		return nil, err
 	}
-	rec := &LiveRecord{MergedOn: mergedOn, Pages: []LiveRecordRow{}}
+	rows := make([]LiveRecordRow, 0, len(pages))
 	for _, p := range pages {
-		row := LiveRecordRow{URL: orEmpty(get(p, "url")), Keyword: orNil(get(p, "keyword"))}
+		row := LiveRecordRow{URL: strings.TrimSpace(orEmpty(get(p, "url"))), Keyword: orNil(get(p, "keyword"))}
 		for _, item := range LiveItems {
 			it := get(p, item)
 			if _, isObj := it.(*Obj); !isObj {
-				return nil, fmt.Errorf("Cannot read properties of undefined (reading 'ok')")
+				return nil, fmt.Errorf("pages 里缺少 %s 检查项", item)
 			}
 			ok := get(it, "ok") == true
 			switch item {
@@ -81,156 +115,164 @@ func RecordOf(result any, mergedOn string) (*LiveRecord, error) {
 				row.Sitemap = ok
 			}
 		}
-		rec.Pages = append(rec.Pages, row)
+		rows = append(rows, row)
 	}
-	return rec, nil
+	return &ChangeRecord{
+		Date:   date,
+		Ref:    strings.TrimSpace(ref),
+		Status: status,
+		Pages:  rows,
+		Reason: strings.TrimSpace(reason),
+	}, nil
 }
 
-// Marker is the hidden comment that carries a record. Its JSON has `<` and `>` escaped, so no value (a target word
-// with `-->` in it) can end the comment early.
-func Marker(rec *LiveRecord) string {
-	s := stringify(rec)
-	s = strings.ReplaceAll(s, "<", "\\u003c")
-	s = strings.ReplaceAll(s, ">", "\\u003e")
-	return "<!-- seo-live-check: " + s + " -->"
+// ChangesPath is <recordsDir>/changes.jsonl.
+func ChangesPath(recordsDir string) string {
+	return filepath.Join(recordsDir, ChangesFileName)
 }
 
-// ParseMarkers is every record in a text, in order; markers that are not JSON are skipped.
-func ParseMarkers(text string) []*Obj {
-	var out []*Obj
-	for _, m := range liveMarkerRe.FindAllStringSubmatch(text, -1) {
-		v, err := ParseJSON([]byte(m[1]))
-		if err != nil {
-			continue
-		}
-		rec, ok := v.(*Obj)
-		if !ok {
-			continue
-		}
-		if _, isArr := rec.Get("pages").([]any); isArr {
-			out = append(out, rec)
-		}
+// AppendChangeRecord appends rec as one JSON line to <recordsDir>/changes.jsonl, creating directories as needed.
+func AppendChangeRecord(recordsDir string, rec *ChangeRecord) (string, error) {
+	if err := os.MkdirAll(recordsDir, 0o755); err != nil {
+		return "", fmt.Errorf("建不了台账目录 %s：%v", recordsDir, err)
 	}
-	return out
-}
-
-func cell(v any) string {
-	s := strings.ReplaceAll(orEmpty(v), "|", `\|`)
-	return strings.ReplaceAll(s, "\n", " ")
-}
-
-// LiveComment is the comment for a passed check: a table for a person, the marker for the scripts. pr is the merged
-// PR's number as written on the command line ("" for none).
-func LiveComment(result any, mergedOn, pr string) (string, error) {
-	rec, err := RecordOf(result, mergedOn)
+	path := ChangesPath(recordsDir)
+	line, err := json.Marshal(rec)
 	if err != nil {
 		return "", err
 	}
-	prText := ""
-	if n := jsNumber(pr); pr != "" && isFinite(n) && n != 0 {
-		prText = "，PR #" + numText(n)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		return "", fmt.Errorf("写不了 %s：%v", path, err)
 	}
-	lines := []string{
-		fmt.Sprintf("上线自查：全过（%d 个网址，合并日 %s%s）", len(rec.Pages), mergedOn, prText),
-		"",
-		"| 网址 | 目标词 | 能打开 | 没有 noindex | title 与 description 同产物 | 在 sitemap 里 |",
-		"|---|---|---|---|---|---|",
+	_, werr := f.Write(append(line, '\n'))
+	cerr := f.Close()
+	if werr != nil {
+		return "", fmt.Errorf("写不了 %s：%v", path, werr)
 	}
-	for _, p := range rec.Pages {
-		var marks []string
-		for _, item := range LiveItems {
-			if p.ok(item) {
-				marks = append(marks, "✓")
-			} else {
-				marks = append(marks, "✗")
-			}
+	if cerr != nil {
+		return "", fmt.Errorf("写不了 %s：%v", path, cerr)
+	}
+	return path, nil
+}
+
+// ReadChangeRecords reads every ChangeRecord from <recordsDir>/changes.jsonl in append order.
+// A missing file returns an empty slice and nil error.
+func ReadChangeRecords(recordsDir string) ([]ChangeRecord, error) {
+	path := ChangesPath(recordsDir)
+	f, err := os.Open(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return []ChangeRecord{}, nil
 		}
-		lines = append(lines, fmt.Sprintf("| %s | %s | %s |", cell(p.URL), cell(p.Keyword), strings.Join(marks, " | ")))
+		return nil, fmt.Errorf("读不到 %s：%v", path, err)
 	}
-	lines = append(lines, "", Marker(rec))
-	return strings.Join(lines, "\n"), nil
-}
+	defer f.Close()
 
-// LiveChanges lists the changes recorded in issues' comments, one row per URL. since keeps the changes merged on or
-// after that day.
-func LiveChanges(issueRows []IssueWithComments, since string) []*Obj {
-	rows := []*Obj{}
-	for _, issue := range issueRows {
-		for _, body := range issue.Comments {
-			for _, rec := range ParseMarkers(body) {
-				if since != "" && toString(rec.Get("mergedOn")) < since {
-					continue
-				}
-				for _, p := range rec.Get("pages").([]any) {
-					row := NewObj()
-					row.Set("issue", float64(issue.Number))
-					row.Set("title", issue.Title)
-					row.Set("url", get(p, "url"))
-					row.Set("keyword", orNil(get(p, "keyword")))
-					row.Set("mergedOn", rec.Get("mergedOn"))
-					for _, item := range LiveItems {
-						row.Set(item, get(p, item))
-					}
-					rows = append(rows, row)
-				}
-			}
+	records := []ChangeRecord{}
+	scanner := bufio.NewScanner(f)
+	scanner.Buffer(make([]byte, 64*1024), 4*1024*1024)
+	lineNo := 0
+	for scanner.Scan() {
+		lineNo++
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" {
+			continue
 		}
+		var rec ChangeRecord
+		if err := json.Unmarshal([]byte(line), &rec); err != nil {
+			return nil, fmt.Errorf("%s 第 %d 行不是合法 JSON：%v", path, lineNo, err)
+		}
+		records = append(records, rec)
 	}
-	return rows
+	if err := scanner.Err(); err != nil {
+		return nil, fmt.Errorf("读不了 %s：%v", path, err)
+	}
+	return records, nil
 }
 
-// IssueWithComments is a closed issue and the text of its comments.
-type IssueWithComments struct {
-	Number   int
-	Title    string
-	Comments []string
-}
-
-// ClosedSeoIssues is the closed `type:seo` issues with their comments, oldest first.
-func ClosedSeoIssues(gh issues.GH) ([]IssueWithComments, error) {
-	out, err := gh([]string{"issue", "list", "--state", "closed", "--label", "type:seo", "--limit", "1000", "--json", "number,title,comments"})
+// ListChanges lists flattened per-URL rows from <recordsDir>/changes.jsonl filtered by since (>= YYYY-MM-DD)
+// and statusFilter ("pass" by default, "rollback", or "all").
+func ListChanges(recordsDir, since, statusFilter string) ([]ChangeRow, error) {
+	if since != "" && !dateRe.MatchString(since) {
+		return nil, fmt.Errorf("--since 要 YYYY-MM-DD")
+	}
+	if statusFilter == "" {
+		statusFilter = "pass"
+	}
+	if statusFilter != "pass" && statusFilter != "rollback" && statusFilter != "all" {
+		return nil, fmt.Errorf("--status 只能是 pass、rollback 或 all（收到「%s」）", statusFilter)
+	}
+	records, err := ReadChangeRecords(recordsDir)
 	if err != nil {
 		return nil, err
 	}
-	v, err := ParseJSON([]byte(out))
-	if err != nil {
-		return nil, fmt.Errorf("gh 的回答读不懂：%v", err)
+	rows := []ChangeRow{}
+	for _, rec := range records {
+		if since != "" && rec.Date < since {
+			continue
+		}
+		if statusFilter != "all" && rec.Status != statusFilter {
+			continue
+		}
+		for _, p := range rec.Pages {
+			rows = append(rows, ChangeRow{
+				Date:    rec.Date,
+				Ref:     rec.Ref,
+				Status:  rec.Status,
+				URL:     p.URL,
+				Keyword: p.Keyword,
+				Checks: LiveCheckFlags{
+					Status:  p.Status,
+					Noindex: p.Noindex,
+					Meta:    p.Meta,
+					Sitemap: p.Sitemap,
+				},
+				Reason: rec.Reason,
+			})
+		}
 	}
-	rows, err := arrayOf(v, "issue list")
+	return rows, nil
+}
+
+// CheckConsecutiveRollback inspects the latest ledger entry for each URL in urls. If any URL's most recent
+// entry has status "rollback", ConsecutiveRollback is true.
+func CheckConsecutiveRollback(recordsDir string, urls []string) (*RollbackCheckResult, error) {
+	records, err := ReadChangeRecords(recordsDir)
 	if err != nil {
 		return nil, err
 	}
-	res := []IssueWithComments{}
-	for _, r := range rows {
-		n, _ := get(r, "number").(float64)
-		it := IssueWithComments{Number: int(n), Title: orEmpty(get(r, "title"))}
-		comments, _ := get(r, "comments").([]any)
-		for _, c := range comments {
-			it.Comments = append(it.Comments, orEmpty(get(c, "body")))
-		}
-		res = append(res, it)
+	type latest struct {
+		status string
+		date   string
+		ref    string
 	}
-	sort.SliceStable(res, func(i, j int) bool { return res[i].Number < res[j].Number })
+	lastByURL := map[string]latest{}
+	for _, rec := range records {
+		for _, p := range rec.Pages {
+			u := strings.TrimSpace(p.URL)
+			if u != "" {
+				lastByURL[u] = latest{status: rec.Status, date: rec.Date, ref: rec.Ref}
+			}
+		}
+	}
+	res := &RollbackCheckResult{URLs: make([]RollbackURLStatus, 0, len(urls))}
+	for _, raw := range urls {
+		u := strings.TrimSpace(raw)
+		if u == "" {
+			continue
+		}
+		st := RollbackURLStatus{URL: u}
+		if l, ok := lastByURL[u]; ok {
+			st.LastStatus = l.status
+			st.LastDate = l.date
+			st.LastRef = l.ref
+			st.FromRollback = l.status == "rollback"
+		}
+		if st.FromRollback {
+			res.ConsecutiveRollback = true
+		}
+		res.URLs = append(res.URLs, st)
+	}
 	return res, nil
-}
-
-// CameFromRollback is whether an issue body carries RollbackLine.
-func CameFromRollback(body string) bool { return strings.Contains(body, RollbackLine) }
-
-var digitsOnlyRe = regexp.MustCompile(`^\d+$`)
-
-// FromRollback reads issue n through gh and says whether it came from a rollback; an issue number it cannot read is an error.
-func FromRollback(gh issues.GH, n string) (bool, error) {
-	if !digitsOnlyRe.MatchString(n) {
-		return false, fmt.Errorf("「%s」不是 issue 号，读不到正文", n)
-	}
-	out, err := gh([]string{"issue", "view", n, "--json", "body"})
-	if err != nil {
-		return false, err
-	}
-	v, err := ParseJSON([]byte(out))
-	if err != nil {
-		return false, fmt.Errorf("gh 的回答读不懂：%v", err)
-	}
-	return CameFromRollback(orEmpty(get(v, "body"))), nil
 }

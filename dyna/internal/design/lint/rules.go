@@ -1,7 +1,7 @@
 // Package lint is `dyna design lint`: the mechanical gate over a design canvas HTML file, and the PostToolUse hook
 // that runs it on every write to a canvas.
 //
-// It carries only the rules that hold across projects (the AI-slop tells in the design law). Project-specific brand
+// It carries only the rules that hold across projects (the AI-slop tells in the slop reference). Project-specific brand
 // floors live in the target project's own DESIGN.md as free text; there is no regex engine for that half.
 // Deterministic, grep-style checks modeled on open-design's lint-artifact. Severities: P0 = hard ban, P1 = should fix,
 // P2 = advisory. The rules were written as JavaScript regexes; they are carried over one for one (see package jsx for
@@ -178,7 +178,7 @@ var rules = []rule{
 	},
 	{
 		id: "ai-purple-indigo", severity: "P0",
-		why: "AI-default purple/indigo accent family (design-law: Anti-slop checklist); the project brand accent is the only structural loud color.",
+		why: "AI-default purple/indigo accent family (slop: Defaults to reach past); the project brand accent is the only structural loud color.",
 		check: func(html string, _ ctx) []hit {
 			var hits []hit
 			for _, m := range findAll(html, rePurpleHex) {
@@ -192,7 +192,7 @@ var rules = []rule{
 	},
 	{
 		id: "gradient-text", severity: "P0",
-		why: "Gradient text on headers is a banned AI tell (DESIGN.md Don'ts, design-law: Anti-slop checklist).",
+		why: "Gradient text on headers is a banned AI tell (DESIGN.md Don'ts, slop: Defaults to reach past).",
 		check: func(_ string, c ctx) []hit {
 			var hits []hit
 			for _, m := range findAll(c.css, reClipText) {
@@ -203,7 +203,7 @@ var rules = []rule{
 	},
 	{
 		id: "em-dash-copy", severity: "P0",
-		why: "Em/en-dash in user-visible EN copy is the #1 AI tell (design-law: The em-dash ban, binary ban). CJK 破折号 is exempt.",
+		why: "Em/en-dash in user-visible EN copy is the #1 AI tell (slop: Copy and data, binary ban). CJK 破折号 is exempt.",
 		check: func(_ string, c ctx) []hit {
 			var hits []hit
 			for _, m := range findAll(c.text, reDashCopy) {
@@ -219,7 +219,7 @@ var rules = []rule{
 	// — P1: anti-slop tells —
 	{
 		id: "emoji-icon", severity: "P1",
-		why: "Emoji as feature icons is an AI tell (design-law: Anti-slop checklist).",
+		why: "Emoji as feature icons is an AI tell (slop: Defaults to reach past).",
 		check: func(_ string, c ctx) []hit {
 			var hits []hit
 			for _, m := range reEmoji.FindAllString(c.text, -1) {
@@ -230,7 +230,7 @@ var rules = []rule{
 	},
 	{
 		id: "external-stock-image", severity: "P1",
-		why: "Hot-linked stock/placeholder CDNs break offline previews; use local assets (design-law: Assets).",
+		why: "Hot-linked stock/placeholder CDNs break offline previews; use local assets (slop: Assets).",
 		check: func(html string, _ ctx) []hit {
 			var hits []hit
 			for _, m := range findAll(html, reStock) {
@@ -252,7 +252,7 @@ var rules = []rule{
 	},
 	{
 		id: "bounce-easing", severity: "P1",
-		why: "No bounce/elastic easing in-app (DESIGN.md Don'ts; motion: Easing tokens).",
+		why: "No bounce/elastic easing in-app (DESIGN.md Don'ts; slop: Motion).",
 		check: func(_ string, c ctx) []hit {
 			var hits []hit
 			for _, m := range findAll(c.css, reBounceWord) {
@@ -280,7 +280,7 @@ var rules = []rule{
 	},
 	{
 		id: "left-accent-card", severity: "P1",
-		why: `Rounded card with a left colored border accent = the "AI dashboard tile" (design-law: Anti-slop checklist).`,
+		why: `Rounded card with a left colored border accent = the "AI dashboard tile" (slop: Defaults to reach past).`,
 		check: func(_ string, c ctx) []hit {
 			// The old pattern ended in a negative lookahead, (?!#e2e8f0|transparent), which RE2 has no form of.
 			// Backtracking made it match one space short when the colour was preceded by two or more spaces; that
@@ -305,7 +305,7 @@ var rules = []rule{
 	},
 	{
 		id: "eyebrow-overuse", severity: "P1",
-		why: "Max 1 uppercase-tracked eyebrow per 3 sections (design-law: Layout discipline, mechanical quota).",
+		why: "Max 1 uppercase-tracked eyebrow per 3 sections (slop: Layout, mechanical quota).",
 		check: func(html string, c ctx) []hit {
 			sections := len(reSection.FindAllStringIndex(html, -1))
 			if sections < 1 {
@@ -341,7 +341,7 @@ var rules = []rule{
 	},
 	{
 		id: "filler-verbs", severity: "P1",
-		why: "Filler marketing verbs/adjectives are AI tells (design-law: Copy & data tells, extended from great-web-copy): concrete language only.",
+		why: "Filler marketing verbs/adjectives are AI tells (slop: Copy and data, extended from great-web-copy): concrete language only.",
 		check: func(_ string, c ctx) []hit {
 			var hits []hit
 			for _, m := range findAll(c.text, reFiller) {
@@ -352,7 +352,7 @@ var rules = []rule{
 	},
 	{
 		id: "weak-cta-label", severity: "P1",
-		why: `Button/CTA text must be a specific verb + object (design-law: Copy construction): "OK"/"Submit"/"Yes"/"No"/"Click here" are banned as the sole label.`,
+		why: `Button/CTA text must be a specific verb + object (copy: In-app / product copy): "OK"/"Submit"/"Yes"/"No"/"Click here" are banned as the sole label.`,
 		check: func(html string, _ ctx) []hit {
 			var hits []hit
 			for _, m := range findAll(html, reCTA) {
@@ -373,7 +373,7 @@ var rules = []rule{
 	},
 	{
 		id: "placeholder-only-label", severity: "P1",
-		why: "Placeholder text disappears once the user types — it is not a label (design-law: Copy construction).",
+		why: "Placeholder text disappears once the user types — it is not a label (copy: In-app / product copy).",
 		check: func(html string, _ ctx) []hit {
 			var hits []hit
 			for _, m := range findAll(html, rePlaceholder) {
@@ -399,7 +399,7 @@ var rules = []rule{
 	},
 	{
 		id: "middle-dot-chain", severity: "P1",
-		why: "Middle-dot is rationed: max 1 per metadata line, not the default separator (design-law: Copy & data tells).",
+		why: "Middle-dot is rationed: max 1 per metadata line, not the default separator (slop: Copy and data).",
 		check: func(_ string, c ctx) []hit {
 			var hits []hit
 			for _, l := range strings.Split(c.text, "\n") {
@@ -427,7 +427,7 @@ var rules = []rule{
 	},
 	{
 		id: "you-we-ratio", severity: "P2",
-		why: `"You" should outnumber "we" on persuasive marketing copy (design-law: Copy construction, great-web-copy). Advisory only — in-app copy legitimately says "we couldn't reach the server," so a mixed-register file can trip this without being wrong.`,
+		why: `"You" should outnumber "we" on persuasive marketing copy (copy: Landing / marketing copy, great-web-copy). Advisory only — in-app copy legitimately says "we couldn't reach the server," so a mixed-register file can trip this without being wrong.`,
 		check: func(_ string, c ctx) []hit {
 			you := len(reYou.FindAllStringIndex(c.text, -1))
 			we := len(reWe.FindAllStringIndex(c.text, -1))

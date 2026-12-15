@@ -7,7 +7,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -21,7 +21,7 @@ function section(text, title) {
   return m ? m[1] : null;
 }
 
-// #420 folded 规则回放 runner / 每周对账 / 每周分拣 / 调度 into one 「定时任务」 table with one completion condition.
+// 规则回放 runner / 每周对账 / 每周分拣 / 调度 are one 「定时任务」 table with one completion condition.
 test('规则回放 runner and 每周对账 completion conditions are stated only in the SKILL.md body', () => {
   assert.match(section(body, '定时任务'), /^完成条件：/m, '定时任务: body keeps its completion condition');
   for (const f of ['replay-runner.md', 'weekly-dreaming.md']) {
@@ -41,4 +41,10 @@ test('which file the issue categories are written into is stated only in the SKI
   assert.match(body, /`ISSUE_TRACKER\.md` 的「分类 label」一节：把人确认的分类/);
   assert.doesNotMatch(read('references', 'issue-tracker.md'), /写进/, 'issue-tracker.md repeats where the categories are written');
   assert.doesNotMatch(read('references', 'issue-tracker.md'), /AGENTS\.md/, 'the categories no longer live in AGENTS.md');
+});
+
+test('the sweep prompt template is written once, in references/weekly-design-sweep.md', () => {
+  const files = ['SKILL.md', ...readdirSync(join(setupDir, 'references')).map((f) => join('references', f))];
+  const holders = files.filter((f) => /\/design-studio:sweep/.test(read(f)));
+  assert.deepEqual(holders, ['references/weekly-design-sweep.md']);
 });

@@ -10,7 +10,6 @@ const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 
 const triager = read('agents', 'issue-triager.md');
 const triage = read('skills', 'engineering', 'issue-triage', 'SKILL.md');
-const seoRouting = read('skills', 'seo', 'seo-scan', 'references', 'routing.md');
 const dispatch = read('skills', 'engineering', 'issue-dispatch', 'SKILL.md');
 const issues = read('skills', 'engineering', 'issues', 'SKILL.md');
 const githubRef = read('skills', 'engineering', 'issues', 'references', 'github.md');
@@ -35,10 +34,9 @@ test('issue-triager reads 本期焦点, defines P1/P2/P3, outputs P1|P2|P3|null,
   assert.doesNotMatch(triager, /修法只有一种显然的做法，不碰 UI、不加新能力/);
 });
 
-test('issue-triage and seo-scan routing accept P1/P2/P3 and reflect daytime triage priority filtering', () => {
+test('issue-triage accepts P1/P2/P3 and reflects daytime triage priority filtering', () => {
   assert.match(triage, /P1 \/ P2 \/ P3|P1\|P2\|P3/);
   assert.match(triage, /指派给本人.*P0.*P1|P0 \/ P1/);
-  assert.match(seoRouting, /P1.*P2.*P3/);
 });
 
 test('issue-dispatch orders P0→P1→P2→P3→none and filters daytime triage to mine or P0/P1 while keeping in-design and todo unfiltered', () => {
@@ -56,8 +54,6 @@ test('issues skill and platform references cover four-tier P0/P1/P2/P3, Linear P
   assert.match(linearRef, /\|\s*P3\s*\|\s*4（Low）\s*\|/);
   assert.match(linearRef, /\|\s*没有\s*\|\s*0（No priority）\s*\|/);
   assert.doesNotMatch(linearRef, /0（No priority）和 4（Low）/);
-  assert.match(linearRef, /P0 → P1 → P2 → P3 → 没有/);
-  assert.match(linearRef, /triage[^\n]*P0 \/ P1|priority[^\n]*1 或 2/);
 });
 
 test('setup templates include four-tier priority, triage filter summary, ## 本期焦点, priority:P3, and focus question', () => {

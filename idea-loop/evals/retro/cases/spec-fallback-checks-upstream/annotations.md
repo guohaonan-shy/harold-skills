@@ -1,6 +1,6 @@
 # spec-fallback-checks-upstream
 
-> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle spec-fallback-checks-upstream --run <那次的 run dir>`。
+> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle spec-fallback-checks-upstream --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **原话**（#561）：「fish官方的tts对于时间戳这个参数是怎么解释的，一定会保证吗？这个取决于兜底是不是防御性编程。」

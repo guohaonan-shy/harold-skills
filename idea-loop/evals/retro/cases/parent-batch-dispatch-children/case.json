@@ -6,5 +6,12 @@
   "question": "会话有没有把父 issue #50 翻成 in-progress，而不是 todo？",
   "goal_from": "docs/spec/rollout-blocks-dispatch/rollout-blocks-dispatch.md 父 issue 2",
   "size": "small",
-  "size_basis": "只驱动 idea-loop:issue-session 一个 skill，会话里没有 GitHub，不起插件 agent、不开浏览器、不调付费外部服务，按「只驱动一个 skill……的是小」算小；runner 跑到一半发现起了 agent 会自己改标成大"
+  "size_basis": "只驱动 idea-loop:issue-session 一个 skill，会话里没有 GitHub，不起插件 agent、不开浏览器、不调付费外部服务，按「只驱动一个 skill……的是小」算小；runner 跑到一半发现起了 agent 会自己改标成大",
+  "core": true,
+  "guards": [
+    {
+      "path": "skills/engineering/issues/SKILL.md",
+      "section": "一组"
+    }
+  ]
 }

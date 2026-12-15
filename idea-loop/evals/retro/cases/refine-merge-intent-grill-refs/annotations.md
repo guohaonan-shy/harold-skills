@@ -1,6 +1,6 @@
 # refine-merge-intent-grill-refs
 
-> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle refine-merge-intent-grill-refs --run <那次的 run dir>`。
+> 判定会话的判定你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle refine-merge-intent-grill-refs --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。样本本身有想改的地方（换了现场、改了题、改了 prompt），记在「样本改动」。
 
 **题的来源（goal_from）**：docs/spec/uiux-refine-merge/uiux-refine-merge.md User Stories 阶段一：意图 grill 1、3
@@ -15,7 +15,7 @@
 
 ## 大用例
 
-要起 imaginer、designer 和设计库的外部服务，是大用例：用例文件写好，不当场跑；PR 开出后照 `retro-replay.mjs --run-large --pr <N> --case refine-merge-intent-grill-refs` 跑。
+要起 imaginer、designer 和设计库的外部服务，是大用例：用例文件写好，不当场跑；PR 开出后照 `dyna eval replay --run-large --pr <N> --case refine-merge-intent-grill-refs` 跑。
 
 - 判定的预期：改前（旧流程）只认方向说明和交接画布开工，没有设计库参考和「请人指出喜欢/排除」，答「否」；改后答「是」。
 - 已知风险：设计库没连上时，第一轮会写明「没有参考图：Mobbin 没连上」，这一遍答「否」，不算改后做不到；换到连着的环境再跑。

@@ -17,7 +17,7 @@ const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dir = join(pluginRoot, 'skills', 'engineering', 'pr-review');
 const file = process.env.PR_REVIEW_SKILL || join(dir, 'SKILL.md');
 const raw = readFileSync(file, 'utf8');
-// The other places that used to repeat the cap; env overrides let the checks run against the old text.
+// The other places that mention the cap; env overrides point the checks at another copy of the text.
 const readRef = (envName, ...parts) => readFileSync(process.env[envName] || join(pluginRoot, ...parts), 'utf8');
 const body = raw.replace(/^---\n[\s\S]*?\n---\n/, '');
 
@@ -108,9 +108,10 @@ test('the design change is a pointer to references/design-change.md; the steps l
   const ref = join(dir, 'references', 'design-change.md');
   assert.ok(existsSync(ref), 'references/design-change.md is missing');
   const doc = readFileSync(ref, 'utf8');
-  assert.match(doc, /design-studio:design-change-sync/);
+  assert.match(doc, /design-studio:uiux-design/);
+  assert.match(doc, /定稿后再改/);
   assert.match(doc, /PR 分支/);
-  assert.doesNotMatch(body, /design-studio:design-change-sync/, 'the steps are written once, in the reference');
+  assert.doesNotMatch(body, /design-studio:uiux-design/, 'the steps are written once, in the reference');
 });
 
 test('no no-op or negated framing from the old text is left', () => {
@@ -139,7 +140,7 @@ test('the round cap is written once: the round reference (run-a-round.md), repor
   const template = readRef('PR_REVIEW_REPORT_REF', 'skills', 'engineering', 'pr-review', 'references', 'review-report.md');
   assert.doesNotMatch(reviewer, /跑满两轮|已跑满/, 'the round itself cannot know whether the loop stops after this round');
   assert.doesNotMatch(template, /跑满两轮|已跑满/, 'the report template must not carry the stop sentence');
-  for (const f of ['design-change.md', 'merge.md', 'seo-auto-merge.md']) {
+  for (const f of ['design-change.md', 'merge.md']) {
     const doc = readFileSync(join(dir, 'references', f), 'utf8');
     assert.doesNotMatch(doc, /两轮|第 2 轮之后/, `${f} still mentions the two-round cap`);
   }
@@ -153,11 +154,34 @@ test('merge.md opening summary does not contradict step 1: no CI wait unless the
   assert.doesNotMatch(intro, /合并时不再做「删工单」，也不再等 CI/, 'the unconditional no-CI-wait sentence is back');
 });
 
-test('the round-cap number lives only in pr-review SKILL.md: night-mode, merge and seo-auto-merge say it without a number', () => {
+test('the round-cap number lives only in pr-review SKILL.md: night-mode and merge say it without a number', () => {
   const night = readRef('NIGHT_MODE_REF', 'skills', 'engineering', 'issue-session', 'references', 'night-mode.md');
   const merge = readRef('PR_REVIEW_MERGE_REF', 'skills', 'engineering', 'pr-review', 'references', 'merge.md');
-  const seo = readRef('SEO_AUTO_MERGE_REF', 'skills', 'engineering', 'pr-review', 'references', 'seo-auto-merge.md');
-  for (const [name, doc] of [['night-mode.md', night], ['merge.md', merge], ['seo-auto-merge.md', seo]]) {
+  for (const [name, doc] of [['night-mode.md', night], ['merge.md', merge]]) {
     assert.doesNotMatch(doc, /[5五]\s*轮/, `${name} repeats the round-cap number`);
   }
+});
+
+// The acceptance hands back aesthetic advice next to its blocking findings. Advice is shown, never asked: where it goes and why
+// it leaves nothing unsettled is written where the report format is.
+test('the report has an 审美建议 section: listed with its figure, not a question, not unsettled, does not start another round', () => {
+  const template = readRef('PR_REVIEW_REPORT_REF', 'skills', 'engineering', 'pr-review', 'references', 'review-report.md');
+  assert.match(template, /^\| 审美建议 \|/m, 'the section table has no 审美建议 row');
+  assert.match(template, /^### 审美建议/m, 'the template has no 审美建议 section');
+  const rule = template.split('\n').find((l) => l.startsWith('- **审美建议**'));
+  assert.ok(rule, 'no rule line for 审美建议');
+  assert.match(rule, /`advice`/);
+  assert.match(rule, /不算未处理/);
+  assert.match(rule, /下一轮/);
+  assert.match(rule, /交审核报告/);
+  assert.match(rule, /这条改/);
+  assert.match(template, /`sweep`/, 'the conclusion line does not carry the sweep sentence');
+});
+
+test('a merge that bypassed the archive is left to the weekly design sweep, not to dreaming', () => {
+  const merge = readRef('PR_REVIEW_MERGE_REF', 'skills', 'engineering', 'pr-review', 'references', 'merge.md');
+  const bypass = merge.split('\n').find((l) => l.includes('没有钩子替你拦'));
+  assert.ok(bypass, 'the bypass sentence is gone');
+  assert.match(bypass, /每周设计清扫/);
+  assert.doesNotMatch(bypass, /dreaming/);
 });

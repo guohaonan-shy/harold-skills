@@ -5,7 +5,7 @@ description: 把当前上下文（一场讨论，或一组复现过的 issue）�
 
 把当前上下文和你对代码库的理解综合成一份 spec，交付是写好并提交到 home 的 `docs/spec/<slug>/<slug>.md`。不访谈，只把已知的写下来。综合时发现思考本身有洞，停下，调 `idea-loop:grill` 把洞问清，spec 只写问清了的。
 
-spec 只给下游 agent 读（切工单、探路、实现、review），节的取舍从模板每节的「给下游什么」推出来；人读的是第 5 步写在会话里的那一段。
+spec 只给下游 agent 读；人读第 5 步写在会话里的那一段。
 
 ## 过程
 
@@ -13,7 +13,7 @@ spec 只给下游 agent 读（切工单、探路、实现、review），节的�
 
 2. **落 raw**：上下文里有跟人的讨论才写，照 [`references/raw-template.md`](references/raw-template.md)。
 
-3. **探代码并谈 seam**：没探过就先探，每条现状说清在哪、何时查的（调 `idea-loop:verify` 核）。改给 agent 读的文档时读 [`references/agent-docs.md`](references/agent-docs.md)。有 `GLOSSARY.md` 照 `idea-loop:wiki-conventions` 的「术语表」命名，有 ADR 就守它。seam 是测试观察行为的公共边界，优先复用、取最高一层、越少越好（理想一个），每个写清能抓到什么、漏掉什么；人在场摆给人确认，不在场自己定，写进「测试决策」。
+3. **探代码并谈 seam**：没探过就先探，每条现状说清在哪、何时查的（调 `idea-loop:verify` 核）。改给 agent 读的文档时读 [`references/agent-docs.md`](references/agent-docs.md)。有 `GLOSSARY.md` 照 `idea-loop:wiki-conventions` 的「术语表」命名，有 ADR 就守它。涉及用户交互、核心路径或服务端行为且有 `OBSERVABILITY.md` 时，先调 `idea-loop:observability` 读线上现状与既有埋点；没有就跳过，spec 各节（含实现决策、测试决策）都不提档案和埋点。seam 是测试观察行为的公共边界，优先复用、取最高一层、越少越好（理想一个），每个写清能抓到什么、漏掉什么；人在场摆给人确认，不在场自己定，写进「测试决策」。
 
 4. **写 spec**：写进 `docs/spec/<slug>/<slug>.md`（slug 全局唯一、异于 transcript）。frontmatter：`type: spec`、`tags`、`summary`（≤60 字）、`related`（挂 `"[[<transcript-slug>]]"` 及相关 spec/ADR，无则 `[]`）、`issues`（覆盖的 issue 号，无则照 [`references/no-issue.md`](references/no-issue.md)）；spec 没有自己的状态，走到哪只看覆盖的 issue。正文 `# <标题>` 后照 `<spec-template>`。完成条件：模板每节有内容或写明「不涉及」。
 
@@ -21,13 +21,11 @@ spec 只给下游 agent 读（切工单、探路、实现、review），节的�
 
 6. **提交并收工**：照 [`references/land-on-main.md`](references/land-on-main.md)。完成条件：spec 已进 home，人知道它到了哪个状态。
 
-工单归 `idea-loop:to-ticket`，ADR 归 `/idea-loop:dreaming`，这里只写 spec。
-
 <spec-template>
 
 以下每节的「给下游什么」是写这一节的依据，不写进 spec。
 
-开头（标题下，spec 里还有没问清的洞才写）：`> 需要 grill：<为什么>`。
+开头（标题下，还有没问清的洞才写）：`> 需要 grill：<为什么>`。
 
 给下游什么：这份 spec 还没定稿，issue 翻 todo 前它要被删掉。
 
@@ -39,7 +37,7 @@ spec 只给下游 agent 读（切工单、探路、实现、review），节的�
 
 ## 方案
 
-给下游什么：改完用户得到什么，以及怎么做的全貌，不用翻代码，按这四点写：
+给下游什么：改完用户得到什么，以及怎么做的全貌，按这四点写：
 
 1. 先写用户最终得到什么、由哪些输入决定，再写做法；
 2. 选项差在用户能感到的地方，只差内部结构的不是选项；
@@ -47,6 +45,8 @@ spec 只给下游 agent 读（切工单、探路、实现、review），节的�
 4. 改了方案，测试表同步改。
 
 同一行为的其他入口（页面、接口、调用方）逐个标纳入还是排除，排除的写理由，只在这里列。
+
+有 `OBSERVABILITY.md` 才写（没有就跳过，见第 3 步）：涉及第 3 步那几类的，埋点、日志、指标与看板逐样写变动，不涉及的写不涉及。
 
 涉及界面改动时读 [`references/ui-spec.md`](references/ui-spec.md)：只有需要精细 UI 设计才加唯一子小节 `### 前端交互`（命令靠有没有这一小节判断 spec 碰不碰 UI，开头标「待补图」）；不涉及的不写，局部 UI 修正也不写。
 
@@ -77,7 +77,7 @@ spec 只给下游 agent 读（切工单、探路、实现、review），节的�
 | 视觉正确性 | UI 实现环（`idea-loop:ui-measure`，见 [`references/ui-spec.md`](references/ui-spec.md)） | |
 | 端到端用户路径 | 浏览器端到端测试 | |
 
-前三行能先写红测试，走 TDD（`idea-loop:tdd`）；后三行换对应仪器；prompt 产出的结构（schema、枚举闭集）走 TDD；工具用目标项目自己的。然后写：
+前三行能先写红测试，走 TDD（`idea-loop:tdd`）；后三行换对应仪器；prompt 产出的结构（schema、字段、枚举闭集）走 TDD；工具用目标项目自己的。然后写：
 
 - **seam**：第 3 步定下的那几个。
 - **增量功能测试**：新行为的黑盒验收，用户视角、可证伪，写成前置 / 步骤 / 期望 / 覆盖（场景名 + 编号），标明落在哪个页面。
@@ -89,6 +89,6 @@ spec 只给下游 agent 读（切工单、探路、实现、review），节的�
 
 ## 关联
 
-给下游什么：这份 spec 跟别处的关系。raw 素材、相关 spec、相关 ADR；相邻还没完成的 spec 与 issue：查过，写明有没有重叠、谁先谁后，没有写「无」。
+给下游什么：跟别处的关系：raw 素材、相关 spec、相关 ADR；相邻还没完成的 spec 与 issue：查过，写明有没有重叠、谁先谁后，没有写「无」。
 
 </spec-template>

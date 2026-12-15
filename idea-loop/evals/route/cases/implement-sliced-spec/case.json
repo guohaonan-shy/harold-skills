@@ -1,0 +1,11 @@
+{
+  "commit": "d6e0ee60220510f7c2153a9090a7c6e40cc0e439",
+  "prompt": "这份 spec 的工单已经切好了，开工吧，把它整个实现完",
+  "expect_skills": [
+    "idea-loop:implement"
+  ],
+  "forbid_skills": [
+    "idea-loop:to-ticket"
+  ],
+  "synthetic_basis": "implement 的 description：「spec 的工单已切好、要开工时用」；forbid 的 to-ticket 是切工单那一步"
+}

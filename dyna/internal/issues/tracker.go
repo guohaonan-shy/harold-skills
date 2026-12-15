@@ -36,13 +36,14 @@ func PlatformOf(md string) string {
 	return "github"
 }
 
-// LinearRefusal is the refusal for a command that writes GitHub, run in a project whose issues are on Linear.
+// LinearRefusal is the refusal for a command that has no Linear counterpart, run in a project whose issues are on
+// Linear.
 func LinearRefusal(cmd string) string {
-	return fmt.Sprintf("「%s」写的是 GitHub 上的 issue，而这个项目的 issue 在 Linear 上（ISSUE_TRACKER.md 第一个标题写了 Linear）：改用 Linear MCP，做法见 idea-loop:issues 的 references/linear.md", cmd)
+	return fmt.Sprintf("「%s」在 Linear 项目上不能用：这个项目的 issue 在 Linear 上（ISSUE_TRACKER.md 第一个标题写了 Linear），这条命令只对 GitHub 上的 issue 有意义；Linear 项目上能跑哪些命令见 idea-loop:issues 的 references/linear.md", cmd)
 }
 
-// GithubOnly are the commands that only make sense on GitHub (non-stage writes/reads stay on Linear MCP).
-var GithubOnly = map[string]bool{"labels": true, "type": true, "migrate": true, "new": true, "priority": true, "kind": true, "backlog": true, "note": true, "sub": true, "block": true}
+// GithubOnly are the commands refused on a Linear project.
+var GithubOnly = map[string]bool{"migrate": true}
 
 var skipRe = regexp.MustCompile(`(?im)^\s*(?:[-*]\s*)?(?:\|\s*)?(?:\*\*)?triage(?:\*\*)?\s*(?:[：:]|\|)\s*(?:\*\*)?跳过`)
 

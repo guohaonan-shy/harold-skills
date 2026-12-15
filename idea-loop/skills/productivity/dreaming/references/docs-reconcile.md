@@ -5,7 +5,7 @@
 ## 纪律
 
 - **PR 编号要交叉核对标题。** grep `#\d+` 会抓到 hex 色值（`#2563eb`）和文档内部的任务编号，按这种编号读 PR 照样返回一个看起来合理的无关 PR；PR 标题与文档主题对得上才算。
-- **spec 了结与否看它 `issues:` 里的 issue**（`dyna issues read <docs> <号>`，`<docs>` 是 `<项目目录>/docs/`），spec 自己没有状态：`issues:` 里的 issue 全关了才算了结。有 issue 在 backlog（开着、没有 `status:*`）的 spec，不做年龄判定：年龄分不出被遗忘和被故意放着。issue 在 `triage` / `todo` 的还没开工，只看它在这个状态停了多久（提议人去评估、去派，或把 issue 放回 backlog），不判实现；在 `in-progress` / `in-review` 的实现正在进行，同样不判。
+- **spec 了结与否看它 `issues:` 里的 issue**（`dyna issues read <docs> <号>`，`<docs>` 是 `<项目目录>/docs/`），spec 自己没有状态：`issues:` 里的 issue 全关了才算了结。有 issue 在 backlog 的 spec，不做年龄判定：年龄分不出被遗忘和被故意放着。issue 在 `triage` / `todo` 的还没开工，只看它在这个状态停了多久（提议人去评估、去派，或把 issue 放回 backlog），不判实现；在 `in-progress` / `in-review` 的实现正在进行，同样不判。
 - **每个判定都靠这一次跑出来的证据**，不凭记忆、不凭文档自己的旧结论。存疑就留着不动。
 
 ## 扫描范围
@@ -22,11 +22,11 @@
 |---|---|---|
 | spec 已实现 | 代码物在树上 / PR 已合并且标题对得上 | 写 ADR → 删整个 spec 目录 |
 | spec 部分实现 | 有的在、有的缺 | 已完成的写 ADR，剩下的留一份小 spec；剩下的无限期不做，提议把它覆盖的 issue 放回 backlog |
-| spec 确认不做 | 人确认（不从超时推断）；`issues:` 里的 issue 被关成「不做」（NOT_PLANNED）就是人已经确认 | `写 ADR 未采纳删 spec`：写 ADR（未采纳，带 why-not）→ 删整个 spec 目录 |
+| spec 确认不做 | 人确认（不从超时推断）；`issues:` 里的 issue 关成 `canceled` 就是人已经确认 | `写 ADR 未采纳删 spec`：写 ADR（未采纳，带 why-not）→ 删整个 spec 目录 |
 | spec 说 X，代码是 Y | 代码物在，形态对不上 | `报警`：文档在撒谎，比过期危险。执行时在目标仓库开一个 backlog issue，写两边各是什么（文档说什么、代码是什么）；spec 与文档都不动 |
 | domain / reference 与现状不符 | 引用的表 / 字段 / 接口已改名；`REVIEW.md` 的命令已不存在 | 订正，不删 |
 | 已机械化规则可收拢 | `docs/domain/`、`REVIEW.md` 或参考手册里的某条文字约束，已被新合入的 CI / lint / AST 测试 100% 机械强制（在代码 worktree 核实对应检查脚本/测试存在） | `订正`：把大段文字规则收拢为一行检查命令或测试文件引用，避免文档只增不减；只保留自动化抓不到的边界与暗坑 |
-| 插件 `references/` 体积超标（#618 减法消融提名） | 代码 worktree 里某插件的 `references/` 目录总体积 > 50 KB，或单个参考文件 > 15 KB（零成本静态 `stat` 体积检查） | `提名消融`：仅在提议表/汇报里记一条 `#618` 减法消融候选（证据写路径、字节数与可供人按需手跑的 `retro-replay.mjs --ablate <路径>` 命令提示）；**绝不在每周 dreaming 里直接跑付费的 `retro-replay` 消融回放，也不直接删文件** |
+| 插件 `references/` 体积超标（#618 减法消融提名） | 代码 worktree 里某插件的 `references/` 目录总体积 > 50 KB，或单个参考文件 > 15 KB（零成本静态 `stat` 体积检查） | `提名消融`：仅在提议表/汇报里记一条 `#618` 减法消融候选（证据写路径、字节数与可供人按需手跑的 `dyna eval ablate <路径>` 命令提示）；**绝不在每周 dreaming 里直接跑付费的 `dyna eval ablate` 消融回放，也不直接删文件** |
 | `GLOSSARY.md` 与现状不符 | 词条的定义跟代码对不上；词条说的概念在代码里已经没了；`_Avoid_` 里的词出现在新代码或新文档里 | 定义对不上就订正定义（`订正`），概念已经没了就删词条（`删除`）；起名、改名、新增词条仍只由人，在 `idea-loop:grill` 里。`_Avoid_` 里的词出现在新文档里，订正的是那份文档，不是词条；出现在代码里，`报警`：开一个 backlog issue，写哪个词、出现在哪、该用哪个 |
 | 新 ADR 推翻某个生效 ADR 的一节 | 写新 ADR 前搜 `docs/adr/` 的同话题旧决策 | 按小节标注取代（见 [adr.md](adr.md)） |
 | 漏网的工单 | `docs/spec/<spec-slug>/tickets/` 里还躺着、对应 PR 已合并（读 PR 状态，标题对得上） | 删除 |

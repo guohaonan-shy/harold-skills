@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -28,12 +29,31 @@ const maxStderr = 1 << 20
 // ClaudeSummary is what `claude run --json` prints: how the session ended and the digest of what it did. The field
 // names of the digest are the ones the eval runners have always written to digest.json.
 type ClaudeSummary struct {
-	ExitCode   int                      `json:"exitCode"`
-	TimedOut   bool                     `json:"timedOut"`
-	Escalation *claudestream.Escalation `json:"escalation"`
-	Stderr     string                   `json:"stderr"`
-	Stream     string                   `json:"stream"`
-	Digest     claudestream.Digest      `json:"digest"`
+	ExitCode    int                       `json:"exitCode"`
+	TimedOut    bool                      `json:"timedOut"`
+	Interrupted bool                      `json:"-"`
+	Escalation  *claudestream.Escalation  `json:"escalation"`
+	MCPProblems []claudestream.MCPProblem `json:"mcpProblems,omitempty"`
+	Stderr      string                    `json:"stderr"`
+	Stream      string                    `json:"stream"`
+	Digest      claudestream.Digest       `json:"digest"`
+}
+
+// ClaudeRunOptions configures a programmatic `claude -p` run.
+type ClaudeRunOptions struct {
+	Bin              string
+	Prompt           string
+	Cwd              string
+	Env              []string
+	PluginDirs       []string
+	MCPConfig        string
+	RequiredMCP      []string
+	SkipPermissions  bool
+	Model            string
+	MaxTurns         int
+	StreamPath       string
+	StopOnEscalation bool
+	Timeout          time.Duration
 }
 
 func claudeRunCommand(d Deps) *cobra.Command {
@@ -48,6 +68,7 @@ func claudeRunCommand(d Deps) *cobra.Command {
 	f.String("cwd", "", "会话的工作目录（默认当前目录）")
 	f.StringArray("plugin-dir", nil, "加载这个目录里的插件（可重复；指向工作树的 idea-loop/ 而不是已装的那份）")
 	f.String("model", "", "模型别名")
+	f.Int("max-turns", 0, "会话最多跑几轮，原样传给 claude 的 --max-turns（不给：不限）；到了上限 claude 自己结束会话")
 	f.Bool("skip-permissions", false, "跳过权限检查（无人值守的跑要它）")
 	f.String("stream", "", "事件流存到这个文件（默认不存）")
 	f.Bool("stop-on-escalation", false, "会话一起 agent 或一开浏览器就结束它（退出 3，summary 里写是哪个工具）")
@@ -104,6 +125,149 @@ func (w *capWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// RunClaude runs `claude -p` in a process group of its own, writes its event stream to o.StreamPath (when set),
+// digests events as they arrive, and returns the summary once the session ends.
+func RunClaude(o ClaudeRunOptions) (ClaudeSummary, error) {
+	timeout := o.Timeout
+	if timeout <= 0 {
+		timeout = DefaultClaudeTimeout
+	}
+	cwd := o.Cwd
+	if cwd == "" {
+		var err error
+		if cwd, err = os.Getwd(); err != nil {
+			return ClaudeSummary{}, err
+		}
+	}
+	binName := o.Bin
+	if binName == "" {
+		binName = "claude"
+	}
+	bin, err := lookPathWithEnv(binName, o.Env)
+	if err != nil {
+		return ClaudeSummary{}, nexterr.New("装好 Claude Code 命令行后重跑同一条命令", "没找到 %s 命令（PATH 上没有）", binName)
+	}
+
+	args := []string{"-p", o.Prompt}
+	for _, dir := range o.PluginDirs {
+		args = append(args, "--plugin-dir", dir)
+	}
+	if o.MCPConfig != "" {
+		args = append(args, "--mcp-config", o.MCPConfig)
+	}
+	if o.SkipPermissions {
+		args = append(args, "--dangerously-skip-permissions")
+	}
+	args = append(args, "--output-format", "stream-json", "--verbose")
+	if o.Model != "" {
+		args = append(args, "--model", o.Model)
+	}
+	if o.MaxTurns > 0 {
+		args = append(args, "--max-turns", strconv.Itoa(o.MaxTurns))
+	}
+
+	streamPath := o.StreamPath
+	var streamFile *os.File
+	if streamPath != "" {
+		if streamPath, err = filepath.Abs(streamPath); err != nil {
+			return ClaudeSummary{}, err
+		}
+		if err := os.MkdirAll(filepath.Dir(streamPath), 0o755); err != nil {
+			return ClaudeSummary{}, err
+		}
+		if streamFile, err = os.Create(streamPath); err != nil {
+			return ClaudeSummary{}, err
+		}
+		defer streamFile.Close()
+	}
+
+	digester := claudestream.NewDigester()
+	var proc *proctree.Proc
+	started := make(chan struct{}) // closed once proc is set: output can arrive before Start has returned
+	var escalation *claudestream.Escalation
+	var mcpProblems []claudestream.MCPProblem
+	var stopMu sync.Mutex
+	lines := &lineWriter{fn: func(line string) {
+		ev := claudestream.ParseEvent(line)
+		if ev == nil {
+			return
+		}
+		digester.AddEvent(ev)
+		if len(o.RequiredMCP) > 0 {
+			if checked, probs := claudestream.CheckInitMCP(ev, o.RequiredMCP); checked && len(probs) > 0 {
+				stopMu.Lock()
+				if len(mcpProblems) == 0 {
+					mcpProblems = probs
+					stopMu.Unlock()
+					<-started
+					proc.Kill()
+					return
+				}
+				stopMu.Unlock()
+			}
+		}
+		if !o.StopOnEscalation {
+			return
+		}
+		stopMu.Lock()
+		if len(mcpProblems) == 0 && escalation == nil {
+			if hit := claudestream.EscalationOfEvent(ev); hit != nil {
+				escalation = hit
+				stopMu.Unlock()
+				<-started
+				proc.Kill()
+				return
+			}
+		}
+		stopMu.Unlock()
+	}}
+	var stdout io.Writer = lines
+	if streamFile != nil {
+		stdout = io.MultiWriter(streamFile, lines)
+	}
+	stderr := &capWriter{max: maxStderr}
+
+	proc, err = proctree.Start(bin, args, proctree.Options{Dir: cwd, Env: o.Env, Stdout: stdout, Stderr: stderr, Timeout: timeout})
+	close(started)
+	if err != nil {
+		return ClaudeSummary{}, fmt.Errorf("起不来 %s：%v", bin, err)
+	}
+	res := proc.Wait()
+	lines.Close()
+
+	return ClaudeSummary{
+		ExitCode:    res.ExitCode,
+		TimedOut:    res.TimedOut,
+		Interrupted: res.Interrupted,
+		Escalation:  escalation,
+		MCPProblems: mcpProblems,
+		Stderr:      strings.TrimRight(stderr.buf.String(), "\n"),
+		Stream:      streamPath,
+		Digest:      digester.Digest(),
+	}, nil
+}
+
+func lookPathWithEnv(name string, env []string) (string, error) {
+	if env == nil || strings.Contains(name, "/") {
+		return exec.LookPath(name)
+	}
+	for _, kv := range env {
+		if pathVal, ok := strings.CutPrefix(kv, "PATH="); ok {
+			for _, dir := range filepath.SplitList(pathVal) {
+				if dir == "" {
+					continue
+				}
+				cand := filepath.Join(dir, name)
+				if st, err := os.Stat(cand); err == nil && !st.IsDir() && st.Mode()&0o111 != 0 {
+					return cand, nil
+				}
+			}
+			return "", fmt.Errorf("exec: %q: executable file not found in $PATH", name)
+		}
+	}
+	return exec.LookPath(name)
+}
+
 func claudeRun(d Deps, cmd *cobra.Command) error {
 	prompt, err := promptOf(cmd)
 	if err != nil {
@@ -118,89 +282,35 @@ func claudeRun(d Deps, cmd *cobra.Command) error {
 	if err != nil {
 		return err
 	}
+	maxTurns := 0
+	if cmd.Flags().Changed("max-turns") {
+		turns, _ := cmd.Flags().GetInt("max-turns")
+		if turns < 1 {
+			return nexterr.New("给 --max-turns 一个 1 或更大的整数，或不给这个参数（不限轮数）", "--max-turns 是 %d，要 1 或更大", turns)
+		}
+		maxTurns = turns
+	}
 	binName, _ := cmd.Flags().GetString("bin")
-	if binName == "" {
-		binName = "claude"
-	}
-	bin, err := exec.LookPath(binName)
-	if err != nil {
-		return nexterr.New("装好 Claude Code 命令行后重跑同一条命令", "没找到 %s 命令（PATH 上没有）", binName)
-	}
-
-	args := []string{"-p", prompt}
 	dirs, _ := cmd.Flags().GetStringArray("plugin-dir")
-	for _, dir := range dirs {
-		args = append(args, "--plugin-dir", dir)
-	}
-	if skip, _ := cmd.Flags().GetBool("skip-permissions"); skip {
-		args = append(args, "--dangerously-skip-permissions")
-	}
-	args = append(args, "--output-format", "stream-json", "--verbose")
-	if model, _ := cmd.Flags().GetString("model"); model != "" {
-		args = append(args, "--model", model)
-	}
-
+	skip, _ := cmd.Flags().GetBool("skip-permissions")
+	model, _ := cmd.Flags().GetString("model")
 	streamPath, _ := cmd.Flags().GetString("stream")
-	var streamFile *os.File
-	if streamPath != "" {
-		if streamPath, err = filepath.Abs(streamPath); err != nil {
-			return err
-		}
-		if err := os.MkdirAll(filepath.Dir(streamPath), 0o755); err != nil {
-			return err
-		}
-		if streamFile, err = os.Create(streamPath); err != nil {
-			return err
-		}
-		defer streamFile.Close()
-	}
-
 	stop, _ := cmd.Flags().GetBool("stop-on-escalation")
-	digester := claudestream.NewDigester()
-	var proc *proctree.Proc
-	started := make(chan struct{}) // closed once proc is set: output can arrive before Start has returned
-	var escalation *claudestream.Escalation
-	var escMu sync.Mutex
-	lines := &lineWriter{fn: func(line string) {
-		ev := claudestream.ParseEvent(line)
-		if ev == nil {
-			return
-		}
-		digester.AddEvent(ev)
-		if !stop {
-			return
-		}
-		escMu.Lock()
-		defer escMu.Unlock()
-		if escalation == nil {
-			if hit := claudestream.EscalationOfEvent(ev); hit != nil {
-				escalation = hit
-				<-started
-				proc.Kill()
-			}
-		}
-	}}
-	var stdout io.Writer = lines
-	if streamFile != nil {
-		stdout = io.MultiWriter(streamFile, lines)
-	}
-	stderr := &capWriter{max: maxStderr}
 
-	proc, err = proctree.Start(bin, args, proctree.Options{Dir: cwd, Stdout: stdout, Stderr: stderr, Timeout: timeout})
-	close(started)
+	sum, err := RunClaude(ClaudeRunOptions{
+		Bin:              binName,
+		Prompt:           prompt,
+		Cwd:              cwd,
+		PluginDirs:       dirs,
+		SkipPermissions:  skip,
+		Model:            model,
+		MaxTurns:         maxTurns,
+		StreamPath:       streamPath,
+		StopOnEscalation: stop,
+		Timeout:          timeout,
+	})
 	if err != nil {
-		return fmt.Errorf("起不来 %s：%v", bin, err)
-	}
-	res := proc.Wait()
-	lines.Close()
-
-	sum := ClaudeSummary{
-		ExitCode:   res.ExitCode,
-		TimedOut:   res.TimedOut,
-		Escalation: escalation,
-		Stderr:     strings.TrimRight(stderr.buf.String(), "\n"),
-		Stream:     streamPath,
-		Digest:     digester.Digest(),
+		return err
 	}
 	if asJSON, _ := cmd.Flags().GetBool("json"); asJSON {
 		var b bytes.Buffer
@@ -218,20 +328,20 @@ func claudeRun(d Deps, cmd *cobra.Command) error {
 	}
 
 	partial := ""
-	if streamPath != "" {
-		partial = fmt.Sprintf("已写出的事件流：%s", streamPath)
+	if sum.Stream != "" {
+		partial = fmt.Sprintf("已写出的事件流：%s", sum.Stream)
 	}
 	switch {
-	case escalation != nil:
+	case sum.Escalation != nil:
 		what := "起了 agent"
-		if escalation.Kind == "browser" {
+		if sum.Escalation.Kind == "browser" {
 			what = "开了浏览器"
 		}
-		return &nexterr.Exit{Code: ExitStopped, Msg: fmt.Sprintf("claude 中止：会话%s（%s）。已结束它和它起的所有子进程。%s", what, escalation.Tool, partial)}
-	case res.Interrupted || res.TimedOut:
-		return endingError("claude", res, timeout, partial)
-	case res.ExitCode != 0:
-		msg := fmt.Sprintf("claude 退出码 %d。%s", res.ExitCode, partial)
+		return &nexterr.Exit{Code: ExitStopped, Msg: fmt.Sprintf("claude 中止：会话%s（%s）。已结束它和它起的所有子进程。%s", what, sum.Escalation.Tool, partial)}
+	case sum.Interrupted || sum.TimedOut:
+		return endingError("claude", proctree.Result{Interrupted: sum.Interrupted, TimedOut: sum.TimedOut}, timeout, partial)
+	case sum.ExitCode != 0:
+		msg := fmt.Sprintf("claude 退出码 %d。%s", sum.ExitCode, partial)
 		if sum.Stderr != "" {
 			msg += "\n" + tail(sum.Stderr, 10)
 		}

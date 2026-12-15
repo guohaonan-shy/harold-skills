@@ -1,6 +1,6 @@
 # 规则回放跑完之后
 
-`retro-replay.mjs --run-large` 退出后，它的输出写着结果进了哪个文件。读那份 review loop 文件里新的 `规则回放` 条目核实（runner 不发会话消息，也不发通知）。**先读产物、跟评委对照，再按结果走。**
+`dyna eval replay --run-large` 退出后，它的输出写着结果进了哪个文件。读那份 review loop 文件里新的 `规则回放` 条目核实（runner 不发会话消息，也不发通知）。**先读产物、跟评委对照，再按结果走。**
 
 ## 先读产物，跟评委对照
 
@@ -17,4 +17,4 @@
 
 - **全过**：条目已是处理完的状态（`dyna pr loop check` 不列它）。回到「没活了就停下」：没有别的挡着就 `dyna pr ready <owner/repo> <PR 号>`，进 `idea-loop:pr-review`。
 - **有不过的**（含退出码 4、5：判定或某个会话没给出结果，条目里记着；含「用例没测到改动」：runner 核对出改后那一遍没读过、没调到改动了的 skill、agent 或参考文件，评委的答案只留给人看，说明不了规则生效）：停下，不进 review。把没过的用例、判定会话在改前改后各答了什么和出处摆给人，选项就是条目里给这个用例写的那组（上面第 4 步括号里的两组：原话用例判定对 / 判定错 / 用例有问题；改前就做得到的目标用例这段规则本来不用加 / 判定错 / 换一个改前做不到的用例），等人批示；人的批示照「人回复后」处理。
-- **runner 不认 `--run-large`**（报 `unknown argument`）：`~/.idea-loop/bin/` 里是旧版拷贝，先跑 `dyna retro install` 重装（即 `/idea-loop:setup`「定时任务」里规则回放 runner 那一行），再跑。
+- **`dyna` 不认 `eval` 或 `--run-large`**（报 `unknown command` / `unknown argument`）：机器上的 `dyna` 是旧版，先升级 `dyna`（`dyna self upgrade`，即 `/idea-loop:setup`「定时任务」里规则回放 runner 那一行），再跑。

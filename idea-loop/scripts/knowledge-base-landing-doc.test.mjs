@@ -65,7 +65,7 @@ test('wiki-conventions「知识库落地」: commit straight to home, only the l
   assert.match(rule, /只提交列出的文件/);
   assert.match(rule, /home 没推上去/);
   assert.match(rule, /流程照走/);
-  for (const artifact of ['spec', 'raw', '工单', '冻结的设计', '设计档案', 'dreaming', '「不做」记录', 'retro', '效果报告']) assert.ok(rule.includes(artifact), artifact);
+  for (const artifact of ['spec', 'raw', '工单', '冻结的设计', '设计档案', 'dreaming', '「不做」记录', 'retro']) assert.ok(rule.includes(artifact), artifact);
   assert.match(rule, /代码 PR 合并成功后才跑归档命令/);
   assert.match(rule, /`delta\/`/);
   assert.match(rule, /回退那次提交/);
@@ -89,14 +89,12 @@ test('wiki-conventions「知识库落地」: a multi-repository project lands on
   assert.match(ref, /--keep-branch/);
 });
 
-test('a Linear multi-repository issue closed without dyna issues set: who runs dyna home merge-issue, at which step; a conflict stop is rerun with it', () => {
-  // Linear's integration or MCP closes the issue, so dyna's close never runs
-  const linear = read('skills/engineering/issues/references/linear.md');
-  assert.match(linear, /多仓库项目[^\n]*dyna home merge-issue <号>/);
-  assert.match(linear, /pr-review[^\n]*合并[^\n]*Done[^\n]*merge-issue|merge-issue[^\n]*pr-review[^\n]*合并/);
-  assert.match(linear, /save_issue[^\n]*(Canceled|canceled)[^\n]*merge-issue|merge-issue[^\n]*save_issue/);
+test('a multi-repository issue closed by the platform without dyna issues set: merge.md and home-worktree.md run dyna home merge-issue, and a conflict stop is rerun with it', () => {
+  const merge = read('skills/engineering/pr-review/references/merge.md');
+  assert.match(merge, /已经是 done[^\n]*多仓库项目[^\n]*dyna home merge-issue <号>/);
   const ref = read('skills/productivity/wiki-conventions/references/home-worktree.md');
-  assert.match(ref, /Linear[^\n]*dyna home merge-issue/);
+  assert.match(ref, /不是经这两条命令关的[^\n]*dyna home merge-issue <号>/);
+  assert.doesNotMatch(ref, /Linear/);
   assert.match(ref, /解完冲突[^\n]*重跑[^\n]*merge-issue|merge-issue[^\n]*重跑/);
 });
 
@@ -130,13 +128,11 @@ test('the PR description refers to the spec by title, path in home and a summary
   assert.doesNotMatch(d, /\[<spec 标题>\]\(<链接>\)/);
 });
 
-test('dreaming, retro and the SEO results report commit straight to home', () => {
+test('dreaming and retro commit straight to home', () => {
   for (const f of [
     'skills/productivity/dreaming/SKILL.md',
     'skills/productivity/retro/SKILL.md',
-    'skills/seo/seo-scan/references/results-report.md',
   ]) assert.match(read(f), /commit/, `${f} does not commit to home`);
-  assert.doesNotMatch(read('skills/seo/seo-scan/references/results-report.md'), /worktree add|gh pr create/);
 });
 
 test('setup builds docs/ in the project directory and commits it to home; there is no question about keeping the knowledge base elsewhere', () => {

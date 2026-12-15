@@ -46,7 +46,7 @@ test('issue-dispatch：派 todo 和 triage，一个 issue 一个会话，对账�
   assert.match(md, /这一轮能开几个 = min\(`perRound`/);
   assert.match(md, /dyna runtime show/);
   for (const part of ['怎么一轮一轮跑', '怎么数开着的会话', '怎么交出 issue']) assert.ok(md.includes(part), `缺交给 runtime 的「${part}」`);
-  // the how is no longer in the body: no sidebar section, card or in-session loop
+  // the how is not in the body: no sidebar section, card or in-session loop
   assert.doesNotMatch(md, /section(?!Limit)|卡片|CronCreate|会话内循环|(?<![\w-])loop(?![\w-])/, 'dispatch 正文还写着 section、卡片或会话内循环的做法');
 });
 
@@ -85,15 +85,17 @@ test('issue-session：triage 会话读证据评论、调 to-spec 起草并照 dr
   assert.match(handBack, /issues set <docs> triage \$ARGUMENTS --comment=/,'todo 会话把冒出要人定的翻回 triage，做法在 hand-back.md');
 });
 
-test('issue-session：triage 会话碰 UI 的 spec 定稿后 set in-design 收尾，设计交给设计会话；design-handoff 已删', () => {
+test('issue-session：triage 会话碰 UI 走 design-session.md 判档，轻档写摘要去第 3 步，重档 set in-design 收尾；design-handoff 不存在', () => {
   const md = skill('issue-session');
   const triage = md.slice(md.indexOf('## triage 会话'), md.indexOf('## 设计会话'));
   const step = triage.split('\n').find((l) => /^2\.\s+\*\*设计\*\*/.test(l));
   assert.ok(step, 'triage 会话有第 2 步「设计」');
+  assert.match(step, /references\/design-session\.md/);
+  assert.match(step, /判档/);
   assert.match(step, /issues set <docs> in-design \$ARGUMENTS --comment=/);
   assert.match(step, /收尾/);
-  assert.doesNotMatch(step, /uiux-imagine|uiux-design|design-handoff/, 'triage 会话不再带人做设计');
-  assert.ok(!existsSync(join(root, 'skills/engineering/issue-session/references/design-handoff.md')), 'design-handoff.md 已删');
+  assert.doesNotMatch(step, /uiux-imagine|design-handoff/, 'triage 会话不含退役名字');
+  assert.ok(!existsSync(join(root, 'skills/engineering/issue-session/references/design-handoff.md')), 'design-handoff.md 不存在');
 });
 
 test('issue-session：设计会话一节——调 uiux-design，冻结提交到 home 后 set todo、收尾；推翻 spec 的一句 set triage 带评论', () => {
@@ -114,7 +116,7 @@ test('issue-session：设计会话一节——调 uiux-design，冻结提交到 
   const todo = md.slice(md.indexOf('## todo 会话'), md.indexOf('## 实现'));
   assert.match(todo, /references\/hand-back\.md/, 'todo 会话把交回的做法放在参考里');
   const handBack = readFileSync(join(root, 'skills/engineering/issue-session/references/hand-back.md'), 'utf8');
-  assert.match(handBack, /碰 UI[^\n]*没有冻结摘要[^\n]*\n?[^\n]*issues set <docs> in-design \$ARGUMENTS --comment=/, 'todo 会话碰 UI 没冻结、spec 已定稿：翻 in-design');
+  assert.match(handBack, /碰 UI[^\n]*没有冻结摘要也没有轻档摘要[^\n]*\n?[^\n]*issues set <docs> in-design \$ARGUMENTS --comment=/, 'todo 会话碰 UI 无冻结/轻档摘要、spec 已定稿：翻 in-design');
   assert.match(handBack, /issues set <docs> triage \$ARGUMENTS --comment=/, '要人定的仍翻回 triage');
 });
 
@@ -211,7 +213,7 @@ test('issue-triage：三种调用、同时最多 5 个 issue-triager、15 个一
   assert.match(md, /『推送』/);
   assert.match(md, /<docs>\/records\/out-of-scope\/<slug>\.md/);
   for (const k of ['todo + P1 / P2 / P3', 'triage + P1 / P2 / P3', 'canceled', '留在 backlog']) assert.ok(md.includes(k), `缺去向 ${k}`);
-  assert.match(md, /跳过 triage/);
+  assert.match(md, /triage 为「不用」/);
 });
 
 test('issue-triager：frontmatter 不硬编码 provider model/effort，只读不翻状态，五步、复现调 verify、输出放 .tmp/triage、交回一行 JSON', () => {
@@ -227,15 +229,17 @@ test('issue-triager：frontmatter 不硬编码 provider model/effort，只读不
   assert.match(md, /不翻状态/);
 });
 
-test('issue-triager 不设 tools 白名单（继承会话全部工具，浏览器与 Linear MCP 才拿得到），skill 都写「调 `<插件>:<名字>`」，评论链接取自 issues note 的输出', () => {
+test('issue-triager 不设 tools 白名单（浏览器要用得上），skill 都写「调 `<插件>:<名字>`」，评论链接两个平台都取自 issues note 的输出', () => {
   const md = readFileSync(join(root, 'agents/issue-triager.md'), 'utf8');
   assert.doesNotMatch(front(md), /^tools:/m);
   assert.match(md, /调 `idea-loop:evidence`/, 'idea-loop:evidence 没写「调 `idea-loop:evidence`」');
   assert.match(md, /起浏览器前跑 `dyna runtime show 浏览器`/, '浏览器没写 dyna runtime show');
+  assert.match(md, /继承会话全部工具（浏览器要用得上）/);
   assert.match(md, /已评论 <链接>/);
+  assert.doesNotMatch(md, /save_comment|Linear MCP/);
 });
 
-// 插件里（除 docs/raw 与 evals 的历史记录）不再有 issue-verify 与 issues open；开 issue 都指向 idea-loop:issues 的「开一个 issue」
+// 插件里（除 docs/raw 与 evals 的历史记录）没有 issue-verify 与 issues open；开 issue 都指向 idea-loop:issues 的「开一个 issue」
 function walk(dir, out = []) {
   for (const f of readdirSync(dir)) {
     const p = join(dir, f);
@@ -260,7 +264,7 @@ test('implement、pr-review、retro、dreaming、issue-session 的开 issue 都�
     'skills/engineering/implement/references/landing-branches.md',
     'skills/engineering/pr-review/SKILL.md',
     'skills/productivity/retro/SKILL.md',
-    'skills/productivity/dreaming/references/retro-candidates.md',
+    'skills/productivity/dreaming/references/proposal-table.md',
     'skills/engineering/issue-session/SKILL.md',
   ];
   for (const f of files) {

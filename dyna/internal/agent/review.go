@@ -25,6 +25,7 @@ type reviewExecConfig struct {
 	Bin      string
 	Prompt   string
 	Cwd      string
+	Env      []string
 	Model    string
 	Effort   string
 	Sandbox  string
@@ -166,13 +167,13 @@ func SelectReviewProvider(requested, excludeRaw, binOverride string, env home.En
 }
 
 func reviewPromptCommand(d Deps) *cobra.Command {
-	return leaf("prompt <spec|standards> <out-file> [key=value...]",
-		"把 pr-review 固定的评审 prompt 模板（Spec 轴或 Standards 轴）填好写进 <out-file>：模板与 review-standards 的路径从插件目录读，用户规则依次取 home 的 AGENTS.md（其次 ~/.claude/CLAUDE.md、~/.gemini/GEMINI.md，都不在就填「无」），key=value 是这一轮不一样的引用；没填的占位或模板里没有的 key 都拒绝（退出 1）",
+	return leaf("prompt <spec|standards|light> <out-file> [key=value...]",
+		"把 pr-review 固定的评审 prompt 模板（Spec 轴、Standards 轴，或轻档一个进程审两轴的 light）填好写进 <out-file>：模板与 review-standards 的路径从插件目录读，用户规则依次取 home 的 AGENTS.md（其次 ~/.claude/CLAUDE.md、~/.gemini/GEMINI.md，都不在就填「无」），key=value 是这一轮不一样的引用；没填的占位或模板里没有的 key 都拒绝（退出 1）",
 		"dyna agent review prompt --help",
 		cobra.ArbitraryArgs,
 		func(cmd *cobra.Command, args []string) error {
 			if len(args) < 2 {
-				return fmt.Errorf("用法：dyna agent review prompt <spec|standards> <out-file> key=value...")
+				return fmt.Errorf("用法：dyna agent review prompt <spec|standards|light> <out-file> key=value...")
 			}
 			root := pluginroot.Resolve(d.env())
 			if root == "" {
@@ -294,7 +295,7 @@ func runReviewProvider(d Deps, cfg reviewExecConfig) error {
 			args = append(args, "-c", fmt.Sprintf("model_reasoning_effort=%q", cfg.Effort))
 		}
 		args = append(args, "-o", out)
-		o = proctree.Options{Dir: cfg.Cwd, Stdout: logFile, Stderr: logFile, Timeout: cfg.Timeout}
+		o = proctree.Options{Dir: cfg.Cwd, Env: cfg.Env, Stdout: logFile, Stderr: logFile, Timeout: cfg.Timeout}
 		if len(cfg.Prompt) <= maxArgPrompt {
 			if strings.HasPrefix(cfg.Prompt, "-") {
 				args = append(args, "--")
@@ -321,7 +322,7 @@ func runReviewProvider(d Deps, cfg reviewExecConfig) error {
 		if err != nil {
 			return err
 		}
-		o = proctree.Options{Dir: cfg.Cwd, Stdout: outFile, Stderr: logFile, Timeout: cfg.Timeout}
+		o = proctree.Options{Dir: cfg.Cwd, Env: cfg.Env, Stdout: outFile, Stderr: logFile, Timeout: cfg.Timeout}
 		if len(cfg.Prompt) <= maxArgPrompt {
 			if strings.HasPrefix(cfg.Prompt, "-") {
 				args = append(args, "--")
@@ -347,7 +348,7 @@ func runReviewProvider(d Deps, cfg reviewExecConfig) error {
 		if err != nil {
 			return err
 		}
-		o = proctree.Options{Dir: cfg.Cwd, Stdout: outFile, Stderr: logFile, Timeout: cfg.Timeout}
+		o = proctree.Options{Dir: cfg.Cwd, Env: cfg.Env, Stdout: outFile, Stderr: logFile, Timeout: cfg.Timeout}
 		if len(cfg.Prompt) <= maxArgPrompt {
 			if strings.HasPrefix(cfg.Prompt, "-") {
 				args = append(args, "--")

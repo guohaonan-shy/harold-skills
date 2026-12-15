@@ -1,8 +1,6 @@
 # design-studio plugin
 
-UI design with agents: settle what the human wants, polish a high-fidelity canvas, freeze it on the human's
-signature, keep a record of what is live, and check an implementation against it. Intent is the human's, the canvas is the
-designer agent's, the signature is the human's again.
+UI design with agents: settle what the human wants on either a light track (pick clickable parts and polish in code) or a heavy track (polish a high-fidelity canvas and freeze it on the human's signature), keep a record of what is live, and check an implementation against it. Intent is the human's, the session draws and edits the canvas directly, and the signature is the human's again.
 
 ## Install
 
@@ -26,28 +24,50 @@ In Codex, add the same repository as a marketplace and install `design-studio` f
 
 | Skill | What it does |
 |---|---|
-| `uiux-design` | The design entry: from the first intent to a frozen canvas, in three phases. The intent grill (reads existing taste and ruled-out archive notes first, looks at peers before Mobbin, uses `taste` in the session to narrow down preferences and write `intent.md`, builds a primary-viewport prototype), polishing (designer and critic take turns by themselves with pasted taste rules; stops on a direction opinion, a high enough score, no progress, or eight rounds), and the other viewports once the primary one is signed (without taste rules). The canvas is a zoomable HTML file (`dyna design canvas init`) with every viewport and state as a block of its own, opened from `file://`; when the session stops it shows the blocks to look at and puts the decisions in the conversation, with no page to publish. Working files are in `docs/design/tmp/<name>/` (with clickable pieces in `taste/`, excluded on freeze); freeze and abandonment route every ruled-out item before finishing. The result is `canvas/freeze.json` (the signed canvas, the matrix, tolerances, the figures, the files written), which whoever asked takes from there: the skill edits no requirements file and commits nothing |
-| `design-archive` | The record of what is live, `docs/design/prod/`: a graph of page states, the edges between them, the components and motion they use, each with its code and its screenshots. Structure, writing, shooting, checking, looking up, merging a finished change in, reviewing an implementation, reconciling it with the running app (say "对账设计档案": the findings are put to the human, and only what the human agrees to is written), a first scan of a site that has none, the pictures used as evidence |
+| `uiux-design` | The design entry: classifies a UI change into the light track (skeleton unchanged: pick parts in `taste/`, record `picked.json` + `intent.md`, polish live screenshots in code) or the heavy track (three phases: intent grill, automatic polishing with 5 stop conditions including two-round conflict with human decisions and version picking/mixing, and multi-viewport adaptation), plus post-freeze canvas edits when the human accepts a change differing from the frozen canvas. The session draws and edits the zoomable HTML canvas (`dyna design canvas init`) directly; working files live in `docs/design/tmp/<name>/`, and the skill returns JSON and file paths without editing requirements or committing |
+| `design-archive` | The record of what is live, `docs/design/prod/`: a graph of page states, the edges between them, the components and motion they use, each with its code and its screenshots. Structure, writing, shooting, checking, looking up, merging a finished change in, reviewing an implementation (including light-track picked parts via `picked.json`), reconciling it with the running app (run by the design-library sweep, which writes what it finds without waiting on a draft review and reports every change), a first scan of a site that has none, the pictures used as evidence |
+| `check-acceptance` | The UI acceptance before a merge, in one stop: does the change walk through, match the frozen design, pass the archive check, plus taste advice from `ui-master`. Only three kinds of finding block (`走不通`, `跟定稿对不上`, `归档没过`); taste advice never blocks; what could not be checked is not done, never a pass. On the light track (only `picked.json`, no frozen page) it checks only the picked parts: the states that use them walk through at desktop and phone width, and each part matches its block on the canvas; the rest of the page is not compared (`references/light-track.md`). `ui-reviewer` runs it and `dyna design acceptance result` computes `result` from the file it writes, and fills `sweep` with "设计库 N 天没清扫" when the sweep record (`docs/design/sweep.json`) shows no finished sweep for over two cycles |
+| `sweep` | The design-library sweep ("设计库清扫"), run on a schedule or on request with the parameters its caller gives: catches the archive up with what is live (missed archives, states touched by code changed since the last sweep, a source pass), reports what is broken live instead of archiving it, and records `DESIGN.md` / `TASTE.md` advice without writing it. Its record (`docs/design/sweep.json`: base commit, states not yet judged, open and declined advice) is read and written only by `dyna design sweep`. Opens at most one PR per run, changing one thing (`references/pick-one.md`): `dyna design sweep pr` reads the repository's PRs on the sweep branch prefix, so while the last sweep PR is still open no new one is opened and the report gives its link and the days it has waited; a key the person closed is never proposed again. Keeps the component canvas (`docs/design/library/`, `references/component-canvas.md`): one block per shared component (those `DESIGN.md` names plus archive components used by two or more pages), every state shown and clickable; built with `dyna design canvas init`, then only new, code-changed and no-longer-used blocks are touched, drawn from the live code and checked by eye against a real screenshot (a mismatch is reported, not written); its blocks carry no `data-page` / `data-device` / `data-state`, so it is never compared, and the canvas lint hook rejects one that does. Every run ends in a report whose first sentence is done / not done / did not run / nothing to do |
 | `design-modeling` | What a project's `DESIGN.md` may hold (including the `## Taste` chapter and admission layering) and how it is written: new, distilled from candidates ("蒸馏候选"), one rule on the spot ("记一条视觉规则"), reconciled with the code, or closed out from a taste interview. The human agrees to every wording before it is written |
-| `design-change-sync` | A change accepted after the freeze, put back into the canvas: the designer edits only the affected cells, the critic gives opinions on them, the human decides; showing the human and committing are the caller's |
 | `taste` | Extracts a visual reference into clickable pieces (`dyna design reference` + `dyna design canvas init`) and narrows down the human's taste in five steps (extract, blind first round, guess, single-variable narrowing, record), or distills cross-project taste into a personal `TASTE.md`. Used during design (pieces in `docs/design/tmp/<name>/taste/`, selected pieces move into `canvas/`) or on standalone websites, screenshots, or videos (pieces in caller dir or `.tmp/taste/<source>/`, full taste card checked by `dyna design reference check`, side-by-side proposal written only after human approval); every run writes `result.json` |
+
+### Running the sweep on a schedule
+
+The sweep reads only the parameters in its prompt (the table at the top of `skills/sweep/SKILL.md`); it does not care what started it. Create one weekly scheduled task per project with a UI, in whatever scheduler your runtime has, with a prompt like this one, and replace each value with your own. Without the first three lines the sweep stops and reports that it did not run; leave out any other line and the sweep does what the table says for a missing parameter.
+
+```
+/design-studio:sweep
+项目目录：/path/to/project            (the design library is /path/to/project/docs/design/)
+代码目录：/path/to/app；基准分支：main
+开发服务：npm run dev -- --port 4173; ready when http://localhost:4173 answers; stop it with Ctrl-C when done
+已了结的设计怎么查：a design is finished when the pull request named after it is merged (gh pr list --state merged --search <design name>)
+提交命令：git -C /path/to/project add <files> && git -C /path/to/project commit -m "<message>"
+开 PR 的做法：gh pr create, with the before and after screenshots in the description
+线上坏了的去处：gh issue create --label bug, after searching open issues for the same screen
+通知命令：write the first sentence of the report to /path/to/notes/sweep.log
+隔几天跑一次：7
+```
+
+The sweep keeps its own record of where it got to (`docs/design/sweep.json`), so the scheduler's run history does not matter.
+
+## Design principles
+
+Before drawing, `uiux-design` reads two principle files: `references/drawing.md` (how to draw) and `references/design/design-law.md` (hard constraints and project contracts). The looks that read as AI-made live in one file, `references/design/slop.md` (a static and a motion section), checked before each version is handed over. Copy, landing pages, and motion sit behind pointers in `drawing.md` that say when to read each. `scripts/design-principles-doc.test.mjs` keeps it that way: one drawing flow, each AI tell named in `slop.md` only, the two must-reads at most 2000 words together, and no retired textbook files.
 
 ## Agents
 
 | Agent | Role |
 |---|---|
 | `uiux-imaginer` | Reference lookup and piece extraction: looks at peers first then Mobbin, measures and extracts clickable pieces into `taste/` for the first round |
-| `designer` | The only editor of the canvas |
-| `ui-master` | The critic: sees screenshots and optional pasted taste rules only, a fresh one each time. It is an advisor: it lists the biggest gaps (citing violated `Never` items), each `direction`, `pattern` or `craft`, assesses the human's reasoning and gives a score; whether to stop is never its call |
-| `ui-reviewer` | Walks an implementation against the frozen canvas and the archive: each round, for the archive, or to reconcile. Whoever starts it gives the inputs its definition lists (mode, design name, project, code and output directories, …) and reads `<output directory>/result.json`: `pass`, `fail`, `incomplete` or `skipped`, with the findings |
-| `design-steward` | Keeps `DESIGN.md`: proposes the changes a distillation or a reconcile finds, with evidence; writes none of them |
+| `ui-master` | The critic: sees screenshots (canvas or live page) and optional pasted taste rules only, a fresh one each time. It is an advisor: it lists the biggest gaps (citing violated `Never` items), each `direction`, `pattern` or `craft`, assesses the human's reasoning and gives a score; whether to stop is never its call |
+| `ui-reviewer` | Walks an implementation against the frozen canvas and the archive: the acceptance (each round, or for the archive, through `check-acceptance`, starting `ui-master` itself for taste advice), or a reconcile. Whoever starts it gives the inputs its definition lists (mode, design name, project, code and output directories, …) and reads `<output directory>/result.json`: `pass`, `fail`, `incomplete` or `skipped`, with the findings and the advice |
+| `design-steward` | Keeps `DESIGN.md`: hands advice for the changes a distillation or a reconcile finds (old text, new text, why, one figure), plus where the code breaks the rules; writes none of them |
 
-The definitions pin no model; whoever starts them picks one. Give the critic and the designer different models, so
-they do not share one blind spot.
+The definitions pin no model; whoever starts them picks one. Give the critic (`ui-master`) a different model from the session that draws the canvas, so they do not share one blind spot.
 
 ## Hooks
 
-Two checks run after a file is written, and hand what they find back to the model: one on a canvas file (on a canvas with blocks it also checks the block labels and styles that read the browser window), and
+Two checks run after a file is written, and hand what they find back to the model: one on a canvas file, a design's or the component canvas (on a canvas with blocks it also checks the block labels and styles that read the browser window), and
 the official `@google/design.md` lint on `DESIGN.md`.
 
 ## The command line

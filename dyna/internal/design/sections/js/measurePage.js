@@ -354,6 +354,5 @@ async function measurePage(page, C, T) {
     scroller: base.scroller, pageSize: base.pageSize, blocks: base.blocks, contentinfo: base.contentinfo,
     sections, pins, headings, clickables, env: base.env,
   };
-  await page.evaluate((r) => { window.__dsMeasure = r; }, result);
   return result;
 }

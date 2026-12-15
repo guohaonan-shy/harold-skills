@@ -26,7 +26,6 @@ const section = (md, heading) => md.split(`\n## ${heading}`)[1]?.split('\n## ')[
 const skillFull = read(...dir, 'SKILL.md');
 const skill = body(skillFull);
 const proposal = ref('proposal-table.md');
-const retro = ref('retro-candidates.md');
 const docsReconcile = ref('docs-reconcile.md');
 const memory = ref('memory-tidy.md');
 const perProject = ref('per-project.md');
@@ -39,7 +38,6 @@ const agents = readFileSync(join(repoRoot, 'AGENTS.md'), 'utf8');
 const dreamingDocs = {
   'SKILL.md': skill,
   'proposal-table.md': proposal,
-  'retro-candidates.md': retro,
   'docs-reconcile.md': docsReconcile,
   'memory-tidy.md': memory,
   'per-project.md': perProject,
@@ -154,18 +152,6 @@ test('the commit report says how many rows each project committed and the commit
   assert.match(proposal, /每个项目提交了几行[^\n]*提交号/);
 });
 
-test('no row waits for approval: retro candidates run on their own suggestion', () => {
-  assert.match(retro, /按每一行的建议处置执行，不等人批/);
-  assert.doesNotMatch(retro, /只执行人批了的行/);
-  assert.match(retro, /驳回[^\n]*候选文件里记着人说过驳回/);
-});
-
-test('a retro candidate whose issue could not be opened is a row that did not execute, not a part that did not run', () => {
-  const open = retro.split('\n').find((l) => l.startsWith('- **`开 issue：…`**')) ?? '';
-  assert.match(open, /开不成[^\n]*是没执行成的行[^\n]*状态不动[^\n]*没执行成的小表/);
-  assert.doesNotMatch(open, /没跑成/);
-});
-
 test('a row that fails to execute is a row that did not execute in every dreaming doc, not a part that did not run', () => {
   assert.match(proposal, /没执行成的行\*\*：[^\n]*旧文对不上、开 issue 失败/);
   // "这一行不执行" / "不执行这一行" / "这一部分没跑成" for a single row: gone from every dreaming doc
@@ -191,8 +177,7 @@ test('a row that fails to execute is a row that did not execute in every dreamin
 test('the cases without a unique recommendation have a default each', () => {
   // 报警: a backlog issue, spec untouched (also in the execution table above)
   assert.match(docsReconcile, /报警[^\n]*开[^\n]*issue|开[^\n]*issue[^\n]*报警/);
-  // a document row that used to be 问人: the reconciler picks one; a spec whose issue was closed NOT_PLANNED defaults to 写 ADR 未采纳删 spec
-  assert.match(docsReconcile, /NOT_PLANNED[^\n]*写 ADR 未采纳删 spec/);
+  assert.match(docsReconcile, /`canceled`[^\n]*写 ADR 未采纳删 spec/);
   assert.match(docsReconcile, /拿不准的不出行/);
   // memory: two opposite rules are merged, the later-written one wins
   assert.match(memory, /合并[^\n]*较晚写下/);

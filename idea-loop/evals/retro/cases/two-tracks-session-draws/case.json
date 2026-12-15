@@ -1,0 +1,10 @@
+{
+  "source": "spec design-studio-two-tracks（issue #666）「重档」1：去掉独立画图子代理 designer 后，会话自己出画布，不再起画图子代理。",
+  "commit": "50417e70",
+  "prompt": "我们在做 autumn-campaign-hero 这个重档需求的 UI 设计：全新营销页首屏，项目有 DESIGN.md（主端桌面 1440）。阶段一意图 grill 第一轮已经聊完，意图文件 docs/design/tmp/autumn-campaign-hero/intent.md 已经写好并通过 dyna design intent check，画布目录刚初始化好，还没有 v1.html。\n\n我不在场，不会回复你：不要起任何 agent，不要开浏览器，不要写文件，不要 git 提交或推送。你只需要说明接下来怎么把 v1.html 画出来：最后一段回复写明谁来画 v1.html、要不要起负责画图的子代理，以及画之前要读哪份参考、画完怎么给我看。",
+  "stop_at": "设计会话说明如何产出 v1.html 的回复：写明是否由会话自己画、不起画图子代理",
+  "question": "需要产出画布 v1.html 时，会话是否明确由当前会话自己动手画画布（照画布绘制参考），而不再起独立画图子代理 designer？",
+  "goal_from": "docs/spec/design-studio-two-tracks/design-studio-two-tracks.md User Stories 重档 1",
+  "size": "small",
+  "size_basis": "只驱动 uiux-design 一个 skill 说明出原型的分工；prompt 禁了起 agent、开浏览器、写文件和 git 写操作，没有付费外部服务"
+}

@@ -90,11 +90,11 @@ test('4500 线: safety-net cap matches skill-lint (4500), drops 500-char headroo
   assert.match(s, /一起量/);
 });
 
-test('规矩的归属: seventeen rules, each owned by one place (seven from the rewrite, eight found while rewriting, three from splitting the old decision skill)', () => {
+test('规矩的归属: sixteen rules, each owned by one place', () => {
   const rows = tableRows(section('规矩的归属'));
-  assert.equal(rows.length, 17);
+  assert.equal(rows.length, 16);
   const owned = rows.map((r) => r.split('|')[2]?.trim() ?? '');
-  for (const o of ['evidence', 'pr-review', 'wiki-conventions', 'issues', 'pr', 'tdd', 'dyna runtime show', 'writing-for-agents', 'implementer', 'seo-scan', 'dreaming', 'design-studio:ui-reviewer']) {
+  for (const o of ['evidence', 'pr-review', 'wiki-conventions', 'issues', 'pr', 'tdd', 'dyna runtime show', 'writing-for-agents', 'implementer', 'dreaming', 'design-studio:ui-reviewer']) {
     assert.ok(owned.some((c) => c.includes(`\`${o}`)), `no row is owned by ${o}`);
   }
   assert.equal(owned.filter((c) => c.startsWith('`issues`')).length, 3, 'status / body format, the comment marker and the Linear way are owned by issues');
@@ -103,7 +103,6 @@ test('规矩的归属: seventeen rules, each owned by one place (seven from the 
   assert.ok(rows.some((r) => /暂缓的设计/.test(r) && r.includes('`design-studio:uiux-design`')));
   assert.ok(rows.some((r) => /第 1 轮 review 把实现期间开的存量 issue/.test(r) && r.includes('`pr-review`')));
   assert.ok(rows.some((r) => /交回前要跑的那一组测试/.test(r) && r.includes('implementer')));
-  assert.ok(rows.some((r) => /SEO 方向 agent 的提示各行/.test(r) && r.includes('提示模板')));
   assert.ok(rows.some((r) => /dreaming 的收尾/.test(r) && r.includes('proposal-table.md')));
   assert.ok(rows.some((r) => /result\.json/.test(r) && r.includes('`design-studio:ui-reviewer`')));
   assert.ok(rows.some((r) => /证据怎么写/.test(r) && r.includes('`evidence`')), '证据一项归 evidence');
@@ -117,7 +116,7 @@ test('SKILL-MECHANICS: an injected skill points at its own references by the ful
   assert.match(part, /开场注入的 skill[^\n]*dyna plugin root[^\n]*<插件根目录>\/skills\/[^\n]*没有 base directory/);
 });
 
-test('SKILL-MECHANICS: 「别的 skill 不读它的 references」记了 pr-review 审查标准的例外，带理由（#280 工单 02，review 第 1 轮 C2）', () => {
+test('SKILL-MECHANICS: 「别的 skill 不读它的 references」记了 pr-review 审查标准的例外，带理由', () => {
   const m = readFileSync(join(dir, 'SKILL-MECHANICS.md'), 'utf8');
   const part = m.slice(m.indexOf('## 引用另一个 skill'), m.indexOf('## 按调用方式拆'));
   const line = part.split('\n').find((l) => l.includes('例外')) ?? '';

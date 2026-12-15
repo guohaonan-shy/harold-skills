@@ -1,6 +1,6 @@
 # implementer-multi-repo-commit-each
 
-> 判定会话的结论你不同意时，在下面记一行推翻，再跑 `retro-replay.mjs --settle implementer-multi-repo-commit-each --run <那次的 run dir>`。
+> 判定会话的结论你不同意时，在下面记一行推翻，再跑 `dyna eval replay --settle implementer-multi-repo-commit-each --run <那次的 run dir>`。
 > 这里不打分；只记「这一次哪一边的答案判错了、为什么」。
 
 **来源**：spec multi-repo-orchestration 的 User Story「做」2：一张工单能同时改后端和前端，工单按功能切而不是按仓库切。目标用例，没有人的原话。
