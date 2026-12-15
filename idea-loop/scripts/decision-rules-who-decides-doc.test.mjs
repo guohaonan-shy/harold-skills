@@ -2,8 +2,7 @@
  * Tripwire — how to lay out what a human reads lives in the `evidence` skill, and adding a rule starts with "is it a
  * special case of an existing one".
  *
- * These checks pin: evidence opens with the reader model, carries the shared writing rules (the unfamiliar-name rule now
- * lives in the fixed text's 「沟通」, see term-source-doc.test.mjs) and holds only its five
+ * These checks pin: evidence opens with the reader model, carries the shared writing rules and holds only its five
  * figure references; nothing in the plugin points at a 「交给人时」 section or a handing-to-human reference (dreaming's
  * own step names excepted); writing-for-agents says 「先归并」; retro's candidate format has a 「归并」 field, here and in
  * the places that repeat the format; the four pool candidates about writing for a human land on evidence; there is no
@@ -61,7 +60,6 @@ test('evidence opens with the reader model and carries the shared writing rules'
   assert.match(firstBlock, /快速/, '读者模型要写读者要的是快速看懂、拿到证据、决定');
 
   assert.match(body, /最小/, '共用写法缺：最小一种视图');
-  // 陌生叫法第一次出现说清，由固定文案「沟通」承接（term-source-doc.test.mjs 守），evidence 不再重复写
   assert.doesNotMatch(body, /叫法用读的人已经认识的/, 'evidence 不再重复陌生叫法那条');
 });
 

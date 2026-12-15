@@ -130,8 +130,6 @@ test('how to write for a human is not in to-spec: it points at verify for checki
   assert.match(step3, /调 `idea-loop:verify` 核/);
   const step4 = body.match(/^4\. \*\*写 spec\*\*[\s\S]*?(?=^5\. \*\*)/m)?.[0] ?? '';
   assert.doesNotMatch(step4, /idea-loop:evidence/, '第 4 步不再照 evidence 写给人看');
-  // and where they live: '出处' in home's fixed 「证据」 since #438; unfamiliar names in home's fixed 「沟通」 since #608
-  // (term-source-doc.test.mjs), not in evidence
   assert.match(read('skills', 'engineering', 'setup', 'references', 'home-rules.md'), /GLOSSARY/);
   assert.match(read('skills', 'productivity', 'verify', 'SKILL.md'), /同条件/);
 });

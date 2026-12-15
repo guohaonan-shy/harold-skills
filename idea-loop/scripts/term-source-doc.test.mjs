@@ -17,7 +17,6 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (...p) => readFileSync(join(root, ...p), 'utf8');
 const rules = read('skills', 'engineering', 'setup', 'references', 'home-rules.md');
 
-/** One section of the fixed text, from its `## ` heading up to the next one. */
 function section(name) {
   const start = rules.indexOf(`## ${name}\n`);
   assert.ok(start >= 0, `固定文案里找不到「${name}」一节`);
