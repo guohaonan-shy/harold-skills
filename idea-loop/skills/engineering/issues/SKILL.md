@@ -43,7 +43,7 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 - **谁来翻与特殊流转**：新开（无 `status:*` 的开着 GitHub issue 也算 `backlog`）由 `idea-loop:issue-triage` 分拣（不需人评估的直接 `todo`）；`in-design` 设计推翻 spec 时带评论回 `triage`；`in-progress` 遇待定或碰 UI 未冻结时带评论退回 `triage` / `in-design`；`in-review` 人批改回 `in-progress`；父 issue 专有 `triage → in-progress`，子 issue 全关后 `reconcile` 翻 `done`。`done` / `canceled` 之后不再翻，重开是人的事。
 - **前提校验归命令**：合法流转与前置条件（spec 无待定/需要 grill、冻结摘要、评论、PR 合并等）由 `dyna issues set` / `check` 强制核对并在拒绝时说明；未装设计插件时带 `--skip-design` 并在汇报写明跳过设计。
 - **跳过 triage**：项目 `ISSUE_TRACKER.md` 写了「triage：跳过」时不翻 `triage` 也不用 `in-design`：`backlog` 直接翻 `todo`，grill 与设计在 `todo` 会话里做。
-- **一个 issue 几个 PR**：多仓库项目（`ISSUE_TRACKER.md` 有「仓库」一节）每个改到的仓库一个 PR，都挂这个 issue；全部 ready 才 `in-review`，全部合并才 `done`。`dyna issues show / set / reconcile` 把「仓库」表里每个仓库的 PR 都算上。
+- **一个 issue 几个 PR**：多仓库项目（`ISSUE_TRACKER.md` 有「仓库」一节）每个改到的仓库一个 PR，都挂这个 issue；全部 ready 才 in-review，全部合并才 done。`dyna issues show / set / reconcile` 把「仓库」表里每个仓库的 PR 都算上。
 
 ## 正文
 
