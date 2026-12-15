@@ -50,13 +50,14 @@ test('evidence no longer repeats the unfamiliar-name rule (the fixed text owns i
   assert.doesNotMatch(body, /第一次出现时说清它是什么、在哪/);
 });
 
-test('grill checks each round for unfamiliar names before sending', () => {
+test('grill checks each round for unfamiliar names via the fixed text without repeating the three-part test', () => {
   const body = read('skills', 'productivity', 'grill', 'SKILL.md');
   const round = body.slice(0, body.indexOf('\n## '));
   assert.match(round, /发出前/, '出题处有发出前核对');
   assert.match(round, /题干和选项里/);
-  assert.match(round, /GLOSSARY\.md/);
-  assert.match(round, /本场对话说过/);
+  assert.match(round, /固定文案「沟通」/);
   assert.match(round, /调研带回的/);
-  assert.match(round, /是什么和出处/);
+  assert.doesNotMatch(round, /GLOSSARY\.md/);
+  assert.doesNotMatch(round, /本场对话/);
+  assert.doesNotMatch(round, /工具输出/);
 });
