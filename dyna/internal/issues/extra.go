@@ -171,7 +171,6 @@ func ListBlockers(gh GH, n int) ([]Blocker, error) {
 
 func blockCommand(d Deps) *cobra.Command {
 	group := registry.Group("block", "挡路关系：标、去、列（GitHub 包 blocked_by，Linear 是 blocks 关系）")
-	// two runs one write: GitHub's op on numbers, or Linear's on keys; done is the line it prints.
 	two := func(name string, op func(GH, int, int) error, linearOp func(*LinearClient, spec.IssueRef, spec.IssueRef) error, done string) func(cmd *cobra.Command, args []string) error {
 		return func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "block", arg(args, 0), "")

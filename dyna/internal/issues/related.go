@@ -98,7 +98,6 @@ func ListRelated(gh GH, repo string, n int) ([]RelatedIssue, error) {
 
 func relatedCommand(d Deps) *cobra.Command {
 	group := registry.Group("related", "相关关系：标、去、列（GitHub 包 relatesTo，Linear 是 related 关系；无向，设一次两端可见）")
-	// linearMany runs a Linear write for each <other>, printing done (with both keys) after each.
 	linearMany := func(s *session, args []string, op func(*LinearClient, spec.IssueRef, spec.IssueRef) error, done string) error {
 		n, err := linearRef(args[1], "issue")
 		if err != nil {
