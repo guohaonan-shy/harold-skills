@@ -40,17 +40,21 @@ type ClaudeSummary struct {
 
 // ClaudeRunOptions configures a programmatic `claude -p` run.
 type ClaudeRunOptions struct {
-	Bin              string
-	Prompt           string
-	Cwd              string
-	Env              []string
-	PluginDirs       []string
-	SkipPermissions  bool
-	Model            string
-	MaxTurns         int
-	StreamPath       string
-	StopOnEscalation bool
-	Timeout          time.Duration
+	Bin                string
+	Prompt             string
+	Cwd                string
+	Env                []string
+	PluginDirs         []string
+	SkipPermissions    bool
+	Model              string
+	MaxTurns           int
+	StreamPath         string
+	StopOnEscalation   bool
+	Timeout            time.Duration
+	DenyPaths          []string
+	AllowPaths         []string
+	ReadOnlyAllowPaths []string
+	WarnWriter         io.Writer
 }
 
 func claudeRunCommand(d Deps) *cobra.Command {
@@ -205,7 +209,17 @@ func RunClaude(o ClaudeRunOptions) (ClaudeSummary, error) {
 	}
 	stderr := &capWriter{max: maxStderr}
 
-	proc, err = proctree.Start(bin, args, proctree.Options{Dir: cwd, Env: o.Env, Stdout: stdout, Stderr: stderr, Timeout: timeout})
+	execBin, execArgs := bin, args
+	if len(o.DenyPaths) > 0 {
+		allow := make([]string, 0, 1+len(o.PluginDirs)+len(o.AllowPaths))
+		allow = append(allow, cwd)
+		allow = append(allow, o.PluginDirs...)
+		allow = append(allow, o.AllowPaths...)
+		profile := appendReadOnlyAllowRules(BuildSandboxProfile(o.DenyPaths, allow...), o.ReadOnlyAllowPaths)
+		execBin, execArgs = wrapWithSandbox(bin, args, profile, o.WarnWriter)
+	}
+
+	proc, err = proctree.Start(execBin, execArgs, proctree.Options{Dir: cwd, Env: o.Env, Stdout: stdout, Stderr: stderr, Timeout: timeout})
 	close(started)
 	if err != nil {
 		return ClaudeSummary{}, fmt.Errorf("起不来 %s：%v", bin, err)

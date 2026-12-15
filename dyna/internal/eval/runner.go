@@ -439,21 +439,37 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 			if err != nil {
 				return nil, err
 			}
-			sideEnv := WithDyna(WithHome(childEnv, h.Dir), sideDyna)
+			sideEnv, dynaBinDir, removeDyna, err := StageDynaBin(WithHome(childEnv, h.Dir), sideDyna, tmpBase)
+			if err != nil {
+				return nil, err
+			}
+			defer removeDyna()
+			allowPaths := []string{project, h.Dir, stagedDir, dynaBinDir}
+			denyPaths := BuildEvalDenyPaths(SandboxDenyOptions{
+				HostEnv:    env,
+				Repos:      []string{t.Repo, gitTopLevel(t.AfterPlugin)},
+				HomeRepo:   t.HomeRepo,
+				OutRoot:    opts.Out,
+				AllowPaths: allowPaths,
+			})
 			streamPath := filepath.Join(dir, "run.stream.jsonl")
 			fmt.Fprintf(out, "— %s: %s …", s.side, s.plugin)
 
-			sum, err := agent.RunClaude(agent.ClaudeRunOptions{
-				Bin:              claudeBin,
-				Prompt:           BuildWorkerPrompt(c),
-				Cwd:              project,
-				Env:              sideEnv,
-				PluginDirs:       []string{stagedDir},
-				SkipPermissions:  true,
-				Model:            opts.Model,
-				StreamPath:       streamPath,
-				StopOnEscalation: !runLarge,
-				Timeout:          timeout,
+			sum, err := d.runClaude(agent.ClaudeRunOptions{
+				Bin:                claudeBin,
+				Prompt:             BuildWorkerPrompt(c),
+				Cwd:                project,
+				Env:                sideEnv,
+				PluginDirs:         []string{stagedDir},
+				SkipPermissions:    true,
+				Model:              opts.Model,
+				StreamPath:         streamPath,
+				StopOnEscalation:   !runLarge,
+				Timeout:            timeout,
+				DenyPaths:          denyPaths,
+				AllowPaths:         allowPaths,
+				ReadOnlyAllowPaths: []string{ghConfigDir},
+				WarnWriter:         out,
 			})
 			if err != nil {
 				sideLabel := "改后"
@@ -659,7 +675,7 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 	if judge == "claude" {
 		jStream := filepath.Join(judgeDir, "run.stream.jsonl")
 		fmt.Fprint(out, "— 判定 …")
-		j, err := agent.RunClaude(agent.ClaudeRunOptions{
+		j, err := d.runClaude(agent.ClaudeRunOptions{
 			Bin:        claudeBin,
 			Prompt:     judgePrompt,
 			Cwd:        judgeDir,
