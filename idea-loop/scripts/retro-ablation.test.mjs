@@ -533,7 +533,8 @@ const args = process.argv.slice(2);
 const prompt = args[args.indexOf('-p') + 1];
 const pd = args.includes('--plugin-dir') ? args[args.indexOf('--plugin-dir') + 1] : null;
 fs.appendFileSync(process.env.FAKE_LOG, (pd ? 'worker' : 'judge') + '\\n');
-fs.appendFileSync(process.env.FAKE_LOG + '.json', JSON.stringify({ kind: pd ? 'worker' : 'judge', cwd: process.cwd(), pluginDir: pd, pluginTop: pd ? fs.readdirSync(pd) : null, prompt }) + '\\n');
+const pds = args.flatMap((a, i) => (a === '--plugin-dir' ? [args[i + 1]] : []));
+fs.appendFileSync(process.env.FAKE_LOG + '.json', JSON.stringify({ kind: pd ? 'worker' : 'judge', cwd: process.cwd(), pluginDir: pd, pluginDirs: pds, pluginTop: pd ? fs.readdirSync(pd) : null, prompt }) + '\\n');
 const emit = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
 const done = (text) => emit({ type: 'result', result: text, total_cost_usd: 0.1, num_turns: 1, duration_ms: 2, modelUsage: { fake: {} } });
 
@@ -602,7 +603,7 @@ fs.writeFileSync(out, said);
 process.stdout.write(said);
 `;
 
-function setupAblationE2e({ size = 'small' } = {}) {
+function setupAblationE2e({ size = 'small', caseExtra = {}, repoExtra = {} } = {}) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'ablation-e2e-')));
   const repo = join(root, 'repo');
   mkdirSync(repo, { recursive: true });
@@ -615,6 +616,7 @@ function setupAblationE2e({ size = 'small' } = {}) {
   writeRepo('idea-loop/skills/engineering/setup/SKILL.md', '# setup\n');
   writeRepo('idea-loop/skills/engineering/setup/references/sample/steps.md', '# Motion\n\n## 关键条款\n\n动效必须克制。\n\n## 其余\n\n其他内容。\n');
   writeRepo('idea-loop/skills/engineering/setup/references/sample/check.md', '# Critique\n\n视觉评审标准。\n');
+  for (const [rel, body] of Object.entries(repoExtra)) writeRepo(rel, body);
   const g = (...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...a], { cwd: repo, encoding: 'utf8' });
   g('init', '-q');
   g('add', '-A');
@@ -624,7 +626,7 @@ function setupAblationE2e({ size = 'small' } = {}) {
   const casesRoot = join(repo, 'idea-loop', 'evals', 'retro');
   const caseDir = join(casesRoot, 'cases', 'demo-case');
   mkdirSync(caseDir, { recursive: true });
-  writeFileSync(join(caseDir, 'case.json'), JSON.stringify({ ...sampleCase, commit, size }, null, 2));
+  writeFileSync(join(caseDir, 'case.json'), JSON.stringify({ ...sampleCase, commit, size, ...caseExtra }, null, 2));
   writeFileSync(join(caseDir, 'annotations.md'), '# demo\n');
 
   const bin = join(root, 'fake-claude');
@@ -790,6 +792,33 @@ test('e2e ablation: neither side\'s plugin copy holds the plugin\'s top-level ev
       assert.ok(!w.pluginTop.includes('evals'), `no evals/ at the copy's root: ${w.pluginTop.join(', ')}`);
       assert.ok(w.pluginTop.includes('skills'), 'the rest of the plugin is there');
     }
+  } finally {
+    rmSync(env.root, { recursive: true, force: true });
+    rmSync(env.tmp, { recursive: true, force: true });
+  }
+});
+
+test('e2e ablation: a case that declares design-studio loads the same design-studio copy on both sides, only the plugin under test is ablated; one that is missing is refused with exit 2', () => {
+  const env = setupAblationE2e({
+    caseExtra: { plugins: ['design-studio'] },
+    repoExtra: { 'design-studio/.claude-plugin/plugin.json': JSON.stringify({ name: 'design-studio' }), 'design-studio/skills/sweep/SKILL.md': '# sweep\n' },
+  });
+  const targetRel = 'skills/engineering/setup/references/sample/check.md';
+  try {
+    const r = runAblationCli(env, ['--ablate', targetRel, '--case', 'demo-case', '--runs', '1'], { FAKE_BEHAVIOR: 'zero-read-tie', FAKE_TARGET_REL: targetRel });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const workers = readFileSync(`${env.log}.json`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((x) => x.kind === 'worker');
+    assert.equal(workers.length, 2);
+    for (const w of workers) {
+      assert.deepEqual(w.pluginDirs.map((d) => basename(d)), ['idea-loop', 'design-studio']);
+      assert.equal(existsSync(dirname(w.pluginDirs[1])), false, 'the design-studio copy is removed');
+    }
+    rmSync(join(env.repo, 'design-studio'), { recursive: true, force: true });
+    writeFileSync(env.log, '');
+    const missing = runAblationCli(env, ['--ablate', targetRel, '--case', 'demo-case', '--runs', '1'], { FAKE_BEHAVIOR: 'zero-read-tie', FAKE_TARGET_REL: targetRel });
+    assert.equal(missing.status, 2, missing.stdout + missing.stderr);
+    assert.deepEqual(missing.calls, [], 'no session started');
+    assert.match(missing.stderr, /design-studio/);
   } finally {
     rmSync(env.root, { recursive: true, force: true });
     rmSync(env.tmp, { recursive: true, force: true });

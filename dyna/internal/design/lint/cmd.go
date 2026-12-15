@@ -23,7 +23,8 @@ const usage = "用法：dyna design lint <file.html>... [--json]（hook 里用 d
 // HTML directly inside canvas/ counts: canvas/assets/ holds captures, not canvases. The path is judged by its tail alone: it need not be inside the repository the session is in, so a
 // canvas in a project's directory in home (`<home>/projects/<name>/docs/design/tmp/<spec-slug>/canvas/…`) counts the
 // same.
-var canvas = jsx.Re(`(?:(?:^|/)(?:design-preview|design-motion-preview)/[^/]*|(?:^|/)docs/design/tmp/[^/]+/canvas/[^/]*)\.html?$`, "")
+// The component canvas (docs/design/library/, kept by the design-library sweep) is watched the same way.
+var canvas = jsx.Re(`(?:(?:^|/)(?:design-preview|design-motion-preview)/[^/]*|(?:^|/)docs/design/tmp/[^/]+/canvas/[^/]*|(?:^|/)docs/design/library/[^/]*)\.html?$`, "")
 
 // IsCanvas says whether a path names a design canvas the hook should lint.
 func IsCanvas(path string) bool { return canvas.MatchString(path) }
@@ -33,7 +34,7 @@ func IsCanvas(path string) bool { return canvas.MatchString(path) }
 func Command() *cobra.Command {
 	c := &cobra.Command{
 		Use:           "lint [file.html]...",
-		Short:         "设计画布的机械检查（AI 味特征；新画布另查块里看窗口的写法和块的标注，其余规则逐块查）：P0/P1 退出 2；--hook 从 PostToolUse 事件里取被写的画布，只拦 docs/design/tmp/<spec-slug>/canvas/ 下的",
+		Short:         "设计画布的机械检查（AI 味特征；新画布另查块里看窗口的写法和块的标注，其余规则逐块查）：P0/P1 退出 2；--hook 从 PostToolUse 事件里取被写的画布，只拦 docs/design/tmp/<spec-slug>/canvas/ 与组件画布 docs/design/library/ 下的（组件画布的块带 data-page、data-device、data-state 任一个即 P0）",
 		Args:          cobra.ArbitraryArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,

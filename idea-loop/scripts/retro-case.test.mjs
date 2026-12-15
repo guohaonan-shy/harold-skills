@@ -169,3 +169,21 @@ test('the format description in cases.mjs says what home_commit is for', () => {
   assert.match(text, /home_commit\s+optional/);
   assert.match(text, /--home-repo/);
 });
+
+test('plugins is optional: a list of the other plugins the case needs loaded, each a plugin dir name, each once', () => {
+  assert.deepEqual(validateCase(good()), [], 'a case without it loads only the plugin under test');
+  assert.deepEqual(validateCase({ ...good(), plugins: ['design-studio'] }), []);
+  assert.deepEqual(validateCase({ ...good(), plugins: ['design-studio', 'other-plugin'] }), []);
+  for (const bad of ['design-studio', [], [''], ['Design Studio'], ['../design-studio'], ['design-studio', 'design-studio'], [42], null]) {
+    const [p, ...rest] = validateCase({ ...good(), plugins: bad });
+    assert.equal(p?.field, 'plugins', JSON.stringify(bad));
+    assert.deepEqual(rest, [], JSON.stringify(bad));
+  }
+});
+
+test('the format description in cases.mjs says what plugins is for and where each plugin is taken from', () => {
+  const text = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'evals', 'retro', 'cases.mjs'), 'utf8');
+  assert.match(text, /plugins\s+optional/);
+  assert.match(text, /design-studio/);
+  assert.match(text, /--base/);
+});

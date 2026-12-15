@@ -17,6 +17,7 @@ const reviewer = read('design-studio', 'agents', 'ui-reviewer.md');
 const caller = read('idea-loop', 'skills', 'engineering', 'pr-review', 'references', 'ui-walkthrough.md');
 const merge = read('idea-loop', 'skills', 'engineering', 'pr-review', 'references', 'merge.md');
 const round = read('idea-loop', 'skills', 'engineering', 'pr-review', 'references', 'run-a-round.md');
+const acceptance = read('design-studio', 'skills', 'check-acceptance', 'SKILL.md');
 
 const RESULTS = ['pass', 'fail', 'incomplete', 'skipped'];
 
@@ -35,17 +36,17 @@ function firstColumn(doc, heading) {
 
 test('the definition gives the shape of result.json: its fields and the four results', () => {
   const s = shape();
-  assert.deepEqual(Object.keys(s), ['mode', 'result', 'reason', 'reviewed', 'findings', 'coverage', 'draft', 'files']);
-  assert.deepEqual(Object.keys(s.findings[0]), ['title', 'quote', 'now', 'impact', 'figure', 'options', 'recommend', 'locations']);
+  assert.deepEqual(Object.keys(s), ['mode', 'result', 'reason', 'reviewed', 'findings', 'advice', 'sweep', 'coverage', 'draft', 'files']);
+  assert.deepEqual(Object.keys(s.findings[0]), ['kind', 'title', 'quote', 'now', 'impact', 'figure', 'options', 'recommend', 'locations']);
   assert.deepEqual(Object.keys(s.findings[0].options[0]), ['do', 'cost', 'rollback']);
   assert.deepEqual(Object.keys(s.coverage), ['walked', 'unreachable', 'human', 'notRun']);
   assert.deepEqual(s.result.split(' | '), RESULTS);
   for (const r of RESULTS) assert.match(reviewer, new RegExp(`^- \`${r}\`：`, 'm'), `what ${r} means is not written`);
 });
 
-test('pr-review converts every field of a finding, reads the coverage and the draft, and has a row for each of the four results', () => {
+test('pr-review converts every field of a finding, says where advice, sweep and the coverage go, and has a row for each of the four results', () => {
   const s = shape();
-  for (const field of [...Object.keys(s.findings[0]), 'no_screenshot', 'findings', 'coverage', 'draft', 'reason', 'result']) {
+  for (const field of [...Object.keys(s.findings[0]), 'no_screenshot', 'findings', 'advice', 'sweep', 'coverage', 'draft', 'reason', 'result']) {
     assert.ok(caller.includes(`\`${field}\``), `ui-walkthrough.md does not say what to do with ${field}`);
   }
   for (const field of ['id', 'behavior', 'on_screen', 'decide']) assert.match(caller, new RegExp(`\`${field}\\b`), `the candidate's ${field} is not filled in`);
@@ -54,9 +55,11 @@ test('pr-review converts every field of a finding, reads the coverage and the dr
 });
 
 test('what pr-review gives is what ui-reviewer asks for, under the same names', () => {
-  const asked = firstColumn(reviewer, '输入');
+  // The acceptance asks for three more than the agent's own table (tier, last round's result, where screenshots go).
+  const asked = [...firstColumn(reviewer, '输入'), ...firstColumn(acceptance, '输入')];
   const given = firstColumn(caller, '给什么');
-  assert.deepEqual(given.filter((g) => !asked.includes(g)), [], 'pr-review gives something ui-reviewer does not ask for');
+  assert.deepEqual(given.filter((g) => !asked.some((a) => a.startsWith(g))), [], 'pr-review gives something ui-reviewer does not ask for');
+  for (const must of ['档位', '上一轮的结果文件']) assert.ok(given.includes(must), `pr-review does not give ${must}`);
   for (const must of ['模式', '设计名', '项目目录', '代码目录', '输出目录', '图的前缀', '端口', '怎么起服务的说明文件']) {
     assert.ok(asked.includes(must), `ui-reviewer does not ask for ${must}`);
     assert.ok(given.includes(must), `pr-review does not give ${must}`);
@@ -76,7 +79,9 @@ test('without design-studio the walkthrough is incomplete and the merge stops un
   assert.match(merge, /不归档也合/);
 });
 
-test('nothing in the merge flow is left for a weekly dreaming to archive', () => {
+test('nothing in the merge flow is left for a weekly dreaming to archive; what nobody catches the weekly design sweep fills in', () => {
   assert.doesNotMatch(merge, /漏归档/);
+  assert.doesNotMatch(merge, /dreaming[^\n]{0,40}(?:补|档案)/);
+  assert.match(merge, /每周设计清扫/);
   assert.equal(merge.split('再跑一次归档').length - 1, 2, 'both places say: tell the human, run the archive again');
 });

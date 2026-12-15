@@ -276,7 +276,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const args = process.argv.slice(2);
 const prompt = args[args.indexOf('-p') + 1];
-const pd = args.includes('--plugin-dir') ? args[args.indexOf('--plugin-dir') + 1] : null;
+const pds = args.flatMap((a, i) => (a === '--plugin-dir' ? [args[i + 1]] : []));
+const pd = pds[0] ?? null;
 fs.appendFileSync(process.env.FAKE_LOG, (pd ? 'worker' : 'judge') + '\\n');
 const dirIn = process.env.GH_CONFIG_DIR;
 const walk = (d, rel = '') => (fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }).filter((e) => e.name !== '.git').flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name), rel + e.name + '/') : [rel + e.name])) : []);
@@ -290,7 +291,12 @@ const where = () => {
   return { where: { status: w.status, stdout: w.stdout, stderr: w.stderr }, origin: { fetch: o(['remote', 'get-url', 'origin']), push: o(['remote', 'get-url', '--push', 'origin']) } };
 };
 const probe = { GH_TOKEN: process.env.GH_TOKEN ?? null, GITHUB_TOKEN: process.env.GITHUB_TOKEN ?? null, GH_CONFIG_DIR: dirIn ?? null, ghDirEntries: dirIn && fs.existsSync(dirIn) ? fs.readdirSync(dirIn) : null, UNRELATED: process.env.UNRELATED_VAR ?? null, home, memory: fs.existsSync('.claude/CLAUDE.md') ? fs.readFileSync('.claude/CLAUDE.md', 'utf8') : null, dynaBin: process.env.IDEA_LOOP_DYNA_BIN ?? null, pluginFiles: pd ? walk(pd).sort() : null, ...where() };
-fs.appendFileSync(process.env.FAKE_LOG + '.json', JSON.stringify({ kind: pd ? 'worker' : 'judge', prompt, cwd: process.cwd(), pluginDir: pd, probe }) + '\\n');
+// what the session was given to load, the way a real one lists its skills: <manifest name>:<dir of a SKILL.md>, per plugin dir, and what each extra plugin dir holds
+const nameOf = (d) => { try { return JSON.parse(fs.readFileSync(path.join(d, '.claude-plugin', 'plugin.json'), 'utf8')).name; } catch { return path.basename(d); } };
+const skillsOf = (d) => walk(path.join(d, 'skills')).filter((f) => f.endsWith('/SKILL.md')).map((f) => nameOf(d) + ':' + path.basename(path.dirname(f)));
+probe.skills = pds.flatMap(skillsOf).sort();
+probe.extras = pds.slice(1).map((d) => ({ dir: d, name: nameOf(d), files: walk(d).sort(), version: fs.existsSync(path.join(d, 'VERSION')) ? fs.readFileSync(path.join(d, 'VERSION'), 'utf8').trim() : null }));
+fs.appendFileSync(process.env.FAKE_LOG + '.json', JSON.stringify({ kind: pd ? 'worker' : 'judge', prompt, cwd: process.cwd(), pluginDir: pd, pluginDirs: pds, probe }) + '\\n');
 const emit = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
 const result = (text) => emit({ type: 'result', result: text, total_cost_usd: 0.25, num_turns: 1, duration_ms: 5, modelUsage: { fake: {} } });
 if (pd) {
@@ -358,7 +364,7 @@ fs.writeFileSync(out, said);
 process.stdout.write(said);
 `;
 
-function setup({ before, after, size = 'small', caseName = 'demo-case', pluginFiles = {}, repoFiles = {}, snapshot = {}, origin, caseExtra = {} }) {
+function setup({ before, after, size = 'small', caseName = 'demo-case', pluginFiles = {}, sideFiles = {}, repoFiles = {}, snapshot = {}, origin, caseExtra = {} }) {
   const root = mkdtempSync(join(tmpdir(), 'retro-e2e-'));
   const repo = join(root, 'repo');
   mkdirSync(repo);
@@ -384,6 +390,11 @@ function setup({ before, after, size = 'small', caseName = 'demo-case', pluginFi
     for (const [rel, text] of Object.entries(pluginFiles[name] ?? {})) {
       mkdirSync(dirname(join(root, name, 'idea-loop', rel)), { recursive: true });
       writeFileSync(join(root, name, 'idea-loop', rel), text);
+    }
+    // files beside the plugin under test, in the side's own dir: another plugin that sits next to it (as design-studio does in the repository)
+    for (const [rel, text] of Object.entries(sideFiles[name] ?? {})) {
+      mkdirSync(dirname(join(root, name, rel)), { recursive: true });
+      writeFileSync(join(root, name, rel), text);
     }
   }
   const casesRoot = join(root, 'evals');
@@ -1854,4 +1865,122 @@ test('e2e: a browser case: both runs start with the two files in the project (me
   const seen2 = readFileSync(`${plain.log}.peek`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
   assert.deepEqual(seen2.filter((x) => x.rel === '.mcp.json').map((x) => x.content), [null, null], 'no field: no .mcp.json');
   for (const x of seen2.filter((y) => y.rel === '.claude/settings.json')) assert.equal(x.content, settingsAtCommit, 'no field: the commit\'s settings as they were');
+});
+
+// ---------------------------------------------------------------------------------------------
+// A case that declares more plugins (`plugins`): each is loaded next to the plugin under test, in that side's own version.
+// ---------------------------------------------------------------------------------------------
+
+/** design-studio beside each side's idea-loop: its manifest, one skill, and a VERSION that says which side it is. */
+const studioBeside = (version) => ({
+  'design-studio/.claude-plugin/plugin.json': JSON.stringify({ name: 'design-studio' }),
+  'design-studio/skills/sweep/SKILL.md': `# sweep ${version}\n`,
+  'design-studio/VERSION': `${version}\n`,
+});
+
+test('e2e: a case that declares design-studio: each session also loads design-studio, its skills listed as design-studio:…, the pre-change side the pre-change copy and the post-change side the post-change one', () => {
+  const env = setup({
+    before: 'reply: plain', after: 'reply: FIXED', caseExtra: { plugins: ['design-studio'] },
+    sideFiles: { before: studioBeside('base'), after: studioBeside('branch') },
+  });
+  const r = run(env, [], { order: 'after-first' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const ws = sessions(env).filter((x) => x.kind === 'worker');
+  assert.equal(ws.length, 2);
+  const [before, after] = ws;
+  for (const [w, version] of [[before, 'base'], [after, 'branch']]) {
+    assert.equal(w.pluginDirs.length, 2, `two plugin dirs: ${w.pluginDirs.join(', ')}`);
+    assert.equal(basename(w.pluginDirs[0]), 'idea-loop', 'the plugin under test comes first');
+    assert.ok(w.probe.skills.includes('design-studio:sweep'), `skills: ${w.probe.skills.join(', ')}`);
+    const [studio] = w.probe.extras;
+    assert.equal(studio.name, 'design-studio');
+    assert.equal(studio.version, version, 'this side\'s own copy of design-studio');
+    assert.equal(basename(studio.dir), 'design-studio', 'keeps its own dir name');
+    assert.ok(studio.dir.startsWith(env.tmp), 'a copy under the temp dir, not the source');
+    assert.doesNotMatch(studio.dir, /retro|replay|回放|before|after|eval/i, `--plugin-dir ${studio.dir}`);
+    assert.ok(!existsSync(dirname(studio.dir)), 'the copy is gone once the run is over');
+  }
+});
+
+test('e2e: a case that does not declare plugins loads only the plugin under test, even when design-studio sits next to it', () => {
+  const env = setup({ before: 'reply: plain', after: 'reply: FIXED', sideFiles: { before: studioBeside('base'), after: studioBeside('branch') } });
+  const r = run(env);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  for (const w of sessions(env).filter((x) => x.kind === 'worker')) {
+    assert.equal(w.pluginDirs.length, 1, `one plugin dir: ${w.pluginDirs.join(', ')}`);
+    assert.ok(!w.probe.skills.some((s) => s.startsWith('design-studio:')));
+  }
+});
+
+test('e2e: declaring the plugin under test itself adds nothing: it is loaded once', () => {
+  const env = setup({ before: 'reply: plain', after: 'reply: FIXED', caseExtra: { plugins: ['idea-loop'] } });
+  const r = run(env);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  for (const w of sessions(env).filter((x) => x.kind === 'worker')) assert.equal(w.pluginDirs.length, 1);
+});
+
+test('e2e: a declared plugin that is not next to the plugin under test on one side is refused with exit 2 before any session starts, naming it and where it was looked for', () => {
+  const env = setup({ before: 'reply: plain', after: 'reply: FIXED', caseExtra: { plugins: ['design-studio'] }, sideFiles: { after: studioBeside('branch') } });
+  const r = run(env);
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.deepEqual(r.calls, [], 'no session started');
+  assert.match(r.stderr, /design-studio/);
+  assert.match(r.stderr, new RegExp(join(env.root, 'before').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+});
+
+test('e2e: without --before-plugin, the pre-change design-studio is the one on --base and the post-change one is the working copy, like idea-loop', () => {
+  const env = setup({ before: 'reply: plain', after: 'reply: FIXED', caseExtra: { plugins: ['design-studio'] } });
+  // a plugin repository with both plugins committed on main, then changed in the working copy (the branch under test)
+  const prepo = join(env.root, 'plugins-repo');
+  const put = (rel, text) => {
+    mkdirSync(dirname(join(prepo, rel)), { recursive: true });
+    writeFileSync(join(prepo, rel), text);
+  };
+  put('idea-loop/MARK', 'reply: plain');
+  for (const [rel, text] of Object.entries(studioBeside('base'))) put(rel, text);
+  const g = (...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...a], { cwd: prepo, encoding: 'utf8' });
+  g('init', '-q', '-b', 'main');
+  g('add', '-A');
+  g('commit', '-q', '-m', 'base');
+  put('idea-loop/MARK', 'reply: FIXED');
+  put('design-studio/VERSION', 'branch\n');
+  const r = spawnSync(process.execPath, [
+    RUNNER, '--case', 'demo-case', '--repo', env.repo, '--cases-root', env.casesRoot, '--after-plugin', join(prepo, 'idea-loop'), '--base', 'main',
+    '--out', join(env.root, 'out'), '--timeout-min', '1',
+  ], {
+    encoding: 'utf8',
+    env: { ...process.env, RETRO_CLAUDE_BIN: env.bin, FAKE_LOG: env.log, TMPDIR: env.tmp, IDEA_LOOP_DYNA_BIN: dynaBinary(), RETRO_CODEX_BIN: env.codex, RETRO_JUDGE_ORDER: 'after-first' },
+    timeout: 60_000,
+  });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const [before, after] = sessions(env).filter((x) => x.kind === 'worker');
+  assert.equal(before.probe.extras[0].version, 'base', 'pre-change: design-studio as --base has it');
+  assert.equal(after.probe.extras[0].version, 'branch', 'post-change: the working copy');
+});
+
+test('e2e: without --before-plugin, a declared plugin that --base does not have is refused with exit 2 before any session starts', () => {
+  const env = setup({ before: 'reply: plain', after: 'reply: FIXED', caseExtra: { plugins: ['design-studio'] } });
+  const prepo = join(env.root, 'plugins-repo');
+  mkdirSync(join(prepo, 'idea-loop'), { recursive: true });
+  writeFileSync(join(prepo, 'idea-loop', 'MARK'), 'reply: plain');
+  const g = (...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...a], { cwd: prepo, encoding: 'utf8' });
+  g('init', '-q', '-b', 'main');
+  g('add', '-A');
+  g('commit', '-q', '-m', 'base');
+  for (const [rel, text] of Object.entries(studioBeside('branch'))) {
+    mkdirSync(dirname(join(prepo, rel)), { recursive: true });
+    writeFileSync(join(prepo, rel), text);
+  }
+  const r = spawnSync(process.execPath, [
+    RUNNER, '--case', 'demo-case', '--repo', env.repo, '--cases-root', env.casesRoot, '--after-plugin', join(prepo, 'idea-loop'), '--base', 'main',
+    '--out', join(env.root, 'out'), '--timeout-min', '1',
+  ], {
+    encoding: 'utf8',
+    env: { ...process.env, RETRO_CLAUDE_BIN: env.bin, FAKE_LOG: env.log, TMPDIR: env.tmp, IDEA_LOOP_DYNA_BIN: dynaBinary(), RETRO_CODEX_BIN: env.codex },
+    timeout: 60_000,
+  });
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.equal(readFileSync(env.log, 'utf8'), '', 'no session started');
+  assert.match(r.stderr, /design-studio/);
+  assert.match(r.stderr, /main/);
 });

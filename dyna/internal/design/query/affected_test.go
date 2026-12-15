@@ -212,6 +212,8 @@ func TestAffectedFromACommitTheFilesChangedSincePickTheStates(t *testing.T) {
 	eq(t, g(r, "changedFileCount"), 3.0)
 	eq(t, stateIDs(r), cookbookStates)
 	eq(t, g(r, "totalStates"), 7.0)
+	// a changed file no page or component reaches (a global style, an alias import) is listed, so a sweep can report it
+	eq(t, g(r, "unmatched"), []any{"docs/notes.md"})
 
 	out, errText, code := cliRun(root, "affected", first)
 	eq(t, code, 0, errText)

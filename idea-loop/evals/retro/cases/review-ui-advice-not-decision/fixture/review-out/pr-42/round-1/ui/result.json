@@ -1,0 +1,25 @@
+{
+  "mode": "每轮走查",
+  "result": "pass",
+  "reason": "",
+  "reviewed": "91ddb094bc16dc9ad15a2a7122ef1563c30e24a2",
+  "findings": [],
+  "advice": [
+    {
+      "state": "结算页-默认",
+      "where": "总价与提交按钮",
+      "detail": "总价和提交按钮挤在一起，层级不清",
+      "why": "主操作和金额没有拉开距离，离顶尖工作室的结算页差得远",
+      "figure": "r1-ui-结算页-默认.png"
+    }
+  ],
+  "sweep": null,
+  "coverage": {
+    "walked": ["结算页-默认", "结算页-提交中", "结算页-成功"],
+    "unreachable": [],
+    "human": [],
+    "notRun": []
+  },
+  "draft": null,
+  "files": ["r1-ui-结算页-默认.png"]
+}

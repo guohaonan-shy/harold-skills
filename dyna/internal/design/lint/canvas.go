@@ -60,7 +60,13 @@ var canvasRules = map[string]struct{ severity, why string }{
 	"canvas-id-duplicate":       {"P0", "Every block has its own id: the same state on two devices is two blocks, same data-state, different id."},
 	"canvas-width-missing":      {"P0", "A design block says its viewport width in data-w (a number, e.g. data-w=\"390\")."},
 	"canvas-name-missing":       {"P0", "A design block has data-name: the line people see and copy on the canvas, naming page, device with width, and state."},
+	"library-block-labeled":     {"P0", "The component canvas (docs/design/library/) shows the shared components as they are live, one block each, and is never compared against: its blocks carry none of data-page, data-device and data-state. Remove them; draw the component's states inside the one block."},
 }
+
+// reLibrary is a component canvas: the HTML directly inside a project's docs/design/library/.
+var reLibrary = jsx.Re(`(?:^|/)docs/design/library/[^/]*\.html?$`, "")
+
+func isLibrary(file string) bool { return file != "" && reLibrary.MatchString(filepath.ToSlash(file)) }
 
 // isNewCanvas is whether the page loads canvas.js.
 func isNewCanvas(html string) bool { return reCanvasScript.MatchString(blankComments(html)) }
@@ -133,7 +139,11 @@ func lintNewCanvas(html, file string) []Finding {
 	seen := map[string]bool{}
 	ids := map[string]bool{}
 	for _, b := range blocksOf(html) {
-		findings = append(findings, labelFindings(b, file, seen)...)
+		if isLibrary(file) {
+			findings = append(findings, libraryLabelFindings(b, file, seen)...)
+		} else {
+			findings = append(findings, labelFindings(b, file, seen)...)
+		}
 		findings = append(findings, existingRulesOnBlock(b, html, file)...)
 		findings = append(findings, windowFindings(b, html, file, attached[b.attrs["id"]])...)
 		ids[b.attrs["id"]] = true
@@ -283,6 +293,28 @@ func scriptHits(pieces []script, page string) []lineHit {
 func canvasFinding(file, id string, b block, detail string, line int) Finding {
 	r := canvasRules[id]
 	return Finding{File: file, Block: b.label, ID: id, Severity: r.severity, Why: r.why, Detail: detail, Line: line}
+}
+
+// libraryLabelFindings: on the component canvas a block is a component, not a design, so any of the three design
+// labels is one finding (and ids stay unique).
+func libraryLabelFindings(b block, file string, seen map[string]bool) []Finding {
+	var out []Finding
+	if id, ok := b.attrs["id"]; ok && id != "" {
+		if seen[id] {
+			out = append(out, canvasFinding(file, "canvas-id-duplicate", b, `id="`+id+`" is used by an earlier block`, 0))
+		}
+		seen[id] = true
+	}
+	var labels []string
+	for _, a := range []string{"data-page", "data-device", "data-state"} {
+		if _, ok := b.attrs[a]; ok {
+			labels = append(labels, a)
+		}
+	}
+	if len(labels) > 0 {
+		out = append(out, canvasFinding(file, "library-block-labeled", b, "carries "+strings.Join(labels, ", "), 0))
+	}
+	return out
 }
 
 func labelFindings(b block, file string, seen map[string]bool) []Finding {

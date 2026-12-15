@@ -89,16 +89,18 @@ func readCode(root, file string) string {
 //
 // `matched` is one entry per (object, file): `rule: 'code'`, or `rule: 'import'` with `via`, the registered code
 // file that imports it. `states` carry `via`: the ids of the pages / components that put them in. `totalStates` is
-// how many states the archive has, so a caller can say "n of m".
+// how many states the archive has, so a caller can say "n of m". Affected adds `unmatched`: the changed files no
+// object claimed (a global style, an import through an alias), for the caller to list.
 func AffectedByFiles(a *archive.Archive, files []string, codeRoot string) *frontmatter.Map {
 	m := affectedByFiles(a, files, codeRoot)
 	return obj("matched", m.matched, "states", m.states, "totalStates", float64(m.total))
 }
 
 type affectedResult struct {
-	matched []any
-	states  []any
-	total   int
+	matched   []any
+	unmatched []any
+	states    []any
+	total     int
 }
 
 func affectedByFiles(a *archive.Archive, files []string, codeRoot string) affectedResult {
@@ -202,7 +204,17 @@ func affectedByFiles(a *archive.Archive, files []string, codeRoot string) affect
 	for _, id := range stateOrder {
 		states = append(states, obj("id", id, "page", nilIf(archive.PageOfState(a.Objects[id])), "via", strList(stateVia[id])))
 	}
-	return affectedResult{matched: matched, states: states, total: len(archive.ObjectsOfKind(a, "state"))}
+	claimed := map[string]bool{}
+	for k := range matchedKeys {
+		claimed[k.file] = true
+	}
+	unmatched := []any{}
+	for _, f := range files {
+		if n := normalizeCode(f); !claimed[n] {
+			unmatched = append(unmatched, n)
+		}
+	}
+	return affectedResult{matched: matched, unmatched: unmatched, states: states, total: len(archive.ObjectsOfKind(a, "state"))}
 }
 
 func gitRun(codeRoot string, args ...string) (string, string, error) {
@@ -255,5 +267,5 @@ func Affected(a *archive.Archive, since, codeRoot string) (*frontmatter.Map, err
 		}
 	}
 	r := affectedByFiles(a, files, codeRoot)
-	return obj("since", rev, "commit", commit, "changedFileCount", float64(len(files)), "matched", r.matched, "states", r.states, "totalStates", float64(r.total)), nil
+	return obj("since", rev, "commit", commit, "changedFileCount", float64(len(files)), "matched", r.matched, "unmatched", r.unmatched, "states", r.states, "totalStates", float64(r.total)), nil
 }

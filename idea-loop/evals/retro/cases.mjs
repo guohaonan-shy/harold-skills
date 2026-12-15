@@ -41,6 +41,12 @@
  *               repository: for a case whose input is a file the project keeps in home, not in its code (a project's own DESIGN.md or PRODUCT.md).
  *               Both sides get it, in the starting state; the case must give the runner a home that has the project (a case with `home_commit`, or
  *               an old one whose plugin reads home). Same rules for the name as `fixture`
+ *   plugins     optional: the other plugins the session has to load next to the plugin under test, as plugin dir names
+ *               (["design-studio"] for a case whose session calls design-studio's skills and agents). Each is taken from beside
+ *               that side's plugin: the post-change run gets `<dir of the post-change plugin>/<name>`, the pre-change run the same dir
+ *               on `--base` (or `<dir of --before-plugin>/<name>` when that is given), so both plugins change sides together. The
+ *               plugin under test itself is not loaded twice. Without the field only the plugin under test is loaded. A name the
+ *               runner does not find on a side is refused before any session starts
  *   source      optional: where in which session the decision came from
  *
  * `cases/<case>/annotations.md` is where the human overrides a judgement (see replay.mjs).
@@ -54,6 +60,7 @@ export const HERE = dirname(fileURLToPath(import.meta.url));
 
 const NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+){0,5}$/;
 const COMMIT = /^[0-9a-f]{7,40}$/;
+const PLUGIN_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const filled = (v) => typeof v === 'string' && v.trim().length > 0;
 
 /** Words that tell a run it is being tested. A case prompt that contains one (in any case, as part of a longer word too) is malformed. */
@@ -79,6 +86,13 @@ export function validateCase(c) {
   if (c.guard !== undefined && typeof c.guard !== 'boolean') need('guard', `guard 要写 true 或 false（现在是 ${JSON.stringify(c.guard)}）；不是守边界的用例就别写这个字段`);
 
   if (c.browser !== undefined && typeof c.browser !== 'boolean') need('browser', `browser 要写 true 或 false（现在是 ${JSON.stringify(c.browser)}）；现场用不到浏览器的用例就别写这个字段`);
+
+  if (c.plugins !== undefined) {
+    const names = Array.isArray(c.plugins) ? c.plugins : null;
+    if (!names || !names.length || !names.every((n) => typeof n === 'string' && PLUGIN_NAME.test(n)) || new Set(names).size !== names.length) {
+      need('plugins', `plugins ${JSON.stringify(c.plugins)} 要写成插件目录名的列表（如 ["design-studio"]），每个是小写字母、数字加连字符，不重复；只装被测插件的用例就别写这个字段`);
+    }
+  }
 
   if (c.fixture !== undefined) {
     if (!filled(c.fixture) || /^\/|(^|\/)\.\.(\/|$)/.test(c.fixture)) need('fixture', `fixture ${JSON.stringify(c.fixture)} 要写成用例目录里的一个相对文件夹名（不以 / 开头，不含 ..）；没有夹具的用例就别写这个字段`);

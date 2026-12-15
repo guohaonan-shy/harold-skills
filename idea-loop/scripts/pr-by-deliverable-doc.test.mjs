@@ -75,9 +75,9 @@ test('the pr skill has two reference files; the review report and the review loo
 test('the Review 汇报 has its section table in pr-review and writes the 要你决定 item as home\'s 一道题, not as a format of its own', () => {
   const text = readFileSync(join(prReviewDir, 'references', 'review-report.md'), 'utf8');
   const [table] = sectionTables(text);
-  assert.deepEqual(table.map((r) => r[0]), ['开头一句', '已按规则处理', '要你决定', '合并风险', '要你看的', '折叠区']);
-  const heads = [...text.matchAll(/^### (已按规则处理|要你决定|合并风险|要你看的)/gm)].map((m) => m[1]);
-  assert.deepEqual(heads, ['已按规则处理', '要你决定', '合并风险', '要你看的']);
+  assert.deepEqual(table.map((r) => r[0]), ['开头一句', '已按规则处理', '要你决定', '审美建议', '合并风险', '要你看的', '折叠区']);
+  const heads = [...text.matchAll(/^### (已按规则处理|要你决定|审美建议|合并风险|要你看的)/gm)].map((m) => m[1]);
+  assert.deepEqual(heads, ['已按规则处理', '要你决定', '审美建议', '合并风险', '要你看的']);
   assert.match(text, /照 home 固定文案「要我定的事写成一道题」/);
   for (const old of ['**现状**', '**对用户的影响**', '**证据**：', '**选项**：', '**推荐**：']) {
     assert.ok(!text.includes(old), `汇报里还有自己的一道题的形状：${old}`);
