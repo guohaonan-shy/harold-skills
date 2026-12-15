@@ -1340,6 +1340,45 @@
       ]
     },
     {
+      "command": "git land-ticket",
+      "module": "git",
+      "use": "land-ticket",
+      "summary": "把当前工单分支压成父提交等于指定基线的单一提交，自动写入并校验 Ticket trailer；遇合并冲突保留现场并提示重跑",
+      "caller": "session",
+      "next": "dyna git land-ticket --base <基线提交> --ticket <NN-slug> -m <说明>",
+      "args": [
+        {
+          "name": "base",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "目标基线提交（钉住的集成分支提交 T 的 SHA 或引用）"
+        },
+        {
+          "name": "message",
+          "kind": "flag",
+          "required": false,
+          "value": "stringArray",
+          "repeatable": true,
+          "description": "提交说明；可重复，每个 -m 一段（自动补齐末尾 Ticket: <NN>-<slug> 行）"
+        },
+        {
+          "name": "repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "仓库目录（相当于 git -C <目录>）；不给就用当前目录"
+        },
+        {
+          "name": "ticket",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "工单标识（<NN>-<slug>，一字不差等于工单文件名去掉 .md）"
+        }
+      ]
+    },
+    {
       "command": "git merge",
       "module": "git",
       "use": "merge <提交或远端分支>",

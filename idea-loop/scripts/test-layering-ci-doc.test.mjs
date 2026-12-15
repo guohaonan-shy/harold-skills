@@ -74,8 +74,10 @@ test('the implementer says how to pick the touched APIs, that shared low layers 
 
 test('the implementer hands back a verified line listing which tests ran', () => {
   const back = section(implementer, '交回');
-  assert.match(back, /跑了哪些测试/);
-  assert.match(back, /全量交给 CI/);
+  assert.match(back, /handback\.md/);
+  const handback = read('skills', 'engineering', 'implement', 'references', 'handback.md');
+  assert.match(handback, /跑了哪些测试/);
+  assert.match(handback, /全量交给 CI/);
 });
 
 test('implement sends a non-fast-forwardable commit back to re-run its own ticket tests, not the full suite', () => {

@@ -250,8 +250,8 @@ test('revision-loop.md: the caller turns the three handback items into verified 
   assert.match(tail, /没干净的逐条写成「没验成」行/);
   assert.match(tail, /\| 没验成：<为什么没改掉> \| 人（pr-review 照 PR 描述看）/);
   // the row shape and the route to the PR it relies on are the ones the implementer and implement docs actually have
-  const implementer = readIf('agents', 'implementer.md');
-  assert.ok(implementer.includes('<该验而没验成的> | 没验成：<为什么> | <谁补：后续工单 / PR 交付验收 / 人>'), 'implementer handback has the 没验成 row shape');
+  const handback = readIf('skills', 'engineering', 'implement', 'references', 'handback.md');
+  assert.ok(handback.includes('<该验而没验成的> | 没验成：<为什么> | <谁补：后续工单 / PR 交付验收 / 人>'), 'implementer handback has the 没验成 row shape');
   assert.match(readIf('skills', 'engineering', 'implement', 'SKILL.md'), /\| `verified` \| PR 描述 \|/);
 });
 

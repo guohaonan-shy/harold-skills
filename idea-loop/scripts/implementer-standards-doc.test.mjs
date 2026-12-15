@@ -96,7 +96,9 @@ test('开工前 has the executor pick the CODING_STANDARDS.md link that governs 
 });
 
 test('the hand-back asks verified to carry one line naming the written standards the executor read', () => {
-  const format = doc.slice(doc.indexOf('verified:'));
+  assert.match(section(doc, '交回'), /handback\.md/, '「交回」要指向 handback.md');
+  const handback = read('skills', 'engineering', 'implement', 'references', 'handback.md');
+  const format = handback.slice(handback.indexOf('verified:'));
   const verifiedBlock = format.slice(0, format.indexOf('found:'));
   assert.match(verifiedBlock, /读了哪几份写法规范|读了的写法规范/, '`verified` 要有一行写读了哪几份写法规范');
 });
