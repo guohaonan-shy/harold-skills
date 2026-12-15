@@ -67,7 +67,7 @@ Every claim, metric, logo, or screenshot shown on a surface must follow one of f
 
 Before handing over any version:
 
-1. **Lint**: `dyna design lint` passes with zero P0s; every P1 is fixed or justified in `notes.md`.
+1. **Lint**: the lint hook ran clean on the final write with zero P0s; every P1 is fixed or justified in `notes.md`.
 2. **Slop check**: pass [slop.md](slop.md) (static; add motion if the version moves).
 3. **Squint & restraint**: blur the page — one obvious primary focal point, accent used ≤2 times, no nested card walls,
    every word and number grounded in the brief.
