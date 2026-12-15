@@ -35,7 +35,6 @@ type block struct {
 	Input json.RawMessage `json:"input"`
 }
 
-// bashCommand is the command of a Bash tool call; empty for any other tool.
 func (b block) bashCommand() string {
 	if b.Name != "Bash" {
 		return ""
