@@ -1456,6 +1456,13 @@
           "description": "换代对照：跑全部 core: true 的用例，「不带」去掉各用例 guards 的规则（要配 --model）"
         },
         {
+          "name": "harness",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "被测会话使用的 harness：claude 或 agy（别名 antigravity，默认 claude）"
+        },
+        {
           "name": "home-repo",
           "kind": "flag",
           "required": false,
@@ -1474,7 +1481,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "传给 Claude 会话的模型别名"
+          "description": "传给被测会话的模型别名"
         },
         {
           "name": "out",
@@ -1735,6 +1742,13 @@
           "description": "会话使用的 dyna 路径（覆盖 IDEA_LOOP_DYNA_BIN）"
         },
         {
+          "name": "harness",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "被测会话使用的 harness：claude 或 agy（别名 antigravity，默认 claude）"
+        },
+        {
           "name": "home-repo",
           "kind": "flag",
           "required": false,
@@ -1753,7 +1767,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "传给 Claude 会话的模型别名（默认本机设置里的模型）"
+          "description": "传给被测会话的模型别名（默认本机设置里的模型）"
         },
         {
           "name": "out",

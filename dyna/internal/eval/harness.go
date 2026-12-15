@@ -302,6 +302,7 @@ type HarnessRunOptions struct {
 	PluginDirs       []string // used by claude only; agy loads from .agents/plugins/
 	SkipPermissions  bool
 	Model            string
+	MaxTurns         int // used by claude only
 	StreamPath       string
 	StopOnEscalation bool
 	Timeout          time.Duration
@@ -330,6 +331,7 @@ func RunHarnessSession(o HarnessRunOptions) (agent.ClaudeSummary, error) {
 		PluginDirs:       o.PluginDirs,
 		SkipPermissions:  o.SkipPermissions,
 		Model:            o.Model,
+		MaxTurns:         o.MaxTurns,
 		StreamPath:       o.StreamPath,
 		StopOnEscalation: o.StopOnEscalation,
 		Timeout:          o.Timeout,
