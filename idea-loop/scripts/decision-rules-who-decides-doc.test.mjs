@@ -59,11 +59,8 @@ test('evidence opens with the reader model and carries the shared writing rules'
   assert.match(firstBlock, /不清楚实现细节/, '正文开头要写读者模型');
   assert.match(firstBlock, /快速/, '读者模型要写读者要的是快速看懂、拿到证据、决定');
 
-  for (const [name, re] of [
-    ['最小一种视图', /最小/],
-    ['陌生叫法第一次出现说清', /第一次出现/],
-  ]) assert.match(body, re, `共用写法缺：${name}`);
-  assert.match(body, /GLOSSARY\.md/, '叫法先取术语表或会话里说过的');
+  assert.match(body, /最小/, '共用写法缺：最小一种视图');
+  assert.doesNotMatch(body, /叫法用读的人已经认识的/, 'evidence 不再重复陌生叫法那条');
 });
 
 test('writing-for-agents says to look for an existing principle before adding one', () => {
