@@ -116,7 +116,8 @@ test('issue-session：设计会话一节——调 uiux-design，冻结提交到 
   const design = readFileSync(join(root, 'skills/engineering/issue-session/references/design-session.md'), 'utf8');
   assert.match(design, /推翻了 spec 里的某一句[^\n]*issues set <docs> triage \$ARGUMENTS --comment=<推翻的是哪一句>[^\n]*「收尾」/);
   assert.doesNotMatch(design, /--comment=[^\n]*设计已冻结/, 'design-session 不再要求「设计已冻结」流水 --comment');
-  assert.match(design, /note <docs> \$ARGUMENTS[^\n]*--supersede/, 'design-session 写明仅改方案时用 note --supersede');
+  assert.match(design, /\*\*设计会话\*\*：回 `\.\.\/SKILL\.md` 的「设计会话」/, 'design-session 的设计会话只指回主流程');
+  assert.doesNotMatch(design, /note <docs> \$ARGUMENTS[^\n]*--supersede/, 'design-session 不重复写发送更新摘要命令（单一事实来源在 SKILL.md）');
   assert.match(section, /收尾/);
   assert.match(section, /完成条件/);
   const todo = md.slice(md.indexOf('## todo 会话'), md.indexOf('## 实现'));
