@@ -169,19 +169,25 @@ func LinearReadIssue(lc *LinearClient, docs string, r spec.IssueRef, files Linea
 // LinearNote comments on a Linear issue with the AI marker (the old prefix dropped, the marker not doubled)
 // and returns the comment's URL.
 func LinearNote(lc *LinearClient, r spec.IssueRef, text string) (string, error) {
+	_, url, err := LinearNoteWithID(lc, r, text)
+	return url, err
+}
+
+// LinearNoteWithID comments on a Linear issue with the AI marker and returns the new comment's ID and URL.
+func LinearNoteWithID(lc *LinearClient, r spec.IssueRef, text string) (string, string, error) {
 	key, err := linearKeyOf(r)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	t := strings.TrimSpace(text)
 	if t == "" {
-		return "", fmt.Errorf("评论是空的")
+		return "", "", fmt.Errorf("评论是空的")
 	}
 	it, err := lc.Issue(key)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	return lc.Comment(it.ID, withMarker(t))
+	return lc.CommentWithID(it.ID, withMarker(t))
 }
 
 // ---------- priority ----------

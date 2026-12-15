@@ -1221,6 +1221,7 @@ func numberOf(ref spec.IssueRef) any {
 // FlipOpts are the options of a flip.
 type FlipOpts struct {
 	Comment    string
+	Supersede  bool
 	SkipDesign bool
 	From       *string // the state the caller says the issue is in; on GitHub skips reading, on Linear transitional notice only
 	Parent     bool    // the caller says the issue has sub-issues; on GitHub counts when not read, on Linear transitional notice only
@@ -1320,6 +1321,9 @@ func CheckState(gh GH, docs, state string, ref spec.IssueRef, o FlipOpts) (line 
 // SetState makes checked flips: every one is checked before any is made, so one refusal leaves them all where
 // they were. Only an explicit comment from the caller is posted.
 func SetState(gh GH, docs, state string, numbers []int, o FlipOpts) ([]string, error) {
+	if o.Supersede && strings.TrimSpace(o.Comment) == "" {
+		return nil, fmt.Errorf("--supersede 必须配合 --comment 使用（没有发新评论，不能替代旧评论；若只要清理旧评论请用 dyna issues hide）")
+	}
 	o.From = nil // a flip that writes always reads the issue
 	var flips []flip
 	for _, n := range numbers {
@@ -1331,6 +1335,14 @@ func SetState(gh GH, docs, state string, numbers []int, o FlipOpts) ([]string, e
 	}
 	var lines []string
 	for _, f := range flips {
+		var priorTargets []ghComment
+		if o.Supersede {
+			comments, err := githubComments(gh, f.it.Number)
+			if err != nil {
+				return lines, fmt.Errorf("读取 #%d 旧评论失败（状态未变）：%v", f.it.Number, err)
+			}
+			priorTargets = unhiddenGitHubIdeaLoop(comments, "")
+		}
 		if err := move(gh, *f.it, state, o.Comment); err != nil {
 			var cre *closeRelabelError
 			if errors.As(err, &cre) {
@@ -1356,6 +1368,11 @@ func SetState(gh GH, docs, state string, numbers []int, o FlipOpts) ([]string, e
 			lines = append(lines, after...)
 			if err != nil {
 				return lines, fmt.Errorf("#%d 已关闭；%w", f.it.Number, err)
+			}
+		}
+		if o.Supersede && len(priorTargets) > 0 {
+			if _, err := hideGitHubTargets(gh, priorTargets, "新评论已发出，但"); err != nil {
+				return lines, err
 			}
 		}
 	}

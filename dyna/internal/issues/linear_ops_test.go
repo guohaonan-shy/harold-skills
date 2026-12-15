@@ -22,6 +22,7 @@ type fakeLinearServer struct {
 
 	failUpdateOn  string
 	failCommentOn string
+	failResolveOn string
 
 	triageEnabled bool
 	autoClose     *bool
@@ -29,6 +30,7 @@ type fakeLinearServer struct {
 
 	updateCalls  []map[string]any
 	commentCalls []map[string]any
+	resolveCalls []string
 	queries      []string
 
 	relations      []fakeLinearRelation
@@ -62,8 +64,8 @@ type fakeLinearIssue struct {
 }
 
 type fakeLinearComment struct {
-	ID, Body, CreatedAt, ResolvedAt string
-	User                            issues.LinearUser
+	ID, Body, CreatedAt, ResolvedAt, ParentID string
+	User                                      issues.LinearUser
 }
 
 func newFakeLinearServer() *fakeLinearServer {
@@ -353,8 +355,12 @@ func (s *fakeLinearServer) gql() issues.LinearGraphQL {
 				if c.ResolvedAt != "" {
 					resolved = c.ResolvedAt
 				}
+				var parent any
+				if c.ParentID != "" {
+					parent = map[string]any{"id": c.ParentID}
+				}
 				nodes = append(nodes, map[string]any{
-					"id": c.ID, "body": c.Body, "url": "https://linear.app/test/comment/" + c.ID, "createdAt": c.CreatedAt, "resolvedAt": resolved,
+					"id": c.ID, "body": c.Body, "url": "https://linear.app/test/comment/" + c.ID, "createdAt": c.CreatedAt, "resolvedAt": resolved, "parent": parent,
 					"user": map[string]any{"id": c.User.ID, "name": c.User.Name, "displayName": c.User.DisplayName, "email": c.User.Email},
 				})
 			}
@@ -526,21 +532,54 @@ func (s *fakeLinearServer) gql() issues.LinearGraphQL {
 			input, _ := vars["input"].(map[string]any)
 			s.commentCalls = append(s.commentCalls, input)
 			issueID, _ := input["issueId"].(string)
+			body, _ := input["body"].(string)
 			it := s.findIssue(issueID)
 			if s.failCommentOn != "" && (s.failCommentOn == issueID || (it != nil && s.failCommentOn == it.Identifier)) {
 				return []byte(`{"errors":[{"message":"injected commentCreate failure"}]}`), nil
+			}
+			newID := fmt.Sprintf("cmt-%d", len(s.commentCalls))
+			if it != nil {
+				it.Comments = append(it.Comments, fakeLinearComment{
+					ID:        newID,
+					Body:      body,
+					CreatedAt: fmt.Sprintf("2026-01-01T00:%02d:00Z", len(it.Comments)+1),
+					User:      issues.LinearUser{ID: s.viewer.ID, Name: s.viewer.Name, DisplayName: s.viewer.DisplayName, Email: s.viewer.Email},
+				})
 			}
 			return json.Marshal(map[string]any{
 				"data": map[string]any{
 					"commentCreate": map[string]any{
 						"success": true,
 						"comment": map[string]any{
-							"id":  "cmt-1",
-							"url": "https://linear.app/test/comment/cmt-1",
+							"id":  newID,
+							"url": "https://linear.app/test/comment/" + newID,
 						},
 					},
 				},
 			})
+
+		case strings.Contains(query, "commentResolve("):
+			id, _ := vars["id"].(string)
+			s.resolveCalls = append(s.resolveCalls, id)
+			if s.failResolveOn != "" && s.failResolveOn == id {
+				return []byte(`{"errors":[{"message":"injected commentResolve failure"}]}`), nil
+			}
+			for _, it := range s.issues {
+				for idx := range it.Comments {
+					if it.Comments[idx].ID == id {
+						if it.Comments[idx].ParentID != "" {
+							return []byte(`{"errors":[{"message":"only root comments can be resolved"}]}`), nil
+						}
+						it.Comments[idx].ResolvedAt = "2026-01-02T00:00:00Z"
+						return json.Marshal(map[string]any{
+							"data": map[string]any{
+								"commentResolve": map[string]any{"success": true},
+							},
+						})
+					}
+				}
+			}
+			return []byte(`{"errors":[{"message":"comment not found"}]}`), nil
 
 		default:
 			return nil, fmt.Errorf("unexpected GraphQL query: %s", query)

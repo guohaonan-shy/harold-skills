@@ -16,6 +16,7 @@ type LinearComment struct {
 	URL        string
 	CreatedAt  string
 	ResolvedAt string
+	ParentID   string
 	User       *LinearUser
 }
 
@@ -28,6 +29,9 @@ const queryIssueComments = `query($id: String!, $after: String) {
         url
         createdAt
         resolvedAt
+        parent {
+          id
+        }
         user {
           id
           name
@@ -56,12 +60,15 @@ func (c *LinearClient) Comments(idOrKey string) ([]LinearComment, error) {
 			Issue *struct {
 				Comments struct {
 					Nodes []struct {
-						ID         string      `json:"id"`
-						Body       string      `json:"body"`
-						URL        string      `json:"url"`
-						CreatedAt  string      `json:"createdAt"`
-						ResolvedAt string      `json:"resolvedAt"`
-						User       *LinearUser `json:"user"`
+						ID         string `json:"id"`
+						Body       string `json:"body"`
+						URL        string `json:"url"`
+						CreatedAt  string `json:"createdAt"`
+						ResolvedAt string `json:"resolvedAt"`
+						Parent     *struct {
+							ID string `json:"id"`
+						} `json:"parent"`
+						User *LinearUser `json:"user"`
 					} `json:"nodes"`
 					PageInfo struct {
 						HasNextPage bool   `json:"hasNextPage"`
@@ -77,7 +84,11 @@ func (c *LinearClient) Comments(idOrKey string) ([]LinearComment, error) {
 			return nil, fmt.Errorf("Linear 中找不到 issue「%s」", idOrKey)
 		}
 		for _, n := range resp.Issue.Comments.Nodes {
-			out = append(out, LinearComment{ID: n.ID, Body: n.Body, URL: n.URL, CreatedAt: n.CreatedAt, ResolvedAt: n.ResolvedAt, User: n.User})
+			parentID := ""
+			if n.Parent != nil {
+				parentID = n.Parent.ID
+			}
+			out = append(out, LinearComment{ID: n.ID, Body: n.Body, URL: n.URL, CreatedAt: n.CreatedAt, ResolvedAt: n.ResolvedAt, ParentID: parentID, User: n.User})
 		}
 		pi := resp.Issue.Comments.PageInfo
 		if !pi.HasNextPage || pi.EndCursor == "" {
@@ -138,6 +149,31 @@ func (c *LinearClient) UpdateIssue(idOrKey string, input map[string]any) error {
 	}
 	if !resp.IssueUpdate.Success {
 		return fmt.Errorf("Linear 更新 %s 失败（issueUpdate 返回 success=false）", idOrKey)
+	}
+	return nil
+}
+
+const mutationCommentResolve = `mutation($id: String!) {
+  commentResolve(id: $id) {
+    success
+  }
+}`
+
+// ResolveComment resolves a top-level Linear comment by its UUID.
+func (c *LinearClient) ResolveComment(commentID string) error {
+	if strings.TrimSpace(commentID) == "" {
+		return fmt.Errorf("Linear 评论 ID 不能为空")
+	}
+	var resp struct {
+		CommentResolve struct {
+			Success bool `json:"success"`
+		} `json:"commentResolve"`
+	}
+	if err := c.doJSON(mutationCommentResolve, map[string]any{"id": commentID}, &resp); err != nil {
+		return err
+	}
+	if !resp.CommentResolve.Success {
+		return fmt.Errorf("Linear 隐藏评论 %s 失败（commentResolve 返回 success=false）", commentID)
 	}
 	return nil
 }

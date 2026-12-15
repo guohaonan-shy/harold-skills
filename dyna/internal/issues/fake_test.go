@@ -32,6 +32,8 @@ type account struct {
 }
 
 type comment struct {
+	ID        string   `json:"id,omitempty"`
+	URL       string   `json:"url,omitempty"`
 	Body      string   `json:"body"`
 	CreatedAt string   `json:"created_at"`
 	User      *account `json:"user,omitempty"`
@@ -252,8 +254,23 @@ func (f *fake) gh(given []string) (string, error) {
 			state, reason = "CLOSED", strings.ToUpper(i.Reason)
 		}
 		comments := []map[string]any{}
-		for _, c := range i.Comments {
-			comments = append(comments, map[string]any{"author": map[string]string{"login": "someone"}, "createdAt": c.CreatedAt, "body": c.Body, "isMinimized": c.Minimized})
+		for idx, c := range i.Comments {
+			id := c.ID
+			if id == "" {
+				id = fmt.Sprintf("IC_%d_%d", i.Number, idx+1)
+			}
+			u := c.URL
+			if u == "" {
+				u = fmt.Sprintf("https://github.com/o/r/issues/%d#issuecomment-%d", i.Number, idx+1)
+			}
+			comments = append(comments, map[string]any{
+				"id":          id,
+				"url":         u,
+				"author":      map[string]string{"login": "someone"},
+				"createdAt":   c.CreatedAt,
+				"body":        c.Body,
+				"isMinimized": c.Minimized,
+			})
 		}
 		return js(map[string]any{"number": i.Number, "title": i.Title, "body": i.Body, "state": state, "stateReason": reason, "url": "https://github.com/o/r/issues/" + third, "labels": labels, "assignees": []any{}, "comments": comments}), nil
 	case noun == "pr" && verb == "list":
@@ -387,6 +404,15 @@ func (f *fake) gh(given []string) (string, error) {
 			if a == "--reason" && args[k+1] == "not planned" {
 				f.issues[n].Reason = "not_planned"
 			}
+			if a == "--comment" && k+1 < len(args) {
+				u := fmt.Sprintf("https://github.com/o/r/issues/%d#issuecomment-close-%d", n, len(f.calls))
+				f.issues[n].Comments = append(f.issues[n].Comments, comment{
+					ID:        fmt.Sprintf("IC_%d_close_%d", n, len(f.calls)),
+					URL:       u,
+					Body:      args[k+1],
+					CreatedAt: fmt.Sprintf("2026-01-01T00:%02d:00Z", len(f.issues[n].Comments)+1),
+				})
+			}
 		}
 	case noun == "issue" && verb == "create":
 		number := 1
@@ -407,7 +433,23 @@ func (f *fake) gh(given []string) (string, error) {
 		f.issues[number] = &fIssue{Number: number, Title: all("--title")[0], Body: all("--body")[0], Open: true, Labels: all("--label")}
 		return fmt.Sprintf("https://github.com/o/r/issues/%d\n", number), nil
 	case noun == "issue" && verb == "comment":
-		return fmt.Sprintf("https://github.com/o/r/issues/%s#issuecomment-%d\n", third, len(f.calls)), nil
+		n, _ := strconv.Atoi(third)
+		body := ""
+		for k, a := range args {
+			if a == "--body" && k+1 < len(args) {
+				body = args[k+1]
+			}
+		}
+		u := fmt.Sprintf("https://github.com/o/r/issues/%s#issuecomment-%d", third, len(f.calls))
+		if i := f.issues[n]; i != nil {
+			i.Comments = append(i.Comments, comment{
+				ID:        fmt.Sprintf("IC_%d_call_%d", n, len(f.calls)),
+				URL:       u,
+				Body:      body,
+				CreatedAt: fmt.Sprintf("2026-01-01T00:%02d:00Z", len(i.Comments)+1),
+			})
+		}
+		return u + "\n", nil
 	}
 	return "", nil
 }
@@ -570,6 +612,25 @@ func (f *fake) graphql(args []string) (string, error) {
 	}
 	wrap := func(v any) (string, error) { return js(map[string]any{"data": v}), nil }
 	switch {
+	case strings.Contains(q, "mutation") && strings.Contains(q, "minimizeComment"):
+		f.calls = append(f.calls, args)
+		id := vars["id"]
+		if !strings.Contains(q, "OUTDATED") && vars["classifier"] != "OUTDATED" {
+			return "", ghErr("expected OUTDATED classifier")
+		}
+		for _, i := range f.issues {
+			for idx := range i.Comments {
+				cid := i.Comments[idx].ID
+				if cid == "" {
+					cid = fmt.Sprintf("IC_%d_%d", i.Number, idx+1)
+				}
+				if cid == id {
+					i.Comments[idx].Minimized = true
+					return wrap(map[string]any{"minimizeComment": map[string]any{"minimizedComment": map[string]any{"isMinimized": true}}})
+				}
+			}
+		}
+		return "", ghErr("Could not resolve to a node with the global id of " + id)
 	case strings.Contains(q, "mutation") && strings.Contains(q, "addProjectV2ItemById"):
 		f.calls = append(f.calls, args)
 		p := byID(vars["project"])

@@ -2683,6 +2683,47 @@
       ]
     },
     {
+      "command": "issues hide",
+      "module": "issues",
+      "use": "hide <docs> <n>",
+      "summary": "隐藏 #n 上未隐藏的旧 idea-loop 评论（默认保留最新一条，--all 全部隐藏；绝不隐藏人手写评论；GitHub 标为 OUTDATED，Linear 调 commentResolve）",
+      "caller": "session",
+      "next": "dyna issues read <docs> <n>",
+      "args": [
+        {
+          "name": "docs",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "n",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "all",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "连最新一条 idea-loop 评论也一起隐藏（仍不隐藏人手写评论）"
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
+        }
+      ]
+    },
+    {
       "command": "issues kind",
       "module": "issues",
       "use": "kind <docs> <n> <bug|feature|improvement|rollout>",
@@ -2994,7 +3035,7 @@
       "command": "issues note",
       "module": "issues",
       "use": "note <docs> <n> <body-file>",
-      "summary": "在 #n 上评论，第一行是 idea-loop 的标记（HTML 注释，不显示）",
+      "summary": "在 #n 上评论，第一行是 idea-loop 的标记（HTML 注释，不显示）；带 --supersede 时发出成功后自动隐藏此前未隐藏的旧 idea-loop 评论",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -3026,6 +3067,13 @@
           "required": false,
           "value": "bool",
           "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "supersede",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "新评论发出成功后，自动隐藏该 issue 上此前未隐藏的 idea-loop 评论（绝不隐藏人手写评论）"
         }
       ]
     },
@@ -3386,6 +3434,13 @@
           "required": false,
           "value": "bool",
           "description": "没装 design 插件时跳过「设计已冻结」的核对"
+        },
+        {
+          "name": "supersede",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "配合 --comment 使用：新评论发出成功后，自动隐藏该 issue 上此前未隐藏的 idea-loop 评论（绝不隐藏人手写评论）"
         }
       ]
     },
