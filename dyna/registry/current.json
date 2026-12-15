@@ -1592,6 +1592,13 @@
           "description": "用例根目录（其下放 cases/）"
         },
         {
+          "name": "harness",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "被测会话使用的 harness：claude 或 agy（别名 antigravity，默认 claude）"
+        },
+        {
           "name": "home-repo",
           "kind": "flag",
           "required": false,
@@ -1610,7 +1617,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "传给 Claude 会话的模型别名"
+          "description": "传给被测会话的模型别名"
         },
         {
           "name": "out",
