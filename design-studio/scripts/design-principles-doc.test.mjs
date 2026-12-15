@@ -1,11 +1,11 @@
 /**
  * Tripwire — the design principles `uiux-design` reads before drawing describe one flow, say each AI tell in one
- * place, and keep the must-read pair short.
+ * place, keep the must-read pair short, and drop the retired Open Design textbook files.
  *
  * Catches: the old static protocol (sign-off before pixels, the React port) coming back into `references/`; a tell
- * named in more than one file; `drawing.md` + `design/design-law.md` growing past 3500 words; laws-of-ux pointing at
- * the retired "expression framework" name. It cannot tell whether what gets drawn is as good as before; that is the
- * human comparison in the PR.
+ * named in more than one file; `drawing.md` + `design/design-law.md` growing past 2000 words; retired textbook
+ * references (`laws-of-ux`, `accessibility-baseline`, `critique`) coming back; or `drawing.md` losing a pointer to
+ * any of the 5 live principle files.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -46,21 +46,25 @@ test('every named AI tell lives only in design/slop.md', () => {
   }
 });
 
-test('the two must-reads (drawing.md + design/design-law.md) total at most 3500 words', () => {
+test('the two must-reads (drawing.md + design/design-law.md) total at most 2000 words', () => {
   const total = ['drawing.md', join('design', 'design-law.md')]
     .map((n) => docs.find((d) => d.name === n))
     .reduce((sum, d) => sum + words(d.text), 0);
-  assert.ok(total <= 3500, `the must-reads are ${total} words`);
+  assert.ok(total <= 2000, `the must-reads are ${total} words`);
 });
 
-test('laws-of-ux no longer points at "the expression framework (`design-law.md`)"', () => {
-  const laws = docs.find((d) => d.name === join('design', 'laws-of-ux.md'));
-  assert.ok(!laws.text.includes('the expression framework (`design-law.md`)'));
+test('retired textbook principle files are gone and unreferenced', () => {
+  for (const retired of ['laws-of-ux.md', 'accessibility-baseline.md', 'critique.md']) {
+    const filePath = join('design', retired);
+    assert.equal(docs.find((d) => d.name === filePath), undefined, `${filePath} should be deleted`);
+    const linkHits = docs.filter((d) => d.text.includes(`](design/${retired})`) || d.text.includes(`](${retired})`)).map((d) => d.name);
+    assert.deepEqual(linkHits, [], `${retired} is still linked from ${linkHits.join(', ')}`);
+  }
 });
 
 test('drawing.md says when to read each principle file', () => {
   const drawing = docs.find((d) => d.name === 'drawing.md').text;
-  for (const name of ['design-law', 'slop', 'critique', 'copy', 'landing', 'motion', 'accessibility-baseline', 'laws-of-ux']) {
+  for (const name of ['design-law', 'slop', 'copy', 'landing', 'motion']) {
     assert.match(drawing, new RegExp(`\\]\\(design/${name}\\.md\\)`), `drawing.md has no pointer to design/${name}.md`);
   }
 });

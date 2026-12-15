@@ -7,12 +7,9 @@
 | 什么时候 | 读哪份 |
 |---|---|
 | 每一版交出之前 | [design/slop.md](design/slop.md)：静态一节；这一版有动效再加动效一节 |
-| 签字前检查 | [design/critique.md](design/critique.md) |
 | 界面有文案要写 | [design/copy.md](design/copy.md) |
 | 画营销页 | [design/landing.md](design/landing.md) |
 | 做动效 | [design/motion.md](design/motion.md) |
-| 查无障碍 | [design/accessibility-baseline.md](design/accessibility-baseline.md) |
-| 拿不准怎么排 | [design/laws-of-ux.md](design/laws-of-ux.md) |
 
 ## 守则与真值
 
@@ -92,8 +89,7 @@ canvas and becomes an implementation test.
 
 Any dynamic, animated or media-bearing section also exposes six runtime states: `normal / reduced / offscreen /
 failed / loading / settled`. **Reduced** has an equivalent settled state and no required autoplay; **offscreen** work
-pauses; **failed** hides broken media while the claim, proof and CTA remain; **loading** reserves dimensions and
-never pretends success (timing bands: [laws-of-ux.md](design/laws-of-ux.md), Doherty Threshold); **settled** is
+pauses; **failed** hides broken media while the claim, proof and CTA remain; **loading** reserves dimensions and never pretends success; **settled** is
 deterministic, the state a screenshot captures. A static section may mark reduced/offscreen `not-required` but still
 needs the image/font failure path.
 
@@ -142,9 +138,8 @@ needs the image/font failure path.
 人说主端静态定了之后做（阶段三适配后只看其余视口，主端不重跑），没过的改掉再让人签：
 
 - lint hook 报的 P0 清零；
-- [design/critique.md](design/critique.md) 的 Nielsen 十条、认知负荷与五人格三项（排版阈值与渲染完整性一并量）；
-- 对比度与 a11y 按 [design/accessibility-baseline.md](design/accessibility-baseline.md) 从真 DOM 的 computed style 读；
-- [design/critique.md](design/critique.md) 的「DESIGN.md drift check」；
+- 对比度与 a11y 按 [design/design-law.md](design/design-law.md) 的「Floors」从真 DOM 的 computed style 读；
+- [design/design-law.md](design/design-law.md) 的「DESIGN.md drift check」；
 - 验收矩阵里主端那几格看过（适配后看其余视口那几格），三条约定都在；
 - 画布里总结出的、可能成为设计法的规律写成候选（写进冻结记录的「设计法候选」，注明挂在哪个档案对象上，没有写「无」；改 `DESIGN.md` 只走候选）。
 

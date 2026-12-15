@@ -93,7 +93,7 @@ directly in the light track has no such check, so the line stays here.
 ## Motion
 
 - Infinite-loop micro-animations; ambient loops in-app (the in-app ambient budget is zero, [motion.md](motion.md),
-  "Restraint budget").
+  "Restraint budget & in-app whitelist").
 - **pulsing-dot**: a decorative pulsing status dot with no real state change; a pulse is earned only by a genuine
   live-data transition, otherwise a static indicator with a label.
 - **blinking-cursor**: a decorative typing-cursor animation with no real text-entry purpose.
