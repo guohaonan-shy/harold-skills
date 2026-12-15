@@ -67,7 +67,10 @@ func Command(d Deps) *cobra.Command {
 	claude := registry.Group("claude", "Claude：无头跑一个会话，读它的事件流")
 	claude.AddCommand(claudeRunCommand(d))
 
-	root.AddCommand(review, codex, claude)
+	agy := registry.Group("agy", "Antigravity：无头跑一个会话，读它的事件流")
+	agy.AddCommand(agyRunCommand(d))
+
+	root.AddCommand(review, codex, claude, agy)
 	return root
 }
 
