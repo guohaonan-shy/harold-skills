@@ -143,7 +143,6 @@ func argsOf(c *cobra.Command) []Arg {
 		}
 		flags = append(flags, Arg{Name: f.Name, Kind: "flag", Value: f.Value.Type(), Repeatable: f.Value.Type() == "stringArray", Description: f.Usage})
 	}
-	// its own flags, then the ones a group above declares for all its commands (`issues --linear`)
 	c.LocalFlags().VisitAll(add)
 	c.InheritedFlags().VisitAll(add)
 	sort.Slice(flags, func(i, j int) bool { return flags[i].Name < flags[j].Name })
