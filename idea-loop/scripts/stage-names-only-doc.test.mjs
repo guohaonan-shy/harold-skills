@@ -68,9 +68,7 @@ test('skills and agents use stage names only: no integration-push, --from=, stat
           if (re.test(target)) hits.push(`${rel}:${i + 1}: ${name}`);
         }
       }
-      // Creating a new issue on Linear uses save_issue; it is not a stage flip.
-      const isLinearCreateRow = rel === 'skills/engineering/issues/references/linear.md' && line.startsWith('| 开 issue |');
-      if (!isLinearCreateRow && /\bsave_issue\b/.test(line) && /\bstate\b/.test(line)) {
+      if (/\bsave_issue\b/.test(line) && /\bstate\b/.test(line)) {
         hits.push(`${rel}:${i + 1}: save_issue with state`);
       }
     }
@@ -92,14 +90,10 @@ test('group.md and to-ticket drop Linear-specific stage branches', () => {
   assert.doesNotMatch(toTicket, /Linear 项目照它的 Linear 做法/);
 });
 
-test('linear.md duplicates flip via dyna issues set canceled before save_issue duplicateOf, and stops on missing Linear key', () => {
+test('linear.md duplicates flip in one dyna issues set canceled --duplicate-of, and stops on missing Linear key', () => {
   const linear = read('skills', 'engineering', 'issues', 'references', 'linear.md');
   assert.doesNotMatch(linear, /^## 谁翻状态/m);
-  const dupRow = linear.split('\n').find((l) => l.startsWith('| 取消（重复） |')) ?? '';
-  assert.ok(dupRow, 'linear.md has 取消（重复） row');
-  assert.match(dupRow, /dyna issues set <docs> canceled <号> --comment=跟 <原号> 重复/);
-  assert.match(dupRow, /save_issue[^\n]*duplicateOf/);
-  assert.doesNotMatch(dupRow, /\bstate\b/);
+  assert.match(linear, /set canceled --duplicate-of/);
   assert.match(linear, /缺 Linear key[^\n]*停下[^\n]*原样告诉人/);
 });
 

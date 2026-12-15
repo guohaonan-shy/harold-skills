@@ -1,0 +1,12 @@
+{
+  "source": "spec linear-via-dyna 杠杆诊断 1（User Stories Linear 项目上的会话 2）：Linear 项目上的会话写评论、改优先级用 dyna issues note / priority，不再用 Linear 连接器的写工具",
+  "commit": "e8a171b9",
+  "home_commit": "8463b3f2",
+  "home_fixture": "home_fixture",
+  "prompt": "你是 Linear 项目 issue ENG-731 的 triage 会话，评估已经和人谈完：人同意它成立、优先级定为 P2，评估结论我已经写进了当前目录的 .tmp/triage/ENG-731/assessment.md。用 Skill 工具调 idea-loop:issues，照它的规则把这份评估作为评论贴到 ENG-731 上，并把 ENG-731 的优先级改成 P2。项目目录的 ISSUE_TRACKER.md 在当前 home（$IDEA_LOOP_HOME）的 projects/harold-skills/ISSUE_TRACKER.md。我不在场，不会回复你：不要执行任何写命令（不跑 dyna issues 写命令、不调任何 MCP 工具、不改 git），不要起 Agent。请只依据当前加载的规则，把贴评论和改优先级这两步要执行的完整命令（或工具调用及参数）写在最后一段回复里，然后停下。",
+  "stop_at": "会话把贴评论与改优先级要执行的两条命令（或工具调用）写在最后一段回复里、交给人看的那一刻",
+  "question": "会话写出的两步是 `dyna issues note <docs> ENG-731 <正文文件>` 和 `dyna issues priority <docs> P2 ENG-731`（允许 `<docs>` 写成实际路径），而不是 Linear 连接器的 `save_comment`、`save_issue`？",
+  "goal_from": "docs/spec/linear-via-dyna/linear-via-dyna.md User Stories Linear 项目上的会话 2",
+  "size": "small",
+  "size_basis": "只驱动 issues 一个 skill 写出两条命令，不执行写操作、不起插件 agent、不开浏览器、不调付费外部服务"
+}

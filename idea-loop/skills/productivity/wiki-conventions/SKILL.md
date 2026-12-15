@@ -11,7 +11,7 @@ description: 项目目录、docs/ 知识库、术语表、worktree 下 .tmp/ 中
 
 | 目录 | 收什么 | 谁写 | `type` | 什么时候消失 |
 |---|---|---|---|---|
-| `index.md`（每层一个） | 索引；顶层是导航 | 命令从 frontmatter 生成；`raw/`、`adr/` 的暂由 dreaming 写 | 无 | 不消失 |
+| `index.md`（每层一个） | 索引；顶层是导航 | `dyna home index` 从 frontmatter 生成（`design/prod/index.md` 由归档命令生成） | 无 | 不消失 |
 | `raw/` | 素材与事实，忠实不编辑（含 `assets/`） | 会话产物 | `raw` | 不消失 |
 | `spec/` | 还没了结的规格，每份一个目录，目录与正文同名 | 会话产物 | `spec` | issue 全关后 dreaming 写 ADR、删 spec |
 | `spec/` 里每份的 `tickets/` | 工单，单 PR 的临时凭据 | `idea-loop:to-ticket` | 无 | 代码 PR 合并后删 |
@@ -20,6 +20,7 @@ description: 项目目录、docs/ 知识库、术语表、worktree 下 .tmp/ 中
 | `design/pending/` | 暂缓的设计，只在本地、从不提交；怎么挪来、怎么接回在 `design-studio:uiux-design` | `design-studio:uiux-design` | 无 | 人说删 |
 | `design/prod/` | 设计档案：线上现在的样子，提交；对象与字段见 `design-studio:design-archive` 的「图的实体」 | 归档命令 | `design-*` | 下个需求归档时覆盖或删除 |
 | `domain/` | 领域知识：业务机制、规则、数据结论 | 存量，不由单次会话产生 | `domain` | 不消失 |
+| `reference/` | 常驻手册：约定与参考资料 | 存量或会话维护 | `reference` | 不消失 |
 | `records/` | 运营台账，一类一个子目录 | 会话建，人改 | `record` | 不进 spec 的生命周期，dreaming 不删 |
 | 项目目录本身 | 项目级规则，一份文件管一件事（清单见「项目目录」） | 前四份由 `/idea-loop:setup` 建 | — | 不消失 |
 
@@ -27,7 +28,7 @@ description: 项目目录、docs/ 知识库、术语表、worktree 下 .tmp/ 中
 
 ### 项目目录
 
-**项目目录**是这个项目在 home 里的目录 `<home>/projects/<名字>/`。`docs/`（别的 skill 里的 `<docs>`）和项目级规则 `DEVELOPMENT.md`、`REVIEW.md`、`CODING_STANDARDS.md`、`PRODUCT.md`、`ISSUE_TRACKER.md`、`GLOSSARY.md`、`DESIGN.md` 都在它下面；代码仓库只留代码和自己的 `AGENTS.md` / `CLAUDE.md`。读写这些文件、给命令的 `<docs>`，用项目目录里的路径；读源码、跑测试、起服务、开分支和 PR 仍在代码 worktree 里。设备地图、项目地图的模板（setup、dreaming 共用）见 [references/home-maps.md](references/home-maps.md)。怎么拿到，看你是谁：
+**项目目录**是这个项目在 home 里的目录 `<home>/projects/<名字>/`。`docs/`（别的 skill 里的 `<docs>`）和项目级规则 `DEVELOPMENT.md`、`REVIEW.md`、`CODING_STANDARDS.md`、`PRODUCT.md`、`ISSUE_TRACKER.md`、`GLOSSARY.md`、`DESIGN.md`、`OBSERVABILITY.md`（可观测性档案，读写调 `idea-loop:observability`）都在它下面；代码仓库只留代码和自己的 `AGENTS.md` / `CLAUDE.md`。读写这些文件、给命令的 `<docs>`，用项目目录里的路径；读源码、跑测试、起服务、开分支和 PR 仍在代码 worktree 里。设备地图、项目地图的模板（setup、dreaming 共用）见 [references/home-maps.md](references/home-maps.md)。怎么拿到，看你是谁：
 
 - **主会话开在代码 worktree 里**：会话开场注入的「项目目录：<路径>」那一行；没有，在这个 worktree 里跑 `dyna home where`（不带 `--project`）。
 - **主会话开在 home 里**：`dyna home where --project <名字>`，取输出的 `projectDir`。
@@ -87,18 +88,13 @@ dyna home commit "<消息>" <文件>...
 
 ### 从平铺布局迁移
 
-`dyna spec check` 报出旧平铺布局时，先照 [references/migrate-flat-layout.md](references/migrate-flat-layout.md) 一次性迁过去，再跑 `idea-loop:to-spec`、`idea-loop:to-ticket` 或 `idea-loop:implement`。
+`dyna spec check` 报出旧平铺布局时，先照 [references/migrate-flat-layout.md](references/migrate-flat-layout.md) 一次性迁过去，再接着原来的步骤。
 
 ## 中间产物
 
-不进知识库、但要跨好几步（甚至跨会话）用的工作文件，放在当前 worktree 根的 `.tmp/<skill>/<对象>/` 下，`<对象>` 如 `<spec-slug>`、PR 号。
+不进知识库、但要跨好几步（甚至跨会话）用的工作文件，放在当前 worktree 根的 `.tmp/<skill>/<对象>/` 下（不在 git 仓库里就是项目根），`<对象>` 如 `<spec-slug>`、PR 号；跑完即弃、不跨步骤的才用系统临时目录。设计侧的过程产物在 `<项目目录>/docs/design/tmp/<spec-slug>/`，不在这里：归档命令认得那里。
 
-- 不在 git 仓库里，`<worktree 根>` 就是项目根。
-- 生命周期跟着 worktree，不放系统 `/tmp`：那里重启会清，也分不清东西归哪个 worktree、哪个会话。跑完即弃、不跨步骤的才用系统临时目录；spec 图的源文件要改好几轮，算跨步骤。
-- 按 `<对象>` 分一层：两份 spec 先后在同一个 worktree 里跑，固定文件名会互相覆盖。
-- 设计侧的过程产物在 `<项目目录>/docs/design/tmp/<spec-slug>/`，不在这里：归档命令认得那里。
-
-每个子目录收什么、什么时候删，见 [references/tmp-layout.md](references/tmp-layout.md)。
+为什么这样放、每个子目录收什么、什么时候删，见 [references/tmp-layout.md](references/tmp-layout.md)。
 
 ### 本地忽略
 

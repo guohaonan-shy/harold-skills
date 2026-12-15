@@ -209,7 +209,7 @@ func Command(d Deps) *cobra.Command {
 	})
 	mapCmd.Flags().Bool("hook", false, "由 SessionStart hook 调：命令行版本不对或没装时只在 stderr 留一行、退出 0，不拦会话")
 
-	index := leaf("index", "按各份 frontmatter 重新生成 spec、adr、raw 三层的 index.md", sess, "", func(cmd *cobra.Command, args []string) error {
+	index := leaf("index", "按各份 frontmatter 重新生成 spec、adr、raw、domain、reference、records 六层的 index.md；一份文档也没有、也还没有 index.md 的层跳过", sess, "", func(cmd *cobra.Command, args []string) error {
 		found, err := d.project(cmd)
 		if err != nil {
 			return err
@@ -224,7 +224,7 @@ func Command(d Deps) *cobra.Command {
 		return err
 	})
 	index.Flags().String("project", "", "项目名（不带就取当前目录所在的项目）")
-	index.Flags().String("layer", "", "只生成一层：spec | adr | raw")
+	index.Flags().String("layer", "", "只生成一层：spec | adr | raw | domain | reference | records")
 
 	adr := registry.Group("adr", "ADR 文件名")
 	adrNew := leaf("new <name>", "打印下一份 ADR 的文件名：比现有最大编号大 1 的四位编号加名字，编号不复用", sess,

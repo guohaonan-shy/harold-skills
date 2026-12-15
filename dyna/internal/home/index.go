@@ -1,6 +1,7 @@
 package home
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -19,7 +20,11 @@ import (
 //	                                            table is written by spec.IndexText, the one copy `dyna spec index` uses too)
 //	adr   docs/adr/<编号>-<名字>.md              文件 | status | summary
 //	raw   docs/raw/**.md                         文件 | source_type | captured | summary
-var Layers = []string{"spec", "adr", "raw"}
+//	domain, reference, records
+//	      docs/<层>/**.md                        文件 | summary            (sorted by the path inside the layer)
+//
+// A layer with nothing to index and no index.md yet is skipped, so a placeholder directory gets no empty index.
+var Layers = []string{"spec", "adr", "raw", "domain", "reference", "records"}
 
 type layerSpec struct {
 	header  []string
@@ -34,6 +39,18 @@ var layerSpecs = map[string]layerSpec{
 	"raw": {
 		header:  []string{"文件", "source_type", "captured", "summary"},
 		initial: "# raw\n> 契约：素材与事实——忠实，不编辑。\n\n",
+	},
+	"domain": {
+		header:  []string{"文件", "summary"},
+		initial: "# domain\n> 契约：领域知识——业务机制、规则、数据结论，跨特性、长期有效。\n\n",
+	},
+	"reference": {
+		header:  []string{"文件", "summary"},
+		initial: "# reference\n> 契约：常驻手册——随时查询的约定、工作流定义与参考资料。\n\n",
+	},
+	"records": {
+		header:  []string{"文件", "summary"},
+		initial: "# records\n> 契约：运营台账——会话起头、之后由人持续更新的记录，不进 spec 生命周期。\n\n",
 	},
 }
 
@@ -122,39 +139,43 @@ func readFM(path string) (map[string]string, error) {
 
 func slugOf(path string) string { return strings.TrimSuffix(filepath.Base(path), ".md") }
 
-// rowsOf reads the files of the adr and raw layers into table rows. A layer whose directory is not there has none (ok false).
+// rowsOf reads the files of every layer but spec into table rows. A layer whose directory is not there has none (ok false).
 func rowsOf(docs, layer string) (rows []indexRow, ok bool, err error) {
 	dir := filepath.Join(docs, layer)
 	if !isDir(dir) {
 		return nil, false, nil
 	}
-	switch layer {
-	case "adr", "raw":
-		err = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if d.IsDir() {
-				if p != dir && (layer == "adr" || strings.HasPrefix(d.Name(), ".")) {
-					return filepath.SkipDir
-				}
-				return nil
-			}
-			if !strings.HasSuffix(d.Name(), ".md") || d.Name() == "index.md" {
-				return nil
-			}
-			fm, err := readFM(p)
-			if err != nil {
-				return err
-			}
-			if layer == "adr" {
-				rows = append(rows, indexRow{slug: slugOf(p), cells: []string{fm["status"], summaryOf(fm)}, sort: d.Name()})
-			} else {
-				rows = append(rows, indexRow{slug: slugOf(p), cells: []string{fm["source_type"], fm["captured"], summaryOf(fm)}, sort: fm["captured"] + " " + d.Name()})
+	err = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if p != dir && (layer == "adr" || strings.HasPrefix(d.Name(), ".")) {
+				return filepath.SkipDir
 			}
 			return nil
-		})
-	}
+		}
+		if !strings.HasSuffix(d.Name(), ".md") || d.Name() == "index.md" {
+			return nil
+		}
+		fm, err := readFM(p)
+		if err != nil {
+			return err
+		}
+		switch layer {
+		case "adr":
+			rows = append(rows, indexRow{slug: slugOf(p), cells: []string{fm["status"], summaryOf(fm)}, sort: d.Name()})
+		case "raw":
+			rows = append(rows, indexRow{slug: slugOf(p), cells: []string{fm["source_type"], fm["captured"], summaryOf(fm)}, sort: fm["captured"] + " " + d.Name()})
+		default:
+			rel, err := filepath.Rel(dir, p)
+			if err != nil {
+				return err
+			}
+			rows = append(rows, indexRow{slug: slugOf(p), cells: []string{summaryOf(fm)}, sort: filepath.ToSlash(rel)})
+		}
+		return nil
+	})
 	return rows, true, err
 }
 
@@ -189,6 +210,12 @@ func WriteIndexes(docs string, layers []string) ([]string, error) {
 				return lines, err
 			}
 			text, n = RenderIndex(layer, string(old), rows), len(rows)
+		}
+		if n == 0 {
+			if _, err := os.Stat(file); errors.Is(err, fs.ErrNotExist) {
+				lines = append(lines, fmt.Sprintf("%s：0 条，跳过", layer))
+				continue
+			}
 		}
 		if text == string(old) {
 			lines = append(lines, fmt.Sprintf("%s：%d 条，索引没有变化", layer, n))

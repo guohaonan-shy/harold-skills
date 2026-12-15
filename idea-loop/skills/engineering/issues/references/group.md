@@ -2,7 +2,7 @@
 
 一组 = 一个父 issue + 挂在它下面的子 issue（平台原生的 sub-issues）。归组、改组由分拣做（`idea-loop:issue-triage`，或项目的分拣 bot），每次改动在父 issue 上留一条评论写依据。
 
-下面的命令是 GitHub 项目的。Linear 项目走同一套批次，阶段照常用 `dyna issues`，读父子关系与挂摘子 issue 换成 [linear.md](linear.md) 里的对应操作；放量父 issue 只在 GitHub 上用。
+下面的命令 GitHub 与 Linear 项目通用（Linear 上父子关系是什么见 [linear.md](linear.md)）；放量父 issue 只在 GitHub 上用。
 
 ## 父 issue 的正文
 

@@ -11,7 +11,7 @@
 //	step       prints the code that moves the page time on by N ms (拨一步): the page clock runs N ms and every animation
 //	           that is still running is moved on N ms with it, so an animation plays to its end, fires its end event, just
 //	           at a fixed page time. For waiting after an interaction.
-//	measure    prints the code the headless Playwright MCP runs (`browser_run_code_unsafe`): start the page time if `time`
+//	measure    prints the code the session runs with `playwright-cli run-code`: start the page time if `time`
 //	           was not run, find what scrolls, scroll it through once in fixed steps, locate each section with the
 //	           accessibility tree, box the top-level blocks, every heading and every clickable element.
 //	attribute  measurement JSON → each section's range, which section each clickable element belongs to, the ones that
@@ -69,7 +69,7 @@ var flagHelp = map[string]string{
 	"sections-file": "分段列表的 JSON 文件",
 	"for":           "段内状态 id：给它量，不重载页面",
 	"section":       "段 id（measure：配 --for；shoot：只拍这些段，逗号分隔）",
-	"out":           "图写到的目录（Playwright 只能写它的工作区根目录里）",
+	"out":           "图写到的目录",
 	"include":       "JSON 定位，把叠在页面上的东西也拍进去：{ \"role\": …, \"name\": … } / { \"text\": … } / { \"selector\": … }",
 }
 
@@ -84,8 +84,8 @@ const usageText = `用法：
   dyna design archive sections cover <仓库根> <状态 id> [--delta <spec-slug>] --out <目录> [设置]
   dyna design archive sections pinned <仓库根> <状态 id> --out <目录> [设置]
 设置：--viewport 1440x900 --theme light|dark --locale zh-CN --motion default|reduce（默认取 docs/design/prod/index.md 的 frontmatter）
-time / step / measure / shoot / screen / cover / pinned 打印交给 Playwright MCP「执行一段代码」的代码；attribute 有落空、定位失败、顺序不对、重叠，或检出了滚动驱动的段而分段声明里没写 scrollDriven 时退出码 1。
-time（装时间）：在 browser_navigate 到入口之后、做任何交互之前跑一次；step（拨一步）：交互之后等界面变化时用；
+time / step / measure / shoot / screen / cover / pinned 打印一段 async (page) => … 代码：存成文件，用 playwright-cli -s=<会话名> --raw run-code --filename=<文件> 跑，印出来的返回值就是结果；attribute 有落空、定位失败、顺序不对、重叠，或检出了滚动驱动的段而分段声明里没写 scrollDriven 时退出码 1。
+time（装时间）：在浏览器打开入口之后、做任何交互之前跑一次；step（拨一步）：交互之后等界面变化时用；
 screen：不分段的单屏状态，先滚到页顶再截主视口，不用先 measure / attribute；
 cover：不分段、比主视口高的状态，按屏补拍首屏以下会连出边的组件，不重载页面、不拨页面时间；状态或它的边还只在 delta/ 里（合并前归档、初扫的草稿）时带 --delta（写法同 measure）；返回里 shot 是每条边该写的图，unlocated 非空时 exit 为 1；声明了 sections 的状态退出码 2；
 pinned：滚动驱动的段里第 2 步起的状态，到了这一步之后不滚动、不拨时间，直接截当前视口，图叫 <状态 id>.png。`
@@ -281,7 +281,7 @@ func runTime(pr printer, p parsed) error {
 		return err
 	}
 	pr.code(BuildTimeCode(O("viewport", s.viewport, "theme", s.theme, "motion", s.motion, "locale", s.locale)))
-	pr.note("time: %s%s；在 browser_navigate 到入口之后、做任何交互之前跑一次：页面时钟和 CSS 动画时间线停在固定的起点，重载一次，再按固定步长拨一段让页面起来。之后页面时间只在 step 和 measure 里按固定步长走", s.describe(), s.localeNote("（浏览器要先按这个语言打开页面）"))
+	pr.note("time: %s%s；在浏览器打开入口之后、做任何交互之前跑一次：页面时钟和 CSS 动画时间线停在固定的起点，重载一次，再按固定步长拨一段让页面起来。之后页面时间只在 step 和 measure 里按固定步长走", s.describe(), s.localeNote("（浏览器要先按这个语言打开页面）"))
 	return nil
 }
 
@@ -446,7 +446,7 @@ func runMeasure(pr printer, p parsed) error {
 	if p.truthyFlag("for") {
 		mode = fmt.Sprintf("；给段内状态 %s（在 %s 段）量，不重载页面，只拨一小步让界面画完（页面时间要是 time 装好的，没装就说「装晚了」）", text(state), text(section))
 	}
-	pr.note("measure: %d 段，%s%s%s；结果也留在 window.__dsMeasure，用 browser_evaluate 的 filename 存成文件", len(sections), s.describe(), s.localeNote("（浏览器要先按这个语言打开页面）"), mode)
+	pr.note("measure: %d 段，%s%s%s；结果是代码的返回值：run-code 带 --raw，把输出重定向到文件就是测量结果 JSON", len(sections), s.describe(), s.localeNote("（浏览器要先按这个语言打开页面）"), mode)
 	return nil
 }
 
@@ -468,7 +468,7 @@ func runPinned(pr printer, p parsed) error {
 		return usagef("pinned 只要仓库根和一个状态 id（多出 %s）", joinStr(p.positional[2:], " "))
 	}
 	if !p.truthyFlag("out") {
-		return usagef("pinned 要 --out <目录>（Playwright 只能写它的工作区根目录里）")
+		return usagef("pinned 要 --out <目录>")
 	}
 	root, err := rootOf(p.positional[0])
 	if err != nil {
@@ -499,7 +499,7 @@ func runScreen(pr printer, p parsed) error {
 		return usagef("screen 只要一个仓库根和一个状态 id（多出 %s）", joinStr(p.positional[2:], " "))
 	}
 	if !p.truthyFlag("out") {
-		return usagef("screen 要 --out <目录>（Playwright 只能写它的工作区根目录里）")
+		return usagef("screen 要 --out <目录>")
 	}
 	root, err := rootOf(p.positional[0])
 	if err != nil {
@@ -539,7 +539,7 @@ func runCover(pr printer, p parsed) error {
 		return usagef("cover 只要一个仓库根和一个状态 id（多出 %s）", joinStr(p.positional[2:], " "))
 	}
 	if !p.truthyFlag("out") {
-		return usagef("cover 要 --out <目录>（Playwright 只能写它的工作区根目录里）")
+		return usagef("cover 要 --out <目录>")
 	}
 	root, err := rootOf(p.positional[0])
 	if err != nil {
@@ -623,7 +623,7 @@ func runShoot(pr printer, p parsed) error {
 		return usagef("shoot 要一个归属结果文件")
 	}
 	if !p.truthyFlag("out") {
-		return usagef("shoot 要 --out <目录>（Playwright 只能写它的工作区根目录里）")
+		return usagef("shoot 要 --out <目录>")
 	}
 	attribution, err := readJSONFile(p.positional[0], "归属结果")
 	if err != nil {
@@ -722,9 +722,9 @@ var leaves = []struct {
 	name string
 	leafSpec
 }{
-	{"time", leafSpec{"time <root>", "打印「装时间」的代码：页面时钟和 CSS 动画时间线停在固定的起点，重载页面，按固定步长拨一段让页面起来（browser_navigate 到入口之后、做任何交互之前跑一次）", "dyna design archive check <root>"}},
+	{"time", leafSpec{"time <root>", "打印「装时间」的代码：页面时钟和 CSS 动画时间线停在固定的起点，重载页面，按固定步长拨一段让页面起来（浏览器打开入口之后、做任何交互之前跑一次）", "dyna design archive check <root>"}},
 	{"step", leafSpec{"step <ms>", "打印「拨一步」的代码：页面时间往前拨 N 毫秒（页面时钟和还在播的动画一起）；要先跑过 time", "dyna design archive sections time <root>"}},
-	{"measure", leafSpec{"measure <root> [state]", "打印量页面的代码：定位各段、框出分块、标题和可点元素；结果留在 window.__dsMeasure，交给 attribute", "dyna design archive check <root>"}},
+	{"measure", leafSpec{"measure <root> [state]", "打印量页面的代码：定位各段、框出分块、标题和可点元素；返回的测量结果存成文件交给 attribute", "dyna design archive check <root>"}},
 	{"attribute", leafSpec{"attribute <measurement>", "测量结果 → 每段的范围、每个可点元素属于哪一段、落空 / 定位失败 / 顺序不对 / 重叠 / 滚动驱动没声明（有任何一项退出码 1）", "dyna design archive sections measure <root> <state>"}},
 	{"shoot", leafSpec{"shoot <attribution>", "归属结果 → 打印逐段截图的代码，一段一张 <入口状态>@<段>.png", "dyna design archive sections attribute <measurement>"}},
 	{"screen", leafSpec{"screen <root> <state>", "不分段的单屏状态：打印截主视口的代码，图叫 <状态>.png", "dyna design archive check <root>"}},
