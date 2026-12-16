@@ -825,7 +825,7 @@ func TestLinearSetAndRepair(t *testing.T) {
 	eq(t, r.code, 0, r.err)
 	eq(t, len(srv.updateCalls), 1)
 	eq(t, len(srv.commentCalls), 1)
-	eq(t, srv.commentCalls[0]["body"], issues.AIMarker+"\n修复手工改乱的状态")
+	eq(t, srv.commentCalls[0]["body"], issues.AIMarker+"\n\n修复手工改乱的状态")
 	eq(t, srv.findIssue("FA-717").StateID, "st-inprog")
 	eq(t, srv.findIssue("FA-717").LabelIDs, []string{"lbl-coding"})
 }
@@ -1083,5 +1083,5 @@ func TestLinearSetDoneWithMergedPRPostsNoCommentAndWithoutPRRequiresComment(t *t
 	eq(t, r.code, 0, r.err)
 	eq(t, srv.findIssue("FA-61").StateID, "st-done")
 	eq(t, len(srv.commentCalls), 1)
-	eq(t, srv.commentCalls[0]["body"], issues.AIMarker+"\n线上核对无残留")
+	eq(t, srv.commentCalls[0]["body"], issues.AIMarker+"\n\n线上核对无残留")
 }

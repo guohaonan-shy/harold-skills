@@ -71,20 +71,24 @@ func TestLinearNotePostsOneCommentWithTheAIMarkerAndPrintsItsAddress(t *testing.
 	eq(t, r.lines(), []string{"FA-7: 已评论 https://linear.app/test/comment/cmt-1"})
 	eq(t, len(srv.commentCalls), 1)
 	eq(t, srv.commentCalls[0]["issueId"], "id-FA-7")
-	eq(t, srv.commentCalls[0]["body"], issues.AIMarker+"\n评估：成立。")
+	eq(t, srv.commentCalls[0]["body"], issues.AIMarker+"\n\n评估：成立。")
 	eq(t, len(srv.updateCalls), 0)
 
-	r2 := runLinear(p, nil, nil, srv, "note", p.docs, "FA-7", fileWith(t, issues.AIMarker+"\n已带标记"))
+	r2 := runLinear(p, nil, nil, srv, "note", p.docs, "FA-7", fileWith(t, issues.AIMarker+"\n\n已带标记"))
 	eq(t, r2.code, 0, r2.err)
-	eq(t, srv.commentCalls[1]["body"], issues.AIMarker+"\n已带标记")
+	eq(t, srv.commentCalls[1]["body"], issues.AIMarker+"\n\n已带标记")
 
 	r3 := runLinear(p, nil, nil, srv, "note", p.docs, "FA-7", fileWith(t, "🤖 idea-loop：旧前缀内容"))
 	eq(t, r3.code, 0, r3.err)
-	eq(t, srv.commentCalls[2]["body"], issues.AIMarker+"\n旧前缀内容")
+	eq(t, srv.commentCalls[2]["body"], issues.AIMarker+"\n\n旧前缀内容")
+
+	r4 := runLinear(p, nil, nil, srv, "note", p.docs, "FA-7", fileWith(t, "<!-- idea-loop -->\n旧 HTML 标记"))
+	eq(t, r4.code, 0, r4.err)
+	eq(t, srv.commentCalls[3]["body"], issues.AIMarker+"\n\n旧 HTML 标记")
 
 	empty := runLinear(p, nil, nil, srv, "note", p.docs, "FA-7", fileWith(t, "  \n"))
 	refused(t, empty, `评论是空的`)
-	eq(t, len(srv.commentCalls), 3)
+	eq(t, len(srv.commentCalls), 4)
 }
 
 func TestLinearPriorityMapsP0ToP3OntoOneToFourAndNoneOntoZero(t *testing.T) {

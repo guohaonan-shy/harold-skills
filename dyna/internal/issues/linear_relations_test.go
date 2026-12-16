@@ -206,7 +206,7 @@ func TestLinearSetCanceledDuplicateOfWritesTheStageThenTheDuplicateRelation(t *t
 	eq(t, r.lines(), []string{"FA-2: in-progress → canceled", "FA-2: 标成 FA-1 的重复"})
 	eq(t, mutationsOf(srv), []string{"issueUpdate", "commentCreate", "issueRelationCreate"})
 	eq(t, srv.updateCalls[0]["input"], map[string]any{"stateId": "st-canceled", "labelIds": []string{}})
-	eq(t, srv.commentCalls[0]["body"], issues.AIMarker+"\n跟 FA-1 重复。一样的报错")
+	eq(t, srv.commentCalls[0]["body"], issues.AIMarker+"\n\n跟 FA-1 重复。一样的报错")
 	eq(t, srv.relationCalls, []map[string]any{{"issueId": "id-FA-2", "relatedIssueId": "id-FA-1", "type": "duplicate"}})
 
 	refused(t, runLinear(p, nil, nil, srv, "set", p.docs, "done", "FA-1", "--duplicate-of=FA-2"), `只和 canceled 一起用`)
@@ -223,7 +223,7 @@ func TestLinearDuplicateRelationFailureSaysSoAndARerunOnlyAddsTheRelation(t *tes
 	r := runLinear(p, nil, nil, srv, "set", p.docs, "canceled", "FA-2", "--duplicate-of=FA-1")
 	refused(t, r, `FA-2 已取消，重复关系没挂上.*重跑同一条命令`)
 	eq(t, srv.stateByID(srv.issues["FA-2"].StateID).Name, "Canceled")
-	eq(t, srv.commentCalls[0]["body"], issues.AIMarker+"\n跟 FA-1 重复。")
+	eq(t, srv.commentCalls[0]["body"], issues.AIMarker+"\n\n跟 FA-1 重复。")
 
 	srv.failRelationOn = ""
 	updates, comments := len(srv.updateCalls), len(srv.commentCalls)
@@ -247,9 +247,9 @@ func TestSetCanceledDuplicateOfOnGitHubPutsItIntoTheComment(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
 	f := newFake(open(3, "status:triage"), open(4, "status:todo"), open(5, "status:todo"))
 	eq(t, run(p, f, "set", p.docs, "canceled", "4", "--duplicate-of=3").lines(), []string{"#4: todo → canceled（关闭，not planned）"})
-	eq(t, commentsOn(f.calls, 4), []string{issues.AIMarker + "\n跟 #3 重复。"})
+	eq(t, commentsOn(f.calls, 4), []string{issues.AIMarker + "\n\n跟 #3 重复。"})
 	run(p, f, "set", p.docs, "canceled", "5", "--duplicate-of=3", "--comment=同一个报错")
-	eq(t, commentsOn(f.calls, 5), []string{issues.AIMarker + "\n跟 #3 重复。同一个报错"})
+	eq(t, commentsOn(f.calls, 5), []string{issues.AIMarker + "\n\n跟 #3 重复。同一个报错"})
 	refused(t, run(p, f, "set", p.docs, "backlog", "3", "--duplicate-of=4"), `只和 canceled 一起用`)
 	refused(t, run(p, f, "set", p.docs, "canceled", "3", "--duplicate-of=3"), `跟自己重复`)
 	eq(t, f.issues[3].Open, true)

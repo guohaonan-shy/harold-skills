@@ -133,31 +133,40 @@ var ParentNext = map[string][]string{
 // NeedsComment are the flips that must say, in a comment on the issue, where the work stopped.
 var NeedsComment = map[string]bool{"backlog": true}
 
-// AIMarker is the first line of every comment idea-loop writes on an issue: an HTML comment, which GitHub does not
-// render.
-const AIMarker = "<!-- idea-loop -->"
+// AIMarker is the first line of every comment idea-loop writes on an issue: a Markdown reference-link comment
+// followed by a blank line, which both GitHub and Linear hide in rendered UI while keeping intact in the API.
+const AIMarker = "[//]: # (idea-loop)"
+
+// legacyHTMLMarker is the HTML comment marker idea-loop used previously; comments already posted keep it, so it is
+// still recognised.
+const legacyHTMLMarker = "<!-- idea-loop -->"
 
 // legacyPrefix is the visible prefix idea-loop used to put on its comments; comments already posted keep it, so it
 // is still recognised.
 const legacyPrefix = "🤖 idea-loop："
 
-// IsIdeaLoopComment says whether a comment was written by idea-loop: it carries the marker, or starts with the old
-// prefix.
+// IsIdeaLoopComment says whether a comment was written by idea-loop: it carries the current or legacy HTML marker,
+// or starts with the old prefix.
 func IsIdeaLoopComment(body string) bool {
-	return strings.Contains(body, AIMarker) || strings.HasPrefix(body, legacyPrefix)
+	return strings.Contains(body, AIMarker) || strings.Contains(body, legacyHTMLMarker) || strings.HasPrefix(body, legacyPrefix)
 }
 
-// withMarker is the text of a comment as posted: the marker on its own first line, then the text; the old prefix is
-// dropped, a marker already there is not doubled.
+// withMarker is the text of a comment as posted: the marker on its own first line followed by a blank line, then the
+// text; legacy markers and the old prefix are replaced, and a marker already there is not doubled.
 func withMarker(text string) string {
 	t := strings.TrimSpace(text)
-	if strings.HasPrefix(t, AIMarker) {
-		return t
-	}
-	if strings.HasPrefix(t, legacyPrefix) {
+	switch {
+	case strings.HasPrefix(t, AIMarker):
+		t = strings.TrimSpace(strings.TrimPrefix(t, AIMarker))
+	case strings.HasPrefix(t, legacyHTMLMarker):
+		t = strings.TrimSpace(strings.TrimPrefix(t, legacyHTMLMarker))
+	case strings.HasPrefix(t, legacyPrefix):
 		t = strings.TrimSpace(strings.TrimPrefix(t, legacyPrefix))
 	}
-	return AIMarker + "\n" + t
+	if t == "" {
+		return AIMarker
+	}
+	return AIMarker + "\n\n" + t
 }
 
 // StateOf is an issue's state: closed ones by their close reason (not planned = canceled, anything else = done),

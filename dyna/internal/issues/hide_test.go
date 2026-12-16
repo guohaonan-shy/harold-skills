@@ -14,8 +14,9 @@ func TestGitHubNoteSupersedeMinimizesOldIdeaLoopCommentsOnly(t *testing.T) {
 	iss.Comments = []comment{
 		{ID: "IC_human", Body: "这是人手写的讨论", CreatedAt: "2026-01-01T00:01:00Z"},
 		{ID: "IC_legacy", Body: "🤖 idea-loop：旧前缀分拣日志", CreatedAt: "2026-01-01T00:02:00Z"},
-		{ID: "IC_marked", Body: issues.AIMarker + "\n旧的临时方案", CreatedAt: "2026-01-01T00:03:00Z"},
-		{ID: "IC_already_hidden", Body: issues.AIMarker + "\n早已隐藏的草稿", CreatedAt: "2026-01-01T00:04:00Z", Minimized: true},
+		{ID: "IC_legacy_html", Body: "<!-- idea-loop -->\n旧 HTML 标记草稿", CreatedAt: "2026-01-01T00:02:30Z"},
+		{ID: "IC_marked", Body: issues.AIMarker + "\n\n旧的临时方案", CreatedAt: "2026-01-01T00:03:00Z"},
+		{ID: "IC_already_hidden", Body: issues.AIMarker + "\n\n早已隐藏的草稿", CreatedAt: "2026-01-01T00:04:00Z", Minimized: true},
 	}
 	f := newFake(iss)
 	p := docsWith(t, nil, nil, "o/r")
@@ -29,11 +30,11 @@ func TestGitHubNoteSupersedeMinimizesOldIdeaLoopCommentsOnly(t *testing.T) {
 		t.Fatalf("unexpected exit %d: stderr=%q stdout=%q", r.code, r.err, r.out)
 	}
 
-	if len(iss.Comments) != 5 {
-		t.Fatalf("expected 5 comments (4 old + 1 new), got %d", len(iss.Comments))
+	if len(iss.Comments) != 6 {
+		t.Fatalf("expected 6 comments (5 old + 1 new), got %d", len(iss.Comments))
 	}
-	newCmt := iss.Comments[4]
-	if !strings.HasPrefix(newCmt.Body, issues.AIMarker+"\n") {
+	newCmt := iss.Comments[5]
+	if !strings.HasPrefix(newCmt.Body, issues.AIMarker+"\n\n") {
 		t.Errorf("new comment missing marker: %q", newCmt.Body)
 	}
 	if iss.Comments[0].Minimized {
@@ -43,6 +44,9 @@ func TestGitHubNoteSupersedeMinimizesOldIdeaLoopCommentsOnly(t *testing.T) {
 		t.Errorf("legacy idea-loop comment must be minimized")
 	}
 	if !iss.Comments[2].Minimized {
+		t.Errorf("legacy HTML marker idea-loop comment must be minimized")
+	}
+	if !iss.Comments[3].Minimized {
 		t.Errorf("marked idea-loop comment must be minimized")
 	}
 	if newCmt.Minimized {
@@ -63,7 +67,7 @@ func TestGitHubNoteSupersedeMinimizesOldIdeaLoopCommentsOnly(t *testing.T) {
 			}
 		}
 	}
-	eq(t, minimizedIDs, []string{"IC_legacy", "IC_marked"})
+	eq(t, minimizedIDs, []string{"IC_legacy", "IC_legacy_html", "IC_marked"})
 }
 
 func TestLinearNoteSupersedeResolvesOnlyUnhiddenRootIdeaLoopComments(t *testing.T) {
@@ -91,7 +95,7 @@ func TestLinearNoteSupersedeResolvesOnlyUnhiddenRootIdeaLoopComments(t *testing.
 		t.Fatalf("expected 1 commentCreate, got %d", len(srv.commentCalls))
 	}
 	newBody, _ := srv.commentCalls[0]["body"].(string)
-	if !strings.HasPrefix(newBody, issues.AIMarker+"\n") {
+	if !strings.HasPrefix(newBody, issues.AIMarker+"\n\n") {
 		t.Errorf("new Linear comment missing marker: %q", newBody)
 	}
 	eq(t, srv.resolveCalls, []string{"c-root-old"})
