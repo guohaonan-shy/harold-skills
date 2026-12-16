@@ -1889,7 +1889,6 @@ func TestGuardHookStopsLinearWritesThroughCallMCPToolAndLetsReadsThrough(t *test
 	}
 }
 
-// markerThen matches a comment that opens with the marker on its own line followed by a blank line, then rest.
 func markerThen(rest string) string { return `^` + regexp.QuoteMeta(issues.AIMarker+"\n\n"+rest) }
 
 func TestSetWithACommentThatStartsWithTheOldPrefixOrCarriesTheMarkerPostsTheMarkerOnce(t *testing.T) {

@@ -151,8 +151,6 @@ func IsIdeaLoopComment(body string) bool {
 	return strings.Contains(body, AIMarker) || strings.Contains(body, legacyHTMLMarker) || strings.HasPrefix(body, legacyPrefix)
 }
 
-// withMarker is the text of a comment as posted: the marker on its own first line followed by a blank line, then the
-// text; legacy markers and the old prefix are replaced, and a marker already there is not doubled.
 func withMarker(text string) string {
 	t := strings.TrimSpace(text)
 	switch {
