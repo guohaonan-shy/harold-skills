@@ -3042,7 +3042,7 @@
       "command": "issues note",
       "module": "issues",
       "use": "note <docs> <n> <body-file>",
-      "summary": "在 #n 上评论，第一行是 idea-loop 的标记（HTML 注释，不显示）；带 --supersede 时发出成功后自动隐藏此前未隐藏的旧 idea-loop 评论",
+      "summary": "在 #n 上评论，第一行是 idea-loop 的标记（Markdown 引用注释，不显示）；带 --supersede 时发出成功后自动隐藏此前未隐藏的旧 idea-loop 评论",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
