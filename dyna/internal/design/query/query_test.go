@@ -641,6 +641,69 @@ func TestCliUsageErrorsAndANonRepositoryRootExit2(t *testing.T) {
 	match(t, errText, "不是目标仓库的根")
 }
 
+func TestCliJSONFlagAcceptedAtAnyPositionAndMatchesDefaultOutput(t *testing.T) {
+	root := repoOf(t, deltaFiles())
+
+	baseOut, baseErr, baseCode := cliRun(root, "refs", "NavBar")
+	eq(t, baseCode, 0, baseErr)
+	eq(t, baseErr, "")
+
+	for _, args := range [][]string{
+		{root, "refs", "NavBar", "--json"},
+		{"--json", root, "refs", "NavBar"},
+		{root, "--json", "refs", "NavBar"},
+		{root, "refs", "--json", "NavBar"},
+		{root, "refs", "NavBar", "--json", "--json"},
+	} {
+		out, errText, code := cliRun(args...)
+		eq(t, code, 0, strings.Join(args, " ")+": "+errText)
+		eq(t, errText, "", strings.Join(args, " "))
+		eq(t, out, baseOut, strings.Join(args, " "))
+	}
+
+	deltaOut, deltaErr, deltaCode := cliRun(root, "state", "cookbook--share-sheet", "--delta", fixture.SpecSlug)
+	eq(t, deltaCode, 0, deltaErr)
+	for _, args := range [][]string{
+		{root, "--json", "state", "cookbook--share-sheet", "--delta", fixture.SpecSlug},
+		{root, "state", "cookbook--share-sheet", "--delta", fixture.SpecSlug, "--json"},
+	} {
+		out, errText, code := cliRun(args...)
+		eq(t, code, 0, strings.Join(args, " ")+": "+errText)
+		eq(t, errText, "", strings.Join(args, " "))
+		eq(t, out, deltaOut, strings.Join(args, " "))
+	}
+
+	archiveRoot := repoOf(t, fixture.Compliant())
+	codeRoot, first := twoCommits(t, func(r string) {
+		writeFile(t, r, "src/pages/pantry.tsx", "export default 3;\n")
+	})
+	affectedOut, affectedErr, affectedCode := cliRun(archiveRoot, "affected", first, "--code-root", codeRoot)
+	eq(t, affectedCode, 0, affectedErr)
+	for _, args := range [][]string{
+		{archiveRoot, "affected", first, "--code-root", codeRoot, "--json"},
+		{"--json", archiveRoot, "affected", first, "--code-root", codeRoot},
+	} {
+		out, errText, code := cliRun(args...)
+		eq(t, code, 0, strings.Join(args, " ")+": "+errText)
+		eq(t, errText, "", strings.Join(args, " "))
+		eq(t, out, affectedOut, strings.Join(args, " "))
+	}
+}
+
+func TestCliUsageErrorWithJSONFlagListsJSONInUsageAndRegistersFlag(t *testing.T) {
+	root := repoOf(t, fixture.Compliant())
+	out, errText, code := cliRun(root, "page", "--json")
+	eq(t, code, 2)
+	eq(t, out, "")
+	match(t, errText, `\[--json\]`)
+
+	f := Command().Flags().Lookup("json")
+	if f == nil {
+		t.Fatal("expected --json flag to be registered on query command")
+	}
+	eq(t, f.Value.Type(), "bool")
+}
+
 func TestEveryOtherEntryCanReadTheArchiveAfterTheChange(t *testing.T) {
 	root := repoOf(t, deltaFiles())
 	after := archiveWith(t, root, fixtureSlug)
