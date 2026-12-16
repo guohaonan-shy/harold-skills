@@ -11,9 +11,12 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 // The marker is defined once, in the dyna command that posts the comments (`dyna issues note` / `set --comment`).
 const GO_STATE = fileURLToPath(new URL('../../dyna/internal/issues/state.go', import.meta.url));
-const AI_MARKER = (readFileSync(GO_STATE, 'utf8').match(/const AIMarker = "([^"]+)"/) || [])[1];
-test('dyna defines the comment marker (const AIMarker in dyna/internal/issues/state.go)', () => {
+const GO_STATE_SRC = readFileSync(GO_STATE, 'utf8');
+const AI_MARKER = (GO_STATE_SRC.match(/const AIMarker = "([^"]+)"/) || [])[1];
+const LEGACY_HTML_MARKER = (GO_STATE_SRC.match(/const legacyHTMLMarker = "([^"]+)"/) || [])[1];
+test('dyna defines the comment marker (const AIMarker and legacyHTMLMarker in dyna/internal/issues/state.go)', () => {
   assert.ok(AI_MARKER, 'dyna/internal/issues/state.go has no `const AIMarker = "…"`');
+  assert.ok(LEGACY_HTML_MARKER, 'dyna/internal/issues/state.go has no `const legacyHTMLMarker = "…"`');
 });
 const OLD_PREFIX = '🤖 idea-loop：';
 const SIGNATURE = '由 Claude 代发';
@@ -44,6 +47,17 @@ test('the old 「🤖 idea-loop：」 prefix is written only where it is recogni
   assert.deepEqual(hits, []);
 });
 
+test('the legacy HTML comment marker is written only where it is named as the old form (旧)', () => {
+  const hits = [];
+  for (const f of all) {
+    if (RECOGNISES_OLD.has(f.rel)) continue;
+    f.lines.forEach((l, i) => {
+      if (l.includes(LEGACY_HTML_MARKER) && !l.includes('旧')) hits.push(`${f.rel}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(hits, []);
+});
+
 test('nothing in the plugin says a comment is posted on Claude\'s behalf or in a person\'s name', () => {
   const hits = [];
   for (const f of all) {
@@ -67,7 +81,12 @@ test('the marker rule is written once, in issues 「评论」; the places that r
   assert.match(section, /--supersede/, 'issues 「评论」 must point to --supersede');
   assert.match(section, /dyna issues hide/, 'issues 「评论」 must point to dyna issues hide');
   assert.match(section, /dyna issues show/, 'issues 「评论」 must point state/branch/spec/PR reads to dyna issues show');
+  const github = all.find((f) => f.rel === 'skills/engineering/issues/references/github.md').lines.join('\n');
+  assert.ok(!github.includes(AI_MARKER), 'github.md must point to issues 「评论」 instead of repeating AIMarker');
+  assert.doesNotMatch(github, new RegExp(`第一行是\\s*\`?${LEGACY_HTML_MARKER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`), 'github.md must not describe the legacy HTML marker as the active marker');
+  assert.match(github, /minimizeComment/, 'github.md must state minimizeComment for hiding');
   const linear = all.find((f) => f.rel === 'skills/engineering/issues/references/linear.md').lines.join('\n');
+  assert.ok(!linear.includes(AI_MARKER), 'linear.md must point to issues 「评论」 instead of repeating AIMarker');
   assert.doesNotMatch(linear, /不加标记/, 'linear.md must not say Linear omits the marker');
   assert.match(linear, /commentResolve/, 'linear.md must state commentResolve for hiding');
   for (const rel of ['skills/engineering/issue-session/SKILL.md', 'skills/engineering/issue-dispatch/references/morning-summary.md', 'skills/engineering/issue-session/references/draft-spec.md', 'agents/issue-triager.md']) {

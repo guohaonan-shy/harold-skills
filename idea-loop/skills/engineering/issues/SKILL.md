@@ -87,8 +87,8 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 
 面向人看；状态/分支/spec/PR 读 `dyna issues show`。
 
-- **写/隐藏**：`dyna issues note` / `set --comment` 双端自动加 `<!-- idea-loop -->`；`--supersede` 隐藏旧自动评论（不碰人写的），清理用 `dyna issues hide`。
-- **读**：看最近一条未隐藏的带标记评论了解方案或暂停原因。
+- **写/隐藏**：`dyna issues note` / `set --comment` 双端加 `[//]: # (idea-loop)`（兼容旧标记见参考）；`--supersede` 隐藏旧自动评论（不碰人写），清理用 `dyna issues hide`。
+- **读**：看最近一条未隐藏的带标记评论。
 
 ## blocked by、相关与先放着
 

@@ -17,7 +17,7 @@
 | 重复 | issue relation「duplicate」，由 `set canceled --duplicate-of` 挂 |
 | 父子关系 | 平台原生的 sub-issue：子 issue 的 parent 是父 issue；`dyna issues read` 读出它的父 issue，`sub list` 列出子 issue |
 | 挂着的 PR | PR 标题前缀 `[<号>]`，正文第一行 `Linear: <号>`；平台据此把 PR 挂到 issue 上 |
-| 评论 | comment，双端统一在正文第一行加隐藏标记（见 `issues` 的「评论」）；`--supersede` / `hide` 调 GraphQL `commentResolve` 隐藏根评论 |
+| 评论 | comment，双端统一第一行加隐藏标记加空行（见 `issues` 的「评论」，兼容旧标记 `<!-- idea-loop -->` 与旧前缀「🤖 idea-loop：」）；`--supersede` / `hide` 调 GraphQL `commentResolve` 隐藏根评论 |
 | 附件 | 正文与评论里 `uploads.linear.app` 的图要带 key 才拿得到：`dyna issues read` 下到本机，输出的 `files` 给本地路径 |
 
 ## 每个操作
