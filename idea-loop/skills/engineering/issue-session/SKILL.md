@@ -24,8 +24,8 @@ argument-hint: "<issue 号>"
 
 ## 开场
 
-1. **在哪**：开在项目 clone 里（调度这样开）的，第 4 步自己建 worktree；已在只给你用的 worktree 里就用它；跟别的会话共用的，停下告诉人。
-2. **认领**：`dyna issues show <docs> $ARGUMENTS` 读状态/分支/spec/PR（triage 阶段 `branch: null` 正常）；有 `<docs>/raw/issues/$ARGUMENTS.md` 就读；`dyna issues read <docs> $ARGUMENTS` 读全文与评论（照 `idea-loop:issues` 的「评论」；子 issue 调它看「一组」）。按状态走：
+1. **在哪**：在项目 clone 里第 4 步自建 worktree；已在专用 worktree 里就用它；与他会话共用则停下告诉人。
+2. **认领**：`dyna issues show <docs> $ARGUMENTS` 读状态/分支/spec/PR；有 `<docs>/raw/issues/$ARGUMENTS.md` 就读；`dyna issues read <docs> $ARGUMENTS` 读全文与评论（照 `idea-loop:issues` 的「评论」；子 issue 调它看「一组」）。按状态走：
    - backlog：人在接手它。`dyna issues set <docs> triage $ARGUMENTS`，走 triage 会话；triage 为「不用」（`set triage` 被拒）则留在 backlog、照 triage 会话评估并按其第 3 步翻 todo 去「收尾」。
    - triage：人在接着评估，走 triage 会话。
    - in-design：走设计会话（调度开出来的就是它）。
@@ -36,7 +36,7 @@ argument-hint: "<issue 号>"
 3. **归位**：用『会话管理』的「分组」把自己归到认领后状态对应的分组，标题改成「<仓库名>#<号> <标题>」；没有分组就跳过。
 4. **自己的 worktree**（开在 clone 里才做）：`dyna worktree add <号>-<slug> --repo <clone> --base <主分支>`，照『会话管理』的「进自己的 worktree」进去；triage 会话不切分支，知识库落地见 `idea-loop:wiki-conventions`（参数见 [references/own-worktree.md](references/own-worktree.md)）。
 
-完成条件：会话在自己的 worktree 里、在当前路的分组里（没有分组就免），issue 状态是这条路认领成的那个。
+完成条件：在专用 worktree 与对应分组里（无分组免），状态已认领。
 
 ## triage 会话
 
@@ -70,6 +70,6 @@ issue 关了（done、canceled）、翻出这一路或先放着后，照 [refere
 
 ## 边界
 
-- 只做这一个 issue。路上发现的别的问题，照 `idea-loop:issues` 的「开一个 issue」开出去。
+- 只做这一个 issue。路上发现的别的问题，先过 `idea-loop:issues` 的价值门槛，真有痛点且值得做才照 `idea-loop:issues` 的「开一个 issue」开出去，低痛点直接放弃不记。
 - 任何时候停下问人，先照会话已加载的用户规则（`~/home/AGENTS.md`）的「停下问我」。两道题以上、或要先讲背景的，照 `idea-loop:grill` 的问法写在正文里；弹框只放一道短的单选题。讨论中冒出范围题（并进当前 PR 还是另开）时，读 [references/scope-question.md](references/scope-question.md)。
 - issue 的状态只走 `issues`；分组只移动你自己。

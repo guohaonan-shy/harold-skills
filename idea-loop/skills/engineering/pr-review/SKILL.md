@@ -17,7 +17,7 @@ description: PR review 与合并（含归档与翻状态）：在 open 的 PR �
 
 ## 全局验证
 
-跨模型评审开跑前，先验 PR 是否解决了 spec 写的问题（输入、核对、限时、夜间模式与重验分档见 [`references/global-verify.md`](references/global-verify.md)）：
+跨模型评审开跑前，先验 PR 是否解决了 spec 写的问题、受影响路径与埋点（输入、核对、限时、夜间模式与重验分档见 [`references/global-verify.md`](references/global-verify.md)）：
 
 1. 按分档决定是否重验；需要验时照『子代理』能力起 `idea-loop:verifier`，核对两边原始记录与提交号一致（缺则退回补一次，仍缺记「判断不了」）。
 2. 结论记进 `<loop>` 为本轮 `verify` 条目（`dyna pr loop next <loop> verify`）。

@@ -74,7 +74,7 @@ test('home\'s fixed text writes a question as problem (with a view), options (co
   assert.ok(start >= 0, 'the question bullet is missing');
   const bullet = rules.slice(start, rules.indexOf('\n\n', start));
   const parts = bullet.split('\n').filter((l) => l.startsWith('  - '));
-  assert.equal(parts.length, 5, 'five parts: problem, options, examples, recommendation, and the sub-item for what was decided for the human');
+  assert.equal(parts.length, 6, 'six parts: problem, options, examples, value gate for opening an issue, recommendation, and the sub-item for what was decided for the human');
   assert.match(parts[0], /^  - \*\*问题\*\*/);
   assert.match(parts[0], /视图/);
   assert.match(parts[0], /`idea-loop:evidence`/, 'which view to use is decided by evidence');
@@ -84,8 +84,9 @@ test('home\'s fixed text writes a question as problem (with a view), options (co
   assert.match(parts[2], /^  - \*\*例子\*\*/);
   assert.match(parts[2], /打开原文核过/);
   assert.match(parts[2], /假设/);
-  assert.match(parts[3], /^  - \*\*推荐\*\*/);
-  assert.match(parts[4], /^  - \*\*替我定掉、交给我的\*\*/);
+  assert.match(parts[3], /^  - \*\*「另开 issue」选项先过价值门槛并痛点前置\*\*/);
+  assert.match(parts[4], /^  - \*\*推荐\*\*/);
+  assert.match(parts[5], /^  - \*\*替我定掉、交给我的\*\*/);
   assert.match(bullet, /实现卡住停下的/);
   assert.match(bullet, /review 里要我决定的/);
 });
