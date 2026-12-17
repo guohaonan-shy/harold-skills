@@ -60,7 +60,9 @@ test('the 验证 row: rule-tickets.md names the five ways and the row; the imple
   for (const way of ['不改行为', '判不了']) assert.ok(doc.includes(`**${way}**`), `rule-tickets.md 缺方式「${way}」`);
   assert.match(doc, /大用例待跑/, '结果有「过」「大用例待跑」');
   assert.match(doc, /你不能自己把别的方式改成判不了/, '执行方不自己改成判不了');
-  const verified = implementer.slice(implementer.indexOf('verified:'), implementer.indexOf('found:'));
+  const handback = read('skills', 'engineering', 'implement', 'references', 'handback.md');
+  assert.match(implementer, /handback\.md/, 'implementer 交回指向 handback.md');
+  const verified = handback.slice(handback.indexOf('verified:'), handback.indexOf('found:'));
   assert.match(verified, /^\s*- 验证 \| <文件> \| <方式> \| <用例名 \/ 检查名 \/ 原因> \| <结果>/m, '`verified` 要有验证行');
   const pointer = implementer.split('\n').find((l) => l.includes('怎么证明 skill 真的变了'));
   assert.match(pointer, /rule-tickets\.md/, '指针指向 rule-tickets.md');
@@ -75,7 +77,8 @@ test('the implementer\'s 写法规范 step names writing-for-agents directly for
 });
 
 test('implementer hand-back: a 杠杆 line per changed file, and the standards line says 调 when it called the skill', () => {
-  const format = implementer.slice(implementer.indexOf('verified:'));
+  const handback = read('skills', 'engineering', 'implement', 'references', 'handback.md');
+  const format = handback.slice(handback.indexOf('verified:'));
   const verified = format.slice(0, format.indexOf('found:'));
   assert.match(verified, /^\s*- 杠杆 \| <[^>]+> \| <[^>]+>/m, '`verified` 要有「杠杆 | <文件> | <杠杆>」这种行');
   assert.match(verified, /writing-for-agents 里的叫法/, '杠杆的叫法用 writing-for-agents 里的词');

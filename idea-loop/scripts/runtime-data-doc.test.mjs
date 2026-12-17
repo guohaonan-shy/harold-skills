@@ -245,3 +245,64 @@ test('playwright-cli.md says it holds in every runtime and covers every part of 
   }
   assert.doesNotMatch(cli, /mcp__playwright|npx -y @playwright\/cli/);
 });
+
+test('orca-antigravity 「子代理」 routes write/command roles through TypeName "self" and loads agents/<role>.md in the kickoff', () => {
+  const root = mkdtempSync(join(tmpdir(), 'runtime-agy-subagent-'));
+  try {
+    const home = join(root, 'home');
+    mkdirSync(home, { recursive: true });
+    const env = {
+      IDEA_LOOP_PLUGIN_ROOT: pluginRoot,
+      IDEA_LOOP_HOME: home,
+      HOME: root,
+      ORCA_APP_VERSION: '1.4.300',
+      ANTIGRAVITY_APP_DATA_DIR: join(root, 'agy'),
+    };
+    const res = runDyna(['runtime', 'show', '子代理'], { env, cwd: root });
+    assert.equal(res.status, 0, res.stderr);
+    const sub = res.stdout;
+
+    assert.match(sub, /默认[^\n]*(只读|无写文件)[^\n]*`TypeName: "self"`/, 'overview states why write/command roles use TypeName: "self"');
+
+    const tableRows = sub.split('\n').filter((l) => l.startsWith('|')).slice(2);
+    const rowFor = (role) => tableRows.find((l) => l.includes(`\`${role}\``));
+
+    const selfRoles = [
+      ['explorer', 'flash'],
+      ['issue-triager', 'flash'],
+      ['adr-reconciler', 'inherit'],
+      ['design-steward', 'inherit'],
+      ['ui-reviewer', 'inherit'],
+      ['uiux-imaginer', 'inherit'],
+      ['verifier', 'inherit'],
+      ['implementer', 'inherit'],
+      ['memory-mechanizer', 'inherit'],
+    ];
+    for (const [role, model] of selfRoles) {
+      const row = rowFor(role);
+      assert.ok(row, `missing roster row for ${role}`);
+      assert.match(row, /`TypeName: "self"`/, `${role} row must use TypeName: "self"`);
+      assert.match(row, new RegExp(`\`Model: "${model}"\``), `${role} row must keep Model: "${model}"`);
+      assert.match(row, /`Workspace: "inherit"`/, `${role} row must keep Workspace: "inherit"`);
+    }
+
+    const uiMasterRow = rowFor('ui-master');
+    assert.ok(uiMasterRow, 'missing roster row for ui-master');
+    assert.match(uiMasterRow, /`TypeName: "ui-master"`/, 'ui-master stays on its native role');
+    assert.doesNotMatch(uiMasterRow, /`TypeName: "self"`/, 'ui-master does not switch to self');
+    for (const writeDesignRole of ['adr-reconciler', 'design-steward', 'ui-reviewer', 'uiux-imaginer']) {
+      assert.ok(!uiMasterRow.includes(`\`${writeDesignRole}\``), `ui-master must be on its own row separate from ${writeDesignRole}`);
+    }
+
+    const researchRow = tableRows.find((l) => l.includes('`TypeName: "research"`'));
+    assert.ok(researchRow, 'missing roster row for pure read-only research tasks');
+    assert.ok(!researchRow.includes('`explorer`'), 'pure read-only research row must be separate from explorer');
+
+    const dispatch = sub.split('\n').find((l) => l.startsWith('- **派一个子代理**'));
+    assert.ok(dispatch, 'missing 派一个子代理 item');
+    assert.match(dispatch, /`TypeName: "self"`[^\n]*`[^`\n]*agents\/<角色>\.md`/, 'dispatch item requires reading agents/<角色>.md when using self');
+    assert.match(dispatch, /无独立定义文件|memory-mechanizer/, 'dispatch item notes roles without a standalone agent definition file');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

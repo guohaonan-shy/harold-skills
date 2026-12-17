@@ -115,11 +115,6 @@ test('发送: deletes leftover draft by draft id; when unable, checks newer mail
   assert.match(tell, /没删掉的草稿[^\n]*按主题[^\n]*新版[^\n]*结论|没删掉的草稿[^\n]*结论/);
 });
 
-test('SKILL.md body stays within the 4500-character line', () => {
-  const n = [...body(SKILL).replace(/^\n/, '')].length;
-  assert.ok(n <= 4500, `${n} characters`);
-});
-
 test('发送: starts only from the human saying 发外联邮件, reads 待发送 rows with a draft id, flips to 已发送 and saves', () => {
   const s = ref('send.md');
   assert.match(s, /发外联邮件/);

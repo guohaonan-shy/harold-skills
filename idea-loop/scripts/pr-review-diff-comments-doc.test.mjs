@@ -1,6 +1,6 @@
 /**
  * Doc test — pr-review's Standards axis carries the diff-only code comment audit with its 5-item allowlist and
- * 4 violation categories, wired from codex-standards.md, while keeping pr-review/SKILL.md within 4500 chars.
+ * 4 violation categories, wired from codex-standards.md.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,6 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'skills', 'engineering', 'pr-review');
-const skill = readFileSync(join(dir, 'SKILL.md'), 'utf8');
 const standards = readFileSync(join(dir, 'references', 'review-standards.md'), 'utf8');
 const codexStandards = readFileSync(join(dir, 'references', 'codex-standards.md'), 'utf8');
 
@@ -42,9 +41,4 @@ test('review-standards.md defines diff-only comment audit with 5 allowlist items
 test('codex-standards.md points the Standards reviewer at Diff 注释审计', () => {
   assert.match(codexStandards, /Diff 注释审计/);
   assert.match(codexStandards, /rule\.file/);
-});
-
-test('pr-review SKILL.md stays within 4500 body chars', () => {
-  const body = skill.replace(/^---\n[\s\S]*?\n---\n/, '');
-  assert.ok([...body].length <= 4500, `pr-review SKILL.md body is ${[...body].length} chars (> 4500)`);
 });

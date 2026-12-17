@@ -75,10 +75,16 @@ test('外部工具命令的归类: four classes, each with what to write', () =>
   assert.match(s, /换路/);
 });
 
-test('4500 线: the cap, the headroom, and references measured with their skill', () => {
+test('4500 线: safety-net cap matches skill-lint (4500), drops 500-char headroom, names code/lint and review growth report, and measures references with their skill', () => {
+  const skillLintGo = readFileSync(join(pluginRoot, '..', 'dyna', 'internal', 'spec', 'skilllint.go'), 'utf8');
+  const maxChars = (skillLintGo.match(/const MaxSkillBodyChars = (\d+)/) || [])[1];
+  assert.equal(maxChars, '4500', 'dyna/internal/spec/skilllint.go MaxSkillBodyChars 应保持 4500');
   const s = section('4500 线');
-  assert.match(s, /4500/);
-  assert.match(s, /500 字余量/);
+  assert.match(s, new RegExp(maxChars));
+  assert.doesNotMatch(s, /500 字余量/);
+  assert.match(s, /防静默失控的兜底红线/);
+  assert.match(s, /代码或 lint 替代散文/);
+  assert.match(s, /review.*字数增长报告/);
   assert.match(s, /LC_ALL=en_US\.UTF-8 wc -m/);
   assert.match(s, /参考文件不受/);
   assert.match(s, /一起量/);
@@ -88,7 +94,7 @@ test('规矩的归属: sixteen rules, each owned by one place', () => {
   const rows = tableRows(section('规矩的归属'));
   assert.equal(rows.length, 16);
   const owned = rows.map((r) => r.split('|')[2]?.trim() ?? '');
-  for (const o of ['evidence', 'pr-review', 'wiki-conventions', 'issues', 'pr', 'tdd', 'dyna runtime show', 'writing-for-agents', 'implementer', 'dreaming', 'design-studio:ui-reviewer']) {
+  for (const o of ['evidence', 'pr-review', 'wiki-conventions', 'issues', 'pr', 'tdd', 'dyna runtime show', 'writing-for-agents', 'implementer', 'dreaming', 'design-studio:ui-reviewer', 'design-studio:check-acceptance', 'dyna design acceptance result']) {
     assert.ok(owned.some((c) => c.includes(`\`${o}`)), `no row is owned by ${o}`);
   }
   assert.equal(owned.filter((c) => c.startsWith('`issues`')).length, 3, 'status / body format, the comment marker and the Linear way are owned by issues');
@@ -98,7 +104,17 @@ test('规矩的归属: sixteen rules, each owned by one place', () => {
   assert.ok(rows.some((r) => /第 1 轮 review 把实现期间开的存量 issue/.test(r) && r.includes('`pr-review`')));
   assert.ok(rows.some((r) => /交回前要跑的那一组测试/.test(r) && r.includes('implementer')));
   assert.ok(rows.some((r) => /dreaming 的收尾/.test(r) && r.includes('proposal-table.md')));
-  assert.ok(rows.some((r) => /result\.json/.test(r) && r.includes('`design-studio:ui-reviewer`')));
+  assert.ok(
+    rows.some(
+      (r) =>
+        /result\.json/.test(r) &&
+        r.includes('`design-studio:ui-reviewer`') &&
+        r.includes('`design-studio:check-acceptance`') &&
+        r.includes('`dyna design acceptance result`') &&
+        r.includes('`ui-walkthrough.md`'),
+    ),
+    'result.json 一行应同时登记 ui-reviewer、check-acceptance、dyna design acceptance result 与 ui-walkthrough.md 四方归属',
+  );
   assert.ok(rows.some((r) => /证据怎么写/.test(r) && r.includes('`evidence`')), '证据一项归 evidence');
   assert.ok(rows.some((r) => /依据只认四种/.test(r) && r.includes('`pr-review`')), '依据一项归 pr-review 的 review 标准');
   assert.ok(rows.some((r) => /停不停下/.test(r) && r.includes('用户规则')), '停不停下一项归用户规则');

@@ -13,7 +13,7 @@
 | 否定句只用在硬护栏上，后面跟着该做什么 | 照「引导词」末段 | 判断：Standards 轴 |
 | 反复出现的长句定义收成一个词 | 先找现成的词。例：「快、确定、开销低」→ *tight*；「一个你信得过的循环」→ *red*，把含糊的关口变成二值可观察的状态（循环在这个 bug 上要么变 *red*，要么没有）。新词只在这一份 skill 内定义，不进术语表；要进术语表的，停下问人 | 判断：Standards 轴 |
 | 共享的规矩只写一处 | 别处只留指针，不转述；规矩归谁照「规矩的归属」 | 判断：Standards 轴 |
-| 调命令行用 `dyna <模块> <命令>` | 命令名以命令行的当前快照为准（`dyna/registry/current.json`，main 上的命令树） | 机械：`scripts/dyna-scan.test.mjs` 绿 |
+| 调命令行用 `dyna <模块> <命令>` | 命令名以 `dyna registry` 的当前快照（main 上的命令树）为准 | 机械：`dyna` 命令扫描测试绿 |
 | 不写外部工具的具体命令和次序 | 照「外部工具命令的归类」 | 搜索，见下面「判法」 |
 
 判法（机械的两条；其余交给 review 的 Standards 轴）：
@@ -41,7 +41,7 @@ skill 和 agent 定义里每一处外部命令（`gh`、`git` 这类）按四类
 
 ## 4500 线
 
-`SKILL.md` 与 agent 定义的主体都不超过 4500 字，给以后加分支留至少 500 字余量。主体是去掉文件开头 frontmatter 之后的部分，量法：
+`SKILL.md` 与 agent 定义的主体不超过 4500 字（由 `dyna spec skill-lint` 守门）；这是防静默失控的兜底红线，不是目标字数。真正精简靠用代码或 lint 替代散文、外置低频分支，以及 review 时的字数增长报告。主体是去掉文件开头 frontmatter 之后的部分，量法：
 
 ```
 awk 'f>=2; /^---$/{f++}' <文件> | LC_ALL=en_US.UTF-8 wc -m
@@ -66,7 +66,7 @@ awk 'f>=2; /^---$/{f++}' <文件> | LC_ALL=en_US.UTF-8 wc -m
 | 第 1 轮 review 把实现期间开的存量 issue 列进「已按规则处理」 | `pr-review` 的 Review 汇报 |
 | 执行方交回前要跑的那一组测试 | `implementer` 定义「做」里「交回前跑」 |
 | dreaming 的收尾（推送三种情况、回滚、中间物清理、幂等） | `dreaming` 的 `proposal-table.md`「收尾」 |
-| UI 走查与归档的结果（`result.json`）长什么样 | `design-studio:ui-reviewer` 的定义；怎么换成 review 候选归 `pr-review` 的 `ui-walkthrough.md` |
+| UI 走查与归档的结果（`result.json`） | 形状归 `design-studio:ui-reviewer` 的定义；拦与不拦（`findings.kind`、`advice`）归 `design-studio:check-acceptance`，`result` 由 `dyna design acceptance result` 算；怎么换成 review 候选归 `pr-review` 的 `ui-walkthrough.md` |
 | PR 描述、PR 从 spec 提交就挂着 | `pr` |
 | red → green、什么测试值得留、只在系统边界 mock | `tdd` |
 | 运行环境的能力做法 | `dyna runtime show <能力>` |
