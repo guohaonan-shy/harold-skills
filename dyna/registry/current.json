@@ -1140,7 +1140,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "子会话用的 agent（不给用控制台默认）"
+          "description": "子会话用的 agent（不给读 dyna env 的 design.agent，仍空用控制台默认）"
         },
         {
           "name": "block",
@@ -1164,6 +1164,13 @@
           "description": "所属设计名（docs/design/tmp/<设计名>/）"
         },
         {
+          "name": "effort",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "子会话的思考强度（不给读 dyna env 的 design.part.effort，回退 design.effort；需配模型）"
+        },
+        {
           "name": "intent",
           "kind": "flag",
           "required": false,
@@ -1183,6 +1190,13 @@
           "required": false,
           "value": "string",
           "description": "打磨类型：component 或 motion"
+        },
+        {
+          "name": "model",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "子会话用的模型 id（不给读 dyna env 的 design.model）"
         },
         {
           "name": "note",
@@ -5247,6 +5261,13 @@
           "description": "用哪个 agent；不给用控制台的默认 agent"
         },
         {
+          "name": "effort",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "模型的思考强度（如 low / medium / high，需配 --model）"
+        },
+        {
           "name": "focus",
           "kind": "flag",
           "required": false,
@@ -5259,6 +5280,13 @@
           "required": false,
           "value": "bool",
           "description": "打印 JSON"
+        },
+        {
+          "name": "model",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "用哪个模型 id；不给用默认"
         },
         {
           "name": "prompt",
@@ -5363,7 +5391,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "chat 用哪个 agent；不给用控制台的默认 agent"
+          "description": "chat 用哪个 agent；不给用控制台的默认 agent（in-design 会先读 dyna env 的 design.agent）"
         },
         {
           "name": "base",
@@ -5378,6 +5406,13 @@
           "required": false,
           "value": "string",
           "description": "分支；只有 origin 有时先在本地建出来；不给由控制台定"
+        },
+        {
+          "name": "effort",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "模型的思考强度（如 low / medium / high，需配 --model；in-design 会先读 dyna env 的 design.effort）"
         },
         {
           "name": "group",
@@ -5399,6 +5434,13 @@
           "required": false,
           "value": "bool",
           "description": "打印 JSON"
+        },
+        {
+          "name": "model",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "chat 用哪个模型 id；不给用默认（in-design 会先读 dyna env 的 design.model）"
         },
         {
           "name": "name",

@@ -180,7 +180,26 @@ func Command(d Deps) *cobra.Command {
 	open := leaf("open", "开一个工作区（--repo 的 worktree），给了 --prompt 就在里面开一个 chat 并发出它；再按 --title、--group 归位。打印工作区（路径、分支、标题、分组）和 chat 的会话 id；开了但归位没成也退出 1，报错里有路径和会话 id",
 		func(c console.Console, cmd *cobra.Command, args []string) error {
 			o := console.OpenOptions{Repo: str(cmd, "repo"), Name: str(cmd, "name"), Branch: str(cmd, "branch"), Base: str(cmd, "base"),
-				Title: str(cmd, "title"), Group: str(cmd, "group"), Issue: str(cmd, "issue"), Agent: str(cmd, "agent"), Prompt: str(cmd, "prompt")}
+				Title: str(cmd, "title"), Group: str(cmd, "group"), Issue: str(cmd, "issue"),
+				Agent: str(cmd, "agent"), Model: str(cmd, "model"), Effort: str(cmd, "effort"), Prompt: str(cmd, "prompt")}
+			if o.Group == "in-design" && o.Prompt != "" {
+				pref, err := env.ResolveDesignLaunch(env.ResolveOptions{
+					HomeDir:   home.Dir(d.env()),
+					LookupEnv: env.LookupEnvFunc(home.ResolveLookupEnv(d.LookupEnv, d.env())),
+				}, false)
+				if err != nil {
+					return err
+				}
+				if o.Agent == "" {
+					o.Agent = pref.Agent
+				}
+				if o.Model == "" {
+					o.Model = pref.Model
+				}
+				if o.Effort == "" && o.Model != "" {
+					o.Effort = pref.Effort
+				}
+			}
 			if err := projectWorkspace(d, &o, str(cmd, "project")); err != nil {
 				return err
 			}
@@ -203,13 +222,22 @@ func Command(d Deps) *cobra.Command {
 	open.Flags().String("title", "", "标题，如「<仓库名>#<号> <标题>」")
 	open.Flags().String("group", "", "分组：triage、in-design、in-progress、in-review、done")
 	open.Flags().String("issue", "", "关联的 issue：GitHub 的号（12），或 Linear 的号（FA-123）、链接；Linear 的挂成 Linear issue")
-	open.Flags().String("agent", "", "chat 用哪个 agent；不给用控制台的默认 agent")
+	open.Flags().String("agent", "", "chat 用哪个 agent；不给用控制台的默认 agent（in-design 会先读 dyna env 的 design.agent）")
+	open.Flags().String("model", "", "chat 用哪个模型 id；不给用默认（in-design 会先读 dyna env 的 design.model）")
+	open.Flags().String("effort", "", "模型的思考强度（如 low / medium / high，需配 --model；in-design 会先读 dyna env 的 design.effort）")
 	open.Flags().String("prompt", "", "在工作区里开 chat 并发出的第一条消息；不给就只开工作区")
 
 	chat := leaf("chat", "在已有工作区里开一个 chat 并发出 --prompt，打印会话 id",
 		func(c console.Console, cmd *cobra.Command, args []string) error {
 			focus, _ := cmd.Flags().GetBool("focus")
-			s, err := c.Chat(str(cmd, "workspace"), str(cmd, "agent"), str(cmd, "prompt"), focus)
+			s, err := c.Chat(console.ChatOptions{
+				Workspace: str(cmd, "workspace"),
+				Agent:     str(cmd, "agent"),
+				Model:     str(cmd, "model"),
+				Effort:    str(cmd, "effort"),
+				Prompt:    str(cmd, "prompt"),
+				Focus:     focus,
+			})
 			if err != nil {
 				return err
 			}
@@ -218,6 +246,8 @@ func Command(d Deps) *cobra.Command {
 	chat.Args = cobra.NoArgs
 	chat.Flags().String("workspace", "", "工作区路径")
 	chat.Flags().String("agent", "", "用哪个 agent；不给用控制台的默认 agent")
+	chat.Flags().String("model", "", "用哪个模型 id；不给用默认")
+	chat.Flags().String("effort", "", "模型的思考强度（如 low / medium / high，需配 --model）")
 	chat.Flags().String("prompt", "", "第一条消息")
 	chat.Flags().Bool("focus", false, "开完把焦点切到这个新 chat")
 

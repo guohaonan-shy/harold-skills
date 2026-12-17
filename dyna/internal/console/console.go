@@ -42,9 +42,19 @@ type OpenOptions struct {
 	Title, Group string
 	// Issue is the issue to link: a GitHub number, or a Linear key (FA-123) or URL; empty for none.
 	Issue string
-	// Prompt, when not empty, opens a chat in the workspace and sends it; Agent picks who runs the chat (empty is the
-	// console's default agent).
-	Prompt, Agent string
+	// Prompt, when not empty, opens a chat in the workspace and sends it; Agent/Model/Effort pick who runs the chat
+	// (empty is the console's default).
+	Prompt, Agent, Model, Effort string
+}
+
+// ChatOptions opens a chat in an existing workspace and sends a first prompt.
+type ChatOptions struct {
+	Workspace string
+	Agent     string
+	Model     string
+	Effort    string
+	Prompt    string
+	Focus     bool
 }
 
 // Workspace is one workspace on the board.
@@ -115,8 +125,8 @@ type Transcript struct {
 type Console interface {
 	// Open makes a workspace (and a chat in it when o.Prompt is set) and puts it under its title and group.
 	Open(o OpenOptions) (Opened, error)
-	// Chat opens a chat in an existing workspace and sends prompt; focus brings the new chat into view.
-	Chat(workspace, agent, prompt string, focus bool) (Session, error)
+	// Chat opens a chat in an existing workspace and sends prompt; Focus brings the new chat into view.
+	Chat(o ChatOptions) (Session, error)
 	// Send gives a session a message.
 	Send(session, text string) (Sent, error)
 	// Wait waits for the turn that took a message to end, at most limit in all.

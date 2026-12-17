@@ -17,6 +17,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/console"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/env"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
@@ -211,7 +212,9 @@ func startCommand(d Deps) *cobra.Command {
 	c.Flags().String("intent", "", "intent.md 绝对路径")
 	c.Flags().String("taste", "", "个人 TASTE.md 绝对路径")
 	c.Flags().String("parent", "", "主会话 id（默认读 ORCA_AGENT_SESSION_ID）")
-	c.Flags().String("agent", "", "子会话用的 agent（不给用控制台默认）")
+	c.Flags().String("agent", "", "子会话用的 agent（不给读 dyna env 的 design.agent，仍空用控制台默认）")
+	c.Flags().String("model", "", "子会话用的模型 id（不给读 dyna env 的 design.model）")
+	c.Flags().String("effort", "", "子会话的思考强度（不给读 dyna env 的 design.part.effort，回退 design.effort；需配模型）")
 	c.Flags().String("note", "", "人的原话或补充要求")
 	c.Flags().Bool("json", false, "打印 JSON")
 	registry.Mark(c, registry.CallerSession, "dyna design part start --part <名>")
@@ -275,7 +278,33 @@ func startCommand(d Deps) *cobra.Command {
 			res.Reason = err.Error()
 			return emit(cmd, res, fmt.Sprintf("已在当前会话降级准备打磨「%s」（%s），交接文件：%s", partName, res.Reason, briefPath))
 		}
-		sess, err := con.Chat(workspace, str(cmd, "agent"), kickoffPrompt(brief), true)
+		agent := str(cmd, "agent")
+		model := str(cmd, "model")
+		effort := str(cmd, "effort")
+		if pref, prefErr := env.ResolveDesignLaunch(env.ResolveOptions{
+			HomeDir:   home.Dir(d.env()),
+			LookupEnv: env.LookupEnvFunc(home.ResolveLookupEnv(nil, d.env())),
+		}, true); prefErr == nil {
+			if agent == "" {
+				agent = pref.Agent
+			}
+			if model == "" {
+				model = pref.Model
+			}
+			if effort == "" && model != "" {
+				effort = pref.Effort
+			}
+		} else {
+			return prefErr
+		}
+		sess, err := con.Chat(console.ChatOptions{
+			Workspace: workspace,
+			Agent:     agent,
+			Model:     model,
+			Effort:    effort,
+			Prompt:    kickoffPrompt(brief),
+			Focus:     true,
+		})
 		if err != nil {
 			res.Reason = err.Error()
 			return emit(cmd, res, fmt.Sprintf("开子会话未成，降级在当前会话打磨「%s」（%s），交接文件：%s", partName, res.Reason, briefPath))

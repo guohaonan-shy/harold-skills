@@ -16,12 +16,9 @@ import (
 )
 
 type fakeConsole struct {
-	chatWorkspace string
-	chatAgent     string
-	chatPrompt    string
-	chatFocus     bool
-	chatSession   console.Session
-	chatErr       error
+	chatOpts    console.ChatOptions
+	chatSession console.Session
+	chatErr     error
 
 	sentSession string
 	sentText    string
@@ -32,8 +29,8 @@ type fakeConsole struct {
 func (f *fakeConsole) Open(console.OpenOptions) (console.Opened, error) {
 	return console.Opened{}, nil
 }
-func (f *fakeConsole) Chat(workspace, agent, prompt string, focus bool) (console.Session, error) {
-	f.chatWorkspace, f.chatAgent, f.chatPrompt, f.chatFocus = workspace, agent, prompt, focus
+func (f *fakeConsole) Chat(o console.ChatOptions) (console.Session, error) {
+	f.chatOpts = o
 	return f.chatSession, f.chatErr
 }
 func (f *fakeConsole) Send(session, text string) (console.Sent, error) {
@@ -99,8 +96,8 @@ func TestStartOpensFocusedChildSessionAndFinishHandsOffToParent(t *testing.T) {
 	if startRes.Mode != "child-session" || startRes.SessionID != "child-123" {
 		t.Fatalf("unexpected start result: %+v", startRes)
 	}
-	if !fc.chatFocus || fc.chatWorkspace != dir || !strings.Contains(fc.chatPrompt, "/design-studio:polish-details") {
-		t.Fatalf("unexpected chat call: focus=%v ws=%q prompt=%q", fc.chatFocus, fc.chatWorkspace, fc.chatPrompt)
+	if !fc.chatOpts.Focus || fc.chatOpts.Workspace != dir || !strings.Contains(fc.chatOpts.Prompt, "/design-studio:polish-details") {
+		t.Fatalf("unexpected chat call: %+v", fc.chatOpts)
 	}
 	if _, err := os.Stat(startRes.BriefPath); err != nil {
 		t.Fatalf("brief.json missing: %v", err)
@@ -162,5 +159,41 @@ func TestStartFallsBackToInlineWhenRuntimeHasNoConsole(t *testing.T) {
 	}
 	if _, err := os.Stat(res.BriefPath); err != nil {
 		t.Fatalf("brief.json should still be written: %v", err)
+	}
+}
+
+func TestStartUsesDesignEnvModelAndPartEffortWithFlagOverride(t *testing.T) {
+	dir := t.TempDir()
+	homeDir := t.TempDir()
+	envJSON := `{"design.agent": "antigravity", "design.model": "claude-opus-5-5", "design.effort": "high", "design.part.effort": "medium"}`
+	if err := os.WriteFile(filepath.Join(homeDir, "env.json"), []byte(envJSON+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	fc := &fakeConsole{chatSession: console.Session{ID: "child-env"}}
+	deps := Deps{
+		Env: func(k string) string {
+			if k == "IDEA_LOOP_HOME" {
+				return homeDir
+			}
+			return ""
+		},
+		Cwd: dir,
+		Picker: func(home.Env, string) (console.Console, string, error) {
+			return fc, "orca", nil
+		},
+	}
+
+	if _, err := run(deps, "start", "--part", "Button", "--json"); err != nil {
+		t.Fatalf("start failed: %v", err)
+	}
+	if fc.chatOpts.Agent != "antigravity" || fc.chatOpts.Model != "claude-opus-5-5" || fc.chatOpts.Effort != "medium" {
+		t.Fatalf("want env defaults (antigravity/claude-opus-5-5/medium), got %+v", fc.chatOpts)
+	}
+
+	if _, err := run(deps, "start", "--part", "Button", "--effort", "high", "--json"); err != nil {
+		t.Fatalf("start override failed: %v", err)
+	}
+	if fc.chatOpts.Effort != "high" || fc.chatOpts.Model != "claude-opus-5-5" {
+		t.Fatalf("want flag override effort=high, got %+v", fc.chatOpts)
 	}
 }

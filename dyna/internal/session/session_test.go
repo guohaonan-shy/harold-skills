@@ -201,6 +201,61 @@ func TestOpenWithAPromptMakesAnIndependentChatWorkspaceOnTheDefaultAgentAndPutsI
 	}
 }
 
+func TestOpenInDesignAppliesDesignEnvModelAndEffortAndChatPassesFlags(t *testing.T) {
+	w := orcaWorld(t)
+	repo := newRepo(t)
+	write(t, filepath.Join(w.env["IDEA_LOOP_HOME"], "env.json"),
+		`{"design.model": "claude-opus-5-5", "design.effort": "high", "design.part.effort": "medium"}`+"\n")
+	ws := "/ws/12-design"
+	w.answer("agent-installed", map[string]any{"agents": []map[string]any{{"id": "antigravity", "default": true}}}, 0)
+	w.answer("worktree-create", map[string]any{
+		"worktree": orcaRow(ws, "issue/12-design", "12-design", "todo"),
+		"launch":   map[string]any{"outcome": map[string]any{"kind": "structured", "sessionId": "sess-d"}},
+	}, 0)
+	w.answer("worktree-set", map[string]any{"worktree": orcaRow(ws, "issue/12-design", "app#12 Design", "status-7")}, 0)
+
+	r := w.dyna(noCwd, "session", "open", "--repo", repo, "--name", "12-design", "--group", "in-design", "--prompt", "design #12", "--json")
+	if r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+	want := [][]string{
+		{"agent", "installed", "--json"},
+		{"worktree", "create", "--repo", "path:" + repo, "--name", "12-design", "--no-parent",
+			"--agent", "antigravity", "--surface", "chat", "--model", "claude-opus-5-5", "--effort", "high", "--prompt", "design #12", "--json"},
+		{"worktree", "set", "--worktree", "path:" + ws, "--workspace-status", "status-7", "--json"},
+	}
+	if got := w.calls(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("calls:\n%q\nwant\n%q", got, want)
+	}
+
+	// Non-design group ignores design.* defaults.
+	w2 := orcaWorld(t)
+	write(t, filepath.Join(w2.env["IDEA_LOOP_HOME"], "env.json"),
+		`{"design.model": "claude-opus-5-5", "design.effort": "high"}`+"\n")
+	w2.answer("agent-installed", map[string]any{"agents": []map[string]any{{"id": "antigravity", "default": true}}}, 0)
+	w2.answer("worktree-create", map[string]any{
+		"worktree": orcaRow(ws, "issue/13-triage", "13-triage", "todo"),
+		"launch":   map[string]any{"outcome": map[string]any{"kind": "structured", "sessionId": "sess-t"}},
+	}, 0)
+	w2.answer("worktree-set", map[string]any{"worktree": orcaRow(ws, "issue/13-triage", "13-triage", "todo")}, 0)
+	if r := w2.dyna(noCwd, "session", "open", "--repo", repo, "--name", "13-triage", "--group", "triage", "--prompt", "triage #13", "--json"); r.code != 0 {
+		t.Fatalf("%+v", r)
+	}
+	for _, call := range w2.calls() {
+		for _, arg := range call {
+			if arg == "--model" || arg == "--effort" {
+				t.Fatalf("triage open should not apply design model/effort: %q", call)
+			}
+		}
+	}
+
+	// Explicit --effort without --model fails clearly.
+	w3 := orcaWorld(t)
+	if r := w3.dyna(noCwd, "session", "chat", "--workspace", ws, "--effort", "high", "--prompt", "hi", "--json"); r.code != 1 || !strings.Contains(r.stderr, "--model") {
+		t.Fatalf("want error requiring --model, got %+v", r)
+	}
+}
+
 func TestOpenWithoutAPromptOnlyMakesTheWorkspaceAndTakesTheAgentNoOneAskedFor(t *testing.T) {
 	w := orcaWorld(t)
 	repo := newRepo(t)

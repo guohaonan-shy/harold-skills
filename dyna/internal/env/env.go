@@ -52,9 +52,18 @@ const (
 	KindPeriods  KeyKind = "periods"
 	KindSkip     KeyKind = "skip"
 	KindStatusID KeyKind = "status-id"
+	KindOptToken KeyKind = "opt-token"
 )
 
 const (
+	// KeyDesignAgent is the dyna env key for the optional agent override used by design sessions.
+	KeyDesignAgent = "design.agent"
+	// KeyDesignModel is the dyna env key for the optional model override used by design sessions.
+	KeyDesignModel = "design.model"
+	// KeyDesignEffort is the dyna env key for the optional reasoning effort used by overall design sessions.
+	KeyDesignEffort = "design.effort"
+	// KeyDesignPartEffort is the dyna env key for the optional reasoning effort used by part polish child sessions.
+	KeyDesignPartEffort = "design.part.effort"
 	// KeyOrcaStatusInDesign is the dyna env key for Orca's custom in-design board column id.
 	KeyOrcaStatusInDesign = "orca.status.in-design"
 	// DefaultOrcaStatusInDesign is the default board column id for in-design in Orca.
@@ -78,6 +87,10 @@ var (
 	envVarReplacer = strings.NewReplacer(".", "_", "-", "_")
 
 	closedKeys = []KeySpec{
+		{Name: KeyDesignAgent, Kind: KindOptToken, EnvVar: EnvVarName(KeyDesignAgent), Default: "", HasDefault: true},
+		{Name: KeyDesignEffort, Kind: KindOptToken, EnvVar: EnvVarName(KeyDesignEffort), Default: "", HasDefault: true},
+		{Name: KeyDesignModel, Kind: KindOptToken, EnvVar: EnvVarName(KeyDesignModel), Default: "", HasDefault: true},
+		{Name: KeyDesignPartEffort, Kind: KindOptToken, EnvVar: EnvVarName(KeyDesignPartEffort), Default: "", HasDefault: true},
 		{Name: "dispatch.cap.in-design", Kind: KindCap, EnvVar: EnvVarName("dispatch.cap.in-design"), Default: "4", HasDefault: true},
 		{Name: "dispatch.cap.in-progress", Kind: KindCap, EnvVar: EnvVarName("dispatch.cap.in-progress"), Default: "不设", HasDefault: true},
 		{Name: "dispatch.cap.in-review", Kind: KindCap, EnvVar: EnvVarName("dispatch.cap.in-review"), Default: "不设", HasDefault: true},
@@ -171,6 +184,12 @@ func Validate(key, raw string, rt RuntimeSource) (any, string, error) {
 		}
 		if !statusIDRe.MatchString(s) {
 			return nil, "", fmt.Errorf("看板状态 id「%s」不合法：只允许字母、数字和 . _ -，且不能以符号开头", raw)
+		}
+		return s, s, nil
+	case KindOptToken:
+		s := strings.TrimSpace(raw)
+		if strings.ContainsAny(s, " \t\r\n") {
+			return nil, "", fmt.Errorf("「%s」不能包含空白字符", raw)
 		}
 		return s, s, nil
 	case KindRuntime:
