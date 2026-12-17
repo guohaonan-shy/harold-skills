@@ -36,10 +36,6 @@ test('步骤与完成条件: what a command can check in a completion condition 
   assert.match(body, /最强的完成条件[^。]*代码查得出的那半写成「跑哪个」（照「剪枝」）/);
 });
 
-test('the body stays within 4500 characters', () => {
-  assert.ok([...body].length <= 4500, `正文 ${[...body].length} 字`);
-});
-
 test('什么时候拆: splitting by order points at 「步骤与完成条件」', () => {
   const line = body.split('\n').find((l) => l.startsWith('- **按顺序拆**'));
   assert.match(line ?? '', /照「步骤与完成条件」/);

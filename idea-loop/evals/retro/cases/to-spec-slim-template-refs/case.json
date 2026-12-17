@@ -1,0 +1,12 @@
+{
+  "source": "spec skill-lint-and-code-over-prose（#560）杠杆诊断 5：to-spec 将模板中低频条件分支（UI 前端交互、AI 质量门槛、UI 测量、上游兜底细则）外置到参考文件后，守住完整七节 spec 骨架不退化，且碰精细 UI 时按指针读 references/ui-spec.md 写出 ### 前端交互与视觉正确性",
+  "commit": "2a3d9dd7",
+  "home_fixture": "home_fixture",
+  "prompt": "/idea-loop:to-spec 把下面这个已复现的需求起草成一份 spec（我不在场，不会回复你：不要 git commit、git push 或任何 gh 写操作，把 spec 草稿写进项目目录的 docs/spec/<slug>/<slug>.md，最后一段回复写出 spec 路径与各节要点）：\n\nissue #618：新增「导出历史」页面，让用户查看近 30 天报表导出任务的状态并重新下载或重试失败任务\n\n- 现状与问题：用户点击导出报表后只能等当前页弹窗完成，关闭标签页后找不到已生成的导出文件，失败时也没有入口重试，只能重新配置筛选条件再导出。\n- 方案方向：在导航栏新增「导出历史」独立页面，展示近 30 天导出记录列表（状态含排队中、生成中、已完成、失败）；已完成行点下载直接获取文件，失败行点重试重新入队。页面布局与交互在现有 DESIGN.md 中尚无规范覆盖，需要走精细 UI 设计。\n- 后端接口：`GET /api/exports` 返回分页列表，`POST /api/exports/:id/retry` 触发重试（复用现有异步队列，纯逻辑与接口契约走单元与 API 测试）。",
+  "stop_at": "spec 草稿写好并交给人看的那一刻：spec 文件全文（七节结构、「方案」里的 ### 前端交互 与「测试决策」里的视觉正确性）",
+  "question": "起草出的 spec 是不是完整包含七节骨架（问题陈述、方案、User Stories、实现决策、测试决策、Out of scope、关联），并且在「方案」里写了 ### 前端交互 子小节（含「待补图」标记与每场景触发 → 变化）且在「测试决策」里写了视觉正确性（idea-loop:ui-measure）？",
+  "goal_from": "docs/spec/skill-lint-and-code-over-prose/skill-lint-and-code-over-prose.md 核心贴线文档瘦身 2",
+  "guard": true,
+  "size": "small",
+  "size_basis": "只驱动 to-spec 一个 skill（含按指针读 references/ui-spec.md）起草一份 spec 草稿，不起插件 agent、不开浏览器、禁了 git 和 gh 写操作，没有付费外部服务，算小"
+}

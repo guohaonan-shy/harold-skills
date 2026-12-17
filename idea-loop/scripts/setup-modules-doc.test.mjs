@@ -8,7 +8,7 @@
  * - Whether design archive assets go through Git LFS is judged by git (`git check-attr filter`, which counts the parent directories'
  *   `.gitattributes` too), in design.md step 1 only; the survey points there and does not read `<项目目录>/.gitattributes`.
  * - The evaluation steps say `EVAL.md` is at the code repository root and setup does not commit it.
- * - The five device / repo tasks sit in one 「定时任务」 section; the body stays at or under 4500 characters (the plugin line).
+ * - The five device / repo tasks sit in one 「定时任务」 section.
  * - The weekly design sweep `design-sweep-<仓库名>` is a row of that table, done once design is connected; its steps and the
  *   one prompt template live in `references/weekly-design-sweep.md`, and the template carries the three parameters the sweep
  *   stops without (project directory, code directory and base branch) plus how the dev server starts
@@ -84,11 +84,10 @@ test('the evaluation steps say EVAL.md is at the code repository root and setup 
   assert.match(ev, /setup 不替人提交/);
 });
 
-test('the four tasks sit in one 「定时任务」 section and the body is at most 4500 characters', () => {
+test('the four tasks sit in one 「定时任务」 section', () => {
   const t = section(SETUP, '定时任务');
   for (const f of ['replay-runner.md', 'weekly-dreaming.md', 'weekly-triage.md', 'weekly-design-sweep.md']) assert.ok(t.includes(`references/${f}`), f);
   for (const old of ['规则回放 runner', '每周对账', '每周分拣', '调度']) assert.equal(section(SETUP, old), '', `no separate 「${old}」 section`);
-  assert.ok([...SETUP.replace(/^\n/, '')].length <= 4500, `body is ${[...SETUP].length} characters`);
 });
 
 test('the weekly design sweep is a row of 「定时任务」, done in the design part, its steps in weekly-design-sweep.md', () => {

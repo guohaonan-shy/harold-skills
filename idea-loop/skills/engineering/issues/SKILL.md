@@ -41,30 +41,10 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 | done | PR 合并；已被做掉、验证为不存在（带证据评论） |
 | canceled | 不做；重复（`dyna issues set <docs> canceled <号> --duplicate-of=<原号>`） |
 
-| 从 | 到 | 谁、什么时候 |
-|---|---|---|
-| （新开） | backlog | agent 或人开的 |
-| backlog | triage / todo / done / canceled | `idea-loop:issue-triage` 按子代理建议直接翻；不要人评估的直接 todo |
-| triage | in-design | triage 会话碰 UI 走重档，spec 定稿且无冻结或轻档摘要 |
-| triage | todo | 人评估完：spec 无「需要 grill」「待定」，碰 UI 已有冻结或轻档摘要 |
-| triage | in-progress | 父 issue 专有：整组讨论完，spec 里没有「需要 grill」「待定」 |
-| in-design | todo | 设计完成，冻结摘要或轻档摘要已进 spec |
-| in-design | triage | 做设计时发现推翻了 spec 的一句：评论写清是哪一句，回 triage 接着 grill |
-| todo | in-progress | 调度派出的会话认领；spec 提交后开 draft PR |
-| in-progress | in-review | PR 转 ready，第一轮 Review 汇报交给人 |
-| in-progress | triage | todo 会话起草 spec 时冒出要人定的：评论停在哪，人在 triage 里定 |
-| in-progress | in-design | todo 会话发现 spec 定稿、碰 UI 且无冻结或轻档摘要：评论停在哪 |
-| in-review | in-progress | 人批了要改、会话回去改 |
-| in-review | done | PR 合并；父 issue 还有子 issue 开着的不能翻 |
-| in-progress | done | 父 issue 专有：子 issue 全关了，`reconcile` 翻 |
-| 任意开着的 | backlog | 人说先放着（见「先放着」） |
-| 任意开着的 | done | 查出已被做掉或验证为不存在，带证据评论，没有活着的 PR |
-| 任意开着的 | canceled | 人决定不做 |
-
-- 阶段写了「不用」（`ISSUE_TRACKER.md` 对照表里该阶段写成「不用」）：翻不进这个阶段，`set` 会拒；`triage` 不用时 backlog 直接翻 todo，`in-design` 不用时设计在 todo 会话里做。
-- 翻状态前提由 `dyna issues set` / `check` 核（碰 UI 进 `todo` 认冻结摘要或轻档摘要，进 `in-design` 见任一摘要拒绝；`--skip-design`、`--comment`、证据关闭见 `dyna issues set --help` 与 [references/github.md](references/github.md)）。
+- **谁来翻与特殊流转**：新开由 `idea-loop:issue-triage` 分拣（不需人评估的直接 `todo`）；`in-design` 设计推翻 spec 时带评论回 `triage`；`in-progress` 遇待定或碰 UI 且无冻结/轻档摘要时带评论退回 `triage` / `in-design`；`in-review` 人批改回 `in-progress`；父 issue 专有 `triage → in-progress`，子 issue 全关后 `reconcile` 翻 `done`。`done` / `canceled` 之后不再翻，重开是人的事。
+- **前提校验归命令**：合法流转与前置条件由 `dyna issues set` / `check` 强制核对并在拒绝时说明（碰 UI 进 `todo` 认冻结摘要或轻档摘要，进 `in-design` 见任一摘要拒绝；`--skip-design`、`--comment`、证据关闭见 `dyna issues set --help` 与 [references/github.md](references/github.md)）。
+- **阶段写了「不用」**（`ISSUE_TRACKER.md` 对照表里该阶段写成「不用」）：翻不进这个阶段，`set` 会拒；`triage` 不用时 backlog 直接翻 todo，`in-design` 不用时设计在 todo 会话里做。
 - **一个 issue 几个 PR**（多仓库项目）：每个改到的仓库一个 PR，全部 ready 才 in-review，全部合并才 done；`show / set / reconcile` 均算上「仓库」表里的 PR。
-- done、canceled 之后不再翻；重开是人的事。
 
 ## 正文
 

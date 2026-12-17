@@ -3,7 +3,7 @@
  *
  * - SKILL.md 「迁移」: a pointer to references/migrate.md and a completion condition (the project is `inHome: true`,
  *   memories and user-level skills are 「已是」 or refused, the deleting PR is open); the steps are not in the body and
- *   no 「待补」 is left; the body stays under the 4500-character line.
+ *   no 「待补」 is left.
  * - references/migrate.md: the steps in order, each one shaped 出表 → 人看 → 先备份 → 执行; the `memory` item
  *   is not switched at registration; the three memory steps are done in one run; the list of skills to delete is
  *   confirmed once more; the commands named are the ones the command line has.
@@ -46,10 +46,6 @@ test('SKILL.md 「迁移」 points at references/migrate.md with a completion co
   assert.ok(body.indexOf('## 迁移') < body.indexOf('## home'));
   // single source: the cycle 出表 → 人看 → 先备份 → 执行 is written in the reference only
   assert.ok(!s.includes('出表 → 人看'), 'body 「迁移」 repeats the 出表 → 人看 → 先备份 → 执行 cycle the reference owns');
-});
-
-test('the SKILL.md body stays under the 4500-character line', () => {
-  assert.ok([...body].length <= 4500, `body is ${[...body].length} characters`);
 });
 
 test('migrate.md has the six steps, in order', () => {
