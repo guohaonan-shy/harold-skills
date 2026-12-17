@@ -130,14 +130,12 @@ function staleEntriesFromReadme(plugin, readme, skills, agents, allPlugins) {
         }
         continue;
       }
-      // Bare slug like `uiux-design` or `thumbnail-gen` (skip phrases with spaces or other plugins)
       if (/^[a-z][a-z0-9-]*$/.test(cleaned) && !otherPlugins.has(cleaned) && !skills.has(cleaned)) {
         push(`${plugin}/README.md: stale skill "${cleaned}" in Skills table`);
       }
     }
   }
 
-  // 2. Agents table first column
   for (const cell of firstColumnCellsUnder(readme, /^Agents$/i)) {
     const tokens = [
       ...[...cell.matchAll(/`([^`]+)`/g)].map((m) => m[1].trim()),
@@ -159,7 +157,6 @@ function staleEntriesFromReadme(plugin, readme, skills, agents, allPlugins) {
     }
   }
 
-  // 3. Explicit `<plugin>:<name>` references outside fenced code blocks
   const prose = stripFencedCodeBlocks(readme);
   const selfRefRe = new RegExp(`(?<![a-z0-9-<])${escapeRegExp(plugin)}:([a-z][a-z0-9-]*)(?![a-z0-9->])`, 'g');
   for (const m of prose.matchAll(selfRefRe)) {
@@ -169,7 +166,6 @@ function staleEntriesFromReadme(plugin, readme, skills, agents, allPlugins) {
     }
   }
 
-  // 4. Explicit `skills/.../<slug>/SKILL.md`, `agents/<name>.md`, and ASCII tree entries
   for (const m of readme.matchAll(/(?:^|[\s(`])skills\/(?:[a-z0-9-]+\/)?([a-z][a-z0-9-]*)\/SKILL\.md\b/gm)) {
     if (!skills.has(m[1])) {
       push(`${plugin}/README.md: stale skill path "${m[1]}/SKILL.md"`);
@@ -234,7 +230,6 @@ export function findPluginReadmeAndManifestViolations(rootDir) {
   for (const plugin of plugins) {
     const pluginDir = join(rootDir, plugin);
 
-    // 1. Multi-provider manifest plugin name consistency
     const present = [];
     for (const mDir of MANIFEST_DIRS) {
       const mPath = join(pluginDir, mDir, 'plugin.json');
@@ -261,7 +256,6 @@ export function findPluginReadmeAndManifestViolations(rootDir) {
       manifestNamesByPlugin.set(plugin, present[0].name);
     }
 
-    // 2. README.md coverage and stale-entry check
     const readmePath = join(pluginDir, 'README.md');
     if (!existsSync(readmePath)) {
       violations.push(`${plugin}/README.md: missing plugin README.md`);
@@ -283,7 +277,6 @@ export function findPluginReadmeAndManifestViolations(rootDir) {
     violations.push(...staleEntriesFromReadme(plugin, readme, skills, agents, plugins));
   }
 
-  // 3. Marketplace plugin name consistency (Claude & Codex)
   const claudeMpPath = join(rootDir, '.claude-plugin', 'marketplace.json');
   const codexMpPath = join(rootDir, '.agents', 'plugins', 'marketplace.json');
   const claudeMp = existsSync(claudeMpPath) ? JSON.parse(readFileSync(claudeMpPath, 'utf8')) : null;
@@ -315,7 +308,6 @@ export function findPluginReadmeAndManifestViolations(rootDir) {
   return violations;
 }
 
-// ---------- temp-dir helpers ----------
 
 function withTempRepo(setup, run) {
   const root = mkdtempSync(join(tmpdir(), 'plugin-readme-drift-'));
@@ -384,7 +376,6 @@ function seedCleanPlugin(root, name = 'sample') {
   );
 }
 
-// ---------- temp-dir fixtures (positive & negative) ----------
 
 test('clean plugin with matching README and multi-provider manifests passes', () => {
   withTempRepo(
@@ -445,7 +436,6 @@ test('multi-provider manifest name mismatch (Claude / Antigravity / Codex / mark
   );
 });
 
-// ---------- real repository ----------
 
 test('all plugins in this repository keep README.md in sync with skills/ and agents/ and agree across multi-provider manifests', () => {
   const plugins = discoverPlugins(repoRoot);
