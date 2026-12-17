@@ -573,7 +573,6 @@ func TestChangedChecksRootAndSubdirAgentsBudgetAndBrokenLinks(t *testing.T) {
 func TestFrontmatterValidationForSkillsAndAgents(t *testing.T) {
 	w := newWorkspace(t)
 
-	// Missing frontmatter
 	noFM := filepath.Join(w.ideaLoop, "skills", "nofm", "SKILL.md")
 	writeFile(t, noFM, "# No frontmatter\n")
 	out, errs, code := runWith(t, "", w.env(), "spec", "skill-lint", noFM)
@@ -584,7 +583,6 @@ func TestFrontmatterValidationForSkillsAndAgents(t *testing.T) {
 		t.Fatalf("hook missing frontmatter: %d %q", hcode, herr)
 	}
 
-	// Invalid YAML frontmatter
 	badYAML := filepath.Join(w.ideaLoop, "skills", "badyaml", "SKILL.md")
 	writeFile(t, badYAML, "---\nname: [unclosed\n---\nbody\n")
 	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", badYAML)
@@ -592,7 +590,6 @@ func TestFrontmatterValidationForSkillsAndAgents(t *testing.T) {
 		t.Fatalf("invalid yaml: %d %q %q", code, out, errs)
 	}
 
-	// Non-mapping YAML frontmatter
 	listYAML := filepath.Join(w.ideaLoop, "skills", "listyaml", "SKILL.md")
 	writeFile(t, listYAML, "---\n- a\n- b\n---\nbody\n")
 	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", listYAML)
@@ -600,7 +597,6 @@ func TestFrontmatterValidationForSkillsAndAgents(t *testing.T) {
 		t.Fatalf("non-mapping yaml: %d %q %q", code, out, errs)
 	}
 
-	// Empty name and description
 	emptyFields := filepath.Join(w.ideaLoop, "skills", "empty", "SKILL.md")
 	writeFile(t, emptyFields, "---\nname: \"\"\ndescription: \"  \"\n---\nbody\n")
 	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", emptyFields)
@@ -608,7 +604,6 @@ func TestFrontmatterValidationForSkillsAndAgents(t *testing.T) {
 		t.Fatalf("empty name/description: %d %q %q", code, out, errs)
 	}
 
-	// Name mismatch for SKILL.md and agents/*.md
 	mismatchSkill := filepath.Join(w.ideaLoop, "skills", "real-dir", "SKILL.md")
 	writeFile(t, mismatchSkill, "---\nname: wrong-name\ndescription: ok\n---\nbody\n")
 	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", mismatchSkill)
@@ -623,7 +618,6 @@ func TestFrontmatterValidationForSkillsAndAgents(t *testing.T) {
 		t.Fatalf("agent name mismatch: %d %q %q", code, out, errs)
 	}
 
-	// Plugin-internal agent with forbidden fields model / effort / tools
 	forbiddenAgent := filepath.Join(w.ideaLoop, "agents", "worker.md")
 	writeFile(t, forbiddenAgent, "---\nname: worker\ndescription: ok\nmodel: sonnet\neffort: high\ntools: Read, Write\n---\nbody\n")
 	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", forbiddenAgent)
@@ -639,7 +633,6 @@ func TestFrontmatterValidationForSkillsAndAgents(t *testing.T) {
 		t.Fatalf("hook plugin agent forbidden fields: %d %q", hcode, herr)
 	}
 
-	// User agent under ~/home (outside any plugin root) IS allowed to set model / effort / tools
 	homeAgent := filepath.Join(w.home, "projects", "demo", ".claude", "agents", "custom.md")
 	writeFile(t, homeAgent, "---\nname: custom\ndescription: ok\nmodel: sonnet\neffort: medium\ntools: Read\n---\nbody\n")
 	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", homeAgent)
@@ -663,7 +656,6 @@ func TestMarkdownLinksCoverAgentsAndReferencesAndCatchPluginEscapeAndFileURI(t *
 	nestedRef := filepath.Join(refDir, "sub", "nested.md")
 	writeFile(t, filepath.Join(refDir, "ok.md"), "# ok\n")
 
-	// Reference file: long (>4500 chars), has inline `gh pr list`, no frontmatter, valid relative link -> clean!
 	writeFile(t, refFile, "# Guide\n\nSee [ok](ok.md) and `gh pr list`.\n"+strings.Repeat("字", 5000)+"\n")
 	out, errs, code := runWith(t, "", w.env(), "spec", "skill-lint", refFile)
 	if code != 0 || errs != "" || !strings.HasPrefix(out, "ok: 查了 1 份") {
@@ -673,7 +665,6 @@ func TestMarkdownLinksCoverAgentsAndReferencesAndCatchPluginEscapeAndFileURI(t *
 		t.Fatalf("hook clean reference file: %d %q", hcode, herr)
 	}
 
-	// Broken link in agent definition
 	agentFile := filepath.Join(w.ideaLoop, "agents", "worker.md")
 	writeFile(t, agentFile, "---\nname: worker\ndescription: worker\n---\nSee [missing](../skills/x/nope.md).\n")
 	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", agentFile)
@@ -684,7 +675,6 @@ func TestMarkdownLinksCoverAgentsAndReferencesAndCatchPluginEscapeAndFileURI(t *
 		t.Fatalf("hook agent broken link: %d %q", hcode, herr)
 	}
 
-	// Broken link, plugin root escape, symlink escape, and file: link in nested reference file
 	symlinkEscape := filepath.Join(refDir, "sub", "escape-link.md")
 	if err := os.MkdirAll(filepath.Dir(symlinkEscape), 0o755); err != nil {
 		t.Fatal(err)
@@ -721,7 +711,6 @@ func TestMarkdownLinksCoverAgentsAndReferencesAndCatchPluginEscapeAndFileURI(t *
 		t.Fatalf("hook nested ref: %d %q", hcode, herr)
 	}
 
-	// Repo root AGENTS.md: valid relative link passes, file: link fails
 	agentsMD := filepath.Join(w.root, "AGENTS.md")
 	writeFile(t, agentsMD, "# Root\n\nSee [guide](docs/guide.md) and [local](file:///tmp/a.md).\n")
 	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", agentsMD)
@@ -780,7 +769,6 @@ func TestBacktickRelativePathEscapingPluginRoot(t *testing.T) {
 	writeFile(t, filepath.Join(refDir, "ok.md"), "# ok\n")
 	refFile := filepath.Join(refDir, "layouts.md")
 
-	// Positive cases: repo-root concrete file and explicit upward ../ escape
 	writeFile(t, refFile, strings.Join([]string{
 		"# Layouts",
 		"范围写在 `dyna/internal/seo/og/og.go` 的变量 `titleSize`。",
@@ -818,7 +806,6 @@ func TestBacktickRelativePathEscapingPluginRoot(t *testing.T) {
 		t.Fatalf("hook backtick escape: %d %q", hcode, herr)
 	}
 
-	// Same check applies to SKILL.md and agents/*.md inside plugin
 	skillMD := filepath.Join(w.ideaLoop, "skills", "og", "SKILL.md")
 	writeFile(t, skillMD, "---\nname: og\ndescription: og\n---\n看 `dyna/internal/seo/og/og.go`。\n")
 	if herr, hcode := w.hook(t, skillMD); hcode != 2 || !strings.Contains(herr, "dyna/internal/seo/og/og.go") {
@@ -831,7 +818,6 @@ func TestBacktickRelativePathEscapingPluginRoot(t *testing.T) {
 		t.Fatalf("hook agent backtick escape: %d %q", hcode, herr)
 	}
 
-	// Maintenance doc (root AGENTS.md) is exempt from plugin-root backtick escape check
 	agentsMD := filepath.Join(w.root, "AGENTS.md")
 	writeFile(t, agentsMD, "# Root\n\nSee `dyna/internal/seo/og/og.go`.\n")
 	out, errs, code = runWith(t, "", w.env(), "spec", "skill-lint", agentsMD)
