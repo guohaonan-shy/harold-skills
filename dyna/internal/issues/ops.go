@@ -494,6 +494,13 @@ func move(gh GH, it Issue, state, comment string) (string, error) {
 		if err := relabel(gh, it.Number, it.Labels, state); err != nil {
 			return newID, &closeRelabelError{reason: reason, err: err}
 		}
+		if !it.Open && body != "" {
+			out, err := gh([]string{"issue", "comment", fmt.Sprint(it.Number), "--body", body})
+			if err != nil {
+				return "", &commentError{err: err}
+			}
+			newID = githubCommentRESTID(urlRe.FindString(out))
+		}
 		return newID, nil
 	}
 	if !it.Open {
@@ -1379,6 +1386,9 @@ func SetState(gh GH, docs, state string, numbers []int, o FlipOpts) ([]string, e
 			}
 		}
 		if o.Supersede {
+			if newCommentID == "" {
+				return lines, fmt.Errorf("#%d 未能确认新评论 ID，已跳过删除旧评论；可重跑 `dyna issues clean` 清理", f.it.Number)
+			}
 			if _, err := SupersedeGitHubComments(gh, docs, f.it.Number, newCommentID); err != nil {
 				return lines, err
 			}

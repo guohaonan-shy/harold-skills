@@ -289,3 +289,65 @@ func TestOldHideSubcommandIsRemoved(t *testing.T) {
 	r := run(p, f, "hide", p.docs, "1")
 	refused(t, r, `不认识的命令`)
 }
+
+func TestGitHubClosedRepairCommentSupersedePostsBeforeDeleting(t *testing.T) {
+	p := docsWith(t, nil, nil, "")
+	i := closed(25)
+	i.Labels = []string{"status:in-progress"}
+	i.Comments = []comment{
+		{ID: "IC_human", URL: "https://github.com/o/r/issues/25#issuecomment-251", Body: "同事回复", CreatedAt: "2026-01-01T00:01:00Z"},
+		{ID: "IC_idx", URL: "https://github.com/o/r/issues/25#issuecomment-252", Body: "旧索引评论", CreatedAt: "2026-01-01T00:02:00Z"},
+		{ID: "IC_legacy", URL: "https://github.com/o/r/issues/25#issuecomment-253", Body: issues.AIMarker + "\n旧标记评论", CreatedAt: "2026-01-01T00:03:00Z"},
+	}
+	must(t, issues.RecordComment(p.docs, "25", "252", "2026-01-01T00:02:00Z"))
+	f := newFake(i)
+
+	r := run(p, f, "set", p.docs, "done", "25", "--repair", "--comment=补齐关闭说明", "--supersede")
+	eq(t, r.code, 0, r.err)
+	eq(t, f.issues[25].Open, false)
+	eq(t, f.issues[25].Labels, []string(nil))
+	eq(t, len(i.Comments), 2)
+	eq(t, i.Comments[0].Body, "同事回复")
+	eq(t, i.Comments[1].Body, "补齐关闭说明")
+	eq(t, deleteCommentCalls(f.calls), []string{"252", "253"})
+
+	commentIdx, firstDeleteIdx := -1, -1
+	for idx, c := range f.calls {
+		if len(c) >= 2 && c[0] == "issue" && c[1] == "comment" && commentIdx == -1 {
+			commentIdx = idx
+		}
+		if len(c) >= 4 && c[0] == "api" && c[1] == "-X" && c[2] == "DELETE" && strings.Contains(c[3], "issues/comments/") && firstDeleteIdx == -1 {
+			firstDeleteIdx = idx
+		}
+	}
+	if commentIdx == -1 || firstDeleteIdx == -1 || commentIdx > firstDeleteIdx {
+		t.Fatalf("expected issue comment before DELETE, commentIdx=%d firstDeleteIdx=%d", commentIdx, firstDeleteIdx)
+	}
+
+	idx, err := issues.ReadCommentIndex(p.docs, "25")
+	must(t, err)
+	eq(t, len(idx.Comments), 1)
+	if !strings.HasSuffix(i.Comments[1].URL, "#issuecomment-"+idx.Comments[0].ID) {
+		t.Fatalf("index mismatch: %+v vs %s", idx.Comments, i.Comments[1].URL)
+	}
+
+	i2 := closed(26)
+	i2.Labels = []string{"status:in-progress"}
+	i2.Comments = []comment{
+		{ID: "IC_idx2", URL: "https://github.com/o/r/issues/26#issuecomment-261", Body: "旧评论", CreatedAt: "2026-01-01T00:01:00Z"},
+	}
+	must(t, issues.RecordComment(p.docs, "26", "261", "2026-01-01T00:01:00Z"))
+	f2 := newFake(i2)
+	f2.fails = func(args []string) bool {
+		return len(args) >= 2 && args[0] == "issue" && args[1] == "comment"
+	}
+
+	r2 := run(p, f2, "set", p.docs, "done", "26", "--repair", "--comment=补齐关闭说明", "--supersede")
+	refused(t, r2, `状态已翻好，评论没发出`)
+	eq(t, deleteCommentCalls(f2.calls), []string(nil))
+	eq(t, len(i2.Comments), 1)
+
+	idx2, err := issues.ReadCommentIndex(p.docs, "26")
+	must(t, err)
+	eq(t, idx2.Has("261"), true)
+}
