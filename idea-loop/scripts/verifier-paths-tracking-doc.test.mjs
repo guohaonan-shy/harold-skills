@@ -1,8 +1,3 @@
-/**
- * Tripwire — pr-review global verification covers affected user journeys from design-archive and
- * local tracking/telemetry verification without bloating pr-review/SKILL.md past 4500 chars.
- * Env overrides allow verifying that checks fail on pre-change text.
- */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -13,38 +8,51 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const readRef = (envName, ...parts) => readFileSync(process.env[envName] || join(root, ...parts), 'utf8');
 
 const verifier = readRef('VERIFIER_DOC', 'agents', 'verifier.md');
+const verifierPathsTracking = readRef(
+  'VERIFIER_PATHS_TRACKING_DOC',
+  'skills',
+  'engineering',
+  'pr-review',
+  'references',
+  'verifier-paths-tracking.md'
+);
 const globalVerify = readRef('GLOBAL_VERIFY_DOC', 'skills', 'engineering', 'pr-review', 'references', 'global-verify.md');
 const prReviewSkill = readRef('PR_REVIEW_SKILL', 'skills', 'engineering', 'pr-review', 'SKILL.md');
 const deliver = readRef('DELIVER_DOC', 'skills', 'engineering', 'pr-review', 'references', 'deliver.md');
 const reviewLoop = readRef('REVIEW_LOOP_DOC', 'skills', 'engineering', 'pr-review', 'references', 'review-loop.md');
 
-test('verifier.md accepts optional spec-slug, reads design-archive and OBSERVABILITY.md on demand, and keeps review isolation', () => {
+test('verifier.md accepts optional spec-slug, keeps review isolation, and delegates on-demand branches via pointer', () => {
   assert.match(verifier, /spec-slug/);
   assert.match(verifier, /docs\/design\/prod\//);
   assert.match(verifier, /OBSERVABILITY\.md/);
   assert.match(verifier, /不读 review loop/);
+  assert.match(verifier, /skills\/engineering\/pr-review\/references\/verifier-paths-tracking\.md/);
+  assert.doesNotMatch(verifier, /dyna design archive query/);
+  assert.doesNotMatch(verifier, /不设条数上限/);
 });
 
-test('verifier.md defines full affected-journey regression with isolated states, 8-minute cap, base comparison on failure, and skip reasons', () => {
-  assert.match(verifier, /dyna design archive query/);
-  assert.match(verifier, /affected/);
-  assert.match(verifier, /--delta/);
-  assert.match(verifier, /不抽样|全量/);
-  assert.match(verifier, /不设条数上限/);
-  assert.match(verifier, /孤立/);
-  assert.match(verifier, /8 分钟/);
-  assert.match(verifier, /基准分支/);
-  assert.match(verifier, /跳过并注明原因/);
+test('verifier-paths-tracking.md defines full affected-journey regression with --delta on affected, journey, and state queries', () => {
+  assert.match(verifierPathsTracking, /dyna design archive query <项目目录> affected <基准分支> --code-root <当前 worktree>[\s\S]*?--delta <spec-slug>/);
+  assert.match(verifierPathsTracking, /dyna design archive query <项目目录> journey <id>[^\n]*--delta <spec-slug>/);
+  assert.match(verifierPathsTracking, /dyna design archive query <项目目录> state <id>[^\n]*--delta <spec-slug>/);
+  assert.match(verifierPathsTracking, /不抽样|全量/);
+  assert.match(verifierPathsTracking, /不设条数上限/);
+  assert.match(verifierPathsTracking, /孤立/);
+  assert.match(verifierPathsTracking, /8 分钟/);
+  assert.match(verifierPathsTracking, /基准分支/);
+  assert.match(verifierPathsTracking, /跳过并注明原因/);
 });
 
-test('verifier.md defines local tracking/telemetry verification with on-demand trigger, no prod key, fail verdicts, and missing-entry handling', () => {
-  assert.match(verifier, /埋点与遥测/);
-  assert.match(verifier, /严禁使用生产 key/);
-  assert.match(verifier, /漏报/);
-  assert.match(verifier, /事件名不符/);
-  assert.match(verifier, /必带属性缺失/);
-  assert.match(verifier, /缺本地观察入口/);
-  assert.match(verifier, /判断不了/);
+test('verifier-paths-tracking.md delegates tracking capture rules to idea-loop:verify without duplicating channel/key details', () => {
+  assert.match(verifierPathsTracking, /埋点与遥测/);
+  assert.match(verifierPathsTracking, /调 `idea-loop:verify` 场景表「埋点与遥测上报」行/);
+  assert.doesNotMatch(verifierPathsTracking, /严禁使用生产 key/);
+  assert.doesNotMatch(verifierPathsTracking, /本机临时 HTTP 接收端/);
+  assert.match(verifierPathsTracking, /漏报/);
+  assert.match(verifierPathsTracking, /事件名不符/);
+  assert.match(verifierPathsTracking, /必带属性缺失/);
+  assert.match(verifierPathsTracking, /缺本地观察入口/);
+  assert.match(verifierPathsTracking, /判断不了/);
 });
 
 test('verifier.md verdict table carries 来源 column and metadata records skip reasons', () => {

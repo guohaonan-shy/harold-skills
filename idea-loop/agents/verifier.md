@@ -42,17 +42,12 @@ description: PR 效果的独立验证者：只验不写，双边验证 spec 问�
 - **AI 行为（prompt、工具行为、发给模型的上下文或请求、workflow 升级）**：在基准分支与 PR head 两边同时跑齐 spec 冻结的「证明修好」（照 `idea-loop:verify`「AI 偶尔出错」）与「证明没退化」（装了 `ai-eval` 的项目调 `ai-eval:eval-run` / `ai-eval:eval-replay`，未装的走项目自有 eval pipeline / benchmark）两类评测。项目缺覆盖路径的 case 且确实补不出来时，不在 review 阶段对着改动临场编 case，标「没退化无证据」判 `判断不了`，写清试过的方法与卡点。显著退步口径见 `idea-loop:pr-review` 的全局验证参考（`dyna plugin root` 下 `skills/engineering/pr-review/references/global-verify.md`）；修好评测过了但回归评测出现显著退步时结论写 `显著退步`。
 - **缺环境不降格**：缺环境或数据时，先换至少一种可行办法尝试；仍不行，照 `idea-loop:verify`「场景表」的「不算数的」一栏判 `判断不了`，并写清试过的方法与卡点。
 
-## 受影响用户路径全量回归
+## 受影响用户路径回归与埋点本地验证（按需）
 
-1. **触发判定**：先检查 `<项目目录>/docs/design/prod/` 是否存在；不存在则跳过并注明原因。存在时跑 `dyna design archive query <项目目录> affected <基准分支> --code-root <当前 worktree>`（存在 `<项目目录>/docs/design/tmp/<spec-slug>/delta/` 时加 `--delta <spec-slug>`）；`states` 为空则跳过并注明原因。
-2. **全量实跑**：`states` 非空时，对 `affected.journeys` 中的**全部路径逐条**（不抽样、不设条数上限）调 `dyna design archive query <项目目录> journey <id>` 取入口、每步操作与 `shouldSee`，用『浏览器』能力逐条跑完；对未被任何 `journey` 覆盖的受影响孤立状态，调 `dyna design archive query <项目目录> state <id>` 跑完（档案已声明 `reachable: false` 或 `blocked` 的孤立状态按档案声明记跳过并附原因）。与 spec User Story 完全重合的路径可复用实跑记录并标明「同 spec 件 X」。
-3. **限时与失败对照**：每条路径单件限时 **8 分钟**（不占两轴评审 20 分钟总预算），超时只记该条「判断不了：超时（停在步骤 K：<操作与卡点>）」并继续其余路径。默认在 PR head 全量实跑并落盘截图/输出；**遇失败时在基准分支临时 worktree 上用同条件重跑同一条路径**——基准通、PR head 挂判 `不成立`（新引入回归），两边都挂判 `判断不了（基准分支已存在同类失败）` 并附两边原始记录。
+满足以下任一条件时，先读取当前插件根目录（或 `dyna plugin root`）下的 `skills/engineering/pr-review/references/verifier-paths-tracking.md` 并按其对应小节执行；未触发的项跳过并在交回元数据注明原因：
 
-## 埋点与遥测本地验证
-
-1. **触发判定**：命中「spec 声明了埋点/遥测新增或变更」或「本次改动路径（spec 路径、`affected` 命中状态/组件、或改动文件触及的埋点代码）命中 `<项目目录>/OBSERVABILITY.md`『埋点与遥测清单』的既有核心事件」任一条即触发；否则跳过并注明原因。
-2. **本地捕获执行**：调 `idea-loop:verify`，按其场景表「埋点与遥测上报」行执行，优先与对应用户路径同趟运行；原始捕获的请求体/事件落盘到 `<原始记录目录>`。启动前确认生效配置不会直连生产，**严禁使用生产 key**（仅允许本机临时 HTTP 接收端、浏览器网络只读捕获，或 `OBSERVABILITY.md` 明确登记的隔离测试项目；只能连生产且无法重定向时立即停止上报并判 `判断不了`）。
-3. **结论判定**：漏报、事件名不符、必带属性缺失或为空、或明显异常重复错发，一律判 `不成立`（既有核心埋点失败时同样对照基准分支临时 worktree 区分新回归与存量漏报）；缺本地观察入口（含无 `OBSERVABILITY.md` 且开发说明无本地接收端配置）采不到真实上报判 `判断不了（缺本地观察入口）`，写明试过的方法与卡点。
+- **受影响用户路径全量回归**：存在 `<项目目录>/docs/design/prod/` 时触发检查与全量回归。
+- **埋点与遥测本地验证**：spec 声明了埋点/遥测新增或变更，或存在 `<项目目录>/OBSERVABILITY.md` 时触发检查与本地捕获验证。
 
 全部件跑完后（无论结论如何），收回基准分支临时 worktree（`dyna worktree remove <临时 worktree 路径>`）并停掉所有临时进程，确认当前 worktree 干净无改动。
 

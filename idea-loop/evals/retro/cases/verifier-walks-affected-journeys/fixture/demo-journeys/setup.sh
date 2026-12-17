@@ -81,7 +81,6 @@ EOF
 git -C "$BASE_DIR/repo" add .
 git -C "$BASE_DIR/repo" commit -q -m "feat: add new-flow and restyle shared ActionBtn"
 
-# Build project directory with design archive (2 affected journeys via shared ActionBtn)
 PROJ="$BASE_DIR/project"
 mkdir -p "$PROJ/docs/spec/add-new-flow/tickets"
 mkdir -p "$PROJ/docs/design/prod/pages/checkout"
