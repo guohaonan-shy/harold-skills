@@ -105,13 +105,13 @@ test('issue-session：triage 会话碰 UI 走 design-session.md 判档，轻档�
   assert.ok(!existsSync(join(root, 'skills/engineering/issue-session/references/design-handoff.md')), 'design-handoff.md 不存在');
 });
 
-test('issue-session：设计会话一节——调 uiux-design，冻结提交到 home 后 set todo、收尾；推翻 spec 的一句 set triage 带评论', () => {
+test('issue-session：设计会话一节——调 design-overall，冻结提交到 home 后 set todo、收尾；推翻 spec 的一句 set triage 带评论', () => {
   const md = skill('issue-session');
   const at = md.indexOf('## 设计会话');
   assert.ok(at >= 0, '有「## 设计会话」一节');
   const rest = md.slice(at + 1);
   const section = md.slice(at, at + 1 + (rest.indexOf('\n## ') < 0 ? rest.length : rest.indexOf('\n## ')));
-  assert.match(section, /调 `design-studio:uiux-design`/);
+  assert.match(section, /调 `design-studio:design-overall`/);
   assert.match(section, /提交到 home/);
   assert.match(section, /issues set <docs> todo \$ARGUMENTS(?![^\n]*--comment=)/);
   assert.match(section, /note <docs> \$ARGUMENTS[^\n]*--supersede/, '设计会话仅改了方案时用 note --supersede 发更新摘要');

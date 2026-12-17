@@ -1,5 +1,5 @@
 /**
- * Tripwire — the design entry is `uiux-design` alone.
+ * Tripwire — the design entry is `design-overall` alone.
  *
  * A pointer at a design skill, agent or input that does not exist sends an agent nowhere, so no place an agent or a
  * person reads names one of those in RETIRED.
@@ -70,14 +70,14 @@ const LIMIT = 4000;
 const bodyLength = (file) => Array.from(readFileSync(join(pluginRoot, file), 'utf8').split(/^---$/m).slice(2).join('---')).length;
 
 test('the design skill body stays within 4000 characters', () => {
-  for (const file of ['skills/uiux-design/SKILL.md']) {
+  for (const file of ['skills/design-overall/SKILL.md']) {
     const n = bodyLength(file);
     assert.ok(n <= LIMIT, `${file} body is ${n} characters, over ${LIMIT}: move what only one phase uses into that phase's reference`);
   }
 });
 
 test('the design skill keeps a skeleton: each phase is one pointer and a done-condition, and the phase details sit in the phase references', () => {
-  const body = readFileSync(join(pluginRoot, 'skills/uiux-design/SKILL.md'), 'utf8').split(/^---$/m).slice(2).join('---');
+  const body = readFileSync(join(pluginRoot, 'skills/design-overall/SKILL.md'), 'utf8').split(/^---$/m).slice(2).join('---');
   for (const [phase, file] of [['阶段一', 'phase-one.md'], ['阶段二', 'phase-two.md'], ['阶段三', 'phase-three.md']]) {
     const at = body.search(new RegExp(`^## ${phase}`, 'm'));
     assert.ok(at >= 0, `no section ${phase}`);

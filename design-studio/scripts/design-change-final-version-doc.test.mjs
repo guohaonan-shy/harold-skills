@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 
-const sync = read('skills', 'uiux-design', 'references', 'design-change.md');
+const sync = read('skills', 'design-overall', 'references', 'design-change.md');
 
 function section(doc, title) {
   const lines = doc.split('\n');

@@ -24,8 +24,8 @@ const pendingRow = wiki.split('\n').find((l) => l.startsWith('| `design/pending/
 test('wiki-conventions: the 目录 table has a design/pending/ row: what is in it, local only, and who owns the rule', () => {
   assert.ok(pendingRow, 'the 目录 table has no design/pending/ row');
   assert.match(pendingRow, /只在本地、从不提交/);
-  assert.match(pendingRow, /怎么挪来、怎么接回在 `design-studio:uiux-design`/);
-  assert.doesNotMatch(pendingRow, /复制回|不覆盖/, 'the rule itself is in uiux-design');
+  assert.match(pendingRow, /怎么挪来、怎么接回在 `design-studio:design-overall`/);
+  assert.doesNotMatch(pendingRow, /复制回|不覆盖/, 'the rule itself is in design-overall');
 });
 
 test('wiki-conventions: the local ignore covers docs/design/pending/ too', () => {

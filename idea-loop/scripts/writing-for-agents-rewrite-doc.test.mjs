@@ -104,7 +104,7 @@ test('规矩的归属: sixteen rules, each owned by one place', () => {
     '规矩的归属表应把公共评论零标记与私有笔记（raw/issues/<号>.md）归到 `issues` 的「评论」',
   );
   assert.ok(rows.some((r) => /Linear 项目上怎么读写 issue/.test(r) && r.includes('`issues` 的 Linear 做法')));
-  assert.ok(rows.some((r) => /暂缓的设计/.test(r) && r.includes('`design-studio:uiux-design`')));
+  assert.ok(rows.some((r) => /暂缓的设计/.test(r) && r.includes('`design-studio:design-overall`')));
   assert.ok(rows.some((r) => /第 1 轮 review 把实现期间开的存量 issue/.test(r) && r.includes('`pr-review`')));
   assert.ok(rows.some((r) => /交回前要跑的那一组测试/.test(r) && r.includes('implementer')));
   assert.ok(rows.some((r) => /dreaming 的收尾/.test(r) && r.includes('proposal-table.md')));

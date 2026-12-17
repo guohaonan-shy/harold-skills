@@ -76,7 +76,7 @@ idea-loop 从项目目录读这几份配置：
 
 | 段 | 出题看 | 推荐「接」的依据（探查） | 答「接」照 |
 |---|---|---|---|
-| **设计** | `design-studio:uiux-design` | 代码仓库有前端界面（页面、组件目录） | [references/design.md](references/design.md) |
+| **设计** | `design-studio:design-overall` | 代码仓库有前端界面（页面、组件目录） | [references/design.md](references/design.md) |
 | **评测** | `ai-eval:eval-setup` | 代码里有调模型的依赖（如 `@anthropic-ai/sdk`、`openai`） | [references/eval.md](references/eval.md) |
 
 完成条件：每个出了题的段都有人的答案；答「接」的，那段每一步的完成条件都满足，或记下了没做的原因。

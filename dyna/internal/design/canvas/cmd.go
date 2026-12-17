@@ -26,7 +26,7 @@ func Command() *cobra.Command {
 func initCommand() *cobra.Command {
 	c := &cobra.Command{
 		Use:           "init <画布目录>",
-		Short:         "建一张新画布：写上游原样的 canvas.js（连同它加载的 annotate.js）与 MIT 许可、一份带一块示例的 v1.html，用 file:// 直接打开；已有 canvas.js 不覆盖，退出 0；有 v<N>.html 而没有 canvas.js 是旧画布，照旧画下去，退出 1，一个文件都不写",
+		Short:         "建一张新画布：写上游原样的 canvas.js（连同它加载的 annotate.js）、灰色 Flow 箭头与 Frame 灰字描述脚本 flow.js、MIT 许可与一份带一块示例的 v1.html，用 file:// 直接打开；已有 canvas.js 不覆盖，退出 0；有 v<N>.html 而没有 canvas.js 是旧画布，照旧画下去，退出 1，一个文件都不写",
 		Args:          cobra.ArbitraryArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,

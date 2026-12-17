@@ -16,8 +16,8 @@ description: 项目目录、docs/ 知识库、术语表、worktree 下 .tmp/ 中
 | `spec/` | 还没了结的规格，每份一个目录，目录与正文同名 | 会话产物 | `spec` | issue 全关后 dreaming 写 ADR、删 spec |
 | `spec/` 里每份的 `tickets/` | 工单，单 PR 的临时凭据 | `idea-loop:to-ticket` | 无 | 代码 PR 合并后删 |
 | `adr/` | spec 了结后的总结 | dreaming | `adr` | 永久 |
-| `design/tmp/` | 设计过程，一需求一目录：`intent.md` 意图、`canvas/` 画布与冻结记录（冻结后是唯一设计真相）、`delta/` 差异；放弃只丢画布（暂缓挪去 `design/pending/`），结论写回 spec/issue | `design-studio:uiux-design`；`delta/` 合并前写 | 冻结记录 `design` | 代码 PR 合并后归档时清掉 |
-| `design/pending/` | 暂缓的设计，只在本地、从不提交；怎么挪来、怎么接回在 `design-studio:uiux-design` | `design-studio:uiux-design` | 无 | 人说删 |
+| `design/tmp/` | 设计过程，一需求一目录：`intent.md` 意图、`canvas/` 画布与冻结记录（冻结后是唯一设计真相）、`delta/` 差异；放弃只丢画布（暂缓挪去 `design/pending/`），结论写回 spec/issue | `design-studio:design-overall`；`delta/` 合并前写 | 冻结记录 `design` | 代码 PR 合并后归档时清掉 |
+| `design/pending/` | 暂缓的设计，只在本地、从不提交；怎么挪来、怎么接回在 `design-studio:design-overall` | `design-studio:design-overall` | 无 | 人说删 |
 | `design/prod/` | 设计档案：线上现在的样子，提交；对象与字段见 `design-studio:design-archive` 的「图的实体」 | 归档命令 | `design-*` | 下个需求归档时覆盖或删除 |
 | `design/sweep.json` | 清扫记录：起点、没判完的状态、建议；随档案提交 | `dyna design sweep` | 无 | 不消失 |
 | `design/library/` | 组件画布：一个共用组件一块，不进比对；提交 | `design-studio:sweep` | 无 | 不消失 |

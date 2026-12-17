@@ -1,6 +1,6 @@
 /**
  * Tripwire — a shelved design: 「这块界面先不做」 moves the working directory to docs/design/pending/ as it is, and the
- * start of uiux-design finds it again, asks, and resumes from a copy. The rule is written in this skill.
+ * start of design-overall finds it again, asks, and resumes from a copy. The rule is written in this skill.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'skills', 'uiux-design');
+const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'skills', 'design-overall');
 const read = (...p) => readFileSync(join(dir, ...p), 'utf8');
 
 test('先不做: moved as it is, never over an existing one, not committed, and the caller is told where and why', () => {

@@ -6,6 +6,7 @@
 <title>设计画布 v1</title>
 <!-- 字体在这里加载（写在块里不生效）；颜色变量写在 :root，能传进块里。 -->
 <script src="canvas.js"></script>
+<script src="flow.js"></script>
 </head>
 <body>
 <!--
@@ -16,6 +17,8 @@
     data-device  desktop、tablet 或 mobile
     data-state   状态名（验收矩阵里写的那个）
     data-w       这一端的视口宽；data-h 视口高
+    data-desc    可选：画布上该 Frame 下方的灰色描述文字（?solo= 截图时隐藏）
+    data-flow-to 可选：灰色 Flow 箭头指向的目标块（目标id:触发词，多条用分号隔开；?solo= 截图时隐藏）
   块里的样式只看块自己：不写媒体查询（prefers-reduced-motion 除外）、vw / vh、position: fixed。
   把下面的示例块换成第一块设计稿。
 -->

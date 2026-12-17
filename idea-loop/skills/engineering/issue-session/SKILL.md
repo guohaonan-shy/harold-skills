@@ -46,7 +46,7 @@ argument-hint: "<issue 号>"
 
 ## 设计会话
 
-照 [design-session.md](references/design-session.md) 调 `design-studio:uiux-design`。完成条件：冻结或轻档摘要提交到 home。仅改了方案时 `dyna issues note <docs> $ARGUMENTS <摘要文件> --supersede` 发更新摘要，否则不发评论；`dyna issues set <docs> todo $ARGUMENTS`，收尾。
+照 [design-session.md](references/design-session.md) 调 `design-studio:design-overall`。完成条件：冻结或轻档摘要提交到 home。仅改了方案时 `dyna issues note <docs> $ARGUMENTS <摘要文件> --supersede` 发更新摘要，否则不发评论；`dyna issues set <docs> todo $ARGUMENTS`，收尾。
 
 ## todo 会话
 

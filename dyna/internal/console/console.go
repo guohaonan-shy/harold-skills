@@ -115,8 +115,8 @@ type Transcript struct {
 type Console interface {
 	// Open makes a workspace (and a chat in it when o.Prompt is set) and puts it under its title and group.
 	Open(o OpenOptions) (Opened, error)
-	// Chat opens a chat in an existing workspace and sends prompt.
-	Chat(workspace, agent, prompt string) (Session, error)
+	// Chat opens a chat in an existing workspace and sends prompt; focus brings the new chat into view.
+	Chat(workspace, agent, prompt string, focus bool) (Session, error)
 	// Send gives a session a message.
 	Send(session, text string) (Sent, error)
 	// Wait waits for the turn that took a message to end, at most limit in all.

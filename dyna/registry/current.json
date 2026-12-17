@@ -909,7 +909,7 @@
       "command": "design canvas init",
       "module": "design",
       "use": "init <画布目录>",
-      "summary": "建一张新画布：写上游原样的 canvas.js（连同它加载的 annotate.js）与 MIT 许可、一份带一块示例的 v1.html，用 file:// 直接打开；已有 canvas.js 不覆盖，退出 0；有 v<N>.html 而没有 canvas.js 是旧画布，照旧画下去，退出 1，一个文件都不写",
+      "summary": "建一张新画布：写上游原样的 canvas.js（连同它加载的 annotate.js）、灰色 Flow 箭头与 Frame 灰字描述脚本 flow.js、MIT 许可与一份带一块示例的 v1.html，用 file:// 直接打开；已有 canvas.js 不覆盖，退出 0；有 v<N>.html 而没有 canvas.js 是旧画布，照旧画下去，退出 1，一个文件都不写",
       "caller": "session",
       "next": "dyna design canvas init <画布目录>",
       "args": [
@@ -1072,6 +1072,159 @@
           "required": false,
           "value": "bool",
           "description": "从标准输入读 PostToolUse 事件"
+        }
+      ]
+    },
+    {
+      "command": "design part finish",
+      "module": "design",
+      "use": "finish",
+      "summary": "落盘局部打磨的 result.json；若 brief.json 记有主会话 id 且当前环境支持会话发消息，自动发回主会话唤醒合入正式画布",
+      "caller": "session",
+      "next": "dyna design part finish --brief <brief.json> --quote <原话> --summary <摘要>",
+      "args": [
+        {
+          "name": "brief",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "part start 写出的 brief.json 路径（必填）"
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "打印 JSON"
+        },
+        {
+          "name": "kind",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "覆盖打磨类型（默认沿用 brief.json）"
+        },
+        {
+          "name": "quote",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "人拍板时的原话（必填）"
+        },
+        {
+          "name": "snippet",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "定稿 HTML/CSS/JS 片段路径"
+        },
+        {
+          "name": "summary",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "拍板改动摘要（必填）"
+        }
+      ]
+    },
+    {
+      "command": "design part start",
+      "module": "design",
+      "use": "start",
+      "summary": "打包局部打磨上下文写进 brief.json，并在当前工作区开一个聚焦的子会话专门打磨；当前运行环境不支持开子会话时退回当前会话（mode=inline-fallback）",
+      "caller": "session",
+      "next": "dyna design part start --part <名>",
+      "args": [
+        {
+          "name": "agent",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "子会话用的 agent（不给用控制台默认）"
+        },
+        {
+          "name": "block",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "目标 Frame 的块 id"
+        },
+        {
+          "name": "canvas",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "当前正式画布 v<N>.html 绝对路径"
+        },
+        {
+          "name": "design",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "所属设计名（docs/design/tmp/<设计名>/）"
+        },
+        {
+          "name": "intent",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "intent.md 绝对路径"
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "打印 JSON"
+        },
+        {
+          "name": "kind",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "打磨类型：component 或 motion"
+        },
+        {
+          "name": "note",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "人的原话或补充要求"
+        },
+        {
+          "name": "parent",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "主会话 id（默认读 ORCA_AGENT_SESSION_ID）"
+        },
+        {
+          "name": "part",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "要打磨的组件或动效名（必填）"
+        },
+        {
+          "name": "project",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "项目目录绝对路径（默认当前目录）"
+        },
+        {
+          "name": "taste",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "个人 TASTE.md 绝对路径"
+        },
+        {
+          "name": "workspace",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "工作区路径（默认当前目录）"
         }
       ]
     },
@@ -5092,6 +5245,13 @@
           "required": false,
           "value": "string",
           "description": "用哪个 agent；不给用控制台的默认 agent"
+        },
+        {
+          "name": "focus",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "开完把焦点切到这个新 chat"
         },
         {
           "name": "json",

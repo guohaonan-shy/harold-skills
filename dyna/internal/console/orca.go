@@ -282,7 +282,7 @@ func (o Orca) Open(op OpenOptions) (Opened, error) {
 }
 
 // Chat is `orca agent launch` as a chat in the workspace.
-func (o Orca) Chat(workspace, agent, prompt string) (Session, error) {
+func (o Orca) Chat(workspace, agent, prompt string, focus bool) (Session, error) {
 	if workspace == "" || prompt == "" {
 		return Session{}, nexterr.Plain("开 chat 要 --workspace 和 --prompt")
 	}
@@ -295,7 +295,11 @@ func (o Orca) Chat(workspace, agent, prompt string) (Session, error) {
 	var r struct {
 		Outcome orcaOutcome `json:"outcome"`
 	}
-	if _, err := o.call(&r, "agent", "launch", "--agent", agent, "--worktree", "path:"+workspace, "--surface", "chat", "--prompt", prompt); err != nil {
+	args := []string{"agent", "launch", "--agent", agent, "--worktree", "path:" + workspace, "--surface", "chat", "--prompt", prompt}
+	if focus {
+		args = append(args, "--focus")
+	}
+	if _, err := o.call(&r, args...); err != nil {
 		return Session{}, err
 	}
 	out := r.Outcome
