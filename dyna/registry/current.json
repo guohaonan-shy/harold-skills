@@ -5246,6 +5246,103 @@
       ]
     },
     {
+      "command": "session block",
+      "module": "session",
+      "use": "block",
+      "summary": "把工作区移入 blocked 分组并在 ~/.idea-loop/blocked.json 登记原列与等待信息",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "from",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "覆盖原列（缺省从看板读取当前分组，不能是 blocked）"
+        },
+        {
+          "name": "host-action",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "发版后由 automation 代跑的机器级动作（可选）"
+        },
+        {
+          "name": "issue",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "关联的 issue 号（可选，缺省尝试从工作区元数据或标题解析）"
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "打印 JSON"
+        },
+        {
+          "name": "on-resume",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "唤醒后本会话要执行的动作（必填）"
+        },
+        {
+          "name": "reason",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "等待原因（必填）"
+        },
+        {
+          "name": "session",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "会话 id（默认读 ORCA_AGENT_SESSION_ID，可空）"
+        },
+        {
+          "name": "wait-for",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "等待类型（必填）：release / external / other"
+        },
+        {
+          "name": "workspace",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "工作区路径（默认当前目录）"
+        }
+      ]
+    },
+    {
+      "command": "session blocked",
+      "module": "session",
+      "use": "blocked",
+      "summary": "列出 ~/.idea-loop/blocked.json 中被挡的工作区（按登记时间升序，可按 --wait-for 过滤）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "打印 JSON"
+        },
+        {
+          "name": "wait-for",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "按等待类型过滤：release / external / other"
+        }
+      ]
+    },
+    {
       "command": "session chat",
       "module": "session",
       "use": "chat",
@@ -5419,7 +5516,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "分组：triage、in-design、in-progress、in-review、done"
+          "description": "分组：triage、in-design、in-progress、in-review、blocked、done"
         },
         {
           "name": "issue",
@@ -5538,7 +5635,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "分组：triage、in-design、in-progress、in-review、done"
+          "description": "分组：triage、in-design、in-progress、in-review、blocked、done"
         },
         {
           "name": "json",
@@ -5560,6 +5657,37 @@
           "required": false,
           "value": "string",
           "description": "工作区路径（自己的就是 $PWD）"
+        }
+      ]
+    },
+    {
+      "command": "session unblock",
+      "module": "session",
+      "use": "unblock",
+      "summary": "把工作区从 blocked 移回原列（或 --to 指定分组）并从 ~/.idea-loop/blocked.json 移除登记",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "打印 JSON"
+        },
+        {
+          "name": "to",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "覆盖目标分组（缺省使用登记的原列，不能是 blocked）"
+        },
+        {
+          "name": "workspace",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "工作区路径（默认当前目录）"
         }
       ]
     },

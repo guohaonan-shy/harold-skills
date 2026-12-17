@@ -24,13 +24,14 @@ import (
 // OrcaWaitMax is the longest single `orca agent wait` Orca accepts, in seconds.
 const OrcaWaitMax = 600
 
-// orcaDefaultStatus are Orca's board columns, including the default id for the custom in-design column (overridable
-// via dyna env key orca.status.in-design).
+// orcaDefaultStatus are Orca's board columns, including the default ids for the custom in-design and blocked columns
+// (overridable via dyna env keys orca.status.in-design and orca.status.blocked).
 var orcaDefaultStatus = map[string]string{
 	"triage":      "todo",
 	"in-design":   "status-7",
 	"in-progress": "in-progress",
 	"in-review":   "in-review",
+	"blocked":     "status-6",
 	"done":        "completed",
 }
 
