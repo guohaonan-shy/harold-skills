@@ -5,7 +5,7 @@
 ## 输入
 
 - issue 全文和评论：认领时读到的那份（`dyna issues read <docs> <号>`）。
-- 分拣的证据评论（idea-loop 写的，认法照 `idea-loop:issues` 的「评论」）：复现、分类、结论都在里面，当证据用，在 spec 里引它的出处（评论链接、日期）。没有这条评论的（人直接开成 todo 的），自己先复现：调 `idea-loop:verify`，输出留在 `.tmp/to-spec/<spec-slug>/repro/`，只读回判断要用的一两行。
+- 分拣的私有笔记（`<docs>/raw/issues/<号>.md`，见 `idea-loop:issues` 的「评论」；过渡期存量老 issue 看公共评论）：复现、分类、结论都在里面，当证据用，在 spec 里引它的出处（路径、日期）。没有这份笔记（或里面没复现）的，自己先复现：调 `idea-loop:verify`，输出留在 `.tmp/to-spec/<spec-slug>/repro/`，只读回判断要用的一两行。
 - issue 写的现状也要核一遍，再写进 spec：调 `idea-loop:verify`。
 - 线上现状和既有埋点：涉及用户交互、核心路径或服务端行为，且项目目录有 `OBSERVABILITY.md` 时，调 `idea-loop:observability` 读；没有档案或不涉及就跳过。
 
@@ -35,7 +35,7 @@ todo 会话起草时标：标题下第一行写「> 需要 grill：<为什么>�
 
 1. **结构**：`dyna spec check <docs>` 没有报这份 spec 的问题（旧平铺布局、遗留的 `status` 行）。
 2. **有着落**：issue 在 spec frontmatter 的 `issues` 里。
-3. **复现过**：「问题陈述」的文字里写了复现到的现象，来自证据评论或本次复现；只有 issue 原文的不算。证据评论要写着跑过什么命令、看到什么输出；写「未做」「读代码核对」的不算；调 `idea-loop:verify`，证据落在它场景表「不算数的」一栏里的也不算，照它自己复现。跑哪个：`dyna issues repro <docs> <号>`（GitHub 与 Linear 双端直读，含已隐藏的分拣评论）。
+3. **复现过**：「问题陈述」的文字里写了复现到的现象，来自私有分拣笔记或本次复现；只有 issue 原文的不算。分拣笔记要写着跑过什么命令、看到什么输出；写「未做」「读代码核对」的不算；调 `idea-loop:verify`，证据落在它场景表「不算数的」一栏里的也不算，照它自己复现。跑哪个：`dyna issues repro <docs> <号>`（优先读 `<docs>/raw/issues/<号>.md`，缺失时兼容回退扫 GitHub / Linear 公共评论）。
 4. **正文里没有机器的原始输出**：断言报错、堆栈、`[repro]` 日志、SQL 原文都改写成人话。
 5. **每条都有期望行为**：只修问题的 spec，「User Stories」里每个问题一行「期望行为」，编号跟「问题陈述」的小节对得上。
 6. **待定都落在「只由我做」「停下问我」里**：每条「待定」写明它落在用户规则（`~/home/AGENTS.md`）「思考与决策」的「只由我做」或「停下问我」哪一条；不在里面的已写成定下的决定，带目标原文。选项的写法照「沟通」。

@@ -25,7 +25,7 @@ argument-hint: "<issue 号>"
 ## 开场
 
 1. **在哪**：开在项目 clone 里（调度这样开）的，第 4 步自己建 worktree；已在只给你用的 worktree 里就用它；跟别的会话共用的，停下告诉人。
-2. **认领**：`dyna issues show <docs> $ARGUMENTS` 读状态/分支/spec/PR（triage 阶段 `branch: null` 正常）；`dyna issues read <docs> $ARGUMENTS` 读全文与未隐藏评论（照 `idea-loop:issues` 的「评论」；子 issue 调它看「一组」）。按状态走：
+2. **认领**：`dyna issues show <docs> $ARGUMENTS` 读状态/分支/spec/PR（triage 阶段 `branch: null` 正常）；有 `<docs>/raw/issues/$ARGUMENTS.md` 就读；`dyna issues read <docs> $ARGUMENTS` 读全文与评论（照 `idea-loop:issues` 的「评论」；子 issue 调它看「一组」）。按状态走：
    - backlog：人在接手它。`dyna issues set <docs> triage $ARGUMENTS`，走 triage 会话；triage 为「不用」（`set triage` 被拒）则留在 backlog、照 triage 会话评估并按其第 3 步翻 todo 去「收尾」。
    - triage：人在接着评估，走 triage 会话。
    - in-design：走设计会话（调度开出来的就是它）。
@@ -40,9 +40,9 @@ argument-hint: "<issue 号>"
 
 ## triage 会话
 
-1. **先 grill，再起草**：输入是 issue 全文和分拣贴的证据评论；bug 走 [bug](references/bug-playbook.md)、功能与改进走 [功能](references/feature-playbook.md) playbook。照 [draft-spec.md](references/draft-spec.md) 的「先跟人谈清」：查清事实，有要人定的调 `idea-loop:grill` 谈清，再调 `idea-loop:to-spec` 写 spec、自校验、提交到 home；关掉、先放着也照它。
+1. **先 grill，再起草**：输入是 issue 全文、评论与私有笔记；bug 走 [bug](references/bug-playbook.md)、功能与改进走 [功能](references/feature-playbook.md) playbook。照 [draft-spec.md](references/draft-spec.md) 的「先跟人谈清」：查清事实，有要人定的调 `idea-loop:grill` 谈清，再调 `idea-loop:to-spec` 写 spec、自校验、提交到 home；关掉、先放着也照它。
 2. **设计**：不碰 UI 或已有摘要跳过；有「前端交互」照 [design-session.md](references/design-session.md) 判档：轻档写摘要去第 3 步；重档写档位、照第 3 步发摘要（注明设计待冻结）后 `dyna issues set <docs> in-design $ARGUMENTS`，收尾。
-3. **交给调度**：发面向人的最终方案摘要（目标、方案要点与不做项，不写路径和提交号）：`dyna issues note <docs> $ARGUMENTS <摘要文件> --supersede`；再 `dyna issues set <docs> todo $ARGUMENTS`，去「收尾」。被拒时补齐。完成条件：摘要已发、旧评论已折叠、状态已翻。
+3. **交给调度**：发最终方案摘要（目标、要点与不做项，不写路径和提交号）：`dyna issues note <docs> $ARGUMENTS <摘要文件> --supersede`；再 `dyna issues set <docs> todo $ARGUMENTS`，去「收尾」。被拒时补齐。完成条件：摘要已发、旧自动评论已删、状态已翻。
 
 ## 设计会话
 
@@ -50,7 +50,7 @@ argument-hint: "<issue 号>"
 
 ## todo 会话
 
-bug 走 [bug](references/bug-playbook.md)、功能与改进走 [功能](references/feature-playbook.md) playbook。home 里已有 spec 就读它；没有就调 `idea-loop:to-spec` 起草，上下文是 issue 全文和评论，再照 [references/draft-spec.md](references/draft-spec.md) 做，提交到 home。要把 issue 交回的（起草中冒出了要人定的；碰 UI 无摘要）照 [hand-back.md](references/hand-back.md) 翻状态，去「收尾」。spec 就绪后去「实现」。
+bug 走 [bug](references/bug-playbook.md)、功能与改进走 [功能](references/feature-playbook.md) playbook。home 里已有 spec 就读它；没有就调 `idea-loop:to-spec` 起草，上下文是 issue 全文、公共评论与私有笔记，再照 [references/draft-spec.md](references/draft-spec.md) 做，提交到 home。要把 issue 交回的（起草中冒出了要人定的；碰 UI 无摘要）照 [hand-back.md](references/hand-back.md) 翻状态，去「收尾」。spec 就绪后去「实现」。
 
 ## 实现
 

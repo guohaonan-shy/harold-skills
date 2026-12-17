@@ -54,6 +54,9 @@ test('the places that used to land a stage on its own point at wiki-conventions�
     'skills/engineering/pr-review/references/design-change.md',
     'skills/engineering/pr-review/SKILL.md',
     'skills/productivity/retro/SKILL.md',
+    'skills/engineering/issue-session/references/hold.md',
+    'skills/engineering/issue-session/references/night-mode.md',
+    'agents/issue-triager.md',
   ]) assert.match(read(f), /知识库落地/, `${f} does not point at 知识库落地`);
 });
 

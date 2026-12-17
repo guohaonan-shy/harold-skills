@@ -1,6 +1,6 @@
 # 每周分拣
 
-`idea-loop:issue-triage` 可以由『定时任务』每周自己跑一次：最早的 15 个 backlog issue 各由一个子代理查完、贴证据评论，按子代理的建议去向翻好状态。
+`idea-loop:issue-triage` 可以由『定时任务』每周自己跑一次：最早的 15 个 backlog issue 各由一个子代理查完、把分拣证据写进 home 私有笔记，按子代理的建议去向翻好状态。
 
 用到的能力（『定时任务』『向人提问』）：做法照 `dyna runtime show <能力>`；任务建在哪个目录、时间用哪个时区、prompt 怎么起 skill，都在『定时任务』里。
 

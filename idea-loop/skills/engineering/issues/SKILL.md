@@ -22,7 +22,7 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 | 父 issue | 它所在的一组（见「一组」）；没有就是单独一个 |
 | 相关（relates to） | 无向关联（强度分界见「blocked by、相关与先放着」） |
 | 挂着的 PR | 这个 issue 的 PR，状态是 draft / ready / merged |
-| 评论 | 结论、方案、停顿或关闭原因；见「评论」 |
+| 评论 | 给协作同事看的最终方案摘要、关闭理由或待外部回复卡点；见「评论」 |
 
 ## 一组
 
@@ -41,7 +41,7 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 | done | PR 合并；已被做掉、验证为不存在（带证据评论） |
 | canceled | 不做；重复（`dyna issues set <docs> canceled <号> --duplicate-of=<原号>`） |
 
-- **谁来翻与特殊流转**：新开由 `idea-loop:issue-triage` 分拣（不需人评估的直接 `todo`）；`in-design` 设计推翻 spec 时带评论回 `triage`；`in-progress` 遇待定或碰 UI 且无冻结/轻档摘要时带评论退回 `triage` / `in-design`；`in-review` 人批改回 `in-progress`；父 issue 专有 `triage → in-progress`，子 issue 全关后 `reconcile` 翻 `done`。`done` / `canceled` 之后不再翻，重开是人的事。
+- **谁来翻与特殊流转**：新开由 `idea-loop:issue-triage` 分拣（不需人评估的直接 `todo`）；`in-design` 设计推翻 spec 时写私有笔记回 `triage`；`in-progress` 遇待定或碰 UI 且无冻结/轻档摘要时写私有笔记退回 `triage` / `in-design`；`in-review` 人批改回 `in-progress`；父 issue 专有 `triage → in-progress`，子 issue 全关后 `reconcile` 翻 `done`。`done` / `canceled` 之后不再翻，重开是人的事。
 - **前提校验归命令**：合法流转与前置条件由 `dyna issues set` / `check` 强制核对并在拒绝时说明（碰 UI 进 `todo` 认冻结摘要或轻档摘要，进 `in-design` 见任一摘要拒绝；`--skip-design`、`--comment`、证据关闭见 `dyna issues set --help` 与 [references/github.md](references/github.md)）。
 - **阶段写了「不用」**（`ISSUE_TRACKER.md` 对照表里该阶段写成「不用」）：翻不进这个阶段，`set` 会拒；`triage` 不用时 backlog 直接翻 todo，`in-design` 不用时设计在 todo 会话里做。
 - **一个 issue 几个 PR**（多仓库项目）：每个改到的仓库一个 PR，全部 ready 才 in-review，全部合并才 done；`show / set / reconcile` 均算上「仓库」表里的 PR。
@@ -65,10 +65,10 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 
 ## 评论
 
-面向人看；状态/分支/spec/PR 读 `dyna issues show`。
+公共 issue 评论区只给协作同事（及同事的 agent）看，正文零隐藏标记；状态/分支/spec/PR 统一读 `dyna issues show`。
 
-- **写/隐藏**：`dyna issues note` / `set --comment` 双端加 `[//]: # (idea-loop)`（兼容旧标记见参考）；`--supersede` 隐藏旧自动评论（不碰人写），清理用 `dyna issues hide`。
-- **读**：看最近一条未隐藏的带标记评论。
+- **发与删旧发新**：`dyna issues note` / `set --comment` 发纯干净正文，在 `<docs>/raw/issues/<号>.json` 记录 comment ID（兼容识别历史旧标记/旧前缀见平台参考）；更新方案摘要或关闭理由带 `--supersede` 删旧发新（绝不碰人手写评论），手动清理用 `dyna issues clean`。
+- **私有笔记**：分拣复现证据与个人工作流临时停顿交接写进 `<docs>/raw/issues/<号>.md` 并提交到 home，不发公共评论；需要外部/同事回复的卡点（如「等你：X」「还要你补」）发公共评论。
 
 ## blocked by、相关与先放着
 
@@ -78,8 +78,8 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 
 - **被别的 issue 挡**：用平台的 blocked by；调度跳过还被挡着的 todo。
 - **相关**：用平台的 relates to：`dyna issues related add / remove / list`。
-- **等人给条件**：评论「等你：X」，回 backlog。
-- **先放着**：`dyna issues set <docs> backlog <号> --comment=<停在哪、在等什么>`，评论必填。
+- **等人给条件**：发公共评论「等你：X」，`dyna issues set <docs> backlog <号>`。
+- **先放着**：停在哪、在等什么写进 `<docs>/raw/issues/<号>.md` 提交到 home，再 `dyna issues set <docs> backlog <号>`（不发公共评论）。
 
 ## 开一个 issue
 
