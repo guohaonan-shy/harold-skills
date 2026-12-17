@@ -10,6 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/agent"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
@@ -17,13 +18,21 @@ import (
 
 // Deps holds external dependencies for `eval` commands so tests can run them in memory.
 type Deps struct {
-	Env     home.Env
-	EnvRaw  []string // optional full environment slice; nil means os.Environ()
-	Stdout  io.Writer
-	Stderr  io.Writer
-	Cwd     string
-	Now     func() time.Time
-	ListMCP func(env []string) (string, error)
+	Env       home.Env
+	EnvRaw    []string // optional full environment slice; nil means os.Environ()
+	Stdout    io.Writer
+	Stderr    io.Writer
+	Cwd       string
+	Now       func() time.Time
+	ListMCP   func(env []string) (string, error)
+	RunClaude func(agent.ClaudeRunOptions) (agent.ClaudeSummary, error)
+}
+
+func (d Deps) runClaude(o agent.ClaudeRunOptions) (agent.ClaudeSummary, error) {
+	if d.RunClaude != nil {
+		return d.RunClaude(o)
+	}
+	return agent.RunClaude(o)
 }
 
 func (d Deps) out() io.Writer {

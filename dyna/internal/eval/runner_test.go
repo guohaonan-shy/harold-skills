@@ -1344,8 +1344,11 @@ func TestRetroReplayE2E(t *testing.T) {
 		ws := readWorkers(env)
 		res := readResultJSON(t, r.stdout)
 		art, _ := os.ReadFile(filepath.Join(extractRunDir(t, r.stdout), "after", "artifact.md"))
-		if r.code != 0 || ws[0].Probe["memory"] != nil || ws[1].Probe["memory"] == nil || ws[0].Probe["dynaBin"] != beforeDyna || ws[1].Probe["dynaBin"] != afterDyna || *res.Exercised != (Exercised{Status: "hit", Via: "injected", Name: RulesFile, Changed: 1}) || regexp.MustCompile(`\.claude/CLAUDE\.md|### AGENTS\.md|## 思考与决策`).Match(art) {
-			t.Fatalf("%d %+v", r.code, res)
+		beforeBin, _ := ws[0].Probe["dynaBin"].(string)
+		afterBin, _ := ws[1].Probe["dynaBin"].(string)
+		stagedSuffix := filepath.Join("bin", "dyna")
+		if r.code != 0 || ws[0].Probe["memory"] != nil || ws[1].Probe["memory"] == nil || !strings.HasSuffix(beforeBin, stagedSuffix) || !strings.HasSuffix(afterBin, stagedSuffix) || beforeBin == afterBin || *res.Exercised != (Exercised{Status: "hit", Via: "injected", Name: RulesFile, Changed: 1}) || regexp.MustCompile(`\.claude/CLAUDE\.md|### AGENTS\.md|## 思考与决策`).Match(art) {
+			t.Fatalf("%d beforeBin=%q afterBin=%q %+v", r.code, beforeBin, afterBin, res)
 		}
 	})
 

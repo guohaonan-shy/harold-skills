@@ -85,8 +85,10 @@ func TestScanJSONHasTheContractedTopLevelAndNullOutcomeAndIntervention(t *testin
 func TestScanJSONLeavesOutCallLinesThatRanInATemporaryDirectory(t *testing.T) {
 	home := scanHome(t)
 	const work = "/Users/h/orca/workspaces/harold-skills/610-x"
+	callTime := time.Now().Add(-time.Hour).Local()
+	ts := callTime.Format(time.RFC3339)
 	line := func(cwd, command string, exit int) string {
-		b, _ := json.Marshal(map[string]any{"ts": "2026-12-06T10:00:00Z", "session_id": "s1", "cwd": cwd, "command": command, "exit": exit, "ms": 5})
+		b, _ := json.Marshal(map[string]any{"ts": ts, "session_id": "s1", "cwd": cwd, "command": command, "exit": exit, "ms": 5})
 		return string(b)
 	}
 	var lines []string
@@ -106,7 +108,7 @@ func TestScanJSONLeavesOutCallLinesThatRanInATemporaryDirectory(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "dyna-calls-"+time.Now().Local().Format("2006-01")+".jsonl"), []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "dyna-calls-"+callTime.Format("2006-01")+".jsonl"), []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	out, errs, code := dynaAt(home, "trace", "scan", "--json", "--no-github")
@@ -132,8 +134,10 @@ func TestScanJSONLeavesOutCallLinesThatRanInATemporaryDirectory(t *testing.T) {
 func TestScanJSONLeavesOutCallLinesThatRanInADynaGoPackageDirectory(t *testing.T) {
 	home := scanHome(t)
 	const work = "/Users/h/orca/workspaces/harold-skills/613-x"
+	callTime := time.Now().Add(-time.Hour).Local()
+	ts := callTime.Format(time.RFC3339)
 	line := func(cwd, command string, exit int) string {
-		b, _ := json.Marshal(map[string]any{"ts": "2026-12-06T10:00:00Z", "session_id": "s1", "cwd": cwd, "command": command, "exit": exit, "ms": 5})
+		b, _ := json.Marshal(map[string]any{"ts": ts, "session_id": "s1", "cwd": cwd, "command": command, "exit": exit, "ms": 5})
 		return string(b)
 	}
 	var lines []string
@@ -149,7 +153,7 @@ func TestScanJSONLeavesOutCallLinesThatRanInADynaGoPackageDirectory(t *testing.T
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "dyna-calls-"+time.Now().Local().Format("2006-01")+".jsonl"), []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "dyna-calls-"+callTime.Format("2006-01")+".jsonl"), []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	out, errs, code := dynaAt(home, "trace", "scan", "--json", "--no-github")
@@ -164,6 +168,52 @@ func TestScanJSONLeavesOutCallLinesThatRanInADynaGoPackageDirectory(t *testing.T
 	}
 	if got.Dyna["eval replay"]["calls"] != 2 || got.Dyna["eval replay"]["errors"] != 1 || got.Dyna["eval ablate"]["calls"] != 1 || got.Dyna["eval ablate"]["errors"] != 0 {
 		t.Fatalf("only the session's own calls count, not the package directory's: %v", got.Dyna)
+	}
+}
+
+func TestScanJSONFiltersCallLogByWindow(t *testing.T) {
+	home := scanHome(t)
+	const work = "/Users/h/orca/workspaces/harold-skills/776-x"
+	now := time.Now().Local()
+	inside := now.Add(-10 * time.Minute)
+	before := now.Add(-2 * time.Hour)
+	line := func(ts time.Time, command string, exit int) string {
+		b, _ := json.Marshal(map[string]any{"ts": ts.Format(time.RFC3339), "session_id": "s1", "cwd": work, "command": command, "exit": exit, "ms": 5})
+		return string(b)
+	}
+	byMonth := map[string][]string{}
+	add := func(ts time.Time, command string, exit int) {
+		m := ts.Format("2006-01")
+		byMonth[m] = append(byMonth[m], line(ts, command, exit))
+	}
+	add(before, "runtime name", 0)
+	add(before, "issues set", 1)
+	add(inside, "runtime name", 0)
+	add(inside, "pr view", 1)
+	dir := filepath.Join(home, ".idea-loop", "log")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for m, lines := range byMonth {
+		if err := os.WriteFile(filepath.Join(dir, "dyna-calls-"+m+".jsonl"), []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out, errs, code := dynaAt(home, "trace", "scan", "--since", "1h", "--json", "--no-github")
+	if code != 0 {
+		t.Fatal(errs, code)
+	}
+	var got struct {
+		Dyna map[string]map[string]int `json:"dyna"`
+	}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatal(err, out)
+	}
+	if _, in := got.Dyna["issues set"]; in {
+		t.Fatalf("call before window should be filtered out: %v", got.Dyna)
+	}
+	if got.Dyna["runtime name"]["calls"] != 1 || got.Dyna["runtime name"]["errors"] != 0 || got.Dyna["pr view"]["calls"] != 1 || got.Dyna["pr view"]["errors"] != 1 {
+		t.Fatalf("dyna = %v, want only calls inside --since 1h", got.Dyna)
 	}
 }
 

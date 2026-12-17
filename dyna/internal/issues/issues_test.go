@@ -1781,6 +1781,91 @@ func TestGuardHookStopsWritesToALinearConnectorAndLetsReadsThrough(t *testing.T)
 	}
 }
 
+func TestGuardHookStopsLinearWritesThroughCallMCPToolAndLetsReadsThrough(t *testing.T) {
+	p := docsWith(t, nil, nil, "")
+	invoke := func(toolName string, args map[string]any) (bool, string) {
+		b, _ := json.Marshal(map[string]any{
+			"hookEventName":  "PreToolUse",
+			"conversationId": "c1",
+			"toolCall": map[string]any{
+				"id":   "tc1",
+				"name": toolName,
+				"args": args,
+			},
+		})
+		r := cliStdin(p, string(b), "issues", "guard", "--hook")
+		eq(t, r.code, 0, toolName)
+		var out struct{ Decision, Reason string }
+		if err := json.Unmarshal([]byte(r.out), &out); err != nil {
+			t.Fatalf("%s: stdout %q: %v", toolName, r.out, err)
+		}
+		if out.Decision != "allow" && out.Decision != "deny" {
+			t.Fatalf("%s: unexpected decision %q", toolName, out.Decision)
+		}
+		return out.Decision == "deny", out.Reason
+	}
+
+	denied := []struct {
+		name string
+		args map[string]any
+		want []string
+	}{
+		{
+			name: "save_issue PascalCase",
+			args: map[string]any{"ServerName": "linear-mock_linear", "ToolName": "save_issue"},
+			want: []string{`dyna issues new`, `priority`, `kind`, `type`, `sub add`, `block add`, `related add`, `--duplicate-of`, `dyna issues set`},
+		},
+		{
+			name: "save_comment camelCase",
+			args: map[string]any{"serverName": "linear", "toolName": "save_comment"},
+			want: []string{`dyna issues note`},
+		},
+		{
+			name: "other write snake_case",
+			args: map[string]any{"server_name": "Linear", "tool_name": "save_document"},
+			want: []string{`Linear 网页`},
+		},
+		{
+			name: "unknown write tool",
+			args: map[string]any{"ServerName": "plugin_LINEAR_server", "ToolName": "some_new_tool"},
+			want: []string{`Linear 网页`},
+		},
+	}
+	for _, tc := range denied {
+		stopped, reason := invoke("call_mcp_tool", tc.args)
+		if !stopped {
+			t.Errorf("%s: let through, want stopped", tc.name)
+			continue
+		}
+		for _, w := range tc.want {
+			mustMatch(t, regexp.QuoteMeta(w), reason)
+		}
+	}
+
+	allowed := []struct {
+		name     string
+		toolName string
+		args     map[string]any
+	}{
+		{name: "get_issue", toolName: "call_mcp_tool", args: map[string]any{"ServerName": "Linear", "ToolName": "get_issue"}},
+		{name: "list_issues", toolName: "call_mcp_tool", args: map[string]any{"ServerName": "linear", "ToolName": "list_issues"}},
+		{name: "search_documentation", toolName: "call_mcp_tool", args: map[string]any{"ServerName": "linear", "ToolName": "search_documentation"}},
+		{name: "extract_images", toolName: "call_mcp_tool", args: map[string]any{"ServerName": "linear", "ToolName": "extract_images"}},
+		{name: "whoami", toolName: "call_mcp_tool", args: map[string]any{"ServerName": "linear", "ToolName": "whoami"}},
+		{name: "non-linear server", toolName: "call_mcp_tool", args: map[string]any{"ServerName": "supabase", "ToolName": "execute_sql"}},
+		{name: "non-linear server with linear in tool name", toolName: "call_mcp_tool", args: map[string]any{"ServerName": "notes", "ToolName": "save_linear_issue"}},
+		{name: "empty server", toolName: "call_mcp_tool", args: map[string]any{"ServerName": "", "ToolName": "save_issue"}},
+		{name: "empty tool", toolName: "call_mcp_tool", args: map[string]any{"ServerName": "linear", "ToolName": ""}},
+		{name: "missing args", toolName: "call_mcp_tool", args: map[string]any{}},
+		{name: "non-call_mcp_tool with mcp-like args", toolName: "other_tool", args: map[string]any{"ServerName": "linear", "ToolName": "save_issue"}},
+	}
+	for _, tc := range allowed {
+		if stopped, reason := invoke(tc.toolName, tc.args); stopped {
+			t.Errorf("%s: stopped (%s), want let through", tc.name, reason)
+		}
+	}
+}
+
 // markerThen matches a comment that opens with the marker on its own line, then rest.
 func markerThen(rest string) string { return `^` + regexp.QuoteMeta(issues.AIMarker+"\n"+rest) }
 
