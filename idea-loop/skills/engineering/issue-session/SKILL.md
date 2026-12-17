@@ -62,7 +62,7 @@ bug 走 [bug](references/bug-playbook.md)、功能与改进走 [功能](referenc
 
 ## 先放着
 
-人说先放着或等外部唤醒：照 [hold.md](references/hold.md) 分流（外部等待 `dyna session block`，主观暂缓退 backlog 收尾）。
+人说先放着或等外部唤醒：照 [hold.md](references/hold.md) 处理。
 
 ## 收尾
 
