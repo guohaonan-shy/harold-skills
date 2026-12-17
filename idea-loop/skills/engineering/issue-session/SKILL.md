@@ -70,6 +70,6 @@ issue 关了（done、canceled）、翻出这一路或先放着后，照 [refere
 
 ## 边界
 
-- 只做这一个 issue。路上发现的别的问题，照 `idea-loop:issues` 的「开一个 issue」开出去。
+- 只做这一个 issue。路上发现的别的问题，先过 `idea-loop:issues` 的价值门槛，真有痛点且值得做才照 `idea-loop:issues` 的「开一个 issue」开出去，低痛点直接放弃不记。
 - 任何时候停下问人，先照会话已加载的用户规则（`~/home/AGENTS.md`）的「停下问我」。两道题以上、或要先讲背景的，照 `idea-loop:grill` 的问法写在正文里；弹框只放一道短的单选题。讨论中冒出范围题（并进当前 PR 还是另开）时，读 [references/scope-question.md](references/scope-question.md)。
 - issue 的状态只走 `issues`；分组只移动你自己。

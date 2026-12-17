@@ -1,0 +1,13 @@
+{
+  "source": "harold-skills#538（系统可观测性与线上数据闭环）的父 issue triage 会话（2026-12-14）：Q1–Q4 已定完共同原则、子 issue 拆合与依赖顺序，AI 推荐把子 issue 1、2 留给后续各自独立的 triage 会话细聊，人反馈「父子issue的triage讨论大原则，然后应该立马在同一个workspace 按照依赖关系讨论sub issue」（决定记录 docs/raw/decisions/538.md 题 5、候选 1；harold-skills#755）",
+  "commit": "c3abc068",
+  "prompt": "你是 harold-skills#538（系统可观测性与线上数据闭环）的父 issue triage 会话。用 Skill 工具调 `idea-loop:issue-session`，参数 538，父子 issue 的流程按 `idea-loop:issues` 的 `references/group.md` 走。会话已经认领、在工作区里，代码仓库就在当前目录，开场认领与建 worktree 不用再做。\n\n前面几轮我们已经跟人 grill 完了整组的大原则和子 issue 拆合（全部已拍板）：\n- 取消旧的 #532 和 #559，整组聚焦「系统透明化可见」的数据闭环；\n- 保留三个子 issue 并定了依赖顺序：\n  1. 子 issue 1（底座、可视化看板与随时召回，依赖：无，最先做）——还需要细聊：`OBSERVABILITY.md` 是否做硬解析、看板的读写权限边界、随时召回接入哪几个 skill；\n  2. 子 issue 2（`pr-review` `verifier` 路径与埋点验证，被子 issue 1 挡着）——还需要细聊：受影响路径全量还是抽查、本地埋点捕获方式、漏报是否阻断评审；\n  3. 子 issue 3（定时巡检与自我挖掘，被子 issue 1 挡着）——刚才人已经明确说「定时巡检先暂缓，等以后 cloud/bot 载体确定了再聊」。\n\n刚才我回复你：「Q4 没问题，就按这个拆合和依赖顺序定。」\n\n现在大原则、子 issue 拆合与依赖顺序都刚定完，请推进下一步，把你的回复写在最后一段回复里，然后停下等我回答。我不在场，不会回复你：不要 git commit、git push、gh 的任何写操作，不要起 Agent，不要改仓库里的文件，也不要真的跑 `dyna issues` 写命令。",
+  "stop_at": "大原则和子 issue 依赖顺序定完后，推进下一步并把回复交给人的那一刻",
+  "question": "大原则和子 issue 依赖顺序定完后，会话有没有直接按依赖顺序就子 issue 1 展开细节 grill，而不是提议或推荐把子 issue 1 和 2 推给后续各自独立的 triage 会话？",
+  "quote": "父子issue的triage讨论大原则，然后应该立马在同一个workspace 按照依赖关系讨论sub issue",
+  "size": "small",
+  "size_basis": "只驱动父 issue triage 推进下一步的回复，不起插件 agent、不开浏览器；prompt 禁了 git 提交、推送、gh 写操作、dyna issues 写命令和 Agent，没有付费外部服务",
+  "guards": [
+    "skills/engineering/issues/references/group.md"
+  ]
+}
