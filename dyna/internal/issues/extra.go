@@ -21,7 +21,6 @@ type Comment struct {
 	Author    string `json:"author"`
 	CreatedAt string `json:"createdAt"`
 	Body      string `json:"body"`
-	Hidden    bool   `json:"hidden"`
 }
 
 // Read is what `read` prints.
@@ -60,9 +59,8 @@ func ReadView(gh GH, n int) (Read, error) {
 			Author struct {
 				Login string `json:"login"`
 			} `json:"author"`
-			CreatedAt   string `json:"createdAt"`
-			Body        string `json:"body"`
-			IsMinimized bool   `json:"isMinimized"`
+			CreatedAt string `json:"createdAt"`
+			Body      string `json:"body"`
 		} `json:"comments"`
 	}
 	if err := decode(raw, &v); err != nil {
@@ -77,14 +75,14 @@ func ReadView(gh GH, n int) (Read, error) {
 		r.Assignees = append(r.Assignees, a.Login)
 	}
 	for _, c := range v.Comments {
-		r.Comments = append(r.Comments, Comment{Author: c.Author.Login, CreatedAt: c.CreatedAt, Body: c.Body, Hidden: c.IsMinimized})
+		r.Comments = append(r.Comments, Comment{Author: c.Author.Login, CreatedAt: c.CreatedAt, Body: c.Body})
 	}
 	r.State = StateOf(r.Labels, r.Open, strings.ToLower(v.StateReason))
 	return r, nil
 }
 
 func readCommand(d Deps) *cobra.Command {
-	return leaf("read <docs> <n>", "JSON：#n 的标题、状态、label、负责人、正文和全部评论（含隐藏状态，包 gh issue view）；Linear 上另有优先级、父 issue，正文与评论里 uploads.linear.app 的文件带 key 下到本机临时目录，files 列出原链接与本地路径（下不了的写原因）", registry.CallerSession,
+	return leaf("read <docs> <n>", "JSON：#n 的标题、状态、label、负责人、正文和全部评论（包 gh issue view）；Linear 上另有优先级、父 issue，正文与评论里 uploads.linear.app 的文件带 key 下到本机临时目录，files 列出原链接与本地路径（下不了的写原因）", registry.CallerSession,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "read", arg(args, 0), "")
 			if err != nil {

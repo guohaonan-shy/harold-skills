@@ -187,7 +187,7 @@ func LinearCheck(lc *LinearClient, gh GH, docs, targetStage string, r spec.Issue
 // issueUpdate mutation; comments are posted after the stage update succeeds.
 func LinearSet(lc *LinearClient, gh GH, docs, targetStage string, refs []spec.IssueRef, o FlipOpts) ([]string, error) {
 	if o.Supersede && strings.TrimSpace(o.Comment) == "" {
-		return nil, fmt.Errorf("--supersede 必须配合 --comment 使用（没有发新评论，不能替代旧评论；若只要清理旧评论请用 dyna issues hide）")
+		return nil, fmt.Errorf("--supersede 必须配合 --comment 使用（没有发新评论，不能替代旧评论；若只要清理旧评论请用 dyna issues clean）")
 	}
 	o.From = nil
 	o.ParentSet = false
@@ -233,14 +233,17 @@ func LinearSet(lc *LinearClient, gh GH, docs, targetStage string, refs []spec.Is
 		newCommentID := ""
 		if commentBody != "" {
 			var err error
-			newCommentID, _, err = lc.CommentWithID(f.issue.ID, withMarker(commentBody))
+			newCommentID, _, err = lc.CommentWithID(f.issue.ID, commentBody)
 			if err != nil {
 				return lines, fmt.Errorf("%s 状态已翻好，评论没发出：%w（请补发评论）", key, err)
+			}
+			if err := RecordComment(docs, key, newCommentID, ""); err != nil {
+				return lines, fmt.Errorf("%s 评论已发出，但写入评论索引失败：%w", key, err)
 			}
 		}
 		lines = append(lines, fmt.Sprintf("%s: %s → %s", key, f.cur, targetStage))
 		if o.Supersede {
-			if _, err := SupersedeLinearComments(lc, f.issue.ID, newCommentID); err != nil {
+			if _, err := SupersedeLinearComments(lc, docs, key, newCommentID); err != nil {
 				return lines, err
 			}
 		}

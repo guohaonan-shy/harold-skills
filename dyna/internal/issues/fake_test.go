@@ -354,6 +354,23 @@ func (f *fake) gh(given []string) (string, error) {
 				f.issues[n].BlockedBy = keep
 			}
 		}
+		if m := regexp.MustCompile(`issues/comments/(\d+)$`).FindStringSubmatch(path); m != nil && method == "DELETE" {
+			targetID := m[1]
+			suffix := "#issuecomment-" + targetID
+			for _, i := range f.issues {
+				for idx, c := range i.Comments {
+					u := c.URL
+					if u == "" {
+						u = fmt.Sprintf("https://github.com/o/r/issues/%d#issuecomment-%d", i.Number, idx+1)
+					}
+					if strings.HasSuffix(u, suffix) {
+						i.Comments = append(i.Comments[:idx], i.Comments[idx+1:]...)
+						return "{}", nil
+					}
+				}
+			}
+			return "", ghErr("gh: Not Found (HTTP 404)")
+		}
 		return "{}", nil
 	case noun == "label" && verb == "create":
 		f.labels = append(f.labels, third)
@@ -405,7 +422,7 @@ func (f *fake) gh(given []string) (string, error) {
 				f.issues[n].Reason = "not_planned"
 			}
 			if a == "--comment" && k+1 < len(args) {
-				u := fmt.Sprintf("https://github.com/o/r/issues/%d#issuecomment-close-%d", n, len(f.calls))
+				u := fmt.Sprintf("https://github.com/o/r/issues/%d#issuecomment-%d", n, 9000+len(f.calls))
 				f.issues[n].Comments = append(f.issues[n].Comments, comment{
 					ID:        fmt.Sprintf("IC_%d_close_%d", n, len(f.calls)),
 					URL:       u,
@@ -612,25 +629,6 @@ func (f *fake) graphql(args []string) (string, error) {
 	}
 	wrap := func(v any) (string, error) { return js(map[string]any{"data": v}), nil }
 	switch {
-	case strings.Contains(q, "mutation") && strings.Contains(q, "minimizeComment"):
-		f.calls = append(f.calls, args)
-		id := vars["id"]
-		if !strings.Contains(q, "OUTDATED") && vars["classifier"] != "OUTDATED" {
-			return "", ghErr("expected OUTDATED classifier")
-		}
-		for _, i := range f.issues {
-			for idx := range i.Comments {
-				cid := i.Comments[idx].ID
-				if cid == "" {
-					cid = fmt.Sprintf("IC_%d_%d", i.Number, idx+1)
-				}
-				if cid == id {
-					i.Comments[idx].Minimized = true
-					return wrap(map[string]any{"minimizeComment": map[string]any{"minimizedComment": map[string]any{"isMinimized": true}}})
-				}
-			}
-		}
-		return "", ghErr("Could not resolve to a node with the global id of " + id)
 	case strings.Contains(q, "mutation") && strings.Contains(q, "addProjectV2ItemById"):
 		f.calls = append(f.calls, args)
 		p := byID(vars["project"])

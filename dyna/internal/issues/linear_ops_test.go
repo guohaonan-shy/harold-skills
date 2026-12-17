@@ -22,7 +22,7 @@ type fakeLinearServer struct {
 
 	failUpdateOn  string
 	failCommentOn string
-	failResolveOn string
+	failDeleteOn  string
 
 	triageEnabled bool
 	autoClose     *bool
@@ -30,7 +30,7 @@ type fakeLinearServer struct {
 
 	updateCalls  []map[string]any
 	commentCalls []map[string]any
-	resolveCalls []string
+	deleteCalls  []string
 	queries      []string
 
 	relations      []fakeLinearRelation
@@ -558,28 +558,25 @@ func (s *fakeLinearServer) gql() issues.LinearGraphQL {
 				},
 			})
 
-		case strings.Contains(query, "commentResolve("):
+		case strings.Contains(query, "commentDelete("):
 			id, _ := vars["id"].(string)
-			s.resolveCalls = append(s.resolveCalls, id)
-			if s.failResolveOn != "" && s.failResolveOn == id {
-				return []byte(`{"errors":[{"message":"injected commentResolve failure"}]}`), nil
+			s.deleteCalls = append(s.deleteCalls, id)
+			if s.failDeleteOn != "" && s.failDeleteOn == id {
+				return []byte(`{"errors":[{"message":"injected commentDelete failure"}]}`), nil
 			}
 			for _, it := range s.issues {
 				for idx := range it.Comments {
 					if it.Comments[idx].ID == id {
-						if it.Comments[idx].ParentID != "" {
-							return []byte(`{"errors":[{"message":"only root comments can be resolved"}]}`), nil
-						}
-						it.Comments[idx].ResolvedAt = "2026-01-02T00:00:00Z"
+						it.Comments = append(it.Comments[:idx], it.Comments[idx+1:]...)
 						return json.Marshal(map[string]any{
 							"data": map[string]any{
-								"commentResolve": map[string]any{"success": true},
+								"commentDelete": map[string]any{"success": true},
 							},
 						})
 					}
 				}
 			}
-			return []byte(`{"errors":[{"message":"comment not found"}]}`), nil
+			return []byte(`{"errors":[{"message":"Entity not found: Comment"}]}`), nil
 
 		default:
 			return nil, fmt.Errorf("unexpected GraphQL query: %s", query)
@@ -825,7 +822,7 @@ func TestLinearSetAndRepair(t *testing.T) {
 	eq(t, r.code, 0, r.err)
 	eq(t, len(srv.updateCalls), 1)
 	eq(t, len(srv.commentCalls), 1)
-	eq(t, srv.commentCalls[0]["body"], issues.AIMarker+"\n\n修复手工改乱的状态")
+	eq(t, srv.commentCalls[0]["body"], "修复手工改乱的状态")
 	eq(t, srv.findIssue("FA-717").StateID, "st-inprog")
 	eq(t, srv.findIssue("FA-717").LabelIDs, []string{"lbl-coding"})
 }
@@ -1083,5 +1080,5 @@ func TestLinearSetDoneWithMergedPRPostsNoCommentAndWithoutPRRequiresComment(t *t
 	eq(t, r.code, 0, r.err)
 	eq(t, srv.findIssue("FA-61").StateID, "st-done")
 	eq(t, len(srv.commentCalls), 1)
-	eq(t, srv.commentCalls[0]["body"], issues.AIMarker+"\n\n线上核对无残留")
+	eq(t, srv.commentCalls[0]["body"], "线上核对无残留")
 }

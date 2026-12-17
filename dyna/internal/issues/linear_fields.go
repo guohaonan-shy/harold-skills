@@ -120,7 +120,7 @@ func LinearReadIssue(lc *LinearClient, docs string, r spec.IssueRef, files Linea
 	}
 	texts := []string{it.Description}
 	for _, c := range comments {
-		out.Comments = append(out.Comments, Comment{Author: linearUserName(c.User), CreatedAt: c.CreatedAt, Body: c.Body, Hidden: c.ResolvedAt != ""})
+		out.Comments = append(out.Comments, Comment{Author: linearUserName(c.User), CreatedAt: c.CreatedAt, Body: c.Body})
 		texts = append(texts, c.Body)
 	}
 	links := LinearUploads(texts...)
@@ -166,14 +166,13 @@ func LinearReadIssue(lc *LinearClient, docs string, r spec.IssueRef, files Linea
 
 // ---------- note ----------
 
-// LinearNote comments on a Linear issue with the AI marker (the old prefix dropped, the marker not doubled)
-// and returns the comment's URL.
+// LinearNote comments on a Linear issue with clean text (no hidden markers) and returns the comment's URL.
 func LinearNote(lc *LinearClient, r spec.IssueRef, text string) (string, error) {
 	_, url, err := LinearNoteWithID(lc, r, text)
 	return url, err
 }
 
-// LinearNoteWithID comments on a Linear issue with the AI marker and returns the new comment's ID and URL.
+// LinearNoteWithID comments on a Linear issue with clean text (no hidden markers) and returns the new comment's ID and URL.
 func LinearNoteWithID(lc *LinearClient, r spec.IssueRef, text string) (string, string, error) {
 	key, err := linearKeyOf(r)
 	if err != nil {
@@ -187,7 +186,7 @@ func LinearNoteWithID(lc *LinearClient, r spec.IssueRef, text string) (string, s
 	if err != nil {
 		return "", "", err
 	}
-	return lc.CommentWithID(it.ID, withMarker(t))
+	return lc.CommentWithID(it.ID, t)
 }
 
 // ---------- priority ----------
@@ -483,9 +482,9 @@ type LinearBacklogRow struct {
 }
 
 // LinearBacklog are the team's open issues in the backlog stage, oldest first, at most limit. One whose newest
-// unhidden comment carries the idea-loop marker (or legacy prefix, or was written by the key's own user for
-// older unmarked comments), says 「还要你补」, and that has not been updated since (up to a minute after the
-// comment, which the comment itself may cause) is left out and does not use up the limit.
+// comment is identified via <docs>/raw/issues/<key>.json (or carries a legacy idea-loop marker/prefix, or was
+// written by the key's own user for older unmarked comments), says 「还要你补」, and has not been updated since
+// (up to a minute after the comment, which the comment itself may cause) is left out and does not use up the limit.
 func LinearBacklog(lc *LinearClient, docs string, limit int) ([]LinearBacklogRow, error) {
 	tracker := ReadTracker(docs)
 	sm, err := ParseStageMap(tracker)
@@ -523,14 +522,12 @@ func LinearBacklog(lc *LinearClient, docs string, limit int) ([]LinearBacklogRow
 			return nil, err
 		}
 		var last *LinearComment
-		for i := len(comments) - 1; i >= 0; i-- {
-			if comments[i].ResolvedAt == "" {
-				last = &comments[i]
-				break
-			}
+		if len(comments) > 0 {
+			last = &comments[len(comments)-1]
 		}
 		if last != nil && strings.Contains(last.Body, "还要你补") {
-			byIdeaLoop := IsIdeaLoopComment(last.Body)
+			idx, _ := ReadCommentIndex(docs, it.Identifier)
+			byIdeaLoop := idx.Has(last.ID) || IsIdeaLoopComment(last.Body)
 			if !byIdeaLoop && last.User != nil {
 				if me == nil {
 					v, err := lc.Viewer()

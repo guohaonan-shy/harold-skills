@@ -97,7 +97,7 @@ func TestRegistryJSONHasEveryIssuesCommandWithItsParts(t *testing.T) {
 	if reg.Version != version.Version {
 		t.Fatal(reg.Version)
 	}
-	want := []string{"backlog", "block add", "block list", "block remove", "body", "candidates", "check", "guard", "hide", "labels", "migrate", "new", "note", "priority", "queues", "read", "reconcile", "set", "show", "type"}
+	want := []string{"backlog", "block add", "block list", "block remove", "body", "candidates", "check", "clean", "guard", "labels", "migrate", "new", "note", "priority", "queues", "read", "reconcile", "set", "show", "type"}
 	have := map[string]registry.Command{}
 	for _, c := range reg.Commands {
 		have[c.Command] = c

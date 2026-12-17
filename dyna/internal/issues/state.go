@@ -130,41 +130,17 @@ var ParentNext = map[string][]string{
 	"canceled":    {},
 }
 
-// NeedsComment are the flips that must say, in a comment on the issue, where the work stopped.
-var NeedsComment = map[string]bool{"backlog": true}
-
-// AIMarker is the first line of every comment idea-loop writes on an issue: a Markdown reference-link comment
-// followed by a blank line, which both GitHub and Linear hide in rendered UI while keeping intact in the API.
+// AIMarker is a historical Markdown reference-link comment marker idea-loop used previously; kept so older comments
+// are still recognised.
 const AIMarker = "[//]: # (idea-loop)"
 
-// legacyHTMLMarker is the HTML comment marker idea-loop used previously; comments already posted keep it, so it is
-// still recognised.
 const legacyHTMLMarker = "<!-- idea-loop -->"
 
-// legacyPrefix is the visible prefix idea-loop used to put on its comments; comments already posted keep it, so it
-// is still recognised.
 const legacyPrefix = "🤖 idea-loop："
 
-// IsIdeaLoopComment says whether a comment was written by idea-loop: it carries the current or legacy HTML marker,
-// or starts with the old prefix.
+// IsIdeaLoopComment says whether a comment carries a historical idea-loop marker or prefix.
 func IsIdeaLoopComment(body string) bool {
 	return strings.Contains(body, AIMarker) || strings.Contains(body, legacyHTMLMarker) || strings.HasPrefix(body, legacyPrefix)
-}
-
-func withMarker(text string) string {
-	t := strings.TrimSpace(text)
-	switch {
-	case strings.HasPrefix(t, AIMarker):
-		t = strings.TrimSpace(strings.TrimPrefix(t, AIMarker))
-	case strings.HasPrefix(t, legacyHTMLMarker):
-		t = strings.TrimSpace(strings.TrimPrefix(t, legacyHTMLMarker))
-	case strings.HasPrefix(t, legacyPrefix):
-		t = strings.TrimSpace(strings.TrimPrefix(t, legacyPrefix))
-	}
-	if t == "" {
-		return AIMarker
-	}
-	return AIMarker + "\n\n" + t
 }
 
 // StateOf is an issue's state: closed ones by their close reason (not planned = canceled, anything else = done),
@@ -324,9 +300,6 @@ func TransitionError(from, to string, t Transition) string {
 	}
 	if parentBack && strings.TrimSpace(t.Comment) == "" {
 		return "父 issue 翻回 triage 要带 --comment：写清已合并的 PR 关了哪些子 issue、还剩哪些"
-	}
-	if NeedsComment[to] && strings.TrimSpace(t.Comment) == "" {
-		return "翻「backlog」要带 --comment：写清停在哪个阶段、分支叫什么，下一个会话靠它接上"
 	}
 	if from == "in-design" && to == "triage" && strings.TrimSpace(t.Comment) == "" {
 		return "翻回 triage 要带 --comment：写清设计里推翻了 spec 的哪一句、为什么，grill 靠它接上"
