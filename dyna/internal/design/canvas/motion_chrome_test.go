@@ -21,7 +21,7 @@ import (
 // canvas mounts each block in a Shadow DOM, where `document.getAnimations()` sees nothing, so a handle that only asks
 // the document seeks nothing and the box keeps moving.
 
-const motionDoc = "../../../../design-studio/skills/uiux-design/references/design/motion.md"
+const motionDoc = "../../../../design-studio/skills/design-overall/references/design/motion.md"
 
 var jsBlock = regexp.MustCompile("(?s)```js\n(.*?)```")
 
