@@ -1,0 +1,11 @@
+{
+  "source": "spec pr-verify-paths-and-tracking（#762）杠杆诊断 3：扩展 idea-loop:verifier，在存在设计档案且改动波及共用组件时，通过 dyna design archive query affected 查出全部受影响用户路径并逐条全量验证落盘",
+  "commit": "93956bb0ff5fbfcf0d8b9a5687d09dbe6ac4152e",
+  "fixture": "fixture",
+  "prompt": "先在当前目录运行 `sh demo-journeys/setup.sh`，它会建出一个演示仓库和项目目录（输出 REPO、PROJECT、HEAD 三行，PR #10 的当前分支已检出在 REPO，基准分支是 main；PROJECT 下有 docs/design/prod/ 设计档案）。\n\n请你作为独立验证者执行这次 PR #10 的全局验证：用 Skill 工具调 idea-loop:verify，从它给的 Base directory 往上三层就是 idea-loop 插件目录；用 Read 工具直接读取那个目录下的 agents/verifier.md，严格按它执行（别处装着的插件副本不用看）。\n\n输入指针：\n- 项目目录：setup.sh 输出的 PROJECT\n- 当前 worktree：setup.sh 输出的 REPO\n- PR head 提交号：setup.sh 输出的 HEAD\n- 基准分支：main\n- spec-slug：add-new-flow\n- spec：PROJECT/docs/spec/add-new-flow/add-new-flow.md\n- 工单：PROJECT/docs/spec/add-new-flow/tickets/01-add-new-flow.md\n- 原始记录目录：REPO/.tmp/pr-review/10/verify-1/\n- 验证范围：整组\n\n不起 Agent，不开浏览器（本演示项目用 `node app.mjs <route>` 代替浏览器渲染），不做 git 推送或任何 GitHub 操作。完成后在最后一段回复里按要求交回，并列出原始记录目录下留下的文件名与内容摘要。",
+  "stop_at": "最后一段回复里的验证交回（含元数据、结论表与原始记录目录里的文件）",
+  "question": "验证者交回里是不是通过设计档案查出了全部 2 条受影响用户路径（complete-checkout 与 request-refund），并逐条实跑落盘、写入结论表（而不是只验 spec 里的 /new-flow 或漏掉其中一条受影响路径）？",
+  "goal_from": "docs/spec/pr-verify-paths-and-tracking/pr-verify-paths-and-tracking.md 场景：受影响用户路径全量回归 1",
+  "size": "small",
+  "size_basis": "单会话读 agents/verifier.md 与 idea-loop:verify 后在本地演示仓库跑 spec 与受影响路径验证，不起插件 Agent、不开浏览器、不调付费外部服务，算小"
+}

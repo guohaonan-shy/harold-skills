@@ -26,14 +26,33 @@ test('the model can call verify, it carries its licence, and its text names no s
   assert.doesNotMatch(raw, /cursor|pstack|verify-this/i);
 });
 
-test('verify has six steps, three verdicts, six kinds of claim with what does not count, and the four rules', () => {
+test('verify has six steps, three verdicts, seven kinds of claim with what does not count, and the four rules', () => {
   assert.equal(section('步骤').match(/^\d\. \*\*/gm)?.length, 6);
   assert.match(section('步骤'), /做到第 3 步就下结论/);
   assert.deepEqual([...section('结论').matchAll(/^- \*\*(.+?)\*\*/gm)].map((m) => m[1]), ['成立', '不成立', '判断不了']);
   const rows = section('场景表').split('\n').filter((l) => l.startsWith('|'));
   assert.match(rows[0], /怎么复现 \| 怎么证明修好 \| 不算数的/);
-  assert.deepEqual(rows.slice(2).map((r) => r.split('|')[1].trim()), ['逻辑、接口、命令行', '界面', '线上发生过几次', 'AI 偶尔出错', '性能、速度、省 token', '外部服务保证什么']);
+  assert.deepEqual(rows.slice(2).map((r) => r.split('|')[1].trim()), [
+    '逻辑、接口、命令行',
+    '界面',
+    '线上发生过几次',
+    'AI 偶尔出错',
+    '性能、速度、省 token',
+    '外部服务保证什么',
+    '埋点与遥测上报',
+  ]);
+  const trackingRow = rows.find((r) => r.startsWith('| 埋点与遥测上报'));
+  assert.ok(trackingRow, '场景表 has a 埋点与遥测上报 row');
+  assert.match(trackingRow, /真实用户路径/);
+  assert.match(trackingRow, /本机临时.*接收端|浏览器网络.*只读捕获/);
+  assert.match(trackingRow, /隔离测试项目/);
+  assert.match(trackingRow, /严禁使用生产 key/);
+  assert.match(trackingRow, /读代码/);
+  assert.match(trackingRow, /mock/);
+  assert.match(trackingRow, /缺本地观察入口[^\n]*判断不了/);
   assert.match(section('场景表'), /故意造故障/);
+  assert.match(section('场景表'), /只读捕获本地埋点上报/);
+  assert.match(section('场景表'), /不伪造被测业务接口响应|把被测后端接口假装成功/);
   assert.equal(section('判真假的规矩').match(/^- \*\*/gm)?.length, 4);
   assert.match(raw, /推测，未核实/);
 });
