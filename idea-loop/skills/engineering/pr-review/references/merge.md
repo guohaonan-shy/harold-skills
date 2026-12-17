@@ -14,7 +14,7 @@
 3. **归档 review loop**：`dyna pr loop archive <loop> <owner/repo> <PR 号>`，每份汇报各贴成 PR 上的一条评论，引用的本地图同时上传、换成链接（[`review-loop.md`](review-loop.md)）。中途失败直接重跑，贴过的不会重复。
 4. **合并**：`dyna pr merge <owner/repo> <PR 号> --method <合并方式>`，合并方式取 `<项目目录>/DEVELOPMENT.md` 的「分支」节。合并失败就停下告诉人。
 5. **合并成功后做知识库收尾**：下面的「合并后归档并删工单」。合并失败就停下，这一步不做。
-6. **翻 done**：PR 合并后，先 `dyna issues show <docs> <号>` 看阶段：不是 done 才 `dyna issues set <docs> done <号>`（它核「挂着的 PR 全部合并」，不过就照它说的原因处理；漏翻了，`dyna issues reconcile <docs>` 会补）；已经是 done（平台在合并时关了它，不是 `set` 翻的）且是多仓库项目，跑 `dyna home merge-issue <号>`（合过了什么都不做）。spec 随它覆盖的 issue 全部关闭而了结，不改 spec 自己。
+6. **翻 done**：PR 合并后，先 `dyna issues show <docs> <号>` 看阶段：不是 done 才 `dyna issues set <docs> done <号>`（它核「挂着的 PR 全部合并」，不过就照它说的原因处理；漏翻了，`dyna issues reconcile <docs>` 会补）；已经是 done（平台在合并时关了它，不是 `set` 翻的）且是多仓库项目，跑 `dyna home merge-issue <号>`（合过了什么都不做）。spec 随它覆盖的 issue 全部关闭而了结，不改 spec 自己。若本 issue 还有等发版后在本会话做的收尾（含发版后才在跨平台看板标完成），合并后不直接关会话、交回 `issue-session` 进 `Blocked`（`dyna session block`），跨平台完成标记留到唤醒后执行。
 7. 做「合并后的清理」。完成后在汇报里说明已合并；若项目装了 `ai-eval` 且本次改动碰了线上 AI 配置，汇报里再提醒一句「全量上线后跑 `ai-eval:eval-baseline` 升基线」。
 
 ## 合并前归档
