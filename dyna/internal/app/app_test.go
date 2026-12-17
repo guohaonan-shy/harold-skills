@@ -97,7 +97,7 @@ func TestRegistryJSONHasEveryIssuesCommandWithItsParts(t *testing.T) {
 	if reg.Version != version.Version {
 		t.Fatal(reg.Version)
 	}
-	want := []string{"backlog", "block add", "block list", "block remove", "body", "candidates", "check", "guard", "labels", "migrate", "new", "note", "priority", "queues", "read", "reconcile", "set", "show", "type"}
+	want := []string{"backlog", "block add", "block list", "block remove", "body", "candidates", "check", "clean", "guard", "labels", "migrate", "new", "note", "priority", "queues", "read", "reconcile", "set", "show", "type"}
 	have := map[string]registry.Command{}
 	for _, c := range reg.Commands {
 		have[c.Command] = c
@@ -123,7 +123,7 @@ func TestRegistryJSONHasEveryIssuesCommandWithItsParts(t *testing.T) {
 		}
 	}
 	// github / linear come from `issues` itself: every issues command takes them
-	if strings.Join(flags, ",") != "comment,duplicate-of,github,linear,repair,skip-design" {
+	if strings.Join(flags, ",") != "comment,duplicate-of,github,linear,repair,skip-design,supersede" {
 		t.Fatal(flags)
 	}
 	if have["issues guard"].Caller != registry.CallerHook {

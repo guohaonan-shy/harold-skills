@@ -2693,6 +2693,47 @@
       ]
     },
     {
+      "command": "issues clean",
+      "module": "issues",
+      "use": "clean <docs> <n>",
+      "summary": "删除 #n 上旧的 idea-loop 评论（默认保留最新一条，--all 全部删除；按 home 索引与历史旧标记识别，绝不删除人手写评论；GitHub 调 REST DELETE，Linear 调 commentDelete）",
+      "caller": "session",
+      "next": "dyna issues read <docs> <n>",
+      "args": [
+        {
+          "name": "docs",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "n",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "all",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "连最新一条 idea-loop 评论也一起删除（仍不删除人手写评论）"
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
+        }
+      ]
+    },
+    {
       "command": "issues guard",
       "module": "issues",
       "use": "guard [command]",
@@ -3040,7 +3081,7 @@
       "command": "issues note",
       "module": "issues",
       "use": "note <docs> <n> <body-file>",
-      "summary": "在 #n 上评论，第一行是 idea-loop 的标记（HTML 注释，GitHub 不显示）；Linear 上不加标记",
+      "summary": "在 #n 上发干净评论（正文零标记，comment ID 记进 <docs>/raw/issues/<号>.json）；带 --supersede 时发出成功后自动删除此前由 idea-loop 发出的旧评论",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -3072,6 +3113,13 @@
           "required": false,
           "value": "bool",
           "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "supersede",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "新评论发出成功后，自动删除该 issue 上此前由 idea-loop 发出的旧评论（绝不删除人手写评论）"
         }
       ]
     },
@@ -3324,8 +3372,8 @@
     {
       "command": "issues repro",
       "module": "issues",
-      "use": "repro <docs> <n> | --file <评论文件>",
-      "summary": "核 #n 上 idea-loop 写的评论（或一份还没贴的评论文件）里有没有跑过的命令和原样输出；没有就退出 1",
+      "use": "repro <docs> <n> | --file <笔记或评论文件>",
+      "summary": "核 #n 的 home 私有笔记（<docs>/raw/issues/<号>.md，缺失或无代码块时回退扫描 idea-loop 公共评论）里有没有跑过的命令和原样输出；没有就退出 1",
       "caller": "session",
       "next": "dyna issues read <docs> <n>",
       "args": [
@@ -3340,7 +3388,7 @@
           "required": true
         },
         {
-          "name": "评论文件",
+          "name": "笔记或评论文件",
           "kind": "positional",
           "required": true
         },
@@ -3349,7 +3397,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "查一份还没贴出去的评论文件（Linear 项目把 MCP 读到的评论存成文件也用它），不读 issue"
+          "description": "查一份本地文件，不读 issue"
         },
         {
           "name": "github",
@@ -3396,7 +3444,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "翻状态时的评论（翻 backlog 必须写清停在哪；从 in-design 翻回 triage 必须写清推翻了 spec 的哪一句；带 --repair 时必须写明修复原因）"
+          "description": "翻状态时的评论（带 --repair 时必须写明修复原因）"
         },
         {
           "name": "duplicate-of",
@@ -3432,6 +3480,13 @@
           "required": false,
           "value": "bool",
           "description": "没装 design 插件时跳过「设计已冻结」的核对"
+        },
+        {
+          "name": "supersede",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "配合 --comment 使用：新评论发出成功后，自动删除该 issue 上此前由 idea-loop 发出的旧评论（绝不删除人手写评论）"
         }
       ]
     },

@@ -61,7 +61,7 @@ func noMutation(t *testing.T, srv *fakeLinearServer) {
 	}
 }
 
-func TestLinearNotePostsOneCommentWithoutTheMarkerAndPrintsItsAddress(t *testing.T) {
+func TestLinearNotePostsCleanCommentRecordsIndexAndPrintsItsAddress(t *testing.T) {
 	p := docsWith(t, nil, str(linearStageTracker), "")
 	srv := newFakeLinearServer()
 	srv.addIssue("FA-7", 7, "重试", "Backlog", nil)
@@ -73,6 +73,11 @@ func TestLinearNotePostsOneCommentWithoutTheMarkerAndPrintsItsAddress(t *testing
 	eq(t, srv.commentCalls[0]["issueId"], "id-FA-7")
 	eq(t, srv.commentCalls[0]["body"], "评估：成立。")
 	eq(t, len(srv.updateCalls), 0)
+
+	idx, err := issues.ReadCommentIndex(p.docs, "FA-7")
+	must(t, err)
+	eq(t, len(idx.Comments), 1)
+	eq(t, idx.Comments[0].ID, "cmt-1")
 
 	empty := runLinear(p, nil, nil, srv, "note", p.docs, "FA-7", fileWith(t, "  \n"))
 	refused(t, empty, `评论是空的`)
@@ -180,7 +185,7 @@ func TestLinearReadDownloadsTheUploadsAndOneFailureDoesNotFailTheRead(t *testing
 	other := issues.LinearUser{ID: "u-2", Name: "Ann", DisplayName: "ann"}
 	it.Comments = []fakeLinearComment{
 		{ID: "c2", Body: "第二条，另一张 https://uploads.linear.app/org/bbb/big.png", CreatedAt: "2026-12-02T00:00:00Z", User: other},
-		{ID: "c1", Body: "第一条，同一张 https://uploads.linear.app/org/aaa/shot.png", CreatedAt: "2026-12-01T00:00:00Z", User: srv.viewer.LinearUser},
+		{ID: "c1", Body: "第一条，同一张 https://uploads.linear.app/org/aaa/shot.png", CreatedAt: "2026-12-01T00:00:00Z", ResolvedAt: "2026-12-03T00:00:00Z", User: srv.viewer.LinearUser},
 	}
 	var asked []string
 	files := func(url string) ([]byte, error) {
@@ -274,6 +279,16 @@ func TestLinearBacklogSkipsWhatTriageAskedAndNobodyAnswered(t *testing.T) {
 	f := mk("FA-22", 22, "2026-12-02T12:00:00Z")
 	f.Comments = []fakeLinearComment{{ID: "f1", Body: "还要你补", CreatedAt: "2026-12-05T00:00:00Z", User: me}}
 	f.UpdatedAt = "2026-12-06T00:00:00Z"
+	g := mk("FA-23", 23, "2026-12-02T13:00:00Z")
+	g.Comments = []fakeLinearComment{{ID: "g1", Body: issues.AIMarker + "\n还要你补：日志", CreatedAt: "2026-12-05T00:00:00Z", User: other}}
+	g.UpdatedAt = "2026-12-05T00:00:30Z"
+	h := mk("FA-24", 24, "2026-12-02T14:00:00Z")
+	h.Comments = []fakeLinearComment{{ID: "h1", Body: "🤖 idea-loop：还要你补：旧前缀", CreatedAt: "2026-12-05T00:00:00Z", User: other}}
+	h.UpdatedAt = "2026-12-05T00:00:30Z"
+	j := mk("FA-25", 25, "2026-12-02T15:00:00Z")
+	j.Comments = []fakeLinearComment{{ID: "j1", Body: "还要你补：通过索引识别", CreatedAt: "2026-12-05T00:00:00Z", User: other}}
+	j.UpdatedAt = "2026-12-05T00:00:30Z"
+	must(t, issues.RecordComment(p.docs, "FA-25", "j1", "2026-12-05T00:00:00Z"))
 	srv.addIssue("FA-40", 40, "triage 的", "Backlog", []string{"triage"})
 
 	r := runLinear(p, nil, nil, srv, "backlog", p.docs)

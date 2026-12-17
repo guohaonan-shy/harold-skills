@@ -56,10 +56,10 @@ test('the implementer does the same operation on the base branch and on its own 
   assert.match(dispatch, /起点 SHA、集成分支名、PR 的基准分支名/, 'implement hands the base branch to the executor');
 });
 
-test('night mode notes what it settles in the review loop file and lists it in the report to the human, and writes a stop into a comment on the issue', () => {
+test('night mode notes what it settles in the review loop file and lists it in the report to the human, and writes a stop into the home private note', () => {
   const night = read('skills', 'engineering', 'issue-session', 'references', 'night-mode.md');
   assert.match(night, /按推荐定的，记进 review loop 文件的批示，也列进下一份交给人的汇报/);
-  assert.match(night, /在 issue 上留一条评论（`dyna issues note`）/);
+  assert.match(night, /<docs>\/raw\/issues\/<号>\.md/);
 });
 
 test('the morning summary reads the latest round of the review loop file and counts the settled-by-recommendation lines', () => {

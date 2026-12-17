@@ -22,6 +22,7 @@ type fakeLinearServer struct {
 
 	failUpdateOn  string
 	failCommentOn string
+	failDeleteOn  string
 
 	triageEnabled bool
 	autoClose     *bool
@@ -29,6 +30,7 @@ type fakeLinearServer struct {
 
 	updateCalls  []map[string]any
 	commentCalls []map[string]any
+	deleteCalls  []string
 	queries      []string
 
 	relations      []fakeLinearRelation
@@ -62,8 +64,8 @@ type fakeLinearIssue struct {
 }
 
 type fakeLinearComment struct {
-	ID, Body, CreatedAt string
-	User                issues.LinearUser
+	ID, Body, CreatedAt, ResolvedAt, ParentID string
+	User                                      issues.LinearUser
 }
 
 func newFakeLinearServer() *fakeLinearServer {
@@ -349,8 +351,16 @@ func (s *fakeLinearServer) gql() issues.LinearGraphQL {
 			}
 			nodes := []map[string]any{}
 			for _, c := range it.Comments {
+				var resolved any
+				if c.ResolvedAt != "" {
+					resolved = c.ResolvedAt
+				}
+				var parent any
+				if c.ParentID != "" {
+					parent = map[string]any{"id": c.ParentID}
+				}
 				nodes = append(nodes, map[string]any{
-					"id": c.ID, "body": c.Body, "url": "https://linear.app/test/comment/" + c.ID, "createdAt": c.CreatedAt,
+					"id": c.ID, "body": c.Body, "url": "https://linear.app/test/comment/" + c.ID, "createdAt": c.CreatedAt, "resolvedAt": resolved, "parent": parent,
 					"user": map[string]any{"id": c.User.ID, "name": c.User.Name, "displayName": c.User.DisplayName, "email": c.User.Email},
 				})
 			}
@@ -522,21 +532,51 @@ func (s *fakeLinearServer) gql() issues.LinearGraphQL {
 			input, _ := vars["input"].(map[string]any)
 			s.commentCalls = append(s.commentCalls, input)
 			issueID, _ := input["issueId"].(string)
+			body, _ := input["body"].(string)
 			it := s.findIssue(issueID)
 			if s.failCommentOn != "" && (s.failCommentOn == issueID || (it != nil && s.failCommentOn == it.Identifier)) {
 				return []byte(`{"errors":[{"message":"injected commentCreate failure"}]}`), nil
+			}
+			newID := fmt.Sprintf("cmt-%d", len(s.commentCalls))
+			if it != nil {
+				it.Comments = append(it.Comments, fakeLinearComment{
+					ID:        newID,
+					Body:      body,
+					CreatedAt: fmt.Sprintf("2026-01-01T00:%02d:00Z", len(it.Comments)+1),
+					User:      issues.LinearUser{ID: s.viewer.ID, Name: s.viewer.Name, DisplayName: s.viewer.DisplayName, Email: s.viewer.Email},
+				})
 			}
 			return json.Marshal(map[string]any{
 				"data": map[string]any{
 					"commentCreate": map[string]any{
 						"success": true,
 						"comment": map[string]any{
-							"id":  "cmt-1",
-							"url": "https://linear.app/test/comment/cmt-1",
+							"id":  newID,
+							"url": "https://linear.app/test/comment/" + newID,
 						},
 					},
 				},
 			})
+
+		case strings.Contains(query, "commentDelete("):
+			id, _ := vars["id"].(string)
+			s.deleteCalls = append(s.deleteCalls, id)
+			if s.failDeleteOn != "" && s.failDeleteOn == id {
+				return []byte(`{"errors":[{"message":"injected commentDelete failure"}]}`), nil
+			}
+			for _, it := range s.issues {
+				for idx := range it.Comments {
+					if it.Comments[idx].ID == id {
+						it.Comments = append(it.Comments[:idx], it.Comments[idx+1:]...)
+						return json.Marshal(map[string]any{
+							"data": map[string]any{
+								"commentDelete": map[string]any{"success": true},
+							},
+						})
+					}
+				}
+			}
+			return []byte(`{"errors":[{"message":"Entity not found: Comment"}]}`), nil
 
 		default:
 			return nil, fmt.Errorf("unexpected GraphQL query: %s", query)
@@ -782,6 +822,7 @@ func TestLinearSetAndRepair(t *testing.T) {
 	eq(t, r.code, 0, r.err)
 	eq(t, len(srv.updateCalls), 1)
 	eq(t, len(srv.commentCalls), 1)
+	eq(t, srv.commentCalls[0]["body"], "修复手工改乱的状态")
 	eq(t, srv.findIssue("FA-717").StateID, "st-inprog")
 	eq(t, srv.findIssue("FA-717").LabelIDs, []string{"lbl-coding"})
 }
@@ -1010,6 +1051,7 @@ func TestLinearReconcile(t *testing.T) {
 		}
 	}
 	eq(t, len(srv.updateCalls), 1)
+	eq(t, len(srv.commentCalls), 0)
 	eq(t, srv.findIssue("FA-10").StateID, "st-done")
 	eq(t, srv.findIssue("FA-20").StateID, "st-inprog")
 	eq(t, srv.findIssue("FA-30").StateID, "st-inprog")
@@ -1017,4 +1059,26 @@ func TestLinearReconcile(t *testing.T) {
 	mustMatch(t, `FA-10: in-progress → done（子 issue 全关了）`, r.out)
 	mustMatch(t, `问题：FA-40 是父 issue，却在 todo`, r.out)
 	mustMatch(t, `问题：FA-50 .*mismatch.*--repair`, r.out)
+}
+
+func TestLinearSetDoneWithMergedPRPostsNoCommentAndWithoutPRRequiresComment(t *testing.T) {
+	p := docsWith(t, nil, str(linearStageTracker), "")
+	srv := newFakeLinearServer()
+	srv.addIssue("FA-60", 60, "带合并 PR", "In Review", []string{"in-review"})
+	srv.addIssue("FA-61", 61, "无 PR", "In Review", []string{"in-review"})
+
+	f := newFake()
+	f.prs["o/r"] = []*fPR{linearPR(10, "[FA-60] merged", "", "MERGED", false)}
+
+	r := runLinear(p, f, nil, srv, "set", p.docs, "done", "FA-60")
+	eq(t, r.code, 0, r.err)
+	eq(t, srv.findIssue("FA-60").StateID, "st-done")
+	eq(t, len(srv.commentCalls), 0)
+
+	refused(t, runLinear(p, f, nil, srv, "set", p.docs, "done", "FA-61"), `--comment`)
+	r = runLinear(p, f, nil, srv, "set", p.docs, "done", "FA-61", "--comment=线上核对无残留")
+	eq(t, r.code, 0, r.err)
+	eq(t, srv.findIssue("FA-61").StateID, "st-done")
+	eq(t, len(srv.commentCalls), 1)
+	eq(t, srv.commentCalls[0]["body"], "线上核对无残留")
 }

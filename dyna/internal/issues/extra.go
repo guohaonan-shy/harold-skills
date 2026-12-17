@@ -75,7 +75,7 @@ func ReadView(gh GH, n int) (Read, error) {
 		r.Assignees = append(r.Assignees, a.Login)
 	}
 	for _, c := range v.Comments {
-		r.Comments = append(r.Comments, Comment{c.Author.Login, c.CreatedAt, c.Body})
+		r.Comments = append(r.Comments, Comment{Author: c.Author.Login, CreatedAt: c.CreatedAt, Body: c.Body})
 	}
 	r.State = StateOf(r.Labels, r.Open, strings.ToLower(v.StateReason))
 	return r, nil

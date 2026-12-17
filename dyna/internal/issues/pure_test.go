@@ -162,9 +162,13 @@ func TestTransitionErrorFinishesHalfFlipAndRefusesUnrelatedOrThreeLabels(t *test
 	mustMatch(t, `不是 issue 的状态`, TransitionError("todo + in-progress", "待验证", Transition{}))
 }
 
-func TestBacklogNeedsAComment(t *testing.T) {
-	mustMatch(t, `--comment.*停在哪个阶段、分支`, TransitionError("in-progress", "backlog", Transition{}))
-	mustMatch(t, `--comment`, TransitionError("triage", "backlog", Transition{Comment: "   "}))
+func TestBacklogDoesNotNeedAComment(t *testing.T) {
+	if why := TransitionError("in-progress", "backlog", Transition{}); why != "" {
+		t.Fatal(why)
+	}
+	if why := TransitionError("triage", "backlog", Transition{}); why != "" {
+		t.Fatal(why)
+	}
 	if why := TransitionError("in-progress", "backlog", Transition{Comment: "停在 in-progress，分支 issue/12-retry"}); why != "" {
 		t.Fatal(why)
 	}
@@ -262,13 +266,19 @@ func TestInDesignRefusesLightSummaryUntilRemoved(t *testing.T) {
 	}
 }
 
-func TestInDesignBackToTriageNeedsAComment(t *testing.T) {
-	mustMatch(t, `--comment.*推翻`, TransitionError("in-design", "triage", Transition{}))
-	mustMatch(t, `--comment.*推翻`, TransitionError("in-design", "triage", Transition{Comment: "  "}))
+func TestTriageBackTransitionsDoNotRequireAComment(t *testing.T) {
+	if why := TransitionError("in-design", "triage", Transition{}); why != "" {
+		t.Error(why)
+	}
+	if why := TransitionError("in-design", "triage", Transition{Comment: "  "}); why != "" {
+		t.Error(why)
+	}
 	if why := TransitionError("in-design", "triage", Transition{Comment: "设计里发现「点重试只重跑这一题」做不到"}); why != "" {
 		t.Error(why)
 	}
-	// the other way into triage keeps asking for nothing
+	if why := TransitionError("in-review", "triage", Transition{OpenSubs: 1}); why != "" {
+		t.Error(why)
+	}
 	if why := TransitionError("in-progress", "triage", Transition{}); why != "" {
 		t.Error(why)
 	}
@@ -278,7 +288,9 @@ func TestEveryOpenStateReachesBacklogDoneAndCanceledFromInDesign(t *testing.T) {
 	if why := TransitionError("in-design", "backlog", Transition{Comment: "停在设计"}); why != "" {
 		t.Error(why)
 	}
-	mustMatch(t, `--comment`, TransitionError("in-design", "backlog", Transition{}))
+	if why := TransitionError("in-design", "backlog", Transition{}); why != "" {
+		t.Error(why)
+	}
 	if why := TransitionError("in-design", "canceled", Transition{}); why != "" {
 		t.Error(why)
 	}

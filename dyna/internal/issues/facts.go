@@ -18,14 +18,14 @@ type Facts struct {
 	PRComments int
 }
 
-// ideaLoopMark starts every marker idea-loop puts on a comment: `<!-- idea-loop -->` (`dyna issues note`) and
-// `<!-- idea-loop-archive {…} -->` (the archive comments written when a PR is merged).
+// ideaLoopMark starts HTML markers idea-loop puts on comments, such as `<!-- idea-loop-archive {…} -->` written when
+// a PR is merged and historical `<!-- idea-loop -->` comments.
 const ideaLoopMark = "<!-- idea-loop"
 
 // IsIdeaLoopNote says whether idea-loop wrote a comment: it carries one of its markers (or, on an old comment, the
 // visible prefix that used to stand for it).
 func IsIdeaLoopNote(body string) bool {
-	return strings.Contains(body, ideaLoopMark) || strings.HasPrefix(body, legacyPrefix)
+	return IsIdeaLoopComment(body) || strings.Contains(body, ideaLoopMark)
 }
 
 // OutcomeOf is how a closed issue ended: canceled when it was closed as not planned or carries status:canceled, done
