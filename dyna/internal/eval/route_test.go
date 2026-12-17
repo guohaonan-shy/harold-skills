@@ -508,8 +508,8 @@ func TestRouteCoverage(t *testing.T) {
 		for _, s := range skills {
 			set[s] = true
 		}
-		if !set["idea-loop:grill"] {
-			t.Fatal("grill can be loaded by the model")
+		if !set["idea-loop:grill-with-everything"] {
+			t.Fatal("grill-with-everything can be loaded by the model")
 		}
 		for _, only := range []string{"idea-loop:setup", "idea-loop:agent-builder"} {
 			if set[only] {
