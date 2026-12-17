@@ -256,16 +256,21 @@ func TestCheckAndSetRecognizeLightSummary(t *testing.T) {
 	eq(t, run(p, f2, "set", p.docs, "todo", "1").lines(), []string{"#1: in-design → todo"})
 }
 
-func TestInDesignBackToTriageNeedsACommentAndTheCommentIsPosted(t *testing.T) {
+func TestInDesignBackToTriageWorksWithoutCommentAndPostsOptionalComment(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
 	f := newFake(open(1, "status:in-design"))
 	f.labels = []string{"status:triage", "status:in-design"}
 	f.strict = true
-	refused(t, run(p, f, "set", p.docs, "triage", "1"), `--comment.*推翻`)
-	eq(t, len(writes(f.calls)), 0)
-	eq(t, f.issues[1].Labels, []string{"status:in-design"})
-	eq(t, run(p, f, "set", p.docs, "triage", "1", "--comment=设计里发现「只重跑这一题」做不到").lines(), []string{"#1: in-design → triage"})
+	eq(t, run(p, f, "set", p.docs, "triage", "1").lines(), []string{"#1: in-design → triage"})
 	eq(t, f.issues[1].Labels, []string{"status:triage"})
+	eq(t, len(f.issues[1].Comments), 0)
+
+	f2 := newFake(open(2, "status:in-design"))
+	f2.labels = []string{"status:triage", "status:in-design"}
+	f2.strict = true
+	eq(t, run(p, f2, "set", p.docs, "triage", "2", "--comment=设计里发现「只重跑这一题」做不到").lines(), []string{"#2: in-design → triage"})
+	eq(t, f2.issues[2].Labels, []string{"status:triage"})
+	eq(t, len(f2.issues[2].Comments), 1)
 }
 
 func TestAProjectThatSkipsTriageSetInDesignIsRefused(t *testing.T) {

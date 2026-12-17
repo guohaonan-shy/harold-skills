@@ -519,7 +519,7 @@ func Command(d Deps) *cobra.Command {
 			s.println(lines...)
 			return err
 		})
-	set.Flags().String("comment", "", "翻状态时的评论（从 in-design 翻回 triage 必须写清推翻了 spec 的哪一句；带 --repair 时必须写明修复原因）")
+	set.Flags().String("comment", "", "翻状态时的评论（带 --repair 时必须写明修复原因）")
 	set.Flags().Bool("supersede", false, "配合 --comment 使用：新评论发出成功后，自动删除该 issue 上此前由 idea-loop 发出的旧评论（绝不删除人手写评论）")
 	set.Flags().Bool("skip-design", false, "没装 design 插件时跳过「设计已冻结」的核对")
 	set.Flags().String("duplicate-of", "", "只和 canceled 一起用：标成跟这个 issue 重复，评论自动带「跟 <原号> 重复」；Linear 上另挂 duplicate 关系（关系没挂上时重跑同一条命令，已是 canceled 的只补关系）")

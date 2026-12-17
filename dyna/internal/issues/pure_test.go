@@ -266,13 +266,19 @@ func TestInDesignRefusesLightSummaryUntilRemoved(t *testing.T) {
 	}
 }
 
-func TestInDesignBackToTriageNeedsAComment(t *testing.T) {
-	mustMatch(t, `--comment.*推翻`, TransitionError("in-design", "triage", Transition{}))
-	mustMatch(t, `--comment.*推翻`, TransitionError("in-design", "triage", Transition{Comment: "  "}))
+func TestTriageBackTransitionsDoNotRequireAComment(t *testing.T) {
+	if why := TransitionError("in-design", "triage", Transition{}); why != "" {
+		t.Error(why)
+	}
+	if why := TransitionError("in-design", "triage", Transition{Comment: "  "}); why != "" {
+		t.Error(why)
+	}
 	if why := TransitionError("in-design", "triage", Transition{Comment: "设计里发现「点重试只重跑这一题」做不到"}); why != "" {
 		t.Error(why)
 	}
-	// the other way into triage keeps asking for nothing
+	if why := TransitionError("in-review", "triage", Transition{OpenSubs: 1}); why != "" {
+		t.Error(why)
+	}
 	if why := TransitionError("in-progress", "triage", Transition{}); why != "" {
 		t.Error(why)
 	}

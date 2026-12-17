@@ -3444,7 +3444,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "翻状态时的评论（从 in-design 翻回 triage 必须写清推翻了 spec 的哪一句；带 --repair 时必须写明修复原因）"
+          "description": "翻状态时的评论（带 --repair 时必须写明修复原因）"
         },
         {
           "name": "duplicate-of",

@@ -129,9 +129,9 @@ func TestSetDoneOnAParentWithOpenSubIssuesIsRefusedAndASubIssueClosesFromTriage(
 	f.prs["o/r"] = []*fPR{pr(10, "Refs o/r#2\nRefs o/r#3", "MERGED", false)}
 	refused(t, run(p, f, "set", p.docs, "done", "2"), `还有 2 个子 issue 开着`)
 	eq(t, run(p, f, "set", p.docs, "done", "3").code, 0)
-	refused(t, run(p, f, "set", p.docs, "triage", "2"), `父 issue 翻回 triage 要带 --comment`)
-	eq(t, run(p, f, "set", p.docs, "triage", "2", "--comment=#3 已随 o/r#10 关，剩 #4").code, 0)
+	eq(t, run(p, f, "set", p.docs, "triage", "2").code, 0)
 	eq(t, f.issues[2].Labels, []string{"status:triage"})
+	eq(t, len(f.issues[2].Comments), 0)
 	refused(t, run(p, f, "set", p.docs, "done", "4"), `没有 PR 挂在这个 issue 上`)
 }
 

@@ -298,12 +298,6 @@ func TransitionError(from, to string, t Transition) string {
 	if to == "done" && t.OpenSubs > 0 {
 		return fmt.Sprintf("还有 %d 个子 issue 开着：spec 覆盖了的由 PR 的 Refs 行一起关，没覆盖的留在父 issue 下，父 issue 翻 triage 接着评估", t.OpenSubs)
 	}
-	if parentBack && strings.TrimSpace(t.Comment) == "" {
-		return "父 issue 翻回 triage 要带 --comment：写清已合并的 PR 关了哪些子 issue、还剩哪些"
-	}
-	if from == "in-design" && to == "triage" && strings.TrimSpace(t.Comment) == "" {
-		return "翻回 triage 要带 --comment：写清设计里推翻了 spec 的哪一句、为什么，grill 靠它接上"
-	}
 	if t.Parent && to == "in-progress" {
 		if t.Spec == nil {
 			return "没有 spec 的 issues: 列着这个父 issue——整组讨论的产出是父 issue 的 spec，写好才翻 in-progress"
