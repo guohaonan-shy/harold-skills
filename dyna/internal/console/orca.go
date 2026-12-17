@@ -242,6 +242,9 @@ func (o Orca) Open(op OpenOptions) (Opened, error) {
 		args = append(args, issueFlag(op.Issue), op.Issue)
 	}
 	if op.Prompt != "" {
+		if op.Effort != "" && op.Model == "" {
+			return Opened{}, nexterr.Plain("--effort 需要同时指定 --model")
+		}
 		agent := op.Agent
 		if agent == "" {
 			var err error
@@ -249,7 +252,14 @@ func (o Orca) Open(op OpenOptions) (Opened, error) {
 				return Opened{}, err
 			}
 		}
-		args = append(args, "--agent", agent, "--surface", "chat", "--prompt", op.Prompt)
+		args = append(args, "--agent", agent, "--surface", "chat")
+		if op.Model != "" {
+			args = append(args, "--model", op.Model)
+			if op.Effort != "" {
+				args = append(args, "--effort", op.Effort)
+			}
+		}
+		args = append(args, "--prompt", op.Prompt)
 	}
 	var r struct {
 		Worktree orcaWorktree `json:"worktree"`
@@ -282,10 +292,14 @@ func (o Orca) Open(op OpenOptions) (Opened, error) {
 }
 
 // Chat is `orca agent launch` as a chat in the workspace.
-func (o Orca) Chat(workspace, agent, prompt string, focus bool) (Session, error) {
-	if workspace == "" || prompt == "" {
+func (o Orca) Chat(op ChatOptions) (Session, error) {
+	if op.Workspace == "" || op.Prompt == "" {
 		return Session{}, nexterr.Plain("开 chat 要 --workspace 和 --prompt")
 	}
+	if op.Effort != "" && op.Model == "" {
+		return Session{}, nexterr.Plain("--effort 需要同时指定 --model")
+	}
+	agent := op.Agent
 	if agent == "" {
 		var err error
 		if agent, err = o.defaultAgent(); err != nil {
@@ -295,8 +309,15 @@ func (o Orca) Chat(workspace, agent, prompt string, focus bool) (Session, error)
 	var r struct {
 		Outcome orcaOutcome `json:"outcome"`
 	}
-	args := []string{"agent", "launch", "--agent", agent, "--worktree", "path:" + workspace, "--surface", "chat", "--prompt", prompt}
-	if focus {
+	args := []string{"agent", "launch", "--agent", agent, "--worktree", "path:" + op.Workspace, "--surface", "chat"}
+	if op.Model != "" {
+		args = append(args, "--model", op.Model)
+		if op.Effort != "" {
+			args = append(args, "--effort", op.Effort)
+		}
+	}
+	args = append(args, "--prompt", op.Prompt)
+	if op.Focus {
 		args = append(args, "--focus")
 	}
 	if _, err := o.call(&r, args...); err != nil {
@@ -304,7 +325,7 @@ func (o Orca) Chat(workspace, agent, prompt string, focus bool) (Session, error)
 	}
 	out := r.Outcome
 	if out.SessionID == "" {
-		return Session{}, nexterr.Plain("%s 里的 chat 没开出来（orca 没给会话 id）", workspace)
+		return Session{}, nexterr.Plain("%s 里的 chat 没开出来（orca 没给会话 id）", op.Workspace)
 	}
 	return Session{ID: out.SessionID, Kind: out.Kind, Agent: agent}, nil
 }

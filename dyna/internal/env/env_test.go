@@ -373,3 +373,49 @@ func TestResolveEmptyEnvVarPresence(t *testing.T) {
 		}
 	}
 }
+
+func TestDesignLaunchKeysAndFallback(t *testing.T) {
+	rt := env.RuntimeSource{KnownNames: func() []string { return []string{"orca"} }}
+	for _, key := range []string{env.KeyDesignAgent, env.KeyDesignModel, env.KeyDesignEffort, env.KeyDesignPartEffort} {
+		v, disp, err := env.Validate(key, "", rt)
+		if err != nil || v != "" || disp != "" {
+			t.Fatalf("%s empty: got (%v, %q, %v)", key, v, disp, err)
+		}
+		v, disp, err = env.Validate(key, "claude-opus-5-5", rt)
+		if err != nil || v != "claude-opus-5-5" || disp != "claude-opus-5-5" {
+			t.Fatalf("%s valid: got (%v, %q, %v)", key, v, disp, err)
+		}
+		if _, _, err := env.Validate(key, "claude opus", rt); err == nil {
+			t.Fatalf("%s with space: want error, got nil", key)
+		}
+	}
+
+	homeDir := t.TempDir()
+	if err := env.WriteFile(homeDir, map[string]any{
+		env.KeyDesignModel:  "claude-opus-5-5",
+		env.KeyDesignEffort: "high",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	overall, err := env.ResolveDesignLaunch(env.ResolveOptions{HomeDir: homeDir}, false)
+	if err != nil || overall.Agent != "" || overall.Model != "claude-opus-5-5" || overall.Effort != "high" {
+		t.Fatalf("overall: %+v %v", overall, err)
+	}
+	// Part falls back to design.effort when design.part.effort is unset.
+	partFallback, err := env.ResolveDesignLaunch(env.ResolveOptions{HomeDir: homeDir}, true)
+	if err != nil || partFallback.Effort != "high" {
+		t.Fatalf("part fallback: %+v %v", partFallback, err)
+	}
+
+	if err := env.WriteFile(homeDir, map[string]any{
+		env.KeyDesignModel:      "claude-opus-5-5",
+		env.KeyDesignEffort:     "high",
+		env.KeyDesignPartEffort: "medium",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	partSpecific, err := env.ResolveDesignLaunch(env.ResolveOptions{HomeDir: homeDir}, true)
+	if err != nil || partSpecific.Effort != "medium" {
+		t.Fatalf("part specific: %+v %v", partSpecific, err)
+	}
+}

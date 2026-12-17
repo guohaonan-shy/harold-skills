@@ -88,7 +88,7 @@ func validateJSONValue(spec KeySpec, v any, rt RuntimeSource) (any, error) {
 		default:
 			return nil, fmt.Errorf("要写正整数（大于 0）或「不设」，当前类型不对（%v）", v)
 		}
-	case KindPeriods, KindSkip, KindRuntime, KindStatusID:
+	case KindPeriods, KindSkip, KindRuntime, KindStatusID, KindOptToken:
 		s, ok := v.(string)
 		if !ok {
 			return nil, fmt.Errorf("必须是字符串，当前类型不对（%v）", v)
@@ -282,4 +282,52 @@ func ResolveAll(opts ResolveOptions) ([]Resolved, error) {
 		out = append(out, r)
 	}
 	return out, nil
+}
+
+// DesignLaunch holds optional agent/model/effort preferences for launching a design session.
+type DesignLaunch struct {
+	Agent  string
+	Model  string
+	Effort string
+}
+
+// ResolveDesignLaunch resolves design.agent, design.model, and design.effort (or design.part.effort falling back to
+// design.effort when isPart is true) from env.json / environment variables.
+func ResolveDesignLaunch(opts ResolveOptions, isPart bool) (DesignLaunch, error) {
+	if opts.FileData == nil && opts.HomeDir != "" {
+		data, err := ReadFile(opts.HomeDir, opts.Runtime)
+		if err != nil {
+			return DesignLaunch{}, err
+		}
+		opts.FileData = data
+	}
+	get := func(key string) (string, error) {
+		r, err := Resolve(key, opts)
+		if err != nil {
+			return "", err
+		}
+		return r.Value, nil
+	}
+	agent, err := get(KeyDesignAgent)
+	if err != nil {
+		return DesignLaunch{}, err
+	}
+	model, err := get(KeyDesignModel)
+	if err != nil {
+		return DesignLaunch{}, err
+	}
+	var effort string
+	if isPart {
+		effort, err = get(KeyDesignPartEffort)
+		if err != nil {
+			return DesignLaunch{}, err
+		}
+	}
+	if effort == "" {
+		effort, err = get(KeyDesignEffort)
+		if err != nil {
+			return DesignLaunch{}, err
+		}
+	}
+	return DesignLaunch{Agent: agent, Model: model, Effort: effort}, nil
 }
