@@ -158,6 +158,23 @@ func writeBlockedFile(path string, entries []BlockedEntry) error {
 	return nil
 }
 
+func updateBlockedFile(path string, mutate func([]BlockedEntry) ([]BlockedEntry, bool, error)) error {
+	return withBlockedFileLock(path, func() error {
+		entries, err := readBlockedFile(path)
+		if err != nil {
+			return err
+		}
+		next, changed, err := mutate(entries)
+		if err != nil {
+			return err
+		}
+		if !changed {
+			return nil
+		}
+		return writeBlockedFile(path, next)
+	})
+}
+
 func findBlockedIndex(entries []BlockedEntry, workspace string) int {
 	for i, e := range entries {
 		if normalizeWorkspace(e.Workspace, "") == workspace {
@@ -285,12 +302,14 @@ func blockCommand(d Deps) *cobra.Command {
 				OnResume:   onResume,
 				BlockedAt:  time.Now().UTC().Format(time.RFC3339),
 			}
-			if existingIdx >= 0 {
-				entries[existingIdx] = entry
-			} else {
-				entries = append(entries, entry)
-			}
-			if err := writeBlockedFile(regPath, entries); err != nil {
+			if err := updateBlockedFile(regPath, func(cur []BlockedEntry) ([]BlockedEntry, bool, error) {
+				if idx := findBlockedIndex(cur, ws); idx >= 0 {
+					cur[idx] = entry
+				} else {
+					cur = append(cur, entry)
+				}
+				return cur, true, nil
+			}); err != nil {
 				return err
 			}
 
@@ -353,12 +372,17 @@ func unblockCommand(d Deps) *cobra.Command {
 			}
 
 			removed := false
-			if idx >= 0 {
-				entries = append(entries[:idx], entries[idx+1:]...)
-				if err := writeBlockedFile(regPath, entries); err != nil {
-					return err
+			if err := updateBlockedFile(regPath, func(cur []BlockedEntry) ([]BlockedEntry, bool, error) {
+				idx := findBlockedIndex(cur, ws)
+				if idx < 0 {
+					return cur, false, nil
 				}
+				e := cur[idx]
+				removedEntry = &e
 				removed = true
+				return append(cur[:idx], cur[idx+1:]...), true, nil
+			}); err != nil {
+				return err
 			}
 
 			res := struct {

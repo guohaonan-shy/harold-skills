@@ -3,13 +3,19 @@
 package session_test
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
+
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/app"
 )
 
 func TestBlockedGroupMapsFromDynaEnvAndSupportsSetListOpen(t *testing.T) {
@@ -124,7 +130,6 @@ func TestSessionBlockMovesToBlockedAndWritesRegistryAtomically(t *testing.T) {
 		t.Fatalf("unexpected stored entries: %+v", stored.Entries)
 	}
 
-	// Ensure no leftover temp files remain in ~/.idea-loop.
 	dirEntries, err := os.ReadDir(filepath.Dir(regPath))
 	if err != nil {
 		t.Fatal(err)
@@ -135,7 +140,6 @@ func TestSessionBlockMovesToBlockedAndWritesRegistryAtomically(t *testing.T) {
 		}
 	}
 
-	// Default --workspace uses cwd and parses issue from title when linkedIssue is absent.
 	wTitle := orcaWorld(t, "HOME", t.TempDir())
 	wTitle.answer("worktree-list", map[string]any{"worktrees": []any{
 		orcaRow("/ws/42", "issue/42-demo", "app#42 Demo", "in-review"),
@@ -162,7 +166,6 @@ func TestSessionBlockMovesToBlockedAndWritesRegistryAtomically(t *testing.T) {
 }
 
 func TestSessionBlockIdempotentUpdateRefusesCorruptAndRollbacksOnConsoleError(t *testing.T) {
-	// 1. Already in blocked column with existing record -> reuse fromGroup & update fields.
 	userHome := t.TempDir()
 	w := orcaWorld(t, "HOME", userHome, "ORCA_AGENT_SESSION_ID", "sess-1")
 	regPath := filepath.Join(userHome, ".idea-loop", "blocked.json")
@@ -206,7 +209,6 @@ func TestSessionBlockIdempotentUpdateRefusesCorruptAndRollbacksOnConsoleError(t 
 		t.Fatalf("unexpected updated entry: %+v", updated)
 	}
 
-	// 2. Already in blocked column WITHOUT existing record and WITHOUT --from -> refuse.
 	userHome2 := t.TempDir()
 	w2 := orcaWorld(t, "HOME", userHome2)
 	w2.answer("worktree-list", map[string]any{"worktrees": []any{
@@ -226,7 +228,6 @@ func TestSessionBlockIdempotentUpdateRefusesCorruptAndRollbacksOnConsoleError(t 
 		t.Fatalf("blocked.json should not be created on refused block")
 	}
 
-	// 3. Console move failure -> do not touch blocked.json.
 	userHome3 := t.TempDir()
 	w3 := orcaWorld(t, "HOME", userHome3)
 	w3.answer("worktree-list", map[string]any{"worktrees": []any{
@@ -247,7 +248,6 @@ func TestSessionBlockIdempotentUpdateRefusesCorruptAndRollbacksOnConsoleError(t 
 		t.Fatalf("blocked.json should not be written when console Set fails")
 	}
 
-	// 4. Invalid flags refused before console calls.
 	w4 := orcaWorld(t, "HOME", t.TempDir())
 	for _, args := range [][]string{
 		{"session", "block", "--workspace", "/ws/4", "--wait-for", "bogus", "--reason", "r", "--on-resume", "x"},
@@ -266,7 +266,6 @@ func TestSessionBlockedListsSortedAndFiltersByWaitFor(t *testing.T) {
 	userHome := t.TempDir()
 	w := orcaWorld(t, "HOME", userHome)
 
-	// Missing file -> empty list, exit 0.
 	r := w.dyna(noCwd, "session", "blocked", "--json")
 	if r.code != 0 {
 		t.Fatalf("blocked on missing file: %+v", r)
@@ -279,7 +278,6 @@ func TestSessionBlockedListsSortedAndFiltersByWaitFor(t *testing.T) {
 		t.Fatalf("expected empty non-nil entries, got %+v", empty)
 	}
 
-	// Seed two entries out of chronological order.
 	regPath := filepath.Join(userHome, ".idea-loop", "blocked.json")
 	write(t, regPath, `{
   "entries": [
@@ -385,7 +383,6 @@ func TestSessionUnblockRestoresFromGroupSupportsToOverrideAndValidates(t *testin
 		t.Fatalf("expected entry removed, got %+v", after.Entries)
 	}
 
-	// Idempotent unblock when not in registry but --to is provided.
 	w2 := orcaWorld(t, "HOME", userHome)
 	w2.answer("worktree-set", map[string]any{"worktree": orcaRow("/ws/999", "issue/999", "app#999", "in-review")}, 0)
 	r = w2.dyna(noCwd, "session", "unblock", "--workspace", "/ws/999", "--to", "in-review", "--json")
@@ -397,21 +394,18 @@ func TestSessionUnblockRestoresFromGroupSupportsToOverrideAndValidates(t *testin
 		t.Fatalf("unblock --to calls = %q, want %q", w2.calls(), wantSet2)
 	}
 
-	// Missing entry and no --to -> error without calling console.
 	w3 := orcaWorld(t, "HOME", userHome)
 	r = w3.dyna(noCwd, "session", "unblock", "--workspace", "/ws/missing", "--json")
 	if r.code == 0 || len(w3.calls()) != 0 {
 		t.Fatalf("expected error for missing entry without --to, got %+v %q", r, w3.calls())
 	}
 
-	// --to blocked -> error without calling console.
 	w4 := orcaWorld(t, "HOME", userHome)
 	r = w4.dyna(noCwd, "session", "unblock", "--workspace", "/ws/999", "--to", "blocked", "--json")
 	if r.code == 0 || len(w4.calls()) != 0 {
 		t.Fatalf("expected error for --to blocked, got %+v %q", r, w4.calls())
 	}
 
-	// Console failure on unblock leaves blocked.json intact.
 	userHome5 := t.TempDir()
 	w5 := orcaWorld(t, "HOME", userHome5)
 	regPath5 := filepath.Join(userHome5, ".idea-loop", "blocked.json")
@@ -424,5 +418,179 @@ func TestSessionUnblockRestoresFromGroupSupportsToOverrideAndValidates(t *testin
 	raw5, err := os.ReadFile(regPath5)
 	if err != nil || !strings.Contains(string(raw5), "/ws/5") {
 		t.Fatalf("blocked.json entry should remain intact after failed unblock: %s (%v)", string(raw5), err)
+	}
+}
+
+func TestBlockedHelperProcess(t *testing.T) {
+	if os.Getenv("DYNA_BLOCKED_HELPER") != "1" {
+		return
+	}
+	sep := -1
+	for i, arg := range os.Args {
+		if arg == "--" {
+			sep = i
+			break
+		}
+	}
+	if sep < 0 {
+		os.Exit(2)
+	}
+	var out, errb bytes.Buffer
+	code := app.Run(os.Args[sep+1:], app.IO{
+		Stdin:  strings.NewReader(""),
+		Stdout: &out,
+		Stderr: &errb,
+		Env:    os.Getenv,
+		Cwd:    noCwd,
+	})
+	if out.Len() > 0 {
+		_, _ = os.Stdout.Write(out.Bytes())
+	}
+	if errb.Len() > 0 {
+		_, _ = os.Stderr.Write(errb.Bytes())
+	}
+	os.Exit(code)
+}
+
+func runBlockedSubprocess(t *testing.T, w *world, args ...string) (string, error) {
+	t.Helper()
+	cmdArgs := append([]string{"-test.run=^TestBlockedHelperProcess$", "--"}, args...)
+	cmd := exec.Command(os.Args[0], cmdArgs...)
+	env := append([]string(nil), os.Environ()...)
+	env = append(env, "DYNA_BLOCKED_HELPER=1")
+	for k, v := range w.env {
+		env = append(env, k+"="+v)
+	}
+	cmd.Env = env
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
+func TestSessionBlockAndUnblockConcurrentProcessesPreserveEntries(t *testing.T) {
+	userHome := t.TempDir()
+	w := orcaWorld(t, "HOME", userHome)
+	w.answer("worktree-set", map[string]any{"worktree": orcaRow("/ws/any", "issue/1", "app#1", "status-6")}, 0)
+
+	const total = 12
+	errCh := make(chan error, total)
+	var wg sync.WaitGroup
+	for i := 0; i < total; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			ws := fmt.Sprintf("/ws/c-%02d", i)
+			out, err := runBlockedSubprocess(t, w,
+				"session", "block",
+				"--workspace", ws,
+				"--from", "in-progress",
+				"--issue", fmt.Sprintf("%d", 100+i),
+				"--wait-for", "release",
+				"--reason", fmt.Sprintf("wait-%02d", i),
+				"--on-resume", fmt.Sprintf("resume-%02d", i),
+				"--json",
+			)
+			if err != nil {
+				errCh <- fmt.Errorf("block %s failed: %v\n%s", ws, err, out)
+			}
+		}(i)
+	}
+	wg.Wait()
+	close(errCh)
+	for err := range errCh {
+		t.Fatal(err)
+	}
+
+	regPath := filepath.Join(userHome, ".idea-loop", "blocked.json")
+	readWorkspaces := func() map[string]bool {
+		t.Helper()
+		raw, err := os.ReadFile(regPath)
+		if err != nil {
+			t.Fatalf("read blocked.json: %v", err)
+		}
+		var data struct {
+			Entries []struct {
+				Workspace string `json:"workspace"`
+			} `json:"entries"`
+		}
+		if err := json.Unmarshal(raw, &data); err != nil {
+			t.Fatalf("unmarshal blocked.json: %v\n%s", err, string(raw))
+		}
+		got := make(map[string]bool, len(data.Entries))
+		for _, e := range data.Entries {
+			got[e.Workspace] = true
+		}
+		return got
+	}
+
+	afterBlocks := readWorkspaces()
+	if len(afterBlocks) != total {
+		t.Fatalf("after concurrent blocks: got %d entries (%v), want %d", len(afterBlocks), afterBlocks, total)
+	}
+	for i := 0; i < total; i++ {
+		ws := fmt.Sprintf("/ws/c-%02d", i)
+		if !afterBlocks[ws] {
+			t.Fatalf("missing entry %s after concurrent blocks", ws)
+		}
+	}
+
+	errCh2 := make(chan error, total)
+	for i := 0; i < total/2; i++ {
+		wg.Add(2)
+		go func(i int) {
+			defer wg.Done()
+			ws := fmt.Sprintf("/ws/c-%02d", i)
+			out, err := runBlockedSubprocess(t, w,
+				"session", "unblock",
+				"--workspace", ws,
+				"--json",
+			)
+			if err != nil {
+				errCh2 <- fmt.Errorf("unblock %s failed: %v\n%s", ws, err, out)
+			}
+		}(i)
+		go func(i int) {
+			defer wg.Done()
+			ws := fmt.Sprintf("/ws/new-%02d", i)
+			out, err := runBlockedSubprocess(t, w,
+				"session", "block",
+				"--workspace", ws,
+				"--from", "in-review",
+				"--issue", fmt.Sprintf("%d", 200+i),
+				"--wait-for", "external",
+				"--reason", fmt.Sprintf("ext-%02d", i),
+				"--on-resume", fmt.Sprintf("continue-%02d", i),
+				"--json",
+			)
+			if err != nil {
+				errCh2 <- fmt.Errorf("interleaved block %s failed: %v\n%s", ws, err, out)
+			}
+		}(i)
+	}
+	wg.Wait()
+	close(errCh2)
+	for err := range errCh2 {
+		t.Fatal(err)
+	}
+
+	afterMixed := readWorkspaces()
+	want := make(map[string]bool, total)
+	for i := total / 2; i < total; i++ {
+		want[fmt.Sprintf("/ws/c-%02d", i)] = true
+	}
+	for i := 0; i < total/2; i++ {
+		want[fmt.Sprintf("/ws/new-%02d", i)] = true
+	}
+	if !reflect.DeepEqual(afterMixed, want) {
+		t.Fatalf("after interleaved block/unblock: got %v, want %v", afterMixed, want)
+	}
+
+	dirEntries, err := os.ReadDir(filepath.Dir(regPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, de := range dirEntries {
+		if strings.HasSuffix(de.Name(), ".tmp") {
+			t.Fatalf("leftover temp file after concurrent writes: %s", de.Name())
+		}
 	}
 }
