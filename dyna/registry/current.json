@@ -1,5 +1,5 @@
 {
-  "version": "0.0.56",
+  "version": "0.0.57",
   "commands": [
     {
       "command": "agent claude run",
@@ -483,6 +483,13 @@
           "required": false,
           "value": "string",
           "description": "某个需求（spec）的名字：把它的 docs/design/tmp/<spec>/delta/ 叠在线上档案上读"
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "输出 JSON"
         }
       ]
     },

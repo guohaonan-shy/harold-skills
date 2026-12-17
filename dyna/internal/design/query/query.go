@@ -93,7 +93,7 @@ func Query(root, entryName, arg string, opts Options) (any, error) {
 // Usage is what the command prints when it is called wrong.
 func Usage() string {
 	var b strings.Builder
-	b.WriteString("用法：dyna design archive query <repo-root> <入口> <参数> [--delta <spec-slug>] [--code-root <代码仓库>]\n")
+	b.WriteString("用法：dyna design archive query <repo-root> <入口> <参数> [--delta <spec-slug>] [--code-root <代码仓库>] [--json]\n")
 	b.WriteString("<repo-root> 是放着 docs/ 的目录；档案不在代码仓库里时，affected 用 --code-root 指出代码仓库。\n")
 	b.WriteString("入口：\n")
 	for _, e := range entries {
@@ -116,6 +116,7 @@ func Command() *cobra.Command {
 	}
 	c.Flags().String("delta", "", "某个需求（spec）的名字：把它的 docs/design/tmp/<spec>/delta/ 叠在线上档案上读")
 	c.Flags().String("code-root", "", "代码仓库：档案不在代码仓库里时，affected 从这里读 git 历史")
+	c.Flags().Bool("json", false, "输出 JSON")
 	registry.Mark(c, registry.CallerSession, "dyna design archive check <repo-root>")
 	c.RunE = func(cmd *cobra.Command, args []string) error {
 		return run(cmd, args)
@@ -149,7 +150,7 @@ func run(cmd *cobra.Command, args []string) error {
 	}
 	var positional []string
 	for i, a := range args {
-		if a == "--delta" || a == "--code-root" || (i > 0 && (args[i-1] == "--delta" || args[i-1] == "--code-root")) {
+		if a == "--json" || a == "--delta" || a == "--code-root" || (i > 0 && (args[i-1] == "--delta" || args[i-1] == "--code-root")) {
 			continue
 		}
 		positional = append(positional, a)

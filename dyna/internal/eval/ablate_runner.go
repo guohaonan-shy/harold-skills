@@ -339,23 +339,40 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 			if err != nil {
 				return nil, err
 			}
-			sideEnv := WithDyna(WithHome(p.ChildEnv, h.Dir), sideDyna)
+			sideEnv, dynaBinDir, removeDyna, err := StageDynaBin(WithHome(p.ChildEnv, h.Dir), sideDyna, tmpBase)
+			if err != nil {
+				return nil, err
+			}
+			defer removeDyna()
+			allowPaths := []string{project, h.Dir, stagedDir, dynaBinDir}
+			denyPaths := BuildEvalDenyPaths(SandboxDenyOptions{
+				HostEnv:    env,
+				Repos:      []string{t.Repo, gitTopLevel(t.AfterPlugin)},
+				HomeRepo:   t.HomeRepo,
+				OutRoot:    opts.Out,
+				AllowPaths: allowPaths,
+			})
+			ghConfigDir, _ := envLookup(p.ChildEnv, "GH_CONFIG_DIR")
 			streamPath := filepath.Join(dir, "run.stream.jsonl")
 			fmt.Fprintf(out, "  [第 %d 次] %s …", p.TrialIndex, s.side)
 
-			sum, err := agent.RunClaude(agent.ClaudeRunOptions{
-				Bin:              claudeBin,
-				Prompt:           BuildWorkerPrompt(c),
-				Cwd:              project,
-				Env:              sideEnv,
-				PluginDirs:       []string{stagedDir},
-				MCPConfig:        p.MCPConfig,
-				RequiredMCP:      c.MCP,
-				SkipPermissions:  true,
-				Model:            sessionModel,
-				StreamPath:       streamPath,
-				StopOnEscalation: false,
-				Timeout:          timeout,
+			sum, err := d.runClaude(agent.ClaudeRunOptions{
+				Bin:                claudeBin,
+				Prompt:             BuildWorkerPrompt(c),
+				Cwd:                project,
+				Env:                sideEnv,
+				PluginDirs:         []string{stagedDir},
+				MCPConfig:          p.MCPConfig,
+				RequiredMCP:        c.MCP,
+				SkipPermissions:    true,
+				Model:              sessionModel,
+				StreamPath:         streamPath,
+				StopOnEscalation:   false,
+				Timeout:            timeout,
+				DenyPaths:          denyPaths,
+				AllowPaths:         allowPaths,
+				ReadOnlyAllowPaths: []string{ghConfigDir, p.MCPConfig},
+				WarnWriter:         out,
 			})
 			if err != nil {
 				fmt.Fprintf(out, " 没有产出 result（%v），见 %s\n", err, dir)
@@ -546,7 +563,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 	if judge == "claude" {
 		jStream := filepath.Join(judgeDir, "run.stream.jsonl")
 		fmt.Fprintf(out, "  [第 %d 次] 盲测判定 …", p.TrialIndex)
-		j, err := agent.RunClaude(agent.ClaudeRunOptions{
+		j, err := d.runClaude(agent.ClaudeRunOptions{
 			Bin:        claudeBin,
 			Prompt:     judgePrompt,
 			Cwd:        judgeDir,

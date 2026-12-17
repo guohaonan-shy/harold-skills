@@ -259,7 +259,104 @@ func writeCallLog(t *testing.T, h scanHome, month string, lines ...string) {
 }
 
 func callOf(session, command string, exit int) string {
-	return fmt.Sprintf(`{"ts":"2026-12-06T10:00:00Z","session_id":%q,"cwd":"/x","command":%q,"exit":%d,"ms":5}`, session, command, exit)
+	return callOfAt("2026-12-06T10:00:00Z", session, command, exit)
+}
+
+func callOfAt(ts, session, command string, exit int) string {
+	return fmt.Sprintf(`{"ts":%q,"session_id":%q,"cwd":"/x","command":%q,"exit":%d,"ms":5}`, ts, session, command, exit)
+}
+
+func TestCallLogCountsOnlyCallsInsideTheScanWindow(t *testing.T) {
+	h := newScanHome(t)
+	h.session("p", "s1", app(1), ago(day), replies(1)...)
+	writeCallLog(t, h, "2026-12",
+		callOfAt("2026-12-01T10:00:00Z", "s1", "runtime name", 0),
+		callOfAt("2026-12-05T11:59:59Z", "s1", "issues set", 1),
+		callOfAt("2026-12-05T12:00:00Z", "s1", "issues set", 1),
+		callOfAt("2026-12-06T10:00:00Z", "s1", "runtime name", 0),
+		callOfAt("2026-12-07T12:00:00Z", "s1", "pr view", 0),
+		callOfAt("2026-12-07T12:00:01Z", "s1", "pr view", 1),
+	)
+
+	res := h.scan(ScanOptions{Since: "2d"})
+	d := res.Sessions[0].Dyna
+	if d.Source != "call_log" {
+		t.Fatalf("source = %q, want call_log", d.Source)
+	}
+	wantCalls := map[string]int{"issues set": 1, "runtime name": 1, "pr view": 1}
+	wantErrors := map[string]int{"issues set": 1}
+	if !reflect.DeepEqual(d.Calls, wantCalls) || !reflect.DeepEqual(d.Errors, wantErrors) {
+		t.Fatalf("session dyna = %+v, want calls=%v errors=%v", d, wantCalls, wantErrors)
+	}
+	wantTop := map[string]DynaCount{
+		"issues set":   {Calls: 1, Errors: 1},
+		"runtime name": {Calls: 1, Errors: 0},
+		"pr view":      {Calls: 1, Errors: 0},
+	}
+	if !reflect.DeepEqual(res.Dyna, wantTop) {
+		t.Fatalf("top dyna = %+v, want %+v", res.Dyna, wantTop)
+	}
+	g := res.Groups[0].All.DynaErrorsCallLog
+	if g.N != 1 || g.Median == nil || *g.Median != 1 {
+		t.Fatalf("group dyna_errors_call_log = %+v, want n=1 median=1", g)
+	}
+}
+
+func TestSessionWithOnlyOutOfWindowCallLogKeepsCallLogSourceAndZeroCounts(t *testing.T) {
+	h := newScanHome(t)
+	failing := []rec{
+		asst("m1", opus, "2026-01-01T00:00:05Z", usage(1, 1, 1, 1), rec{"type": "tool_use", "id": "t1", "name": "Bash", "input": rec{"command": "dyna issues set 5 todo"}}),
+		toolResult("2026-01-01T00:00:06Z", "t1", "no", true),
+	}
+	h.session("p", "only-old-log", app(1), ago(day), failing...)
+	h.session("p", "never-logged", app(2), ago(day), failing...)
+	writeCallLog(t, h, "2026-12",
+		callOfAt("2026-12-01T10:00:00Z", "only-old-log", "issues set", 1),
+	)
+
+	res := h.scan(ScanOptions{Since: "2d"})
+	by := map[string]ScanSession{}
+	for _, s := range res.Sessions {
+		by[s.SessionID] = s
+	}
+	old := by["only-old-log"].Dyna
+	if old.Source != "call_log" || len(old.Calls) != 0 || len(old.Errors) != 0 {
+		t.Fatalf("only-old-log = %+v, want call_log with zero calls/errors", old)
+	}
+	never := by["never-logged"].Dyna
+	if never.Source != "transcript" || never.Calls["issues set"] != 1 || never.Errors["issues set"] != 1 {
+		t.Fatalf("never-logged = %+v, want transcript with 1 call, 1 error", never)
+	}
+	if want := map[string]DynaCount{"issues set": {Calls: 1, Errors: 1}}; !reflect.DeepEqual(res.Dyna, want) {
+		t.Fatalf("top dyna = %+v, want %+v", res.Dyna, want)
+	}
+	g := res.Groups[0].All
+	if g.DynaErrorsCallLog.N != 1 || g.DynaErrorsCallLog.Median == nil || *g.DynaErrorsCallLog.Median != 0 {
+		t.Fatalf("group dyna_errors_call_log = %+v, want n=1 median=0", g.DynaErrorsCallLog)
+	}
+	if g.DynaErrorsTranscript.N != 1 || g.DynaErrorsTranscript.Median == nil || *g.DynaErrorsTranscript.Median != 1 {
+		t.Fatalf("group dyna_errors_transcript = %+v, want n=1 median=1", g.DynaErrorsTranscript)
+	}
+}
+
+func TestCallLogSkipsLinesWithMissingOrInvalidTimestamp(t *testing.T) {
+	h := newScanHome(t)
+	h.session("p", "s1", app(1), ago(day), replies(1)...)
+	writeCallLog(t, h, "2026-12",
+		`{"session_id":"s1","cwd":"/x","command":"issues set","exit":1,"ms":5}`,
+		callOfAt("not-a-timestamp", "s1", "issues set", 1),
+		callOfAt("2026-12-06", "s1", "runtime name", 0),
+		callOfAt("2026-12-06T10:00:00Z", "s1", "pr view", 0),
+	)
+
+	res := h.scan(ScanOptions{Since: "7d"})
+	d := res.Sessions[0].Dyna
+	if d.Source != "call_log" {
+		t.Fatalf("source = %q, want call_log", d.Source)
+	}
+	if want := map[string]int{"pr view": 1}; !reflect.DeepEqual(d.Calls, want) || len(d.Errors) != 0 {
+		t.Fatalf("dyna = %+v, want only pr view=1", d)
+	}
 }
 
 func TestTheCallLogReplacesWhatTheTranscriptShowsForASessionItHasLinesFor(t *testing.T) {
@@ -271,10 +368,16 @@ func TestTheCallLogReplacesWhatTheTranscriptShowsForASessionItHasLinesFor(t *tes
 	}
 	h.session("p", "logged", app(1), ago(day), failing...)
 	h.session("p", "unlogged", app(2), ago(day), failing...)
-	// A line of the month before the window starts still belongs to the session; the session's other lines are in this month.
-	writeCallLog(t, h, "2026-12", callOf("logged", "issues set", 1), callOf("logged", "pr view", 0), callOf("logged", "pr view", 0), callOf("someone-else", "git push", 1), "not json")
+	writeCallLog(t, h, "2026-12",
+		callOfAt("2026-12-01T10:00:00Z", "logged", "issues set", 1),
+		callOf("logged", "issues set", 1),
+		callOf("logged", "pr view", 0),
+		callOf("logged", "pr view", 0),
+		callOf("someone-else", "git push", 1),
+		"not json",
+	)
 
-	res := h.scan(ScanOptions{Since: "7d"})
+	res := h.scan(ScanOptions{Since: "2d"})
 	by := map[string]ScanSession{}
 	for _, s := range res.Sessions {
 		by[s.SessionID] = s
@@ -302,8 +405,11 @@ func TestTheCallLogReplacesWhatTheTranscriptShowsForASessionItHasLinesFor(t *tes
 func TestTheCallLogOfEveryMonthTheWindowCoversIsRead(t *testing.T) {
 	h := newScanHome(t)
 	h.session("p", "s", app(1), ago(day), replies(1)...)
-	writeCallLog(t, h, "2026-11", callOf("s", "issues set", 1))
-	writeCallLog(t, h, "2026-12", callOf("s", "pr view", 0))
+	writeCallLog(t, h, "2026-11",
+		callOfAt("2026-11-01T10:00:00Z", "s", "issues set", 1),
+		callOfAt("2026-11-25T10:00:00Z", "s", "issues set", 1),
+	)
+	writeCallLog(t, h, "2026-12", callOfAt("2026-12-06T10:00:00Z", "s", "pr view", 0))
 	res := h.scan(ScanOptions{Since: "30d"})
 	d := res.Sessions[0].Dyna
 	if d.Calls["issues set"] != 1 || d.Calls["pr view"] != 1 {

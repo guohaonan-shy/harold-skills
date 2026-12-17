@@ -1,0 +1,493 @@
+package eval
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
+	"runtime"
+	"strings"
+	"testing"
+
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/agent"
+)
+
+func TestStageDynaBin(t *testing.T) {
+	t.Run("copies binary to temp bin dir, prepends PATH, aligns IDEA_LOOP_DYNA_BIN, and preserves input slice", func(t *testing.T) {
+		base := t.TempDir()
+		src := filepath.Join(base, "my-dyna")
+		if err := os.WriteFile(src, []byte("#!/bin/sh\necho custom-v2\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		tmpBase := filepath.Join(base, "tmp")
+		origEnv := []string{"PATH=/usr/bin:/bin", "IDEA_LOOP_DYNA_BIN=/old/dyna", "KEEP=1"}
+		snapshot := append([]string(nil), origEnv...)
+
+		nextEnv, binDir, remove, err := StageDynaBin(origEnv, src, tmpBase)
+		if err != nil {
+			t.Fatalf("StageDynaBin: %v", err)
+		}
+		defer remove()
+
+		if !reflect.DeepEqual(origEnv, snapshot) {
+			t.Fatalf("input env was mutated: got %v, want %v", origEnv, snapshot)
+		}
+		if binDir == "" {
+			t.Fatal("expected non-empty binDir")
+		}
+		copied := filepath.Join(binDir, "dyna")
+		st, err := os.Stat(copied)
+		if err != nil {
+			t.Fatalf("staged dyna missing: %v", err)
+		}
+		if st.Mode()&0o111 == 0 {
+			t.Fatalf("staged dyna is not executable: mode=%o", st.Mode())
+		}
+		gotBin, _ := envLookup(nextEnv, "IDEA_LOOP_DYNA_BIN")
+		if gotBin != copied {
+			t.Fatalf("IDEA_LOOP_DYNA_BIN = %q, want %q", gotBin, copied)
+		}
+		gotPath, _ := envLookup(nextEnv, "PATH")
+		wantPath := binDir + string(os.PathListSeparator) + "/usr/bin:/bin"
+		if gotPath != wantPath {
+			t.Fatalf("PATH = %q, want %q", gotPath, wantPath)
+		}
+		if keep, _ := envLookup(nextEnv, "KEEP"); keep != "1" {
+			t.Fatalf("KEEP = %q, want 1", keep)
+		}
+
+		remove()
+		if _, err := os.Stat(binDir); !os.IsNotExist(err) {
+			t.Fatalf("expected binDir %q to be removed after cleanup", binDir)
+		}
+	})
+
+	t.Run("empty dynaBin leaves PATH and IDEA_LOOP_DYNA_BIN unchanged without mutating input", func(t *testing.T) {
+		origEnv := []string{"PATH=/usr/bin:/bin", "IDEA_LOOP_DYNA_BIN=/orig/dyna"}
+		snapshot := append([]string(nil), origEnv...)
+		nextEnv, binDir, remove, err := StageDynaBin(origEnv, "", t.TempDir())
+		if err != nil {
+			t.Fatalf("StageDynaBin: %v", err)
+		}
+		remove()
+		if binDir != "" {
+			t.Fatalf("expected empty binDir, got %q", binDir)
+		}
+		if !reflect.DeepEqual(origEnv, snapshot) || !reflect.DeepEqual(nextEnv, snapshot) {
+			t.Fatalf("env changed: orig=%v next=%v", origEnv, nextEnv)
+		}
+	})
+}
+
+func TestBuildEvalDenyPaths(t *testing.T) {
+	base := t.TempDir()
+	userHome := filepath.Join(base, "userhome")
+	defaultHome := filepath.Join(userHome, "home")
+	customHome := filepath.Join(base, "custom-home")
+	mainRepo := filepath.Join(base, "main-repo")
+	wt1 := filepath.Join(base, "wt-1")
+	wt2 := filepath.Join(base, "wt-2")
+	otherRepo := filepath.Join(base, "other-repo")
+	outRoot := filepath.Join(base, "out")
+	tempProject := filepath.Join(base, "tmp", "project")
+	tempHome := filepath.Join(base, "tmp", "home")
+	tempPlugin := filepath.Join(base, "tmp", "plugin")
+	tempBin := filepath.Join(base, "tmp", "bin")
+
+	for _, d := range []string{defaultHome, customHome, mainRepo, otherRepo, outRoot, tempProject, tempHome, tempPlugin, tempBin} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := gitCmd(mainRepo, "init", "-q", "-b", "main"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(mainRepo, "a.txt"), []byte("a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(mainRepo, "add", "-A"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(mainRepo, "commit", "-q", "-m", "init"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(mainRepo, "worktree", "add", "-q", "-b", "b1", wt1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(mainRepo, "worktree", "add", "-q", "-b", "b2", wt2); err != nil {
+		t.Fatal(err)
+	}
+
+	hostEnv := []string{
+		"HOME=" + userHome,
+		"IDEA_LOOP_HOME=" + customHome,
+	}
+	got := BuildEvalDenyPaths(SandboxDenyOptions{
+		HostEnv:    hostEnv,
+		Repos:      []string{wt1, otherRepo},
+		OutRoot:    outRoot,
+		AllowPaths: []string{tempProject, tempHome, tempPlugin, tempBin},
+	})
+
+	resolvedSet := map[string]bool{}
+	for _, p := range got {
+		resolvedSet[evalSymlinksOrClean(p)] = true
+	}
+	for _, want := range []string{defaultHome, customHome, mainRepo, wt1, wt2, otherRepo, outRoot} {
+		rw := evalSymlinksOrClean(want)
+		if !resolvedSet[rw] {
+			t.Errorf("expected %q (%q) in DenyPaths, got %v", want, rw, got)
+		}
+	}
+
+	overlapping := BuildEvalDenyPaths(SandboxDenyOptions{
+		HostEnv:    hostEnv,
+		Repos:      []string{wt1},
+		OutRoot:    filepath.Join(base, "tmp"),
+		AllowPaths: []string{tempProject, tempHome, tempPlugin, tempBin},
+	})
+	tmpResolved := evalSymlinksOrClean(filepath.Join(base, "tmp"))
+	for _, p := range overlapping {
+		if evalSymlinksOrClean(p) == tmpResolved {
+			t.Errorf("expected ancestor OutRoot %q to be excluded when overlapping AllowPaths, got %v", tmpResolved, overlapping)
+		}
+	}
+}
+
+func TestStagedDynaInsideDeniedRepoWorksOnDarwin(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("macOS sandbox-exec integration test")
+	}
+
+	base := t.TempDir()
+	fakeRealRepo := filepath.Join(base, "real-repo")
+	oldPathDir := filepath.Join(base, "old-path")
+	tempProject := filepath.Join(base, "temp-project")
+	tmpBase := filepath.Join(base, "tmp")
+	for _, d := range []string{fakeRealRepo, oldPathDir, tempProject, tmpBase} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(fakeRealRepo, "secret.txt"), []byte("repo-secret"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	customDyna := filepath.Join(fakeRealRepo, "dyna")
+	if err := os.WriteFile(customDyna, []byte("#!/bin/sh\necho custom-dyna-ok\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	oldDyna := filepath.Join(oldPathDir, "dyna")
+	if err := os.WriteFile(oldDyna, []byte("#!/bin/sh\necho old-dyna\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	fakeClaude := filepath.Join(base, "fake-claude")
+	script := `#!/bin/sh
+w=$(which dyna 2>&1)
+out1=$(dyna 2>&1)
+out2=$("$IDEA_LOOP_DYNA_BIN" 2>&1)
+repo_err=$(cat "$TEST_REAL_REPO/secret.txt" 2>&1 >/dev/null)
+repo_rc=$?
+python3 -c 'import json,sys; print(json.dumps({"type":"result","result":json.dumps({"which":sys.argv[1],"dyna_out":sys.argv[2],"env_bin":sys.argv[3],"env_out":sys.argv[4],"repo_rc":int(sys.argv[5]),"repo_err":sys.argv[6]}),"total_cost_usd":0.01,"num_turns":1,"duration_ms":1,"modelUsage":{"fake":{}}}))' "$w" "$out1" "$IDEA_LOOP_DYNA_BIN" "$out2" "$repo_rc" "$repo_err"
+`
+	if err := os.WriteFile(fakeClaude, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	baseEnv := append([]string(nil), os.Environ()...)
+	curPath, _ := envLookup(baseEnv, "PATH")
+	baseEnv = setEnvVar(baseEnv, "PATH", oldPathDir+string(os.PathListSeparator)+curPath)
+	baseEnv = setEnvVar(baseEnv, "TEST_REAL_REPO", fakeRealRepo)
+
+	sideEnv, dynaBinDir, removeDyna, err := StageDynaBin(baseEnv, customDyna, tmpBase)
+	if err != nil {
+		t.Fatalf("StageDynaBin: %v", err)
+	}
+	defer removeDyna()
+
+	sum, err := agent.RunClaude(agent.ClaudeRunOptions{
+		Bin:        fakeClaude,
+		Prompt:     "check dyna",
+		Cwd:        tempProject,
+		Env:        sideEnv,
+		DenyPaths:  []string{fakeRealRepo},
+		AllowPaths: []string{dynaBinDir},
+	})
+	if err != nil {
+		t.Fatalf("RunClaude: %v", err)
+	}
+	if sum.ExitCode != 0 || sum.Digest.Result == nil {
+		t.Fatalf("unexpected summary: exit=%d stderr=%q", sum.ExitCode, sum.Stderr)
+	}
+	var got struct {
+		Which   string `json:"which"`
+		DynaOut string `json:"dyna_out"`
+		EnvBin  string `json:"env_bin"`
+		EnvOut  string `json:"env_out"`
+		RepoRC  int    `json:"repo_rc"`
+		RepoErr string `json:"repo_err"`
+	}
+	if err := json.Unmarshal([]byte(sum.Digest.Result.Text), &got); err != nil {
+		t.Fatalf("parse result %q: %v", sum.Digest.Result.Text, err)
+	}
+	wantBin := filepath.Join(dynaBinDir, "dyna")
+	if evalSymlinksOrClean(got.Which) != evalSymlinksOrClean(wantBin) {
+		t.Errorf("which dyna = %q, want %q", got.Which, wantBin)
+	}
+	if strings.TrimSpace(got.DynaOut) != "custom-dyna-ok" {
+		t.Errorf("dyna output = %q, want custom-dyna-ok", got.DynaOut)
+	}
+	if evalSymlinksOrClean(got.EnvBin) != evalSymlinksOrClean(wantBin) {
+		t.Errorf("IDEA_LOOP_DYNA_BIN = %q, want %q", got.EnvBin, wantBin)
+	}
+	if strings.TrimSpace(got.EnvOut) != "custom-dyna-ok" {
+		t.Errorf("$IDEA_LOOP_DYNA_BIN output = %q, want custom-dyna-ok", got.EnvOut)
+	}
+	if got.RepoRC == 0 || !strings.Contains(got.RepoErr, "Operation not permitted") {
+		t.Errorf("expected real repo read to be blocked: rc=%d err=%q", got.RepoRC, got.RepoErr)
+	}
+}
+
+func TestEvalEntrypointsPassDenyPathsToWorkersAndNotJudges(t *testing.T) {
+	hasPath := func(list []string, target string) bool {
+		want := evalSymlinksOrClean(target)
+		for _, p := range list {
+			if evalSymlinksOrClean(p) == want {
+				return true
+			}
+		}
+		return false
+	}
+
+	t.Run("replay passes DenyPaths to before/after workers and not to Claude judge", func(t *testing.T) {
+		env := setupE2E(t, e2eSetupOpts{before: "reply: plain", after: "reply: FIXED"})
+		hostHome := filepath.Join(env.root, "real-host-home")
+		outDir := filepath.Join(env.root, "out")
+		beforePlugin := filepath.Join(env.root, "before", "idea-loop")
+		afterPlugin := filepath.Join(env.root, "after", "idea-loop")
+		if err := os.MkdirAll(hostHome, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		var calls []agent.ClaudeRunOptions
+		var stdout, stderr bytes.Buffer
+		childEnv := append(os.Environ(),
+			"RETRO_CLAUDE_BIN="+env.bin,
+			"RETRO_CODEX_BIN=",
+			"FAKE_LOG="+env.log,
+			"IDEA_LOOP_HOME="+hostHome,
+			"IDEA_LOOP_DYNA_BIN="+testDynaBin(t),
+			"RETRO_JUDGE_ORDER=after-first",
+		)
+		d := Deps{
+			EnvRaw: childEnv,
+			Stdout: &stdout,
+			Stderr: &stderr,
+			Cwd:    env.repo,
+			RunClaude: func(o agent.ClaudeRunOptions) (agent.ClaudeSummary, error) {
+				calls = append(calls, o)
+				return agent.RunClaude(o)
+			},
+		}
+		cmd := Command(d)
+		cmd.SetArgs([]string{
+			"replay", "--case", "demo-case", "--repo", env.repo, "--out", outDir,
+			"--cases-root", env.casesRoot, "--before-plugin", beforePlugin, "--after-plugin", afterPlugin,
+		})
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("replay failed: %v\nstdout=%s\nstderr=%s", err, stdout.String(), stderr.String())
+		}
+		if len(calls) != 3 {
+			t.Fatalf("expected 3 RunClaude calls (before, after, judge), got %d", len(calls))
+		}
+		for i, name := range []string{"before", "after"} {
+			if !hasPath(calls[i].DenyPaths, hostHome) || !hasPath(calls[i].DenyPaths, env.repo) || !hasPath(calls[i].DenyPaths, outDir) {
+				t.Errorf("%s worker missing expected DenyPaths: %v", name, calls[i].DenyPaths)
+			}
+		}
+		if len(calls[2].DenyPaths) != 0 {
+			t.Errorf("judge should not receive DenyPaths, got %v", calls[2].DenyPaths)
+		}
+	})
+
+	t.Run("ablate and core pass DenyPaths to workers and not to Claude judge", func(t *testing.T) {
+		for _, mode := range []string{"ablate", "core"} {
+			t.Run(mode, func(t *testing.T) {
+				env := setupE2E(t, e2eSetupOpts{
+					before: "reply: plain",
+					after:  "reply: FIXED",
+					pluginFiles: map[string]map[string]string{
+						"after": {"skills/demo/SKILL.md": "# demo\n\nrule text\n"},
+					},
+					caseExtra: map[string]any{
+						"core":   true,
+						"guards": []string{"skills/demo/SKILL.md"},
+					},
+				})
+				hostHome := filepath.Join(env.root, "real-host-home")
+				outDir := filepath.Join(env.root, "out")
+				afterPlugin := filepath.Join(env.root, "after", "idea-loop")
+				if err := os.MkdirAll(hostHome, 0o755); err != nil {
+					t.Fatal(err)
+				}
+				var calls []agent.ClaudeRunOptions
+				var stdout, stderr bytes.Buffer
+				childEnv := append(os.Environ(),
+					"RETRO_CLAUDE_BIN="+env.bin,
+					"RETRO_CODEX_BIN=",
+					"FAKE_LOG="+env.log,
+					"HOME="+filepath.Join(env.root, "fake-user-home"),
+					"IDEA_LOOP_HOME="+hostHome,
+					"IDEA_LOOP_DYNA_BIN="+testDynaBin(t),
+					"RETRO_JUDGE_ORDER=after-first",
+				)
+				d := Deps{
+					EnvRaw: childEnv,
+					Stdout: &stdout,
+					Stderr: &stderr,
+					Cwd:    env.repo,
+					RunClaude: func(o agent.ClaudeRunOptions) (agent.ClaudeSummary, error) {
+						calls = append(calls, o)
+						return agent.RunClaude(o)
+					},
+				}
+				cmd := Command(d)
+				var args []string
+				if mode == "ablate" {
+					args = []string{
+						"ablate", "skills/demo/SKILL.md", "--case", "demo-case", "--runs", "1",
+						"--repo", env.repo, "--out", outDir,
+						"--cases-root", env.casesRoot, "--after-plugin", afterPlugin,
+					}
+				} else {
+					args = []string{
+						"ablate", "--core", "--model", "claude-test", "--runs", "1",
+						"--repo", env.repo, "--out", outDir,
+						"--cases-root", env.casesRoot, "--after-plugin", afterPlugin,
+					}
+				}
+				cmd.SetArgs(args)
+				if err := cmd.Execute(); err != nil {
+					t.Fatalf("%s failed: %v\nstdout=%s\nstderr=%s", mode, err, stdout.String(), stderr.String())
+				}
+				if len(calls) != 3 {
+					t.Fatalf("%s: expected 3 RunClaude calls (baseline, ablated, judge), got %d", mode, len(calls))
+				}
+				for i, name := range []string{"baseline", "ablated"} {
+					if !hasPath(calls[i].DenyPaths, hostHome) || !hasPath(calls[i].DenyPaths, env.repo) || !hasPath(calls[i].DenyPaths, outDir) {
+						t.Errorf("%s %s worker missing expected DenyPaths: %v", mode, name, calls[i].DenyPaths)
+					}
+				}
+				if len(calls[2].DenyPaths) != 0 {
+					t.Errorf("%s judge should not receive DenyPaths, got %v", mode, calls[2].DenyPaths)
+				}
+			})
+		}
+	})
+
+	t.Run("route passes DenyPaths and stages --dyna on PATH", func(t *testing.T) {
+		base := t.TempDir()
+		repo := filepath.Join(base, "repo")
+		out := filepath.Join(base, "out")
+		hostHome := filepath.Join(base, "real-host-home")
+		for _, d := range []string{repo, out, hostHome} {
+			if err := os.MkdirAll(d, 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		pluginDir := filepath.Join(repo, "idea-loop")
+		if err := os.MkdirAll(filepath.Join(pluginDir, ".claude-plugin"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(pluginDir, ".claude-plugin", "plugin.json"), []byte(`{"name":"idea-loop","version":"0.0.1"}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Join(pluginDir, "skills", "demo"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(pluginDir, "skills", "demo", "SKILL.md"), []byte("---\nname: demo\ndescription: demo\n---\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := gitCmd(repo, "init", "-q", "-b", "main"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := gitCmd(repo, "add", "-A"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := gitCmd(repo, "commit", "-q", "-m", "init"); err != nil {
+			t.Fatal(err)
+		}
+		headOut, err := gitCmd(repo, "rev-parse", "HEAD")
+		if err != nil {
+			t.Fatal(err)
+		}
+		commit := strings.TrimSpace(string(headOut))
+
+		casesRoot := filepath.Join(pluginDir, "evals", "route")
+		caseDir := filepath.Join(casesRoot, "cases", "r1")
+		if err := os.MkdirAll(caseDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		caseJSON, _ := json.Marshal(map[string]any{
+			"prompt":          "run demo",
+			"commit":          commit,
+			"expect_skills":   []string{"idea-loop:demo"},
+			"synthetic_basis": "test case",
+		})
+		if err := os.WriteFile(filepath.Join(caseDir, "case.json"), caseJSON, 0o644); err != nil {
+			t.Fatal(err)
+		}
+
+		fakeClaude := filepath.Join(base, "fake-claude")
+		claudeScript := "#!/bin/sh\n" +
+			`printf '%s\n' '{"type":"system","subtype":"init","session_id":"s1","model":"fake","skills":["idea-loop:demo"]}'` + "\n" +
+			`printf '%s\n' '{"type":"assistant","parent_tool_use_id":null,"message":{"content":[{"type":"tool_use","id":"t1","name":"Skill","input":{"skill":"idea-loop:demo"}}]}}'` + "\n" +
+			`printf '%s\n' '{"type":"result","result":"done","total_cost_usd":0.01,"num_turns":1,"duration_ms":1,"modelUsage":{"fake":{}}}'` + "\n"
+		if err := os.WriteFile(fakeClaude, []byte(claudeScript), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		customDyna := filepath.Join(repo, "custom-dyna")
+		if err := os.WriteFile(customDyna, []byte("#!/bin/sh\necho route-dyna\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+
+		var calls []agent.ClaudeRunOptions
+		var stdout, stderr bytes.Buffer
+		childEnv := append(os.Environ(),
+			"RETRO_CLAUDE_BIN="+fakeClaude,
+			"IDEA_LOOP_HOME="+hostHome,
+		)
+		d := Deps{
+			EnvRaw: childEnv,
+			Stdout: &stdout,
+			Stderr: &stderr,
+			Cwd:    repo,
+			RunClaude: func(o agent.ClaudeRunOptions) (agent.ClaudeSummary, error) {
+				calls = append(calls, o)
+				return agent.RunClaude(o)
+			},
+		}
+		cmd := Command(d)
+		cmd.SetArgs([]string{
+			"route", "--case", "r1", "--worktree", repo, "--out", out, "--dyna", customDyna,
+		})
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("route failed: %v\nstdout=%s\nstderr=%s", err, stdout.String(), stderr.String())
+		}
+		if len(calls) != 1 {
+			t.Fatalf("expected 1 RunClaude call, got %d", len(calls))
+		}
+		if !hasPath(calls[0].DenyPaths, hostHome) || !hasPath(calls[0].DenyPaths, repo) || !hasPath(calls[0].DenyPaths, out) {
+			t.Errorf("route worker missing expected DenyPaths: %v", calls[0].DenyPaths)
+		}
+		gotBin, _ := envLookup(calls[0].Env, "IDEA_LOOP_DYNA_BIN")
+		gotPath, _ := envLookup(calls[0].Env, "PATH")
+		if gotBin == "" || gotBin == customDyna || !strings.HasSuffix(gotBin, string(os.PathSeparator)+"dyna") {
+			t.Errorf("expected staged IDEA_LOOP_DYNA_BIN copy, got %q", gotBin)
+		}
+		wantPrefix := filepath.Dir(gotBin) + string(os.PathListSeparator)
+		if !strings.HasPrefix(gotPath, wantPrefix) {
+			t.Errorf("expected PATH to start with %q, got %q", wantPrefix, gotPath)
+		}
+	})
+}
