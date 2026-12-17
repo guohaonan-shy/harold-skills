@@ -260,3 +260,90 @@ func TestAffectedADirectoryThatIsNotAGitRepositorySaysSo(t *testing.T) {
 	_, err := Query(root, "affected", "HEAD", Options{})
 	qe(t, err, "", "git")
 }
+
+func TestAffectedJourneysListsMatchingJourneysSortedAndDeduplicated(t *testing.T) {
+	t.Run("single state excludes unrelated same-page journey", func(t *testing.T) {
+		single := affected(t, []string{"src/components/SaveButton.tsx"}, nil)
+		eq(t, g(single, "journeys"), js(t, `[
+			{"id":"save-a-recipe","intent":"用户搜到一份菜谱并保存下来","matchedStates":["cookbook--search-results"]}
+		]`))
+	})
+
+	t.Run("shared component hits multiple journeys deduplicated and sorted", func(t *testing.T) {
+		shared := affected(t, []string{"src/components/NavBar.tsx"}, nil)
+		eq(t, g(shared, "journeys"), js(t, `[
+			{"id":"glance-at-pantry","intent":"用户在菜谱页中途看一眼食材库，再回到菜谱页","matchedStates":["cookbook--list","pantry--overview"]},
+			{"id":"save-a-recipe","intent":"用户搜到一份菜谱并保存下来","matchedStates":["cookbook--list","cookbook--recipe-saved","cookbook--search-loading","cookbook--search-results"]}
+		]`))
+	})
+
+	t.Run("isolated state covered by no journey", func(t *testing.T) {
+		orphan := affected(t, []string{"src/components/RetryButton.tsx"}, nil)
+		eq(t, stateIDs(orphan), strs("cookbook--search-failed"))
+		eq(t, g(orphan, "journeys"), []any{})
+	})
+
+	t.Run("no changed files", func(t *testing.T) {
+		empty := affected(t, []string{}, nil)
+		eq(t, g(empty, "journeys"), []any{})
+	})
+}
+
+func TestAffectedCLIReturnsJourneysWithCodeRootAndDelta(t *testing.T) {
+	deltaFiles := fixture.Compliant()
+	deltaFiles["docs/design/tmp/retry-flow/delta/journeys/retry-search.md"] = `---
+type: design-journey
+tags: [journey]
+summary: 搜索失败后点重试
+intent: 用户搜索失败后点击重试
+path:
+  - "[[cookbook--search-failed]]"
+  - "[[cookbook--search-loading]]"
+---
+
+# retry-search
+`
+	deltaFiles["docs/design/tmp/retry-flow/delta/journeys/glance-at-pantry.md"] = `---
+type: design-journey
+tags: [journey]
+summary: 搜完菜谱顺便看食材库
+intent: 用户搜索结果页看一眼食材库
+path:
+  - "[[cookbook--search-results]]"
+  - "[[pantry--overview]]"
+---
+
+# glance-at-pantry
+`
+	archiveRoot := repoOf(t, deltaFiles)
+	codeRoot, first := twoCommits(t, func(r string) {
+		writeFile(t, r, "src/components/SaveButton.tsx", "// restyled\n")
+		writeFile(t, r, "src/components/RetryButton.tsx", "// updated\n")
+	})
+
+	t.Run("without delta", func(t *testing.T) {
+		out, errText, code := cliRun(archiveRoot, "affected", first, "--code-root", codeRoot)
+		eq(t, code, 0, errText)
+		got := js(t, out)
+		eq(t, g(got, "since"), first)
+		eq(t, g(got, "commit"), first)
+		eq(t, g(got, "changedFileCount"), 2.0)
+		eq(t, g(got, "unmatched"), []any{})
+		eq(t, stateIDs(got), strs("cookbook--search-failed", "cookbook--search-results"))
+		eq(t, g(got, "totalStates"), 7.0)
+		eq(t, g(got, "journeys"), js(t, `[
+			{"id":"save-a-recipe","intent":"用户搜到一份菜谱并保存下来","matchedStates":["cookbook--search-results"]}
+		]`))
+	})
+
+	t.Run("with delta", func(t *testing.T) {
+		out, errText, code := cliRun(archiveRoot, "affected", first, "--code-root", codeRoot, "--delta", "retry-flow")
+		eq(t, code, 0, errText)
+		got := js(t, out)
+		eq(t, g(got, "journeys"), js(t, `[
+			{"id":"glance-at-pantry","intent":"用户搜索结果页看一眼食材库","matchedStates":["cookbook--search-results"]},
+			{"id":"retry-search","intent":"用户搜索失败后点击重试","matchedStates":["cookbook--search-failed"]},
+			{"id":"save-a-recipe","intent":"用户搜到一份菜谱并保存下来","matchedStates":["cookbook--search-results"]}
+		]`))
+	})
+}
