@@ -60,6 +60,7 @@ type ReplayOptions struct {
 	HomeRepo           string
 	BeforeDyna         string
 	AfterDyna          string
+	MCPConfig          string
 }
 
 type resolvedTargets struct {
@@ -291,7 +292,7 @@ func (d Deps) tmpBase(env []string) string {
 	return os.TempDir()
 }
 
-func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLarge bool) (executeReplayOutcome, error) {
+func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLarge bool, mcpCfg *EvalMCPConfig) (executeReplayOutcome, error) {
 	out := d.out()
 	env := d.envSlice()
 	tmpBase := d.tmpBase(env)
@@ -366,6 +367,10 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 	traces := &ReplayTraces{}
 	timeout := timeoutMinDuration(opts.TimeoutMin)
 	claudeBin := claudeBinFromEnv(env)
+	caseMCPConfig, err := WriteCaseMCPConfig(mcpCfg, c.MCP, filepath.Join(runDir, "mcp-config.json"))
+	if err != nil {
+		return executeReplayOutcome{}, err
+	}
 
 	for _, s := range sides {
 		dir := filepath.Join(runDir, s.side)
@@ -439,21 +444,39 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 			if err != nil {
 				return nil, err
 			}
-			sideEnv := WithDyna(WithHome(childEnv, h.Dir), sideDyna)
+			sideEnv, dynaBinDir, removeDyna, err := StageDynaBin(WithHome(childEnv, h.Dir), sideDyna, tmpBase)
+			if err != nil {
+				return nil, err
+			}
+			defer removeDyna()
+			allowPaths := []string{project, h.Dir, stagedDir, dynaBinDir}
+			denyPaths := BuildEvalDenyPaths(SandboxDenyOptions{
+				HostEnv:    env,
+				Repos:      []string{t.Repo, gitTopLevel(t.AfterPlugin)},
+				HomeRepo:   t.HomeRepo,
+				OutRoot:    opts.Out,
+				AllowPaths: allowPaths,
+			})
 			streamPath := filepath.Join(dir, "run.stream.jsonl")
 			fmt.Fprintf(out, "— %s: %s …", s.side, s.plugin)
 
-			sum, err := agent.RunClaude(agent.ClaudeRunOptions{
-				Bin:              claudeBin,
-				Prompt:           BuildWorkerPrompt(c),
-				Cwd:              project,
-				Env:              sideEnv,
-				PluginDirs:       []string{stagedDir},
-				SkipPermissions:  true,
-				Model:            opts.Model,
-				StreamPath:       streamPath,
-				StopOnEscalation: !runLarge,
-				Timeout:          timeout,
+			sum, err := d.runClaude(agent.ClaudeRunOptions{
+				Bin:                claudeBin,
+				Prompt:             BuildWorkerPrompt(c),
+				Cwd:                project,
+				Env:                sideEnv,
+				PluginDirs:         []string{stagedDir},
+				MCPConfig:          caseMCPConfig,
+				RequiredMCP:        c.MCP,
+				SkipPermissions:    true,
+				Model:              opts.Model,
+				StreamPath:         streamPath,
+				StopOnEscalation:   !runLarge,
+				Timeout:            timeout,
+				DenyPaths:          denyPaths,
+				AllowPaths:         allowPaths,
+				ReadOnlyAllowPaths: []string{ghConfigDir, caseMCPConfig},
+				WarnWriter:         out,
 			})
 			if err != nil {
 				sideLabel := "改后"
@@ -471,6 +494,21 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 			keepProject := func() {
 				_ = CopyDir(project, filepath.Join(dir, "project"))
 				_ = CopyDir(h.Dir, filepath.Join(dir, "home"))
+			}
+
+			if len(sum.MCPProblems) > 0 {
+				keepProject()
+				sideLabel := "改后"
+				if s.side == "before" {
+					sideLabel = "改前"
+				}
+				msg := FormatInitMCPProblem(sideLabel, sum.MCPProblems, dir)
+				fmt.Fprintf(out, " %s\n", msg)
+				return &executeReplayOutcome{
+					Code:    ExitBadArgs,
+					RunDir:  runDir,
+					Message: msg,
+				}, nil
 			}
 
 			if sum.Escalation != nil {
@@ -659,7 +697,7 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 	if judge == "claude" {
 		jStream := filepath.Join(judgeDir, "run.stream.jsonl")
 		fmt.Fprint(out, "— 判定 …")
-		j, err := agent.RunClaude(agent.ClaudeRunOptions{
+		j, err := d.runClaude(agent.ClaudeRunOptions{
 			Bin:        claudeBin,
 			Prompt:     judgePrompt,
 			Cwd:        judgeDir,
@@ -839,6 +877,10 @@ func (d Deps) runSingleReplay(opts ReplayOptions, t resolvedTargets) error {
 	if msg := HomeProblem(*found, t.HomeRepo); msg != "" {
 		return &nexterr.Exit{Code: ExitBadArgs, Msg: msg}
 	}
+	mcpCfg, mcpProblem := d.preflightMCP([]Case{*found}, opts.MCPConfig)
+	if mcpProblem != "" {
+		return &nexterr.Exit{Code: ExitBadArgs, Msg: mcpProblem}
+	}
 	repo := t.Repo
 	if repo == "" {
 		top, err := gitCmd(d.cwd(), "rev-parse", "--show-toplevel")
@@ -848,7 +890,7 @@ func (d Deps) runSingleReplay(opts ReplayOptions, t resolvedTargets) error {
 		repo = strings.TrimSpace(string(top))
 	}
 	t.Repo = repo
-	res, err := d.executeReplay(opts, t, *found, false)
+	res, err := d.executeReplay(opts, t, *found, false, mcpCfg)
 	if err != nil {
 		return err
 	}
@@ -900,10 +942,10 @@ func (d Deps) runSettle(opts ReplayOptions, t resolvedTargets) error {
 	return nil
 }
 
-func (d Deps) replayOneLarge(opts ReplayOptions, t resolvedTargets, name string) ReplayCaseRecord {
+func (d Deps) replayOneLarge(opts ReplayOptions, t resolvedTargets, name string, mcpCfg *EvalMCPConfig) (ReplayCaseRecord, *nexterr.Exit) {
 	cases, err := LoadCases(t.CasesRoot)
 	if err != nil {
-		return ReplayCaseRecord{Case: name, Outcome: "bad-case", Reason: fmt.Sprintf("读不了用例：%v", err)}
+		return ReplayCaseRecord{Case: name, Outcome: "bad-case", Reason: fmt.Sprintf("读不了用例：%v", err)}, nil
 	}
 	var c *Case
 	for i := range cases {
@@ -913,18 +955,21 @@ func (d Deps) replayOneLarge(opts ReplayOptions, t resolvedTargets, name string)
 		}
 	}
 	if c == nil {
-		return ReplayCaseRecord{Case: name, Outcome: "bad-case", Reason: fmt.Sprintf("%s/cases/ 下没有用例 %s", t.CasesRoot, name)}
+		return ReplayCaseRecord{Case: name, Outcome: "bad-case", Reason: fmt.Sprintf("%s/cases/ 下没有用例 %s", t.CasesRoot, name)}, nil
 	}
 	if problems := ValidateCase(*c); len(problems) > 0 {
 		parts := make([]string, len(problems))
 		for i, p := range problems {
 			parts[i] = fmt.Sprintf("%s: %s", p.Field, p.Message)
 		}
-		return ReplayCaseRecord{Case: name, Outcome: "bad-case", Reason: "用例格式不对：" + strings.Join(parts, "；")}
+		return ReplayCaseRecord{Case: name, Outcome: "bad-case", Reason: "用例格式不对：" + strings.Join(parts, "；")}, nil
 	}
-	res, err := d.executeReplay(opts, t, *c, true)
+	res, err := d.executeReplay(opts, t, *c, true, mcpCfg)
 	if err != nil {
-		return ReplayCaseRecord{Case: name, Outcome: "no-result", Reason: fmt.Sprintf("跑的时候出错：%v", err)}
+		return ReplayCaseRecord{Case: name, Outcome: "no-result", Reason: fmt.Sprintf("跑的时候出错：%v", err)}, nil
+	}
+	if res.Code == ExitBadArgs {
+		return ReplayCaseRecord{}, &nexterr.Exit{Code: ExitBadArgs, Msg: res.Message}
 	}
 	if res.Result != nil {
 		cost := res.Result.Cost
@@ -939,13 +984,13 @@ func (d Deps) replayOneLarge(opts ReplayOptions, t resolvedTargets, name string)
 			Trace:     res.Result.Trace,
 			Cost:      &cost,
 			RunDir:    res.RunDir,
-		}
+		}, nil
 	}
 	msg := res.Message
 	if msg == "" {
 		msg = "没有产出结果"
 	}
-	return ReplayCaseRecord{Case: name, Outcome: "no-result", Reason: msg, RunDir: res.RunDir}
+	return ReplayCaseRecord{Case: name, Outcome: "no-result", Reason: msg, RunDir: res.RunDir}, nil
 }
 
 func writeReplayEntry(worktree string, pr int, ranAt time.Time, results []ReplayCaseRecord) (int, error) {
@@ -1026,6 +1071,10 @@ func (d Deps) runLarge(opts ReplayOptions, t resolvedTargets) error {
 		}
 		found = append(found, c)
 	}
+	mcpCfg, mcpProblem := d.preflightMCP(found, opts.MCPConfig)
+	if mcpProblem != "" {
+		return bad(mcpProblem)
+	}
 
 	worktree := opts.Worktree
 	if worktree == "" {
@@ -1045,7 +1094,11 @@ func (d Deps) runLarge(opts ReplayOptions, t resolvedTargets) error {
 	t.Repo = repo
 	results := make([]ReplayCaseRecord, 0, len(found))
 	for _, c := range found {
-		results = append(results, d.replayOneLarge(runOpts, t, c.Name))
+		rec, abortErr := d.replayOneLarge(runOpts, t, c.Name, mcpCfg)
+		if abortErr != nil {
+			return abortErr
+		}
+		results = append(results, rec)
 	}
 
 	loopFile := ReviewLoopPath(worktree, opts.PR)

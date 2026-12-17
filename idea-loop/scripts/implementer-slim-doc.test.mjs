@@ -37,7 +37,7 @@ test('a rule-changing ticket reads rule-tickets.md, a UI ticket reads ui-tickets
   assert.doesNotMatch(body, /design-archive-check\.mjs|design-archive-query\.mjs|dyna design archive/, 'the archive commands belong in ui-tickets.md');
 });
 
-test('stopping or deferring, and picking up a half-done branch, live in stop-and-defer.md behind pointers; the hand-back template stays in the definition', () => {
+test('stopping or deferring, picking up a half-done branch, and the full hand-back template live in implement references behind pointers', () => {
   const doc = readFileSync(join(refs, 'stop-and-defer.md'), 'utf8');
   assert.match(doc, /^## 接着做$/m);
   assert.match(doc, /^## 停，还是延后$/m);
@@ -46,7 +46,11 @@ test('stopping or deferring, and picking up a half-done branch, live in stop-and
   assert.match(body, /stop-and-defer\.md[^\n]*「停，还是延后」/, 'no pointer to the stop-or-defer section');
   assert.match(body, /stop-and-defer\.md[^\n]*「接着做」/, 'no pointer to the pick-up section');
   assert.doesNotMatch(body, /^## 停，还是延后/m, 'the section itself must not be back in the definition');
-  assert.match(body, /^status: landed \| blocked \| failed$/m, 'the hand-back template stays in the definition');
+  assert.match(body, /`status: landed \| blocked \| failed`/, 'the hand-back status contract stays in the definition');
+  assert.match(body, /handback\.md/, 'pointer to handback.md');
+  assert.ok(existsSync(join(refs, 'handback.md')), 'references/handback.md is missing');
+  const handback = readFileSync(join(refs, 'handback.md'), 'utf8');
+  assert.match(handback, /^status: landed \| blocked \| failed$/m, 'the full hand-back template lives in handback.md');
 });
 
 test('ui-tickets.md carries the design-archive steps that used to be inline', () => {

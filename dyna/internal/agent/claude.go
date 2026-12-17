@@ -29,28 +29,35 @@ const maxStderr = 1 << 20
 // ClaudeSummary is what `claude run --json` prints: how the session ended and the digest of what it did. The field
 // names of the digest are the ones the eval runners have always written to digest.json.
 type ClaudeSummary struct {
-	ExitCode    int                      `json:"exitCode"`
-	TimedOut    bool                     `json:"timedOut"`
-	Interrupted bool                     `json:"-"`
-	Escalation  *claudestream.Escalation `json:"escalation"`
-	Stderr      string                   `json:"stderr"`
-	Stream      string                   `json:"stream"`
-	Digest      claudestream.Digest      `json:"digest"`
+	ExitCode    int                       `json:"exitCode"`
+	TimedOut    bool                      `json:"timedOut"`
+	Interrupted bool                      `json:"-"`
+	Escalation  *claudestream.Escalation  `json:"escalation"`
+	MCPProblems []claudestream.MCPProblem `json:"mcpProblems,omitempty"`
+	Stderr      string                    `json:"stderr"`
+	Stream      string                    `json:"stream"`
+	Digest      claudestream.Digest       `json:"digest"`
 }
 
 // ClaudeRunOptions configures a programmatic `claude -p` run.
 type ClaudeRunOptions struct {
-	Bin              string
-	Prompt           string
-	Cwd              string
-	Env              []string
-	PluginDirs       []string
-	SkipPermissions  bool
-	Model            string
-	MaxTurns         int
-	StreamPath       string
-	StopOnEscalation bool
-	Timeout          time.Duration
+	Bin                string
+	Prompt             string
+	Cwd                string
+	Env                []string
+	PluginDirs         []string
+	MCPConfig          string
+	RequiredMCP        []string
+	SkipPermissions    bool
+	Model              string
+	MaxTurns           int
+	StreamPath         string
+	StopOnEscalation   bool
+	Timeout            time.Duration
+	DenyPaths          []string
+	AllowPaths         []string
+	ReadOnlyAllowPaths []string
+	WarnWriter         io.Writer
 }
 
 func claudeRunCommand(d Deps) *cobra.Command {
@@ -149,6 +156,9 @@ func RunClaude(o ClaudeRunOptions) (ClaudeSummary, error) {
 	for _, dir := range o.PluginDirs {
 		args = append(args, "--plugin-dir", dir)
 	}
+	if o.MCPConfig != "" {
+		args = append(args, "--mcp-config", o.MCPConfig)
+	}
 	if o.SkipPermissions {
 		args = append(args, "--dangerously-skip-permissions")
 	}
@@ -179,25 +189,41 @@ func RunClaude(o ClaudeRunOptions) (ClaudeSummary, error) {
 	var proc *proctree.Proc
 	started := make(chan struct{}) // closed once proc is set: output can arrive before Start has returned
 	var escalation *claudestream.Escalation
-	var escMu sync.Mutex
+	var mcpProblems []claudestream.MCPProblem
+	var stopMu sync.Mutex
 	lines := &lineWriter{fn: func(line string) {
 		ev := claudestream.ParseEvent(line)
 		if ev == nil {
 			return
 		}
 		digester.AddEvent(ev)
+		if len(o.RequiredMCP) > 0 {
+			if checked, probs := claudestream.CheckInitMCP(ev, o.RequiredMCP); checked && len(probs) > 0 {
+				stopMu.Lock()
+				if len(mcpProblems) == 0 {
+					mcpProblems = probs
+					stopMu.Unlock()
+					<-started
+					proc.Kill()
+					return
+				}
+				stopMu.Unlock()
+			}
+		}
 		if !o.StopOnEscalation {
 			return
 		}
-		escMu.Lock()
-		defer escMu.Unlock()
-		if escalation == nil {
+		stopMu.Lock()
+		if len(mcpProblems) == 0 && escalation == nil {
 			if hit := claudestream.EscalationOfEvent(ev); hit != nil {
 				escalation = hit
+				stopMu.Unlock()
 				<-started
 				proc.Kill()
+				return
 			}
 		}
+		stopMu.Unlock()
 	}}
 	var stdout io.Writer = lines
 	if streamFile != nil {
@@ -205,7 +231,17 @@ func RunClaude(o ClaudeRunOptions) (ClaudeSummary, error) {
 	}
 	stderr := &capWriter{max: maxStderr}
 
-	proc, err = proctree.Start(bin, args, proctree.Options{Dir: cwd, Env: o.Env, Stdout: stdout, Stderr: stderr, Timeout: timeout})
+	execBin, execArgs := bin, args
+	if len(o.DenyPaths) > 0 {
+		allow := make([]string, 0, 1+len(o.PluginDirs)+len(o.AllowPaths))
+		allow = append(allow, cwd)
+		allow = append(allow, o.PluginDirs...)
+		allow = append(allow, o.AllowPaths...)
+		profile := appendReadOnlyAllowRules(BuildSandboxProfile(o.DenyPaths, allow...), o.ReadOnlyAllowPaths)
+		execBin, execArgs = wrapWithSandbox(bin, args, profile, o.WarnWriter)
+	}
+
+	proc, err = proctree.Start(execBin, execArgs, proctree.Options{Dir: cwd, Env: o.Env, Stdout: stdout, Stderr: stderr, Timeout: timeout})
 	close(started)
 	if err != nil {
 		return ClaudeSummary{}, fmt.Errorf("起不来 %s：%v", bin, err)
@@ -218,6 +254,7 @@ func RunClaude(o ClaudeRunOptions) (ClaudeSummary, error) {
 		TimedOut:    res.TimedOut,
 		Interrupted: res.Interrupted,
 		Escalation:  escalation,
+		MCPProblems: mcpProblems,
 		Stderr:      strings.TrimRight(stderr.buf.String(), "\n"),
 		Stream:      streamPath,
 		Digest:      digester.Digest(),

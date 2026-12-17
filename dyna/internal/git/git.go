@@ -38,7 +38,7 @@ func leaf(use, short, next string, run func(cmd *cobra.Command, args []string) e
 // Command is the `git` module.
 func Command(d Deps) *cobra.Command {
 	root := registry.Group("git", "在代码仓库里落地：只 add 给定的文件、提交、推送、合并（--repo 代替手写 git -C）")
-	root.AddCommand(commitCommand(d), pushCommand(d), mergeCommand(d))
+	root.AddCommand(commitCommand(d), pushCommand(d), mergeCommand(d), landTicketCommand(d))
 	return root
 }
 

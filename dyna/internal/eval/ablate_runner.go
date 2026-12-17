@@ -37,6 +37,7 @@ type AblateOptions struct {
 	Worktree           string
 	HomeRepo           string
 	AfterDyna          string
+	MCPConfig          string
 	Core               bool
 	Budget             float64
 	BudgetExplicit     bool
@@ -118,6 +119,7 @@ func ablateCommand(d Deps) *cobra.Command {
 	f.String("worktree", "", "工作树目录，等价于 --repo <dir> --after-plugin <dir>/idea-loop --cases-root <dir>/idea-loop/evals/retro")
 	f.String("home-repo", "", "home 仓库目录（用例带 home_commit 时必填）")
 	f.String("after-dyna", "", "会话使用的 dyna 路径（覆盖 IDEA_LOOP_DYNA_BIN）")
+	f.String("mcp-config", "", "评测连接器配置文件路径（JSON 含 mcpServers；未传时默认读 ~/.idea-loop/eval-mcp.json）")
 	f.Bool("core", false, "换代对照：跑全部 core: true 的用例，「不带」去掉各用例 guards 的规则（要配 --model）")
 	f.String("budget", strconv.FormatFloat(DefaultCoreBudget, 'f', -1, 64), "--core 整轮花费上限（美元，默认 150）")
 	f.Bool("last-run", false, "只读：打印上一次换代对照的模型与日期")
@@ -170,6 +172,9 @@ func parseAblateOptions(cmd *cobra.Command, args []string) (AblateOptions, error
 	if o.AfterDyna, err = absIfSet(mustStr(f, "after-dyna")); err != nil {
 		return o, err
 	}
+	if o.MCPConfig, err = absIfSet(mustStr(f, "mcp-config")); err != nil {
+		return o, err
+	}
 	o.Core, _ = f.GetBool("core")
 	o.LastRun, _ = f.GetBool("last-run")
 	o.BudgetExplicit = f.Changed("budget")
@@ -214,6 +219,7 @@ type ablationTrialParams struct {
 	// BaselineOnly runs only the "with" side and judges it against CompareProduct in the "without" slot.
 	BaselineOnly   bool
 	CompareProduct string
+	MCPConfig      string
 }
 
 type ablationTrialOutcome struct {
@@ -333,21 +339,40 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 			if err != nil {
 				return nil, err
 			}
-			sideEnv := WithDyna(WithHome(p.ChildEnv, h.Dir), sideDyna)
+			sideEnv, dynaBinDir, removeDyna, err := StageDynaBin(WithHome(p.ChildEnv, h.Dir), sideDyna, tmpBase)
+			if err != nil {
+				return nil, err
+			}
+			defer removeDyna()
+			allowPaths := []string{project, h.Dir, stagedDir, dynaBinDir}
+			denyPaths := BuildEvalDenyPaths(SandboxDenyOptions{
+				HostEnv:    env,
+				Repos:      []string{t.Repo, gitTopLevel(t.AfterPlugin)},
+				HomeRepo:   t.HomeRepo,
+				OutRoot:    opts.Out,
+				AllowPaths: allowPaths,
+			})
+			ghConfigDir, _ := envLookup(p.ChildEnv, "GH_CONFIG_DIR")
 			streamPath := filepath.Join(dir, "run.stream.jsonl")
 			fmt.Fprintf(out, "  [第 %d 次] %s …", p.TrialIndex, s.side)
 
-			sum, err := agent.RunClaude(agent.ClaudeRunOptions{
-				Bin:              claudeBin,
-				Prompt:           BuildWorkerPrompt(c),
-				Cwd:              project,
-				Env:              sideEnv,
-				PluginDirs:       []string{stagedDir},
-				SkipPermissions:  true,
-				Model:            sessionModel,
-				StreamPath:       streamPath,
-				StopOnEscalation: false,
-				Timeout:          timeout,
+			sum, err := d.runClaude(agent.ClaudeRunOptions{
+				Bin:                claudeBin,
+				Prompt:             BuildWorkerPrompt(c),
+				Cwd:                project,
+				Env:                sideEnv,
+				PluginDirs:         []string{stagedDir},
+				MCPConfig:          p.MCPConfig,
+				RequiredMCP:        c.MCP,
+				SkipPermissions:    true,
+				Model:              sessionModel,
+				StreamPath:         streamPath,
+				StopOnEscalation:   false,
+				Timeout:            timeout,
+				DenyPaths:          denyPaths,
+				AllowPaths:         allowPaths,
+				ReadOnlyAllowPaths: []string{ghConfigDir, p.MCPConfig},
+				WarnWriter:         out,
 			})
 			if err != nil {
 				fmt.Fprintf(out, " 没有产出 result（%v），见 %s\n", err, dir)
@@ -362,6 +387,18 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 			keepProject := func() {
 				_ = CopyDir(project, filepath.Join(dir, "project"))
 				_ = CopyDir(h.Dir, filepath.Join(dir, "home"))
+			}
+
+			if len(sum.MCPProblems) > 0 {
+				keepProject()
+				msg := FormatInitMCPProblem(fmt.Sprintf("第 %d 次 %s", p.TrialIndex, sideLabel(s.side)), sum.MCPProblems, dir)
+				fmt.Fprintf(out, " %s\n", msg)
+				return &ablationTrialOutcome{
+					Code:     ExitBadArgs,
+					Message:  msg,
+					TrialDir: p.TrialDir,
+					Side:     sideLabel(s.side),
+				}, nil
 			}
 
 			if sum.Stderr != "" {
@@ -526,7 +563,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 	if judge == "claude" {
 		jStream := filepath.Join(judgeDir, "run.stream.jsonl")
 		fmt.Fprintf(out, "  [第 %d 次] 盲测判定 …", p.TrialIndex)
-		j, err := agent.RunClaude(agent.ClaudeRunOptions{
+		j, err := d.runClaude(agent.ClaudeRunOptions{
 			Bin:        claudeBin,
 			Prompt:     judgePrompt,
 			Cwd:        judgeDir,
@@ -677,6 +714,10 @@ func (d Deps) runAblate(opts AblateOptions) error {
 		}
 		found = append(found, c)
 	}
+	mcpCfg, mcpProblem := d.preflightMCP(found, opts.MCPConfig)
+	if mcpProblem != "" {
+		return bad(mcpProblem)
+	}
 
 	env := d.envSlice()
 	tmpBase := d.tmpBase(env)
@@ -753,6 +794,10 @@ func (d Deps) runAblate(opts AblateOptions) error {
 
 	for _, c := range found {
 		fmt.Fprintf(out, "\n用例 %s（%d 次独立副本）：\n", c.Name, runsPerCase)
+		caseMCPConfig, err := WriteCaseMCPConfig(mcpCfg, c.MCP, filepath.Join(runDir, "trials", c.Name, "mcp-config.json"))
+		if err != nil {
+			return err
+		}
 		caseStart := len(trials)
 		for k := 1; k <= runsPerCase; k++ {
 			trialDir := filepath.Join(runDir, "trials", c.Name, fmt.Sprintf("run-%d", k))
@@ -765,9 +810,13 @@ func (d Deps) runAblate(opts AblateOptions) error {
 				Codex:        codex,
 				ChildEnv:     childEnv,
 				TimeoutMin:   timeoutMin,
+				MCPConfig:    caseMCPConfig,
 			})
 			if err != nil {
 				return err
+			}
+			if res.Code == ExitBadArgs {
+				return &nexterr.Exit{Code: ExitBadArgs, Msg: res.Message}
 			}
 			if res.Code == ExitNoResult {
 				return &nexterr.Exit{Code: ExitNoResult, Msg: res.Message}

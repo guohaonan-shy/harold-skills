@@ -27,6 +27,15 @@
             "command": "./bin/dyna worktree guard --hook"
           }
         ]
+      },
+      {
+        "matcher": "call_mcp_tool",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "./bin/dyna issues guard --hook"
+          }
+        ]
       }
     ],
     "PostToolUse": [
