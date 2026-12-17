@@ -48,7 +48,9 @@ test('the implementer does the same operation on the base branch and on its own 
   assert.ok(line, 'the definition has no line about the two-sided operation');
   assert.match(line, /问题陈述/, 'it says which problems: the ones in the spec');
   assert.match(line, /写进交回的 `verified`/, 'it says where the two results go');
-  assert.match(def, /基准分支 \/ 本分支各做一遍 \| 之前：<看到什么>；之后：<看到什么>/, 'the hand-back template has the line');
+  const handback = read('skills', 'engineering', 'implement', 'references', 'handback.md');
+  assert.match(def, /handback\.md/, 'the definition points at handback.md');
+  assert.match(handback, /基准分支 \/ 本分支各做一遍 \| 之前：<看到什么>；之后：<看到什么>/, 'the hand-back template has the line');
   assert.match(def, /PR 的基准分支名/, 'the caller gives the base branch');
   const dispatch = read('skills', 'engineering', 'implement', 'SKILL.md');
   assert.match(dispatch, /起点 SHA、集成分支名、PR 的基准分支名/, 'implement hands the base branch to the executor');

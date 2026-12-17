@@ -72,12 +72,14 @@ test('setup templates include four-tier priority, triage filter summary, ## 本�
   assert.match(setupQuestions, /本期焦点/);
 });
 
-test('to-spec narrows ### 前端交互 to layout/flow/new-page/DESIGN.md-gap changes and issue-session aligns wording', () => {
-  assert.match(toSpec, /改页面布局/);
-  assert.match(toSpec, /改用户路径/);
-  assert.match(toSpec, /新增页面/);
-  assert.match(toSpec, /DESIGN\.md/);
-  assert.match(toSpec, /改前.*改后截图/);
+test('to-spec narrows ### 前端交互 to layout/flow/new-page/DESIGN.md-gap changes (in ui-spec.md reference) and issue-session aligns wording', () => {
+  assert.match(toSpec, /references\/ui-spec\.md/);
+  const uiSpec = read('skills', 'engineering', 'to-spec', 'references', 'ui-spec.md');
+  assert.match(uiSpec, /改页面布局/);
+  assert.match(uiSpec, /改用户路径/);
+  assert.match(uiSpec, /新增页面/);
+  assert.match(uiSpec, /DESIGN\.md/);
+  assert.match(uiSpec, /改前.*改后截图/);
   for (const [name, text] of [['issue-session', session], ['draft-spec', draftSpec], ['hand-back', handBack], ['night-mode', nightMode]]) {
     assert.match(text, /前端交互|精细 UI 设计/, `${name} not aligned with narrowed UI design gate`);
   }

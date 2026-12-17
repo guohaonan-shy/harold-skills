@@ -67,9 +67,9 @@ test('the out-of-scope record is written in draft-spec where the human decides n
 });
 
 test('issues and setup no longer say the human decides after triage', () => {
-  const row = issues.split('\n').find((l) => /^\|\s*backlog\s*\|\s*triage \/ todo \/ done \/ canceled/.test(l));
-  assert.ok(row, 'issues has no backlog → triage / todo / done / canceled row');
-  assert.ok(!/分拣后人定/.test(row), 'the row still says the human decides after triage');
+  const row = issues.split('\n').find((l) => l.includes('谁来翻与特殊流转') && l.includes('idea-loop:issue-triage'));
+  assert.ok(row, 'issues has no triage transition line naming idea-loop:issue-triage');
+  assert.ok(!/分拣后人定/.test(issues), 'issues still says the human decides after triage');
   assert.ok(!/等人批/.test(setup), 'setup 每周分拣 still says the table waits for the human');
   assert.ok(!/逐行批|批完一张/.test(weeklyTriage), 'weekly-triage.md still tells the human to approve row by row');
 });

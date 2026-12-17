@@ -27,9 +27,10 @@ function section(title) {
 
 const stopDefer = readFileSync(join(pluginRoot, 'skills', 'engineering', 'implement', 'references', 'stop-and-defer.md'), 'utf8');
 
-test('the definition no longer contains a hard reset; the soft reset that squashes the final commit stays', () => {
+test('the definition no longer contains a hard reset or manual soft reset; landing uses dyna git land-ticket', () => {
   assert.doesNotMatch(doc, /reset --hard/, 'implementer.md 里还有 reset --hard');
-  assert.match(doc, /git reset --soft <T>/, '落地前压成一个 commit 用的 reset --soft 不该被动');
+  assert.doesNotMatch(doc, /git reset --soft <T>/, '落地压成一个 commit 已封装为 dyna git land-ticket，不再手写 git reset --soft');
+  assert.match(doc, /dyna git land-ticket --base <T> --ticket <NN>-<slug>/, '落地提交要用 dyna git land-ticket');
 });
 
 test('开工前 step 1 aligns the start point in order: empty work tree, fast-forward, own branch to the start point; the finish line is HEAD equals the start point', () => {

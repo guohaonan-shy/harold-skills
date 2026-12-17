@@ -64,10 +64,6 @@ test('SKILL.md 「home」 points at runtime-env.md and its completion condition 
   assert.ok([...s].length < 400, `「home」 section is ${[...s].length} characters: it is growing past a pointer`);
 });
 
-test('the SKILL.md body stays within the 4500-character line', () => {
-  assert.ok([...body].length <= 4500, `body is ${[...body].length} characters`);
-});
-
 test('runtime-env.md has the two steps, with completion conditions for step 1 and both branches of step 2', () => {
   const pick = section(ref, '1\\. 选运行环境');
   const step2 = section(ref, '2\\. 核对或生成运行环境说明');

@@ -59,13 +59,14 @@ test('正文 marks 背景 required and explains it; 开一个 issue says five re
   assert.match(steps, /写给一个没有上下文的人看，包括几周后的自己和人/);
 });
 
-test('in-design: the state table says what it is and the flip table says who flips it and when', () => {
-  assert.match(body, /\| in-design \| [^|\n]*碰 UI[^|\n]*(冻结|轻档摘要)[^|\n]*\|/, 'the state row says it is for a UI spec until design is ready');
-  assert.match(body, /\| triage \| in-design \|[^|\n]*\|/, 'triage → in-design');
-  assert.match(body, /\| in-design \| todo \|[^|\n]*冻结摘要或轻档摘要[^|\n]*\|/, 'in-design → todo accepts freeze summary or light-track summary');
-  assert.match(body, /\| in-design \| triage \|[^|\n]*评论[^|\n]*\|/, 'in-design → triage needs a comment');
-  assert.match(body, /\| in-progress \| in-design \|[^|\n]*\|/, 'in-progress → in-design');
-  assert.match(body, /`?in-design`?\s*不用|不用\s*`?in-design`?/, 'a project that disables in-design does design in todo session');
+test('in-design: the state table says what it is and the workflow notes cover who flips it, disabling in-design, and command-enforced gates', () => {
+  const statusSec = body.split(/^## 状态\s*$/m)[1].split(/^## /m)[0];
+  assert.match(statusSec, /\| triage \| [^|\n]*碰 UI[^|\n]*翻 in-design[^|\n]*\|/, 'triage → in-design');
+  assert.match(statusSec, /\| in-design \| [^|\n]*碰 UI[^|\n]*(冻结|轻档摘要)[^|\n]*\|/, 'the state row says it is for a UI spec until design is ready');
+  assert.match(statusSec, /`in-design` 设计推翻 spec 时带评论回 `triage`/, 'in-design → triage needs a comment');
+  assert.match(statusSec, /碰 UI 且无冻结\/轻档摘要时带评论退回 `triage` \/ `in-design`/, 'in-progress → in-design');
+  assert.match(statusSec, /`?in-design`?\s*不用|不用\s*`?in-design`?/, 'a project that disables in-design does design in todo session');
+  assert.match(statusSec, /`dyna issues set` \/ `check` 强制核对/, 'preconditions are enforced by the command');
 });
 
 test('opening pointer routes stages through dyna issues on both platforms; platform references state non-stage fields and PR attachment', () => {

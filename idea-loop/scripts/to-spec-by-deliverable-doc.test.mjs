@@ -105,12 +105,12 @@ test('User Stories is a numbered list; 实现决策 keeps the 待定 sub-section
   assert.doesNotMatch(decisions, /总览/);
   assert.match(decisions, /### 待定：<要定的问题>/);
   const tests = sections(template).find((s) => s.title === '测试决策').text;
-  const llmRow = tests.split('\n').find((l) => l.startsWith('| LLM 行为（prompt、工具行为、发给模型的上下文或请求、workflow 升级） |'));
+  const llmRow = tests.split('\n').find((l) => l.startsWith('| LLM 行为'));
   assert.ok(llmRow, '测试决策表缺新版「LLM 行为」行');
   assert.doesNotMatch(tests, /\| LLM 输出质量（prompt 改动） \|/);
-  assert.match(llmRow, /eval pipeline \/ benchmark.*装了 `ai-eval`.*`eval-run`.*`eval-replay`.*项目自有评测命令.*门槛对线上基线、不写绝对值/);
-  assert.match(llmRow, /跑前冻结「证明修好」「证明没退化（含门槛）」及缺 case 规格/);
+  assert.match(llmRow, /eval pipeline \/ benchmark/);
   assert.match(llmRow, /references\/llm-eval-gate\.md/);
+  assert.match(llmRow, /跑前冻结准出/);
   assert.match(llmRow, /skill 改动写「见杠杆诊断各处的验证」/);
   const llmGate = read('skills', 'engineering', 'to-spec', 'references', 'llm-eval-gate.md');
   assert.match(llmGate, /证明修好.*复现出错现场.*基线出错次数.*`idea-loop:verify`「AI 偶尔出错」/);

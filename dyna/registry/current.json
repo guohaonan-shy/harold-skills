@@ -1,5 +1,5 @@
 {
-  "version": "0.0.56",
+  "version": "0.0.57",
   "commands": [
     {
       "command": "agent claude run",
@@ -2044,6 +2044,45 @@
           "required": false,
           "value": "string",
           "description": "仓库目录（相当于 git -C <目录>）；不给就用当前目录"
+        }
+      ]
+    },
+    {
+      "command": "git land-ticket",
+      "module": "git",
+      "use": "land-ticket",
+      "summary": "把当前工单分支压成父提交等于指定基线的单一提交，自动写入并校验 Ticket trailer；遇合并冲突保留现场并提示重跑",
+      "caller": "session",
+      "next": "dyna git land-ticket --base <基线提交> --ticket <NN-slug> -m <说明>",
+      "args": [
+        {
+          "name": "base",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "目标基线提交（钉住的集成分支提交 T 的 SHA 或引用）"
+        },
+        {
+          "name": "message",
+          "kind": "flag",
+          "required": false,
+          "value": "stringArray",
+          "repeatable": true,
+          "description": "提交说明；可重复，每个 -m 一段（自动补齐末尾 Ticket: <NN>-<slug> 行）"
+        },
+        {
+          "name": "repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "仓库目录（相当于 git -C <目录>）；不给就用当前目录"
+        },
+        {
+          "name": "ticket",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "工单标识（<NN>-<slug>，一字不差等于工单文件名去掉 .md）"
         }
       ]
     },
@@ -5422,7 +5461,7 @@
       "command": "spec skill-lint",
       "module": "spec",
       "use": "skill-lint [file]...",
-      "summary": "skill、agent 定义与 AGENTS.md 的结构检查：SKILL.md / agent 定义主体（去掉 frontmatter）超过 4500 字报；idea-loop 插件正文写行内 gh / git 命令报；AGENTS.md 超 6 KB 告警、超 8 KB 报；SKILL.md、agent 定义、AGENTS.md 与参考文件（skills/ 下其余 .md、插件根 references/ 下的 .md，只查断链）的相对路径 Markdown 断链报；--changed 时分支删了或挪了文件，再查全仓这些文件的断链；--hook 从 PostToolUse 事件取被写的文件，--changed <base-ref> 只查 <base-ref>...HEAD 里改到的",
+      "summary": "skill、agent 定义、参考文件与 AGENTS.md 的结构检查：SKILL.md / agent 定义主体超 4500 字、frontmatter 缺失/非法或 name 错配、插件内 agent 写 model/effort/tools 报；idea-loop 插件正文写行内 gh / git 命令报；插件内 skills/ 与 agents/ 反引号具体文件或 ../ 相对路径越出插件根报；AGENTS.md 超 6 KB 告警、超 8 KB 报；受检 Markdown 相对链接断链、越出插件根（含符号链接）与 file: 链接报（参考文件仅查链接与越界，--changed 时分支删了或挪了文件会再查全仓断链）；--hook 从 PostToolUse 事件取被写的文件，--changed <base-ref> 只查 <base-ref>...HEAD 里改到的",
       "caller": "session",
       "next": "",
       "args": [
