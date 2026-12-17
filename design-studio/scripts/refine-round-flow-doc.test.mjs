@@ -1,5 +1,5 @@
 /**
- * Tripwire — `uiux-design` is the one design entry. It runs in two phases, the intent
+ * Tripwire — `design-overall` is the one design entry. It runs in two phases, the intent
  * grill (the human is there, each round waits) and the polishing loop (nobody waits, the score and the judge's direction
  * opinion stop it), and whenever it stops for the human it shows the blocks to look at and the decisions in the conversation,
  * with the canvas file for the whole view: no page is published and no server is started.
@@ -22,9 +22,9 @@ import { fileURLToPath } from 'node:url';
 import { runDyna } from './dyna-test-bin.mjs';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
-const refineDir = join(pluginRoot, 'skills', 'uiux-design');
+const refineDir = join(pluginRoot, 'skills', 'design-overall');
 const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
-const ref = (name) => read('skills', 'uiux-design', 'references', name);
+const ref = (name) => read('skills', 'design-overall', 'references', name);
 const frontOf = (text) => text.split(/^---$/m)[1];
 const bodyOf = (text) => text.split(/^---$/m).slice(2).join('---');
 const sectionOf = (text, title) => {
@@ -35,7 +35,7 @@ const sectionOf = (text, title) => {
   return next < 0 ? rest : rest.slice(0, next);
 };
 
-const skill = read('skills', 'uiux-design', 'SKILL.md');
+const skill = read('skills', 'design-overall', 'SKILL.md');
 const body = bodyOf(skill);
 const drawing = ref('drawing.md');
 const imaginer = read('agents', 'uiux-imaginer.md');
@@ -50,7 +50,7 @@ function markdownUnder(dir) {
 const refineFiles = markdownUnder(refineDir);
 const refineText = refineFiles.map((f) => readFileSync(f, 'utf8')).join('\n');
 
-test('uiux-design can be called by the model, and its description only routes', () => {
+test('design-overall can be called by the model, and its description only routes', () => {
   const front = frontOf(skill);
   assert.doesNotMatch(front, /disable-model-invocation/);
   const description = front.match(/^description: (.*)$/m)[1];
@@ -81,8 +81,8 @@ test('阶段一: every round waits for the human, points at taste without copyin
   assert.match(one, /个人品味|TASTE\.md/);
   assert.match(one, /## Taste/);
   assert.match(one, /否掉过/);
-  for (const step of ['会话出原型', '给人看']) assert.match(one, new RegExp(`\\*\\*${step}\\*\\*`), `no step 「${step}」`);
-  assert.match(one, /同一版里上下并排 2–3 个变种[^。]*不加切换条/);
+  for (const step of ['对话内嵌 Prototype 与合入正式画布', '给人看']) assert.match(one, new RegExp(`\\*\\*${step}\\*\\*`), `no step 「${step}」`);
+  assert.match(one, /对话内嵌可交互 Prototype[^\n]*DESIGN\.md/);
   assert.match(one, /明暗默认锁站点那一档/);
   assert.match(one, /intent-file\.md[^\n]*「明暗和整体色调」/, 'the light/dark rule is a pointer to its one home');
   assert.doesNotMatch(one, /默认跟站点现有一档/, 'the rule is written in intent-file.md only');
@@ -132,7 +132,10 @@ test('the signature freezes, and the unresolved direction opinions are listed be
 test('the human is shown the blocks and the decisions in the conversation; no page, no server', () => {
   const show = sectionOf(body, '给人看');
   assert.match(show, /对话里说，不发页面、不起服务器/);
-  assert.match(show, /嵌进对话/, 'the blocks to look at are embedded where the interface can show a page');
+  assert.match(show, /可交互 Prototype 嵌进对话/, 'local details and comparisons use inline interactive prototypes');
+  assert.match(show, /DESIGN\.md[^\n]*已有组件/, 'inline prototypes must obey DESIGN.md and existing components');
+  assert.match(show, /灰色箭头[^\n]*data-flow-to/, 'formal canvas connects frames with grey Flow arrows');
+  assert.match(show, /只保留这一个正式画布标签页/, 'browser keeps only the single formal canvas tab');
   assert.match(show, /旧画布或显示不了的界面，跳过/);
   assert.match(show, /`file:\/\/` 打开最新一版画布文件/);
   assert.match(show, /要人定的写成一道题/);
@@ -230,7 +233,7 @@ test('the reference lookup puts peers before Mobbin, allows multiple sources and
     .filter((f) => !f.includes('uiux-research') && !f.endsWith('reference-lookup.md'))
     .filter((f) => /search_screens/.test(readFileSync(f, 'utf8')))
     .map((f) => relative(pluginRoot, f));
-  assert.deepEqual(elsewhere.filter((f) => f.includes('uiux-design') || f.includes('uiux-imaginer')), []);
+  assert.deepEqual(elsewhere.filter((f) => f.includes('design-overall') || f.includes('uiux-imaginer')), []);
 });
 
 test('light/dark: the rule is written once, in the intent file, with where each role puts the question', () => {
@@ -268,7 +271,8 @@ test('drawing reference: the intent file is the only truth, every change answers
   assert.match(drawing, /AI tells/);
   assert.match(drawing, /intent-file\.md[^\n]*「明暗和整体色调」/, 'points at the one home of the light/dark rule');
   assert.doesNotMatch(drawing, /默认跟站点现有一档/, 'the rule is written in intent-file.md only');
-  assert.match(drawing, /同一版里上下并排出 2–3 个变种[^\n]*不加切换条/);
+  assert.match(drawing, /对话内嵌可交互 Prototype[^\n]*DESIGN\.md[^\n]*已有组件/);
+  assert.match(drawing, /data-flow-to/);
   assert.doesNotMatch(drawing, /\*\*清 AI tells\*\*|\*\*减法\*\*/);
 });
 

@@ -49,7 +49,7 @@
 
 ## 听谁的优先级
 
-不同来源的设计要求不一致时，按 [`design-law.md`](../../uiux-design/references/design/design-law.md) 的「Whose word wins」顺序听。
+不同来源的设计要求不一致时，按 [`design-law.md`](../../design-overall/references/design/design-law.md) 的「Whose word wins」顺序听。
 
 **冲突处理**：新问出的偏好与项目 `DESIGN.md` 或个人 `TASTE.md` 现有规则打架时（例如人明确喜欢渐变标题，但旧规则写着禁止渐变字），把旧文和新文并排摆给人，问人改哪边、保留哪边，不把两条矛盾的规则同时留着。
 

@@ -1,5 +1,5 @@
 /**
- * Tripwire — the design principles `uiux-design` reads before drawing describe one flow, say each AI tell in one
+ * Tripwire — the design principles `design-overall` reads before drawing describe one flow, say each AI tell in one
  * place, keep the five-level precedence in `design-law.md` only, keep the must-read pair short, and drop the retired
  * Open Design textbook files.
  *
@@ -16,7 +16,7 @@ import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
-const refs = join(pluginRoot, 'skills', 'uiux-design', 'references');
+const refs = join(pluginRoot, 'skills', 'design-overall', 'references');
 
 function files(dir) {
   return readdirSync(dir).flatMap((name) => {
@@ -89,8 +89,8 @@ test('the five-level precedence lives only in design/design-law.md; taste-file.m
 
   assert.match(
     precSection,
-    /\]\(\.\.\/\.\.\/uiux-design\/references\/design\/design-law\.md\)/,
-    'taste-file.md must link to ../../uiux-design/references/design/design-law.md',
+    /\]\(\.\.\/\.\.\/design-overall\/references\/design\/design-law\.md\)/,
+    'taste-file.md must link to ../../design-overall/references/design/design-law.md',
   );
   assert.match(precSection, /Whose word wins/, 'taste-file.md must point to the Whose word wins section');
   for (const repeated of ['无障碍底线', '人这次说的', '插件通用设计原则']) {

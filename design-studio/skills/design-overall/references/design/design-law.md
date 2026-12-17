@@ -56,6 +56,10 @@ Every claim, metric, logo, or screenshot shown on a surface must follow one of f
 
 - **T1 identity floors and T3 bans** never relax silently. **T2 defaults**: draw any deviation as a named variant and
   ask the human — never deviate silently.
+- **Prototypes and candidates obey the same contract**: even throwaway inline interactive prototypes and design-stage
+  candidates must follow `DESIGN.md` (tokens, type, colors, floors/bans; or the project's live style when absent) and
+  reuse existing project components (`DESIGN.md`, `docs/design/library/`, or shipped code), varying only the dimension
+  being compared.
 - **DESIGN.md drift check** (before sign-off, when `DESIGN.md` exists): sample computed values (color, spacing, type
   scale, radius) from the rendered preview against the project's declared tokens. Any off-token value is either fixed
   to a token or named as a candidate.

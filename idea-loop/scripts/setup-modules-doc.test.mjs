@@ -2,7 +2,7 @@
  * Tripwire — setup's 「模块」 asks design → evaluation (spec setup-modules, #420).
  *
  * - The 「模块」 section lists two parts in this order: design, evaluation, each named with the skill that decides
- *   whether it is asked (`design-studio:uiux-design`, `ai-eval:eval-setup`) and a steps link that opens.
+ *   whether it is asked (`design-studio:design-overall`, `ai-eval:eval-setup`) and a steps link that opens.
  * - Design's two pieces left the core: no Mobbin row in the preflight table, no "做不做 UI 设计" in the questions, no LFS
  *   line in 「写」; they live in `references/design.md`.
  * - Whether design archive assets go through Git LFS is judged by git (`git check-attr filter`, which counts the parent directories'
@@ -35,7 +35,7 @@ test('「模块」 lists design, evaluation in that order, each with its skill a
   const m = section(SETUP, '模块');
   assert.ok(m, 'setup has a 「模块」 section');
   const parts = [
-    ['**设计**', 'design-studio:uiux-design', 'references/design.md'],
+    ['**设计**', 'design-studio:design-overall', 'references/design.md'],
     ['**评测**', 'ai-eval:eval-setup', 'references/eval.md'],
   ];
   let last = -1;

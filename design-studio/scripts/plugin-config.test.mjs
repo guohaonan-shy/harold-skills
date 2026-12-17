@@ -61,7 +61,7 @@ test('every agent has a name and a description, and pins no model, effort or too
 });
 
 test('the reference lookup calls Mobbin\'s tools by their short names and treats Mobbin as runtime-configured', () => {
-  const lookup = read('skills', 'uiux-design', 'references', 'reference-lookup.md');
+  const lookup = read('skills', 'design-overall', 'references', 'reference-lookup.md');
   assert.doesNotMatch(lookup, /mcp__plugin_/);
   assert.doesNotMatch(lookup, /插件自带/);
   for (const t of ['search_screens', 'search_flows', 'search_sections']) assert.ok(lookup.includes(`\`${t}\``), t);

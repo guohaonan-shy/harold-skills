@@ -62,7 +62,7 @@ awk 'f>=2; /^---$/{f++}' <文件> | LC_ALL=en_US.UTF-8 wc -m
 | issue 的状态、正文格式、blocked by | `issues` |
 | 评论里的 idea-loop 标记（读最近一条带标记的、写时自带） | `issues` 的「评论」 |
 | Linear 项目上怎么读写 issue | `issues` 的 Linear 做法 |
-| 暂缓的设计（问人要不要接着做、复制回中间物目录、接上中断恢复） | `design-studio:uiux-design` |
+| 暂缓的设计（问人要不要接着做、复制回中间物目录、接上中断恢复） | `design-studio:design-overall` |
 | 第 1 轮 review 把实现期间开的存量 issue 列进「已按规则处理」 | `pr-review` 的 Review 汇报 |
 | 执行方交回前要跑的那一组测试 | `implementer` 定义「做」里「交回前跑」 |
 | dreaming 的收尾（推送三种情况、回滚、中间物清理、幂等） | `dreaming` 的 `proposal-table.md`「收尾」 |

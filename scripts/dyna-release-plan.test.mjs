@@ -49,7 +49,7 @@ const TWO_RANGES = {
 };
 
 test('dyna and three plugins with a floor changed: each floor moves to the new dyna once, its own ceiling kept', () => {
-  const all = ['dyna/go.mod', 'idea-loop/README.md', 'design-studio/skills/uiux-design/SKILL.md', 'seo-expert/skills/seo-scan/SKILL.md', 'ai-eval/README.md'];
+  const all = ['dyna/go.mod', 'idea-loop/README.md', 'design-studio/skills/design-overall/SKILL.md', 'seo-expert/skills/seo-scan/SKILL.md', 'ai-eval/README.md'];
   const plan = planRelease({ ...TWO_RANGES, dynaChanges: all, pluginChanges: all });
   assert.deepEqual(plan.floors, [
     { plugin: 'idea-loop', from: '>=0.0.42 <1.0.0', to: '>=0.0.46 <1.0.0' },

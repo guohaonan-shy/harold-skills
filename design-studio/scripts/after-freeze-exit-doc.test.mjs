@@ -11,9 +11,9 @@ import { fileURLToPath } from 'node:url';
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 
-const skill = read('skills', 'uiux-design', 'SKILL.md');
-const freeze = read('skills', 'uiux-design', 'references', 'freeze.md');
-const afterFreeze = read('skills', 'uiux-design', 'references', 'after-freeze.md');
+const skill = read('skills', 'design-overall', 'SKILL.md');
+const freeze = read('skills', 'design-overall', 'references', 'freeze.md');
+const afterFreeze = read('skills', 'design-overall', 'references', 'after-freeze.md');
 
 test('after a freeze the session checks, hands freeze.json back, and leaves the commit to the caller', () => {
   const back = afterFreeze.slice(afterFreeze.indexOf('## 交回'), afterFreeze.indexOf('## 几种情形'));

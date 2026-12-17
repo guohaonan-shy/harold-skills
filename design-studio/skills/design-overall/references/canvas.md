@@ -14,7 +14,7 @@
 <设计名>/
 ├── intent.md                  意图文件（格式见 intent-file.md）；冻结后随画布提交
 └── canvas/
-    ├── canvas.js、annotate.js、LICENSE  画布脚本与许可，`dyna design canvas init` 写的上游原件，各版共用，不改
+    ├── canvas.js、annotate.js、flow.js、LICENSE  画布脚本与许可，`dyna design canvas init` 写入（`canvas.js`/`annotate.js` 为上游原件，`flow.js` 渲染灰色 Flow 箭头与 Frame 灰字描述），各版共用，不改
     ├── v1.html, v2.html, …        静态画布的各个版本，阶段一的原型也在里面
     ├── motion-v1.html, …          动效画布的各个版本（开了动效才有）
     ├── assets/                    各块共用的 CSS、画布引用的素材、矩阵截图、动效定格帧；assets/refs/ 放参考图
@@ -49,6 +49,8 @@ lint hook 只认 `canvas/` 下直接放着的 HTML，所以画布不放进子目
 
 - `id`：块 id，整张画布里不重复。`data-name`：画布上显示、点一下复制的那行字，用人的语言写全页面、端（含宽度）、状态。
 - `data-page` 页面；`data-device` 只有 `desktop`、`tablet`、`mobile`；`data-state` 状态名；`data-w` 这一端的视口宽，`data-h` 视口高。
+- `data-desc`（可选）：该 Frame 下方显示的**灰色文字描述**，说明这个状态解决什么意图或关键行为；`?solo=` 单块截图时自动隐藏。
+- `data-flow-to`（可选）：按 Flow 用**灰色箭头**串起后续 Frame（格式 `目标块id:触发词`，多条用分号 `;` 隔开），拖块与缩放时实时跟随；`?solo=` 单块截图时自动隐藏。
 - 同一个状态在几端各画一块：状态名相同、`id` 不同。深色、另一种语言也各画一块，状态名、宽度都相同，矩阵那一格写块 id 点名。
 - 三个 `data-page`、`data-device`、`data-state` 都不写的块不是设计稿（色卡、变种说明），不进比对。
 
@@ -60,7 +62,7 @@ lint hook 只认 `canvas/` 下直接放着的 HTML，所以画布不放进子目
 
 ## 打开
 
-画布用 `file://` 地址直接打开，不起服务器：`file://<…>/canvas/v<N>.html` 是整张画布，后面加 `?solo=<块 id>` 是单独一块、照它的宽度，截图和测量都用这一种。给人看全景，在会话能用的浏览器里打开整张画布；打不开就给完整路径。
+画布用 `file://` 地址直接打开，不起服务器：`file://<…>/canvas/v<N>.html` 是整张画布，后面加 `?solo=<块 id>` 是单独一块、照它的宽度，截图和测量都用这一种。给人看全局和 1:1 实效时，在浏览器窗口打开或刷新最新一版正式画布；**浏览器窗口只保留这一个正式画布标签页，不再另开临时对比标签页**（局部细节与多方案对比改用对话内嵌可交互 Prototype）。打不开就给完整路径。
 
 ## 旧画布
 

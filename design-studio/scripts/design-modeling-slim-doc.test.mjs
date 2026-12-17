@@ -3,7 +3,7 @@
  * really writes `DESIGN.md` walks lives behind a pointer in `references/write.md`.
  *
  * Runs that only write a design-law candidate or judge admission do not walk 「一次写入怎么走」, so SKILL.md keeps only
- * its title, which design-steward and uiux-design cite by name. This test
+ * its title, which design-steward and design-overall cite by name. This test
  * catches the title or the pointer disappearing, the steps being written twice, and the
  * reference losing a step. It cannot tell whether an agent reads the reference when it should.
  */
