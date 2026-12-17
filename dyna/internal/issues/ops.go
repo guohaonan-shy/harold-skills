@@ -7,6 +7,7 @@ import (
 	"os"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -461,40 +462,63 @@ func (e *closeRelabelError) Unwrap() error { return e.err }
 // move moves #n to state. done / canceled close first (the comment goes with the close) and drop the label only
 // once the close went through: a gh call that fails then leaves the issue as it was, not open with no label,
 // which reads as backlog. The open states relabel, then comment.
-func move(gh GH, it Issue, state, comment string) error {
-	body := ""
-	if comment != "" {
-		body = withMarker(comment)
-	}
+func move(gh GH, it Issue, state, comment string) (string, error) {
+	body := strings.TrimSpace(comment)
 	if reason, ok := Closed[state]; ok {
+		newID := ""
 		if it.Open {
 			args := []string{"issue", "close", fmt.Sprint(it.Number), "--reason", reason}
 			if body != "" {
 				args = append(args, "--comment", body)
 			}
-			if _, err := gh(args); err != nil {
-				return err
+			out, err := gh(args)
+			if err != nil {
+				return "", err
+			}
+			if body != "" {
+				newID = githubCommentRESTID(out)
+				if newID == "" {
+					if comments, cerr := githubComments(gh, it.Number); cerr == nil {
+						for i := len(comments) - 1; i >= 0; i-- {
+							if strings.TrimSpace(comments[i].Body) == body {
+								if id := githubCommentRESTID(comments[i].URL); id != "" {
+									newID = id
+									break
+								}
+							}
+						}
+					}
+				}
 			}
 		}
 		if err := relabel(gh, it.Number, it.Labels, state); err != nil {
-			return &closeRelabelError{reason: reason, err: err}
+			return newID, &closeRelabelError{reason: reason, err: err}
 		}
-		return nil
+		if !it.Open && body != "" {
+			out, err := gh([]string{"issue", "comment", fmt.Sprint(it.Number), "--body", body})
+			if err != nil {
+				return "", &commentError{err: err}
+			}
+			newID = githubCommentRESTID(urlRe.FindString(out))
+		}
+		return newID, nil
 	}
 	if !it.Open {
 		if _, err := gh([]string{"issue", "reopen", fmt.Sprint(it.Number)}); err != nil {
-			return err
+			return "", err
 		}
 	}
 	if err := relabel(gh, it.Number, it.Labels, state); err != nil {
-		return err
+		return "", err
 	}
 	if body != "" {
-		if _, err := gh([]string{"issue", "comment", fmt.Sprint(it.Number), "--body", body}); err != nil {
-			return &commentError{err: err}
+		out, err := gh([]string{"issue", "comment", fmt.Sprint(it.Number), "--body", body})
+		if err != nil {
+			return "", &commentError{err: err}
 		}
+		return githubCommentRESTID(urlRe.FindString(out)), nil
 	}
-	return nil
+	return "", nil
 }
 
 // SpecFor is the spec under docs whose `issues:` lists ref.
@@ -805,27 +829,16 @@ func Candidates(gh GH, limit int, state string) ([]Candidate, error) {
 
 const minute = time.Minute
 
-func lastComment(gh GH, n int) (body, createdAt string, found bool, err error) {
-	for page := 1; ; page++ {
-		raw, err := gh([]string{"api", fmt.Sprintf("repos/{owner}/{repo}/issues/%d/comments?per_page=%d&page=%d", n, pageSize, page)})
-		if err != nil {
-			return "", "", false, err
-		}
-		var rows []struct {
-			Body      string `json:"body"`
-			CreatedAt string `json:"created_at"`
-		}
-		if err := decode(raw, &rows); err != nil {
-			return "", "", false, err
-		}
-		if len(rows) > 0 {
-			last := rows[len(rows)-1]
-			body, createdAt, found = last.Body, last.CreatedAt, true
-		}
-		if len(rows) < pageSize {
-			return body, createdAt, found, nil
-		}
+func lastComment(gh GH, n int) (id, body, createdAt string, found bool, err error) {
+	comments, err := githubComments(gh, n)
+	if err != nil {
+		return "", "", "", false, err
 	}
+	if len(comments) == 0 {
+		return "", "", "", false, nil
+	}
+	last := comments[len(comments)-1]
+	return githubCommentRESTID(last.URL), last.Body, last.CreatedAt, true, nil
 }
 
 // BacklogRow is an issue the weekly triage should look at.
@@ -836,11 +849,12 @@ type BacklogRow struct {
 	CreatedAt *string  `json:"createdAt"`
 }
 
-// Backlog are the open issues with no status:* label, oldest first, at most limit. One whose newest comment is
-// triage's 「还要你补」 and that has not been updated since (up to a minute after the comment, which the comment
-// itself causes) is left out and does not use up the limit: nobody has answered, asking again is noise. Comments
-// are read only for the issues that would otherwise be listed.
-func Backlog(gh GH, limit int) ([]BacklogRow, error) {
+// Backlog are the open issues with no status:* label, oldest first, at most limit. One whose newest comment
+// is triage's 「还要你补」 (identified via <docs>/raw/issues/<n>.json or a legacy idea-loop marker) and that has
+// not been updated since (up to a minute after the comment, which the comment itself causes) is left out and
+// does not use up the limit: nobody has answered, asking again is noise. Comments are read only for the issues
+// that would otherwise be listed.
+func Backlog(gh GH, docs string, limit int) ([]BacklogRow, error) {
 	all, err := OpenIssues(gh, "")
 	if err != nil {
 		return nil, err
@@ -857,15 +871,18 @@ func Backlog(gh GH, limit int) ([]BacklogRow, error) {
 		if len(out) >= limit {
 			break
 		}
-		body, created, found, err := lastComment(gh, it.Number)
+		id, body, created, found, err := lastComment(gh, it.Number)
 		if err != nil {
 			return nil, err
 		}
-		if found && IsIdeaLoopComment(body) && strings.Contains(body, "还要你补") {
-			upd, e1 := time.Parse(time.RFC3339, deref(it.UpdatedAt))
-			cr, e2 := time.Parse(time.RFC3339, created)
-			if e1 == nil && e2 == nil && upd.Sub(cr) <= minute {
-				continue
+		if found && strings.Contains(body, "还要你补") {
+			idx, _ := ReadCommentIndex(docs, strconv.Itoa(it.Number))
+			if idx.Has(id) || IsIdeaLoopComment(body) {
+				upd, e1 := time.Parse(time.RFC3339, deref(it.UpdatedAt))
+				cr, e2 := time.Parse(time.RFC3339, created)
+				if e1 == nil && e2 == nil && upd.Sub(cr) <= minute {
+					continue
+				}
 			}
 		}
 		out = append(out, BacklogRow{Number: it.Number, Title: it.Title, Labels: it.Labels, CreatedAt: it.CreatedAt})
@@ -1097,14 +1114,14 @@ func ListState(gh GH, state string, f ListFilter) ([]ListedIssue, error) {
 
 var urlRe = regexp.MustCompile(`https?://\S+`)
 
-// NoteIssue comments on #n with the AI marker (the old prefix dropped, the marker not doubled). Returns the
-// comment's URL (what `gh issue comment` prints), or "".
+// NoteIssue comments on #n with clean text (no hidden markers). Returns the comment's URL (what `gh issue comment`
+// prints), or "".
 func NoteIssue(gh GH, n int, text string) (string, error) {
 	t := strings.TrimSpace(text)
 	if t == "" {
 		return "", fmt.Errorf("评论是空的")
 	}
-	out, err := gh([]string{"issue", "comment", fmt.Sprint(n), "--body", withMarker(t)})
+	out, err := gh([]string{"issue", "comment", fmt.Sprint(n), "--body", t})
 	if err != nil {
 		return "", err
 	}
@@ -1221,6 +1238,7 @@ func numberOf(ref spec.IssueRef) any {
 // FlipOpts are the options of a flip.
 type FlipOpts struct {
 	Comment    string
+	Supersede  bool
 	SkipDesign bool
 	From       *string // the state the caller says the issue is in; on GitHub skips reading, on Linear transitional notice only
 	Parent     bool    // the caller says the issue has sub-issues; on GitHub counts when not read, on Linear transitional notice only
@@ -1318,9 +1336,11 @@ func CheckState(gh GH, docs, state string, ref spec.IssueRef, o FlipOpts) (line 
 }
 
 // SetState makes checked flips: every one is checked before any is made, so one refusal leaves them all where
-// they were. A flip to done opens its comment with the PRs that were merged (「合并的 PR：o/r#10、o/api#20。」); a
-// comment the caller gave follows.
+// they were. Only an explicit comment from the caller is posted.
 func SetState(gh GH, docs, state string, numbers []int, o FlipOpts) ([]string, error) {
+	if o.Supersede && strings.TrimSpace(o.Comment) == "" {
+		return nil, fmt.Errorf("--supersede 必须配合 --comment 使用（没有发新评论，不能替代旧评论；若只要清理旧评论请用 dyna issues clean）")
+	}
 	o.From = nil // a flip that writes always reads the issue
 	var flips []flip
 	for _, n := range numbers {
@@ -1332,19 +1352,8 @@ func SetState(gh GH, docs, state string, numbers []int, o FlipOpts) ([]string, e
 	}
 	var lines []string
 	for _, f := range flips {
-		prefix := ""
-		if state == "done" {
-			var merged []PR
-			for _, p := range f.prs {
-				if p.State == "merged" {
-					merged = append(merged, p)
-				}
-			}
-			if len(merged) > 0 {
-				prefix = "合并的 PR：" + prList(merged) + "。"
-			}
-		}
-		if err := move(gh, *f.it, state, prefix+o.Comment); err != nil {
+		newCommentID, err := move(gh, *f.it, state, o.Comment)
+		if err != nil {
 			var cre *closeRelabelError
 			if errors.As(err, &cre) {
 				return lines, fmt.Errorf("%w；#%d 已关闭（%s），status:* label 没去掉：网络恢复后重跑同一条命令补完", err, f.it.Number, cre.reason)
@@ -1359,6 +1368,11 @@ func SetState(gh GH, docs, state string, numbers []int, o FlipOpts) ([]string, e
 			}
 			return lines, err
 		}
+		if newCommentID != "" {
+			if err := RecordComment(docs, strconv.Itoa(f.it.Number), newCommentID, ""); err != nil {
+				return lines, fmt.Errorf("#%d 评论已发出，但写入评论索引失败：%w", f.it.Number, err)
+			}
+		}
 		suffix := ""
 		if reason, ok := Closed[state]; ok {
 			suffix = fmt.Sprintf("（关闭，%s）", reason)
@@ -1369,6 +1383,14 @@ func SetState(gh GH, docs, state string, numbers []int, o FlipOpts) ([]string, e
 			lines = append(lines, after...)
 			if err != nil {
 				return lines, fmt.Errorf("#%d 已关闭；%w", f.it.Number, err)
+			}
+		}
+		if o.Supersede {
+			if newCommentID == "" {
+				return lines, fmt.Errorf("#%d 未能确认新评论 ID，已跳过删除旧评论；可重跑 `dyna issues clean` 清理", f.it.Number)
+			}
+			if _, err := SupersedeGitHubComments(gh, docs, f.it.Number, newCommentID); err != nil {
+				return lines, err
 			}
 		}
 	}
@@ -1436,7 +1458,11 @@ func Reconcile(gh GH, docs string, onClose func(n int) ([]string, error)) (done,
 	actions = filtered
 	gone, moved := map[int]bool{}, map[int]string{}
 	for _, a := range actions {
-		if err := move(gh, byNumber[a.N], a.To, fmt.Sprintf("%s，翻成 %s。", a.Why, a.To)); err != nil {
+		comment := ""
+		if a.To != "done" && a.To != "in-review" {
+			comment = fmt.Sprintf("%s，翻成 %s。", a.Why, a.To)
+		}
+		if _, err := move(gh, byNumber[a.N], a.To, comment); err != nil {
 			return done, problems, err
 		}
 		done = append(done, fmt.Sprintf("#%d: %s → %s（%s）", a.N, a.From, a.To, a.Why))
@@ -1565,7 +1591,7 @@ func Migrate(gh GH, docs string, apply bool) (lines []string, err error) {
 			return lines, err
 		}
 		if r.Comment != "" {
-			if _, err := gh([]string{"issue", "comment", fmt.Sprint(r.N), "--body", withMarker(r.Comment)}); err != nil {
+			if _, err := gh([]string{"issue", "comment", fmt.Sprint(r.N), "--body", strings.TrimSpace(r.Comment)}); err != nil {
 				return lines, err
 			}
 		}
@@ -1585,7 +1611,7 @@ func Migrate(gh GH, docs string, apply bool) (lines []string, err error) {
 		}
 	}
 	for _, r := range closing {
-		if err := move(gh, r, "canceled", "整合定时任务开出的归组 issue；issue 模型换了，不再用父子关系归组，子 issue 已解除关系，关成 not planned。"); err != nil {
+		if _, err := move(gh, r, "canceled", "整合定时任务开出的归组 issue；issue 模型换了，不再用父子关系归组，子 issue 已解除关系，关成 not planned。"); err != nil {
 			return lines, err
 		}
 	}

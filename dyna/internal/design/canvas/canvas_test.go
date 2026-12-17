@@ -64,7 +64,7 @@ func TestInitInAnEmptyDirectoryWritesTheUpstreamScriptItsLicenseAndAFirstVersion
 		t.Fatal(code, errs)
 	}
 	got := listing(t, dir)
-	if strings.Join(keys(got), " ") != "LICENSE annotate.js canvas.js v1.html" {
+	if strings.Join(keys(got), " ") != "LICENSE annotate.js canvas.js flow.js v1.html" {
 		t.Fatalf("files: %v", keys(got))
 	}
 	for file, from := range map[string]string{"canvas.js": "canvas/canvas.js", "annotate.js": "canvas/annotate.js", "LICENSE": "LICENSE"} {
@@ -73,8 +73,13 @@ func TestInitInAnEmptyDirectoryWritesTheUpstreamScriptItsLicenseAndAFirstVersion
 			t.Errorf("%s is not upstream's %s byte for byte", file, from)
 		}
 	}
+	for _, want := range []string{"data-flow-to", "data-desc", "solo"} {
+		if !strings.Contains(got["flow.js"], want) && !strings.Contains(got["flow.js"], "flowTo") {
+			t.Errorf("flow.js missing %s", want)
+		}
+	}
 	page := got["v1.html"]
-	for _, want := range []string{`<script src="canvas.js"></script>`, `data-name=`, `data-page=`, `data-device="mobile"`, `data-state=`, `data-w="390"`, `data-h=`, `<template id="` + ExampleID + `"`} {
+	for _, want := range []string{`<script src="canvas.js"></script>`, `<script src="flow.js"></script>`, `data-name=`, `data-page=`, `data-device="mobile"`, `data-state=`, `data-w="390"`, `data-h=`, `<template id="` + ExampleID + `"`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("v1.html has no %s", want)
 		}

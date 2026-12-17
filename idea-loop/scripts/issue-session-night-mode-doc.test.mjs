@@ -42,11 +42,11 @@ test('the reference says: never stop to ask, settle by the recommendation, note 
   assert.match(reference, /「只由我做」/);
 });
 
-test('the reference lists all five things the session stops for, and writes the stop as a comment on the issue', () => {
+test('the reference lists all five things the session stops for, and writes the stop into the home private note', () => {
   for (const stop of ['合并 PR', '删分支或数据', '强推', '对外发信', '在别人的仓库评论', '这个 issue 以外的项目']) {
     assert.ok(reference.includes(stop), `stop "${stop}" is listed`);
   }
-  assert.match(reference, /在 issue 上留一条评论（`dyna issues note`）：停在哪件事、为什么要人来、人说了怎么做之后会话怎么接/);
+  assert.match(reference, /停在哪件事、为什么要人来、人说了怎么做之后会话怎么接[^\n]*<docs>\/raw\/issues\/<号>\.md/);
   assert.match(reference, /会话留在当前分组/);
   assert.match(reference, /调度每轮照样派新的 todo，不等它/);
 });

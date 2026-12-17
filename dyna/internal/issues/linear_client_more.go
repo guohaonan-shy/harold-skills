@@ -139,6 +139,31 @@ func (c *LinearClient) UpdateIssue(idOrKey string, input map[string]any) error {
 	return nil
 }
 
+const mutationCommentDelete = `mutation($id: String!) {
+  commentDelete(id: $id) {
+    success
+  }
+}`
+
+// DeleteComment deletes a Linear comment by its UUID.
+func (c *LinearClient) DeleteComment(commentID string) error {
+	if strings.TrimSpace(commentID) == "" {
+		return fmt.Errorf("Linear 评论 ID 不能为空")
+	}
+	var resp struct {
+		CommentDelete struct {
+			Success bool `json:"success"`
+		} `json:"commentDelete"`
+	}
+	if err := c.doJSON(mutationCommentDelete, map[string]any{"id": commentID}, &resp); err != nil {
+		return err
+	}
+	if !resp.CommentDelete.Success {
+		return fmt.Errorf("Linear 删除评论 %s 失败（commentDelete 返回 success=false）", commentID)
+	}
+	return nil
+}
+
 // LinearFiles downloads one private Linear upload (https://uploads.linear.app/…); tests inject a fake.
 type LinearFiles func(url string) ([]byte, error)
 

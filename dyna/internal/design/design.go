@@ -17,6 +17,7 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/flow"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/intent"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/lint"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/part"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/query"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/reference"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/sections"
@@ -50,6 +51,6 @@ func CommandWith(d Deps) *cobra.Command {
 	intents := registry.Group("intent", "意图文件（design/tmp/<spec-slug>/intent.md）：check 校验格式")
 	intents.AddCommand(intent.Command())
 
-	root.AddCommand(acceptance.Command(), archive, sweep.Command(), canvas.Command(), lint.Command(), intents, critics, flows, reference.Command(reference.Deps{Env: d.Env}), designmd.Command(designmd.Deps{Env: d.Env, CLI: d.DesignMD}))
+	root.AddCommand(acceptance.Command(), archive, sweep.Command(), canvas.Command(), lint.Command(), intents, critics, flows, part.Command(part.Deps{Env: d.Env}), reference.Command(reference.Deps{Env: d.Env}), designmd.Command(designmd.Deps{Env: d.Env, CLI: d.DesignMD}))
 	return root
 }

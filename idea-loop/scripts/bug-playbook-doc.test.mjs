@@ -69,12 +69,12 @@ test('night mode points at the playbook\'s disposition table and still does not 
   assert.match(night, /第 3 种[^\n]*不替人定/);
 });
 
-test('the triager: only 「不算数的」 evidence is not a reproduction, no 「属实」 without one, the draft is checked before posting, bugs routed by the table', () => {
+test('the triager: only 「不算数的」 evidence is not a reproduction, no 「属实」 without one, the triage note is checked before committing, bugs routed by the table', () => {
   const md = read('agents', 'issue-triager.md');
   const step4 = md.split('\n4. **复现**')[1]?.split('\n5. ')[0] ?? '';
   assert.match(step4, /「不算数的」/);
   assert.match(step4, /不写「属实」/);
-  assert.match(step4, /dyna issues repro --file \.tmp\/triage\/<号>\/comment\.md/);
+  assert.match(step4, /dyna issues repro --file <docs>\/raw\/issues\/<号>\.md/);
   assert.match(md, /\*\*bug\*\*[^\n]*三种题都不沾的建议 todo，沾一种就建议 triage/);
   assert.match(md, /\*\*bug 复现不出\*\*/);
   assert.match(md, /付款、丢数据、越权/);

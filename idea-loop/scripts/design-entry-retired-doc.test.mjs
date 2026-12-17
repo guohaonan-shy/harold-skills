@@ -1,7 +1,7 @@
 /**
- * Tripwire — the design entry is `uiux-design` alone.
+ * Tripwire — the design entry is `design-overall` alone.
  *
- * The design entry is `uiux-design`; the intent file `design/tmp/<spec-slug>/intent.md` holds the design
+ * The design entry is `design-overall`; the intent file `design/tmp/<spec-slug>/intent.md` holds the design
  * direction and the canvas is the page the human looks at. The names listed in RETIRED
  * (`uiux-imagine`, `uiux-research`, `uiux-researcher`, `uiux-refine`, the direction note, the variant board and
  * handoff canvas) are retired. A pointer to a retired name sends an agent to a skill that does not exist, so no

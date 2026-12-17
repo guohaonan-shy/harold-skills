@@ -73,7 +73,7 @@ description: 设计档案（docs/design/prod/）的结构、校验、查询、�
 
 - **状态文件名带页面前缀**（`<page>--<state>`）：wikilink 按 basename 解析，不同页面都有 `loading` 时靠前缀区分。项目有不止一个前端时，**组件文件名带工作区前缀**（`mkt-SiteFooter`），前缀在 `prod/index.md` 的 `workspaces` 里声明。
 - basename 在 `docs/` 下全局唯一，由校验查。素材（状态截图、动效 GIF）走 Git LFS，`.gitattributes` 管 `docs/design/prod/**/assets/`。
-- `tmp/<设计名>/` 从开始设计留到归档，归档命令并进 `prod/` 后清空它。冻结之后 `canvas/` 是唯一的设计真相，设计变了由设计会话改画布（`design-studio:uiux-design` 的「定稿后再改」）；`delta/` 只在合并前由 ui-reviewer 的归档模式从最终画布加实现整份写出。没有设计稿的 UI 改动没有画布，实现者在 `delta/` 记「最小差异」作为唯一的设计真相。
+- `tmp/<设计名>/` 从开始设计留到归档，归档命令并进 `prod/` 后清空它。冻结之后 `canvas/` 是唯一的设计真相，设计变了由设计会话改画布（`design-studio:design-overall` 的「定稿后再改」）；`delta/` 只在合并前由 ui-reviewer 的归档模式从最终画布加实现整份写出。没有设计稿的 UI 改动没有画布，实现者在 `delta/` 记「最小差异」作为唯一的设计真相。
 - **`delta/` 与 `prod/` 同构**：新增或改动的对象放改完之后的**全文**（路径同 `prod/`）；删除的对象 id 列在 `delta/removed.md`，一行 `- [[<id>]]`（后面可跟一句原因）。
 - **`prod/` 只由归档命令写**，写之前要人批过；例外只有设计库清扫：不等人看草稿，事后报告。agent 只写 `tmp/<设计名>/delta/`。
 

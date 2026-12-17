@@ -2,9 +2,9 @@
  * Tripwire — the design process directory is located from the project directory.
  *
  * `${CLAUDE_PROJECT_DIR}` in skill text becomes the main checkout in a worktree session, and is empty in a Bash
- * environment; neither is where the design files are. uiux-design takes the project directory from its caller, else the
+ * environment; neither is where the design files are. design-overall takes the project directory from its caller, else the
  * current repository's root, and builds every path off `<项目目录>/docs/design/tmp/<设计名>/`. The behaviour
- * is skill text, so this reads the text: it catches someone putting the variable back, or uiux-design dropping the
+ * is skill text, so this reads the text: it catches someone putting the variable back, or design-overall dropping the
  * sentence that defines the root. It cannot see whether an executor follows it.
  */
 import { test } from 'node:test';
@@ -38,7 +38,7 @@ test('no skill or agent text builds a path from CLAUDE_PROJECT_DIR', () => {
 });
 
 const SKILLS = {
-  'uiux-design': {
+  'design-overall': {
     where: /\*\*项目目录\*\*：没给就用当前仓库的根/,
     files: /`intent\.md`、`canvas\/` 都在 `<项目目录>\/docs\/design\/tmp\/<设计名>\/`/,
     commands: /dyna (design intent check|design critic round|design canvas init) "/,

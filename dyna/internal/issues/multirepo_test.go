@@ -37,7 +37,7 @@ func TestAMultiRepositoryIssueIsDoneOnlyOnceThePRInEveryRepositoryMergedNamingTh
 
 	f.prs["o/web"][0].State = "MERGED"
 	eq(t, run(p, f, "set", p.docs, "done", "5").lines(), []string{"#5: in-review → done（关闭，completed）"})
-	mustMatch(t, markerThen(`合并的 PR：o/api#1、o/web#2。`), commentsOn(f.calls, 5)[0])
+	eq(t, len(commentsOn(f.calls, 5)), 0)
 }
 
 func TestAMultiRepositoryIssueWithOneReadyAndOneDraftPRDoesNotGoToInReview(t *testing.T) {

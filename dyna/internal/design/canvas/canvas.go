@@ -26,6 +26,9 @@ const ExampleID = "example-default--mobile"
 //go:embed v1.html
 var firstVersion []byte
 
+//go:embed flow.js
+var flowScript []byte
+
 // version is a canvas version's page: v<N>.html.
 var version = regexp.MustCompile(`^v[0-9]+\.html$`)
 
@@ -63,7 +66,8 @@ func fromUpstream(path string) func() ([]byte, error) {
 var files = []file{
 	{Script, fromUpstream("canvas/canvas.js")},
 	{"annotate.js", fromUpstream("canvas/annotate.js")}, // canvas.js loads it from beside itself (comments on blocks)
-	{"LICENSE", fromUpstream("LICENSE")},                // MIT: goes wherever canvas.js goes
+	{"flow.js", func() ([]byte, error) { return flowScript, nil }},
+	{"LICENSE", fromUpstream("LICENSE")}, // MIT: goes wherever canvas.js goes
 	{"v1.html", func() ([]byte, error) { return firstVersion, nil }},
 }
 

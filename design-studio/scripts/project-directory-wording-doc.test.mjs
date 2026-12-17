@@ -27,7 +27,7 @@ test('every agent but ui-master takes the project directory from the prompt of i
 
 test('the design process files are in the project directory, and the design scripts get the project directory as their root', () => {
   const kept = {
-    'uiux-design': /`intent\.md`、`canvas\/` 都在 `<项目目录>\/docs\/design\/tmp\/<设计名>\/`/,
+    'design-overall': /`intent\.md`、`canvas\/` 都在 `<项目目录>\/docs\/design\/tmp\/<设计名>\/`/,
   };
   for (const [skill, files] of Object.entries(kept)) {
     const text = read(`skills/${skill}/SKILL.md`);
@@ -42,7 +42,7 @@ test('the design process files are in the project directory, and the design scri
 });
 
 test('design-change reference takes the project directory as an absolute path, and the canvas path under it', () => {
-  const text = read('skills/uiux-design/references/design-change.md');
+  const text = read('skills/design-overall/references/design-change.md');
   const list = text.split('## 会话改画布')[1].split('按下面步骤改画布：')[0];
   assert.match(list, /\*\*项目目录\*\*的绝对路径/);
   assert.match(list, /项目目录下 `docs\/design\/tmp\/<设计名>\/canvas\/`/);

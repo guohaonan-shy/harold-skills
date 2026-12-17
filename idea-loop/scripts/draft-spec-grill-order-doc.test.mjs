@@ -49,7 +49,7 @@ test('「先跟人谈清」 step 4: talked through → to-spec; an existing spec
 
 test('「先跟人谈清」 step 4: not doing it → canceled with the human\'s words and the out-of-scope record, then 收尾', () => {
   const s = step4();
-  assert.match(s, /人决定不做[^\n]*`dyna issues set <docs> canceled <号> --comment=<人的原话>`/);
+  assert.match(s, /人决定不做[^\n]*`dyna issues set <docs> canceled <号> --comment=<人的原话> --supersede`/);
   assert.match(s, /<docs>\/records\/out-of-scope\/<slug>\.md/);
   assert.match(s, /`commit` 到 home/);
   assert.match(s, /删掉这份 spec 的目录[^\n]*「收尾」/);

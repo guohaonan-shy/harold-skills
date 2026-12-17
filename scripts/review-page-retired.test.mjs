@@ -58,7 +58,7 @@ test('no design skill, agent or README names the old review page, its command or
 });
 
 test('the reference of the old page is gone', () => {
-  assert.ok(!existsSync(join(root, 'design-studio', 'skills', 'uiux-design', 'references', 'artifact-page.md')));
+  assert.ok(!existsSync(join(root, 'design-studio', 'skills', 'design-overall', 'references', 'artifact-page.md')));
 });
 
 test('the check sees each retired piece in a line, and lets the judge files through', () => {

@@ -5,7 +5,7 @@
 ## 输入
 
 - issue 全文和评论：认领时读到的那份（`dyna issues read <docs> <号>`）。
-- 分拣的证据评论（idea-loop 写的，认法照 `idea-loop:issues` 的「评论」）：复现、分类、结论都在里面，当证据用，在 spec 里引它的出处（评论链接、日期）。没有这条评论的（人直接开成 todo 的），自己先复现：调 `idea-loop:verify`，输出留在 `.tmp/to-spec/<spec-slug>/repro/`，只读回判断要用的一两行。
+- 分拣的私有笔记（`<docs>/raw/issues/<号>.md`，见 `idea-loop:issues` 的「评论」；过渡期存量老 issue 看公共评论）：复现、分类、结论都在里面，当证据用，在 spec 里引它的出处（路径、日期）。没有这份笔记（或里面没复现）的，自己先复现：调 `idea-loop:verify`，输出留在 `.tmp/to-spec/<spec-slug>/repro/`，只读回判断要用的一两行。
 - issue 写的现状也要核一遍，再写进 spec：调 `idea-loop:verify`。
 - 线上现状和既有埋点：涉及用户交互、核心路径或服务端行为，且项目目录有 `OBSERVABILITY.md` 时，调 `idea-loop:observability` 读；没有档案或不涉及就跳过。
 
@@ -18,12 +18,12 @@ spec 写的是谈清了的事，所以先谈后写。
 3. 有：调 `idea-loop:grill-with-everything`，在回复正文里先用两三句写现状和目标，再摆第一轮题，用『推送』发一句话说要人定什么，停下等人。人答一轮问下一轮，到人确认理解一致为止；这之前不写 spec 文件。
 4. 谈完按人的结论走：
    - 谈清了：调 `idea-loop:to-spec` 写。home 里已有 spec 的在原文件上改：定下的「待定」改写成决定，写上依据（人的原话），删掉「待定」两个字；删掉「需要 grill」那一行；牵出的 User Stories 和测试决策一起改。
-   - 人决定不做：`dyna issues set <docs> canceled <号> --comment=<人的原话>`，再记进「不做」清单 `<docs>/records/out-of-scope/<slug>.md`（目录没有就建）：`type: record`，一个概念一份文件，写是什么、为什么不做（人的原话）、相关 issue 号；同一个概念已有记录，往里追加号码。记录写好就 `commit` 到 home，不经分支和 PR（`idea-loop:wiki-conventions` 的「知识库落地」）。然后删掉这份 spec 的目录（写了的话），不提交，回会话的「收尾」。
+   - 人决定不做：`dyna issues set <docs> canceled <号> --comment=<人的原话> --supersede`，再记进「不做」清单 `<docs>/records/out-of-scope/<slug>.md`（目录没有就建）：`type: record`，一个概念一份文件，写是什么、为什么不做（人的原话）、相关 issue 号；同一个概念已有记录，往里追加号码。记录写好就 `commit` 到 home，不经分支和 PR（`idea-loop:wiki-conventions` 的「知识库落地」）。然后删掉这份 spec 的目录（写了的话），不提交，回会话的「收尾」。
    - 人说先放着：回会话的「先放着」。
 
 ## 已经被做掉的
 
-查事实或起草时发现 issue 已经被做掉了、或验证为不存在：先核证据齐不齐（线上数据、已合并的 PR、代码里能指到的检查），齐就 `dyna issues set <docs> done <号> --comment=<出处、核对的日期和提交>`，再告诉人；拿不准证据够不够才停下问。删掉这份 spec 的草稿（写了的话），不提交，回会话的「收尾」。人决定不做的才是 `set canceled`。
+查事实或起草时发现 issue 已经被做掉了、或验证为不存在：先核证据齐不齐（线上数据、已合并的 PR、代码里能指到的检查），齐就 `dyna issues set <docs> done <号> --comment=<出处、核对的日期和提交> --supersede`，再告诉人；拿不准证据够不够才停下问。删掉这份 spec 的草稿（写了的话），不提交，回会话的「收尾」。人决定不做的才是 `set canceled`。
 
 ## 功能级的标「需要 grill」
 
@@ -35,7 +35,7 @@ todo 会话起草时标：标题下第一行写「> 需要 grill：<为什么>�
 
 1. **结构**：`dyna spec check <docs>` 没有报这份 spec 的问题（旧平铺布局、遗留的 `status` 行）。
 2. **有着落**：issue 在 spec frontmatter 的 `issues` 里。
-3. **复现过**：「问题陈述」的文字里写了复现到的现象，来自证据评论或本次复现；只有 issue 原文的不算。证据评论要写着跑过什么命令、看到什么输出；写「未做」「读代码核对」的不算；调 `idea-loop:verify`，证据落在它场景表「不算数的」一栏里的也不算，照它自己复现。跑哪个：`dyna issues repro <docs> <号>`（Linear 项目把评论存成文件，用 `--file`）。
+3. **复现过**：「问题陈述」的文字里写了复现到的现象，来自私有分拣笔记或本次复现；只有 issue 原文的不算。分拣笔记要写着跑过什么命令、看到什么输出；写「未做」「读代码核对」的不算；调 `idea-loop:verify`，证据落在它场景表「不算数的」一栏里的也不算，照它自己复现。跑哪个：`dyna issues repro <docs> <号>`（优先读 `<docs>/raw/issues/<号>.md`，缺失时兼容回退扫 GitHub / Linear 公共评论）。
 4. **正文里没有机器的原始输出**：断言报错、堆栈、`[repro]` 日志、SQL 原文都改写成人话。
 5. **每条都有期望行为**：只修问题的 spec，「User Stories」里每个问题一行「期望行为」，编号跟「问题陈述」的小节对得上。
 6. **待定都落在「只由我做」「停下问我」里**：每条「待定」写明它落在用户规则（`~/home/AGENTS.md`）「思考与决策」的「只由我做」或「停下问我」哪一条；不在里面的已写成定下的决定，带目标原文。选项的写法照「沟通」。

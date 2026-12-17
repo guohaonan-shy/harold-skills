@@ -156,7 +156,7 @@ func (s *session) println(lines ...string) {
 
 func (s *session) json(v any) { s.println(Dump(v)) }
 
-const commandList = "labels|type|show|check|set|new|body|priority|kind|list|backlog|note|candidates|reconcile|queues|migrate|read|repro|block|sub|related|guard"
+const commandList = "labels|type|show|check|set|new|body|priority|kind|list|backlog|note|clean|candidates|reconcile|queues|migrate|read|repro|block|sub|related|guard"
 
 // open resolves <docs> the way every command does: it must exist and be a project directory of home; a project
 // whose issues are on Linear refuses the commands that write GitHub. --github / --linear override the platform
@@ -455,7 +455,7 @@ func Command(d Deps) *cobra.Command {
 				return err
 			}
 			if len(args) < 3 {
-				return fmt.Errorf("usage: dyna issues set <docs> <状态> <issue 号>... [--comment=<文字>] [--skip-design] [--repair] [--duplicate-of=<原号>]")
+				return fmt.Errorf("usage: dyna issues set <docs> <状态> <issue 号>... [--comment=<文字>] [--supersede] [--skip-design] [--repair] [--duplicate-of=<原号>]")
 			}
 			opts, err := flipOpts(cmd, s)
 			if err != nil {
@@ -464,6 +464,9 @@ func Command(d Deps) *cobra.Command {
 			dupOf, _ := cmd.Flags().GetString("duplicate-of")
 			if dupOf != "" && args[1] != "canceled" {
 				return fmt.Errorf("--duplicate-of 只和 canceled 一起用（标成重复就是取消）")
+			}
+			if opts.Supersede && strings.TrimSpace(opts.Comment) == "" && dupOf == "" {
+				return fmt.Errorf("--supersede 必须配合 --comment 使用（没有发新评论，不能替代旧评论；若只要清理旧评论请用 dyna issues clean）")
 			}
 			if s.linear {
 				refs := make([]spec.IssueRef, 0, len(args)-2)
@@ -516,7 +519,8 @@ func Command(d Deps) *cobra.Command {
 			s.println(lines...)
 			return err
 		})
-	set.Flags().String("comment", "", "翻状态时的评论（翻 backlog 必须写清停在哪；从 in-design 翻回 triage 必须写清推翻了 spec 的哪一句；带 --repair 时必须写明修复原因）")
+	set.Flags().String("comment", "", "翻状态时的评论（带 --repair 时必须写明修复原因）")
+	set.Flags().Bool("supersede", false, "配合 --comment 使用：新评论发出成功后，自动删除该 issue 上此前由 idea-loop 发出的旧评论（绝不删除人手写评论）")
 	set.Flags().Bool("skip-design", false, "没装 design 插件时跳过「设计已冻结」的核对")
 	set.Flags().String("duplicate-of", "", "只和 canceled 一起用：标成跟这个 issue 重复，评论自动带「跟 <原号> 重复」；Linear 上另挂 duplicate 关系（关系没挂上时重跑同一条命令，已是 canceled 的只补关系）")
 	set.Flags().Bool("repair", false, "修复 mismatch 或偏离阶段表的 issue：不核 Next，必须带 --comment 写明原因，直接按对照表写成目标阶段")
@@ -832,7 +836,7 @@ func Command(d Deps) *cobra.Command {
 				s.json(rows)
 				return nil
 			}
-			rows, err := Backlog(s.gh, limit)
+			rows, err := Backlog(s.gh, s.docs, limit)
 			if err != nil {
 				return err
 			}
@@ -840,15 +844,16 @@ func Command(d Deps) *cobra.Command {
 			return nil
 		})
 
-	note := leaf("note <docs> <n> <body-file>", "在 #n 上评论，第一行是 idea-loop 的标记（HTML 注释，GitHub 不显示）；Linear 上不加标记", sess,
+	note := leaf("note <docs> <n> <body-file>", "在 #n 上发干净评论（正文零标记，comment ID 记进 <docs>/raw/issues/<号>.json）；带 --supersede 时发出成功后自动删除此前由 idea-loop 发出的旧评论", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "note", arg(args, 0), "")
 			if err != nil {
 				return err
 			}
 			if len(args) < 3 {
-				return fmt.Errorf("usage: dyna issues note <docs> <issue 号> <正文文件>")
+				return fmt.Errorf("usage: dyna issues note <docs> <issue 号> <正文文件> [--supersede]")
 			}
+			supersede, _ := cmd.Flags().GetBool("supersede")
 			if s.linear {
 				r, err := ref(args[1], "issue")
 				if err != nil {
@@ -862,14 +867,27 @@ func Command(d Deps) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				url, err := LinearNote(lc, r, text)
+				newID, rawURL, err := LinearNoteWithID(lc, r, text)
 				if err != nil {
 					return err
 				}
+				if err := RecordComment(s.docs, r.Key, newID, ""); err != nil {
+					return fmt.Errorf("%s 评论已发出，但写入评论索引失败：%w", r.Key, err)
+				}
+				url := rawURL
 				if url != "" {
 					url = " " + url
 				}
 				s.println(fmt.Sprintf("%s: 已评论%s", r.Key, url))
+				if supersede {
+					deleted, err := SupersedeLinearComments(lc, s.docs, r.Key, newID)
+					if err != nil {
+						return err
+					}
+					if deleted > 0 {
+						s.println(fmt.Sprintf("%s: 已删除 %d 条旧 idea-loop 评论", r.Key, deleted))
+					}
+				}
 				return nil
 			}
 			n, err := num(args[1], "issue")
@@ -880,16 +898,31 @@ func Command(d Deps) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			url, err := NoteIssue(s.gh, n, text)
+			rawURL, err := NoteIssue(s.gh, n, text)
 			if err != nil {
 				return err
 			}
+			newID := githubCommentRESTID(rawURL)
+			if err := RecordComment(s.docs, strconv.Itoa(n), newID, ""); err != nil {
+				return fmt.Errorf("#%d 评论已发出，但写入评论索引失败：%w", n, err)
+			}
+			url := rawURL
 			if url != "" {
 				url = " " + url
 			}
 			s.println(fmt.Sprintf("#%d: 已评论%s", n, url))
+			if supersede {
+				deleted, err := SupersedeGitHubComments(s.gh, s.docs, n, newID)
+				if err != nil {
+					return err
+				}
+				if deleted > 0 {
+					s.println(fmt.Sprintf("#%d: 已删除 %d 条旧 idea-loop 评论", n, deleted))
+				}
+			}
 			return nil
 		})
+	note.Flags().Bool("supersede", false, "新评论发出成功后，自动删除该 issue 上此前由 idea-loop 发出的旧评论（绝不删除人手写评论）")
 
 	candidates := leaf("candidates <docs> [limit]", "JSON：没被挡路的 todo（或 triage、in-design）issue，按「我的优先、再按优先级（P0→P1→P2→P3→无）、再按等得久」排好；triage 只返指派给本人或未指派的 P0 / P1，todo 与 in-design 不过滤；父 issue（有子 issue）只在它 triage 时当 triage 候选取、别的状态不取，子 issue 只在父 issue 是 in-progress 时取（父 issue 自己有开着的 PR 的老做法除外，它的子 issue 不取）", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
@@ -1013,13 +1046,14 @@ func Command(d Deps) *cobra.Command {
 		})
 
 	root.AddCommand(labels, typ, show, check, set, newCmd, body, priority, kind, list, backlog, note, candidates, reconcile, queues, migrate, login)
-	root.AddCommand(readCommand(d), reproCommand(d), blockCommand(d), subCommand(d), relatedCommand(d), guardCommand(d))
+	root.AddCommand(readCommand(d), reproCommand(d), cleanCommand(d), blockCommand(d), subCommand(d), relatedCommand(d), guardCommand(d))
 	return root
 }
 
 func flipOpts(cmd *cobra.Command, s *session) (FlipOpts, error) {
 	o := FlipOpts{Repo: s.project.Repo}
 	o.Comment, _ = cmd.Flags().GetString("comment")
+	o.Supersede, _ = cmd.Flags().GetBool("supersede")
 	o.SkipDesign, _ = cmd.Flags().GetBool("skip-design")
 	o.Parent, _ = cmd.Flags().GetBool("parent")
 	o.ParentSet = cmd.Flags().Changed("parent")

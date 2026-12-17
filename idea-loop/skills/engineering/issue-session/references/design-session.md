@@ -1,6 +1,6 @@
 # 委托设计：给什么、拿回什么、没装怎么退
 
-会话里要判档、定零件、做重档设计或接一份设计产物时读这份：triage 会话（碰 UI 判档与轻档当场定零件）、设计会话（in-design）、`in-design` 为「不用」时的 todo 会话。判档标准与设计做法在 `design-studio:uiux-design`，这里不复述，只管它的两头。完成条件：冻结摘要、轻档摘要或「设计档位：重档」进了 spec、已提交到 home，issue 照最后一节翻了；或停下，人知道为什么。
+会话里要判档、定零件、做重档设计或接一份设计产物时读这份：triage 会话（碰 UI 判档与轻档当场定零件）、设计会话（in-design）、`in-design` 为「不用」时的 todo 会话。判档标准与设计做法在 `design-studio:design-overall`，这里不复述，只管它的两头。完成条件：冻结摘要、轻档摘要或「设计档位：重档」进了 spec、已提交到 home，issue 照最后一节翻了；或停下，人知道为什么。
 
 `<项目目录>/docs/design/tmp/<spec-slug>/` 下已有 `canvas/freeze.json`（`result` 是 `pass`）时，重档设计已做完，从「写进 spec → 重档冻结」接着做；已有 `picked.json` 且 spec 尚无轻档摘要时，轻档零件已挑定，从「写进 spec → 轻档定零件」接着做。
 
@@ -10,7 +10,7 @@
 
 ## 给什么
 
-调 `design-studio:uiux-design`，给它：
+调 `design-studio:design-overall`，给它：
 
 - 设计名：`<spec-slug>`；需求文件：spec 的绝对路径；项目目录的绝对路径
 - 模式：
@@ -20,7 +20,7 @@
 - 个人品味文件：home 根目录的 `TASTE.md`（`<home>/TASTE.md`，即项目目录上两级下的 `TASTE.md`；文件尚不存在也照传，人点头后由设计侧新建）
 - 起子代理、开浏览器、发页的做法：照 `dyna runtime show 子代理`、`dyna runtime show 浏览器`（agent 自己看）、`dyna runtime show 交互浏览器`（在人面前打开画布、原型）、`dyna runtime show 发布审阅页`
 
-做设计时发现推翻了 spec 里的某一句：摆给人，人认了就 `dyna issues set <docs> triage $ARGUMENTS --comment=<推翻的是哪一句>`，去 `../SKILL.md` 的「收尾」，人在 triage 会话里接着 grill。人说「这块界面先不做」，它把设计挪到 `docs/design/pending/`：你在 spec 里写一句指向那里的指针和人说的理由，`commit` 到 home（不列 `pending/`）。
+做设计时发现推翻了 spec 里的某一句：摆给人，人认了就把推翻的是哪一句写进 `<docs>/raw/issues/$ARGUMENTS.md` 并提交到 home（不发公共评论），再 `dyna issues set <docs> triage $ARGUMENTS`，去 `../SKILL.md` 的「收尾」，人在 triage 会话里接着 grill。人说「这块界面先不做」，它把设计挪到 `docs/design/pending/`：你在 spec 里写一句指向那里的指针和人说的理由，`commit` 到 home（不列 `pending/`）。
 
 ## 写进 spec
 
@@ -68,6 +68,6 @@
 ## 提交之后，按会话走
 
 - **设计会话**：回 `../SKILL.md` 的「设计会话」，翻 todo、收尾。
-- **triage 会话**（轻档已写轻档摘要，或人在 triage 里直接做了重档冻结）：去「triage 会话」第 3 步「交给调度」（翻 todo），不切工单；判为重档的，去第 2 步翻 `in-design`、收尾。
+- **triage 会话**（轻档已写轻档摘要，或人在 triage 里直接做了重档冻结）：去「triage 会话」第 3 步「交给调度」（发最终方案摘要并翻 todo），不切工单；判为重档的，去第 2 步发最终方案摘要（注明设计待冻结）并翻 `in-design`、收尾。
 - **todo 会话**：去「实现」，先开 draft PR，再切工单。
 - **不在 issue 会话里**：把提交号告诉人，往下由人定。

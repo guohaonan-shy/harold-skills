@@ -186,6 +186,9 @@ func LinearCheck(lc *LinearClient, gh GH, docs, targetStage string, r spec.Issue
 // transition rules, spec and PRs before writing any of them. Once every issue passes, each is updated in a single
 // issueUpdate mutation; comments are posted after the stage update succeeds.
 func LinearSet(lc *LinearClient, gh GH, docs, targetStage string, refs []spec.IssueRef, o FlipOpts) ([]string, error) {
+	if o.Supersede && strings.TrimSpace(o.Comment) == "" {
+		return nil, fmt.Errorf("--supersede 必须配合 --comment 使用（没有发新评论，不能替代旧评论；若只要清理旧评论请用 dyna issues clean）")
+	}
 	o.From = nil
 	o.ParentSet = false
 	tracker := ReadTracker(docs)
@@ -226,25 +229,24 @@ func LinearSet(lc *LinearClient, gh GH, docs, targetStage string, refs []spec.Is
 		if err := lc.SetStage(sm, meta, f.issue, targetStage); err != nil {
 			return lines, fmt.Errorf("写入 %s 到阶段「%s」失败（平台状态与 label 未变，重跑同一条命令可继续）：%w", key, targetStage, err)
 		}
-		prefix := ""
-		if targetStage == "done" {
-			var merged []PR
-			for _, p := range f.prs {
-				if p.State == "merged" {
-					merged = append(merged, p)
-				}
-			}
-			if len(merged) > 0 {
-				prefix = "合并的 PR：" + prList(merged) + "。"
-			}
-		}
-		commentBody := strings.TrimSpace(prefix + o.Comment)
+		commentBody := strings.TrimSpace(o.Comment)
+		newCommentID := ""
 		if commentBody != "" {
-			if _, err := lc.Comment(f.issue.ID, commentBody); err != nil {
+			var err error
+			newCommentID, _, err = lc.CommentWithID(f.issue.ID, commentBody)
+			if err != nil {
 				return lines, fmt.Errorf("%s 状态已翻好，评论没发出：%w（请补发评论）", key, err)
+			}
+			if err := RecordComment(docs, key, newCommentID, ""); err != nil {
+				return lines, fmt.Errorf("%s 评论已发出，但写入评论索引失败：%w", key, err)
 			}
 		}
 		lines = append(lines, fmt.Sprintf("%s: %s → %s", key, f.cur, targetStage))
+		if o.Supersede {
+			if _, err := SupersedeLinearComments(lc, docs, key, newCommentID); err != nil {
+				return lines, err
+			}
+		}
 	}
 	return lines, nil
 }
@@ -571,9 +573,6 @@ func LinearReconcile(lc *LinearClient, docs string, gh GH, repo string) (done, p
 	for _, a := range actions {
 		if err := lc.SetStage(sm, meta, a.issue, a.to); err != nil {
 			return done, problems, fmt.Errorf("写入 %s 到阶段「%s」失败（平台状态与 label 未变）：%w", a.issue.Identifier, a.to, err)
-		}
-		if _, err := lc.Comment(a.issue.ID, fmt.Sprintf("%s，翻成 %s。", a.why, a.to)); err != nil {
-			return done, problems, fmt.Errorf("%s 状态已翻好，评论没发出：%w（请补发评论）", a.issue.Identifier, err)
 		}
 		done = append(done, fmt.Sprintf("%s: %s → %s（%s）", a.issue.Identifier, a.from, a.to, a.why))
 	}

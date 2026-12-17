@@ -208,7 +208,8 @@ func Command(d Deps) *cobra.Command {
 
 	chat := leaf("chat", "在已有工作区里开一个 chat 并发出 --prompt，打印会话 id",
 		func(c console.Console, cmd *cobra.Command, args []string) error {
-			s, err := c.Chat(str(cmd, "workspace"), str(cmd, "agent"), str(cmd, "prompt"))
+			focus, _ := cmd.Flags().GetBool("focus")
+			s, err := c.Chat(str(cmd, "workspace"), str(cmd, "agent"), str(cmd, "prompt"), focus)
 			if err != nil {
 				return err
 			}
@@ -218,6 +219,7 @@ func Command(d Deps) *cobra.Command {
 	chat.Flags().String("workspace", "", "工作区路径")
 	chat.Flags().String("agent", "", "用哪个 agent；不给用控制台的默认 agent")
 	chat.Flags().String("prompt", "", "第一条消息")
+	chat.Flags().Bool("focus", false, "开完把焦点切到这个新 chat")
 
 	send := leaf("send <会话 id|self> <原文>", "给一个会话发一条消息（会话忙就排在这一轮后面），打印 request id，交给 wait 等这一轮结束",
 		func(c console.Console, cmd *cobra.Command, args []string) error {

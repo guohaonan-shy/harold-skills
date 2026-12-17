@@ -30,12 +30,13 @@
 
 ## 怎么画
 
-1. 初始化零件目录：`dyna design canvas init <零件目录>`，得到 `canvas.js`、`annotate.js`、`LICENSE` 与 `v1.html`。
+1. 初始化零件目录：`dyna design canvas init <零件目录>`，得到 `canvas.js`、`annotate.js`、`flow.js`、`LICENSE` 与 `v1.html`。
 2. 把每件零件写成一个 `<template>`（共享色值与字号放 `<head>` 的 `:root` 变量，字体在 `<head>` 加载）：
    - **完整品味卡**：`<template>` 不带 `data-state`（带 `data-state` 会被 `dyna design reference check` 识别为设计画布而拒收）。块名按 `Palette · …`、`Fonts · …`、`Type scale · …`、`Signature · …`、`Component · …`、`Application · …` 命名；文件头写明 3–6 条单行量化规则（含具体数值，布局用比例与关系而非绝对坐标）。
    - **第一轮 / 后续轮盲测页**：每块 `data-name` 只写「第 N 题 A」「第 N 题 B」「第 N 题 C」，不出现来源名称、风格形容词或实现说明。
 3. **绘制守则**：
    - **真实可点**：交互元素写全 `:hover`、`:active`、`:focus-visible`；动效循环播放，提供暂停按钮并尊重 `prefers-reduced-motion`。
+   - **对齐 `DESIGN.md` 与已有组件（「做设计时」入口）**：即便是对话内嵌的局部可交互 Prototype 或候选零件，也必须遵守项目 `DESIGN.md` 约束（token、字体、配色、T1/T3 护栏；无 `DESIGN.md` 时对齐项目线上风格）并复用项目已有组件（`DESIGN.md`、`docs/design/library/` 或线上代码），只在当前对比的那个维度上做变体。
    - **内容原创**：使用新文案与虚构产品名，图形用 CSS / SVG / `<canvas>` 按原素材的光影与材质重绘；不用原素材的 logo、名称、照片或文案，也不用纯灰块占位。
    - **数值标签边界**：色值、字号等标注只出现在 `Palette`、`Fonts`、`Type scale` 三张参考卡上；其余零件和盲测候选只呈现画面本身。
    - **来源原图不提交**：完整品味卡可放一张 `source.<ext>` 在 `Source · …` 块里仅供本地对照，同时在同目录写 `.gitignore` 忽略 `source.*`；其它零件不引用原图，原图绝不提交。

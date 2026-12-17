@@ -105,7 +105,7 @@ func withoutSection(name string) string {
 
 // ---------- set / check ----------
 
-func TestSetRelabelsCommentsWithTheAIMarkerAndClosesDoneAndCanceledDroppingTheLabel(t *testing.T) {
+func TestSetRelabelsCommentsCleanlyAndClosesDoneAndCanceledDroppingTheLabel(t *testing.T) {
 	p := docsWith(t, map[string]string{"retry": specText(sp{Issues: "[1]"})}, nil, "")
 	f := newFake(open(1, "status:triage", "type:bug"), open(2, "status:in-review"), open(3, "status:in-progress"), open(4, "status:todo"))
 	f.prs["o/r"] = []*fPR{pr(5, "Refs o/r#2", "MERGED", false)}
@@ -115,15 +115,15 @@ func TestSetRelabelsCommentsWithTheAIMarkerAndClosesDoneAndCanceledDroppingTheLa
 	if f.issues[2].Open || f.issues[2].Reason != "completed" || len(f.issues[2].Labels) != 0 {
 		t.Fatalf("%+v", f.issues[2])
 	}
-	eq(t, commentsOn(f.calls, 2), []string{issues.AIMarker + "\n合并的 PR：o/r#5。"})
+	eq(t, len(commentsOn(f.calls, 2)), 0)
 	run(p, f, "set", p.docs, "backlog", "3", "--comment=先放着：等 0.2.x")
 	eq(t, len(f.issues[3].Labels), 0)
-	eq(t, commentsOn(f.calls, 3), []string{issues.AIMarker + "\n先放着：等 0.2.x"})
+	eq(t, commentsOn(f.calls, 3), []string{"先放着：等 0.2.x"})
 	run(p, f, "set", p.docs, "canceled", "4", "--comment=不做了")
 	if f.issues[4].Reason != "not_planned" || len(f.issues[4].Labels) != 0 {
 		t.Fatalf("%+v", f.issues[4])
 	}
-	eq(t, commentsOn(f.calls, 4), []string{issues.AIMarker + "\n不做了"})
+	eq(t, commentsOn(f.calls, 4), []string{"不做了"})
 }
 
 func TestSetDoneWithACommentClosesAnIssueNoPRCoversAsCompletedAndPostsTheCommentAsWritten(t *testing.T) {
@@ -145,7 +145,7 @@ func TestSetDoneWithACommentClosesAnIssueNoPRCoversAsCompletedAndPostsTheComment
 	if f.issues[1].Open || f.issues[1].Reason != "completed" || !reflect.DeepEqual(f.issues[1].Labels, []string{"type:bug"}) {
 		t.Fatalf("%+v", f.issues[1])
 	}
-	eq(t, commentsOn(f.calls, 1), []string{issues.AIMarker + "\n" + evidence})
+	eq(t, commentsOn(f.calls, 1), []string{evidence})
 
 	// backlog, todo and a PR that was closed unmerged work the same way
 	for _, n := range []int{2, 3, 6} {
@@ -153,7 +153,7 @@ func TestSetDoneWithACommentClosesAnIssueNoPRCoversAsCompletedAndPostsTheComment
 		if f.issues[n].Open || f.issues[n].Reason != "completed" || len(f.issues[n].Labels) != 0 {
 			t.Fatalf("#%d: %+v", n, f.issues[n])
 		}
-		eq(t, commentsOn(f.calls, n), []string{issues.AIMarker + "\n" + evidence})
+		eq(t, commentsOn(f.calls, n), []string{evidence})
 	}
 
 	// an open PR, even a draft: refused with the comment too, the PR listed
@@ -256,16 +256,21 @@ func TestCheckAndSetRecognizeLightSummary(t *testing.T) {
 	eq(t, run(p, f2, "set", p.docs, "todo", "1").lines(), []string{"#1: in-design → todo"})
 }
 
-func TestInDesignBackToTriageNeedsACommentAndTheCommentIsPosted(t *testing.T) {
+func TestInDesignBackToTriageWorksWithoutCommentAndPostsOptionalComment(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
 	f := newFake(open(1, "status:in-design"))
 	f.labels = []string{"status:triage", "status:in-design"}
 	f.strict = true
-	refused(t, run(p, f, "set", p.docs, "triage", "1"), `--comment.*推翻`)
-	eq(t, len(writes(f.calls)), 0)
-	eq(t, f.issues[1].Labels, []string{"status:in-design"})
-	eq(t, run(p, f, "set", p.docs, "triage", "1", "--comment=设计里发现「只重跑这一题」做不到").lines(), []string{"#1: in-design → triage"})
+	eq(t, run(p, f, "set", p.docs, "triage", "1").lines(), []string{"#1: in-design → triage"})
 	eq(t, f.issues[1].Labels, []string{"status:triage"})
+	eq(t, len(f.issues[1].Comments), 0)
+
+	f2 := newFake(open(2, "status:in-design"))
+	f2.labels = []string{"status:triage", "status:in-design"}
+	f2.strict = true
+	eq(t, run(p, f2, "set", p.docs, "triage", "2", "--comment=设计里发现「只重跑这一题」做不到").lines(), []string{"#2: in-design → triage"})
+	eq(t, f2.issues[2].Labels, []string{"status:triage"})
+	eq(t, len(f2.issues[2].Comments), 1)
 }
 
 func TestAProjectThatSkipsTriageSetInDesignIsRefused(t *testing.T) {
@@ -299,7 +304,7 @@ func TestAnIssueWithTwoPRsSetDoneListsTheOneNotMergedAfterBothMergeReconcileClos
 	if f.issues[242].Open || f.issues[242].Reason != "completed" || len(f.issues[242].Labels) != 0 {
 		t.Fatalf("%+v", f.issues[242])
 	}
-	mustMatch(t, markerThen(`PR o/r#10、o/r#20 都已合并`), commentsOn(f.calls, 242)[0])
+	eq(t, len(commentsOn(f.calls, 242)), 0)
 }
 
 func TestReconcileFlipsAnInProgressIssueWhosePRsAllTurnedReadyToInReview(t *testing.T) {
@@ -308,7 +313,7 @@ func TestReconcileFlipsAnInProgressIssueWhosePRsAllTurnedReadyToInReview(t *test
 	f.prs["o/r"] = []*fPR{pr(1, "Refs #7", "OPEN", false)}
 	eq(t, run(p, f, "reconcile", p.docs).lines(), []string{"#7: in-progress → in-review（PR o/r#1 都已 ready）"})
 	eq(t, f.issues[7].Labels, []string{"status:in-review"})
-	mustMatch(t, markerThen(`PR o/r#1 都已 ready`), commentsOn(f.calls, 7)[0])
+	eq(t, len(commentsOn(f.calls, 7)), 0)
 }
 
 func TestReconcilePrintsProblemsAfterTheFlips(t *testing.T) {
@@ -342,7 +347,7 @@ func TestMigrateListsByDefaultAndApplySwapsLabelsCommentsDropsSpecStatusLines(t 
 	eq(t, sorted(f.issues[1].Labels), []string{"status:in-review", "type:bug"})
 	eq(t, len(f.issues[2].Labels), 0)
 	eq(t, len(commentsOn(f.calls, 2)), 1)
-	mustMatch(t, markerThen(`从搁置迁回`), commentsOn(f.calls, 2)[0])
+	mustMatch(t, `^从搁置迁回`, commentsOn(f.calls, 2)[0])
 	eq(t, f.issues[3].Labels, []string{"status:todo"})
 	b, _ = os.ReadFile(specFile)
 	if strings.Contains(string(b), "\nstatus:") && strings.Index(string(b), "\nstatus:") < strings.Index(string(b), "\n---\n\n#") {
@@ -405,7 +410,7 @@ func TestSetReplaceFailureLeavesLabelsUnchangedAndRerunSucceeds(t *testing.T) {
 	eq(t, r.code, 0, r.err)
 	eq(t, r.lines(), []string{"#1: todo → in-progress"})
 	eq(t, f.issues[1].Labels, []string{"status:in-progress"})
-	eq(t, commentsOn(f.calls, 1), []string{issues.AIMarker + "\n开工"})
+	eq(t, commentsOn(f.calls, 1), []string{"开工"})
 }
 
 func TestSetCommentFailureHintsNoteAndBacklogRemoveFailureDoesNotClaimNewLabel(t *testing.T) {
@@ -560,7 +565,7 @@ func TestMigrateOnlyUnlinksAndClosesRootsTheConsolidationTaskOpened(t *testing.T
 	if f.issues[10].Open || f.issues[10].Reason != "not_planned" {
 		t.Fatalf("%+v", f.issues[10])
 	}
-	mustMatch(t, markerThen(``), commentsOn(f.calls, 10)[0])
+	mustMatch(t, `^整合定时任务开出的归组 issue`, commentsOn(f.calls, 10)[0])
 	if strings.Contains(commentsOn(f.calls, 10)[0], "🤖 idea-loop：") {
 		t.Fatal("the old prefix is gone")
 	}
@@ -1141,6 +1146,7 @@ func TestPriorityReplacesThePriorityLabelNoneOnlyRemovesNothingToChangeMeansNoEd
 func TestBacklogListsTheOnesTriageShouldLookAt(t *testing.T) {
 	ask := comment{Body: issues.AIMarker + "\n查过了，还要你补：复现步骤", CreatedAt: "2026-10-20T00:00:00Z"}
 	oldAsk := comment{Body: "🤖 idea-loop：查过了，还要你补：复现步骤", CreatedAt: "2026-10-20T00:00:00Z"}
+	indexedAsk := comment{URL: "https://github.com/o/r/issues/19#issuecomment-1901", Body: "查过了，还要你补：复现步骤", CreatedAt: "2026-10-20T00:00:00Z"}
 	mk := func(n int, upd string, cs ...comment) *fIssue {
 		i := open(n)
 		i.UpdatedAt = upd
@@ -1154,9 +1160,11 @@ func TestBacklogListsTheOnesTriageShouldLookAt(t *testing.T) {
 		mk(12, "2026-10-20T00:00:00Z", comment{Body: "人写的：还要你补一句也不算", CreatedAt: "2026-10-20T00:00:00Z"}),
 		mk(13, "2026-10-20T00:01:01Z", ask), mk(14, "2026-10-20T00:01:00Z", ask), open(15, "status:triage"), closed(16),
 		mk(17, "2026-10-20T00:00:30Z", oldAsk),
-		mk(18, "2026-10-20T00:00:30Z", comment{Body: "人写的，没有标记：还要你补", CreatedAt: "2026-10-20T00:00:00Z"}),
+		mk(18, "2026-10-20T00:00:30Z", comment{Body: "人写的，没有标记：还要你补", CreatedAt: "2026-10-20T00:00:30Z"}),
+		mk(19, "2026-10-20T00:00:30Z", indexedAsk),
 	)
 	p := docsWith(t, nil, nil, "")
+	must(t, issues.RecordComment(p.docs, "19", "1901", "2026-10-20T00:00:00Z"))
 	type row struct {
 		Number    int      `json:"number"`
 		Title     string   `json:"title"`
@@ -1184,8 +1192,15 @@ func TestBacklogListsTheOnesTriageShouldLookAt(t *testing.T) {
 	eq(t, numbers(list("2")), []int{8, 9})
 	seen := map[string]bool{}
 	for _, c := range f.raw {
-		if c[0] == "api" && strings.Contains(c[1], "/comments") {
-			seen[strings.Split(strings.Split(c[1], "issues/")[1], "/")[0]] = true
+		if c[0] == "issue" && c[1] == "view" {
+			for k := 2; k < len(c); k++ {
+				if c[k] == "-R" {
+					k++
+					continue
+				}
+				seen[c[k]] = true
+				break
+			}
 		}
 	}
 	eq(t, seen, map[string]bool{"7": true, "8": true, "9": true}, "comments are read only for the issues that are candidates")
@@ -1205,18 +1220,16 @@ func TestBacklogReadsTheNewestCommentEvenPastTheFirstPage(t *testing.T) {
 	eq(t, strings.TrimSpace(r.out), "[]")
 }
 
-func TestNoteCommentsWithTheAIMarkerOnItsOwnFirstLineOnceAndShowsTheURL(t *testing.T) {
+func TestNoteCommentsCleanlyRecordsIndexAndShowsTheURL(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
 	f := newFake(open(4))
 	n, err := issues.NoteIssue(f.gh, 4, "已查清：重复了 #3\n")
 	must(t, err)
 	mustMatch(t, `^https://github\.com/o/r/issues/4#issuecomment-\d+$`, n)
-	issues.NoteIssue(f.gh, 4, "🤖 idea-loop：还要你补：复现步骤")
-	issues.NoteIssue(f.gh, 4, issues.AIMarker+"\n已经带标记")
-	eq(t, commentsOn(f.calls, 4), []string{issues.AIMarker + "\n已查清：重复了 #3", issues.AIMarker + "\n还要你补：复现步骤", issues.AIMarker + "\n已经带标记"})
+	eq(t, commentsOn(f.calls, 4), []string{"已查清：重复了 #3"})
 	for _, body := range commentsOn(f.calls, 4) {
-		if strings.Count(body, issues.AIMarker) != 1 || strings.Contains(body, "🤖 idea-loop：") {
-			t.Fatalf("the marker once, never the old prefix: %q", body)
+		if strings.Contains(body, issues.AIMarker) || strings.Contains(body, "🤖 idea-loop：") || strings.Contains(body, "<!-- idea-loop -->") {
+			t.Fatalf("clean comment must carry no marker: %q", body)
 		}
 	}
 	_, err = issues.NoteIssue(f.gh, 4, "  \n")
@@ -1226,8 +1239,10 @@ func TestNoteCommentsWithTheAIMarkerOnItsOwnFirstLineOnceAndShowsTheURL(t *testi
 	r := run(p, f, "note", p.docs, "4", fileWith(t, "行"))
 	eq(t, len(r.lines()), 1)
 	mustMatch(t, `^#4: 已评论 https://github\.com/o/r/issues/4#issuecomment-\d+$`, r.lines()[0])
-	eq(t, commentsOn(f.calls, 4)[3], issues.AIMarker+"\n行")
-	// a gh that prints nothing: no URL, still commented
+	eq(t, commentsOn(f.calls, 4)[1], "行")
+	idx, err := issues.ReadCommentIndex(p.docs, "4")
+	must(t, err)
+	eq(t, len(idx.Comments), 1)
 	u, err := issues.NoteIssue(func([]string) (string, error) { return "", nil }, 4, "x")
 	must(t, err)
 	eq(t, u, "")
@@ -1281,14 +1296,14 @@ func TestReconcileClosesBeforeItRelabelsToo(t *testing.T) {
 	eq(t, len(f.calls), 0)
 }
 
-func TestSetDoneOpensItsCommentWithTheMergedPRs(t *testing.T) {
+func TestSetDoneWithMergedPRsPostsNoCommentUnlessExplicit(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
 	f := newFake(open(4, "status:in-review"), open(5, "status:in-review"))
 	f.prs["o/r"] = []*fPR{pr(10, "Refs o/r#4\nRefs o/r#5", "MERGED", false), pr(12, "Refs o/r#4", "CLOSED", false), pr(20, "Refs o/r#4", "MERGED", false)}
 	run(p, f, "set", p.docs, "done", "4")
-	eq(t, commentsOn(f.calls, 4), []string{issues.AIMarker + "\n合并的 PR：o/r#10、o/r#20。"})
+	eq(t, len(commentsOn(f.calls, 4)), 0)
 	run(p, f, "set", p.docs, "done", "5", "--comment=另见 #9")
-	eq(t, commentsOn(f.calls, 5), []string{issues.AIMarker + "\n合并的 PR：o/r#10。另见 #9"})
+	eq(t, commentsOn(f.calls, 5), []string{"另见 #9"})
 }
 
 // ---------- Linear projects ----------
@@ -1673,7 +1688,10 @@ func TestReadPrintsTheIssueWithItsComments(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
 	i := open(7, "status:todo", "kind:bug")
 	i.Title, i.Body = "重试重复扣配额", "正文"
-	i.Comments = []comment{{Body: "第一条", CreatedAt: "2026-10-01T00:00:00Z"}}
+	i.Comments = []comment{
+		{Body: "第一条", CreatedAt: "2026-10-01T00:00:00Z"},
+		{Body: "已隐藏", CreatedAt: "2026-10-02T00:00:00Z", Minimized: true},
+	}
 	r := run(p, newFake(i), "read", p.docs, "7")
 	eq(t, r.code, 0, r.err)
 	var v map[string]any
@@ -1682,7 +1700,13 @@ func TestReadPrintsTheIssueWithItsComments(t *testing.T) {
 	eq(t, v["state"], "todo")
 	eq(t, v["body"], "正文")
 	eq(t, v["labels"], []any{"status:todo", "kind:bug"})
-	eq(t, len(v["comments"].([]any)), 1)
+	comments := v["comments"].([]any)
+	eq(t, len(comments), 2)
+	if _, hasHidden := comments[0].(map[string]any)["hidden"]; hasHidden {
+		t.Fatalf("read output should not include hidden field: %v", comments[0])
+	}
+	eq(t, comments[0].(map[string]any)["body"], "第一条")
+	eq(t, comments[1].(map[string]any)["body"], "已隐藏")
 }
 
 func TestBlockAddRemoveList(t *testing.T) {
@@ -1866,20 +1890,24 @@ func TestGuardHookStopsLinearWritesThroughCallMCPToolAndLetsReadsThrough(t *test
 	}
 }
 
-// markerThen matches a comment that opens with the marker on its own line, then rest.
-func markerThen(rest string) string { return `^` + regexp.QuoteMeta(issues.AIMarker+"\n"+rest) }
-
-func TestSetWithACommentThatStartsWithTheOldPrefixOrCarriesTheMarkerPostsTheMarkerOnce(t *testing.T) {
-	p := docsWith(t, map[string]string{"retry": specText(sp{Issues: "[1]"})}, nil, "")
-	f := newFake(open(1, "status:triage"), open(2, "status:triage"))
-	eq(t, run(p, f, "set", p.docs, "backlog", "1", "--comment=🤖 idea-loop：先放着").code, 0)
-	eq(t, run(p, f, "set", p.docs, "backlog", "2", "--comment="+issues.AIMarker+"\n先放着").code, 0)
-	eq(t, commentsOn(f.calls, 1), []string{issues.AIMarker + "\n先放着"})
-	eq(t, commentsOn(f.calls, 2), []string{issues.AIMarker + "\n先放着"})
+func TestSetBacklogWithoutCommentSucceeds(t *testing.T) {
+	p := docsWith(t, nil, nil, "")
+	f := newFake(open(1, "status:triage"))
+	r := run(p, f, "set", p.docs, "backlog", "1")
+	eq(t, r.code, 0, r.err)
+	eq(t, len(f.issues[1].Labels), 0)
+	eq(t, len(commentsOn(f.calls, 1)), 0)
 }
 
 func TestIsIdeaLoopCommentTheMarkerAnywhereOrTheOldPrefixAtTheStart(t *testing.T) {
-	for body, want := range map[string]bool{issues.AIMarker + "\n正文": true, "🤖 idea-loop：正文": true, "人写的评论": false, "他说 🤖 idea-loop：不在开头": false, "": false} {
+	for body, want := range map[string]bool{
+		issues.AIMarker + "\n\n正文": true,
+		"<!-- idea-loop -->\n正文":   true,
+		"🤖 idea-loop：正文":           true,
+		"人写的评论":                    false,
+		"他说 🤖 idea-loop：不在开头":      false,
+		"":                         false,
+	} {
 		if issues.IsIdeaLoopComment(body) != want {
 			t.Errorf("%q: want %v", body, want)
 		}

@@ -130,34 +130,17 @@ var ParentNext = map[string][]string{
 	"canceled":    {},
 }
 
-// NeedsComment are the flips that must say, in a comment on the issue, where the work stopped.
-var NeedsComment = map[string]bool{"backlog": true}
+// AIMarker is a historical Markdown reference-link comment marker idea-loop used previously; kept so older comments
+// are still recognised.
+const AIMarker = "[//]: # (idea-loop)"
 
-// AIMarker is the first line of every comment idea-loop writes on an issue: an HTML comment, which GitHub does not
-// render.
-const AIMarker = "<!-- idea-loop -->"
+const legacyHTMLMarker = "<!-- idea-loop -->"
 
-// legacyPrefix is the visible prefix idea-loop used to put on its comments; comments already posted keep it, so it
-// is still recognised.
 const legacyPrefix = "🤖 idea-loop："
 
-// IsIdeaLoopComment says whether a comment was written by idea-loop: it carries the marker, or starts with the old
-// prefix.
+// IsIdeaLoopComment says whether a comment carries a historical idea-loop marker or prefix.
 func IsIdeaLoopComment(body string) bool {
-	return strings.Contains(body, AIMarker) || strings.HasPrefix(body, legacyPrefix)
-}
-
-// withMarker is the text of a comment as posted: the marker on its own first line, then the text; the old prefix is
-// dropped, a marker already there is not doubled.
-func withMarker(text string) string {
-	t := strings.TrimSpace(text)
-	if strings.HasPrefix(t, AIMarker) {
-		return t
-	}
-	if strings.HasPrefix(t, legacyPrefix) {
-		t = strings.TrimSpace(strings.TrimPrefix(t, legacyPrefix))
-	}
-	return AIMarker + "\n" + t
+	return strings.Contains(body, AIMarker) || strings.Contains(body, legacyHTMLMarker) || strings.HasPrefix(body, legacyPrefix)
 }
 
 // StateOf is an issue's state: closed ones by their close reason (not planned = canceled, anything else = done),
@@ -314,15 +297,6 @@ func TransitionError(from, to string, t Transition) string {
 	}
 	if to == "done" && t.OpenSubs > 0 {
 		return fmt.Sprintf("还有 %d 个子 issue 开着：spec 覆盖了的由 PR 的 Refs 行一起关，没覆盖的留在父 issue 下，父 issue 翻 triage 接着评估", t.OpenSubs)
-	}
-	if parentBack && strings.TrimSpace(t.Comment) == "" {
-		return "父 issue 翻回 triage 要带 --comment：写清已合并的 PR 关了哪些子 issue、还剩哪些"
-	}
-	if NeedsComment[to] && strings.TrimSpace(t.Comment) == "" {
-		return "翻「backlog」要带 --comment：写清停在哪个阶段、分支叫什么，下一个会话靠它接上"
-	}
-	if from == "in-design" && to == "triage" && strings.TrimSpace(t.Comment) == "" {
-		return "翻回 triage 要带 --comment：写清设计里推翻了 spec 的哪一句、为什么，grill 靠它接上"
 	}
 	if t.Parent && to == "in-progress" {
 		if t.Spec == nil {
