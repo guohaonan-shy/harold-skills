@@ -51,7 +51,7 @@ test('evidence no longer repeats the unfamiliar-name rule (the fixed text owns i
 });
 
 test('grill checks each round for unfamiliar names via the fixed text without repeating the three-part test', () => {
-  const body = read('skills', 'productivity', 'grill', 'SKILL.md');
+  const body = read('skills', 'productivity', 'grill-with-everything', 'SKILL.md');
   const round = body.slice(0, body.indexOf('\n## '));
   assert.match(round, /发出前/, '出题处有发出前核对');
   assert.match(round, /题干和选项里/);

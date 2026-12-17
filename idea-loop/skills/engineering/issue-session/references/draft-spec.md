@@ -15,7 +15,7 @@ spec 写的是谈清了的事，所以先谈后写。
 
 1. 照「输入」查清现状、复现问题，读到相关代码；功能或改进类 issue 照 [feature-playbook.md](feature-playbook.md) 走第 1 步。列出要人定的：用户规则（`~/home/AGENTS.md`）「思考与决策」的「只由我做」「停下问我」里的每一件，方案做成什么样、解决到哪一步也算。其中「解决到哪一步」的选项里，只要有一项把方案的一部分推到另一个 issue，它就是范围题，推荐照 [scope-question.md](scope-question.md) 判：推出去的那部分挡不挡这次的目标，不拿改动大小当理由；且推到另开 issue 的选项同样先过 `idea-loop:issues` 的价值门槛并先写清真实痛点。开场 prompt 带来的、上个会话没答的、home 里已有的 spec 写着「需要 grill」「待定」的，都算进来，一起重摆。
 2. 一件都没有，或走「跟人定要 grill 的」里不停下的 bug 那一条：直接起草，不为了问而问。
-3. 有：调 `idea-loop:grill`，在回复正文里先用两三句写现状和目标，再摆第一轮题，用『推送』发一句话说要人定什么，停下等人。人答一轮问下一轮，到人确认理解一致为止；这之前不写 spec 文件。
+3. 有：调 `idea-loop:grill-with-everything`，在回复正文里先用两三句写现状和目标，再摆第一轮题，用『推送』发一句话说要人定什么，停下等人。人答一轮问下一轮，到人确认理解一致为止；这之前不写 spec 文件。
 4. 谈完按人的结论走：
    - 谈清了：调 `idea-loop:to-spec` 写。home 里已有 spec 的在原文件上改：定下的「待定」改写成决定，写上依据（人的原话），删掉「待定」两个字；删掉「需要 grill」那一行；牵出的 User Stories 和测试决策一起改。
    - 人决定不做：`dyna issues set <docs> canceled <号> --comment=<人的原话>`，再记进「不做」清单 `<docs>/records/out-of-scope/<slug>.md`（目录没有就建）：`type: record`，一个概念一份文件，写是什么、为什么不做（人的原话）、相关 issue 号；同一个概念已有记录，往里追加号码。记录写好就 `commit` 到 home，不经分支和 PR（`idea-loop:wiki-conventions` 的「知识库落地」）。然后删掉这份 spec 的目录（写了的话），不提交，回会话的「收尾」。
