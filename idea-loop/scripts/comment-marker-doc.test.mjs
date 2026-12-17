@@ -70,8 +70,6 @@ test('nothing in the plugin says a comment is posted on Claude\'s behalf or in a
   assert.deepEqual(hits, []);
 });
 
-// The comment rule (zero body markers, comment IDs in `<docs>/raw/issues/<号>.json`, delete-old-post-new via `--supersede`,
-// manual cleanup via `dyna issues clean`, internal triage/pause handoff in `<docs>/raw/issues/<号>.md`) lives once in `issues` 「评论」.
 test('the comment rule is written once in issues 「评论」 (zero markers, --supersede, clean, raw/issues home notes) and no doc references dyna issues hide or active markers', () => {
   const issues = all.find((f) => f.rel === 'skills/engineering/issues/SKILL.md').lines.join('\n');
   const section = issues.slice(issues.indexOf('## 评论'), issues.indexOf('## blocked by'));
