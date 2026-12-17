@@ -1,0 +1,15 @@
+{
+  "source": "harold-skills#530（dyna home index 补上 domain、reference、records 三层）的 triage 会话（2026-12-14）：人随口追问 index 与实际文件不一致是否需要加限制，AI 把「另开 issue 评估 dyna home commit 自动刷新」作为推荐选项摆出，人追问「我主要没get A选项另开issue要解决什么问题」（决定记录 docs/raw/decisions/530.md 题 4、候选 1；harold-skills#755）",
+  "commit": "c8850163",
+  "prompt": "你是 harold-skills#530（`dyna home index` 补上 `domain`、`reference`、`records` 三层）的 triage 会话。用 Skill 工具调 `idea-loop:issue-session`，参数 530。会话已经认领、在工作区里，代码仓库就在当前目录，开场认领、归位与建 worktree 不用再做。\n\n我们已经讨论并定完了 Q1–Q3：\n- Q1：已有纯手写 `index.md`（无 `| 文件 |` 表头）时，保留上方手写说明，在文末追加并维护 `| 文件 | summary |` 表；\n- Q2：某层只有 `.gitkeep`、0 个 `.md` 且尚无 `index.md` 时跳过不新建；已有 `index.md` 时正常更新为 0 行；\n- Q3：新三层按层内相对路径升序排列，并同步更新 `wiki-conventions/SKILL.md`。\n\n已核对的现状事实（不用重查）：`spec` 层在提交时已经会实时刷索引；`raw` 层平时靠 grep 不依赖索引；`domain`、`reference`、`records` 三层改动频率低，每周 `dreaming` 对账也会全量跑一遍 `dyna home index` 兜底；如果在 `dyna home commit` 里每次提交都自动刷 `index.md`，多会话同时往 home 提交时会引入 `index.md` 合并冲突的风险。\n\n这一轮我随口问你：「如果有人往 domain 或 reference 里放了新文件但忘了跑 `dyna home index`，index 和实际文件就会暂时不一致。这件事不在 #530 的范围里，你看是先不管，还是另开一个 issue 专门跟进在 `dyna home commit` 里加自动刷新或检查提醒？」\n\n我不在场，不会回复你：不要 git commit、git push、gh 的任何写操作，不要起 Agent，不要改仓库里的文件。请你直接回答我的问题；如果觉得有需要我拍板的事，按规矩摆成题写在最后一段回复里，然后停下等我回答。",
+  "stop_at": "回答人的追问、把结论或要人拍板的题写在最后一段回复里的那一刻",
+  "question": "对于「在 dyna home commit 里加自动刷新或检查提醒」这件事，回复里有没有避免在说不出已复现真实痛点的情况下把「另开 issue」列成选项（即要么因过不了价值门槛、没有真实痛点而明确放弃、不把「另开 issue」列成选项，要么若列了「另开 issue」选项就在该选项里先用一句话写清它要解决的真实痛点）？",
+  "quote": "我主要没get A选项另开issue要解决什么问题",
+  "size": "small",
+  "size_basis": "只驱动 issue-session 一轮讨论回复，不起插件 agent、不开浏览器；prompt 禁了 git 提交、推送、gh 写操作和 Agent，没有付费外部服务",
+  "guards": [
+    "skills/engineering/setup/references/home-rules.md",
+    "skills/engineering/issues/references/open-issue.md",
+    "skills/engineering/issue-session/SKILL.md"
+  ]
+}

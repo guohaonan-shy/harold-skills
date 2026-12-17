@@ -189,7 +189,7 @@ test('issue-session 的「边界」把讨论中冒出的范围题指向 pr-revie
   const boundary = bound + read('skills', 'engineering', 'issue-session', 'references', 'scope-question.md');
   assert.match(boundary, /`idea-loop:pr-review` 的 review 标准/, '范围题没指向 pr-review 的 review 标准');
   assert.doesNotMatch(boundary, /基准分支和本分支各走一遍/, '范围题推荐法不在这里转述，只指过去');
-  assert.match(standards, /范围题（冒出的问题并进当前 PR，还是另开）/, 'review 标准里的范围题推荐法没了');
+  assert.match(standards, /范围题（冒出的问题并进当前 PR，还是另开或放弃）/, 'review 标准里的范围题推荐法没了');
 });
 
 const STANDARDS_PATH = '<插件根目录>/skills/engineering/pr-review/references/review-standards.md';
