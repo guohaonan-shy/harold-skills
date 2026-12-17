@@ -97,8 +97,12 @@ test('规矩的归属: sixteen rules, each owned by one place', () => {
   for (const o of ['evidence', 'pr-review', 'wiki-conventions', 'issues', 'pr', 'tdd', 'dyna runtime show', 'writing-for-agents', 'implementer', 'dreaming', 'design-studio:ui-reviewer', 'design-studio:check-acceptance', 'dyna design acceptance result']) {
     assert.ok(owned.some((c) => c.includes(`\`${o}`)), `no row is owned by ${o}`);
   }
-  assert.equal(owned.filter((c) => c.startsWith('`issues`')).length, 3, 'status / body format, the comment marker and the Linear way are owned by issues');
-  assert.ok(rows.some((r) => /评论里的 idea-loop 标记/.test(r) && r.includes('`issues` 的「评论」')));
+  assert.equal(owned.filter((c) => c.startsWith('`issues`')).length, 3, 'status / body format, the public-comment & private-note rule, and the Linear way are owned by issues');
+  assert.ok(rows.every((r) => !/评论里的 idea-loop 标记/.test(r)), '规矩的归属表不应保留已废止的「评论里的 idea-loop 标记」');
+  assert.ok(
+    rows.some((r) => /零标记/.test(r) && /raw\/issues\/<号>\.md/.test(r) && r.includes('`issues` 的「评论」')),
+    '规矩的归属表应把公共评论零标记与私有笔记（raw/issues/<号>.md）归到 `issues` 的「评论」',
+  );
   assert.ok(rows.some((r) => /Linear 项目上怎么读写 issue/.test(r) && r.includes('`issues` 的 Linear 做法')));
   assert.ok(rows.some((r) => /暂缓的设计/.test(r) && r.includes('`design-studio:design-overall`')));
   assert.ok(rows.some((r) => /第 1 轮 review 把实现期间开的存量 issue/.test(r) && r.includes('`pr-review`')));

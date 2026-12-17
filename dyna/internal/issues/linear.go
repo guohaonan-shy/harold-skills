@@ -925,10 +925,16 @@ const mutationCommentCreate = `mutation($input: CommentCreateInput!) {
   }
 }`
 
-// Comment posts a plain comment on a Linear issue without GitHub's HTML comment marker.
+// Comment posts a comment on a Linear issue and returns its URL.
 func (c *LinearClient) Comment(issueID, body string) (string, error) {
+	_, url, err := c.CommentWithID(issueID, body)
+	return url, err
+}
+
+// CommentWithID posts a comment on a Linear issue and returns its ID and URL.
+func (c *LinearClient) CommentWithID(issueID, body string) (string, string, error) {
 	if strings.TrimSpace(issueID) == "" {
-		return "", fmt.Errorf("Linear issue 标识不能为空")
+		return "", "", fmt.Errorf("Linear issue 标识不能为空")
 	}
 	var resp struct {
 		CommentCreate struct {
@@ -946,13 +952,13 @@ func (c *LinearClient) Comment(issueID, body string) (string, error) {
 		},
 	}
 	if err := c.doJSON(mutationCommentCreate, vars, &resp); err != nil {
-		return "", err
+		return "", "", err
 	}
 	if !resp.CommentCreate.Success {
-		return "", fmt.Errorf("Linear 评论失败（commentCreate 返回 success=false）")
+		return "", "", fmt.Errorf("Linear 评论失败（commentCreate 返回 success=false）")
 	}
 	if resp.CommentCreate.Comment != nil {
-		return resp.CommentCreate.Comment.URL, nil
+		return resp.CommentCreate.Comment.ID, resp.CommentCreate.Comment.URL, nil
 	}
-	return "", nil
+	return "", "", nil
 }

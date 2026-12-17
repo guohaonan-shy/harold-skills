@@ -60,7 +60,7 @@ awk 'f>=2; /^---$/{f++}' <文件> | LC_ALL=en_US.UTF-8 wc -m
 | 证据怎么写、配什么图 | `evidence` |
 | 知识库落地、项目目录、frontmatter、术语表 | `wiki-conventions` |
 | issue 的状态、正文格式、blocked by | `issues` |
-| 评论里的 idea-loop 标记（读最近一条带标记的、写时自带） | `issues` 的「评论」 |
+| issue 公共评论（零标记、home 记 ID 删旧发新、`clean`）与私有笔记（`<docs>/raw/issues/<号>.md`） | `issues` 的「评论」 |
 | Linear 项目上怎么读写 issue | `issues` 的 Linear 做法 |
 | 暂缓的设计（问人要不要接着做、复制回中间物目录、接上中断恢复） | `design-studio:design-overall` |
 | 第 1 轮 review 把实现期间开的存量 issue 列进「已按规则处理」 | `pr-review` 的 Review 汇报 |

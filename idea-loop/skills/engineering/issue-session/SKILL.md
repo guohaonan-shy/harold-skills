@@ -24,8 +24,8 @@ argument-hint: "<issue 号>"
 
 ## 开场
 
-1. **在哪**：开在项目 clone 里（调度这样开）的，第 4 步自己建 worktree；已在只给你用的 worktree 里就用它；跟别的会话共用的，停下告诉人。
-2. **认领**：读 issue 全文和评论（`dyna issues read <docs> $ARGUMENTS`；读哪条评论接上次，照 `idea-loop:issues` 的「评论」；子 issue 调它看「一组」），`dyna issues show <docs> $ARGUMENTS` 看状态、PR、spec、分支（triage 阶段 `branch: null` 是正常的）。按状态走：
+1. **在哪**：在项目 clone 里第 4 步自建 worktree；已在专用 worktree 里就用它；与他会话共用则停下告诉人。
+2. **认领**：`dyna issues show <docs> $ARGUMENTS` 读状态/分支/spec/PR（triage 阶段 `branch: null`）；有 `<docs>/raw/issues/$ARGUMENTS.md` 就读；`dyna issues read <docs> $ARGUMENTS` 读全文与评论（照 `idea-loop:issues` 的「评论」；子 issue 调它看「一组」）。按状态走：
    - backlog：人在接手它。`dyna issues set <docs> triage $ARGUMENTS`，走 triage 会话；triage 为「不用」（`set triage` 被拒）则留在 backlog、照 triage 会话评估并按其第 3 步翻 todo 去「收尾」。
    - triage：人在接着评估，走 triage 会话。
    - in-design：走设计会话（调度开出来的就是它）。
@@ -36,21 +36,21 @@ argument-hint: "<issue 号>"
 3. **归位**：用『会话管理』的「分组」把自己归到认领后状态对应的分组，标题改成「<仓库名>#<号> <标题>」；没有分组就跳过。
 4. **自己的 worktree**（开在 clone 里才做）：`dyna worktree add <号>-<slug> --repo <clone> --base <主分支>`，照『会话管理』的「进自己的 worktree」进去；triage 会话不切分支，知识库落地见 `idea-loop:wiki-conventions`（参数见 [references/own-worktree.md](references/own-worktree.md)）。
 
-完成条件：会话在自己的 worktree 里、在当前路的分组里（没有分组就免），issue 状态是这条路认领成的那个。
+完成条件：在专用 worktree 与对应分组里（无分组免），状态已认领。
 
 ## triage 会话
 
-1. **先 grill，再起草**：输入是 issue 全文和分拣贴的证据评论；bug 走 [bug](references/bug-playbook.md)、功能与改进走 [功能](references/feature-playbook.md) playbook。照 [draft-spec.md](references/draft-spec.md) 的「先跟人谈清」：查清事实，有要人定的调 `idea-loop:grill` 谈清，再调 `idea-loop:to-spec` 写 spec、自校验、提交到 home；关掉、先放着也照它。
-2. **设计**：不碰 UI 或已有摘要跳过；有「前端交互」照 [design-session.md](references/design-session.md) 判档：轻档写摘要去第 3 步；重档写档位并 `dyna issues set <docs> in-design $ARGUMENTS --comment=<home 提交号>`，收尾。
-3. **交给调度**：`dyna issues set <docs> todo $ARGUMENTS --comment=<spec 已提交到 home <提交号>>`，去「收尾」。被拒时，照它说的还差什么回去补。
+1. **先 grill，再起草**：输入是 issue 全文、评论与私有笔记；bug 走 [bug](references/bug-playbook.md)、功能与改进走 [功能](references/feature-playbook.md) playbook。照 [draft-spec.md](references/draft-spec.md) 的「先跟人谈清」：查清事实，有要人定的调 `idea-loop:grill` 谈清，再调 `idea-loop:to-spec` 写 spec、自校验、提交到 home；关掉、先放着也照它。
+2. **设计**：不碰 UI 或已有摘要跳过；有「前端交互」照 [design-session.md](references/design-session.md) 判档：轻档写摘要去第 3 步；重档写档位、照第 3 步发摘要（注明设计待冻结）后 `dyna issues set <docs> in-design $ARGUMENTS`，收尾。
+3. **交给调度**：发最终方案摘要（目标、要点与不做项，不写路径和提交号）：`dyna issues note <docs> $ARGUMENTS <摘要文件> --supersede`；再 `dyna issues set <docs> todo $ARGUMENTS`，去「收尾」。被拒时补齐。完成条件：摘要已发、旧评已删、状态已翻。
 
 ## 设计会话
 
-照 [design-session.md](references/design-session.md) 调 `design-studio:design-overall`。完成条件：冻结或轻档摘要提交到 home。`dyna issues set <docs> todo $ARGUMENTS --comment=<home 提交号>`，收尾。
+照 [design-session.md](references/design-session.md) 调 `design-studio:design-overall`。完成条件：冻结或轻档摘要提交到 home。仅改了方案时 `dyna issues note <docs> $ARGUMENTS <摘要文件> --supersede` 发更新摘要，否则不发评论；`dyna issues set <docs> todo $ARGUMENTS`，收尾。
 
 ## todo 会话
 
-bug 走 [bug](references/bug-playbook.md)、功能与改进走 [功能](references/feature-playbook.md) playbook。home 里已有 spec 就读它；没有就调 `idea-loop:to-spec` 起草，上下文是 issue 全文和评论，再照 [references/draft-spec.md](references/draft-spec.md) 做，提交到 home。要把 issue 交回的（起草中冒出了要人定的；碰 UI 无摘要）照 [hand-back.md](references/hand-back.md) 翻状态，去「收尾」。spec 就绪后去「实现」。
+bug 走 [bug](references/bug-playbook.md)、功能与改进走 [功能](references/feature-playbook.md) playbook。home 里已有 spec 就读它；没有就调 `idea-loop:to-spec` 起草，上下文是 issue 全文、公共评论与私有笔记，再照 [references/draft-spec.md](references/draft-spec.md) 做，提交到 home。要把 issue 交回的（起草中冒出了要人定的；碰 UI 无摘要）照 [hand-back.md](references/hand-back.md) 翻状态，去「收尾」。spec 就绪后去「实现」。
 
 ## 实现
 
@@ -71,5 +71,5 @@ issue 关了（done、canceled）、翻出这一路或先放着后，照 [refere
 ## 边界
 
 - 只做这一个 issue。路上发现的别的问题，先过 `idea-loop:issues` 的价值门槛，真有痛点且值得做才照 `idea-loop:issues` 的「开一个 issue」开出去，低痛点直接放弃不记。
-- 任何时候停下问人，先照会话已加载的用户规则（`~/home/AGENTS.md`）的「停下问我」。两道题以上、或要先讲背景的，照 `idea-loop:grill` 的问法写在正文里；弹框只放一道短的单选题。讨论中冒出范围题（并进当前 PR 还是另开）时，读 [references/scope-question.md](references/scope-question.md)。
+- 停下问人照用户规则「停下问我」；两道题以上或要讲背景的照 `idea-loop:grill` 的问法写在正文里，弹框只放短单选。讨论中冒出范围题（并进当前 PR 还是另开）时，读 [references/scope-question.md](references/scope-question.md)。
 - issue 的状态只走 `issues`；分组只移动你自己。

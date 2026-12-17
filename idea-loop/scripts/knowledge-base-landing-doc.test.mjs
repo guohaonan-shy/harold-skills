@@ -54,6 +54,9 @@ test('the places that used to land a stage on its own point at wiki-conventions�
     'skills/engineering/pr-review/references/design-change.md',
     'skills/engineering/pr-review/SKILL.md',
     'skills/productivity/retro/SKILL.md',
+    'skills/engineering/issue-session/references/hold.md',
+    'skills/engineering/issue-session/references/night-mode.md',
+    'agents/issue-triager.md',
   ]) assert.match(read(f), /知识库落地/, `${f} does not point at 知识库落地`);
 });
 
@@ -103,7 +106,7 @@ test('an issue session cuts no branch for triage: the spec goes to home, the bra
   const session = read('skills/engineering/issue-session/SKILL.md') + read('skills/engineering/issue-session/references/branch-and-pr.md');
   assert.match(session, /triage 会话不切分支/);
   assert.match(session, /branch: null/);
-  assert.match(session, /spec 已提交到 home <提交号>/);
+  assert.match(session, /spec 已提交到 home/);
   assert.match(session, /从 `origin\/<主分支>` 新建/, 'a branch that exists nowhere is cut from the base branch');
   assert.match(session, /第一次要写代码/);
   assert.doesNotMatch(session, /spec、设计、工单和代码都提交在这一条分支上/);

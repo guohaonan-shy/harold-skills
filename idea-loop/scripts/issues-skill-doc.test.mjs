@@ -34,7 +34,7 @@ test('the body names every state, the five required body sections, backlog / blo
   for (const h of ['## 背景', '## 问题', '## 证据', '## 影响范围', '## 从哪发现']) assert.ok(body.includes(h), h);
   assert.match(body, /先放着/);
   assert.match(body, /blocked by/);
-  assert.match(body, /--comment=/);
+  assert.match(body, /--comment/);
   // the arguments are read from `--help`, not copied into the body: the body only points there
   assert.match(body, /dyna issues --help/);
   assert.doesNotMatch(body, /^dyna issues (labels|type|show|check|set|candidates|reconcile|queues|migrate|body|priority|backlog|note) +</m, 'the command table is back');
@@ -63,8 +63,8 @@ test('in-design: the state table says what it is and the workflow notes cover wh
   const statusSec = body.split(/^## 状态\s*$/m)[1].split(/^## /m)[0];
   assert.match(statusSec, /\| triage \| [^|\n]*碰 UI[^|\n]*翻 in-design[^|\n]*\|/, 'triage → in-design');
   assert.match(statusSec, /\| in-design \| [^|\n]*碰 UI[^|\n]*(冻结|轻档摘要)[^|\n]*\|/, 'the state row says it is for a UI spec until design is ready');
-  assert.match(statusSec, /`in-design` 设计推翻 spec 时带评论回 `triage`/, 'in-design → triage needs a comment');
-  assert.match(statusSec, /碰 UI 且无冻结\/轻档摘要时带评论退回 `triage` \/ `in-design`/, 'in-progress → in-design');
+  assert.match(statusSec, /`in-design` 设计推翻 spec 时写私有笔记回 `triage`/, 'in-design → triage writes private note');
+  assert.match(statusSec, /碰 UI 且无冻结\/轻档摘要时写私有笔记退回 `triage` \/ `in-design`/, 'in-progress → triage / in-design writes private note');
   assert.match(statusSec, /`?in-design`?\s*不用|不用\s*`?in-design`?/, 'a project that disables in-design does design in todo session');
   assert.match(statusSec, /`dyna issues set` \/ `check` 强制核对/, 'preconditions are enforced by the command');
 });
@@ -112,4 +112,18 @@ test('the repo ISSUE_TRACKER.md has a choice for triage the command line can rea
 test('the issues SKILL.md points at its own reference for category and spec details', () => {
   assert.match(body, /references\/category-and-spec\.md/);
   assert.ok(existsSync(join(skillDir, 'references', 'category-and-spec.md')));
+});
+
+test('评论 section states zero body markers, home ID index, --supersede, dyna issues clean, and private handoff notes', () => {
+  const commentSec = body.slice(body.indexOf('## 评论'), body.indexOf('## blocked by'));
+  assert.match(commentSec, /零隐藏标记/);
+  assert.match(commentSec, /<docs>\/raw\/issues\/<号>\.json/);
+  assert.match(commentSec, /<docs>\/raw\/issues\/<号>\.md/);
+  assert.match(commentSec, /--supersede/);
+  assert.match(commentSec, /dyna issues clean/);
+  assert.doesNotMatch(commentSec, /dyna issues hide/);
+  assert.match(commentSec, /dyna issues show/);
+  const linear = read(skillDir, 'references', 'linear.md');
+  assert.match(linear, /零隐藏标记/);
+  assert.match(linear, /commentDelete/);
 });
