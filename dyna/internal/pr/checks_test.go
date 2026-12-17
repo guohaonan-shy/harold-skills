@@ -183,12 +183,9 @@ func TestChecksWaitsWhenPRHeadLagsBehindRemoteRef(t *testing.T) {
 	h := &harness{
 		refSHA: "sha-new",
 		views: []viewStep{
-			// First two polls: PR still points to old SHA whose checks already passed long ago.
 			{headSHA: "sha-old", checks: []rollupItem{checkRunItem("test", "COMPLETED", "SUCCESS", oldDone)}},
 			{headSHA: "sha-old", checks: []rollupItem{checkRunItem("test", "COMPLETED", "SUCCESS", oldDone)}},
-			// Third poll (t=30s): PR updates to new SHA, checks are pending.
 			{headSHA: "sha-new", checks: []rollupItem{checkRunItem("test", "IN_PROGRESS", "", time.Time{})}},
-			// Fourth poll (t=45s): new SHA checks pass, grace starts from t=30s so waits until t>=90s and stable.
 			{headSHA: "sha-new", checks: []rollupItem{checkRunItem("test", "COMPLETED", "SUCCESS", newDone)}},
 		},
 	}
@@ -196,7 +193,6 @@ func TestChecksWaitsWhenPRHeadLagsBehindRemoteRef(t *testing.T) {
 	if code != 0 || strings.TrimSpace(out) != "green" {
 		t.Fatalf("out %q code %d waited %s", out, code, waited)
 	}
-	// Head matched at 30s, grace is 60s from match -> at least 90s.
 	if waited < 90*time.Second {
 		t.Fatalf("expected grace period from head match (at least 90s), got %s", waited)
 	}
@@ -262,14 +258,11 @@ func TestChecksDoesNotReturnGreenDuringGraceWhenPartialChecksPass(t *testing.T) 
 	h := &harness{
 		refSHA: "sha-new",
 		views: []viewStep{
-			// t=0s: only fast skipped check registered
 			{headSHA: "sha-new", checks: []rollupItem{checkRunItem("linear-e2e", "COMPLETED", "SKIPPED", recent)}},
-			// t=15s: slow workflow registers as pending
 			{headSHA: "sha-new", checks: []rollupItem{
 				checkRunItem("linear-e2e", "COMPLETED", "SKIPPED", recent),
 				checkRunItem("behavior", "IN_PROGRESS", "", time.Time{}),
 			}},
-			// t=30s+: both pass
 			{headSHA: "sha-new", checks: []rollupItem{
 				checkRunItem("linear-e2e", "COMPLETED", "SKIPPED", recent),
 				checkRunItem("behavior", "COMPLETED", "SUCCESS", testStart.Add(25*time.Second)),
@@ -294,12 +287,10 @@ func TestChecksRequiresStableListAfterGrace(t *testing.T) {
 			{headSHA: "sha-new", checks: []rollupItem{checkRunItem("a", "COMPLETED", "SUCCESS", recent)}},
 			{headSHA: "sha-new", checks: []rollupItem{checkRunItem("a", "COMPLETED", "SUCCESS", recent)}},
 			{headSHA: "sha-new", checks: []rollupItem{checkRunItem("a", "COMPLETED", "SUCCESS", recent)}},
-			// t=60s: list changes right at grace boundary -> must wait one more poll to confirm stability
 			{headSHA: "sha-new", checks: []rollupItem{
 				checkRunItem("a", "COMPLETED", "SUCCESS", recent),
 				checkRunItem("b", "COMPLETED", "SUCCESS", testStart.Add(58*time.Second)),
 			}},
-			// t=75s: same list again -> now stable and green
 			{headSHA: "sha-new", checks: []rollupItem{
 				checkRunItem("a", "COMPLETED", "SUCCESS", recent),
 				checkRunItem("b", "COMPLETED", "SUCCESS", testStart.Add(58*time.Second)),
@@ -324,12 +315,10 @@ func TestChecksWaitsForActiveCheckSuiteButIgnoresZeroRunSuites(t *testing.T) {
 			{headSHA: "sha-new", checks: []rollupItem{checkRunItem("scope", "COMPLETED", "SUCCESS", oldDone)}},
 		},
 		suiteSteps: [][]checkSuiteItem{
-			// Poll 1: github-actions suite still in_progress (downstream job not yet created)
 			{
 				{Status: "queued", LatestCheckRunsCount: 0},
 				{Status: "in_progress", LatestCheckRunsCount: 1},
 			},
-			// Poll 2: github-actions suite completed; third-party app suite remains queued with 0 runs
 			{
 				{Status: "queued", LatestCheckRunsCount: 0},
 				{Status: "completed", LatestCheckRunsCount: 1},
