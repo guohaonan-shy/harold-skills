@@ -26,8 +26,8 @@
 |---|---|
 | 代码逻辑、接口、命令行 | 「逻辑、接口、命令行」 |
 | 界面 | 「界面」，用『浏览器』能力走用户路径；冻结画布像素对照仍归 `design-studio:ui-reviewer` |
-| 受影响既有用户路径（设计档案命中） | 照 `idea-loop:verifier`「受影响用户路径全量回归」全量走完（不抽样、不设条数上限，含孤立状态，失败时对照基准分支） |
-| 埋点与遥测 | 「埋点与遥测上报」，严禁使用生产 key，优先与对应用户路径同趟执行 |
+| 受影响既有用户路径（设计档案命中） | 按 [verifier-paths-tracking.md](verifier-paths-tracking.md)「受影响用户路径全量回归」执行 |
+| 埋点与遥测 | 「埋点与遥测上报」（严禁使用生产 key；触发与判定见 [verifier-paths-tracking.md](verifier-paths-tracking.md)） |
 | skill、agent 文档 | 照 spec「杠杆诊断」各处「验证：」行跑（回放、目标用例、检查），不改行为的写「行为没变」 |
 | AI 行为（prompt、工具行为、发给模型的上下文或请求、workflow 升级） | 照 `idea-loop:verifier`「逐件双边验证」的 AI 行为规则双边跑齐 spec 冻结的修好与没退化评测、处置缺样本 |
 | 声称更快、更省的 | 「性能、速度、省 token」 |

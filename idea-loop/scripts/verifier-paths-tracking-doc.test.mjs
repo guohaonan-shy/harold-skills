@@ -73,6 +73,15 @@ test('global-verify.md covers inputs, 8-minute cap, no prod key, hand-back check
   assert.match(globalVerify, /原始记录|捕获/);
   assert.match(globalVerify, /不起跨模型评审/);
   assert.match(globalVerify, /回工单/);
+  const affectedRow = globalVerify.split('\n').find((l) => l.startsWith('| 受影响既有用户路径'));
+  assert.ok(affectedRow, 'global-verify.md has an affected-journeys row');
+  assert.match(affectedRow, /\[verifier-paths-tracking\.md\]\(verifier-paths-tracking\.md\)/);
+  assert.doesNotMatch(affectedRow, /不设条数上限|孤立状态|对照基准分支/);
+  const trackingRow = globalVerify.split('\n').find((l) => l.startsWith('| 埋点与遥测'));
+  assert.ok(trackingRow, 'global-verify.md has a tracking row');
+  assert.match(trackingRow, /\[verifier-paths-tracking\.md\]\(verifier-paths-tracking\.md\)/);
+  assert.match(trackingRow, /严禁使用生产 key/);
+  assert.doesNotMatch(trackingRow, /优先与对应用户路径同趟执行/);
   const smallFixRow = globalVerify.split('\n').find((l) => l.startsWith('| 小修'));
   assert.ok(smallFixRow, 'global-verify.md has a 小修 row');
   assert.match(smallFixRow, /受影响路径/);
