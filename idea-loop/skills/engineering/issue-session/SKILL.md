@@ -40,7 +40,7 @@ argument-hint: "<issue 号>"
 
 ## triage 会话
 
-1. **先 grill，再起草**：输入是 issue 全文、评论与私有笔记；bug 走 [bug](references/bug-playbook.md)、功能与改进走 [功能](references/feature-playbook.md) playbook。照 [draft-spec.md](references/draft-spec.md) 的「先跟人谈清」：查清事实，有要人定的调 `idea-loop:grill` 谈清，再调 `idea-loop:to-spec` 写 spec、自校验、提交到 home；关掉、先放着也照它。
+1. **先 grill，再起草**：输入是 issue 全文、评论与私有笔记；bug 走 [bug](references/bug-playbook.md)、功能与改进走 [功能](references/feature-playbook.md) playbook。照 [draft-spec.md](references/draft-spec.md) 的「先跟人谈清」：查清事实，有要人定的调 `idea-loop:grill-with-everything` 谈清，再调 `idea-loop:to-spec` 写 spec、自校验、提交到 home；关掉、先放着也照它。
 2. **设计**：不碰 UI 或已有摘要跳过；有「前端交互」照 [design-session.md](references/design-session.md) 判档：轻档写摘要去第 3 步；重档写档位、照第 3 步发摘要（注明设计待冻结）后 `dyna issues set <docs> in-design $ARGUMENTS`，收尾。
 3. **交给调度**：发最终方案摘要（目标、要点与不做项，不写路径和提交号）：`dyna issues note <docs> $ARGUMENTS <摘要文件> --supersede`；再 `dyna issues set <docs> todo $ARGUMENTS`，去「收尾」。被拒时补齐。完成条件：摘要已发、旧评已删、状态已翻。
 
@@ -71,5 +71,5 @@ issue 关了（done、canceled）、翻出这一路或先放着后，照 [refere
 ## 边界
 
 - 只做这一个 issue。路上发现的别的问题，先过 `idea-loop:issues` 的价值门槛，真有痛点且值得做才照 `idea-loop:issues` 的「开一个 issue」开出去，低痛点直接放弃不记。
-- 停下问人照用户规则「停下问我」；两道题以上或要讲背景的照 `idea-loop:grill` 的问法写在正文里，弹框只放短单选。讨论中冒出范围题（并进当前 PR 还是另开）时，读 [references/scope-question.md](references/scope-question.md)。
+- 停下问人照用户规则「停下问我」；两道题以上或要讲背景的照 `idea-loop:grill-with-everything` 的问法写在正文里，弹框只放短单选。讨论中冒出范围题（并进当前 PR 还是另开）时，读 [references/scope-question.md](references/scope-question.md)。
 - issue 的状态只走 `issues`；分组只移动你自己。

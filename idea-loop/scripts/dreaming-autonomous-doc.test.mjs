@@ -189,7 +189,7 @@ test('GLOSSARY.md: dreaming corrects a definition or deletes a dead term by itse
   assert.match(line, /订正定义|订正/);
   assert.match(line, /删词条|删除/);
   assert.doesNotMatch(docsReconcile, /逐条问人/);
-  assert.match(line, /idea-loop:grill/);
+  assert.match(line, /idea-loop:grill-with-everything/);
   assert.match(line, /出现在代码里，`报警`/);
   const rule = homeRules.split('\n').find((l) => l.includes('术语的起名、改名、定稿')) ?? '';
   assert.ok(rule, 'home-rules.md lost the 术语 line');

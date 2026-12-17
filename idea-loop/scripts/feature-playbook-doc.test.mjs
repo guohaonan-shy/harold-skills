@@ -56,18 +56,15 @@ test('feature playbook covers recognition rules, five steps with step-1 done con
   assert.match(stepsBlock, /覆盖 issue 原文[^\n]*核心功能分叉/);
   assert.match(stepsBlock, /不要在调研前[^\n]*砍掉[^\n]*跳过[^\n]*调研/);
   assert.match(stepsBlock, /发第一轮题前必须先实际调用『交互浏览器』或『浏览器』/);
-  assert.match(stepsBlock, /摆出来聊[^\n]*『交互浏览器』的「把一页摆给人看」/);
   assert.match(stepsBlock, /延迟加载/);
   assert.match(stepsBlock, /仅靠网页搜索[^\n]*不算完成第 1 步/);
   assert.match(stepsBlock, /实访记录[^\n]*<docs>\/raw\//);
   assert.match(stepsBlock, /第一轮回复[^\n]*显式单列[^\n]*待澄清问题与潜在坑/);
   assert.match(stepsBlock, /各家一样/);
   assert.match(stepsBlock, /没找到：<搜了什么>/);
-  assert.match(stepsBlock, /阐明问题[^\n]*不再另做一轮竞品调研/);
-  assert.match(stepsBlock, /用完即弃的单文件低保真可交互 HTML 原型/);
-  assert.match(stepsBlock, /2–3 个方案变体切换/);
-  assert.match(stepsBlock, /不当设计真相/);
-  assert.match(stepsBlock, /\.tmp\/issue-session\//);
+  assert.match(stepsBlock, /idea-loop:grill-with-everything[^\n]*「原型」/);
+  assert.match(stepsBlock, /对话内嵌可交互 HTML 原型/);
+  assert.match(stepsBlock, /DESIGN\.md/);
   assert.match(stepsBlock, /「已按规则处理」的四类/);
   assert.match(stepsBlock, /raw/);
 
@@ -118,10 +115,21 @@ test('setup home-rules.md has the exact standalone example verification rule', (
   assert.ok(comm.includes(expectedExample), 'setup home-rules.md 「沟通」 missing exact standalone 「例子」 rule');
 });
 
+test('grill-with-everything carries the prototype playbook (LOGIC + UI, inline in chat, DESIGN.md aligned, throwaway)', () => {
+  const grill = read('skills', 'productivity', 'grill-with-everything', 'SKILL.md');
+  const proto = read('skills', 'productivity', 'grill-with-everything', 'references', 'prototype.md');
+  assert.match(grill, /references\/prototype\.md/);
+  assert.match(proto, /LOGIC/);
+  assert.match(proto, /UI/);
+  assert.match(proto, /嵌在对话里/);
+  assert.match(proto, /DESIGN\.md[^\n]*已有组件/);
+  assert.match(proto, /用完即弃/);
+});
+
 test('README mentions feature-playbook and the verified/assumed option example rule', () => {
   const readme = read('README.md');
   assert.match(readme, /references\/feature-playbook\.md/);
   assert.match(readme, /human-named products/);
-  assert.match(readme, /low-fi interactive HTML prototype/);
+  assert.match(readme, /inline interactive HTML prototype/);
   assert.match(readme, /假设/);
 });

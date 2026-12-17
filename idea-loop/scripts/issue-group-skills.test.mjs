@@ -81,12 +81,12 @@ test('issue-session：triage 会话读分拣笔记、调 to-spec 起草并照 dr
   assert.match(md, /<docs>\/raw\/issues\/\$ARGUMENTS\.md/);
   // #646：triage 会话先 grill、谈清了才写 spec；倒过来时人只能在会话自己选好的方案上挑错。
   const step1 = md.slice(md.indexOf('## triage 会话'), md.indexOf('## 设计会话')).split('\n').find((l) => l.startsWith('1. '));
-  assert.ok(step1.indexOf('idea-loop:grill') > 0 && step1.indexOf('idea-loop:grill') < step1.indexOf('idea-loop:to-spec'), 'triage 会话第 1 步：grill 在 to-spec 前面');
+  assert.ok(step1.indexOf('idea-loop:grill-with-everything') > 0 && step1.indexOf('idea-loop:grill-with-everything') < step1.indexOf('idea-loop:to-spec'), 'triage 会话第 1 步：grill 在 to-spec 前面');
   assert.match(step1, /references\/draft-spec\.md/);
   const draft = readFileSync(join(root, 'skills/engineering/issue-session/references/draft-spec.md'), 'utf8');
   assert.ok(draft.indexOf('## 先跟人谈清') > draft.indexOf('## 输入') && draft.indexOf('## 先跟人谈清') < draft.indexOf('## 自己校验'), 'draft-spec：谈清在输入之后、校验之前');
   assert.match(draft, /<docs>\/raw\/issues\/<号>\.md/, 'draft-spec 优先读 home 私有分拣笔记');
-  assert.match(md.slice(md.indexOf('## 边界')), /两道题以上[^\n]*`idea-loop:grill` 的问法写在正文里/);
+  assert.match(md.slice(md.indexOf('## 边界')), /两道题以上[^\n]*`idea-loop:grill-with-everything` 的问法写在正文里/);
   assert.match(md, /调 `idea-loop:to-spec` 起草，上下文是 issue 全文、公共评论与私有笔记，再照 \[references\/draft-spec\.md\]/);
   const handBack = readFileSync(join(root, 'skills/engineering/issue-session/references/hand-back.md'), 'utf8');
   assert.match(handBack, /<docs>\/raw\/issues\/\$ARGUMENTS\.md[^\n]*issues set <docs> triage \$ARGUMENTS(?![^\n]*--comment=)/, 'todo 会话把冒出要人定的写进私有笔记并翻回 triage，做法在 hand-back.md');
