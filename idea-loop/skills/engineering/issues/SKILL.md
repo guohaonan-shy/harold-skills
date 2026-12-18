@@ -78,8 +78,8 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 
 - **被别的 issue 挡**：用平台的 blocked by；调度跳过还被挡着的 todo。
 - **相关**：用平台的 relates to：`dyna issues related add / remove / list`。
-- **等人给条件**：发公共评论「等你：X」，`dyna issues set <docs> backlog <号>`。
-- **先放着**：停在哪、在等什么写进 `<docs>/raw/issues/<号>.md` 提交到 home，再 `dyna issues set <docs> backlog <号>`（不发公共评论）。
+- **等外部唤醒**（等发版后特有收尾、等同事或外部 bot 回复）：**不动 issue 状态**，工作区进 `Blocked`（`dyna session block`）；需要外部回复时同步用 `dyna issues note` 发公共评论「等你：X」。
+- **先放着**（仅主观先放着或无限期暂缓）：停在哪、原因写进 `<docs>/raw/issues/<号>.md` 提交到 home，再 `dyna issues set <docs> backlog <号>`（不发公共评论）。
 
 ## 开一个 issue
 

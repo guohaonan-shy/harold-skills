@@ -323,6 +323,7 @@ func TestAnUnknownGroupIsRefusedBeforeOrcaIsCalledAndDefaultGroupsMapWithoutATab
 		{"in-design", "status-7"},
 		{"in-progress", "in-progress"},
 		{"in-review", "in-review"},
+		{"blocked", "status-6"},
 		{"done", "completed"},
 	}
 	for _, tc := range defaults {

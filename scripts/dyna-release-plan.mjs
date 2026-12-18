@@ -132,7 +132,7 @@ export function failureAlert({ date, step, runUrl, open }) {
     ? `又一次失败在「${step}」：${runUrl}`
     : [
         '## 背景',
-        '每天北京时间 04:00 的发版工作流（.github/workflows/release.yml）把 main 上 CI 通过的改动发成 dyna Release、升插件版本，再 fast-forward 推到 release 分支。任一步失败就停在那一步，不推 release。',
+        '每日发版工作流（.github/workflows/release.yml）把 main 上 CI 通过的改动发成 dyna Release、升插件版本，再 fast-forward 推到 release 分支。任一步失败就停在那一步，不推 release。',
         '',
         '## 问题',
         `${date} 的发版停在「${step}」：这一天的改动没有发出去。`,

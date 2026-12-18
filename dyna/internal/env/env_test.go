@@ -30,6 +30,7 @@ func TestEnvVarName(t *testing.T) {
 		"dispatch.cap.in-review":   "IDEA_LOOP_DISPATCH_CAP_IN_REVIEW",
 		"dispatch.periods":         "IDEA_LOOP_DISPATCH_PERIODS",
 		"dispatch.skip":            "IDEA_LOOP_DISPATCH_SKIP",
+		"orca.status.blocked":      "IDEA_LOOP_ORCA_STATUS_BLOCKED",
 		"orca.status.in-design":    "IDEA_LOOP_ORCA_STATUS_IN_DESIGN",
 	}
 	for key, want := range cases {
@@ -169,6 +170,44 @@ func TestValidateOrcaStatusInDesign(t *testing.T) {
 	}
 }
 
+func TestValidateOrcaStatusBlockedAndResolve(t *testing.T) {
+	rt := fakeRT(nil, "")
+	for _, good := range []string{"status-6", "status-99", "  status-12  ", "custom_col.1"} {
+		v, disp, err := env.Validate(env.KeyOrcaStatusBlocked, good, rt)
+		want := strings.TrimSpace(good)
+		if err != nil || v != want || disp != want {
+			t.Errorf("orca.status.blocked=%q: got (%#v, %q, %v), want %q", good, v, disp, err, want)
+		}
+	}
+	for _, bad := range []string{"", "   ", "-status", "status 6", "`status-6`", "a/b"} {
+		if _, _, err := env.Validate(env.KeyOrcaStatusBlocked, bad, rt); err == nil {
+			t.Errorf("orca.status.blocked=%q: want error, got nil", bad)
+		}
+	}
+
+	homeDir := t.TempDir()
+	envMap := func(m map[string]string) env.Lookup { return func(k string) string { return m[k] } }
+	res, err := env.Resolve(env.KeyOrcaStatusBlocked, env.ResolveOptions{HomeDir: homeDir, Lookup: envMap(nil), Runtime: rt})
+	if err != nil || res.Value != "status-6" || res.Source != env.SourceDefault {
+		t.Fatalf("default orca.status.blocked: %+v %v", res, err)
+	}
+	if err := env.WriteFile(homeDir, map[string]any{env.KeyOrcaStatusBlocked: "status-99"}); err != nil {
+		t.Fatal(err)
+	}
+	res, err = env.Resolve(env.KeyOrcaStatusBlocked, env.ResolveOptions{HomeDir: homeDir, Lookup: envMap(nil), Runtime: rt})
+	if err != nil || res.Value != "status-99" || res.Source != env.SourceConfig {
+		t.Fatalf("config orca.status.blocked: %+v %v", res, err)
+	}
+	res, err = env.Resolve(env.KeyOrcaStatusBlocked, env.ResolveOptions{
+		HomeDir: homeDir,
+		Lookup:  envMap(map[string]string{"IDEA_LOOP_ORCA_STATUS_BLOCKED": "status-42"}),
+		Runtime: rt,
+	})
+	if err != nil || res.Value != "status-42" || res.Source != env.SourceEnv {
+		t.Fatalf("env orca.status.blocked: %+v %v", res, err)
+	}
+}
+
 func TestReadWriteFileAndCorruptionErrorsNameKey(t *testing.T) {
 	homeDir := t.TempDir()
 	rt := fakeRT([]string{"claude-desktop", "orca"}, "")
@@ -211,6 +250,8 @@ func TestReadWriteFileAndCorruptionErrorsNameKey(t *testing.T) {
 		{`{"dispatch.periods": "08:00–16:30 triage 2; 07:00–09:00 todo 1"}`, "dispatch.periods"},
 		{`{"runtime": "nope"}`, "runtime"},
 		{`{"runtime": 123}`, "runtime"},
+		{`{"orca.status.blocked": 6}`, "orca.status.blocked"},
+		{`{"orca.status.blocked": ""}`, "orca.status.blocked"},
 		{`{"orca.status.in-design": 7}`, "orca.status.in-design"},
 		{`{"orca.status.in-design": ""}`, "orca.status.in-design"},
 		{`{"dispatch.foo": 1}`, "dispatch.foo"},
@@ -358,6 +399,7 @@ func TestResolveEmptyEnvVarPresence(t *testing.T) {
 		"dispatch.cap.in-progress",
 		"dispatch.cap.in-review",
 		"dispatch.periods",
+		"orca.status.blocked",
 		"orca.status.in-design",
 		"runtime",
 	}

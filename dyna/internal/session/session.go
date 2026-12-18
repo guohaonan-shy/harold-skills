@@ -56,16 +56,24 @@ func (d Deps) cwd() string {
 // implementations are the consoles dyna drives, by the runtime they serve.
 var implementations = map[string]func(e home.Env, lookup home.LookupEnvFunc) (console.Console, error){
 	"orca": func(e home.Env, lookup home.LookupEnvFunc) (console.Console, error) {
-		res, err := env.Resolve(env.KeyOrcaStatusInDesign, env.ResolveOptions{
+		opts := env.ResolveOptions{
 			HomeDir:   home.Dir(e),
 			LookupEnv: env.LookupEnvFunc(home.ResolveLookupEnv(lookup, e)),
-		})
+		}
+		inDesign, err := env.Resolve(env.KeyOrcaStatusInDesign, opts)
+		if err != nil {
+			return nil, err
+		}
+		blocked, err := env.Resolve(env.KeyOrcaStatusBlocked, opts)
 		if err != nil {
 			return nil, err
 		}
 		return console.Orca{
-			Status: map[string]string{"in-design": res.Value},
-			Env:    e,
+			Status: map[string]string{
+				"in-design": inDesign.Value,
+				"blocked":   blocked.Value,
+			},
+			Env: e,
 		}, nil
 	},
 }
@@ -168,7 +176,7 @@ const moduleLong = `会话管理：开工作区和 chat、给会话发消息、�
 
 由哪个控制台做，跟着运行环境走（dyna runtime name；说明开头写「基于：<名>」的，往上找到第一个有实现的）。现在有实现的：orca。运行环境没有实现的，每条命令都报错退出 1，会话管理照能力清单的退路做。
 
-分组：triage、in-design、in-progress、in-review、done。人加的列（in-design）在 Orca 里对应的看板列 id 读 dyna env 的 orca.status.in-design 键（默认 status-7），其余四个用控制台默认列。
+分组：triage、in-design、in-progress、in-review、blocked、done。人加的列在 Orca 里对应的看板列 id 读 dyna env 的 orca.status.in-design（默认 status-7）与 orca.status.blocked（默认 status-6），其余四个用控制台默认列。
 
 每条命令加 --json 打印机器可读的结果。`
 
@@ -220,7 +228,7 @@ func Command(d Deps) *cobra.Command {
 	open.Flags().String("branch", "", "分支；只有 origin 有时先在本地建出来；不给由控制台定")
 	open.Flags().String("base", "", "新分支从哪个 ref 起，如 origin/main；不给用仓库默认")
 	open.Flags().String("title", "", "标题，如「<仓库名>#<号> <标题>」")
-	open.Flags().String("group", "", "分组：triage、in-design、in-progress、in-review、done")
+	open.Flags().String("group", "", "分组：triage、in-design、in-progress、in-review、blocked、done")
 	open.Flags().String("issue", "", "关联的 issue：GitHub 的号（12），或 Linear 的号（FA-123）、链接；Linear 的挂成 Linear issue")
 	open.Flags().String("agent", "", "chat 用哪个 agent；不给用控制台的默认 agent（in-design 会先读 dyna env 的 design.agent）")
 	open.Flags().String("model", "", "chat 用哪个模型 id；不给用默认（in-design 会先读 dyna env 的 design.model）")
@@ -329,7 +337,7 @@ func Command(d Deps) *cobra.Command {
 		}, d)
 	set.Args = cobra.NoArgs
 	set.Flags().String("workspace", "", "工作区路径（自己的就是 $PWD）")
-	set.Flags().String("group", "", "分组：triage、in-design、in-progress、in-review、done")
+	set.Flags().String("group", "", "分组：triage、in-design、in-progress、in-review、blocked、done")
 	set.Flags().String("title", "", "标题")
 
 	closeCmd := leaf("close <工作区路径>", "收工作区：照 dyna worktree remove 停掉里面的进程、删 worktree 和分支（有没提交的改动就拒绝，--force 才删）；--end-self 再结束本会话。先 cd 出工作区再跑",
@@ -351,6 +359,6 @@ func Command(d Deps) *cobra.Command {
 	closeCmd.Flags().Bool("force", false, "有没提交的改动也删")
 	closeCmd.Flags().Bool("end-self", false, "收完再结束本会话（会话收尾用）")
 
-	root.AddCommand(open, chat, send, wait, read, list, set, closeCmd)
+	root.AddCommand(open, chat, send, wait, read, list, set, closeCmd, blockCommand(d), unblockCommand(d), blockedCommand(d))
 	return root
 }
