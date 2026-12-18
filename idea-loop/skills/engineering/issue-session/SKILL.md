@@ -34,7 +34,7 @@ argument-hint: "<issue 号>"
    - mismatch（状态与 label 不符对照表）：告知人 `show` 的实际组合并停下；人定阶段后跑 `dyna issues set <docs> <阶段> $ARGUMENTS --repair --comment=<原因>` 再继续。
    - 已关闭：停下说明。
 3. **归位**：用『会话管理』的「分组」把自己归到认领后状态对应的分组，标题改成「<仓库名>#<号> <标题>」；没有分组就跳过。
-4. **自己的 worktree**（开在 clone 里才做）：`dyna worktree add <号>-<slug> --repo <clone> --base <主分支>`，照『会话管理』的「进自己的 worktree」进去；triage 会话不切分支，知识库落地见 `idea-loop:wiki-conventions`（参数见 [references/own-worktree.md](references/own-worktree.md)）。
+4. **自己的 worktree**（开在 clone 里才做）：`dyna worktree add <号>-<slug> --repo <clone> --base <基准分支>`，照『会话管理』的「进自己的 worktree」进去；triage 会话不切分支，知识库落地见 `idea-loop:wiki-conventions`（参数见 [references/own-worktree.md](references/own-worktree.md)）。
 
 完成条件：在专用 worktree 与对应分组里（无分组免），状态已认领。
 

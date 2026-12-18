@@ -1,9 +1,3 @@
-/**
- * Tripwire — parent integration branch mode across idea-loop docs:
- * group.md defines both direct-to-main (default) and integration-branch (exception) modes without the old
- * "parent issue has no branch/PR" prohibition; worktree / branch / pr / pr-review / dispatch / orca runtime
- * align on baseBranch and PR target branch instead of hardcoding the main branch.
- */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -28,10 +22,14 @@ test('group.md removes old absolute prohibition and defines both direct-to-main 
   assert.match(doc, /baseBranch/);
 });
 
-test('issue-session worktree/branch references and pr SKILL.md align on dyna issues show baseBranch', () => {
+test('issue-session SKILL.md, worktree/branch references and pr SKILL.md align on dyna issues show baseBranch', () => {
+  const issueSessionSkill = read('skills', 'engineering', 'issue-session', 'SKILL.md');
   const ownWorktree = read('skills', 'engineering', 'issue-session', 'references', 'own-worktree.md');
   const branchAndPr = read('skills', 'engineering', 'issue-session', 'references', 'branch-and-pr.md');
   const prSkill = read('skills', 'engineering', 'pr', 'SKILL.md');
+
+  assert.doesNotMatch(issueSessionSkill, /--base <主分支>/, 'issue-session/SKILL.md 不应硬编码 <主分支>');
+  assert.match(issueSessionSkill, /--base <基准分支>/);
 
   assert.doesNotMatch(ownWorktree, /--base <主分支>/, 'own-worktree.md 不应硬编码 <主分支>');
   assert.match(ownWorktree, /dyna issues show[^\n]*baseBranch/);
