@@ -49,29 +49,92 @@ func StageDynaBin(env []string, dynaBin, tmpBase string) (nextEnv []string, binD
 	return next, binDir, func() { RemoveWorkDir(binDir) }, nil
 }
 
-// BuildEvalDenyPaths collects host real home paths, real repository checkouts (including main repo
-// and sibling worktrees), and the eval output root, then deduplicates and excludes any path overlapping
-// with AllowPaths.
+var hostCredentialRelPaths = []string{
+	".zshrc",
+	".zshenv",
+	".zprofile",
+	".zlogin",
+	".bashrc",
+	".bash_profile",
+	".profile",
+	".netrc",
+	".env",
+	".aws",
+	".kube",
+	".docker",
+	".gnupg",
+	".ssh",
+	".config/gh",
+	".config/gcloud",
+	".config/stripe",
+	".supabase",
+	".npmrc",
+	".pypirc",
+}
+
+// BuildEvalDenyPaths collects host real home paths, host shell startup and credential paths,
+// real repository checkouts (including main repo, sibling worktrees, registered home projects,
+// and common project/workspace roots), and the eval output root, then deduplicates and excludes
+// any path overlapping with AllowPaths.
 func BuildEvalDenyPaths(o SandboxDenyOptions) []string {
 	var candidates []string
-	if v, ok := envLookup(o.HostEnv, HomeEnv); ok && strings.TrimSpace(v) != "" {
-		candidates = append(candidates, v)
+	var realHomes []string
+	addRealHome := func(dir string) {
+		dir = strings.TrimSpace(dir)
+		if dir == "" {
+			return
+		}
+		realHomes = append(realHomes, dir)
+		candidates = append(candidates, dir)
 	}
-	if userHome := home.UserHome(envFuncOf(o.HostEnv)); userHome != "" {
-		candidates = append(candidates, filepath.Join(userHome, "home"))
+	if v, ok := envLookup(o.HostEnv, HomeEnv); ok && strings.TrimSpace(v) != "" {
+		addRealHome(v)
+	}
+	userHome := home.UserHome(envFuncOf(o.HostEnv))
+	if userHome != "" {
+		addRealHome(filepath.Join(userHome, "home"))
+		for _, rel := range hostCredentialRelPaths {
+			candidates = append(candidates, filepath.Join(userHome, filepath.FromSlash(rel)))
+		}
+		candidates = append(candidates,
+			filepath.Join(userHome, "projects"),
+			filepath.Join(userHome, "orca", "workspaces"),
+		)
 	}
 	if o.HomeRepo != "" {
-		candidates = append(candidates, o.HomeRepo)
+		addRealHome(o.HomeRepo)
 	}
-	for _, repo := range o.Repos {
-		if strings.TrimSpace(repo) == "" {
-			continue
+
+	appendRepoAndWorktrees := func(repo string) {
+		repo = strings.TrimSpace(repo)
+		if repo == "" {
+			return
 		}
 		candidates = append(candidates, repo)
 		if top := gitTopLevel(repo); top != "" {
 			candidates = append(candidates, top)
 		}
 		candidates = append(candidates, gitWorktreePaths(repo)...)
+	}
+	for _, repo := range o.Repos {
+		appendRepoAndWorktrees(repo)
+	}
+	seenHomes := map[string]bool{}
+	for _, hDir := range realHomes {
+		key := evalSymlinksOrClean(hDir)
+		if seenHomes[key] {
+			continue
+		}
+		seenHomes[key] = true
+		b, err := os.ReadFile(filepath.Join(hDir, "AGENTS.md"))
+		if err != nil {
+			continue
+		}
+		for _, entry := range home.ParseProjects(string(b)) {
+			if p := expandUserHome(entry.Path, userHome); p != "" {
+				appendRepoAndWorktrees(p)
+			}
+		}
 	}
 	if o.OutRoot != "" {
 		candidates = append(candidates, o.OutRoot)
@@ -97,6 +160,22 @@ func BuildEvalDenyPaths(o SandboxDenyOptions) []string {
 		out = append(out, norm)
 	}
 	return out
+}
+
+func expandUserHome(p, userHome string) string {
+	p = strings.TrimSpace(p)
+	if p == "" {
+		return ""
+	}
+	if userHome != "" {
+		if p == "~" {
+			return userHome
+		}
+		if strings.HasPrefix(p, "~/") {
+			return filepath.Join(userHome, filepath.FromSlash(p[2:]))
+		}
+	}
+	return p
 }
 
 func gitWorktreePaths(repo string) []string {

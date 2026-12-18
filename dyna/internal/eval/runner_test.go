@@ -620,11 +620,11 @@ func TestRetroReplayE2E(t *testing.T) {
 		}
 	})
 
-	t.Run("e2e: every process the runner starts (both workers, the Codex judge, the Claude judge) has no gh login: no tokens, an existing empty config dir that is not the one passed in, the rest of the environment as it was", func(t *testing.T) {
+	t.Run("e2e: every process the runner starts (both workers, the Codex judge, the Claude judge) has no gh login and strips non-allowlisted env vars", func(t *testing.T) {
 		t.Parallel()
 		given := t.TempDir()
 		_ = os.WriteFile(filepath.Join(given, "hosts.yml"), []byte("github.com:\n  user: someone\n"), 0o644)
-		parentEnv := map[string]string{"GH_TOKEN": "secret-1", "GITHUB_TOKEN": "secret-2", "GH_CONFIG_DIR": given, "UNRELATED_VAR": "stays"}
+		parentEnv := map[string]string{"GH_TOKEN": "secret-1", "GITHUB_TOKEN": "secret-2", "GH_CONFIG_DIR": given, "UNRELATED_VAR": "stripped"}
 		for _, mode := range []string{"fake", "missing"} {
 			env := setupE2E(t, e2eSetupOpts{before: "reply: plain", after: "reply: FIXED"})
 			r := runE2E(t, env, nil, runE2EOpts{codex: mode, parentEnv: parentEnv})
@@ -635,7 +635,7 @@ func TestRetroReplayE2E(t *testing.T) {
 			for _, s := range readSessions(env) {
 				ghDir, _ := s.Probe["GH_CONFIG_DIR"].(string)
 				entries, _ := s.Probe["ghDirEntries"].([]any)
-				if s.Probe["GH_TOKEN"] != nil || s.Probe["GITHUB_TOKEN"] != nil || ghDir == given || !strings.HasPrefix(ghDir, runDir+string(os.PathSeparator)) || len(entries) != 0 || s.Probe["UNRELATED"] != "stays" {
+				if s.Probe["GH_TOKEN"] != nil || s.Probe["GITHUB_TOKEN"] != nil || ghDir == given || !strings.HasPrefix(ghDir, runDir+string(os.PathSeparator)) || len(entries) != 0 || s.Probe["UNRELATED"] != nil {
 					t.Fatalf("%s %s probe=%+v", mode, s.Kind, s.Probe)
 				}
 			}

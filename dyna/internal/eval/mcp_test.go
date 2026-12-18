@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/agent"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 )
 
@@ -494,6 +495,276 @@ func TestEvalMCPInjectsSubsetToWorkersOnlyAcrossReplayRunLargeAblateCoreAndDefau
 	if listCalls != 0 {
 		t.Fatalf("expected 0 listMCP calls, got %d", listCalls)
 	}
+}
+
+func TestStrictMCPForCase(t *testing.T) {
+	cfg := &EvalMCPConfig{
+		Servers: map[string]json.RawMessage{
+			"posthog": json.RawMessage(`{"command":"npx"}`),
+			"grafana": json.RawMessage(`{"command":"npx"}`),
+		},
+	}
+	if !StrictMCPForCase(nil, nil) {
+		t.Errorf("no declared mcp with nil cfg: want true")
+	}
+	if !StrictMCPForCase(cfg, nil) {
+		t.Errorf("no declared mcp with cfg: want true")
+	}
+	if !StrictMCPForCase(cfg, []string{"posthog", "grafana"}) {
+		t.Errorf("all declared mcp in cfg: want true")
+	}
+	if StrictMCPForCase(cfg, []string{"posthog", "workspace-mcp"}) {
+		t.Errorf("partial miss: want false")
+	}
+	if StrictMCPForCase(nil, []string{"workspace-mcp"}) {
+		t.Errorf("nil cfg with declared mcp: want false")
+	}
+	if StrictMCPForCase(&EvalMCPConfig{}, []string{"posthog"}) {
+		t.Errorf("empty cfg with declared mcp: want false")
+	}
+}
+
+func TestEvalStrictMCPWiringAcrossEntrypoints(t *testing.T) {
+	t.Run("replay handles none, browser-only, all-configured, and fallback cases while leaving judge untouched", func(t *testing.T) {
+		cases := []struct {
+			name           string
+			caseExtra      map[string]any
+			cfgJSON        string
+			listOut        string
+			wantStrict     bool
+			wantBrowserCfg bool
+			wantCaseMCPCfg bool
+		}{
+			{
+				name:       "no-mcp",
+				caseExtra:  nil,
+				wantStrict: true,
+			},
+			{
+				name:           "no-mcp-with-browser",
+				caseExtra:      map[string]any{"browser": true},
+				wantStrict:     true,
+				wantBrowserCfg: true,
+			},
+			{
+				name:           "all-configured-with-browser",
+				caseExtra:      map[string]any{"mcp": []any{"posthog"}, "browser": true},
+				cfgJSON:        `{"mcpServers":{"posthog":{"command":"echo"}}}`,
+				wantStrict:     true,
+				wantBrowserCfg: true,
+				wantCaseMCPCfg: true,
+			},
+			{
+				name:       "fallback-unconfigured",
+				caseExtra:  map[string]any{"mcp": []any{"workspace-mcp"}},
+				listOut:    "workspace-mcp: http://local - ✔ Connected\n",
+				wantStrict: false,
+			},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				pluginFiles := map[string]map[string]string{
+					"before": {"skills/a/SKILL.md": "# rule\n"},
+					"after":  {"skills/a/SKILL.md": "# rule\n"},
+				}
+				env, callLog, fakeHome := setupMCPE2E(t, tc.caseExtra, pluginFiles)
+				var explicitCfg string
+				if tc.cfgJSON != "" {
+					explicitCfg = filepath.Join(env.root, "mcp.json")
+					if err := os.WriteFile(explicitCfg, []byte(tc.cfgJSON), 0o644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				initServers := `[{"name":"posthog","status":"connected"},{"name":"workspace-mcp","status":"connected"}]`
+				var calls []agent.ClaudeRunOptions
+				deps := Deps{
+					EnvRaw: baseMCPEnvSlice(env.bin, callLog, fakeHome, env.tmp, "FAKE_INIT_SERVERS="+initServers),
+					Cwd:    env.root,
+					ListMCP: func([]string) (string, error) {
+						return tc.listOut, nil
+					},
+					RunClaude: func(o agent.ClaudeRunOptions) (agent.ClaudeSummary, error) {
+						calls = append(calls, o)
+						return agent.RunClaude(o)
+					},
+				}
+				args := []string{
+					"replay", "--case", "demo-case",
+					"--repo", env.repo,
+					"--before-plugin", filepath.Join(env.root, "before", "idea-loop"),
+					"--after-plugin", filepath.Join(env.root, "after", "idea-loop"),
+					"--cases-root", env.casesRoot,
+					"--out", filepath.Join(env.root, "out"),
+				}
+				if explicitCfg != "" {
+					args = append(args, "--mcp-config", explicitCfg)
+				}
+				code, _, errMsg := runEvalCmdInMem(deps, args...)
+				if code != 0 {
+					t.Fatalf("replay failed: code=%d err=%s", code, errMsg)
+				}
+				if len(calls) != 3 {
+					t.Fatalf("expected 3 RunClaude calls (before, after, judge), got %d", len(calls))
+				}
+				for i, side := range []string{"before", "after"} {
+					c := calls[i]
+					if c.StrictMCPConfig != tc.wantStrict {
+						t.Errorf("%s: StrictMCPConfig=%v, want %v", side, c.StrictMCPConfig, tc.wantStrict)
+					}
+					if tc.wantCaseMCPCfg && c.MCPConfig == "" {
+						t.Errorf("%s: expected case MCPConfig to be set", side)
+					}
+					if !tc.wantCaseMCPCfg && c.MCPConfig != "" {
+						t.Errorf("%s: expected empty MCPConfig, got %q", side, c.MCPConfig)
+					}
+					hasBrowserExtra := false
+					for _, p := range c.ExtraMCPConfigs {
+						if filepath.Base(p) == ".mcp.json" {
+							hasBrowserExtra = true
+						}
+					}
+					if hasBrowserExtra != tc.wantBrowserCfg {
+						t.Errorf("%s: ExtraMCPConfigs=%v, want browser .mcp.json=%v", side, c.ExtraMCPConfigs, tc.wantBrowserCfg)
+					}
+				}
+				judge := calls[2]
+				if judge.StrictMCPConfig || judge.MCPConfig != "" || len(judge.ExtraMCPConfigs) != 0 {
+					t.Errorf("judge must not receive strict or mcp configs: strict=%v mcp=%q extra=%v", judge.StrictMCPConfig, judge.MCPConfig, judge.ExtraMCPConfigs)
+				}
+			})
+		}
+	})
+
+	t.Run("ablate and core wire StrictMCPConfig and browser .mcp.json to workers only", func(t *testing.T) {
+		for _, mode := range []string{"ablate", "core"} {
+			t.Run(mode, func(t *testing.T) {
+				pluginFiles := map[string]map[string]string{
+					"before": {"skills/a/SKILL.md": "# rule\n", ".claude-plugin/plugin.json": `{"version":"1.0.0"}`},
+					"after":  {"skills/a/SKILL.md": "# rule\n", ".claude-plugin/plugin.json": `{"version":"1.0.0"}`},
+				}
+				env, callLog, fakeHome := setupMCPE2E(t, map[string]any{
+					"browser": true,
+					"guards":  []any{"skills/a/SKILL.md"},
+					"core":    true,
+				}, pluginFiles)
+				var calls []agent.ClaudeRunOptions
+				deps := Deps{
+					EnvRaw: baseMCPEnvSlice(env.bin, callLog, fakeHome, env.tmp),
+					Cwd:    env.root,
+					RunClaude: func(o agent.ClaudeRunOptions) (agent.ClaudeSummary, error) {
+						calls = append(calls, o)
+						return agent.RunClaude(o)
+					},
+				}
+				var args []string
+				if mode == "ablate" {
+					args = []string{
+						"ablate", "skills/a/SKILL.md", "--case", "demo-case", "--runs", "1",
+						"--repo", env.repo,
+						"--after-plugin", filepath.Join(env.root, "after", "idea-loop"),
+						"--cases-root", env.casesRoot,
+						"--out", filepath.Join(env.root, "out"),
+					}
+				} else {
+					args = []string{
+						"ablate", "--core", "--model", "fake-model", "--runs", "1",
+						"--repo", env.repo,
+						"--after-plugin", filepath.Join(env.root, "after", "idea-loop"),
+						"--cases-root", env.casesRoot,
+						"--out", filepath.Join(env.root, "out"),
+					}
+				}
+				code, _, errMsg := runEvalCmdInMem(deps, args...)
+				if code != 0 {
+					t.Fatalf("%s failed: code=%d err=%s", mode, code, errMsg)
+				}
+				if len(calls) != 3 {
+					t.Fatalf("%s: expected 3 RunClaude calls, got %d", mode, len(calls))
+				}
+				for i, side := range []string{"baseline", "ablated"} {
+					if !calls[i].StrictMCPConfig {
+						t.Errorf("%s %s: expected StrictMCPConfig=true", mode, side)
+					}
+					if len(calls[i].ExtraMCPConfigs) != 1 || filepath.Base(calls[i].ExtraMCPConfigs[0]) != ".mcp.json" {
+						t.Errorf("%s %s: ExtraMCPConfigs=%v, want [.mcp.json]", mode, side, calls[i].ExtraMCPConfigs)
+					}
+				}
+				if calls[2].StrictMCPConfig || len(calls[2].ExtraMCPConfigs) != 0 {
+					t.Errorf("%s judge must not receive strict/extra MCP configs", mode)
+				}
+			})
+		}
+	})
+
+	t.Run("route always enables StrictMCPConfig", func(t *testing.T) {
+		base := t.TempDir()
+		repo := filepath.Join(base, "repo")
+		out := filepath.Join(base, "out")
+		pluginDir := filepath.Join(repo, "idea-loop")
+		if err := os.MkdirAll(filepath.Join(pluginDir, ".claude-plugin"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(pluginDir, ".claude-plugin", "plugin.json"), []byte(`{"name":"idea-loop","version":"0.0.1"}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Join(pluginDir, "skills", "demo"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(pluginDir, "skills", "demo", "SKILL.md"), []byte("---\nname: demo\ndescription: demo\n---\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := gitCmd(repo, "init", "-q", "-b", "main"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := gitCmd(repo, "add", "-A"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := gitCmd(repo, "commit", "-q", "-m", "init"); err != nil {
+			t.Fatal(err)
+		}
+		headOut, err := gitCmd(repo, "rev-parse", "HEAD")
+		if err != nil {
+			t.Fatal(err)
+		}
+		casesRoot := filepath.Join(pluginDir, "evals", "route")
+		caseDir := filepath.Join(casesRoot, "cases", "r1")
+		if err := os.MkdirAll(caseDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		caseJSON, _ := json.Marshal(map[string]any{
+			"prompt":          "run demo",
+			"commit":          strings.TrimSpace(string(headOut)),
+			"expect_skills":   []string{"idea-loop:demo"},
+			"synthetic_basis": "test case",
+		})
+		if err := os.WriteFile(filepath.Join(caseDir, "case.json"), caseJSON, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		fakeClaude := filepath.Join(base, "fake-claude")
+		claudeScript := "#!/bin/sh\n" +
+			`printf '%s\n' '{"type":"system","subtype":"init","session_id":"s1","model":"fake","skills":["idea-loop:demo"]}'` + "\n" +
+			`printf '%s\n' '{"type":"assistant","parent_tool_use_id":null,"message":{"content":[{"type":"tool_use","id":"t1","name":"Skill","input":{"skill":"idea-loop:demo"}}]}}'` + "\n" +
+			`printf '%s\n' '{"type":"result","result":"done","total_cost_usd":0.01,"num_turns":1,"duration_ms":1,"modelUsage":{"fake":{}}}'` + "\n"
+		if err := os.WriteFile(fakeClaude, []byte(claudeScript), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		var calls []agent.ClaudeRunOptions
+		deps := Deps{
+			EnvRaw: append(os.Environ(), "RETRO_CLAUDE_BIN="+fakeClaude),
+			Cwd:    repo,
+			RunClaude: func(o agent.ClaudeRunOptions) (agent.ClaudeSummary, error) {
+				calls = append(calls, o)
+				return agent.RunClaude(o)
+			},
+		}
+		code, _, errMsg := runEvalCmdInMem(deps, "route", "--case", "r1", "--worktree", repo, "--out", out)
+		if code != 0 {
+			t.Fatalf("route failed: code=%d err=%s", code, errMsg)
+		}
+		if len(calls) != 1 || !calls[0].StrictMCPConfig {
+			t.Fatalf("expected 1 route call with StrictMCPConfig=true, got %+v", calls)
+		}
+	})
 }
 
 func TestEvalMCPInitFailureAbortsImmediatelyWithExit2AndNoJudge(t *testing.T) {

@@ -220,6 +220,7 @@ type ablationTrialParams struct {
 	BaselineOnly   bool
 	CompareProduct string
 	MCPConfig      string
+	StrictMCP      bool
 }
 
 type ablationTrialOutcome struct {
@@ -363,6 +364,8 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 				Env:                sideEnv,
 				PluginDirs:         []string{stagedDir},
 				MCPConfig:          p.MCPConfig,
+				ExtraMCPConfigs:    extraMCPConfigsForCase(project, c.Browser, p.StrictMCP),
+				StrictMCPConfig:    p.StrictMCP,
 				RequiredMCP:        c.MCP,
 				SkipPermissions:    true,
 				Model:              sessionModel,
@@ -798,6 +801,7 @@ func (d Deps) runAblate(opts AblateOptions) error {
 		if err != nil {
 			return err
 		}
+		strictMCP := StrictMCPForCase(mcpCfg, c.MCP)
 		caseStart := len(trials)
 		for k := 1; k <= runsPerCase; k++ {
 			trialDir := filepath.Join(runDir, "trials", c.Name, fmt.Sprintf("run-%d", k))
@@ -811,6 +815,7 @@ func (d Deps) runAblate(opts AblateOptions) error {
 				ChildEnv:     childEnv,
 				TimeoutMin:   timeoutMin,
 				MCPConfig:    caseMCPConfig,
+				StrictMCP:    strictMCP,
 			})
 			if err != nil {
 				return err

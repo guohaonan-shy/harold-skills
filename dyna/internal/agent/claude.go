@@ -47,6 +47,8 @@ type ClaudeRunOptions struct {
 	Env                []string
 	PluginDirs         []string
 	MCPConfig          string
+	ExtraMCPConfigs    []string
+	StrictMCPConfig    bool
 	RequiredMCP        []string
 	SkipPermissions    bool
 	Model              string
@@ -156,8 +158,21 @@ func RunClaude(o ClaudeRunOptions) (ClaudeSummary, error) {
 	for _, dir := range o.PluginDirs {
 		args = append(args, "--plugin-dir", dir)
 	}
-	if o.MCPConfig != "" {
-		args = append(args, "--mcp-config", o.MCPConfig)
+	seenMCP := map[string]bool{}
+	addMCP := func(p string) {
+		p = strings.TrimSpace(p)
+		if p == "" || seenMCP[p] {
+			return
+		}
+		seenMCP[p] = true
+		args = append(args, "--mcp-config", p)
+	}
+	addMCP(o.MCPConfig)
+	for _, p := range o.ExtraMCPConfigs {
+		addMCP(p)
+	}
+	if o.StrictMCPConfig {
+		args = append(args, "--strict-mcp-config")
 	}
 	if o.SkipPermissions {
 		args = append(args, "--dangerously-skip-permissions")

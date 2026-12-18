@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"testing"
 	"time"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
@@ -96,16 +97,71 @@ func envFuncOf(env []string) home.Env {
 	}
 }
 
-// ReplayChildEnv returns a copy of env with every GitHub token variable removed and GH_CONFIG_DIR set to ghConfigDir.
+var isTestRuntime = testing.Testing
+
+var replayChildEnvAllowedExact = map[string]bool{
+	"PATH": true, "HOME": true, "USER": true, "LOGNAME": true, "SHELL": true,
+	"TERM": true, "COLORTERM": true, "TMPDIR": true, "TEMP": true, "TMP": true,
+	"LANG": true, "LANGUAGE": true, "TZ": true,
+	"XDG_CONFIG_HOME": true, "XDG_DATA_HOME": true, "XDG_CACHE_HOME": true,
+	"XDG_STATE_HOME": true, "XDG_RUNTIME_DIR": true,
+	"DISPLAY": true, "TERM_PROGRAM": true, "TERM_PROGRAM_VERSION": true,
+	"HTTP_PROXY": true, "HTTPS_PROXY": true, "NO_PROXY": true, "ALL_PROXY": true,
+	"http_proxy": true, "https_proxy": true, "no_proxy": true, "all_proxy": true,
+	"SSL_CERT_FILE": true, "SSL_CERT_DIR": true,
+	"NODE_EXTRA_CA_CERTS": true, "NODE_USE_SYSTEM_CA": true,
+	"REQUESTS_CA_BUNDLE": true, "CURL_CA_BUNDLE": true, "GIT_SSL_CAINFO": true,
+	"GOPATH": true, "GOROOT": true, "GOMODCACHE": true, "GOCACHE": true,
+	"GOTOOLCHAIN": true, "CGO_ENABLED": true,
+	"NODE_PATH": true, "NODE_OPTIONS": true, "NVM_DIR": true, "VOLTA_HOME": true, "FNM_DIR": true,
+	"PLAYWRIGHT_BROWSERS_PATH": true, "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD": true,
+	"GIT_EXEC_PATH":   true,
+	"HOMEBREW_PREFIX": true, "HOMEBREW_CELLAR": true, "HOMEBREW_REPOSITORY": true,
+	"ORCA_APP_VERSION": true, "ANTIGRAVITY_APP_DATA_DIR": true,
+}
+
+var replayChildEnvAllowedPrefixes = []string{
+	"LC_",
+	"CLAUDE_",
+	"ANTHROPIC_",
+	"IDEA_LOOP_",
+	"RETRO_",
+}
+
+func allowReplayChildEnvKey(key string, allowFake bool) bool {
+	if IsGithubTokenVar(key) || key == "GH_CONFIG_DIR" {
+		return false
+	}
+	if replayChildEnvAllowedExact[key] {
+		return true
+	}
+	for _, prefix := range replayChildEnvAllowedPrefixes {
+		if strings.HasPrefix(key, prefix) {
+			return true
+		}
+	}
+	if allowFake && strings.HasPrefix(key, "FAKE_") {
+		return true
+	}
+	return false
+}
+
+// ReplayChildEnv filters env through an allowlist (system basics, toolchain/proxy/TLS,
+// Claude/Anthropic auth, eval/runtime markers, and FAKE_* hooks under tests or custom
+// test binaries), strips all GitHub token variables, and sets GH_CONFIG_DIR to ghConfigDir.
 // The input slice is not mutated.
 func ReplayChildEnv(env []string, ghConfigDir string) []string {
+	claudeBin, _ := envLookup(env, "RETRO_CLAUDE_BIN")
+	codexBin, _ := envLookup(env, "RETRO_CODEX_BIN")
+	allowFake := isTestRuntime() || strings.TrimSpace(claudeBin) != "" || strings.TrimSpace(codexBin) != ""
+
 	out := make([]string, 0, len(env)+1)
 	for _, kv := range env {
 		k, _, ok := strings.Cut(kv, "=")
 		if !ok {
 			continue
 		}
-		if IsGithubTokenVar(k) || k == "GH_CONFIG_DIR" {
+		if !allowReplayChildEnvKey(k, allowFake) {
 			continue
 		}
 		out = append(out, kv)
