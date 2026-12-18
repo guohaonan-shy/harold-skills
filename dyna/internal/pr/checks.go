@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
+	"sort"
 	"strings"
 	"time"
 
@@ -37,12 +39,97 @@ func (d Deps) sleep(t time.Duration) {
 	time.Sleep(t)
 }
 
-// check is one entry of `gh pr checks --json`; bucket is gh's own sorting of the state: pass, fail, pending,
-// skipping or cancel.
+// check is one entry parsed from PR statusCheckRollup; bucket classifies the state into
+// pass, fail, pending, skipping or cancel.
 type check struct {
-	Name   string `json:"name"`
-	Bucket string `json:"bucket"`
-	Link   string `json:"link"`
+	Name        string
+	Bucket      string
+	Link        string
+	CompletedAt time.Time
+}
+
+type prSnapshot struct {
+	HeadRefOid     string `json:"headRefOid"`
+	HeadRefName    string `json:"headRefName"`
+	HeadRepository struct {
+		Name string `json:"name"`
+	} `json:"headRepository"`
+	HeadRepositoryOwner struct {
+		Login string `json:"login"`
+	} `json:"headRepositoryOwner"`
+	StatusCheckRollup []rollupEntry `json:"statusCheckRollup"`
+}
+
+func (s prSnapshot) headRepo(fallback string) string {
+	if s.HeadRepositoryOwner.Login != "" && s.HeadRepository.Name != "" {
+		return s.HeadRepositoryOwner.Login + "/" + s.HeadRepository.Name
+	}
+	return fallback
+}
+
+type rollupEntry struct {
+	Typename    string `json:"__typename"`
+	Name        string `json:"name"`
+	Status      string `json:"status"`
+	Conclusion  string `json:"conclusion"`
+	DetailsURL  string `json:"detailsUrl"`
+	CompletedAt string `json:"completedAt"`
+	Context     string `json:"context"`
+	State       string `json:"state"`
+	TargetURL   string `json:"targetUrl"`
+	CreatedAt   string `json:"createdAt"`
+}
+
+func parseRFC3339(s string) time.Time {
+	if s == "" {
+		return time.Time{}
+	}
+	t, err := time.Parse(time.RFC3339, s)
+	if err != nil || t.IsZero() {
+		return time.Time{}
+	}
+	return t
+}
+
+func (e rollupEntry) toCheck() check {
+	if e.Typename == "StatusContext" || (e.Name == "" && e.Context != "") {
+		bucket := "pending"
+		switch strings.ToUpper(e.State) {
+		case "SUCCESS":
+			bucket = "pass"
+		case "FAILURE", "ERROR":
+			bucket = "fail"
+		}
+		var comp time.Time
+		if bucket == "pass" {
+			comp = parseRFC3339(e.CreatedAt)
+		}
+		return check{
+			Name:        e.Context,
+			Bucket:      bucket,
+			Link:        e.TargetURL,
+			CompletedAt: comp,
+		}
+	}
+	bucket := "pending"
+	if strings.EqualFold(e.Status, "COMPLETED") {
+		switch strings.ToUpper(e.Conclusion) {
+		case "SUCCESS", "NEUTRAL":
+			bucket = "pass"
+		case "SKIPPED":
+			bucket = "skipping"
+		case "CANCELLED":
+			bucket = "cancel"
+		case "FAILURE", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE", "STALE":
+			bucket = "fail"
+		}
+	}
+	return check{
+		Name:        e.Name,
+		Bucket:      bucket,
+		Link:        e.DetailsURL,
+		CompletedAt: parseRFC3339(e.CompletedAt),
+	}
 }
 
 // Verdict is how the wait ended.
@@ -55,12 +142,7 @@ const (
 	Timeout Verdict = "timeout"
 )
 
-// judge reads the checks of a PR's head after elapsed time since the wait began. It answers done=false while the
-// wait should go on. A failed or cancelled check ends it at once, whatever else is still running; no check at
-// all ends it as none only once the grace period has passed (a check that is about to register looks the same).
-// listed is what a verdict names: the failed checks for red, the still-running ones while waiting.
-func judge(checks []check, elapsed time.Duration) (v Verdict, listed []check, done bool) {
-	var failed, pending []check
+func classifyChecks(checks []check) (failed, pending []check) {
 	for _, c := range checks {
 		switch c.Bucket {
 		case "fail", "cancel":
@@ -70,34 +152,156 @@ func judge(checks []check, elapsed time.Duration) (v Verdict, listed []check, do
 			pending = append(pending, c)
 		}
 	}
-	switch {
-	case len(failed) > 0:
-		return Red, failed, true
-	case len(checks) == 0:
-		return None, nil, elapsed >= noChecksGrace
-	case len(pending) > 0:
-		return Timeout, pending, false
-	}
-	return Green, nil, true
+	return failed, pending
 }
 
-// readChecks asks gh for the checks of the PR's current head. gh exits 8 while some are pending and 1 when there
-// is none, so the exit code is not read: the list on stdout is, and the one sentence gh uses for "none" is an
-// empty list. Any other failure is an error.
-func (d Deps) readChecks(repo, pr string) ([]check, error) {
-	out, err := d.gh()([]string{"pr", "checks", pr, "--repo", repo, "--json", "name,bucket,state,link"}, "", nil)
-	var list []check
-	if jerr := json.Unmarshal([]byte(strings.TrimSpace(out)), &list); jerr == nil {
-		return list, nil
+func checksSignature(checks []check) string {
+	parts := make([]string, len(checks))
+	for i, c := range checks {
+		parts[i] = c.Name + "\x00" + c.Bucket
 	}
-	var ge *githubapp.GHError
-	if errors.As(err, &ge) && strings.Contains(ge.Stderr, "no checks reported") {
-		return nil, nil
+	sort.Strings(parts)
+	return strings.Join(parts, "\n")
+}
+
+func allCompletedBeforeGrace(checks []check, now time.Time) bool {
+	if len(checks) == 0 {
+		return false
 	}
+	var latest time.Time
+	for _, c := range checks {
+		if c.CompletedAt.IsZero() {
+			return false
+		}
+		if c.CompletedAt.After(latest) {
+			latest = c.CompletedAt
+		}
+	}
+	return now.Sub(latest) >= noChecksGrace
+}
+
+func (d Deps) readPRSnapshot(repo, pr string) (prSnapshot, error) {
+	out, err := d.gh()([]string{
+		"pr", "view", pr, "--repo", repo,
+		"--json", "headRefOid,headRefName,headRepository,headRepositoryOwner,statusCheckRollup",
+	}, "", nil)
 	if err != nil {
-		return nil, err
+		return prSnapshot{}, err
 	}
-	return nil, fmt.Errorf("gh pr checks 的回答读不懂：%q", out)
+	var snap prSnapshot
+	if jerr := json.Unmarshal([]byte(strings.TrimSpace(out)), &snap); jerr != nil {
+		return prSnapshot{}, fmt.Errorf("gh pr view 的回答读不懂：%q", out)
+	}
+	return snap, nil
+}
+
+func (d Deps) readHeadRefSHA(headRepo, headRefName string) (string, error) {
+	if headRepo == "" || headRefName == "" {
+		return "", nil
+	}
+	// Preserve slashes in branch names like issue/803-foo.
+	endpoint := "repos/" + headRepo + "/git/ref/heads/" + strings.ReplaceAll(url.PathEscape(headRefName), "%2F", "/")
+	out, err := d.gh()([]string{"api", endpoint}, "", nil)
+	if err != nil {
+		var ge *githubapp.GHError
+		if errors.As(err, &ge) && (strings.Contains(ge.Stderr, "404") || strings.Contains(ge.Stderr, "Not Found")) {
+			return "", nil
+		}
+		return "", err
+	}
+	var payload struct {
+		Object struct {
+			SHA string `json:"sha"`
+		} `json:"object"`
+	}
+	if jerr := json.Unmarshal([]byte(strings.TrimSpace(out)), &payload); jerr != nil {
+		return "", fmt.Errorf("git ref 的回答读不懂：%q", out)
+	}
+	return strings.TrimSpace(payload.Object.SHA), nil
+}
+
+func parseGitHubRepo(remoteURL string) string {
+	s := strings.TrimSpace(remoteURL)
+	s = strings.TrimSuffix(s, "/")
+	s = strings.TrimSuffix(s, ".git")
+	if i := strings.Index(s, "://"); i >= 0 {
+		s = s[i+3:]
+	}
+	if i := strings.Index(s, "@"); i >= 0 {
+		s = s[i+1:]
+	}
+	s = strings.ReplaceAll(s, ":", "/")
+	parts := strings.Split(s, "/")
+	if len(parts) < 2 {
+		return ""
+	}
+	owner, name := parts[len(parts)-2], parts[len(parts)-1]
+	if owner == "" || name == "" {
+		return ""
+	}
+	return owner + "/" + name
+}
+
+func (d Deps) localRemoteHeadSHA(headRepo, headRefName string) string {
+	if headRepo == "" || headRefName == "" {
+		return ""
+	}
+	remoteURL, err := d.git("remote", "get-url", "origin")
+	if err != nil {
+		return ""
+	}
+	if !strings.EqualFold(parseGitHubRepo(remoteURL), headRepo) {
+		return ""
+	}
+	sha, err := d.git("rev-parse", "--verify", "refs/remotes/origin/"+headRefName)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(sha)
+}
+
+func (d Deps) resolveExpectedHead(headRepo, headRefName string) (string, error) {
+	remoteSHA, err := d.readHeadRefSHA(headRepo, headRefName)
+	if err != nil {
+		return "", err
+	}
+	localSHA := d.localRemoteHeadSHA(headRepo, headRefName)
+	if localSHA != "" {
+		if remoteSHA == "" {
+			return localSHA, nil
+		}
+		if remoteSHA != localSHA {
+			if _, aerr := d.git("merge-base", "--is-ancestor", remoteSHA, localSHA); aerr == nil {
+				return localSHA, nil
+			}
+		}
+	}
+	return remoteSHA, nil
+}
+
+func (d Deps) hasActiveCheckSuite(repo, sha string) (bool, error) {
+	if sha == "" {
+		return false, nil
+	}
+	out, err := d.gh()([]string{"api", "repos/" + repo + "/commits/" + sha + "/check-suites?per_page=100"}, "", nil)
+	if err != nil {
+		return false, err
+	}
+	var payload struct {
+		CheckSuites []struct {
+			Status               string `json:"status"`
+			LatestCheckRunsCount int    `json:"latest_check_runs_count"`
+		} `json:"check_suites"`
+	}
+	if jerr := json.Unmarshal([]byte(strings.TrimSpace(out)), &payload); jerr != nil {
+		return false, fmt.Errorf("check-suites 的回答读不懂：%q", out)
+	}
+	for _, s := range payload.CheckSuites {
+		if s.LatestCheckRunsCount > 0 && !strings.EqualFold(s.Status, "completed") {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 const checksUse = "checks <owner/repo> <pr> [--timeout <时长>]"
@@ -125,25 +329,89 @@ func (d Deps) waitForChecks(repo, pr string, timeout time.Duration) error {
 		return usage(checksUse + "（--timeout 要大于 0）")
 	}
 	start := d.now()
+	var (
+		expectedHead  string
+		headResolved  bool
+		lastHead      string
+		headMatchedAt time.Time
+		lastGreenSig  string
+	)
 	for {
-		checks, err := d.readChecks(repo, pr)
+		snap, err := d.readPRSnapshot(repo, pr)
 		if err != nil {
 			return err
 		}
-		elapsed := d.now().Sub(start)
-		v, listed, done := judge(checks, elapsed)
-		if done {
-			d.printVerdict(v, listed)
-			if v == Red {
-				return &nexterr.Exit{Code: 1}
+		headRepo := snap.headRepo(repo)
+		if !headResolved || (expectedHead != "" && snap.HeadRefOid != expectedHead) {
+			resolved, err := d.resolveExpectedHead(headRepo, snap.HeadRefName)
+			if err != nil {
+				return err
 			}
-			return nil
+			if resolved != "" {
+				expectedHead = resolved
+			}
+			headResolved = true
 		}
-		if elapsed >= timeout {
+
+		now := d.now()
+		totalElapsed := now.Sub(start)
+
+		var listed []check
+		if expectedHead != "" && snap.HeadRefOid != expectedHead {
+			lastHead = ""
+			headMatchedAt = time.Time{}
+			lastGreenSig = ""
+		} else {
+			if snap.HeadRefOid != lastHead {
+				lastHead = snap.HeadRefOid
+				headMatchedAt = now
+				lastGreenSig = ""
+			}
+			headElapsed := now.Sub(headMatchedAt)
+			checks := make([]check, 0, len(snap.StatusCheckRollup))
+			for _, e := range snap.StatusCheckRollup {
+				checks = append(checks, e.toCheck())
+			}
+			failed, pending := classifyChecks(checks)
+			switch {
+			case len(failed) > 0:
+				d.printVerdict(Red, failed)
+				return &nexterr.Exit{Code: 1}
+			case len(checks) == 0:
+				lastGreenSig = ""
+				if headElapsed >= noChecksGrace {
+					d.printVerdict(None, nil)
+					return nil
+				}
+			case len(pending) > 0:
+				lastGreenSig = ""
+				listed = pending
+			default:
+				activeSuite, err := d.hasActiveCheckSuite(repo, snap.HeadRefOid)
+				if err != nil {
+					return err
+				}
+				if activeSuite {
+					lastGreenSig = ""
+				} else if allCompletedBeforeGrace(checks, now) {
+					d.printVerdict(Green, nil)
+					return nil
+				} else {
+					sig := checksSignature(checks)
+					if headElapsed >= noChecksGrace && lastGreenSig == sig {
+						d.printVerdict(Green, nil)
+						return nil
+					}
+					lastGreenSig = sig
+				}
+			}
+		}
+
+		if totalElapsed >= timeout {
 			d.printVerdict(Timeout, listed)
 			return &nexterr.Exit{Code: exitTimeout}
 		}
-		d.sleep(min(checksPollEvery, timeout-elapsed))
+		d.sleep(min(checksPollEvery, timeout-totalElapsed))
 	}
 }
 
