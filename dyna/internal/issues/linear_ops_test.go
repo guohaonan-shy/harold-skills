@@ -1046,8 +1046,8 @@ func TestLinearReconcile(t *testing.T) {
 	eq(t, r.code, 0, r.err)
 	eq(t, len(writes(f.calls)), 0)
 	for _, call := range f.raw {
-		if len(call) > 0 && call[0] == "pr" {
-			t.Fatalf("linear reconcile must not inspect PRs directly, got %v", call)
+		if len(call) > 0 && call[0] == "pr" && strings.Contains(strings.Join(call, " "), "FA-30") {
+			t.Fatalf("linear reconcile must not inspect PRs of standalone issues directly, got %v", call)
 		}
 	}
 	eq(t, len(srv.updateCalls), 1)

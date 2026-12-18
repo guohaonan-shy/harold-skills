@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/repos"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/spec"
 )
 
 // UnmergedBranch is an integration branch of a parent issue that still has commits not merged into its base branch.
@@ -211,7 +212,107 @@ func unmergedParentBranches(gh GH, docs, key, issueRepo string, extraByRepo map[
 	return unmerged, multi, nil
 }
 
-func formatUnmergedParentProblem(id string, unmerged []UnmergedBranch, multi bool) string {
+func parentBranchPrefixes(key string) []string {
+	prefixes := []string{"issue/" + key + "-"}
+	if low := strings.ToLower(key); low != key {
+		prefixes = append(prefixes, "issue/"+low+"-")
+	}
+	return prefixes
+}
+
+func matchingParentBranches(gh GH, repo, key string) ([]string, error) {
+	seen := map[string]bool{}
+	var out []string
+	for _, pfx := range parentBranchPrefixes(key) {
+		found, err := matchingHeadBranches(gh, repo, pfx)
+		if err != nil {
+			return nil, err
+		}
+		for _, b := range found {
+			if b == "" || seen[b] {
+				continue
+			}
+			seen[b] = true
+			out = append(out, b)
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+// FindParentIntegrationBranch resolves the integration branch of a parent issue in repo.
+// Priority: (1) headRefName of an open (draft or ready) rollup PR attached to the parent in repo;
+// (2) unique remote branch matching issue/<parent>-* (including lowercase for Linear keys).
+// Returns ("", false, nil) when neither exists (direct-to-main mode), and errors on multiple matching branches
+// without an open rollup PR or any API error.
+func FindParentIntegrationBranch(gh GH, parentRef spec.IssueRef, issueRepo, repo string) (string, bool, error) {
+	if gh == nil || repo == "" {
+		return "", false, nil
+	}
+	var (
+		prs []PR
+		err error
+	)
+	if parentRef.IsKey() {
+		prs, err = PRsOfLinear(gh, parentRef.Key, repo)
+	} else {
+		where := issueRepo
+		if where == "" {
+			where = repo
+		}
+		prs, err = prsIn(gh, parentRef.Num, where, repo)
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("查询 %s 在 %s 的汇总 PR 失败：%w", parentRef.Label(), repo, err)
+	}
+	return findParentIntegrationBranchWithPRs(gh, parentRef, repo, prs)
+}
+
+func findParentIntegrationBranchWithPRs(gh GH, parentRef spec.IssueRef, repo string, parentPRs []PR) (string, bool, error) {
+	seenHeads := map[string]bool{}
+	var openHeads []string
+	for _, p := range parentPRs {
+		if (p.State == "draft" || p.State == "ready") && p.HeadRef != "" && (repo == "" || p.Repo == "" || strings.EqualFold(p.Repo, repo)) {
+			if !seenHeads[p.HeadRef] {
+				seenHeads[p.HeadRef] = true
+				openHeads = append(openHeads, p.HeadRef)
+			}
+		}
+	}
+	sort.Strings(openHeads)
+	if len(openHeads) == 1 {
+		return openHeads[0], true, nil
+	}
+	if len(openHeads) > 1 {
+		return "", false, fmt.Errorf("%s 在 %s 挂着多条不同源分支的开着汇总 PR（%s），无法判断父集成分支", parentRef.Label(), repo, strings.Join(openHeads, "、"))
+	}
+	if gh == nil || repo == "" {
+		return "", false, nil
+	}
+	matches, err := matchingParentBranches(gh, repo, parentRef.String())
+	if err != nil {
+		return "", false, fmt.Errorf("检查 %s 在 %s 的父集成分支失败：%w", parentRef.Label(), repo, err)
+	}
+	switch len(matches) {
+	case 0:
+		return "", false, nil
+	case 1:
+		return matches[0], true, nil
+	default:
+		return "", false, fmt.Errorf("%s 在 %s 匹配到多条父集成分支（%s），且没有开着的汇总 PR，无法判断基准分支：请先开汇总 PR 或删掉多余分支", parentRef.Label(), repo, strings.Join(matches, "、"))
+	}
+}
+
+func hasOpenPR(prs []PR) bool {
+	for _, p := range prs {
+		if p.State == "draft" || p.State == "ready" {
+			return true
+		}
+	}
+	return false
+}
+
+func formatUnmergedBranchList(unmerged []UnmergedBranch, multi bool) string {
 	parts := make([]string, 0, len(unmerged))
 	for _, u := range unmerged {
 		name := u.Branch
@@ -220,5 +321,13 @@ func formatUnmergedParentProblem(id string, unmerged []UnmergedBranch, multi boo
 		}
 		parts = append(parts, fmt.Sprintf("%s（领先 %s %d 个提交）", name, u.Base, u.AheadBy))
 	}
-	return fmt.Sprintf("%s 的子 issue 已全关，但集成分支 %s尚未合入主分支，未自动翻成 done：请先开 PR 合入主分支", id, strings.Join(parts, "、"))
+	return strings.Join(parts, "、")
+}
+
+func formatUnmergedParentProblem(id string, unmerged []UnmergedBranch, multi bool) string {
+	return fmt.Sprintf("%s 的子 issue 已全关，但集成分支 %s尚未合入主分支，未自动翻成 done：请先开 PR 合入主分支", id, formatUnmergedBranchList(unmerged, multi))
+}
+
+func formatUnmergedParentRefusal(id string, unmerged []UnmergedBranch, multi bool) string {
+	return fmt.Sprintf("%s 的集成分支 %s尚未合入主分支，不能翻成 done：请先开 PR 合入主分支", id, formatUnmergedBranchList(unmerged, multi))
 }

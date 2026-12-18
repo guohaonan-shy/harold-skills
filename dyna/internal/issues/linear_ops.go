@@ -141,6 +141,9 @@ func checkLinearFlip(lc *LinearClient, gh GH, sm *StageMap, docs, targetStage st
 		if err != nil {
 			return f, err
 		}
+		if it.ParentKey != "" {
+			markParentPRs(prs, spec.IssueRef{Key: it.ParentKey}, "")
+		}
 		f.prs = prs
 	}
 	t := Transition{
@@ -158,6 +161,15 @@ func checkLinearFlip(lc *LinearClient, gh GH, sm *StageMap, docs, targetStage st
 	}
 	if why := TransitionError(f.cur, targetStage, t); why != "" {
 		return f, fmt.Errorf("%s：%s", r.Label(), why)
+	}
+	if targetStage == "done" && t.Parent && t.OpenSubs == 0 && !hasOpenPR(f.prs) {
+		unmerged, multi, err := unmergedParentBranches(gh, docs, r.Key, o.Repo, nil)
+		if err != nil {
+			return f, err
+		}
+		if len(unmerged) > 0 {
+			return f, fmt.Errorf("%s", formatUnmergedParentRefusal(r.Label(), unmerged, multi))
+		}
 	}
 	if rule, ok := sm.Rules[targetStage]; !ok || rule.Unused {
 		return f, fmt.Errorf("%s：项目对照表把阶段「%s」标为不用", r.Label(), targetStage)
@@ -536,8 +548,77 @@ func LinearReconcile(lc *LinearClient, docs string, gh GH, repo string) (done, p
 		to    string
 		why   string
 	}
-	var actions []linearAction
+	stageByKey := map[string]string{}
+	activeParents := map[string]bool{}
 	for _, it := range open {
+		st := sm.Match(it.StateName, it.LabelNames()).Stage
+		stageByKey[it.Identifier] = st
+		if it.SubTotal > 0 && (st == "in-progress" || st == "in-review") {
+			activeParents[it.Identifier] = true
+		}
+	}
+
+	canFetchPRs := gh != nil && (repo != "" || repos.IsTable(tracker))
+	prsByKey := map[string][]PR{}
+	if canFetchPRs {
+		for _, it := range open {
+			st := stageByKey[it.Identifier]
+			need := activeParents[it.Identifier] || (it.ParentKey != "" && activeParents[it.ParentKey] && st != StageMismatch && st != "backlog")
+			if !need {
+				continue
+			}
+			p, _, err := prsFor(gh, docs, spec.IssueRef{Key: it.Identifier}, "", repo)
+			if err != nil {
+				return nil, nil, err
+			}
+			if it.ParentKey != "" {
+				markParentPRs(p, spec.IssueRef{Key: it.ParentKey}, "")
+			}
+			prsByKey[it.Identifier] = p
+		}
+	}
+
+	var actions []linearAction
+	closing := map[string]int{}
+	subDone := map[string]bool{}
+	for _, it := range open {
+		st := stageByKey[it.Identifier]
+		if it.ParentKey == "" || !activeParents[it.ParentKey] || st == StageMismatch || st == "backlog" {
+			continue
+		}
+		parentSet := map[string]bool{}
+		for _, pp := range prsByKey[it.ParentKey] {
+			parentSet[prKey(pp)] = true
+		}
+		eff := FilterSubIssuePRs(prsByKey[it.Identifier], func(p PR) bool {
+			return p.RefsParent || parentSet[prKey(p)]
+		})
+		var live []PR
+		allMerged := true
+		for _, p := range eff {
+			if p.State != "closed" {
+				live = append(live, p)
+				if p.State != "merged" {
+					allMerged = false
+				}
+			}
+		}
+		if len(live) > 0 && allMerged {
+			actions = append(actions, linearAction{
+				issue: it,
+				from:  st,
+				to:    "done",
+				why:   "PR " + prList(live) + " 都已合并",
+			})
+			closing[it.ParentKey]++
+			subDone[it.Identifier] = true
+		}
+	}
+
+	for _, it := range open {
+		if subDone[it.Identifier] {
+			continue
+		}
 		match := sm.Match(it.StateName, it.LabelNames())
 		if match.Stage == StageMismatch {
 			problems = append(problems, fmt.Sprintf("%s 的状态组合（状态「%s」，label：%s）不在项目阶段对照表里（%s）：用 dyna issues set <docs> <阶段> %s --repair --comment=<原因> 修复",
@@ -545,27 +626,82 @@ func LinearReconcile(lc *LinearClient, docs string, gh GH, repo string) (done, p
 			continue
 		}
 		if it.SubTotal > 0 {
-			switch match.Stage {
-			case "in-progress":
-				if it.SubOpen == 0 {
-					unmerged, multi, err := unmergedParentBranches(gh, docs, it.Identifier, repo, nil)
-					if err != nil {
-						return done, problems, err
-					}
-					if len(unmerged) > 0 {
-						problems = append(problems, formatUnmergedParentProblem(it.Identifier, unmerged, multi))
-						continue
-					}
-					actions = append(actions, linearAction{
-						issue: it,
-						from:  "in-progress",
-						to:    "done",
-						why:   "子 issue 全关了",
-					})
+			var live []PR
+			for _, p := range prsByKey[it.Identifier] {
+				if p.State != "closed" {
+					live = append(live, p)
 				}
-			case "in-design", "todo", "in-review":
-				problems = append(problems, fmt.Sprintf("%s 是父 issue，却在 %s：父 issue 只走 triage → in-progress，讨论完照 idea-loop:issues 的「一组」翻 in-progress（dyna issues set <docs> in-progress %s）",
-					it.Identifier, match.Stage, it.Identifier))
+			}
+			if len(live) == 0 {
+				switch match.Stage {
+				case "in-progress":
+					if it.SubOpen-closing[it.Identifier] == 0 {
+						extra := map[string][]string{}
+						for _, sub := range open {
+							if sub.ParentKey != it.Identifier {
+								continue
+							}
+							for _, p := range prsByKey[sub.Identifier] {
+								if p.State == "merged" && p.BaseRef != "" {
+									extra[p.Repo] = append(extra[p.Repo], p.BaseRef)
+								}
+							}
+						}
+						unmerged, multi, err := unmergedParentBranches(gh, docs, it.Identifier, repo, extra)
+						if err != nil {
+							return done, problems, err
+						}
+						if len(unmerged) > 0 {
+							problems = append(problems, formatUnmergedParentProblem(it.Identifier, unmerged, multi))
+							continue
+						}
+						actions = append(actions, linearAction{
+							issue: it,
+							from:  "in-progress",
+							to:    "done",
+							why:   "子 issue 全关了",
+						})
+					}
+				case "in-design", "todo", "in-review":
+					problems = append(problems, fmt.Sprintf("%s 是父 issue，却在 %s：父 issue 只走 triage → in-progress，讨论完照 idea-loop:issues 的「一组」翻 in-progress（dyna issues set <docs> in-progress %s）",
+						it.Identifier, match.Stage, it.Identifier))
+				}
+				continue
+			}
+			if match.Stage != "in-progress" && match.Stage != "in-review" {
+				continue
+			}
+			allMerged, noDraft := true, true
+			for _, p := range live {
+				if p.State != "merged" {
+					allMerged = false
+				}
+				if p.State == "draft" {
+					noDraft = false
+				}
+			}
+			remaining := it.SubOpen - closing[it.Identifier]
+			if allMerged && remaining > 0 {
+				actions = append(actions, linearAction{
+					issue: it,
+					from:  match.Stage,
+					to:    "triage",
+					why:   fmt.Sprintf("PR %s 都已合并，还有 %d 个子 issue 开着", prList(live), remaining),
+				})
+			} else if allMerged {
+				actions = append(actions, linearAction{
+					issue: it,
+					from:  match.Stage,
+					to:    "done",
+					why:   "PR " + prList(live) + " 都已合并",
+				})
+			} else if match.Stage == "in-progress" && noDraft {
+				actions = append(actions, linearAction{
+					issue: it,
+					from:  "in-progress",
+					to:    "in-review",
+					why:   "PR " + prList(live) + " 都已 ready",
+				})
 			}
 		}
 	}

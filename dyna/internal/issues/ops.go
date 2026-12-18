@@ -67,6 +67,7 @@ type prRow struct {
 	IsDraft     bool    `json:"isDraft"`
 	URL         *string `json:"url"`
 	BaseRefName string  `json:"baseRefName"`
+	HeadRefName string  `json:"headRefName"`
 }
 
 func listPRs(gh GH, repo, search, fields string) ([]prRow, error) {
@@ -86,14 +87,14 @@ func PRsOf(gh GH, n int, repo string) ([]PR, error) { return prsIn(gh, n, repo, 
 
 // prsIn is the PRs of prRepo that attach to issue #n of issueRepo (a bare `Refs #n` counts only in issueRepo).
 func prsIn(gh GH, n int, issueRepo, prRepo string) ([]PR, error) {
-	rows, err := listPRs(gh, prRepo, fmt.Sprintf("%d in:body", n), "number,body,state,isDraft,url,baseRefName")
+	rows, err := listPRs(gh, prRepo, fmt.Sprintf("%d in:body", n), "number,body,state,isDraft,url,baseRefName,headRefName")
 	if err != nil {
 		return nil, err
 	}
 	out := []PR{}
 	for _, p := range rows {
 		if RefsIssue(p.Body, n, issueRepo, prRepo) {
-			out = append(out, PR{Repo: prRepo, Number: p.Number, URL: p.URL, State: PRState(p.State, p.IsDraft), BaseRef: p.BaseRefName})
+			out = append(out, PR{Repo: prRepo, Number: p.Number, URL: p.URL, State: PRState(p.State, p.IsDraft), BaseRef: p.BaseRefName, HeadRef: p.HeadRefName, Title: p.Title, Body: p.Body})
 		}
 	}
 	return out, nil
@@ -139,7 +140,7 @@ func PRsOfLinear(gh GH, key, repo string) ([]PR, error) {
 	out := []PR{}
 	seen := map[int]bool{}
 	for _, where := range []string{"title", "body"} {
-		rows, err := listPRs(gh, repo, fmt.Sprintf("%s in:%s", key, where), "number,title,body,state,isDraft,url,baseRefName")
+		rows, err := listPRs(gh, repo, fmt.Sprintf("%s in:%s", key, where), "number,title,body,state,isDraft,url,baseRefName,headRefName")
 		if err != nil {
 			return nil, err
 		}
@@ -148,7 +149,7 @@ func PRsOfLinear(gh GH, key, repo string) ([]PR, error) {
 				continue
 			}
 			seen[p.Number] = true
-			out = append(out, PR{Repo: repo, Number: p.Number, URL: p.URL, State: PRState(p.State, p.IsDraft), BaseRef: p.BaseRefName})
+			out = append(out, PR{Repo: repo, Number: p.Number, URL: p.URL, State: PRState(p.State, p.IsDraft), BaseRef: p.BaseRefName, HeadRef: p.HeadRefName, Title: p.Title, Body: p.Body})
 		}
 	}
 	return out, nil
@@ -221,10 +222,42 @@ func prList(prs []PR) string {
 // way (one integration branch, the parent's PR closing the sub-issues its spec covers) and goes on as before: a
 // parent whose PRs all merged with sub-issues still open after this plan goes back to triage instead of done.
 // An issue with a label outside the states, or two status:* labels, is a problem.
+func markParentPRs(prs []PR, parentRef spec.IssueRef, issueRepo string) {
+	for i := range prs {
+		if parentRef.IsKey() {
+			if RefsLinear(prs[i].Title, prs[i].Body, parentRef.Key) {
+				prs[i].RefsParent = true
+			}
+		} else if parentRef.Num != 0 {
+			if RefsIssue(prs[i].Body, parentRef.Num, issueRepo, prs[i].Repo) {
+				prs[i].RefsParent = true
+			}
+		}
+	}
+}
+
+func prKey(p PR) string {
+	return strings.ToLower(p.Repo) + "#" + strconv.Itoa(p.Number)
+}
+
+func effectivePRsForRow(it Row, prs map[int][]PR) []PR {
+	list := prs[it.Number]
+	if it.Parent == 0 {
+		return list
+	}
+	parentSet := map[string]bool{}
+	for _, pp := range prs[it.Parent] {
+		parentSet[prKey(pp)] = true
+	}
+	return FilterSubIssuePRs(list, func(p PR) bool {
+		return p.RefsParent || parentSet[prKey(p)]
+	})
+}
+
 func ReconcilePlan(issues []Row, prs map[int][]PR) (actions []Action, problems []string) {
-	allMergedOf := func(n int) (bool, []PR) {
+	allMergedOf := func(it Row) (bool, []PR) {
 		var live []PR
-		for _, p := range prs[n] {
+		for _, p := range effectivePRsForRow(it, prs) {
 			if p.State != "closed" {
 				live = append(live, p)
 			}
@@ -246,7 +279,7 @@ func ReconcilePlan(issues []Row, prs map[int][]PR) (actions []Action, problems [
 		if it.Parent == 0 || !contains(States, cur) || cur == "backlog" {
 			continue
 		}
-		if ok, live := allMergedOf(it.Number); ok {
+		if ok, live := allMergedOf(it); ok {
 			actions = append(actions, Action{N: it.Number, From: cur, To: "done", Why: "PR " + prList(live) + " 都已合并"})
 			closing[it.Parent]++
 			subDone[it.Number] = true
@@ -274,7 +307,7 @@ func ReconcilePlan(issues []Row, prs map[int][]PR) (actions []Action, problems [
 			continue
 		}
 		var live []PR
-		for _, p := range prs[it.Number] {
+		for _, p := range effectivePRsForRow(it, prs) {
 			if p.State != "closed" {
 				live = append(live, p)
 			}
@@ -675,9 +708,7 @@ type Candidate struct {
 // Candidates are the issues of one state (`todo` by default, or `triage`, `in-design`) a dispatch round may hand out, in the
 // order to take them: none an open issue still blocks, a parent (an issue with sub-issues, a one-off batch) only
 // while it is in triage (its triage session discusses the whole group; once in-progress it is never handed out
-// again), and a sub-issue only while its parent is in-progress (the group is discussed first) and has
-// no PR of its own open (a group of the old way, whose integration branch its own session opens the sub-issues
-// from). Whose it is decides first. Those assigned to me (the login
+// again), and a sub-issue only while its parent is in-progress (the group is discussed first). Whose it is decides first. Those assigned to me (the login
 // gh runs as) come alone, P0 → P1 → P2 → P3 → none, the lower number first within a priority; someone else's are never
 // handed out. Only when none of mine can go do the unassigned ones, by priority first as well and, within a
 // priority, the longest in the state first (since its `status:<state>` was last added; the creation time when the
@@ -697,7 +728,6 @@ func Candidates(gh GH, limit int, state string) ([]Candidate, error) {
 	for _, i := range all {
 		byNumber[i.Number] = i
 	}
-	parentHeld := map[int]bool{} // parent → whether its own open PR holds its sub-issues back
 	var free []Issue
 	for _, i := range all {
 		if i.State != state || i.BlockedBy > 0 || (i.SubTotal > 0 && state != "triage") {
@@ -706,24 +736,6 @@ func Candidates(gh GH, limit int, state string) ([]Candidate, error) {
 		if i.Parent != 0 {
 			par, ok := byNumber[i.Parent]
 			if !ok || par.State != "in-progress" {
-				continue
-			}
-			held, seen := parentHeld[par.Number]
-			if !seen {
-				if par.Repo != "" {
-					prs, err := PRsOf(gh, par.Number, par.Repo)
-					if err != nil {
-						return nil, err
-					}
-					for _, p := range prs {
-						if p.State == "draft" || p.State == "ready" {
-							held = true
-						}
-					}
-				}
-				parentHeld[par.Number] = held
-			}
-			if held {
 				continue
 			}
 		}
@@ -1306,6 +1318,9 @@ func checkFlip(gh GH, docs, state string, ref spec.IssueRef, o FlipOpts) (flip, 
 		if err != nil {
 			return f, err
 		}
+		if f.it != nil && f.it.Parent != 0 {
+			markParentPRs(prs, spec.IssueRef{Num: f.it.Parent}, issueRepo)
+		}
 		f.prs = prs
 	}
 	t := Transition{PRs: f.prs, Comment: o.Comment, SkipDesign: o.SkipDesign, SkipTriage: SkipsTriage(tracker), MultiRepo: multi}
@@ -1322,6 +1337,19 @@ func checkFlip(gh GH, docs, state string, ref spec.IssueRef, o FlipOpts) (flip, 
 	}
 	if why := TransitionError(f.cur, state, t); why != "" {
 		return f, fmt.Errorf("%s：%s", ref.Label(), why)
+	}
+	if state == "done" && t.Parent && t.OpenSubs == 0 && !hasOpenPR(f.prs) {
+		whereRepo := issueRepo
+		if whereRepo == "" {
+			whereRepo = o.Repo
+		}
+		unmerged, multi, err := unmergedParentBranches(gh, docs, ref.String(), whereRepo, nil)
+		if err != nil {
+			return f, err
+		}
+		if len(unmerged) > 0 {
+			return f, fmt.Errorf("%s", formatUnmergedParentRefusal(ref.Label(), unmerged, multi))
+		}
 	}
 	return f, nil
 }
@@ -1420,6 +1448,9 @@ func Reconcile(gh GH, docs string, onClose func(n int) ([]string, error)) (done,
 			p, _, err := prsFor(gh, docs, spec.IssueRef{Num: it.Number}, it.Repo, "")
 			if err != nil {
 				return nil, nil, err
+			}
+			if it.Parent != 0 {
+				markParentPRs(p, spec.IssueRef{Num: it.Parent}, it.Repo)
 			}
 			prs[it.Number] = p
 		}
