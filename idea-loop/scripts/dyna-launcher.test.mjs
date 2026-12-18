@@ -226,17 +226,24 @@ test('IDEA_LOOP_DYNA_BIN runs that binary instead of the installed one, and is n
   assert.equal(r.out.trim(), 'local a b');
 });
 
-test('self install records ~/.idea-loop/plugin-root and symlinks ~/.local/bin/dyna when ~/.local/bin exists', () => {
+test('self install symlinks ~/.local/bin/dyna when ~/.local/bin exists and does not create or overwrite ~/.idea-loop/plugin-root', () => {
   const root = pluginWith('>=0.4.0 <1.0.0');
   const home = tmp('home');
   mkdirSync(join(home, '.local', 'bin'), { recursive: true });
   const r = launch(root, home, ['self', 'install'], seams(releaseWith(['0.4.0'])));
   assert.equal(r.code, 0, r.err);
-  assert.equal(readFileSync(join(home, '.idea-loop', 'plugin-root'), 'utf8').trim(), root);
+  assert.equal(existsSync(join(home, '.idea-loop', 'plugin-root')), false, 'self install must not create plugin-root');
   const link = join(home, '.local', 'bin', 'dyna');
   assert.ok(lstatSync(link).isSymbolicLink(), '~/.local/bin/dyna is a symlink');
   assert.equal(readlinkSync(link), installed(home));
   assert.equal(outputOf(link), 'dyna 0.4.0');
+
+  const recorded = join(home, '.idea-loop', 'plugin-root');
+  writeFileSync(recorded, '/custom/manual/plugin-root\n');
+  assert.equal(launch(root, home, ['self', 'install'], seams(releaseWith(['0.4.0']))).code, 0);
+  assert.equal(readFileSync(recorded, 'utf8').trim(), '/custom/manual/plugin-root');
+  assert.equal(launch(root, home, ['self', 'upgrade'], seams(releaseWith(['0.4.0', '0.5.0']))).code, 0);
+  assert.equal(readFileSync(recorded, 'utf8').trim(), '/custom/manual/plugin-root');
 });
 
 test('self install does not create ~/.local/bin when it does not exist, and never overwrites a non-symlink ~/.local/bin/dyna', () => {
@@ -272,6 +279,20 @@ test('a binary below the floor is upgraded to the newest published version in th
   assert.equal(r.out, '0.0.43\n');
   assert.match(r.err, /本机 dyna 0\.0\.42 低于插件要的最低版本 0\.0\.43，/);
   assert.equal(spawnSync(installed(home), ['version'], { encoding: 'utf8' }).stdout.trim(), '0.0.43');
+  assert.equal(existsSync(join(home, '.idea-loop', 'plugin-root')), false, 'auto-upgrade must not create plugin-root');
+});
+
+test('auto-upgrade from a temporary plugin copy does not overwrite an existing ~/.idea-loop/plugin-root', { skip: !hasGo }, () => {
+  const root = pluginWith('>=0.0.43 <1.0.0');
+  const home = tmp('home');
+  install(home, dynaOf('0.0.42'));
+  const recorded = join(home, '.idea-loop', 'plugin-root');
+  writeFileSync(recorded, '/existing/stable/plugin-root\n');
+  const rel = releaseWith(['0.0.42', '0.0.43'], { binaries: { '0.0.43': dynaOf('0.0.43') } });
+  const r = launch(root, home, ['version'], seams(rel));
+  assert.equal(r.code, 0, r.err);
+  assert.equal(r.out, '0.0.43\n');
+  assert.equal(readFileSync(recorded, 'utf8').trim(), '/existing/stable/plugin-root');
 });
 
 test('when the upgrade does not check out, the command does not run: the binary\'s own line says to upgrade through /idea-loop:setup, exit non-zero, the old binary stays', { skip: !hasGo }, () => {

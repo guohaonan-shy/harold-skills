@@ -52,10 +52,11 @@ func (d Deps) out() io.Writer {
 //  1. IDEA_LOOP_PLUGIN_ROOT
 //  2. PLUGIN_ROOT
 //  3. CLAUDE_PLUGIN_ROOT
-//  4. <HOME>/.idea-loop/plugin-root (when the recorded path exists on disk)
-//  5. <HOME>/.gemini/config/plugins/idea-loop (when it is a valid plugin directory)
-//  6. <HOME>/.codex/plugins/cache/*/idea-loop/* or <HOME>/.agents/plugins/idea-loop (when valid)
-//  7. <HOME>/.claude/plugins/installed_plugins.json (newest existing idea-loop@* installPath)
+//  4. <HOME>/.idea-loop/plugin-root (when the recorded path is a valid plugin directory)
+//  5. Installed plugin directories under <HOME>, ordered by the current host environment variables:
+//     - Claude (CLAUDECODE, CLAUDE_CODE_ENTRYPOINT, CLAUDE_CODE_SESSION_ID, CLAUDE_PID): Claude → Antigravity → Codex
+//     - Codex (CODEX_THREAD_ID, CODEX_SANDBOX, CODEX_CI): Codex → Antigravity → Claude
+//     - Antigravity (ANTIGRAVITY_AGENT, ANTIGRAVITY_CONVERSATION_ID, ANTIGRAVITY_APP_DATA_DIR) or no host signal: Antigravity → Codex → Claude
 //
 // Home-based probes only run when env("HOME") is non-empty so tests with isolated Env maps never read the host user's files.
 func Resolve(env Env) string {
@@ -74,20 +75,62 @@ func Resolve(env Env) string {
 	if p := readRecorded(homeDir); p != "" {
 		return p
 	}
-	p, _ := findInstalled(homeDir, "idea-loop")
+	p, _ := findInstalled(homeDir, "idea-loop", env)
 	return p
 }
 
-// findInstalled looks for the plugin name in the directories Antigravity, Codex and Claude Code install into, in that
-// order. err is why Claude Code's registry could not be read; a path is returned with no err.
-func findInstalled(homeDir, name string) (string, error) {
-	if p := filepath.Join(homeDir, ".gemini", "config", "plugins", name); isPluginDir(p) {
-		return p, nil
+type hostKind int
+
+const (
+	hostAntigravity hostKind = iota
+	hostCodex
+	hostClaude
+)
+
+func anyEnvSet(env Env, keys ...string) bool {
+	for _, k := range keys {
+		if strings.TrimSpace(env(k)) != "" {
+			return true
+		}
 	}
-	if p := readCodexPlugin(homeDir, name); p != "" {
-		return p, nil
+	return false
+}
+
+func probeOrder(env Env) []hostKind {
+	if env != nil {
+		switch {
+		case anyEnvSet(env, "ANTIGRAVITY_AGENT", "ANTIGRAVITY_CONVERSATION_ID", "ANTIGRAVITY_APP_DATA_DIR"):
+			return []hostKind{hostAntigravity, hostCodex, hostClaude}
+		case anyEnvSet(env, "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SESSION_ID", "CLAUDE_PID"):
+			return []hostKind{hostClaude, hostAntigravity, hostCodex}
+		case anyEnvSet(env, "CODEX_THREAD_ID", "CODEX_SANDBOX", "CODEX_CI"):
+			return []hostKind{hostCodex, hostAntigravity, hostClaude}
+		}
 	}
-	return readInstalledPlugins(filepath.Join(homeDir, ".claude", "plugins", "installed_plugins.json"), name)
+	return []hostKind{hostAntigravity, hostCodex, hostClaude}
+}
+
+func findInstalled(homeDir, name string, env Env) (string, error) {
+	var claudeErr error
+	for _, h := range probeOrder(env) {
+		switch h {
+		case hostAntigravity:
+			if p := filepath.Join(homeDir, ".gemini", "config", "plugins", name); isPluginDir(p) {
+				return p, nil
+			}
+		case hostCodex:
+			if p := readCodexPlugin(homeDir, name); p != "" {
+				return p, nil
+			}
+		case hostClaude:
+			p, err := readInstalledPlugins(filepath.Join(homeDir, ".claude", "plugins", "installed_plugins.json"), name)
+			if p != "" {
+				return p, nil
+			}
+			claudeErr = err
+		}
+	}
+	return "", claudeErr
 }
 
 // Missing reports that the plugin name is installed in none of the three hosts under homeDir. It is false both when
@@ -97,7 +140,7 @@ func Missing(homeDir, name string) bool {
 	if strings.TrimSpace(homeDir) == "" {
 		return false
 	}
-	p, err := findInstalled(homeDir, name)
+	p, err := findInstalled(homeDir, name, nil)
 	if p != "" || (err != nil && !os.IsNotExist(err)) {
 		return false
 	}
@@ -150,7 +193,7 @@ func readRecorded(homeDir string) string {
 		return ""
 	}
 	p := strings.TrimSpace(string(b))
-	if p == "" || !isDir(p) {
+	if p == "" || !isPluginDir(p) {
 		return ""
 	}
 	return p

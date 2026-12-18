@@ -34,6 +34,7 @@ type coreCaseRun struct {
 	ablated    GuardsRemovedPlugin
 	pluginDiff []string
 	mcpConfig  string
+	strictMCP  bool
 	// withProduct is the last "with" product on the new model, judged next to the old model's.
 	withProduct string
 }
@@ -165,7 +166,7 @@ func (d Deps) runAblateCore(opts AblateOptions) error {
 	targetCtx := t
 	targetCtx.Repo = repo
 
-	trialParams := func(c Case, a GuardsRemovedPlugin, diff []string, trialDir string, k int, mcpConfig string) ablationTrialParams {
+	trialParams := func(c Case, a GuardsRemovedPlugin, diff []string, trialDir string, k int, mcpConfig string, strictMCP bool) ablationTrialParams {
 		return ablationTrialParams{
 			Ablated:      PreparedAblatedPlugin{Dir: a.Dir, Kind: "guards", TargetFiles: a.TargetFiles, RemovedBytes: a.RemovedBytes},
 			PluginDiff:   diff,
@@ -176,6 +177,7 @@ func (d Deps) runAblateCore(opts AblateOptions) error {
 			ChildEnv:     childEnv,
 			TimeoutMin:   timeoutMin,
 			MCPConfig:    mcpConfig,
+			StrictMCP:    strictMCP,
 		}
 	}
 
@@ -212,6 +214,7 @@ func (d Deps) runAblateCore(opts AblateOptions) error {
 			RemoveWorkDir(workDir)
 			return err
 		}
+		strictMCP := StrictMCPForCase(mcpCfg, c.MCP)
 		var trials []AblationTrial
 		var audits []ReadAudit
 		caseCost := 0.0
@@ -219,7 +222,7 @@ func (d Deps) runAblateCore(opts AblateOptions) error {
 		var failed *CoreNoResultCase
 		for k := 1; k <= runsPerCase; k++ {
 			trialDir := filepath.Join(runDir, "trials", c.Name, fmt.Sprintf("run-%d", k))
-			res, err := d.executeAblationTrial(opts, targetCtx, c, trialParams(c, ablated, diff, trialDir, k, caseMCPConfig))
+			res, err := d.executeAblationTrial(opts, targetCtx, c, trialParams(c, ablated, diff, trialDir, k, caseMCPConfig, strictMCP))
 			if err != nil {
 				RemoveWorkDir(workDir)
 				return err
@@ -260,7 +263,7 @@ func (d Deps) runAblateCore(opts AblateOptions) error {
 			ReadAudit:           AggregateReadAudits(audits, ablated.TargetFiles),
 			Cost:                round2(caseCost),
 		})
-		runs = append(runs, coreCaseRun{c: c, ablated: ablated, pluginDiff: diff, mcpConfig: caseMCPConfig, withProduct: lastWith})
+		runs = append(runs, coreCaseRun{c: c, ablated: ablated, pluginDiff: diff, mcpConfig: caseMCPConfig, strictMCP: strictMCP, withProduct: lastWith})
 	}
 
 	for i := range results {
@@ -284,7 +287,7 @@ func (d Deps) runAblateCore(opts AblateOptions) error {
 		run := runs[i]
 		fmt.Fprintf(out, "\n用例 %s 退化候选：用上一次的模型 %s 补跑「带」一次：\n", run.c.Name, prev.Model)
 		trialDir := filepath.Join(runDir, "trials", run.c.Name, "confirm")
-		p := trialParams(run.c, run.ablated, run.pluginDiff, trialDir, 1, run.mcpConfig)
+		p := trialParams(run.c, run.ablated, run.pluginDiff, trialDir, 1, run.mcpConfig, run.strictMCP)
 		p.Model = prev.Model
 		p.BaselineOnly = true
 		p.CompareProduct = run.withProduct
