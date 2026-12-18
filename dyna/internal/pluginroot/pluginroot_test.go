@@ -118,6 +118,25 @@ func TestResolveSkipsStaleRecordedPath(t *testing.T) {
 	}
 }
 
+func TestResolveSkipsNonPluginRecordedDir(t *testing.T) {
+	homeDir := t.TempDir()
+	notPlugin := filepath.Join(homeDir, "plain-dir")
+	if err := os.MkdirAll(notPlugin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rec := pluginroot.RecordPath(homeDir)
+	if err := os.MkdirAll(filepath.Dir(rec), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(rec, []byte(notPlugin+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pGemini := makePlugin(t, filepath.Join(homeDir, ".gemini", "config", "plugins", "idea-loop"), ".antigravity-plugin/plugin.json")
+	if got := pluginroot.Resolve(envMap(map[string]string{"HOME": homeDir})); got != pGemini {
+		t.Fatalf("non-plugin recorded dir should fall through; got %q, want %q", got, pGemini)
+	}
+}
+
 func TestCommandRootAndSet(t *testing.T) {
 	homeDir := t.TempDir()
 	pDir := makePlugin(t, filepath.Join(homeDir, "my-plugin"), ".antigravity-plugin/plugin.json")
@@ -175,4 +194,136 @@ func TestResolveRecognizesCodexPluginInstall(t *testing.T) {
 	if got := pluginroot.Resolve(envMap(map[string]string{"HOME": homeDir})); got != pAgents {
 		t.Fatalf("got %q, want %q", got, pAgents)
 	}
+}
+
+func setupMultiHostHome(t *testing.T) (homeDir, pGemini, pCodex, pClaudeNew string) {
+	t.Helper()
+	homeDir = t.TempDir()
+	pGemini = makePlugin(t, filepath.Join(homeDir, ".gemini", "config", "plugins", "idea-loop"), ".antigravity-plugin/plugin.json")
+	pCodex = makePlugin(t, filepath.Join(homeDir, ".codex", "plugins", "cache", "harold-skills", "idea-loop", "0.2.0-beta.33"), ".codex-plugin/plugin.json")
+	pClaudeOld := makePlugin(t, filepath.Join(homeDir, ".claude", "plugins", "cache", "harold-skills", "idea-loop", "0.2.0-beta.27"), ".claude-plugin/plugin.json")
+	pClaudeNew = makePlugin(t, filepath.Join(homeDir, ".claude", "plugins", "cache", "harold-skills", "idea-loop", "0.2.0-beta.28"), ".claude-plugin/plugin.json")
+	installedJSON := filepath.Join(homeDir, ".claude", "plugins", "installed_plugins.json")
+	if err := os.MkdirAll(filepath.Dir(installedJSON), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	payload := `{"version":2,"plugins":{"idea-loop@harold-skills":[{"installPath":"` + pClaudeOld + `","lastUpdated":"2026-11-01T00:00:00Z"},{"installPath":"` + pClaudeNew + `","lastUpdated":"2026-12-01T00:00:00Z"}]}}`
+	if err := os.WriteFile(installedJSON, []byte(payload), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return homeDir, pGemini, pCodex, pClaudeNew
+}
+
+func TestResolvePrefersCurrentHostInstall(t *testing.T) {
+	homeDir, pGemini, pCodex, pClaudeNew := setupMultiHostHome(t)
+
+	cases := []struct {
+		name string
+		env  map[string]string
+		want string
+	}{
+		{"claude via CLAUDECODE", map[string]string{"HOME": homeDir, "CLAUDECODE": "1"}, pClaudeNew},
+		{"claude via CLAUDE_CODE_ENTRYPOINT", map[string]string{"HOME": homeDir, "CLAUDE_CODE_ENTRYPOINT": "cli"}, pClaudeNew},
+		{"claude via CLAUDE_CODE_SESSION_ID", map[string]string{"HOME": homeDir, "CLAUDE_CODE_SESSION_ID": "sess-1"}, pClaudeNew},
+		{"claude via CLAUDE_PID", map[string]string{"HOME": homeDir, "CLAUDE_PID": "12345"}, pClaudeNew},
+		{"codex via CODEX_THREAD_ID", map[string]string{"HOME": homeDir, "CODEX_THREAD_ID": "thr-1"}, pCodex},
+		{"codex via CODEX_SANDBOX", map[string]string{"HOME": homeDir, "CODEX_SANDBOX": "seatbelt"}, pCodex},
+		{"codex via CODEX_CI", map[string]string{"HOME": homeDir, "CODEX_CI": "1"}, pCodex},
+		{"antigravity via ANTIGRAVITY_AGENT", map[string]string{"HOME": homeDir, "ANTIGRAVITY_AGENT": "1"}, pGemini},
+		{"antigravity via ANTIGRAVITY_CONVERSATION_ID", map[string]string{"HOME": homeDir, "ANTIGRAVITY_CONVERSATION_ID": "conv-1"}, pGemini},
+		{"antigravity via ANTIGRAVITY_APP_DATA_DIR", map[string]string{"HOME": homeDir, "ANTIGRAVITY_APP_DATA_DIR": "/tmp/agy"}, pGemini},
+		{"no host signal defaults to antigravity", map[string]string{"HOME": homeDir}, pGemini},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := pluginroot.Resolve(envMap(tc.env)); got != tc.want {
+				t.Fatalf("got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestResolveHostFallbackOrder(t *testing.T) {
+	t.Run("claude falls back to antigravity then codex", func(t *testing.T) {
+		homeDir, pGemini, pCodex, _ := setupMultiHostHome(t)
+		if err := os.RemoveAll(filepath.Join(homeDir, ".claude")); err != nil {
+			t.Fatal(err)
+		}
+		claudeEnv := envMap(map[string]string{"HOME": homeDir, "CLAUDECODE": "1"})
+		if got := pluginroot.Resolve(claudeEnv); got != pGemini {
+			t.Fatalf("got %q, want antigravity %q", got, pGemini)
+		}
+		if err := os.RemoveAll(pGemini); err != nil {
+			t.Fatal(err)
+		}
+		if got := pluginroot.Resolve(claudeEnv); got != pCodex {
+			t.Fatalf("got %q, want codex %q", got, pCodex)
+		}
+	})
+
+	t.Run("codex falls back to antigravity then claude", func(t *testing.T) {
+		homeDir, pGemini, _, pClaudeNew := setupMultiHostHome(t)
+		if err := os.RemoveAll(filepath.Join(homeDir, ".codex")); err != nil {
+			t.Fatal(err)
+		}
+		codexEnv := envMap(map[string]string{"HOME": homeDir, "CODEX_THREAD_ID": "thr-1"})
+		if got := pluginroot.Resolve(codexEnv); got != pGemini {
+			t.Fatalf("got %q, want antigravity %q", got, pGemini)
+		}
+		if err := os.RemoveAll(pGemini); err != nil {
+			t.Fatal(err)
+		}
+		if got := pluginroot.Resolve(codexEnv); got != pClaudeNew {
+			t.Fatalf("got %q, want claude %q", got, pClaudeNew)
+		}
+	})
+
+	t.Run("antigravity falls back to codex then claude", func(t *testing.T) {
+		homeDir, pGemini, pCodex, pClaudeNew := setupMultiHostHome(t)
+		if err := os.RemoveAll(pGemini); err != nil {
+			t.Fatal(err)
+		}
+		agyEnv := envMap(map[string]string{"HOME": homeDir, "ANTIGRAVITY_AGENT": "1"})
+		if got := pluginroot.Resolve(agyEnv); got != pCodex {
+			t.Fatalf("got %q, want codex %q", got, pCodex)
+		}
+		if err := os.RemoveAll(filepath.Join(homeDir, ".codex")); err != nil {
+			t.Fatal(err)
+		}
+		if got := pluginroot.Resolve(agyEnv); got != pClaudeNew {
+			t.Fatalf("got %q, want claude %q", got, pClaudeNew)
+		}
+	})
+}
+
+func TestResolveInvalidRecordFallsBackToCurrentHost(t *testing.T) {
+	homeDir, _, _, pClaudeNew := setupMultiHostHome(t)
+	rec := pluginroot.RecordPath(homeDir)
+	if err := os.MkdirAll(filepath.Dir(rec), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	claudeEnv := envMap(map[string]string{"HOME": homeDir, "CLAUDECODE": "1"})
+
+	t.Run("deleted directory in record file", func(t *testing.T) {
+		if err := os.WriteFile(rec, []byte(filepath.Join(homeDir, "deleted-temp")+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := pluginroot.Resolve(claudeEnv); got != pClaudeNew {
+			t.Fatalf("deleted record should fall back to claude; got %q, want %q", got, pClaudeNew)
+		}
+	})
+
+	t.Run("non-plugin directory in record file", func(t *testing.T) {
+		plainDir := filepath.Join(homeDir, "not-a-plugin")
+		if err := os.MkdirAll(plainDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(rec, []byte(plainDir+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := pluginroot.Resolve(claudeEnv); got != pClaudeNew {
+			t.Fatalf("non-plugin record should fall back to claude; got %q, want %q", got, pClaudeNew)
+		}
+	})
 }
