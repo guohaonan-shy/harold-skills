@@ -331,3 +331,44 @@ func formatUnmergedParentProblem(id string, unmerged []UnmergedBranch, multi boo
 func formatUnmergedParentRefusal(id string, unmerged []UnmergedBranch, multi bool) string {
 	return fmt.Sprintf("%s 的集成分支 %s尚未合入主分支，不能翻成 done：请先开 PR 合入主分支", id, formatUnmergedBranchList(unmerged, multi))
 }
+
+func parentIntegrationBranch(gh GH, docs string, parentRef spec.IssueRef, issueRepo string, parentPRs []PR) (string, bool, error) {
+	if gh == nil {
+		return "", false, nil
+	}
+	targets, multi, err := targetRepos(docs, issueRepo)
+	if err != nil {
+		return "", false, err
+	}
+	for _, t := range targets {
+		var (
+			branch string
+			found  bool
+		)
+		if parentPRs != nil {
+			branch, found, err = findParentIntegrationBranchWithPRs(gh, parentRef, t.repo, parentPRs)
+		} else {
+			branch, found, err = FindParentIntegrationBranch(gh, parentRef, issueRepo, t.repo)
+		}
+		if err != nil {
+			return "", false, err
+		}
+		if found {
+			if multi {
+				return t.repo + ":" + branch, true, nil
+			}
+			return branch, true, nil
+		}
+	}
+	return "", false, nil
+}
+
+func formatCrossGroupBlockRefusal(docs string, targetRef, blockerRef, parentRef spec.IssueRef, branch string) string {
+	return fmt.Sprintf("%s 是集成分支父 issue %s（分支 %s）的子 issue，非同组 issue %s 不能直接依赖子 issue：请改为依赖父 issue，运行 dyna issues block add %s %s %s",
+		blockerRef.Label(), parentRef.Label(), branch, targetRef.Label(), docs, targetRef.String(), parentRef.String())
+}
+
+func formatCrossGroupBlockProblem(docs string, targetRef, blockerRef, parentRef spec.IssueRef, branch string) string {
+	return fmt.Sprintf("%s 被非同组的集成分支子 issue %s（父 issue %s，分支 %s）挡着：请改挂父 issue（dyna issues block remove %s %s %s && dyna issues block add %s %s %s）",
+		targetRef.Label(), blockerRef.Label(), parentRef.Label(), branch, docs, targetRef.String(), blockerRef.String(), docs, targetRef.String(), parentRef.String())
+}

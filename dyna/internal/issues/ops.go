@@ -1509,9 +1509,86 @@ func Reconcile(gh GH, docs string, onClose func(n int) ([]string, error)) (done,
 			}
 		}
 	}
+	crossProblems, err := crossGroupBlockProblemsGH(gh, docs, open, byNumber, gone, prs)
+	if err != nil {
+		return done, problems, err
+	}
+	problems = append(problems, crossProblems...)
 	blocks, err := BlockForRollouts(gh, open, gone, moved)
 	done = append(done, blocks...)
 	return done, problems, err
+}
+
+func crossGroupBlockProblemsGH(gh GH, docs string, open []Issue, byNumber map[int]Issue, gone map[int]bool, prs map[int][]PR) ([]string, error) {
+	hasOpenParent := false
+	for _, it := range open {
+		if it.SubTotal > 0 && !gone[it.Number] {
+			hasOpenParent = true
+			break
+		}
+	}
+	if !hasOpenParent {
+		return nil, nil
+	}
+	sorted := append([]Issue(nil), open...)
+	sort.Slice(sorted, func(i, j int) bool { return sorted[i].Number < sorted[j].Number })
+
+	type cachedBranch struct {
+		branch string
+		found  bool
+	}
+	cache := map[int]cachedBranch{}
+	var problems []string
+	for _, it := range sorted {
+		if gone[it.Number] || it.BlockedBy == 0 {
+			continue
+		}
+		blockers, err := ListBlockers(gh, it.Number)
+		if err != nil {
+			return nil, err
+		}
+		sort.Slice(blockers, func(i, j int) bool { return blockers[i].Number < blockers[j].Number })
+		for _, blk := range blockers {
+			if !blk.Open || gone[blk.Number] {
+				continue
+			}
+			blkIssue, ok := byNumber[blk.Number]
+			if !ok || blkIssue.Parent == 0 || blkIssue.Parent == it.Parent {
+				continue
+			}
+			parentIssue, ok := byNumber[blkIssue.Parent]
+			if !ok || gone[parentIssue.Number] {
+				continue
+			}
+			res, seen := cache[parentIssue.Number]
+			if !seen {
+				var parentPRs []PR
+				if fetched, ok := prs[parentIssue.Number]; ok {
+					if fetched == nil {
+						parentPRs = []PR{}
+					} else {
+						parentPRs = fetched
+					}
+				}
+				branch, found, err := parentIntegrationBranch(gh, docs, spec.IssueRef{Num: parentIssue.Number}, parentIssue.Repo, parentPRs)
+				if err != nil {
+					return nil, err
+				}
+				res = cachedBranch{branch: branch, found: found}
+				cache[parentIssue.Number] = res
+			}
+			if res.found {
+				problems = append(problems, formatCrossGroupBlockProblem(
+					docs,
+					spec.IssueRef{Num: it.Number},
+					spec.IssueRef{Num: blk.Number},
+					spec.IssueRef{Num: parentIssue.Number},
+					res.branch,
+				))
+			}
+		}
+	}
+	return problems, nil
 }
 
 const consolidationMark = "由整合定时任务开出"

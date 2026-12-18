@@ -677,10 +677,21 @@ func findRelations(rels []LinearRelation, typ, from, to string) []LinearRelation
 }
 
 // LinearBlockAdd makes n blocked by blocker: blocker blocks n (issueRelationCreate, type blocks); already so: nothing written.
-func LinearBlockAdd(lc *LinearClient, n, blocker spec.IssueRef) error {
+// Refuses cross-group dependencies on a sub-issue whose parent is in integration-branch mode, directing the caller to block on the parent issue instead.
+func LinearBlockAdd(lc *LinearClient, gh GH, docs, repo string, n, blocker spec.IssueRef) error {
 	it, b, err := linearPair(lc, n, blocker, "挡路")
 	if err != nil {
 		return err
+	}
+	if b.ParentKey != "" && !sameKey(it.ParentKey, b.ParentKey) {
+		parentRef := spec.IssueRef{Key: b.ParentKey}
+		branch, found, err := parentIntegrationBranch(gh, docs, parentRef, repo, nil)
+		if err != nil {
+			return err
+		}
+		if found {
+			return fmt.Errorf("%s", formatCrossGroupBlockRefusal(docs, spec.IssueRef{Key: it.Identifier}, spec.IssueRef{Key: b.Identifier}, parentRef, branch))
+		}
 	}
 	rels, err := lc.Relations(it.Identifier)
 	if err != nil {

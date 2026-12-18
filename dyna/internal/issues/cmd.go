@@ -958,7 +958,7 @@ func Command(d Deps) *cobra.Command {
 		})
 	candidates.Flags().String("state", "todo", "todo、triage 或 in-design")
 
-	reconcile := leaf("reconcile <docs>", "PR 全合并 → done（多仓库项目跟 set 一样合 home 的 issue 分支）；PR 全 ready → in-review；in-progress 的父 issue 子 issue 全关且无未合入主分支的集成分支 → done（有未合入集成分支则报问题）；每个开着的、有子 issue 的放量父 issue（kind:rollout）把它所在 Project 里新进的、还没被它挡的开着的同仓库 issue 补标成被它挡着，写出补了哪些（在做的单列）；旧 label、两个 status label、在 in-design / todo / in-review 的父 issue 报问题", sess,
+	reconcile := leaf("reconcile <docs>", "PR 全合并 → done（多仓库项目跟 set 一样合 home 的 issue 分支）；PR 全 ready → in-review；in-progress 的父 issue 子 issue 全关且无未合入主分支的集成分支 → done（有未合入集成分支则报问题）；每个开着的、有子 issue 的放量父 issue（kind:rollout）把它所在 Project 里新进的、还没被它挡的开着的同仓库 issue 补标成被它挡着，写出补了哪些（在做的单列）；旧 label、两个 status label、在 in-design / todo / in-review 的父 issue、非同组开着 issue 被集成分支子 issue 阻塞均报问题", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "reconcile", arg(args, 0), "")
 			if err != nil {

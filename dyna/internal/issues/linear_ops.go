@@ -706,11 +706,94 @@ func LinearReconcile(lc *LinearClient, docs string, gh GH, repo string) (done, p
 		}
 	}
 
+	closedKeys := map[string]bool{}
 	for _, a := range actions {
 		if err := lc.SetStage(sm, meta, a.issue, a.to); err != nil {
 			return done, problems, fmt.Errorf("写入 %s 到阶段「%s」失败（平台状态与 label 未变）：%w", a.issue.Identifier, a.to, err)
 		}
 		done = append(done, fmt.Sprintf("%s: %s → %s（%s）", a.issue.Identifier, a.from, a.to, a.why))
+		if _, closes := Closed[a.to]; closes {
+			closedKeys[strings.ToUpper(a.issue.Identifier)] = true
+		}
+	}
+	if canFetchPRs {
+		crossProblems, err := crossGroupBlockProblemsLinear(gh, docs, repo, open, closedKeys, prsByKey)
+		if err != nil {
+			return done, problems, err
+		}
+		problems = append(problems, crossProblems...)
 	}
 	return done, problems, nil
+}
+
+func crossGroupBlockProblemsLinear(gh GH, docs, repo string, open []LinearIssue, closedKeys map[string]bool, prsByKey map[string][]PR) ([]string, error) {
+	byKey := map[string]LinearIssue{}
+	hasOpenParent := false
+	for _, it := range open {
+		key := strings.ToUpper(it.Identifier)
+		byKey[key] = it
+		if it.SubTotal > 0 && !closedKeys[key] {
+			hasOpenParent = true
+		}
+	}
+	if !hasOpenParent {
+		return nil, nil
+	}
+	type cachedBranch struct {
+		branch string
+		found  bool
+	}
+	cache := map[string]cachedBranch{}
+	var problems []string
+	for _, it := range open {
+		if closedKeys[strings.ToUpper(it.Identifier)] || len(it.BlockedBy) == 0 {
+			continue
+		}
+		blockers := append([]string(nil), it.BlockedBy...)
+		sort.Strings(blockers)
+		seenBlk := map[string]bool{}
+		for _, blkKey := range blockers {
+			blkUpper := strings.ToUpper(blkKey)
+			if seenBlk[blkUpper] || closedKeys[blkUpper] {
+				continue
+			}
+			seenBlk[blkUpper] = true
+			blkIssue, ok := byKey[blkUpper]
+			if !ok || blkIssue.ParentKey == "" || sameKey(it.ParentKey, blkIssue.ParentKey) {
+				continue
+			}
+			parentUpper := strings.ToUpper(blkIssue.ParentKey)
+			parentIssue, ok := byKey[parentUpper]
+			if !ok || closedKeys[parentUpper] {
+				continue
+			}
+			res, seen := cache[parentUpper]
+			if !seen {
+				var parentPRs []PR
+				if fetched, ok := prsByKey[parentIssue.Identifier]; ok {
+					if fetched == nil {
+						parentPRs = []PR{}
+					} else {
+						parentPRs = fetched
+					}
+				}
+				branch, found, err := parentIntegrationBranch(gh, docs, spec.IssueRef{Key: parentIssue.Identifier}, repo, parentPRs)
+				if err != nil {
+					return nil, err
+				}
+				res = cachedBranch{branch: branch, found: found}
+				cache[parentUpper] = res
+			}
+			if res.found {
+				problems = append(problems, formatCrossGroupBlockProblem(
+					docs,
+					spec.IssueRef{Key: it.Identifier},
+					spec.IssueRef{Key: blkIssue.Identifier},
+					spec.IssueRef{Key: parentIssue.Identifier},
+					res.branch,
+				))
+			}
+		}
+	}
+	return problems, nil
 }
