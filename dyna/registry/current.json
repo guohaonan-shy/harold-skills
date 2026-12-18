@@ -6136,15 +6136,15 @@
     {
       "command": "worktree add",
       "module": "worktree",
-      "use": "add <名字>",
-      "summary": "在主 checkout 旁边建 worktree（<上一级>/<仓库名>-worktrees/<名字>），打印它的路径；分支默认 issue/<名字>，已有就接上，路径上已经是这条分支的 worktree 就直接给回",
+      "use": "add [名字]",
+      "summary": "在主 checkout 旁边建 worktree（<上一级>/<仓库名>-worktrees/<名字>），打印它的路径；分支默认 issue/<名字>，已有就接上，路径上已经是目标 worktree 就直接给回（只复用已有 --path 时可省略名字）",
       "caller": "session",
       "next": "dyna worktree add <名字> --repo <主 checkout> --base <基准分支>",
       "args": [
         {
           "name": "名字",
           "kind": "positional",
-          "required": true
+          "required": false
         },
         {
           "name": "at",
@@ -6165,7 +6165,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "分支名；不给就是 issue/<名字>（issue 已经有分支就写它）"
+          "description": "分支名；不给就是 issue/<名字>（issue 已经有分支就写它；省略名字复用已有 worktree 时需给它或 --detach）"
         },
         {
           "name": "detach",
@@ -6179,7 +6179,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "worktree 的路径；不给就是 <主 checkout 的上一级>/<仓库名>-worktrees/<名字>"
+          "description": "worktree 的路径；不给就是 <主 checkout 的上一级>/<仓库名>-worktrees/<名字>（省略名字复用已有 worktree 时必须给）"
         },
         {
           "name": "repo",

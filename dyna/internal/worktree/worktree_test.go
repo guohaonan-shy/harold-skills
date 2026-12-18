@@ -182,6 +182,130 @@ func TestAddAgainForAWorktreeThatIsAlreadyThereGivesItBack(t *testing.T) {
 	}
 }
 
+func TestAddWithoutNameReusesExistingWorktreeByPath(t *testing.T) {
+	f := newProject(t)
+	branchOut, err := run("add", "22-reuse-branch", "--repo", f.main, "--base", "main")
+	if err != nil {
+		t.Fatal(err, branchOut)
+	}
+	branchWT := strings.TrimSpace(branchOut)
+
+	got, err := run("add", "--path", branchWT, "--branch", "issue/22-reuse-branch", "--repo", f.main)
+	if err != nil {
+		t.Fatalf("reusing an existing branch worktree without name failed: %v %q", err, got)
+	}
+	if strings.TrimSpace(got) != branchWT {
+		t.Fatalf("got %q, want %q", got, branchWT)
+	}
+
+	detachedOut, err := run("add", "23-reuse-detach", "--repo", f.main, "--base", "main", "--detach")
+	if err != nil {
+		t.Fatal(err, detachedOut)
+	}
+	detachedWT := strings.TrimSpace(detachedOut)
+
+	got, err = run("add", "--path", detachedWT, "--detach", "--repo", f.main)
+	if err != nil {
+		t.Fatalf("reusing an existing detached worktree without name failed: %v %q", err, got)
+	}
+	if strings.TrimSpace(got) != detachedWT {
+		t.Fatalf("got %q, want %q", got, detachedWT)
+	}
+}
+
+func TestAddWithoutNameAndRepoResolvesMainCheckoutFromPathOutsideRepo(t *testing.T) {
+	f := newProject(t)
+	branchOut, err := run("add", "24-outside", "--repo", f.main, "--base", "main")
+	if err != nil {
+		t.Fatal(err, branchOut)
+	}
+	branchWT := strings.TrimSpace(branchOut)
+
+	t.Chdir(t.TempDir())
+	got, err := run("add", "--path", branchWT, "--branch", "issue/24-outside")
+	if err != nil {
+		t.Fatalf("reusing worktree from outside repo failed: %v %q", err, got)
+	}
+	if strings.TrimSpace(got) != branchWT {
+		t.Fatalf("got %q, want %q", got, branchWT)
+	}
+}
+
+func TestAddWithoutNameRefusesInvalidOrMismatchedTargets(t *testing.T) {
+	f := newProject(t)
+	branchOut, err := run("add", "25-existing", "--repo", f.main, "--base", "main")
+	if err != nil {
+		t.Fatal(err, branchOut)
+	}
+	branchWT := strings.TrimSpace(branchOut)
+
+	t.Run("missing path", func(t *testing.T) {
+		_, err := run("add", "--branch", "issue/25-nopath", "--repo", f.main)
+		var ne *nexterr.Error
+		if !errors.As(err, &ne) || !strings.Contains(ne.Msg, "--path") || ne.Next == "" {
+			t.Fatalf("missing --path should refuse with next step: %#v", err)
+		}
+		if branchExists(t, f.main, "issue/25-nopath") {
+			t.Fatal("must not create branch when --path is missing")
+		}
+	})
+
+	t.Run("missing branch and detach", func(t *testing.T) {
+		_, err := run("add", "--path", branchWT, "--repo", f.main)
+		var ne *nexterr.Error
+		if !errors.As(err, &ne) || !strings.Contains(ne.Msg, "--branch") || !strings.Contains(ne.Msg, "--detach") || ne.Next == "" {
+			t.Fatalf("missing --branch/--detach should refuse with next step: %#v", err)
+		}
+	})
+
+	t.Run("path does not exist", func(t *testing.T) {
+		missing := filepath.Join(f.wts, "25-missing")
+		_, err := run("add", "--path", missing, "--branch", "issue/25-missing", "--repo", f.main, "--base", "main")
+		var ne *nexterr.Error
+		if !errors.As(err, &ne) || !strings.Contains(ne.Msg, "<名字>") || ne.Next == "" {
+			t.Fatalf("missing path without name should refuse with next step: %#v", err)
+		}
+		if _, statErr := os.Stat(missing); statErr == nil {
+			t.Fatal("must not create directory when name is omitted")
+		}
+		if branchExists(t, f.main, "issue/25-missing") {
+			t.Fatal("must not create branch when name is omitted")
+		}
+	})
+
+	t.Run("different branch", func(t *testing.T) {
+		_, err := run("add", "--path", branchWT, "--branch", "issue/other", "--repo", f.main)
+		var ne *nexterr.Error
+		if !errors.As(err, &ne) || !strings.Contains(ne.Next, "dyna worktree list") {
+			t.Fatalf("mismatched branch should refuse with next step: %#v", err)
+		}
+	})
+
+	t.Run("non-repo directory", func(t *testing.T) {
+		plainDir := filepath.Join(f.wts, "25-plain")
+		if err := os.MkdirAll(plainDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		_, err := run("add", "--path", plainDir, "--branch", "issue/25-plain", "--repo", f.main)
+		var ne *nexterr.Error
+		if !errors.As(err, &ne) || !strings.Contains(ne.Msg, "不是这个仓库的 worktree") || ne.Next == "" {
+			t.Fatalf("non-repo dir should refuse with next step: %#v", err)
+		}
+		if branchExists(t, f.main, "issue/25-plain") {
+			t.Fatal("must not create branch for non-repo dir")
+		}
+	})
+
+	t.Run("at without detach", func(t *testing.T) {
+		headSHA := sh(t, f.main, "rev-parse", "HEAD")
+		_, err := run("add", "--path", branchWT, "--branch", "issue/25-existing", "--at", headSHA, "--repo", f.main)
+		var ne *nexterr.Error
+		if !errors.As(err, &ne) || !strings.Contains(ne.Next, "dyna worktree add <名字>") || strings.Contains(ne.Next, "add  --repo") {
+			t.Fatalf("--at without --detach and without name should use placeholder in next step: %#v", err)
+		}
+	})
+}
+
 func TestAddANewBranchNeedsABaseAndSaysSo(t *testing.T) {
 	f := newProject(t)
 	_, err := run("add", "19-nobase", "--repo", f.main)
