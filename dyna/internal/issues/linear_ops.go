@@ -50,6 +50,15 @@ func LinearShow(lc *LinearClient, gh GH, docs string, r spec.IssueRef, git GH, r
 		return Shown{}, err
 	}
 
+	var parentRef spec.IssueRef
+	if it.ParentKey != "" {
+		parentRef = spec.IssueRef{Key: it.ParentKey}
+	}
+	baseBranch, err := resolveIssueBaseBranch(gh, docs, "", repo, parentRef, "", nil)
+	if err != nil {
+		return Shown{}, err
+	}
+
 	numVal := it.Identifier
 	if numVal == "" {
 		numVal = r.Key
@@ -67,6 +76,7 @@ func LinearShow(lc *LinearClient, gh GH, docs string, r spec.IssueRef, git GH, r
 		PRs:        showPRs(prs),
 		Spec:       specSlug,
 		Branch:     branch,
+		BaseBranch: baseBranch,
 	}
 	if match.Stage == StageMismatch {
 		actualState := match.ActualState
@@ -361,10 +371,11 @@ func LinearList(lc *LinearClient, docs, state string, f LinearListFilter) ([]Lin
 
 // LinearCandidate is one row of `candidates` on a Linear project.
 type LinearCandidate struct {
-	Number   string  `json:"number"`
-	Title    string  `json:"title"`
-	Priority *string `json:"priority"`
-	Assignee *string `json:"assignee"`
+	Number     string  `json:"number"`
+	Title      string  `json:"title"`
+	Priority   *string `json:"priority"`
+	Assignee   *string `json:"assignee"`
+	BaseBranch string  `json:"baseBranch,omitempty"`
 }
 
 func linearPriorityRank(p int) int {
@@ -385,7 +396,7 @@ func linearOrderTime(it LinearIssue) string {
 // assigned-to-me first (others excluded), unassigned triage restricted to P0/P1, blocked issues dropped,
 // parents only eligible in triage, sub-issues only when their parent is in-progress, ties broken by updatedAt
 // (earliest first) then issue number.
-func LinearCandidates(lc *LinearClient, docs string, limit int, state string) ([]LinearCandidate, error) {
+func LinearCandidates(lc *LinearClient, gh GH, docs, repo string, limit int, state string) ([]LinearCandidate, error) {
 	if !contains(DispatchStates, state) {
 		return nil, fmt.Errorf("--state 只能是 %s，不是「%s」", strings.Join(DispatchStates, " / "), state)
 	}
@@ -497,6 +508,9 @@ func LinearCandidates(lc *LinearClient, docs string, limit int, state string) ([
 		pick = pick[:limit]
 	}
 	out := make([]LinearCandidate, 0, len(pick))
+	multi := repos.IsTable(tracker)
+	mainBranch := ""
+	parentCache := map[string]string{}
 	for _, it := range pick {
 		c := LinearCandidate{Number: it.Identifier, Title: it.Title}
 		if p := it.PriorityLabel(); p != "" {
@@ -505,6 +519,20 @@ func LinearCandidates(lc *LinearClient, docs string, limit int, state string) ([
 		if len(mine) > 0 {
 			me := "me"
 			c.Assignee = &me
+		}
+		if !multi && repo != "" {
+			if mainBranch == "" {
+				mainBranch = resolveBaseBranch(gh, docs, repoTarget{repo: repo})
+			}
+			var parentRef spec.IssueRef
+			if it.ParentKey != "" {
+				parentRef = spec.IssueRef{Key: it.ParentKey}
+			}
+			base, err := resolveIssueBaseBranch(gh, docs, "", repo, parentRef, mainBranch, parentCache)
+			if err != nil {
+				return nil, err
+			}
+			c.BaseBranch = base
 		}
 		out = append(out, c)
 	}

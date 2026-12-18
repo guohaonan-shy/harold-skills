@@ -363,7 +363,7 @@ func Command(d Deps) *cobra.Command {
 			return nil
 		})
 
-	show := leaf("show <docs> <n>", "JSON：#n 的状态、标题、分类、PR（仓库、draft / ready / merged）、覆盖它的 spec、分支", sess,
+	show := leaf("show <docs> <n>", "JSON：#n 的状态、标题、分类、PR（仓库、draft / ready / merged）、覆盖它的 spec、分支、基准分支 baseBranch（单仓库项目：集成分支模式子 issue 为父集成分支，其余为主分支）", sess,
 		"dyna issues check <docs> <状态> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "show", arg(args, 0), "")
 			if err != nil {
@@ -924,7 +924,7 @@ func Command(d Deps) *cobra.Command {
 		})
 	note.Flags().Bool("supersede", false, "新评论发出成功后，自动删除该 issue 上此前由 idea-loop 发出的旧评论（绝不删除人手写评论）")
 
-	candidates := leaf("candidates <docs> [limit]", "JSON：没被挡路的 todo（或 triage、in-design）issue，按「我的优先、再按优先级（P0→P1→P2→P3→无）、再按等得久」排好；triage 只返指派给本人或未指派的 P0 / P1，todo 与 in-design 不过滤；父 issue（有子 issue）只在它 triage 时当 triage 候选取、别的状态不取，子 issue 只在父 issue 是 in-progress 时取", sess,
+	candidates := leaf("candidates <docs> [limit]", "JSON：没被挡路的 todo（或 triage、in-design）issue，按「我的优先、再按优先级（P0→P1→P2→P3→无）、再按等得久」排好；triage 只返指派给本人或未指派的 P0 / P1，todo 与 in-design 不过滤；父 issue（有子 issue）只在它 triage 时当 triage 候选取、别的状态不取，子 issue 只在父 issue 是 in-progress 时取；单仓库项目带基准分支 baseBranch（集成分支模式子 issue 为父集成分支，其余为主分支）", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "candidates", arg(args, 0), "")
 			if err != nil {
@@ -942,14 +942,14 @@ func Command(d Deps) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				rows, err := LinearCandidates(lc, s.docs, limit, state)
+				rows, err := LinearCandidates(lc, s.gh, s.docs, s.project.Repo, limit, state)
 				if err != nil {
 					return err
 				}
 				s.json(rows)
 				return nil
 			}
-			rows, err := Candidates(s.gh, limit, state)
+			rows, err := Candidates(s.gh, s.docs, s.project.Repo, limit, state)
 			if err != nil {
 				return err
 			}

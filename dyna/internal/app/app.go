@@ -126,7 +126,7 @@ func NewRoot(io IO) *cobra.Command {
 	root.AddCommand(agent.Command(agent.Deps{Env: io.Env, Stdout: io.Stdout, Stderr: io.Stderr}))
 	root.AddCommand(seo.Command(seo.Deps{Env: seo.Env(io.Env), Stdin: io.Stdin, Stdout: io.Stdout, Cwd: io.Cwd, Now: io.Now}))
 	root.AddCommand(rt.Command(rt.Deps{Env: io.Env, LookupEnv: lookupEnv, Stdin: io.Stdin, Stdout: io.Stdout, Stderr: io.Stderr, Now: io.Now, Cwd: io.Cwd}))
-	root.AddCommand(session.Command(session.Deps{Env: io.Env, LookupEnv: lookupEnv, Stdout: io.Stdout, Cwd: io.Cwd}))
+	root.AddCommand(session.Command(session.Deps{Env: io.Env, LookupEnv: lookupEnv, Stdout: io.Stdout, Cwd: io.Cwd, GH: io.GH, Keyring: io.Keyring, LinearGraphQL: io.LinearGraphQL}))
 	root.AddCommand(pluginroot.Command(pluginroot.Deps{Env: io.Env, Stdout: io.Stdout}))
 	root.AddCommand(trace.Command(trace.Deps{Stdout: io.Stdout, Env: io.Env, Now: io.Now, GH: io.GH}))
 	root.AddCommand(eval.Command(eval.Deps{Env: io.Env, Stdout: io.Stdout, Stderr: io.Stderr, Cwd: io.Cwd, Now: io.Now}))

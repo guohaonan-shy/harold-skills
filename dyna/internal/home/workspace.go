@@ -76,6 +76,7 @@ func boundProject(wt string, list []Entry) string {
 type Workspace struct {
 	Project string
 	Repo    string
+	Docs    string
 	// MultiRepo: Repo is home (the project's ISSUE_TRACKER.md has the 「仓库」 table); otherwise it is the clone.
 	MultiRepo bool
 	// Base is home's own main branch for a multi-repository project, "" otherwise (the caller's base stands).
@@ -90,7 +91,7 @@ func SessionWorkspace(project string, env Env) (Workspace, error) {
 		return Workspace{}, found.Err()
 	}
 	if !IsMultiRepo(found.ProjectDir) {
-		return Workspace{Project: project, Repo: found.CloneDir}, nil
+		return Workspace{Project: project, Repo: found.CloneDir, Docs: found.Docs}, nil
 	}
 	h := Dir(env)
 	base := "main"
@@ -99,7 +100,7 @@ func SessionWorkspace(project string, env Env) (Workspace, error) {
 	} else if cur, ok := gitOut(h, "symbolic-ref", "--short", "HEAD"); ok && cur != "" {
 		base = cur
 	}
-	return Workspace{Project: project, Repo: h, MultiRepo: true, Base: base}, nil
+	return Workspace{Project: project, Repo: h, Docs: found.Docs, MultiRepo: true, Base: base}, nil
 }
 
 // Bind records, in home's git config, that branch is an issue branch of project: in that branch's worktree the

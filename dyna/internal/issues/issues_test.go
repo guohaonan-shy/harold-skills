@@ -1459,7 +1459,7 @@ func TestShowInALinearProject(t *testing.T) {
 	mustMatch(t, `"branch": "issue/FA-577-retry"`, r.out)
 	mustMatch(t, `"state": "draft"`, r.out)
 	for _, c := range f.raw {
-		if c[0] == "api" {
+		if c[0] == "api" && strings.Contains(strings.Join(c, " "), "/issues/") {
 			t.Fatal("api read")
 		}
 	}
@@ -1477,7 +1477,7 @@ func allAimedAt(raw [][]string, repo string) bool {
 			}
 			ok := false
 			for _, x := range a {
-				if strings.HasPrefix(x, "repos/"+repo+"/") && !strings.Contains(x, "{") {
+				if (x == "repos/"+repo || strings.HasPrefix(x, "repos/"+repo+"/")) && !strings.Contains(x, "{") {
 					ok = true
 				}
 			}

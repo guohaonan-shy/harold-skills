@@ -1,6 +1,7 @@
 package issues_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -583,5 +584,133 @@ func TestSetAndCheckDoneRefuseParentWithUnmergedIntegrationBranch(t *testing.T) 
 		eq(t, runLinear(p, f, nil, srv, "check", p.docs, "done", "FA-10").code, 0)
 		eq(t, runLinear(p, f, nil, srv, "set", p.docs, "done", "FA-10").code, 0)
 		eq(t, srv.findIssue("FA-10").StateID, "st-done")
+	})
+}
+
+func TestShowAndCandidatesEmitBaseBranch(t *testing.T) {
+	t.Run("github single repo", func(t *testing.T) {
+		p := docsWith(t, nil, nil, "")
+		devPath := filepath.Join(filepath.Dir(p.docs), "DEVELOPMENT.md")
+		must(t, os.WriteFile(devPath, []byte("# 开发\n\n## 分支\n\n- 基准分支：`develop`\n"), 0o644))
+
+		pInt := open(100, "status:in-progress")
+		cInt := open(101, "status:todo", "priority:P0")
+		cInt.SubOf = 100
+
+		pDirect := open(200, "status:in-progress")
+		cDirect := open(201, "status:todo", "priority:P1")
+		cDirect.SubOf = 200
+
+		normal := open(300, "status:todo", "priority:P2")
+
+		f := newFake(pInt, cInt, pDirect, cDirect, normal)
+		rollup := pr(500, "Refs o/r#100", "OPEN", true)
+		rollup.HeadRefName = "issue/100-integration-epic"
+		f.prs["o/r"] = []*fPR{rollup}
+
+		for _, tc := range []struct {
+			num  string
+			want string
+		}{
+			{"101", "issue/100-integration-epic"},
+			{"201", "develop"},
+			{"300", "develop"},
+			{"100", "develop"},
+		} {
+			r := run(p, f, "show", p.docs, tc.num)
+			eq(t, r.code, 0, r.err)
+			var got map[string]any
+			must(t, json.Unmarshal([]byte(r.out), &got))
+			eq(t, got["baseBranch"], tc.want, "show #"+tc.num)
+		}
+
+		r := run(p, f, "candidates", p.docs, "--state=todo")
+		eq(t, r.code, 0, r.err)
+		var rows []map[string]any
+		must(t, json.Unmarshal([]byte(r.out), &rows))
+		eq(t, len(rows), 3)
+		eq(t, rows[0]["number"], float64(101))
+		eq(t, rows[0]["baseBranch"], "issue/100-integration-epic")
+		eq(t, rows[1]["number"], float64(201))
+		eq(t, rows[1]["baseBranch"], "develop")
+		eq(t, rows[2]["number"], float64(300))
+		eq(t, rows[2]["baseBranch"], "develop")
+	})
+
+	t.Run("linear single repo", func(t *testing.T) {
+		p := docsWith(t, nil, str(linearStageTracker), "")
+		srv := newFakeLinearServer()
+		srv.addIssue("FA-100", 100, "集成分支父", "In Progress", []string{"coding"})
+		cInt := srv.addIssue("FA-101", 101, "集成分支子", "Todo", nil)
+		cInt.ParentKey = "FA-100"
+		cInt.Priority = 1
+
+		srv.addIssue("FA-200", 200, "直合主分支父", "In Progress", []string{"coding"})
+		cDirect := srv.addIssue("FA-201", 201, "直合主分支子", "Todo", nil)
+		cDirect.ParentKey = "FA-200"
+		cDirect.Priority = 2
+
+		normal := srv.addIssue("FA-300", 300, "普通单", "Todo", nil)
+		normal.Priority = 3
+
+		f := newFake()
+		f.branches = map[string]map[string]int{
+			"o/r": {"issue/fa-100-epic": 2},
+		}
+
+		for _, tc := range []struct {
+			key  string
+			want string
+		}{
+			{"FA-101", "issue/fa-100-epic"},
+			{"FA-201", "main"},
+			{"FA-300", "main"},
+		} {
+			r := runLinear(p, f, nil, srv, "show", p.docs, tc.key)
+			eq(t, r.code, 0, r.err)
+			var got map[string]any
+			must(t, json.Unmarshal([]byte(r.out), &got))
+			eq(t, got["baseBranch"], tc.want, "linear show "+tc.key)
+		}
+
+		r := runLinear(p, f, nil, srv, "candidates", p.docs, "--state=todo")
+		eq(t, r.code, 0, r.err)
+		var rows []map[string]any
+		must(t, json.Unmarshal([]byte(r.out), &rows))
+		eq(t, len(rows), 3)
+		eq(t, rows[0]["number"], "FA-101")
+		eq(t, rows[0]["baseBranch"], "issue/fa-100-epic")
+		eq(t, rows[1]["number"], "FA-201")
+		eq(t, rows[1]["baseBranch"], "main")
+		eq(t, rows[2]["number"], "FA-300")
+		eq(t, rows[2]["baseBranch"], "main")
+	})
+
+	t.Run("multi repo omits baseBranch", func(t *testing.T) {
+		p := docsWith(t, nil, str(multiTracker), "")
+		par := open(10, "status:in-progress")
+		sub := open(11, "status:todo", "priority:P0")
+		sub.SubOf = 10
+		f := newFake(par, sub)
+		f.branches = map[string]map[string]int{
+			"o/api": {"issue/10-multi": 3},
+		}
+
+		r := run(p, f, "show", p.docs, "11")
+		eq(t, r.code, 0, r.err)
+		var shown map[string]any
+		must(t, json.Unmarshal([]byte(r.out), &shown))
+		if _, has := shown["baseBranch"]; has {
+			t.Fatalf("multi-repo show must omit baseBranch, got %s", r.out)
+		}
+
+		r = run(p, f, "candidates", p.docs, "--state=todo")
+		eq(t, r.code, 0, r.err)
+		var rows []map[string]any
+		must(t, json.Unmarshal([]byte(r.out), &rows))
+		eq(t, len(rows), 1)
+		if _, has := rows[0]["baseBranch"]; has {
+			t.Fatalf("multi-repo candidates must omit baseBranch, got %s", r.out)
+		}
 	})
 }

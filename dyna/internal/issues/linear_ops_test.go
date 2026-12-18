@@ -970,7 +970,8 @@ func TestLinearCandidatesAndQueues(t *testing.T) {
 	u1 := srv.addIssue("FA-208", 208, "未指派P0", "Todo", nil)
 	u1.Priority = 1
 
-	r = runLinear(p, nil, nil, srv, "candidates", p.docs, "--state", "todo")
+	f := newFake()
+	r = runLinear(p, f, nil, srv, "candidates", p.docs, "--state", "todo")
 	eq(t, r.code, 0, r.err)
 	var cands []issues.LinearCandidate
 	must(t, json.Unmarshal([]byte(r.out), &cands))
@@ -1004,7 +1005,7 @@ func TestLinearCandidatesAndQueues(t *testing.T) {
 	tChild.Priority = 1
 	tChild.ParentKey = "FA-305"
 
-	r = runLinear(p, nil, nil, srvTriage, "candidates", p.docs, "--state", "triage")
+	r = runLinear(p, f, nil, srvTriage, "candidates", p.docs, "--state", "triage")
 	eq(t, r.code, 0, r.err)
 	cands = nil
 	must(t, json.Unmarshal([]byte(r.out), &cands))

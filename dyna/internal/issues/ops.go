@@ -699,10 +699,11 @@ var DispatchStates = []string{"todo", "triage", "in-design"}
 
 // Candidate is an issue a dispatch round may hand out.
 type Candidate struct {
-	Number   int     `json:"number"`
-	Title    string  `json:"title"`
-	Priority *string `json:"priority"`
-	Assignee *string `json:"assignee"`
+	Number     int     `json:"number"`
+	Title      string  `json:"title"`
+	Priority   *string `json:"priority"`
+	Assignee   *string `json:"assignee"`
+	BaseBranch string  `json:"baseBranch,omitempty"`
 }
 
 // Candidates are the issues of one state (`todo` by default, or `triage`, `in-design`) a dispatch round may hand out, in the
@@ -716,7 +717,7 @@ type Candidate struct {
 // unassigned P2 / P3 / unprioritized issues stay in the triage queue; `todo` and `in-design` keep every priority.
 // The login is read only when an issue has an assignee, and
 // the events only for the kept unassigned ones that share a priority with another kept unassigned one.
-func Candidates(gh GH, limit int, state string) ([]Candidate, error) {
+func Candidates(gh GH, docs, repo string, limit int, state string) ([]Candidate, error) {
 	if !contains(DispatchStates, state) {
 		return nil, fmt.Errorf("--state 只能是 %s，不是「%s」", strings.Join(DispatchStates, " / "), state)
 	}
@@ -825,6 +826,9 @@ func Candidates(gh GH, limit int, state string) ([]Candidate, error) {
 		pick = pick[:limit]
 	}
 	out := make([]Candidate, 0, len(pick))
+	multi := repos.IsTable(ReadTracker(docs))
+	mainBranch := ""
+	parentCache := map[string]string{}
 	for _, i := range pick {
 		c := Candidate{Number: i.Number, Title: i.Title}
 		if p := PriorityOf(i.Labels); p != "" {
@@ -833,6 +837,24 @@ func Candidates(gh GH, limit int, state string) ([]Candidate, error) {
 		if len(mine) > 0 {
 			me := "me"
 			c.Assignee = &me
+		}
+		if !multi {
+			target := repo
+			if target == "" {
+				target = i.Repo
+			}
+			if mainBranch == "" && target != "" {
+				mainBranch = resolveBaseBranch(gh, docs, repoTarget{repo: target})
+			}
+			var parentRef spec.IssueRef
+			if i.Parent != 0 {
+				parentRef = spec.IssueRef{Num: i.Parent}
+			}
+			base, err := resolveIssueBaseBranch(gh, docs, i.Repo, target, parentRef, mainBranch, parentCache)
+			if err != nil {
+				return nil, err
+			}
+			c.BaseBranch = base
 		}
 		out = append(out, c)
 	}
@@ -1179,6 +1201,7 @@ type Shown struct {
 	PRs          []ShowPR  `json:"prs"`
 	Spec         *string   `json:"spec"`
 	Branch       *string   `json:"branch"`
+	BaseBranch   string    `json:"baseBranch,omitempty"`
 }
 
 func showPRs(prs []PR) []ShowPR {
@@ -1236,8 +1259,16 @@ func showWithPlatform(gh GH, docs string, ref spec.IssueRef, git GH, repo string
 			kind = &k
 		}
 	}
+	var parentRef spec.IssueRef
+	if it.Parent != 0 {
+		parentRef = spec.IssueRef{Num: it.Parent}
+	}
+	baseBranch, err := resolveIssueBaseBranch(gh, docs, it.Repo, repo, parentRef, "", nil)
+	if err != nil {
+		return Shown{}, err
+	}
 	title, state, open := it.Title, it.State, it.Open
-	return Shown{Number: it.Number, Title: &title, State: &state, Open: &open, Categories: cats, Kind: kind, PRs: showPRs(prs), Spec: specSlug, Branch: branch}, nil
+	return Shown{Number: it.Number, Title: &title, State: &state, Open: &open, Categories: cats, Kind: kind, PRs: showPRs(prs), Spec: specSlug, Branch: branch, BaseBranch: baseBranch}, nil
 }
 
 func numberOf(ref spec.IssueRef) any {

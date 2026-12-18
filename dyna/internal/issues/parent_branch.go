@@ -56,17 +56,83 @@ func readBaseBranchFromDev(docs string) string {
 }
 
 func defaultBranchOf(gh GH, repo string) string {
+	b, err := defaultBranchOfStrict(gh, repo)
+	if err != nil || b == "" {
+		return "main"
+	}
+	return b
+}
+
+func defaultBranchOfStrict(gh GH, repo string) (string, error) {
+	if gh == nil || repo == "" {
+		return "main", nil
+	}
 	out, err := gh([]string{"api", fmt.Sprintf("repos/%s", repo)})
 	if err != nil {
-		return "main"
+		return "", fmt.Errorf("查询 %s 默认分支失败：%w", repo, err)
 	}
 	var info struct {
 		DefaultBranch string `json:"default_branch"`
 	}
-	if err := decode(out, &info); err != nil || info.DefaultBranch == "" {
-		return "main"
+	if err := decode(out, &info); err != nil {
+		return "", err
 	}
-	return info.DefaultBranch
+	if info.DefaultBranch == "" {
+		return "main", nil
+	}
+	return info.DefaultBranch, nil
+}
+
+func resolveProjectMainBranch(gh GH, docs, repo string, strict bool) (string, error) {
+	if b := readBaseBranchFromDev(docs); b != "" {
+		return b, nil
+	}
+	if strict {
+		return defaultBranchOfStrict(gh, repo)
+	}
+	return defaultBranchOf(gh, repo), nil
+}
+
+// resolveIssueBaseBranch returns the target base branch for an issue of a single-repository project:
+// the parent's integration branch when parentRef is in integration-branch mode, else the project's main branch.
+// Multi-repository projects return ("", nil).
+func resolveIssueBaseBranch(gh GH, docs, issueRepo, repo string, parentRef spec.IssueRef, mainBranch string, cache map[string]string) (string, error) {
+	if repos.IsTable(ReadTracker(docs)) {
+		return "", nil
+	}
+	target := repo
+	if target == "" {
+		target = issueRepo
+	}
+	if target == "" {
+		return "", nil
+	}
+	if parentRef.IsKey() || parentRef.Num != 0 {
+		key := parentRef.String()
+		if cache != nil {
+			if cached, ok := cache[key]; ok {
+				if cached != "" {
+					return cached, nil
+				}
+				goto fallbackMain
+			}
+		}
+		branch, found, err := FindParentIntegrationBranch(gh, parentRef, issueRepo, target)
+		if err != nil {
+			return "", err
+		}
+		if cache != nil {
+			cache[key] = branch
+		}
+		if found {
+			return branch, nil
+		}
+	}
+fallbackMain:
+	if mainBranch != "" {
+		return mainBranch, nil
+	}
+	return resolveBaseBranch(gh, docs, repoTarget{repo: target}), nil
 }
 
 func targetRepos(docs, issueRepo string) (list []repoTarget, multi bool, err error) {
@@ -330,6 +396,88 @@ func formatUnmergedParentProblem(id string, unmerged []UnmergedBranch, multi boo
 
 func formatUnmergedParentRefusal(id string, unmerged []UnmergedBranch, multi bool) string {
 	return fmt.Sprintf("%s 的集成分支 %s尚未合入主分支，不能翻成 done：请先开 PR 合入主分支", id, formatUnmergedBranchList(unmerged, multi))
+}
+
+var linearIssueURLRe = regexp.MustCompile(`^https?://linear\.app/[^/]+/issue/([A-Za-z][A-Za-z0-9]*-\d+)(?:/|$|\?)`)
+
+func parseSessionIssueRef(raw string) (spec.IssueRef, error) {
+	v := strings.TrimSpace(raw)
+	if m := linearIssueURLRe.FindStringSubmatch(v); m != nil {
+		return spec.IssueRef{Key: m[1]}, nil
+	}
+	v = strings.TrimPrefix(v, "#")
+	return ref(v, "issue")
+}
+
+// ResolveSessionBase resolves the base ref for `dyna session open` on a single-repository project.
+// When currentBase is empty or equals the project's main branch (with or without origin/), and the issue
+// is a sub-issue of a parent in integration-branch mode, it returns "origin/<parent integration branch>".
+// Custom non-main currentBase values are preserved. Multi-repository projects are untouched.
+// Fails closed on remote query errors or ambiguous parent branches.
+func ResolveSessionBase(d Deps, docs, issueArg, currentBase string) (string, error) {
+	if docs == "" || strings.TrimSpace(issueArg) == "" || repos.IsTable(ReadTracker(docs)) {
+		return currentBase, nil
+	}
+	r, err := parseSessionIssueRef(issueArg)
+	if err != nil {
+		return "", err
+	}
+	s, err := d.open(nil, "show", docs, "")
+	if err != nil {
+		return "", err
+	}
+	mainBranch, err := resolveProjectMainBranch(s.gh, s.docs, s.project.Repo, true)
+	if err != nil {
+		return "", err
+	}
+	if currentBase != "" && currentBase != mainBranch && currentBase != "origin/"+mainBranch {
+		return currentBase, nil
+	}
+
+	var (
+		parentRef spec.IssueRef
+		issueRepo string
+		target    = s.project.Repo
+	)
+	if s.linear || r.IsKey() {
+		if !r.IsKey() {
+			return "", fmt.Errorf("Linear issue 号应为 KEY-123 形式（给的是「%s」）", issueArg)
+		}
+		lc, err := s.linearClient()
+		if err != nil {
+			return "", err
+		}
+		it, err := lc.Issue(r.Key)
+		if err != nil {
+			return "", err
+		}
+		if it.ParentKey != "" {
+			parentRef = spec.IssueRef{Key: it.ParentKey}
+		}
+	} else {
+		it, err := ReadIssue(s.gh, r.Num)
+		if err != nil {
+			return "", err
+		}
+		issueRepo = it.Repo
+		if target == "" {
+			target = it.Repo
+		}
+		if it.Parent != 0 {
+			parentRef = spec.IssueRef{Num: it.Parent}
+		}
+	}
+	if !parentRef.IsKey() && parentRef.Num == 0 {
+		return currentBase, nil
+	}
+	branch, found, err := FindParentIntegrationBranch(s.gh, parentRef, issueRepo, target)
+	if err != nil {
+		return "", err
+	}
+	if found {
+		return "origin/" + branch, nil
+	}
+	return currentBase, nil
 }
 
 func parentIntegrationBranch(gh GH, docs string, parentRef spec.IssueRef, issueRepo string, parentPRs []PR) (string, bool, error) {
