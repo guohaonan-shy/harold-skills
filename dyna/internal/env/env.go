@@ -64,6 +64,10 @@ const (
 	KeyDesignEffort = "design.effort"
 	// KeyDesignPartEffort is the dyna env key for the optional reasoning effort used by part polish child sessions.
 	KeyDesignPartEffort = "design.part.effort"
+	// KeyOrcaStatusBlocked is the dyna env key for Orca's custom blocked board column id.
+	KeyOrcaStatusBlocked = "orca.status.blocked"
+	// DefaultOrcaStatusBlocked is the default board column id for blocked in Orca.
+	DefaultOrcaStatusBlocked = "status-6"
 	// KeyOrcaStatusInDesign is the dyna env key for Orca's custom in-design board column id.
 	KeyOrcaStatusInDesign = "orca.status.in-design"
 	// DefaultOrcaStatusInDesign is the default board column id for in-design in Orca.
@@ -97,6 +101,7 @@ var (
 		{Name: "dispatch.cap.triage", Kind: KindCap, EnvVar: EnvVarName("dispatch.cap.triage"), Default: "6", HasDefault: true},
 		{Name: "dispatch.periods", Kind: KindPeriods, EnvVar: EnvVarName("dispatch.periods"), Default: "09:00–19:00 triage,in-design 3; 22:00–08:00 todo 1", HasDefault: true},
 		{Name: "dispatch.skip", Kind: KindSkip, EnvVar: EnvVarName("dispatch.skip"), Default: "", HasDefault: true},
+		{Name: KeyOrcaStatusBlocked, Kind: KindStatusID, EnvVar: EnvVarName(KeyOrcaStatusBlocked), Default: DefaultOrcaStatusBlocked, HasDefault: true},
 		{Name: KeyOrcaStatusInDesign, Kind: KindStatusID, EnvVar: EnvVarName(KeyOrcaStatusInDesign), Default: DefaultOrcaStatusInDesign, HasDefault: true},
 		{Name: "runtime", Kind: KindRuntime, EnvVar: EnvVarName("runtime"), HasDefault: false, HasMarker: true},
 	}

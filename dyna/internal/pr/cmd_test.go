@@ -551,6 +551,28 @@ func TestCandidatesSubmitAdmitsAGroundedCandidateAndExits0(t *testing.T) {
 	}
 }
 
+func TestCandidatesSubmitAdmitsInlineSubstringForExistingAndAddedStandardsCandidates(t *testing.T) {
+	s := newSession(t)
+	s.git = gitDiff(handlerDiff)
+	dir := t.TempDir()
+	ruleFile := write(t, filepath.Join(dir, "layering.md"), "路由层不直接访问数据库，\n统一经过 service 层。")
+	stockFile := write(t, filepath.Join(dir, "README.md"), "# demo\n\nA personal collection of tool plugins, organized as a marketplace.\n")
+	cands := fmt.Sprintf(`{"standards":[
+		{"id":"C1","title":"仓库简介描述已过期","disposition":"照规则","action":"修","existing":true,"pollutes":"这次改了插件说明，这句存量描述随之过期。","rule":{"file":%q,"text":"路由层不直接访问数据库"},"code":{"path":%q,"snippet":"personal collection of tool plugins"},"now":"文档描述已过期。","impact":"读者会看到过期说明。"},
+		{"id":"C2","title":"仓库简介整行描述已过期","disposition":"照规则","action":"修","existing":true,"pollutes":"这次改了插件说明，这句存量描述随之过期。","rule":{"file":%q,"text":"路由层不直接访问数据库"},"code":{"path":%q,"snippet":"A personal collection of tool plugins, organized as a marketplace."},"now":"文档描述已过期。","impact":"读者会看到过期说明。"},
+		{"id":"C3","title":"新增行直接引入数据库客户端","disposition":"照规则","action":"修","rule":{"file":%q,"text":"路由层不直接访问数据库"},"code":{"path":"src/api/handler.ts","snippet":"from '../db/client'"},"now":"接口直接引入了数据库客户端。","impact":"分层规则被破坏。"}
+	]}`, ruleFile, stockFile, ruleFile, stockFile, ruleFile)
+	file := write(t, filepath.Join(dir, "cands.json"), cands)
+	out, errs, code := s.run("pr", "candidates", "submit", file, "main", filepath.Join(dir, "evidence"), "1")
+	if code != 0 || errs != "" {
+		t.Fatal(out, errs, code)
+	}
+	var res struct{ Standards, Spec, Discarded, Rewrite []json.RawMessage }
+	if err := json.Unmarshal([]byte(out), &res); err != nil || len(res.Standards) != 3 || len(res.Discarded) != 0 || len(res.Rewrite) != 0 {
+		t.Fatal(err, out)
+	}
+}
+
 func TestCandidatesSubmitTakesTheSpecForAGoalBasisAndDiscardsOneThatQuotesAnotherFile(t *testing.T) {
 	s := newSession(t)
 	s.git = gitDiff(handlerDiff)
