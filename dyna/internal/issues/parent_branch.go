@@ -93,9 +93,6 @@ func resolveProjectMainBranch(gh GH, docs, repo string, strict bool) (string, er
 	return defaultBranchOf(gh, repo), nil
 }
 
-// resolveIssueBaseBranch returns the target base branch for an issue of a single-repository project:
-// the parent's integration branch when parentRef is in integration-branch mode, else the project's main branch.
-// Multi-repository projects return ("", nil).
 func resolveIssueBaseBranch(gh GH, docs, issueRepo, repo string, parentRef spec.IssueRef, mainBranch string, cache map[string]string) (string, error) {
 	if repos.IsTable(ReadTracker(docs)) {
 		return "", nil
