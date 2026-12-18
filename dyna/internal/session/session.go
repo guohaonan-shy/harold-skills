@@ -17,6 +17,7 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/console"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/env"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/issues"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/runtime"
@@ -24,9 +25,12 @@ import (
 
 // Deps is what the commands reach outside the process through.
 type Deps struct {
-	Env       home.Env
-	LookupEnv home.LookupEnvFunc
-	Stdout    io.Writer
+	Env           home.Env
+	LookupEnv     home.LookupEnvFunc
+	Stdout        io.Writer
+	GH            func(dir string) issues.GH
+	Keyring       issues.Keyring
+	LinearGraphQL issues.LinearGraphQL
 	// Cwd is the directory the session runs in (the project's runtime place is found from it); empty is the process's.
 	Cwd string
 }
@@ -158,6 +162,18 @@ func projectWorkspace(d Deps, o *console.OpenOptions, project string) error {
 	}
 	o.Repo = ws.Repo
 	if !ws.MultiRepo {
+		if o.Issue != "" {
+			base, err := issues.ResolveSessionBase(issues.Deps{
+				Env:           d.env(),
+				GH:            d.GH,
+				Keyring:       d.Keyring,
+				LinearGraphQL: d.LinearGraphQL,
+			}, ws.Docs, o.Issue, o.Base)
+			if err != nil {
+				return err
+			}
+			o.Base = base
+		}
 		return nil
 	}
 	o.Base = ws.Base
@@ -226,7 +242,7 @@ func Command(d Deps) *cobra.Command {
 	open.Flags().String("project", "", "issue 所在的项目（dyna home projects 的名字）：多仓库项目（ISSUE_TRACKER.md 有「仓库」表）的工作区开在 home 上、从 home 的主分支起，要给 --branch；其余开在项目的 clone 上")
 	open.Flags().String("name", "", "工作区的名字（也是目录名）")
 	open.Flags().String("branch", "", "分支；只有 origin 有时先在本地建出来；不给由控制台定")
-	open.Flags().String("base", "", "新分支从哪个 ref 起，如 origin/main；不给用仓库默认")
+	open.Flags().String("base", "", "新分支从哪个 ref 起，如 origin/main；单仓库项目带 --project 和 --issue 且未传或传入项目主分支时，集成分支子 issue 自动改用 origin/<父集成分支>；其余不给用仓库默认")
 	open.Flags().String("title", "", "标题，如「<仓库名>#<号> <标题>」")
 	open.Flags().String("group", "", "分组：triage、in-design、in-progress、in-review、blocked、done")
 	open.Flags().String("issue", "", "关联的 issue：GitHub 的号（12），或 Linear 的号（FA-123）、链接；Linear 的挂成 Linear issue")

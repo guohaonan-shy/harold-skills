@@ -2,19 +2,19 @@
 
 人在会话里明确说合并时才走这份。人看过审核报告（PR 描述）和最新一轮的汇报，自己决定。`<loop>`（review loop 文件 `.tmp/review-loop/<PR 号>.md`）、设计产物的意思同 [`../SKILL.md`](../SKILL.md)；`<docs>` 指 `<项目目录>/docs/`；`<owner/repo>` 取 `where` 输出的 `repo`。完成条件：PR 已合并、知识库收尾和清理做完、issue 翻 done。
 
-**合并前不动工单；除非第 1 步合入了新的主分支，也不再等 CI**：CI 在交审核报告之前已经绿（[`deliver.md`](deliver.md)）。**工单、设计档案都在代码 PR 合并成功之后才动**（第 5 步）：合并没成，home 里什么都不变。
+**合并前不动工单；除非第 1 步合入了新的目标分支，也不再等 CI**：CI 在交审核报告之前已经绿（[`deliver.md`](deliver.md)）。**工单、设计档案都在代码 PR 合并成功之后才动**（第 5 步）：合并没成，home 里什么都不变。
 
 ## 合并
 
 多仓库项目 `prs.md` 里有几个 PR：第 1、3、4 步每个 PR 各做一遍，全部合并成功才往第 5 步；有一个合并失败就停下告诉人，已合并的不回滚。
 
 1. `dyna pr loop check <loop>` 列出没处理完的条目，再看 PR 描述「要你做的事」还有没有没勾的；有未处理的条目或没勾的就提醒人一句，人仍然说合并就继续。
-   报告交出后主分支可能又前进了：再做一次 `../SKILL.md`「前提」里「PR 先合入最新主分支」那一条，有新合入就推送、等 CI 绿，再往下。
+   报告交出后 PR 目标分支可能又前进了：再做一次 `../SKILL.md`「前提」里「PR 先合入最新目标分支」那一条，有新合入就推送、等 CI 绿，再往下。
 2. **有设计产物就先过「合并前归档」**：只写 `delta/`、跑归档校验，不写 `prod/`；走完再到第 3 步，没有就直接第 3 步。冻结时 `commit` 到 home 的画布和冻结记录就在 `tmp/<spec-slug>/` 里。**归档是合并步骤里的一步，没有钩子替你拦**：在网页上点合并、或在别的会话里合并会绕过第 5 步，所以合并统一在 issue 会话里做；发现已经绕过的，告诉人，再跑一次归档；没人发现的，由每周设计清扫补进档案。只有调研目录的需求不归档：调研页随 `tmp/` 的生命周期删，想早点清就手动删；用进设计的调研结论已经写在意图文件或冻结记录里，随设计一起归档。
 3. **归档 review loop**：`dyna pr loop archive <loop> <owner/repo> <PR 号>`，每份汇报各贴成 PR 上的一条评论，引用的本地图同时上传、换成链接（[`review-loop.md`](review-loop.md)）。中途失败直接重跑，贴过的不会重复。
 4. **合并**：`dyna pr merge <owner/repo> <PR 号> --method <合并方式>`，合并方式取 `<项目目录>/DEVELOPMENT.md` 的「分支」节。合并失败就停下告诉人。
 5. **合并成功后做知识库收尾**：下面的「合并后归档并删工单」。合并失败就停下，这一步不做。
-6. **翻 done**：PR 合并后，先 `dyna issues show <docs> <号>` 看阶段：不是 done 才 `dyna issues set <docs> done <号>`（它核「挂着的 PR 全部合并」，不过就照它说的原因处理；漏翻了，`dyna issues reconcile <docs>` 会补）；已经是 done（平台在合并时关了它，不是 `set` 翻的）且是多仓库项目，跑 `dyna home merge-issue <号>`（合过了什么都不做）。spec 随它覆盖的 issue 全部关闭而了结，不改 spec 自己。若本 issue 还有等发版后在本会话做的收尾（含发版后才在跨平台看板标完成），合并后不直接关会话、交回 `issue-session` 进 `Blocked`（`dyna session block`），跨平台完成标记留到唤醒后执行。
+6. **翻 done**：PR 合并后（无论合入主分支还是父集成分支），先 `dyna issues show <docs> <号>` 看阶段：不是 done 才 `dyna issues set <docs> done <号>`（它核「自有 PR 全部合并」，不过就照它说的原因处理；漏翻了，`dyna issues reconcile <docs>` 会补）；已经是 done（平台在合并时关了它，不是 `set` 翻的）且是多仓库项目，跑 `dyna home merge-issue <号>`（合过了什么都不做）。spec 随它覆盖的 issue 全部关闭而了结，不改 spec 自己。若本 issue 还有等发版后在本会话做的收尾（含发版后才在跨平台看板标完成），合并后不直接关会话、交回 `issue-session` 进 `Blocked`（`dyna session block`），跨平台完成标记留到唤醒后执行。
 7. 做「合并后的清理」。完成后在汇报里说明已合并；若项目装了 `ai-eval` 且本次改动碰了线上 AI 配置，汇报里再提醒一句「全量上线后跑 `ai-eval:eval-baseline` 升基线」。
 
 ## 合并前归档

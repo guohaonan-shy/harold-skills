@@ -363,7 +363,7 @@ func Command(d Deps) *cobra.Command {
 			return nil
 		})
 
-	show := leaf("show <docs> <n>", "JSON：#n 的状态、标题、分类、PR（仓库、draft / ready / merged）、覆盖它的 spec、分支", sess,
+	show := leaf("show <docs> <n>", "JSON：#n 的状态、标题、分类、PR（仓库、draft / ready / merged）、覆盖它的 spec、分支、基准分支 baseBranch（单仓库项目：集成分支模式子 issue 为父集成分支，其余为主分支）", sess,
 		"dyna issues check <docs> <状态> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "show", arg(args, 0), "")
 			if err != nil {
@@ -924,7 +924,7 @@ func Command(d Deps) *cobra.Command {
 		})
 	note.Flags().Bool("supersede", false, "新评论发出成功后，自动删除该 issue 上此前由 idea-loop 发出的旧评论（绝不删除人手写评论）")
 
-	candidates := leaf("candidates <docs> [limit]", "JSON：没被挡路的 todo（或 triage、in-design）issue，按「我的优先、再按优先级（P0→P1→P2→P3→无）、再按等得久」排好；triage 只返指派给本人或未指派的 P0 / P1，todo 与 in-design 不过滤；父 issue（有子 issue）只在它 triage 时当 triage 候选取、别的状态不取，子 issue 只在父 issue 是 in-progress 时取（父 issue 自己有开着的 PR 的老做法除外，它的子 issue 不取）", sess,
+	candidates := leaf("candidates <docs> [limit]", "JSON：没被挡路的 todo（或 triage、in-design）issue，按「我的优先、再按优先级（P0→P1→P2→P3→无）、再按等得久」排好；triage 只返指派给本人或未指派的 P0 / P1，todo 与 in-design 不过滤；父 issue（有子 issue）只在它 triage 时当 triage 候选取、别的状态不取，子 issue 只在父 issue 是 in-progress 时取；单仓库项目带基准分支 baseBranch（集成分支模式子 issue 为父集成分支，其余为主分支）", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "candidates", arg(args, 0), "")
 			if err != nil {
@@ -942,14 +942,14 @@ func Command(d Deps) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				rows, err := LinearCandidates(lc, s.docs, limit, state)
+				rows, err := LinearCandidates(lc, s.gh, s.docs, s.project.Repo, limit, state)
 				if err != nil {
 					return err
 				}
 				s.json(rows)
 				return nil
 			}
-			rows, err := Candidates(s.gh, limit, state)
+			rows, err := Candidates(s.gh, s.docs, s.project.Repo, limit, state)
 			if err != nil {
 				return err
 			}
@@ -958,7 +958,7 @@ func Command(d Deps) *cobra.Command {
 		})
 	candidates.Flags().String("state", "todo", "todo、triage 或 in-design")
 
-	reconcile := leaf("reconcile <docs>", "PR 全合并 → done（多仓库项目跟 set 一样合 home 的 issue 分支）；PR 全 ready → in-review；in-progress 的父 issue 子 issue 全关且无未合入主分支的集成分支 → done（有未合入集成分支则报问题）；每个开着的、有子 issue 的放量父 issue（kind:rollout）把它所在 Project 里新进的、还没被它挡的开着的同仓库 issue 补标成被它挡着，写出补了哪些（在做的单列）；旧 label、两个 status label、在 in-design / todo / in-review 的父 issue 报问题", sess,
+	reconcile := leaf("reconcile <docs>", "PR 全合并 → done（多仓库项目跟 set 一样合 home 的 issue 分支）；PR 全 ready → in-review；in-progress 的父 issue 子 issue 全关且无未合入主分支的集成分支 → done（有未合入集成分支则报问题）；每个开着的、有子 issue 的放量父 issue（kind:rollout）把它所在 Project 里新进的、还没被它挡的开着的同仓库 issue 补标成被它挡着，写出补了哪些（在做的单列）；旧 label、两个 status label、在 in-design / todo / in-review 的父 issue、非同组开着 issue 被集成分支子 issue 阻塞均报问题", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "reconcile", arg(args, 0), "")
 			if err != nil {

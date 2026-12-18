@@ -81,15 +81,15 @@ func TestASubIssueWhoseParentIsNotInProgressIsNotADispatchCandidate(t *testing.T
 	eq(t, batchCandidates(t, p, f, "--state=todo"), []int{})
 }
 
-func TestAParentWithAnOpenPRDoesNotReleaseItsSubIssuesUntilThePRMerges(t *testing.T) {
+func TestAParentWithAnOpenPRStillReleasesItsSubIssues(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
 	kid := open(3, "status:todo")
 	kid.SubOf = 2
 	f := newFake(open(2, "status:in-progress"), kid, open(8, "status:todo"))
 	f.prs["o/r"] = []*fPR{pr(10, "Refs o/r#2", "OPEN", true)}
-	eq(t, batchCandidates(t, p, f, "--state=todo"), []int{8})
+	eq(t, batchCandidates(t, p, f, "--state=todo"), []int{3, 8})
 	f.prs["o/r"][0].IsDraft = false
-	eq(t, batchCandidates(t, p, f, "--state=todo"), []int{8})
+	eq(t, batchCandidates(t, p, f, "--state=todo"), []int{3, 8})
 	f.prs["o/r"][0].State = "MERGED"
 	eq(t, batchCandidates(t, p, f, "--state=todo"), []int{3, 8})
 	f.prs["o/r"][0].State = "CLOSED"

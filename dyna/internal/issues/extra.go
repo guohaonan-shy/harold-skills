@@ -131,11 +131,27 @@ type Blocker struct {
 	Open   bool   `json:"open"`
 }
 
-// AddBlocker makes #n blocked by #blocker.
-func AddBlocker(gh GH, n, blocker int) error {
+// AddBlocker makes #n blocked by #blocker. Refuses cross-group dependencies on a sub-issue whose parent is in
+// integration-branch mode, directing the caller to block on the parent issue instead.
+func AddBlocker(gh GH, docs string, n, blocker int) error {
 	b, err := ReadIssue(gh, blocker)
 	if err != nil {
 		return err
+	}
+	if b.Parent != 0 {
+		target, err := ReadIssue(gh, n)
+		if err != nil {
+			return err
+		}
+		if target.Parent != b.Parent {
+			branch, found, err := parentIntegrationBranch(gh, docs, spec.IssueRef{Num: b.Parent}, b.Repo, nil)
+			if err != nil {
+				return err
+			}
+			if found {
+				return fmt.Errorf("%s", formatCrossGroupBlockRefusal(docs, spec.IssueRef{Num: n}, spec.IssueRef{Num: blocker}, spec.IssueRef{Num: b.Parent}, branch))
+			}
+		}
 	}
 	_, err = gh([]string{"api", "-X", "POST", fmt.Sprintf("repos/{owner}/{repo}/issues/%d/dependencies/blocked_by", n), "-F", fmt.Sprintf("issue_id=%d", b.ID)})
 	return err
@@ -171,7 +187,7 @@ func ListBlockers(gh GH, n int) ([]Blocker, error) {
 
 func blockCommand(d Deps) *cobra.Command {
 	group := registry.Group("block", "挡路关系：标、去、列（GitHub 包 blocked_by，Linear 是 blocks 关系）")
-	two := func(name string, op func(GH, int, int) error, linearOp func(*LinearClient, spec.IssueRef, spec.IssueRef) error, done string) func(cmd *cobra.Command, args []string) error {
+	two := func(name string, op func(*session, int, int) error, linearOp func(*session, *LinearClient, spec.IssueRef, spec.IssueRef) error, done string) func(cmd *cobra.Command, args []string) error {
 		return func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "block", arg(args, 0), "")
 			if err != nil {
@@ -193,7 +209,7 @@ func blockCommand(d Deps) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				if err := linearOp(lc, n, b); err != nil {
+				if err := linearOp(s, lc, n, b); err != nil {
 					return err
 				}
 				s.println(fmt.Sprintf("%s: "+done, n.Key, b.Key))
@@ -207,17 +223,25 @@ func blockCommand(d Deps) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := op(s.gh, n, b); err != nil {
+			if err := op(s, n, b); err != nil {
 				return err
 			}
 			s.println(fmt.Sprintf("#%d: "+done, n, fmt.Sprintf("#%d", b)))
 			return nil
 		}
 	}
-	add := leaf("add <docs> <n> <blocker>", "标：#n 被 #blocker 挡着", registry.CallerSession, "dyna issues block list <docs> <n>",
-		two("add", AddBlocker, LinearBlockAdd, "被 %s 挡着"))
+	add := leaf("add <docs> <n> <blocker>", "标：#n 被 #blocker 挡着（非同组 issue 不能直接依赖集成分支父 issue 的子 issue，须改挂父 issue）", registry.CallerSession, "dyna issues block list <docs> <n>",
+		two("add",
+			func(s *session, n, b int) error { return AddBlocker(s.gh, s.docs, n, b) },
+			func(s *session, lc *LinearClient, n, b spec.IssueRef) error {
+				return LinearBlockAdd(lc, s.gh, s.docs, s.project.Repo, n, b)
+			},
+			"被 %s 挡着"))
 	remove := leaf("remove <docs> <n> <blocker>", "去：#n 不再被 #blocker 挡着", registry.CallerSession, "dyna issues block list <docs> <n>",
-		two("remove", RemoveBlocker, LinearBlockRemove, "不再被 %s 挡着"))
+		two("remove",
+			func(s *session, n, b int) error { return RemoveBlocker(s.gh, n, b) },
+			func(s *session, lc *LinearClient, n, b spec.IssueRef) error { return LinearBlockRemove(lc, n, b) },
+			"不再被 %s 挡着"))
 	list := leaf("list <docs> <n>", "列：JSON，挡着 #n 的 issue", registry.CallerSession, "dyna issues show <docs> <n>",
 		func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "block", arg(args, 0), "")

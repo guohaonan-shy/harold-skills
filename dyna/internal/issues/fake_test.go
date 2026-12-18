@@ -67,6 +67,7 @@ type fPR struct {
 	IsDraft     bool   `json:"isDraft"`
 	URL         string `json:"url"`
 	BaseRefName string `json:"baseRefName"`
+	HeadRefName string `json:"headRefName"`
 }
 
 // fItem is one card of a fake GitHub Project: an issue or pull request of some repository, or a draft card.

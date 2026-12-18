@@ -170,11 +170,38 @@ func StateOf(labels []string, open bool, reason string) string {
 
 // PR is a pull request of the project's repository that is attached to an issue.
 type PR struct {
-	Repo    string
-	Number  int
-	URL     *string
-	State   string // draft | ready | merged | closed
-	BaseRef string
+	Repo       string
+	Number     int
+	URL        *string
+	State      string // draft | ready | merged | closed
+	BaseRef    string
+	HeadRef    string
+	Title      string
+	Body       string
+	RefsParent bool
+}
+
+// FilterSubIssuePRs drops parent rollup PRs from a sub-issue's PR list when the sub-issue has at least one
+// non-closed PR of its own (one for which isParentPR is false). When no own PR exists, all PRs are kept so
+// legacy single-PR parent groups continue to close their sub-issues on merge.
+func FilterSubIssuePRs(prs []PR, isParentPR func(PR) bool) []PR {
+	hasOwn := false
+	for _, p := range prs {
+		if p.State != "closed" && !isParentPR(p) {
+			hasOwn = true
+			break
+		}
+	}
+	if !hasOwn {
+		return prs
+	}
+	out := make([]PR, 0, len(prs))
+	for _, p := range prs {
+		if !isParentPR(p) {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // Transition is what TransitionError needs besides the two states.
@@ -251,15 +278,14 @@ func TransitionError(from, to string, t Transition) string {
 	if to == "in-design" && t.SkipTriage {
 		return fmt.Sprintf("项目文档（ISSUE_TRACKER.md）写了跳过 triage：不用 in-design，设计在 todo 会话里做（能翻成：%s）", list)
 	}
-	// A sub-issue a parent's spec covers is closed by the parent's PR (its `Refs` line), from whatever open state
-	// it waited in; a parent whose PR merged with sub-issues left goes back to triage to take up the rest.
-	subDone := to == "done" && t.Sub && from != "backlog"
-	parentBack := from == "in-review" && to == "triage" && t.OpenSubs > 0
-	parentDone := to == "done" && t.Parent && from == "in-progress" && t.OpenSubs == 0
 	// A PR is alive when it is not closed; open are the alive ones not yet merged.
+	effectivePRs := t.PRs
+	if t.Sub {
+		effectivePRs = FilterSubIssuePRs(t.PRs, func(p PR) bool { return p.RefsParent })
+	}
 	var live, unmerged []PR
 	if to == "done" {
-		for _, p := range t.PRs {
+		for _, p := range effectivePRs {
 			if p.State != "closed" {
 				live = append(live, p)
 				if p.State != "merged" {
@@ -268,6 +294,11 @@ func TransitionError(from, to string, t Transition) string {
 			}
 		}
 	}
+	// A sub-issue a parent's spec covers is closed by the parent's PR (its `Refs` line), from whatever open state
+	// it waited in; a parent whose PR merged with sub-issues left goes back to triage to take up the rest.
+	subDone := to == "done" && t.Sub && from != "backlog"
+	parentBack := from == "in-review" && to == "triage" && t.OpenSubs > 0
+	parentDone := to == "done" && t.Parent && from == "in-progress" && t.OpenSubs == 0 && len(unmerged) == 0
 	// Closing on evidence: an open issue with no live PR (none, or every one closed unmerged) and a comment that
 	// says what the evidence is. Whether the comment really is evidence is up to whoever wrote it.
 	evidenceDone := to == "done" && len(next) > 0 && len(live) == 0 && strings.TrimSpace(t.Comment) != ""
@@ -286,7 +317,7 @@ func TransitionError(from, to string, t Transition) string {
 	}
 	if to == "in-review" && t.MultiRepo {
 		var drafts []string
-		for _, p := range t.PRs {
+		for _, p := range effectivePRs {
 			if p.State == "draft" {
 				drafts = append(drafts, fmt.Sprintf("%s#%d", p.Repo, p.Number))
 			}

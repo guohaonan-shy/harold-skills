@@ -69,7 +69,7 @@ test('the auto-started next round runs the whole 前提 first (merge in the late
   const point1 = text.slice(text.indexOf('1. **这一轮有修复**'), text.indexOf('2. **没有修复'));
   assert.ok(point1.length > 0, 'cannot find point 1 of 一轮之后往哪走');
   assert.match(point1, /先走完「前提」/, 'point 1 does not cite the whole 前提');
-  assert.match(point1, /合入最新主分支/, 'point 1 does not name the merge-in step');
+  assert.match(point1, /合入最新目标分支/, 'point 1 does not name the merge-in step');
   assert.doesNotMatch(point1, /先等 CI（同前提）/, 'point 1 is back to waiting for CI only');
 });
 
@@ -121,9 +121,9 @@ test('no no-op or negated framing from the old text is left', () => {
 
 test('前提 merges the latest base branch in before the CI line; merge.md points at it', () => {
   const text = section('前提');
-  const mergeAt = text.search(/合入最新主分支/);
+  const mergeAt = text.search(/合入最新目标分支/);
   const ciAt = text.search(/CI 全绿/);
-  assert.ok(mergeAt >= 0, '前提 has no 合入最新主分支 line');
+  assert.ok(mergeAt >= 0, '前提 has no 合入最新目标分支 line');
   assert.ok(mergeAt < ciAt, 'the merge-in line must come before the CI line');
   assert.match(text, /合并而不 rebase/);
   assert.doesNotMatch(text, /`git (fetch|merge)`/);
@@ -132,7 +132,7 @@ test('前提 merges the latest base branch in before the CI line; merge.md point
   assert.match(text, /「停下问我」/);
   const merge = readRef('PR_REVIEW_MERGE_REF', 'skills', 'engineering', 'pr-review', 'references', 'merge.md');
   const step1 = merge.slice(merge.indexOf('## 合并\n'), merge.indexOf('\n2. '));
-  assert.match(step1, /先合入最新主分支/, 'merge.md 合并 step 1 does not cite the 前提 line');
+  assert.match(step1, /先合入最新目标分支/, 'merge.md 合并 step 1 does not cite the 前提 line');
 });
 
 test('the round cap is written once: the round reference (run-a-round.md), report template and the other references do not repeat it', () => {
@@ -150,7 +150,7 @@ test('the round cap is written once: the round reference (run-a-round.md), repor
 test('merge.md opening summary does not contradict step 1: no CI wait unless the main branch was merged in', () => {
   const merge = readRef('PR_REVIEW_MERGE_REF', 'skills', 'engineering', 'pr-review', 'references', 'merge.md');
   const intro = merge.slice(0, merge.indexOf('## 合并\n'));
-  assert.match(intro, /除非第 1 步合入了新的主分支，也不再等 CI/);
+  assert.match(intro, /除非第 1 步合入了新的目标分支，也不再等 CI/);
   assert.doesNotMatch(intro, /合并时不再做「删工单」，也不再等 CI/, 'the unconditional no-CI-wait sentence is back');
 });
 

@@ -27,19 +27,23 @@
 
 ## 会话和合并
 
-父 issue 是一次性批次：没有分支、PR；调度只在它 triage 时开一个会话，翻 in-progress 之后不再派它，派它的子 issue。
+父 issue 是一次性批次；调度只在它 triage 时开一个会话，翻 in-progress 之后不再派它，派它的子 issue。按子 PR 的合并去向分两种模式（不增新 label，以远端父分支与汇总 PR 为事实来源）：
+
+- **直合主分支（默认）**：单个子 PR 合入主分支后主分支仍可发布、不坏掉时用。父 issue 不建分支与 PR；子 issue 从主分支拉分支、PR 直合主分支；子 issue 全关后 `reconcile` 把父 issue 翻 `done`。
+- **集成分支（例外）**：仅在中间态不可进主分支、需整批端到端验收/整体回滚，或避免半成品反复触发生产部署时启用。父 issue 在翻 `in-progress` 前建并推送父集成分支 `issue/<父号>-<slug>`（可选开指向主分支的汇总 draft PR，正文只写父 issue 引用 `Refs <owner>/<repo>#<父号>` 或 `Linear: <父号>`，不列子 issue 号）；子 issue 从父集成分支拉分支、PR 合入父集成分支，合入即翻 `done`；父 issue 的汇总 PR 转 `ready` 后 `reconcile` 将其翻成 `in-review`，合入主分支且子 issue 全关后才翻 `done`（父集成分支未合入主分支或汇总 PR 仍开着时，`reconcile` 与 `dyna issues set done` 均拦截关闭）。
+- **跨组依赖挂父单**：集成分支模式下，非同组 issue 必须依赖父 issue 而非组内子 issue（子 issue 合入父集成分支即翻 `done`，此时代码尚未进主分支）；`dyna issues block add` 会拦截跨组挂子单并提示改挂父单，`dyna issues reconcile` 也会报出存量同类跨组阻塞。直合主分支模式不受此限。
 
 ### 父 issue 的 triage 会话
 
 1. 读父 issue 和每个子 issue 的全文（`dyna issues read`）。完成条件：每个子 issue 的问题你都说得出。
-2. 跟人 grill 整组，定共同的原则和方向，整理子 issue：合并的，一个子 issue 摘出（`dyna issues sub remove`）、翻 canceled 并在 `--comment` 写去向（带 `--supersede`）；谁挡谁用 `dyna issues block add`；不能单独上线的子 issue 合并成一个。大原则、子 issue 拆合与挡路关系定完后，**默认立刻在本会话按依赖顺序逐个继续 grill 尚未说清的子 issue**，趁上下文还在把能定的都定清；**只有人明确暂缓或留到以后再定的子 issue**，才留在 triage 并在父 issue 的 spec 里写清还差什么，不主动提议把本轮就能聊的子 issue 推给后续单独会话。完成条件：每个子 issue 都有去向（留在组里、摘出、翻 canceled），挡路关系已登记，本轮未暂缓的子 issue 已按依赖顺序谈清。
-3. 起草父 issue 的 spec：共同原则、方向、子 issue 的整理结果；`issues:` 只写父 issue。完成条件：spec 已提交到 home。
+2. 跟人 grill 整组，定共同的原则、方向与合并模式（默认**直合主分支**，仅满足例外条件时选**集成分支**），整理子 issue：合并的，一个子 issue 摘出（`dyna issues sub remove`）、翻 canceled 并在 `--comment` 写去向（带 `--supersede`）；谁挡谁用 `dyna issues block add`；不能单独上线的子 issue 合并成一个。大原则、子 issue 拆合与挡路关系定完后，**默认立刻在本会话按依赖顺序逐个继续 grill 尚未说清的子 issue**，趁上下文还在把能定的都定清；**只有人明确暂缓或留到以后再定的子 issue**，才留在 triage 并在父 issue 的 spec 里写清还差什么，不主动提议把本轮就能聊的子 issue 推给后续单独会话。完成条件：合并模式已拍板，每个子 issue 都有去向（留在组里、摘出、翻 canceled），挡路关系已登记，本轮未暂缓的子 issue 已按依赖顺序谈清。
+3. 起草父 issue 的 spec：共同原则、方向、合并模式与子 issue 的整理结果；`issues:` 只写父 issue。完成条件：spec 已提交到 home。
 4. grill 中已经说清的子 issue，各起一个子代理：调 `idea-loop:to-spec` 起草它自己的 spec 并提交，翻 todo（碰 UI 的翻 in-design）。主会话只给子代理一份共用说明：人的原话、顺序、不准动的。人明确暂缓、留待后续讨论的留在 triage，在父 issue 的 spec 里写还差什么，之后由它自己的 triage 会话评估。完成条件：说清的子 issue 都已翻出 triage。
-5. 发方案摘要并翻 in-progress：用 `dyna issues note <docs> <父号> <摘要文件> --supersede` 发面向协作同事的整组最终方案摘要（目标、方案要点与不做项，不写路径和提交号），再 `dyna issues set <docs> in-progress <父号>`，前提是父 issue 的 spec 没有「需要 grill」「待定」。完成条件：每个子 issue 不是有了自己的 spec（`dyna issues show` 的 `spec` 有值），就是留在 triage 并在父 issue 的 spec 里写了还差什么。
+5. 发方案摘要并翻 in-progress：若采用**集成分支模式**，先在对应代码仓库从主分支建并推送父集成分支 `issue/<父号>-<slug>`（可选同时开指向主分支的汇总 draft PR，正文只写父 issue 的 `Refs <owner>/<repo>#<父号>` 或 `Linear: <父号>`），再继续；用 `dyna issues note <docs> <父号> <摘要文件> --supersede` 发面向协作同事的整组最终方案摘要（目标、方案要点与不做项，不写路径和提交号），再 `dyna issues set <docs> in-progress <父号>`，前提是父 issue 的 spec 没有「需要 grill」「待定」。完成条件：每个子 issue 不是有了自己的 spec（`dyna issues show` 的 `spec` 有值），就是留在 triage 并在父 issue 的 spec 里写了还差什么；采用集成分支模式时，父集成分支已推送至远端。
 
 ### 子 issue 的会话
 
-照普通 issue 走（triage、设计、todo 会话），开场多读一份父 issue 的 spec 当共同原则：父 issue 号是 `dyna issues list <docs> --state <它的状态>` 那一行的 `parent`，spec 看 `dyna issues show <docs> <父号>` 的 `spec`。分支从主分支拉，PR 合主分支，PR 正文只写它自己的 `Refs <owner>/<repo>#<号>`；合并即 done（`reconcile` 也会补）。子 issue 全关了，`reconcile` 把父 issue 翻 done。
+照普通 issue 走（triage、设计、todo 会话），开场多读一份父 issue 的 spec 当共同原则：父 issue 号是 `dyna issues list <docs> --state <它的状态>` 那一行的 `parent`，spec 看 `dyna issues show <docs> <父号>` 的 `spec`。基准分支取 `dyna issues show <docs> <号>` 返回的 `baseBranch`（直合主分支模式为主分支，集成分支模式为父集成分支）：分支从 `origin/<baseBranch>` 拉，PR 合回 `<baseBranch>`，PR 正文只写它自己的 `Refs <owner>/<repo>#<号>`（或 `Linear: <号>`）；自有 PR 合并即 `done`（无论合入主分支还是父集成分支，`reconcile` 也会补）。直合主分支模式下子 issue 全关后 `reconcile` 把父 issue 翻 `done`；集成分支模式下等父汇总 PR 或父集成分支合入主分支且子 issue 全关后翻 `done`。
 
 ### 放量父 issue
 

@@ -107,7 +107,7 @@ test('an issue session cuts no branch for triage: the spec goes to home, the bra
   assert.match(session, /triage 会话不切分支/);
   assert.match(session, /branch: null/);
   assert.match(session, /spec 已提交到 home/);
-  assert.match(session, /从 `origin\/<主分支>` 新建/, 'a branch that exists nowhere is cut from the base branch');
+  assert.match(session, /从 `origin\/<基准分支>` 新建[^\n]*`baseBranch`[^\n]*主分支/, 'a branch that exists nowhere is cut from the base branch');
   assert.match(session, /第一次要写代码/);
   assert.doesNotMatch(session, /spec、设计、工单和代码都提交在这一条分支上/);
   assert.doesNotMatch(session, /git push -u origin issue\/<号>-<slug>`，`issues set <docs> todo/);

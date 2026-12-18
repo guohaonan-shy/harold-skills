@@ -50,6 +50,15 @@ func LinearShow(lc *LinearClient, gh GH, docs string, r spec.IssueRef, git GH, r
 		return Shown{}, err
 	}
 
+	var parentRef spec.IssueRef
+	if it.ParentKey != "" {
+		parentRef = spec.IssueRef{Key: it.ParentKey}
+	}
+	baseBranch, err := resolveIssueBaseBranch(gh, docs, "", repo, parentRef, "", nil)
+	if err != nil {
+		return Shown{}, err
+	}
+
 	numVal := it.Identifier
 	if numVal == "" {
 		numVal = r.Key
@@ -67,6 +76,7 @@ func LinearShow(lc *LinearClient, gh GH, docs string, r spec.IssueRef, git GH, r
 		PRs:        showPRs(prs),
 		Spec:       specSlug,
 		Branch:     branch,
+		BaseBranch: baseBranch,
 	}
 	if match.Stage == StageMismatch {
 		actualState := match.ActualState
@@ -141,6 +151,9 @@ func checkLinearFlip(lc *LinearClient, gh GH, sm *StageMap, docs, targetStage st
 		if err != nil {
 			return f, err
 		}
+		if it.ParentKey != "" {
+			markParentPRs(prs, spec.IssueRef{Key: it.ParentKey}, "")
+		}
 		f.prs = prs
 	}
 	t := Transition{
@@ -158,6 +171,15 @@ func checkLinearFlip(lc *LinearClient, gh GH, sm *StageMap, docs, targetStage st
 	}
 	if why := TransitionError(f.cur, targetStage, t); why != "" {
 		return f, fmt.Errorf("%s：%s", r.Label(), why)
+	}
+	if targetStage == "done" && t.Parent && t.OpenSubs == 0 && !hasOpenPR(f.prs) {
+		unmerged, multi, err := unmergedParentBranches(gh, docs, r.Key, o.Repo, nil)
+		if err != nil {
+			return f, err
+		}
+		if len(unmerged) > 0 {
+			return f, fmt.Errorf("%s", formatUnmergedParentRefusal(r.Label(), unmerged, multi))
+		}
 	}
 	if rule, ok := sm.Rules[targetStage]; !ok || rule.Unused {
 		return f, fmt.Errorf("%s：项目对照表把阶段「%s」标为不用", r.Label(), targetStage)
@@ -349,10 +371,11 @@ func LinearList(lc *LinearClient, docs, state string, f LinearListFilter) ([]Lin
 
 // LinearCandidate is one row of `candidates` on a Linear project.
 type LinearCandidate struct {
-	Number   string  `json:"number"`
-	Title    string  `json:"title"`
-	Priority *string `json:"priority"`
-	Assignee *string `json:"assignee"`
+	Number     string  `json:"number"`
+	Title      string  `json:"title"`
+	Priority   *string `json:"priority"`
+	Assignee   *string `json:"assignee"`
+	BaseBranch string  `json:"baseBranch,omitempty"`
 }
 
 func linearPriorityRank(p int) int {
@@ -373,7 +396,7 @@ func linearOrderTime(it LinearIssue) string {
 // assigned-to-me first (others excluded), unassigned triage restricted to P0/P1, blocked issues dropped,
 // parents only eligible in triage, sub-issues only when their parent is in-progress, ties broken by updatedAt
 // (earliest first) then issue number.
-func LinearCandidates(lc *LinearClient, docs string, limit int, state string) ([]LinearCandidate, error) {
+func LinearCandidates(lc *LinearClient, gh GH, docs, repo string, limit int, state string) ([]LinearCandidate, error) {
 	if !contains(DispatchStates, state) {
 		return nil, fmt.Errorf("--state 只能是 %s，不是「%s」", strings.Join(DispatchStates, " / "), state)
 	}
@@ -485,6 +508,9 @@ func LinearCandidates(lc *LinearClient, docs string, limit int, state string) ([
 		pick = pick[:limit]
 	}
 	out := make([]LinearCandidate, 0, len(pick))
+	multi := repos.IsTable(tracker)
+	mainBranch := ""
+	parentCache := map[string]string{}
 	for _, it := range pick {
 		c := LinearCandidate{Number: it.Identifier, Title: it.Title}
 		if p := it.PriorityLabel(); p != "" {
@@ -493,6 +519,20 @@ func LinearCandidates(lc *LinearClient, docs string, limit int, state string) ([
 		if len(mine) > 0 {
 			me := "me"
 			c.Assignee = &me
+		}
+		if !multi && repo != "" {
+			if mainBranch == "" {
+				mainBranch = resolveBaseBranch(gh, docs, repoTarget{repo: repo})
+			}
+			var parentRef spec.IssueRef
+			if it.ParentKey != "" {
+				parentRef = spec.IssueRef{Key: it.ParentKey}
+			}
+			base, err := resolveIssueBaseBranch(gh, docs, "", repo, parentRef, mainBranch, parentCache)
+			if err != nil {
+				return nil, err
+			}
+			c.BaseBranch = base
 		}
 		out = append(out, c)
 	}
@@ -536,8 +576,77 @@ func LinearReconcile(lc *LinearClient, docs string, gh GH, repo string) (done, p
 		to    string
 		why   string
 	}
-	var actions []linearAction
+	stageByKey := map[string]string{}
+	activeParents := map[string]bool{}
 	for _, it := range open {
+		st := sm.Match(it.StateName, it.LabelNames()).Stage
+		stageByKey[it.Identifier] = st
+		if it.SubTotal > 0 && (st == "in-progress" || st == "in-review") {
+			activeParents[it.Identifier] = true
+		}
+	}
+
+	canFetchPRs := gh != nil && (repo != "" || repos.IsTable(tracker))
+	prsByKey := map[string][]PR{}
+	if canFetchPRs {
+		for _, it := range open {
+			st := stageByKey[it.Identifier]
+			need := activeParents[it.Identifier] || (it.ParentKey != "" && activeParents[it.ParentKey] && st != StageMismatch && st != "backlog")
+			if !need {
+				continue
+			}
+			p, _, err := prsFor(gh, docs, spec.IssueRef{Key: it.Identifier}, "", repo)
+			if err != nil {
+				return nil, nil, err
+			}
+			if it.ParentKey != "" {
+				markParentPRs(p, spec.IssueRef{Key: it.ParentKey}, "")
+			}
+			prsByKey[it.Identifier] = p
+		}
+	}
+
+	var actions []linearAction
+	closing := map[string]int{}
+	subDone := map[string]bool{}
+	for _, it := range open {
+		st := stageByKey[it.Identifier]
+		if it.ParentKey == "" || !activeParents[it.ParentKey] || st == StageMismatch || st == "backlog" {
+			continue
+		}
+		parentSet := map[string]bool{}
+		for _, pp := range prsByKey[it.ParentKey] {
+			parentSet[prKey(pp)] = true
+		}
+		eff := FilterSubIssuePRs(prsByKey[it.Identifier], func(p PR) bool {
+			return p.RefsParent || parentSet[prKey(p)]
+		})
+		var live []PR
+		allMerged := true
+		for _, p := range eff {
+			if p.State != "closed" {
+				live = append(live, p)
+				if p.State != "merged" {
+					allMerged = false
+				}
+			}
+		}
+		if len(live) > 0 && allMerged {
+			actions = append(actions, linearAction{
+				issue: it,
+				from:  st,
+				to:    "done",
+				why:   "PR " + prList(live) + " 都已合并",
+			})
+			closing[it.ParentKey]++
+			subDone[it.Identifier] = true
+		}
+	}
+
+	for _, it := range open {
+		if subDone[it.Identifier] {
+			continue
+		}
 		match := sm.Match(it.StateName, it.LabelNames())
 		if match.Stage == StageMismatch {
 			problems = append(problems, fmt.Sprintf("%s 的状态组合（状态「%s」，label：%s）不在项目阶段对照表里（%s）：用 dyna issues set <docs> <阶段> %s --repair --comment=<原因> 修复",
@@ -545,36 +654,174 @@ func LinearReconcile(lc *LinearClient, docs string, gh GH, repo string) (done, p
 			continue
 		}
 		if it.SubTotal > 0 {
-			switch match.Stage {
-			case "in-progress":
-				if it.SubOpen == 0 {
-					unmerged, multi, err := unmergedParentBranches(gh, docs, it.Identifier, repo, nil)
-					if err != nil {
-						return done, problems, err
-					}
-					if len(unmerged) > 0 {
-						problems = append(problems, formatUnmergedParentProblem(it.Identifier, unmerged, multi))
-						continue
-					}
-					actions = append(actions, linearAction{
-						issue: it,
-						from:  "in-progress",
-						to:    "done",
-						why:   "子 issue 全关了",
-					})
+			var live []PR
+			for _, p := range prsByKey[it.Identifier] {
+				if p.State != "closed" {
+					live = append(live, p)
 				}
-			case "in-design", "todo", "in-review":
-				problems = append(problems, fmt.Sprintf("%s 是父 issue，却在 %s：父 issue 只走 triage → in-progress，讨论完照 idea-loop:issues 的「一组」翻 in-progress（dyna issues set <docs> in-progress %s）",
-					it.Identifier, match.Stage, it.Identifier))
+			}
+			if len(live) == 0 {
+				switch match.Stage {
+				case "in-progress":
+					if it.SubOpen-closing[it.Identifier] == 0 {
+						extra := map[string][]string{}
+						for _, sub := range open {
+							if sub.ParentKey != it.Identifier {
+								continue
+							}
+							for _, p := range prsByKey[sub.Identifier] {
+								if p.State == "merged" && p.BaseRef != "" {
+									extra[p.Repo] = append(extra[p.Repo], p.BaseRef)
+								}
+							}
+						}
+						unmerged, multi, err := unmergedParentBranches(gh, docs, it.Identifier, repo, extra)
+						if err != nil {
+							return done, problems, err
+						}
+						if len(unmerged) > 0 {
+							problems = append(problems, formatUnmergedParentProblem(it.Identifier, unmerged, multi))
+							continue
+						}
+						actions = append(actions, linearAction{
+							issue: it,
+							from:  "in-progress",
+							to:    "done",
+							why:   "子 issue 全关了",
+						})
+					}
+				case "in-design", "todo", "in-review":
+					problems = append(problems, fmt.Sprintf("%s 是父 issue，却在 %s：父 issue 只走 triage → in-progress，讨论完照 idea-loop:issues 的「一组」翻 in-progress（dyna issues set <docs> in-progress %s）",
+						it.Identifier, match.Stage, it.Identifier))
+				}
+				continue
+			}
+			if match.Stage != "in-progress" && match.Stage != "in-review" {
+				continue
+			}
+			allMerged, noDraft := true, true
+			for _, p := range live {
+				if p.State != "merged" {
+					allMerged = false
+				}
+				if p.State == "draft" {
+					noDraft = false
+				}
+			}
+			remaining := it.SubOpen - closing[it.Identifier]
+			if allMerged && remaining > 0 {
+				actions = append(actions, linearAction{
+					issue: it,
+					from:  match.Stage,
+					to:    "triage",
+					why:   fmt.Sprintf("PR %s 都已合并，还有 %d 个子 issue 开着", prList(live), remaining),
+				})
+			} else if allMerged {
+				actions = append(actions, linearAction{
+					issue: it,
+					from:  match.Stage,
+					to:    "done",
+					why:   "PR " + prList(live) + " 都已合并",
+				})
+			} else if match.Stage == "in-progress" && noDraft {
+				actions = append(actions, linearAction{
+					issue: it,
+					from:  "in-progress",
+					to:    "in-review",
+					why:   "PR " + prList(live) + " 都已 ready",
+				})
 			}
 		}
 	}
 
+	closedKeys := map[string]bool{}
 	for _, a := range actions {
 		if err := lc.SetStage(sm, meta, a.issue, a.to); err != nil {
 			return done, problems, fmt.Errorf("写入 %s 到阶段「%s」失败（平台状态与 label 未变）：%w", a.issue.Identifier, a.to, err)
 		}
 		done = append(done, fmt.Sprintf("%s: %s → %s（%s）", a.issue.Identifier, a.from, a.to, a.why))
+		if _, closes := Closed[a.to]; closes {
+			closedKeys[strings.ToUpper(a.issue.Identifier)] = true
+		}
+	}
+	if canFetchPRs {
+		crossProblems, err := crossGroupBlockProblemsLinear(gh, docs, repo, open, closedKeys, prsByKey)
+		if err != nil {
+			return done, problems, err
+		}
+		problems = append(problems, crossProblems...)
 	}
 	return done, problems, nil
+}
+
+func crossGroupBlockProblemsLinear(gh GH, docs, repo string, open []LinearIssue, closedKeys map[string]bool, prsByKey map[string][]PR) ([]string, error) {
+	byKey := map[string]LinearIssue{}
+	hasOpenParent := false
+	for _, it := range open {
+		key := strings.ToUpper(it.Identifier)
+		byKey[key] = it
+		if it.SubTotal > 0 && !closedKeys[key] {
+			hasOpenParent = true
+		}
+	}
+	if !hasOpenParent {
+		return nil, nil
+	}
+	type cachedBranch struct {
+		branch string
+		found  bool
+	}
+	cache := map[string]cachedBranch{}
+	var problems []string
+	for _, it := range open {
+		if closedKeys[strings.ToUpper(it.Identifier)] || len(it.BlockedBy) == 0 {
+			continue
+		}
+		blockers := append([]string(nil), it.BlockedBy...)
+		sort.Strings(blockers)
+		seenBlk := map[string]bool{}
+		for _, blkKey := range blockers {
+			blkUpper := strings.ToUpper(blkKey)
+			if seenBlk[blkUpper] || closedKeys[blkUpper] {
+				continue
+			}
+			seenBlk[blkUpper] = true
+			blkIssue, ok := byKey[blkUpper]
+			if !ok || blkIssue.ParentKey == "" || sameKey(it.ParentKey, blkIssue.ParentKey) {
+				continue
+			}
+			parentUpper := strings.ToUpper(blkIssue.ParentKey)
+			parentIssue, ok := byKey[parentUpper]
+			if !ok || closedKeys[parentUpper] {
+				continue
+			}
+			res, seen := cache[parentUpper]
+			if !seen {
+				var parentPRs []PR
+				if fetched, ok := prsByKey[parentIssue.Identifier]; ok {
+					if fetched == nil {
+						parentPRs = []PR{}
+					} else {
+						parentPRs = fetched
+					}
+				}
+				branch, found, err := parentIntegrationBranch(gh, docs, spec.IssueRef{Key: parentIssue.Identifier}, repo, parentPRs)
+				if err != nil {
+					return nil, err
+				}
+				res = cachedBranch{branch: branch, found: found}
+				cache[parentUpper] = res
+			}
+			if res.found {
+				problems = append(problems, formatCrossGroupBlockProblem(
+					docs,
+					spec.IssueRef{Key: it.Identifier},
+					spec.IssueRef{Key: blkIssue.Identifier},
+					spec.IssueRef{Key: parentIssue.Identifier},
+					res.branch,
+				))
+			}
+		}
+	}
+	return problems, nil
 }

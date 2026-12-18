@@ -970,7 +970,8 @@ func TestLinearCandidatesAndQueues(t *testing.T) {
 	u1 := srv.addIssue("FA-208", 208, "未指派P0", "Todo", nil)
 	u1.Priority = 1
 
-	r = runLinear(p, nil, nil, srv, "candidates", p.docs, "--state", "todo")
+	f := newFake()
+	r = runLinear(p, f, nil, srv, "candidates", p.docs, "--state", "todo")
 	eq(t, r.code, 0, r.err)
 	var cands []issues.LinearCandidate
 	must(t, json.Unmarshal([]byte(r.out), &cands))
@@ -1004,7 +1005,7 @@ func TestLinearCandidatesAndQueues(t *testing.T) {
 	tChild.Priority = 1
 	tChild.ParentKey = "FA-305"
 
-	r = runLinear(p, nil, nil, srvTriage, "candidates", p.docs, "--state", "triage")
+	r = runLinear(p, f, nil, srvTriage, "candidates", p.docs, "--state", "triage")
 	eq(t, r.code, 0, r.err)
 	cands = nil
 	must(t, json.Unmarshal([]byte(r.out), &cands))
@@ -1046,8 +1047,8 @@ func TestLinearReconcile(t *testing.T) {
 	eq(t, r.code, 0, r.err)
 	eq(t, len(writes(f.calls)), 0)
 	for _, call := range f.raw {
-		if len(call) > 0 && call[0] == "pr" {
-			t.Fatalf("linear reconcile must not inspect PRs directly, got %v", call)
+		if len(call) > 0 && call[0] == "pr" && strings.Contains(strings.Join(call, " "), "FA-30") {
+			t.Fatalf("linear reconcile must not inspect PRs of standalone issues directly, got %v", call)
 		}
 	}
 	eq(t, len(srv.updateCalls), 1)
