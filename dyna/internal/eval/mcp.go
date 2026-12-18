@@ -103,6 +103,31 @@ func WriteCaseMCPConfig(cfg *EvalMCPConfig, required []string, destPath string) 
 	return destPath, nil
 }
 
+// StrictMCPForCase reports whether the tested session should pass `--strict-mcp-config`:
+// true when the case declares no connectors or every declared connector is covered by cfg,
+// false when any declared connector relies on host-connected fallback.
+func StrictMCPForCase(cfg *EvalMCPConfig, required []string) bool {
+	if len(required) == 0 {
+		return true
+	}
+	if cfg == nil || len(cfg.Servers) == 0 {
+		return false
+	}
+	for _, name := range required {
+		if _, ok := cfg.Servers[name]; !ok {
+			return false
+		}
+	}
+	return true
+}
+
+func extraMCPConfigsForCase(project string, browser, strict bool) []string {
+	if !strict || !browser || strings.TrimSpace(project) == "" {
+		return nil
+	}
+	return []string{filepath.Join(project, ".mcp.json")}
+}
+
 var ansiEscapeRe = regexp.MustCompile(`\x1b\[[0-9;?]*[a-zA-Z]`)
 
 // ParseClaudeMCPList parses the text output of `claude mcp list` into server status records.

@@ -285,6 +285,7 @@ func (d Deps) runRouteAttempt(c RouteCase, t resolvedTargets, clone string, opts
 		Cwd:                project,
 		Env:                attemptEnv,
 		PluginDirs:         []string{stagedDir},
+		StrictMCPConfig:    StrictMCPForCase(nil, nil),
 		SkipPermissions:    true,
 		Model:              opts.Model,
 		MaxTurns:           maxTurns,

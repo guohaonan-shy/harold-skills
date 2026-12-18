@@ -194,45 +194,90 @@ func TestRetroReplayUnit(t *testing.T) {
 		}
 	})
 
-	t.Run("replayChildEnv: the four gh token variables are gone, GH_CONFIG_DIR is the given empty dir, everything else is passed on, the input is untouched", func(t *testing.T) {
+	t.Run("replayChildEnv: allowlists base/toolchain/proxy/claude/eval vars, strips business credentials and GitHub tokens, sets GH_CONFIG_DIR, and leaves input untouched", func(t *testing.T) {
 		parent := []string{
 			"GH_TOKEN=t1", "GITHUB_TOKEN=t2", "GH_ENTERPRISE_TOKEN=t3", "GITHUB_ENTERPRISE_TOKEN=t4",
-			"GH_CONFIG_DIR=/home/me/.config/gh", "PATH=/usr/bin", "HOME=/home/me", "CLAUDE_CONFIG_DIR=/home/me/.claude",
-			"IDEA_LOOP_RUNTIME=desktop", "RETRO_JUDGE_ORDER=after-first", "FAKE_LOG=/x/log", "GH_HOST=github.com",
+			"GITHUB_PERSONAL_ACCESS_TOKEN=p1", "GITHUB_PAT=p2", "GH_PAT=p3", "COPILOT_GITHUB_TOKEN=p4",
+			"GH_CONFIG_DIR=/home/me/.config/gh",
+			"GRAFANA_SERVICE_ACCOUNT_TOKEN=g1", "SUPABASE_ACCESS_TOKEN=s1", "LINEAR_TEST_API_KEY=l1",
+			"SOME_TOKEN=s2", "OPENAI_API_KEY=o1", "AWS_SECRET_ACCESS_KEY=a1", "GITHUB_ACTIONS=true", "GH_HOST=github.com",
+			"PATH=/usr/bin", "HOME=/home/me", "USER=me", "SHELL=/bin/zsh", "TERM=xterm-256color",
+			"TMPDIR=/tmp/x", "LANG=en_US.UTF-8", "LC_ALL=en_US.UTF-8", "TZ=UTC", "XDG_CONFIG_HOME=/home/me/.config",
+			"HTTP_PROXY=http://127.0.0.1:8080", "https_proxy=http://127.0.0.1:8080", "NO_PROXY=localhost",
+			"SSL_CERT_FILE=/etc/ssl/cert.pem", "NODE_EXTRA_CA_CERTS=/etc/ssl/extra.pem",
+			"GOPATH=/home/me/go", "PLAYWRIGHT_BROWSERS_PATH=/opt/pw",
+			"CLAUDE_CONFIG_DIR=/home/me/.claude", "ANTHROPIC_API_KEY=ak1", "ANTHROPIC_BASE_URL=https://api.example",
+			"IDEA_LOOP_RUNTIME=orca", "RETRO_JUDGE_ORDER=after-first", "ORCA_APP_VERSION=1.2.3",
+			"ANTIGRAVITY_APP_DATA_DIR=/tmp/agy",
 		}
 		snap := append([]string(nil), parent...)
 		got := ReplayChildEnv(parent, "/run/dir/gh-config")
 		if !reflect.DeepEqual(parent, snap) {
 			t.Fatal("parent mutated")
 		}
-		for _, k := range []string{"GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"} {
-			if _, ok := envLookup(got, k); ok {
-				t.Errorf("%s not removed", k)
-			}
-		}
-		if v, _ := envLookup(got, "GH_CONFIG_DIR"); v != "/run/dir/gh-config" {
-			t.Fatalf("GH_CONFIG_DIR=%q", v)
-		}
-		if v, _ := envLookup(got, "GH_HOST"); v != "github.com" {
-			t.Fatalf("GH_HOST=%q", v)
-		}
-	})
-
-	t.Run("replayChildEnv: a GitHub token under any name (a GH or GITHUB part and a TOKEN or PAT part) is gone; PATH, GITHUB_ACTIONS, GH_HOST and other tokens pass on", func(t *testing.T) {
-		parent := []string{
-			"GITHUB_PERSONAL_ACCESS_TOKEN=p1", "GITHUB_PAT=p2", "GH_PAT=p3", "COPILOT_GITHUB_TOKEN=p4",
-			"GH_TOKEN=t1", "GITHUB_TOKEN=t2", "GH_ENTERPRISE_TOKEN=t3", "GITHUB_ENTERPRISE_TOKEN=t4",
-			"PATH=/usr/bin", "GITHUB_ACTIONS=true", "GH_HOST=github.com", "SOME_TOKEN=s", "GH_CONFIG_DIR=/home/me/.config/gh",
-		}
-		got := ReplayChildEnv(parent, "/run/dir/gh-config")
 		m := map[string]string{}
 		for _, kv := range got {
 			k, v, _ := strings.Cut(kv, "=")
 			m[k] = v
 		}
-		want := map[string]string{"PATH": "/usr/bin", "GITHUB_ACTIONS": "true", "GH_HOST": "github.com", "SOME_TOKEN": "s", "GH_CONFIG_DIR": "/run/dir/gh-config"}
+		want := map[string]string{
+			"PATH":                     "/usr/bin",
+			"HOME":                     "/home/me",
+			"USER":                     "me",
+			"SHELL":                    "/bin/zsh",
+			"TERM":                     "xterm-256color",
+			"TMPDIR":                   "/tmp/x",
+			"LANG":                     "en_US.UTF-8",
+			"LC_ALL":                   "en_US.UTF-8",
+			"TZ":                       "UTC",
+			"XDG_CONFIG_HOME":          "/home/me/.config",
+			"HTTP_PROXY":               "http://127.0.0.1:8080",
+			"https_proxy":              "http://127.0.0.1:8080",
+			"NO_PROXY":                 "localhost",
+			"SSL_CERT_FILE":            "/etc/ssl/cert.pem",
+			"NODE_EXTRA_CA_CERTS":      "/etc/ssl/extra.pem",
+			"GOPATH":                   "/home/me/go",
+			"PLAYWRIGHT_BROWSERS_PATH": "/opt/pw",
+			"CLAUDE_CONFIG_DIR":        "/home/me/.claude",
+			"ANTHROPIC_API_KEY":        "ak1",
+			"ANTHROPIC_BASE_URL":       "https://api.example",
+			"IDEA_LOOP_RUNTIME":        "orca",
+			"RETRO_JUDGE_ORDER":        "after-first",
+			"ORCA_APP_VERSION":         "1.2.3",
+			"ANTIGRAVITY_APP_DATA_DIR": "/tmp/agy",
+			"GH_CONFIG_DIR":            "/run/dir/gh-config",
+		}
 		if !reflect.DeepEqual(m, want) {
-			t.Fatalf("got %+v want %+v", m, want)
+			t.Fatalf("got %+v\nwant %+v", m, want)
+		}
+	})
+
+	t.Run("replayChildEnv: FAKE_ prefix is allowed under test runtime or custom test binary override, and stripped otherwise", func(t *testing.T) {
+		parent := []string{"PATH=/usr/bin", "FAKE_LOG=/x/log", "FAKE_INIT_SERVERS=[]", "GRAFANA_TOKEN=secret"}
+		gotInTest := ReplayChildEnv(parent, "/e")
+		if v, ok := envLookup(gotInTest, "FAKE_LOG"); !ok || v != "/x/log" {
+			t.Fatalf("expected FAKE_LOG under go test runtime, got %v", gotInTest)
+		}
+		if _, ok := envLookup(gotInTest, "GRAFANA_TOKEN"); ok {
+			t.Fatalf("expected GRAFANA_TOKEN stripped, got %v", gotInTest)
+		}
+
+		origTestRuntime := isTestRuntime
+		isTestRuntime = func() bool { return false }
+		t.Cleanup(func() { isTestRuntime = origTestRuntime })
+
+		gotProd := ReplayChildEnv(parent, "/e")
+		if _, ok := envLookup(gotProd, "FAKE_LOG"); ok {
+			t.Fatalf("expected FAKE_LOG stripped outside test runtime without custom bin, got %v", gotProd)
+		}
+		if _, ok := envLookup(gotProd, "FAKE_INIT_SERVERS"); ok {
+			t.Fatalf("expected FAKE_INIT_SERVERS stripped outside test runtime without custom bin, got %v", gotProd)
+		}
+
+		withCustomBin := append(append([]string(nil), parent...), "RETRO_CLAUDE_BIN=/tmp/fake-claude")
+		gotCustom := ReplayChildEnv(withCustomBin, "/e")
+		if v, ok := envLookup(gotCustom, "FAKE_LOG"); !ok || v != "/x/log" {
+			t.Fatalf("expected FAKE_LOG allowed with RETRO_CLAUDE_BIN, got %v", gotCustom)
 		}
 	})
 

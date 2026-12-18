@@ -371,6 +371,7 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 	if err != nil {
 		return executeReplayOutcome{}, err
 	}
+	strictMCP := StrictMCPForCase(mcpCfg, c.MCP)
 
 	for _, s := range sides {
 		dir := filepath.Join(runDir, s.side)
@@ -467,6 +468,8 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 				Env:                sideEnv,
 				PluginDirs:         []string{stagedDir},
 				MCPConfig:          caseMCPConfig,
+				ExtraMCPConfigs:    extraMCPConfigsForCase(project, c.Browser, strictMCP),
+				StrictMCPConfig:    strictMCP,
 				RequiredMCP:        c.MCP,
 				SkipPermissions:    true,
 				Model:              opts.Model,

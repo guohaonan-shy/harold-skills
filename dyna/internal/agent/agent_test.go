@@ -797,3 +797,85 @@ sleep 60
 		}
 	}
 }
+
+func TestRunClaudePassesStrictMCPConfigAndExtraMCPConfigs(t *testing.T) {
+	dir := t.TempDir()
+	argsFile := filepath.Join(dir, "args.txt")
+	fake := filepath.Join(dir, "fake-claude")
+	script := `#!/bin/sh
+printf '%s\n' "$@" > "` + argsFile + `"
+echo '{"type":"result","result":"ok","total_cost_usd":0.01}'
+`
+	writeFile(t, fake, script)
+	if err := os.Chmod(fake, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	readArgs := func() []string {
+		t.Helper()
+		b, err := os.ReadFile(argsFile)
+		if err != nil {
+			t.Fatalf("read args: %v", err)
+		}
+		return strings.Split(strings.TrimRight(string(b), "\n"), "\n")
+	}
+	mcpFlagsOf := func(args []string) (configs []string, strict bool) {
+		for i := 0; i < len(args); i++ {
+			if args[i] == "--mcp-config" && i+1 < len(args) {
+				configs = append(configs, args[i+1])
+				i++
+			}
+			if args[i] == "--strict-mcp-config" {
+				strict = true
+			}
+		}
+		return configs, strict
+	}
+
+	if _, err := agent.RunClaude(agent.ClaudeRunOptions{
+		Bin:             fake,
+		Prompt:          "hi",
+		Cwd:             dir,
+		StrictMCPConfig: true,
+		Timeout:         5 * time.Second,
+	}); err != nil {
+		t.Fatalf("RunClaude strict-only: %v", err)
+	}
+	configs, strict := mcpFlagsOf(readArgs())
+	if !strict || len(configs) != 0 {
+		t.Fatalf("strict-only: strict=%v configs=%v, want true []", strict, configs)
+	}
+
+	cfg1 := filepath.Join(dir, "case-mcp.json")
+	cfg2 := filepath.Join(dir, ".mcp.json")
+	if _, err := agent.RunClaude(agent.ClaudeRunOptions{
+		Bin:             fake,
+		Prompt:          "hi",
+		Cwd:             dir,
+		MCPConfig:       cfg1,
+		ExtraMCPConfigs: []string{"", cfg1, cfg2, cfg2},
+		StrictMCPConfig: true,
+		Timeout:         5 * time.Second,
+	}); err != nil {
+		t.Fatalf("RunClaude strict+multi: %v", err)
+	}
+	configs, strict = mcpFlagsOf(readArgs())
+	if !strict || len(configs) != 2 || configs[0] != cfg1 || configs[1] != cfg2 {
+		t.Fatalf("strict+multi: strict=%v configs=%v, want true [%s %s]", strict, configs, cfg1, cfg2)
+	}
+
+	if _, err := agent.RunClaude(agent.ClaudeRunOptions{
+		Bin:             fake,
+		Prompt:          "hi",
+		Cwd:             dir,
+		MCPConfig:       cfg1,
+		StrictMCPConfig: false,
+		Timeout:         5 * time.Second,
+	}); err != nil {
+		t.Fatalf("RunClaude non-strict: %v", err)
+	}
+	configs, strict = mcpFlagsOf(readArgs())
+	if strict || len(configs) != 1 || configs[0] != cfg1 {
+		t.Fatalf("non-strict: strict=%v configs=%v, want false [%s]", strict, configs, cfg1)
+	}
+}

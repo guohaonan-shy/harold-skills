@@ -155,6 +155,216 @@ func TestBuildEvalDenyPaths(t *testing.T) {
 	}
 }
 
+func TestBuildEvalDenyPathsIncludesHostCredentialsAndOtherProjects(t *testing.T) {
+	base := t.TempDir()
+	userHome := filepath.Join(base, "userhome")
+	realHome := filepath.Join(userHome, "home")
+	projectsDir := filepath.Join(userHome, "projects")
+	orcaWorkspacesDir := filepath.Join(userHome, "orca", "workspaces")
+	registeredRepo := filepath.Join(userHome, "registered-app")
+	registeredWT := filepath.Join(base, "registered-app-wt")
+	tempProject := filepath.Join(base, "tmp", "project")
+	tempHome := filepath.Join(base, "tmp", "home")
+
+	for _, d := range []string{realHome, projectsDir, orcaWorkspacesDir, registeredRepo, tempProject, tempHome} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := gitCmd(registeredRepo, "init", "-q", "-b", "main"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(registeredRepo, "a.txt"), []byte("a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(registeredRepo, "add", "-A"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(registeredRepo, "commit", "-q", "-m", "init"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(registeredRepo, "worktree", "add", "-q", "-b", "wt1", registeredWT); err != nil {
+		t.Fatal(err)
+	}
+
+	agentsMd := "# home\n\n## 项目\n\nregistered-app（项目）: ~/registered-app. Clone from https://github.com/example/registered-app.git if missing.\n"
+	if err := os.WriteFile(filepath.Join(realHome, "AGENTS.md"), []byte(agentsMd), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	credRels := []string{
+		".zshrc", ".zshenv", ".zprofile", ".zlogin",
+		".bashrc", ".bash_profile", ".profile",
+		".netrc", ".env", ".aws", ".kube", ".docker", ".gnupg", ".ssh",
+		".config/gh", ".config/gcloud", ".config/stripe",
+		".supabase", ".npmrc", ".pypirc",
+	}
+	for _, rel := range credRels {
+		p := filepath.Join(userHome, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("secret"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(userHome, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(userHome, ".claude.json"), []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	hostEnv := []string{"HOME=" + userHome}
+	got := BuildEvalDenyPaths(SandboxDenyOptions{
+		HostEnv:    hostEnv,
+		AllowPaths: []string{tempProject, tempHome},
+	})
+
+	resolvedSet := map[string]bool{}
+	for _, p := range got {
+		resolvedSet[evalSymlinksOrClean(p)] = true
+	}
+
+	wantPaths := []string{realHome, projectsDir, orcaWorkspacesDir, registeredRepo, registeredWT}
+	for _, rel := range credRels {
+		wantPaths = append(wantPaths, filepath.Join(userHome, filepath.FromSlash(rel)))
+	}
+	for _, want := range wantPaths {
+		rw := evalSymlinksOrClean(want)
+		if !resolvedSet[rw] {
+			t.Errorf("expected %q (%q) in DenyPaths, got %v", want, rw, got)
+		}
+	}
+	for _, keep := range []string{filepath.Join(userHome, ".claude"), filepath.Join(userHome, ".claude.json")} {
+		rk := evalSymlinksOrClean(keep)
+		if resolvedSet[rk] {
+			t.Errorf("Claude auth path %q must not be denied", keep)
+		}
+	}
+
+	nestedAllowed := filepath.Join(projectsDir, "session-copy")
+	if err := os.MkdirAll(nestedAllowed, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	overlapping := BuildEvalDenyPaths(SandboxDenyOptions{
+		HostEnv:    hostEnv,
+		AllowPaths: []string{nestedAllowed},
+	})
+	projectsResolved := evalSymlinksOrClean(projectsDir)
+	for _, p := range overlapping {
+		if evalSymlinksOrClean(p) == projectsResolved {
+			t.Errorf("expected projects dir %q to be skipped when overlapping AllowPaths", projectsResolved)
+		}
+	}
+}
+
+func TestSandboxBlocksHostShellStartupAndOtherProjectOnDarwin(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("macOS sandbox-exec integration test")
+	}
+
+	base := t.TempDir()
+	userHome := filepath.Join(base, "userhome")
+	realHome := filepath.Join(userHome, "home")
+	otherProj := filepath.Join(userHome, "projects", "other-app")
+	otherWS := filepath.Join(userHome, "orca", "workspaces", "other-ws")
+	regRepo := filepath.Join(base, "reg-repo")
+	tempProject := filepath.Join(base, "tmp", "project")
+	tempHome := filepath.Join(base, "tmp", "home")
+
+	for _, d := range []string{realHome, otherProj, otherWS, regRepo, tempProject, tempHome} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	zshrc := filepath.Join(userHome, ".zshrc")
+	if err := os.WriteFile(zshrc, []byte("export SECRET=1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(otherProj, "secret.txt"), []byte("other-proj"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(otherWS, "ws.txt"), []byte("other-ws"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(regRepo, "code.txt"), []byte("reg-code"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	agentsMd := "# home\n\n## 项目\n\nreg-repo（项目）: " + regRepo + ". Clone from https://github.com/example/reg-repo.git if missing.\n"
+	if err := os.WriteFile(filepath.Join(realHome, "AGENTS.md"), []byte(agentsMd), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tempProject, "ok.txt"), []byte("project-ok"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tempHome, "AGENTS.md"), []byte("home-ok"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	denyPaths := BuildEvalDenyPaths(SandboxDenyOptions{
+		HostEnv:    []string{"HOME=" + userHome},
+		AllowPaths: []string{tempProject, tempHome},
+	})
+
+	fakeClaude := filepath.Join(base, "fake-claude")
+	script := `#!/bin/sh
+check() {
+  label="$1"
+  p="$2"
+  err=$(cat "$p" 2>&1 >/dev/null)
+  rc=$?
+  printf '%s_rc=%d;%s_err=%s;' "$label" "$rc" "$label" "$err"
+}
+out=""
+out="${out}$(check zshrc "$TEST_ZSHRC")"
+out="${out}$(check proj "$TEST_OTHER_PROJ")"
+out="${out}$(check ws "$TEST_OTHER_WS")"
+out="${out}$(check reg "$TEST_REG_FILE")"
+ok_proj=$(cat "$PWD/ok.txt" 2>&1)
+ok_home=$(cat "$IDEA_LOOP_HOME/AGENTS.md" 2>&1)
+out="${out}ok_proj=${ok_proj};ok_home=${ok_home}"
+python3 -c 'import json,sys; print(json.dumps({"type":"result","result":sys.argv[1],"total_cost_usd":0.01,"num_turns":1,"duration_ms":1,"modelUsage":{"fake":{}}}))' "$out"
+`
+	if err := os.WriteFile(fakeClaude, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	env := append(os.Environ(),
+		"IDEA_LOOP_HOME="+tempHome,
+		"TEST_ZSHRC="+zshrc,
+		"TEST_OTHER_PROJ="+filepath.Join(otherProj, "secret.txt"),
+		"TEST_OTHER_WS="+filepath.Join(otherWS, "ws.txt"),
+		"TEST_REG_FILE="+filepath.Join(regRepo, "code.txt"),
+	)
+	sum, err := agent.RunClaude(agent.ClaudeRunOptions{
+		Bin:        fakeClaude,
+		Prompt:     "check sandbox",
+		Cwd:        tempProject,
+		Env:        env,
+		DenyPaths:  denyPaths,
+		AllowPaths: []string{tempHome},
+	})
+	if err != nil {
+		t.Fatalf("RunClaude failed: %v", err)
+	}
+	if sum.ExitCode != 0 || sum.Digest.Result == nil {
+		t.Fatalf("unexpected summary: exit=%d stderr=%q", sum.ExitCode, sum.Stderr)
+	}
+	text := sum.Digest.Result.Text
+	for _, label := range []string{"zshrc", "proj", "ws", "reg"} {
+		if strings.Contains(text, label+"_rc=0;") {
+			t.Errorf("%s read succeeded unexpectedly: %s", label, text)
+		}
+		if !strings.Contains(text, label+"_err=") || !strings.Contains(text, "Operation not permitted") {
+			t.Errorf("%s missing Operation not permitted: %s", label, text)
+		}
+	}
+	if !strings.Contains(text, "ok_proj=project-ok;") || !strings.Contains(text, "ok_home=home-ok") {
+		t.Errorf("expected temp project and temp home readable, got: %s", text)
+	}
+}
+
 func TestStagedDynaInsideDeniedRepoWorksOnDarwin(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("macOS sandbox-exec integration test")
