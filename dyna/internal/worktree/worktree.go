@@ -140,7 +140,7 @@ func refExists(repo, ref string) bool {
 // ---------- add ----------
 
 func addCommand(d Deps) *cobra.Command {
-	c := leaf("add <名字>", "在主 checkout 旁边建 worktree（<上一级>/<仓库名>-worktrees/<名字>），打印它的路径；分支默认 issue/<名字>，已有就接上，路径上已经是这条分支的 worktree 就直接给回",
+	c := leaf("add [名字]", "在主 checkout 旁边建 worktree（<上一级>/<仓库名>-worktrees/<名字>），打印它的路径；分支默认 issue/<名字>，已有就接上，路径上已经是目标 worktree 就直接给回（只复用已有 --path 时可省略名字）",
 		registry.CallerSession, "dyna worktree add <名字> --repo <主 checkout> --base <基准分支>", func(cmd *cobra.Command, args []string) error {
 			f := cmd.Flags()
 			repo, _ := f.GetString("repo")
@@ -149,13 +149,17 @@ func addCommand(d Deps) *cobra.Command {
 			path, _ := f.GetString("path")
 			detach, _ := f.GetBool("detach")
 			at, _ := f.GetString("at")
-			return add(d, addOpts{repo: repo, name: args[0], base: base, branch: branch, path: path, detach: detach, at: at})
+			var name string
+			if len(args) > 0 {
+				name = args[0]
+			}
+			return add(d, addOpts{repo: repo, name: name, base: base, branch: branch, path: path, detach: detach, at: at})
 		})
-	c.Args = cobra.ExactArgs(1)
+	c.Args = cobra.MaximumNArgs(1)
 	c.Flags().String("repo", "", repoUsage)
 	c.Flags().String("base", "", "基准分支（DEVELOPMENT.md「分支」节写的）；新建分支或游离 worktree 时从 origin/<基准分支> 起，必须给")
-	c.Flags().String("branch", "", "分支名；不给就是 issue/<名字>（issue 已经有分支就写它）")
-	c.Flags().String("path", "", "worktree 的路径；不给就是 <主 checkout 的上一级>/<仓库名>-worktrees/<名字>")
+	c.Flags().String("branch", "", "分支名；不给就是 issue/<名字>（issue 已经有分支就写它；省略名字复用已有 worktree 时需给它或 --detach）")
+	c.Flags().String("path", "", "worktree 的路径；不给就是 <主 checkout 的上一级>/<仓库名>-worktrees/<名字>（省略名字复用已有 worktree 时必须给）")
 	c.Flags().Bool("detach", false, "不建分支，游离在 origin/<基准分支> 上（triage 会话用）")
 	c.Flags().String("at", "", "跟 --detach 一起用：游离在这个提交上，不读 --base；本地找不到先 fetch origin 再找（上线自查检出合并提交用）")
 	return c
@@ -169,10 +173,30 @@ type addOpts struct {
 func add(d Deps, o addOpts) error {
 	const next = "dyna worktree add <名字> --repo <主 checkout> --base <基准分支>"
 	if o.at != "" && !o.detach {
-		return nexterr.New("dyna worktree add "+o.name+" --repo <主 checkout> --detach --at "+o.at,
+		name := o.name
+		if name == "" {
+			name = "<名字>"
+		}
+		return nexterr.New("dyna worktree add "+name+" --repo <主 checkout> --detach --at "+o.at,
 			"--at 只跟 --detach 一起用：它检出的是游离在某个提交上的 worktree，建分支用 --base")
 	}
+	if o.name == "" {
+		if o.path == "" {
+			return nexterr.New(next, "新建 worktree 要给 <名字>；复用已有 worktree 时省略名字，需同时提供 --path 与 --branch（或 --detach）")
+		}
+		if o.branch == "" && !o.detach {
+			return nexterr.New("dyna worktree add --path "+o.path+" --branch <分支>",
+				"省略名字复用已有 worktree 时，必须提供 --branch 或 --detach")
+		}
+	}
 	main, err := mainCheckout(o.repo)
+	if err != nil && o.name == "" && o.repo == "" && o.path != "" {
+		if _, statErr := os.Stat(o.path); statErr == nil {
+			if m, mErr := mainCheckout(o.path); mErr == nil {
+				main, err = m, nil
+			}
+		}
+	}
 	if err != nil {
 		return err
 	}
@@ -202,6 +226,10 @@ func add(d Deps, o addOpts) error {
 			return nexterr.New("dyna worktree list --repo "+main, "%s 已经是一个 worktree，但不是 %s", path, describe(o.detach, branch))
 		}
 		return nexterr.New("dyna worktree list --repo "+main, "%s 已经存在，不是这个仓库的 worktree，没有动它", path)
+	}
+	if o.name == "" {
+		return nexterr.New("dyna worktree add <名字> --path "+path+" --repo "+main+" --base <基准分支>",
+			"%s 还不是已有 worktree；新建 worktree 需要提供 <名字>", path)
 	}
 
 	var gargs []string
