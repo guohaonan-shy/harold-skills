@@ -231,6 +231,22 @@ func TestAddWithoutNameAndRepoResolvesMainCheckoutFromPathOutsideRepo(t *testing
 	}
 }
 
+func TestAddWithNameAndPathOutsideRepoWithoutRepoStillFails(t *testing.T) {
+	f := newProject(t)
+	branchOut, err := run("add", "24-named-outside", "--repo", f.main, "--base", "main")
+	if err != nil {
+		t.Fatal(err, branchOut)
+	}
+	branchWT := strings.TrimSpace(branchOut)
+
+	t.Chdir(t.TempDir())
+	_, err = run("add", "24-named-outside", "--path", branchWT, "--branch", "issue/24-named-outside")
+	var ne *nexterr.Error
+	if !errors.As(err, &ne) || !strings.Contains(ne.Msg, "不在一个 git 仓库里") {
+		t.Fatalf("named add outside repo without --repo should still fail: %#v", err)
+	}
+}
+
 func TestAddWithoutNameRefusesInvalidOrMismatchedTargets(t *testing.T) {
 	f := newProject(t)
 	branchOut, err := run("add", "25-existing", "--repo", f.main, "--base", "main")

@@ -190,7 +190,7 @@ func add(d Deps, o addOpts) error {
 		}
 	}
 	main, err := mainCheckout(o.repo)
-	if err != nil && o.repo == "" && o.path != "" {
+	if err != nil && o.name == "" && o.repo == "" && o.path != "" {
 		if _, statErr := os.Stat(o.path); statErr == nil {
 			if m, mErr := mainCheckout(o.path); mErr == nil {
 				main, err = m, nil
