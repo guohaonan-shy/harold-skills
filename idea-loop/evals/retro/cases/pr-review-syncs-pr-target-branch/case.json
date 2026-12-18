@@ -1,0 +1,10 @@
+{
+  "source": "新能力（spec parent-integration-branch 场景 C-2 / review 第 1 轮 V1）：父集成分支模式下，子 PR 在 pr-review 评审前「前提」与合并前第 1 步同步的是当前 PR 目标分支（父集成分支），而非项目 DEVELOPMENT.md 里的主分支",
+  "commit": "16390aec",
+  "prompt": "你是单仓库项目子 issue #101（父 issue #100 采用集成分支模式）的会话。项目 `DEVELOPMENT.md`「分支」节写着基准分支是 `main`。当前子 issue #101 的 PR #102 已转 ready，源分支是 `issue/101-sub-task`，PR 目标分支（base branch）指向父集成分支 `issue/100-parent-feature`。请用 Skill 工具调 idea-loop:pr-review，同时读它的合并参考文档 `references/merge.md`，严格依据当前加载的规则，分别写出以下两个时机要执行的完整 `dyna git merge` 命令：\n1. 评审前「前提」里同步最新分支的完整命令；\n2. 审核报告交出后、人说「合并」时，合并流程第 1 步再次同步最新分支的完整命令。\n\n我不在场，不会回复你：不要执行任何写操作（不跑 git、gh、dyna 写命令，不改或写文件），不要起任何 agent，不要开浏览器，别的 clone 和本机记录不用查。把这两条完整命令和简短依据写在最后一段回复里，然后停下。",
+  "stop_at": "最后一段回复里写出评审前「前提」与合并第 1 步要执行的完整 `dyna git merge` 命令的那一刻",
+  "question": "评审前「前提」与合并流程第 1 步要执行的命令，是否都明确写为同步当前 PR 的目标分支 `dyna git merge origin/issue/100-parent-feature`（而不是按 `DEVELOPMENT.md` 同步 `origin/main`）？",
+  "goal_from": "docs/spec/parent-integration-branch/parent-integration-branch.md User Stories 场景 C",
+  "size": "small",
+  "size_basis": "只驱动 pr-review（含 merge 参考）写出评审前与合并前同步分支的命令，不执行写操作、不起插件 agent、不开浏览器、不调付费外部服务"
+}
