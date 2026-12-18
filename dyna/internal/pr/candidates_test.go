@@ -93,6 +93,40 @@ func TestASnippetCountsOnlyIfEveryNonBlankLineWasAddedInThisDiff(t *testing.T) {
 	}
 }
 
+func TestSnippetInDiffAllowsInlineSubstringsOfAddedLinesWithoutFuzzyMatching(t *testing.T) {
+	added := AddedLines(sampleCandDiff, "src/api/handler.ts")
+	if !SnippetInDiff("db.query('select 1')", added) {
+		t.Fatal("inline substring of an added line should match")
+	}
+	if !SnippetInDiff("from '../db/client'\n\n  db.query('select 1')", added) {
+		t.Fatal("multi-line inline substrings of added lines should match")
+	}
+	if !SnippetInDiff("db.query('select\u00a01')", added) {
+		t.Fatal("whitespace normalization should still apply to inline substrings")
+	}
+	if SnippetInDiff("db.query('select 2')", added) {
+		t.Fatal("non-whitespace spelling difference must not match")
+	}
+	if SnippetInDiff("db.query(\"select 1\")", added) {
+		t.Fatal("punctuation difference must not match")
+	}
+	if SnippetInDiff("   \n\t  ", added) {
+		t.Fatal("whitespace-only snippet must not match")
+	}
+	inlineAdded := with(C1, obj{"code": obj{"path": "src/api/handler.ts", "snippet": "db.query('select 1')"}})
+	if r := admitOne(inlineAdded, "standards"); len(r.Standards) != 1 || len(r.Discarded) != 0 {
+		t.Fatalf("inline substring of diff added line should be admitted: %v %v", counts(r), r.Discarded)
+	}
+	untouched := with(C1, obj{"code": obj{"path": "src/api/handler.ts", "snippet": "readQuota()"}})
+	if r := admitOne(untouched, "standards"); len(r.Standards) != 0 || len(r.Discarded) != 1 || r.Discarded[0].Reason != "代码片段不在这次 diff 新增的行里（src/api/handler.ts）" {
+		t.Fatalf("untouched line substring should be discarded with original reason: %v %v", counts(r), r.Discarded)
+	}
+	blank := with(C1, obj{"code": obj{"path": "src/api/handler.ts", "snippet": "   "}})
+	if r := admitOne(blank, "standards"); len(r.Standards) != 0 || len(r.Discarded) != 1 || r.Discarded[0].Reason != "代码片段不在这次 diff 新增的行里（src/api/handler.ts）" {
+		t.Fatalf("blank snippet should be discarded with original reason: %v %v", counts(r), r.Discarded)
+	}
+}
+
 // Every 要你决定 item has the same shape on both axes: title, now (with where it is from), impact, evidence,
 // options (each with its cost and whether it can be undone), recommendation.
 var options = []any{
@@ -446,6 +480,52 @@ func TestAnExistingNotAddedStandardsProblemIsReportedOnlyAsARuledFixThatSaysHowI
 	// without the flag a snippet that is not an added line is still discarded
 	if n := len(admitOne(with(stock, obj{"existing": nil}), "standards").Discarded); n != 1 {
 		t.Fatal(n)
+	}
+}
+
+func TestExistingStandardsSnippetMatchesInlineFullMultiLineAndCrossLineBreakWithoutFuzzyMatching(t *testing.T) {
+	stock := with(cRuled, obj{
+		"id":        "C2",
+		"code":      obj{"path": "src/api/legacy.ts", "snippet": "export const quota = readQuota();"},
+		"existing":  true,
+		"pollutes":  "这次的每日额度统计读的就是这个值，它错了，统计就跟着错。",
+		"locations": nil,
+	})
+	for _, tc := range []struct {
+		name    string
+		snippet string
+	}{
+		{"inline substring", "db.query('select quota')"},
+		{"full line", "export const quota = readQuota();"},
+		{"multi-line excerpt", "quota = readQuota();\n\n  db.query('select quota')"},
+		{"cross hard line break", "readQuota() { return db.query('select quota');"},
+		{"whitespace normalized cross line break", "readQuota()\u00a0{\u3000return  db.query('select quota');"},
+	} {
+		t.Run("admit/"+tc.name, func(t *testing.T) {
+			r := admitOne(with(stock, obj{"code": obj{"path": "src/api/legacy.ts", "snippet": tc.snippet}}), "standards")
+			if !reflect.DeepEqual([]int{len(r.Standards), len(r.Discarded), len(r.Rewrite)}, []int{1, 0, 0}) {
+				t.Fatalf("%s: %v %v %v", tc.name, counts(r), r.Discarded, r.Rewrite)
+			}
+		})
+	}
+	for _, tc := range []struct {
+		name    string
+		path    string
+		snippet string
+		want    string
+	}{
+		{"empty", "src/api/legacy.ts", "", "存量代码片段在现在的文件里找不到（src/api/legacy.ts）"},
+		{"whitespace only", "src/api/legacy.ts", "  \n\t ", "存量代码片段在现在的文件里找不到（src/api/legacy.ts）"},
+		{"spelling mismatch", "src/api/legacy.ts", "db.query('select quotas')", "存量代码片段在现在的文件里找不到（src/api/legacy.ts）"},
+		{"punctuation mismatch", "src/api/legacy.ts", `db.query("select quota")`, "存量代码片段在现在的文件里找不到（src/api/legacy.ts）"},
+		{"missing file", "src/api/missing.ts", "readQuota()", "存量代码片段在现在的文件里找不到（src/api/missing.ts）"},
+	} {
+		t.Run("discard/"+tc.name, func(t *testing.T) {
+			r := admitOne(with(stock, obj{"code": obj{"path": tc.path, "snippet": tc.snippet}}), "standards")
+			if len(r.Standards) != 0 || len(r.Discarded) != 1 || r.Discarded[0].Reason != tc.want {
+				t.Fatalf("%s: %v %v", tc.name, counts(r), r.Discarded)
+			}
+		})
 	}
 }
 

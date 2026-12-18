@@ -16,7 +16,7 @@ package pr
 //	            screenshot taken from the implementation (before / after, a screenshot flow, a gif) — a table or a
 //	            timeline in words leaves the decider guessing what the student saw — unless no_screenshot says why
 //	            it could not be shot; that is a shape problem (rewrite), not a discard.
-//	standards — rule.text appears in rule.file; every non-blank line of code.snippet is an added line of
+//	standards — rule.text appears in rule.file; every non-blank line of code.snippet appears in an added line of
 //	            code.path in `git diff <base>...HEAD`
 //
 // Every candidate also carries a disposition. Absent or 要你决定 is the old shape — the human decides. 照规则 is
@@ -388,11 +388,11 @@ func AddedLines(diff, path string) []string {
 	return out
 }
 
-// SnippetInDiff is true when every non-blank line of snippet is among the added lines.
+// SnippetInDiff is true when every non-blank line of snippet is a substring of at least one added line, whitespace aside.
 func SnippetInDiff(snippet string, added []string) bool {
-	pool := map[string]bool{}
-	for _, l := range added {
-		pool[l] = true
+	normAdded := make([]string, len(added))
+	for i, a := range added {
+		normAdded[i] = normalize(a)
 	}
 	n := 0
 	for _, l := range strings.Split(snippet, "\n") {
@@ -401,7 +401,14 @@ func SnippetInDiff(snippet string, added []string) bool {
 			continue
 		}
 		n++
-		if !pool[l] {
+		matched := false
+		for _, a := range normAdded {
+			if strings.Contains(a, l) {
+				matched = true
+				break
+			}
+		}
+		if !matched {
 			return false
 		}
 	}
@@ -486,11 +493,12 @@ func Admit(cands Candidates, io IO, round int) Result {
 		case c.M["existing"] == true:
 			path := field(c.M["code"], "path")
 			now, ok := read(path)
+			snippet := text(field(c.M["code"], "snippet"))
 			var lines []string
 			for _, l := range strings.Split(now, "\n") {
 				lines = append(lines, normalize(l))
 			}
-			if !ok || now == "" || !SnippetInDiff(text(field(c.M["code"], "snippet")), lines) {
+			if !ok || now == "" || (!SnippetInDiff(snippet, lines) && !contains(now, snippet)) {
 				shown := "没给路径"
 				if truthy(path) {
 					shown = jsString(path)
