@@ -357,6 +357,13 @@
           "description": "沙箱：read-only（默认）或 workspace-write"
         },
         {
+          "name": "tier",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "模型档位：t1 / t2 / t3 / t4（读 dyna env 的 tier.<档位>，可被 --provider / --model / --effort 逐字段覆盖）"
+        },
+        {
           "name": "timeout",
           "kind": "flag",
           "required": false,
@@ -5509,6 +5516,13 @@
           "description": "第一条消息"
         },
         {
+          "name": "tier",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "模型档位：t1 / t2 / t3 / t4（读 dyna env 的 tier.<档位>，可被 --agent / --model / --effort 逐字段覆盖）"
+        },
+        {
           "name": "workspace",
           "kind": "flag",
           "required": false,
@@ -5682,6 +5696,13 @@
           "required": false,
           "value": "string",
           "description": "主 checkout 的目录（工作区是它的 worktree）；给了 --project 就不用给"
+        },
+        {
+          "name": "tier",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "模型档位：t1 / t2 / t3 / t4（读 dyna env 的 tier.<档位>，可被 --agent / --model / --effort 逐字段覆盖；传入时不再读 design.*）"
         },
         {
           "name": "title",
