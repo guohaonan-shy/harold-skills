@@ -366,6 +366,122 @@
       ]
     },
     {
+      "command": "agent spawn",
+      "module": "agent",
+      "use": "spawn",
+      "summary": "经 Orca 编排（orca orchestration worker-start）启动跨 provider 或原生工具不支持模型的子代理：按 --tier 与可选单次覆盖解析最终 provider/model/effort，自动在任务书头部注入操作者底线文档与角色定义指针，并透传 worker-start 的返回结果",
+      "caller": "session",
+      "next": "dyna agent spawn --help",
+      "args": [
+        {
+          "name": "bin",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "覆盖 orca 命令行路径（默认取 ORCA_CLI_COMMAND 或 PATH 上的 orca；测试放假的）"
+        },
+        {
+          "name": "effort",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "单次覆盖思考强度（none / low / medium / high / xhigh / max）"
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "以 JSON 输出结果（默认透传 orca orchestration worker-start --json 的输出）"
+        },
+        {
+          "name": "model",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "单次覆盖模型 ID"
+        },
+        {
+          "name": "provider",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "单次覆盖 provider（claude / codex / antigravity，别名 agy）"
+        },
+        {
+          "name": "role",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "可选角色名（如 implementer / ui-master）；对应插件存在 agents/<role>.md 时自动注入读取指针"
+        },
+        {
+          "name": "spec-file",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "任务书文件路径，或传 - 从标准输入读取（必填）"
+        },
+        {
+          "name": "tier",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "模型档位（t1 / t2 / t3 / t4）"
+        },
+        {
+          "name": "worktree",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "传给 orca orchestration worker-start 的 --worktree 值（默认 current）"
+        }
+      ]
+    },
+    {
+      "command": "agent tier resolve",
+      "module": "agent",
+      "use": "resolve <t1|t2|t3|t4>",
+      "summary": "解析指定档位（t1–t4）在当前会话下的生效 provider、model、effort 与派发通道（native 或 spawn）：按 命令行覆盖 > 环境变量 > env.json > 默认 合并，自动识别当前会话 provider 并映射同族原生模型名",
+      "caller": "session",
+      "next": "dyna agent tier resolve --help",
+      "args": [
+        {
+          "name": "t1|t2|t3|t4",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "effort",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "单次覆盖思考强度（none / low / medium / high / xhigh / max）"
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "以 JSON 输出解析结果"
+        },
+        {
+          "name": "model",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "单次覆盖模型 ID"
+        },
+        {
+          "name": "provider",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "单次覆盖 provider（claude / codex / antigravity，别名 agy）"
+        }
+      ]
+    },
+    {
       "command": "design acceptance result",
       "module": "design",
       "use": "result <result.json> --project <项目目录> --design <设计名>",
