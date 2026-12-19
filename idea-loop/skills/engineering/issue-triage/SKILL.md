@@ -1,6 +1,6 @@
 ---
 name: issue-triage
-description: backlog issue 的每周分拣，和疑似 P0 的 issue 的当场复现。分拣 backlog、或开完疑似 P0 的 issue 时用。
+description: backlog issue 的每周分拣、疑似 P0 的当场复现，与跨队列全局整理。分拣 backlog、开完疑似 P0 的 issue、或整理开着队列的归组与依赖时用。
 argument-hint: "[全部 | P0 <issue 号> | 整理]"
 ---
 

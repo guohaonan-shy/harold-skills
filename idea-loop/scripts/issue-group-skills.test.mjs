@@ -280,9 +280,16 @@ test('issue-triage 整理分支：覆盖 backlog/triage/todo，指向 planning-p
   const organizeRefPath = join(root, 'skills/engineering/issue-triage/references/organize.md');
   assert.ok(existsSync(organizeRefPath), '缺少 skills/engineering/issue-triage/references/organize.md');
   const organizeRef = readFileSync(organizeRefPath, 'utf8');
-  for (const k of ['backlog', 'triage', 'todo', 'planning-playbook.md', 'dyna worktree add', 'dyna worktree remove', '完成条件']) {
+  for (const k of ['backlog', 'triage', 'todo', 'planning-playbook.md', 'dyna worktree add', 'dyna worktree remove', 'dyna issues backlog <docs>', '完成条件']) {
     assert.ok(organizeRef.includes(k), `organize.md 缺「${k}」`);
   }
+  assert.doesNotMatch(organizeRef, /--state\s+backlog/, 'organize.md 不得使用会被拒绝的 --state backlog，应使用 dyna issues backlog <docs>');
+  const organizeSteps = organizeRef.split('\n').filter((l) => /^\d+\.\s+/.test(l));
+  assert.equal(organizeSteps.length, 5, 'organize.md 应包含 5 个编号步骤');
+  for (const step of organizeSteps) {
+    assert.match(step, /完成条件：.+/, `organize.md 步骤缺结尾「完成条件：…」：${step}`);
+  }
+  assert.match(front(md), /^description:[^\n]*整理/m, 'issue-triage 的 description 应包含全局整理分支触发词');
   assert.match(organizeRef, /in-progress/, 'organize.md 应保留不碰 in-progress 父/子 issue 的安全边界');
   assert.match(organizeRef, /不.*拒需求|不越权/, 'organize.md 应保留不越权替人拒需求边界');
 
