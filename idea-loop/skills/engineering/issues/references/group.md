@@ -1,6 +1,6 @@
 # 一组：父 issue 和子 issue
 
-一组 = 一个父 issue + 挂在它下面的子 issue（平台原生的 sub-issues）。归组、改组由分拣做（`idea-loop:issue-triage`，或项目的分拣 bot），每次改动在父 issue 上留一条评论写依据。
+一组 = 一个父 issue + 挂在它下面的子 issue（平台原生的 sub-issues）。归组与拆合判据见 [planning-playbook.md](planning-playbook.md)；归组、改组由分拣或全局整理做（`idea-loop:issue-triage`），每次改动在父 issue 上留一条评论写依据。
 
 下面的命令 GitHub 与 Linear 项目通用（Linear 上父子关系是什么见 [linear.md](linear.md)）；放量父 issue 只在 GitHub 上用。
 
@@ -36,7 +36,7 @@
 ### 父 issue 的 triage 会话
 
 1. 读父 issue 和每个子 issue 的全文（`dyna issues read`）。完成条件：每个子 issue 的问题你都说得出。
-2. 跟人 grill 整组，定共同的原则、方向与合并模式（默认**直合主分支**，仅满足例外条件时选**集成分支**），整理子 issue：合并的，一个子 issue 摘出（`dyna issues sub remove`）、翻 canceled 并在 `--comment` 写去向（带 `--supersede`）；谁挡谁用 `dyna issues block add`；不能单独上线的子 issue 合并成一个。大原则、子 issue 拆合与挡路关系定完后，**默认立刻在本会话按依赖顺序逐个继续 grill 尚未说清的子 issue**，趁上下文还在把能定的都定清；**只有人明确暂缓或留到以后再定的子 issue**，才留在 triage 并在父 issue 的 spec 里写清还差什么，不主动提议把本轮就能聊的子 issue 推给后续单独会话。完成条件：合并模式已拍板，每个子 issue 都有去向（留在组里、摘出、翻 canceled），挡路关系已登记，本轮未暂缓的子 issue 已按依赖顺序谈清。
+2. 跟人 grill 整组，定共同的原则、方向与合并模式（默认**直合主分支**，仅满足例外条件时选**集成分支**），照 [planning-playbook.md](planning-playbook.md) 拆合子 issue（共用设计/共用组件主题收进同一个子 issue、不能单独上线的合在一起，无冲突的可并行拆开）：合并的，一个子 issue 摘出（`dyna issues sub remove`）、翻 canceled 并在 `--comment` 写去向（带 `--supersede`）；谁挡谁用 `dyna issues block add`。大原则、子 issue 拆合与挡路关系定完后，**默认立刻在本会话按依赖顺序逐个继续 grill 尚未说清的子 issue**，趁上下文还在把能定的都定清；**只有人明确暂缓或留到以后再定的子 issue**，才留在 triage 并在父 issue 的 spec 里写清还差什么，不主动提议把本轮就能聊的子 issue 推给后续单独会话。完成条件：合并模式已拍板，每个子 issue 都有去向（留在组里、摘出、翻 canceled），挡路关系已登记，本轮未暂缓的子 issue 已按依赖顺序谈清。
 3. 起草父 issue 的 spec：共同原则、方向、合并模式与子 issue 的整理结果；`issues:` 只写父 issue。完成条件：spec 已提交到 home。
 4. grill 中已经说清的子 issue，各起一个子代理：调 `idea-loop:to-spec` 起草它自己的 spec 并提交，翻 todo（碰 UI 的翻 in-design）。主会话只给子代理一份共用说明：人的原话、顺序、不准动的。人明确暂缓、留待后续讨论的留在 triage，在父 issue 的 spec 里写还差什么，之后由它自己的 triage 会话评估。完成条件：说清的子 issue 都已翻出 triage。
 5. 发方案摘要并翻 in-progress：若采用**集成分支模式**，先在对应代码仓库从主分支建并推送父集成分支 `issue/<父号>-<slug>`（可选同时开指向主分支的汇总 draft PR，正文只写父 issue 的 `Refs <owner>/<repo>#<父号>` 或 `Linear: <父号>`），再继续；用 `dyna issues note <docs> <父号> <摘要文件> --supersede` 发面向协作同事的整组最终方案摘要（目标、方案要点与不做项，不写路径和提交号），再 `dyna issues set <docs> in-progress <父号>`，前提是父 issue 的 spec 没有「需要 grill」「待定」。完成条件：每个子 issue 不是有了自己的 spec（`dyna issues show` 的 `spec` 有值），就是留在 triage 并在父 issue 的 spec 里写了还差什么；采用集成分支模式时，父集成分支已推送至远端。

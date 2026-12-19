@@ -58,7 +58,7 @@ bug 走 [bug](references/bug-playbook.md)、功能与改进走 [功能](referenc
 
 1. **接分支，开 draft PR**：照 [branch-and-pr.md](references/branch-and-pr.md)。完成条件：工作区站在 `issue/<号>-<slug>` 上，draft PR 已开（已有就跳过）。
 2. **切工单**：spec 的 `<docs>/spec/<slug>/tickets/` 下已经有工单就跳过切票；没有就调 `idea-loop:to-ticket` 切。
-3. **做**：调 `idea-loop:implement` 把工单做完；implement 全部落地后调 `idea-loop:pr-review`。要人拍板的就停下等人。人说合并时由 pr-review 合并；有等发版后本会话收尾则 `dyna session block` 等唤醒、不关会话；其余 PR 合并后 issue 应已是 done，不是就 `dyna issues set <docs> done $ARGUMENTS`，去「收尾」。转 ready、进 in-review 在这两个 skill 里。
+3. **做**：调 `idea-loop:implement` 把工单做完；implement 全部落地后调 `idea-loop:pr-review`。要人拍板的就停下等人。人说合并时由 pr-review 合并；等发版见「先放着」；其余 PR 合并后 issue 应已是 done，不是就 `dyna issues set <docs> done $ARGUMENTS`，去「收尾」。转 ready、进 in-review 在这两个 skill 里。
 
 ## 先放着
 
@@ -73,3 +73,4 @@ issue 关了（done、canceled）、翻出这一路或先放着后，照 [refere
 - 只做这一个 issue。路上发现的别的问题，先过 `idea-loop:issues` 的价值门槛，真有痛点且值得做才照 `idea-loop:issues` 的「开一个 issue」开出去，低痛点直接放弃不记。
 - 停下问人照用户规则「停下问我」；两道题以上或要讲背景的照 `idea-loop:grill-with-everything` 的问法写在正文里，弹框只放短单选。讨论中冒出范围题（并进当前 PR 还是另开）时，读 [references/scope-question.md](references/scope-question.md)。
 - issue 的状态只走 `issues`；分组只移动你自己。
+- `dyna issues` 拒绝且与当前会话流程冲突时，以 `dyna` 报错为准执行，不编造绕路选项；无法继续则停下提示人重开会话加载最新插件。
