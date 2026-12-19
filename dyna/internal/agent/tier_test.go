@@ -47,7 +47,6 @@ func decodeTierResolution(t *testing.T, stdout string) agent.TierResolution {
 func TestTierResolveDefaultFallbackBySessionProvider(t *testing.T) {
 	setupTierTestEnv(t)
 
-	// Claude session: t1 -> haiku, t2 -> inherit.
 	t.Setenv("CLAUDECODE", "1")
 	code, stdout, stderr := run("agent", "tier", "resolve", "t1", "--json")
 	if code != 0 {
@@ -67,7 +66,6 @@ func TestTierResolveDefaultFallbackBySessionProvider(t *testing.T) {
 		t.Errorf("claude t2 = %+v", got)
 	}
 
-	// Antigravity session: t1 -> flash, t2 -> inherit.
 	t.Setenv("CLAUDECODE", "")
 	t.Setenv("ANTIGRAVITY_AGENT", "1")
 	code, stdout, stderr = run("agent", "tier", "resolve", "t1", "--json")
@@ -93,7 +91,6 @@ func TestTierResolveAntigravitySlugMappingAndCrossProviderSpawn(t *testing.T) {
 	h := setupTierTestEnv(t)
 	writeEnvJSON(t, h, `{"tier.t2": "antigravity:gemini-helium-high", "tier.t1": "antigravity:gemini-4-hydrogen-high"}`)
 
-	// Antigravity session -> native with display name.
 	t.Setenv("ANTIGRAVITY_AGENT", "1")
 	code, stdout, stderr := run("agent", "tier", "resolve", "t2", "--json")
 	if code != 0 {
@@ -113,7 +110,6 @@ func TestTierResolveAntigravitySlugMappingAndCrossProviderSpawn(t *testing.T) {
 		t.Errorf("agy t1 = %+v", got)
 	}
 
-	// Claude session -> cross provider -> spawn.
 	t.Setenv("ANTIGRAVITY_AGENT", "")
 	t.Setenv("CLAUDECODE", "1")
 	code, stdout, stderr = run("agent", "tier", "resolve", "t2", "--json")
@@ -157,12 +153,10 @@ func TestTierResolveEnvAndFlagPrecedence(t *testing.T) {
 	if got.Provider != "claude" || got.Model != "sonnet" || got.Effort != "low" || got.Source != "命令行" {
 		t.Errorf("got = %+v", got)
 	}
-	// Claude native Agent tool does not accept effort, so non-empty effort routes to spawn.
 	if got.Dispatch != agent.DispatchSpawn || got.NativeModel != "" {
 		t.Errorf("expected spawn when claude has effort constraint, got = %+v", got)
 	}
 
-	// Same-family Claude without effort -> native.
 	t.Setenv("IDEA_LOOP_TIER_T2", "claude:sonnet")
 	code, stdout, stderr = run("agent", "tier", "resolve", "t2", "--json")
 	if code != 0 {
@@ -173,7 +167,6 @@ func TestTierResolveEnvAndFlagPrecedence(t *testing.T) {
 		t.Errorf("claude native sonnet = %+v", got)
 	}
 
-	// Text output smoke check.
 	code, stdout, stderr = run("agent", "tier", "resolve", "t2")
 	if code != 0 {
 		t.Fatalf("text exit %d: %s", code, stderr)
@@ -188,7 +181,6 @@ func TestTierResolveEnvAndFlagPrecedence(t *testing.T) {
 func TestTierResolveValidationAndEdgeCases(t *testing.T) {
 	setupTierTestEnv(t)
 
-	// Invalid tier / provider / model / effort are rejected.
 	for _, args := range [][]string{
 		{"agent", "tier", "resolve", "t5"},
 		{"agent", "tier", "resolve", "t2", "--provider", "bad"},
@@ -201,7 +193,6 @@ func TestTierResolveValidationAndEdgeCases(t *testing.T) {
 		}
 	}
 
-	// Claude full model ID stays native when effort is empty.
 	t.Setenv("CLAUDECODE", "1")
 	code, stdout, stderr := run("agent", "tier", "resolve", "t3", "--provider", "claude", "--model", "claude-sonnet-4-6", "--json")
 	if code != 0 {
@@ -212,7 +203,6 @@ func TestTierResolveValidationAndEdgeCases(t *testing.T) {
 		t.Errorf("claude full id = %+v", got)
 	}
 
-	// Antigravity alias + matching vs conflicting effort on slug.
 	t.Setenv("CLAUDECODE", "")
 	t.Setenv("ANTIGRAVITY_AGENT", "1")
 	code, stdout, stderr = run("agent", "tier", "resolve", "t2", "--provider", "agy", "--model", "gemini-helium-high", "--effort", "high", "--json")
