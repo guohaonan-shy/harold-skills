@@ -75,11 +75,11 @@ test('the two issue-tracker templates have no 调度 section', () => {
   assert.ok(!/^## 调度/m.test(trackerLinear), 'issue-tracker-linear.md has no 调度 section');
 });
 
-test('issue-dispatch: reads the settings and the project list from dyna, in home, wholly read-only, one round per call and no scheduled task of its own', () => {
+test('issue-dispatch: reads explicit parameters first and falls back to dyna home dispatch, in home, wholly read-only, one round per call and no scheduled task of its own', () => {
   for (const word of ['`dyna home dispatch`', '`dyna home projects`', '`env.json`', '你开在 home（`~/home`）里，完全只读']) {
     assert.ok(dispatchFile.includes(word), `issue-dispatch must mention ${word}`);
   }
-  for (const word of ['dispatch-home', '7,37 * * * *', 'start-dispatch', '起调度', 'DISPATCH.md']) {
+  for (const word of ['dispatch-home', '7,37 * * * *', 'start-dispatch', '起调度', 'DISPATCH.md', '每 30 分钟一轮']) {
     assert.ok(!dispatchFile.includes(word), `issue-dispatch no longer mentions ${word}`);
   }
   assert.ok(!/迁旧配置|`dyna env set` 写入|删节后的 `ISSUE_TRACKER\.md`/.test(dispatch), 'no write exception in the premises');
@@ -87,6 +87,7 @@ test('issue-dispatch: reads the settings and the project list from dyna, in home
   assert.match(dispatch, /不建、不改任何定时任务/);
   assert.match(dispatch, /只快进更新（拉不下来就跳过这个项目），不建 worktree/); // #450: the session makes its own
   assert.match(dispatch, /不切分支、不改文件/);
+  assert.match(dispatch, /策略与触发|调用方/);
 });
 
 test('issue-dispatch: how many to open is min(per round, the state\'s cap − open in that state); no cap means per round; ≤ 0 opens none', () => {
@@ -178,10 +179,10 @@ test('setup: no dispatch row in 定时任务, no dispatch item in the hand-back;
   assert.ok(!/dispatch-home|调度自己停/.test(migrate), 'migrate no longer points at the start of the dispatch');
 });
 
-test('README: the dispatch row says one round per call from an outside scheduled task, dyna env and the settings; neither row names dispatch-home', () => {
+test('README: the dispatch row says one round per call from an outside scheduled task, explicit parameters with dyna home dispatch fallback; neither row names dispatch-home', () => {
   const row = readme.split('\n').find((l) => l.startsWith('| `/idea-loop:issue-dispatch`'));
-  for (const word of ['`dyna env`', '`~/home/env.json`', '`dyna home dispatch`', '`dyna home projects`', 'min(', 'one round', 'outside scheduled task']) assert.ok(row.includes(word), `README dispatch row must mention ${word}`);
-  for (const word of ['7,37 * * * *', 'dispatch-<repo name>']) assert.ok(!row.includes(word), `README dispatch row no longer mentions ${word}`);
+  for (const word of ['`dyna env`', '`~/home/env.json`', '`dyna home dispatch`', '`dyna home projects`', 'min(', 'one round', 'outside scheduled task', '早上汇总', '对账']) assert.ok(row.includes(word), `README dispatch row must mention ${word}`);
+  for (const word of ['7,37 * * * *', 'dispatch-<repo name>', 'every 30 minutes']) assert.ok(!row.includes(word), `README dispatch row no longer mentions ${word}`);
   assert.ok(!readme.includes('DISPATCH.md'), 'README no longer mentions DISPATCH.md');
   assert.ok(!/dispatch-home|start-dispatch/.test(readme), 'README names neither dispatch-home nor start-dispatch');
   const setup = readme.split('\n').find((l) => l.startsWith('| `/idea-loop:setup` | Setup'));

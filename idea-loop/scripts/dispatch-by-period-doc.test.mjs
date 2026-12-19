@@ -1,13 +1,16 @@
 /**
  * Tripwire — the dispatcher hands out one kind of issue per period and opens the session itself.
  *
- * Dispatch is one round per call, called every 30 minutes by an outside scheduled task; the skill creates no task;
- * `dyna home dispatch` says what this time of day is for (`dispatch`, `perRound`, `caps`); sessions are opened
- * directly; the first round after the night writes a summary. This file pins how a session is opened, the morning
- * summary, the period and free-slot wording of the round, and that the skill starts no scheduled task; the per-state caps and the same-number
- * rule are pinned in dispatch-one-per-device-doc.test.mjs. What a runtime description says about dispatch is not
- * pinned: the plugin ships no runtime description (setup generates a machine's own). These tests read the text
- * only: they catch ruled-out wording appearing and the rules going missing, not whether a model follows them.
+ * Dispatch is a stateless thin primitive: one round per call, triggered by an outside scheduled task or human/bot caller;
+ * the skill creates no task. Explicit call parameters (states, `perRound`, `caps`, include/skip projects, night mode,
+ * or standalone `早上汇总` / `对账`) take precedence; when omitted, `dyna home dispatch` supplies the device's default
+ * period settings (`dispatch`, `perRound`, `caps`, `skip`). Sessions are opened directly; `早上汇总` can be invoked
+ * directly or runs automatically on the first round after a `todo` period. This file pins the parameter contract,
+ * fallback to `dyna home dispatch`, how a session is opened, the morning summary, and that the skill starts no
+ * scheduled task; the per-state caps and the same-number rule are pinned in dispatch-one-per-device-doc.test.mjs.
+ * What a runtime description says about dispatch is not pinned: the plugin ships no runtime description (setup generates
+ * a machine's own). These tests read the text only: they catch ruled-out wording appearing and the rules going missing,
+ * not whether a model follows them.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -60,34 +63,43 @@ test('nothing else in the plugin or the repo still says the dispatcher gives out
   assert.ok(!files.some((f) => readFileSync(f, 'utf8').includes('独立队列')), '「独立队列」 stays gone');
 });
 
-test('issue-dispatch takes no interval', () => {
-  assert.ok(!/argument-hint/.test(dispatchFile.split('\n---\n')[0]), 'no interval argument');
-  assert.match(dispatchFile.split('\n---\n')[0], /每 30 分钟一轮/);
+test('issue-dispatch declares parameter argument-hint and does not hardcode a 30-minute cadence', () => {
+  const front = dispatchFile.split('\n---\n')[0];
+  assert.match(front, /^argument-hint:/m, 'argument-hint lists explicit dispatch parameters');
+  assert.match(front, /早上汇总/, 'argument-hint includes standalone 早上汇总');
+  assert.match(front, /对账/, 'argument-hint includes standalone 对账');
+  assert.doesNotMatch(dispatchFile, /每 30 分钟一轮/, 'cadence belongs to callers / external scheduled tasks, not the skill');
 });
 
-test('issue-dispatch: a round reads dyna home dispatch for the period, and the period hands out its own kind; a gap only reconciles', () => {
+test('issue-dispatch: explicit parameters take precedence, missing parameters fall back to dyna home dispatch, and a gap or 对账 only reconciles', () => {
+  assert.match(dispatch, /显式参数优先|显式传入/);
+  assert.match(dispatch, /无参数|未传/);
   assert.match(dispatch, /`dyna home dispatch` 给出此刻的 `dispatch`（要派的状态列表，元素是 `triage`、`in-design`、`todo`；空档是 `null`）/);
   assert.match(dispatch, /`perRound`/);
   assert.match(dispatch, /`caps`/);
+  assert.match(dispatch, /指定.*跳过项目|指定或跳过项目/);
+  assert.match(dispatch, /对账/);
   const step = dispatch.split('\n').find((l) => /^4\.\s+\*\*按整台设备交出\*\*/.test(l));
   assert.ok(step, 'there is a step 「按整台设备交出」');
-  assert.match(step, /`dispatch` 是 `null`（空档，或表里没覆盖的时间）就不派，这一轮只做第 3 步的跳过和对账/);
+  assert.match(step, /`dispatch` 是 `null`（空档，或表里没覆盖的时间[^）]*）就不派，这一轮只做第 3 步的跳过和对账/);
   const candidates = dispatch.split('\n').find((l) => /\*\*取候选\*\*/.test(l));
   assert.match(candidates, /dyna issues candidates <docs> --state=<状态>/);
   assert.match(candidates, /去掉本项目的同号会话/, 'skip sessions that already exist before taking candidates');
 });
 
-test('issue-dispatch: a todo period writes 夜间模式 into the prompt; a failed hand-over waits for the next round', () => {
-  assert.match(dispatch, /派 `todo` 的时段，句尾加「夜间模式。」/);
+test('issue-dispatch: todo period or explicit night mode writes 夜间模式 into the prompt; a failed hand-over waits for the next round', () => {
+  assert.match(dispatch, /夜间模式/);
+  assert.match(dispatch, /句尾加「夜间模式。」/);
   assert.match(dispatch, /交出失败的写进汇报，下一轮再试/);
   assert.match(dispatch, /人在调度会话里说话的那一轮也照下面做/);
 });
 
-test('issue-dispatch: the morning summary is a step that points at its reference; the reference reads the record file, one line per issue, and pushes one sentence', () => {
+test('issue-dispatch: the morning summary can be triggered directly via 早上汇总 or automatically after a todo period, pointing at its reference', () => {
   const step = dispatch.split('\n').find((l) => /^5\.\s+\*\*早上汇总\*\*/.test(l));
   assert.ok(step, 'there is a step 「早上汇总」');
   assert.match(step, /references\/morning-summary\.md/, 'the step points at the reference');
-  assert.match(step, /上一轮[^。]*落在 `todo` 时段、此刻不在/, 'the step says when it applies');
+  assert.match(step, /显式传入 `早上汇总`|参数为 `早上汇总`/);
+  assert.match(step, /上一轮[^。]*落在 `todo` 时段、此刻不在/, 'the step keeps automatic fallback when no explicit args');
   const ref = read('skills', 'engineering', 'issue-dispatch', 'references', 'morning-summary.md');
   for (const word of ['~/.idea-loop/dispatch/<仓库名>.json', '`period` 是 `todo`', 'PR 链接', 'review 结论', 'review loop 文件', '最近一轮', '夜间模式，人不在，按推荐', '最后活动时间', '`idea-loop:issues` 的「评论」', '『推送』']) {
     assert.ok(ref.includes(word), `the morning summary must mention ${word}`);
@@ -121,10 +133,13 @@ test('the triage row of issue-triage\'s table says the daytime dispatch opens th
   assert.match(session, /\|\s*triage 会话\s*\|\s*人或调度\s*\|/);
 });
 
-test('README names the 30-minute rounds, no card and no dispatch-home', () => {
+test('README describes thin parameter-first dispatch, fallback to dyna home dispatch, no 30-minute hardcoding, no card and no dispatch-home', () => {
   const row = readme.split('\n').find((l) => l.startsWith('| `/idea-loop:issue-dispatch`'));
   assert.ok(row);
-  assert.match(row, /no interval: it runs every 30 minutes/);
+  assert.doesNotMatch(row, /no interval: it runs every 30 minutes/, 'README no longer hardcodes 30-minute cadence');
+  assert.match(row, /explicit parameters|parameter/i);
+  assert.match(row, /早上汇总/);
+  assert.match(row, /对账/);
   assert.match(row, /morning summary/);
   assert.ok(!/dispatch-home/.test(row), 'the dispatch row no longer names dispatch-home');
   assert.ok(!/last 2 hours/.test(row), 'the 2-hour activity rule is gone');
