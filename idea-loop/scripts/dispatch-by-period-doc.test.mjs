@@ -1,17 +1,3 @@
-/**
- * Tripwire — the dispatcher hands out one kind of issue per period and opens the session itself.
- *
- * Dispatch is a stateless thin primitive: one round per call, triggered by an outside scheduled task or human/bot caller;
- * the skill creates no task. Explicit call parameters (states, `perRound`, `caps`, include/skip projects, night mode,
- * or standalone `早上汇总` / `对账`) take precedence; when omitted, `dyna home dispatch` supplies the device's default
- * period settings (`dispatch`, `perRound`, `caps`, `skip`). Sessions are opened directly; `早上汇总` can be invoked
- * directly or runs automatically on the first round after a `todo` period. This file pins the parameter contract,
- * fallback to `dyna home dispatch`, how a session is opened, the morning summary, and that the skill starts no
- * scheduled task; the per-state caps and the same-number rule are pinned in dispatch-one-per-device-doc.test.mjs.
- * What a runtime description says about dispatch is not pinned: the plugin ships no runtime description (setup generates
- * a machine's own). These tests read the text only: they catch ruled-out wording appearing and the rules going missing,
- * not whether a model follows them.
- */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
