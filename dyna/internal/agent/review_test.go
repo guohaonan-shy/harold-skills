@@ -318,3 +318,109 @@ func TestSelectReviewProviderUnitMatrix(t *testing.T) {
 		t.Errorf("unknown provider: %v", err)
 	}
 }
+
+func TestReviewRunTierResolvesTripleAndAllowsFieldOverrides(t *testing.T) {
+	_, logDir := setupReviewFakes(t, "codex", "claude", "agy")
+	homeDir := t.TempDir()
+	writeFile(t, filepath.Join(homeDir, "env.json"), `{"tier.t3":"codex:gpt-5.4:high","tier.t2":"antigravity:gemini-helium:high"}`+"\n")
+	t.Setenv("IDEA_LOOP_HOME", homeDir)
+	t.Setenv("CLAUDECODE", "1")
+
+	code, stdout, stderr := run("agent", "review", "run", "--tier", "t3", "--exclude-provider", "self", "--prompt", "check diff")
+	if code != 0 || strings.TrimSpace(stdout) != "FINAL ANSWER" {
+		t.Fatalf("tier t3: exit %d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+	argsRaw, _ := os.ReadFile(filepath.Join(logDir, "args.txt"))
+	args := strings.Split(strings.TrimSpace(string(argsRaw)), "\n")
+	if !containsPair(args, "-m", "gpt-5.4") || !containsPair(args, "-c", `model_reasoning_effort="high"`) {
+		t.Errorf("codex args = %q, want -m gpt-5.4 and -c model_reasoning_effort=\"high\"", args)
+	}
+
+	code, stdout, stderr = run("agent", "review", "run", "--tier", "t3", "--exclude-provider", "self", "--effort", "medium", "--prompt", "check diff")
+	if code != 0 || strings.TrimSpace(stdout) != "FINAL ANSWER" {
+		t.Fatalf("tier t3 + --effort medium: exit %d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+	argsRaw, _ = os.ReadFile(filepath.Join(logDir, "args.txt"))
+	args = strings.Split(strings.TrimSpace(string(argsRaw)), "\n")
+	if !containsPair(args, "-m", "gpt-5.4") || !containsPair(args, "-c", `model_reasoning_effort="medium"`) {
+		t.Errorf("codex override args = %q, want -m gpt-5.4 and -c model_reasoning_effort=\"medium\"", args)
+	}
+
+	code, stdout, stderr = run("agent", "review", "run", "--tier", "t2", "--exclude-provider", "self", "--model", "gemini-helium-pro", "--prompt", "check diff")
+	if code != 0 || strings.TrimSpace(stdout) != "REVIEW RESULT FROM ANTIGRAVITY" {
+		t.Fatalf("tier t2 + --model: exit %d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+	argsRaw, _ = os.ReadFile(filepath.Join(logDir, "args.txt"))
+	args = strings.Split(strings.TrimSpace(string(argsRaw)), "\n")
+	if !containsPair(args, "--model", "gemini-helium-pro") || !containsPair(args, "--effort", "high") {
+		t.Errorf("agy override args = %q, want --model gemini-helium-pro and --effort high", args)
+	}
+
+	t.Setenv("CLAUDECODE", "")
+	t.Setenv("CODEX_THREAD_ID", "thread-1")
+	t.Setenv("IDEA_LOOP_TIER_T3", "claude:sonnet:low")
+	code, stdout, stderr = run("agent", "review", "run", "--tier", "t3", "--exclude-provider", "self", "--prompt", "check diff")
+	if code != 0 || strings.TrimSpace(stdout) != "REVIEW RESULT FROM CLAUDE" {
+		t.Fatalf("env override tier t3: exit %d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+	argsRaw, _ = os.ReadFile(filepath.Join(logDir, "args.txt"))
+	args = strings.Split(strings.TrimSpace(string(argsRaw)), "\n")
+	if !containsPair(args, "--model", "sonnet") || !containsPair(args, "--effort", "low") {
+		t.Errorf("claude env override args = %q, want --model sonnet and --effort low", args)
+	}
+}
+
+func containsPair(args []string, flag, val string) bool {
+	for i := 0; i+1 < len(args); i++ {
+		if args[i] == flag && args[i+1] == val {
+			return true
+		}
+	}
+	return false
+}
+
+func TestReviewRunTierRejectsExcludedProviderWithoutSpawningProcess(t *testing.T) {
+	_, logDir := setupReviewFakes(t, "codex", "claude", "agy")
+	homeDir := t.TempDir()
+	writeFile(t, filepath.Join(homeDir, "env.json"), `{"tier.t3":"claude:opus:high"}`+"\n")
+	t.Setenv("IDEA_LOOP_HOME", homeDir)
+	t.Setenv("CLAUDECODE", "1")
+
+	code, stdout, stderr := run("agent", "review", "run", "--tier", "t3", "--exclude-provider", "self", "--prompt", "check diff")
+	if code != 1 {
+		t.Fatalf("expected exit 1, got %d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+	for _, want := range []string{"tier.t3", "claude", "--exclude-provider", "--provider"} {
+		if !strings.Contains(stderr, want) {
+			t.Errorf("stderr = %q, missing %q", stderr, want)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(logDir, "args.txt")); !os.IsNotExist(err) {
+		t.Errorf("external provider process should not have been invoked, but args.txt exists")
+	}
+
+	code, _, stderr = run("agent", "review", "run", "--tier", "t9", "--exclude-provider", "self", "--prompt", "check diff")
+	if code != 1 || !strings.Contains(stderr, "t9") {
+		t.Fatalf("unknown tier: exit %d stderr=%q", code, stderr)
+	}
+	if _, err := os.Stat(filepath.Join(logDir, "args.txt")); !os.IsNotExist(err) {
+		t.Errorf("external provider process should not have been invoked on invalid tier")
+	}
+}
+
+func TestReviewRunEmptyTierFallsBackToAutoProviderSelectionAndKeepsExplicitEffort(t *testing.T) {
+	_, logDir := setupReviewFakes(t, "codex", "claude", "agy")
+	homeDir := t.TempDir()
+	t.Setenv("IDEA_LOOP_HOME", homeDir)
+	t.Setenv("CLAUDECODE", "1")
+
+	code, stdout, stderr := run("agent", "review", "run", "--tier", "t3", "--exclude-provider", "self", "--effort", "high", "--prompt", "check diff")
+	if code != 0 || strings.TrimSpace(stdout) != "FINAL ANSWER" {
+		t.Fatalf("empty tier t3: exit %d stdout=%q stderr=%q", code, stdout, stderr)
+	}
+	argsRaw, _ := os.ReadFile(filepath.Join(logDir, "args.txt"))
+	args := strings.Split(strings.TrimSpace(string(argsRaw)), "\n")
+	if !containsPair(args, "-c", `model_reasoning_effort="high"`) {
+		t.Errorf("codex args = %q, want -c model_reasoning_effort=\"high\"", args)
+	}
+}

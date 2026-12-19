@@ -32,6 +32,10 @@ func TestEnvVarName(t *testing.T) {
 		"dispatch.skip":            "IDEA_LOOP_DISPATCH_SKIP",
 		"orca.status.blocked":      "IDEA_LOOP_ORCA_STATUS_BLOCKED",
 		"orca.status.in-design":    "IDEA_LOOP_ORCA_STATUS_IN_DESIGN",
+		"tier.t1":                  "IDEA_LOOP_TIER_T1",
+		"tier.t2":                  "IDEA_LOOP_TIER_T2",
+		"tier.t3":                  "IDEA_LOOP_TIER_T3",
+		"tier.t4":                  "IDEA_LOOP_TIER_T4",
 	}
 	for key, want := range cases {
 		if got := env.EnvVarName(key); got != want {
@@ -254,6 +258,8 @@ func TestReadWriteFileAndCorruptionErrorsNameKey(t *testing.T) {
 		{`{"orca.status.blocked": ""}`, "orca.status.blocked"},
 		{`{"orca.status.in-design": 7}`, "orca.status.in-design"},
 		{`{"orca.status.in-design": ""}`, "orca.status.in-design"},
+		{`{"tier.t2": 123}`, "tier.t2"},
+		{`{"tier.t2": "badprovider:model"}`, "tier.t2"},
 		{`{"dispatch.foo": 1}`, "dispatch.foo"},
 	}
 	for _, tc := range corrupt {
@@ -459,5 +465,132 @@ func TestDesignLaunchKeysAndFallback(t *testing.T) {
 	partSpecific, err := env.ResolveDesignLaunch(env.ResolveOptions{HomeDir: homeDir}, true)
 	if err != nil || partSpecific.Effort != "medium" {
 		t.Fatalf("part specific: %+v %v", partSpecific, err)
+	}
+}
+
+func TestValidateAndParseTierTriples(t *testing.T) {
+	rt := fakeRT([]string{"orca"}, "")
+
+	validCases := []struct {
+		in       string
+		wantStr  string
+		wantSpec env.TierSpec
+	}{
+		{"", "", env.TierSpec{}},
+		{"antigravity:gemini-helium-high", "antigravity:gemini-helium-high", env.TierSpec{Provider: "antigravity", Model: "gemini-helium-high"}},
+		{"agy:gemini-helium-high:HIGH", "antigravity:gemini-helium-high:high", env.TierSpec{Provider: "antigravity", Model: "gemini-helium-high", Effort: "high"}},
+		{"CLAUDE:claude-opus-4-6:Medium", "claude:claude-opus-4-6:medium", env.TierSpec{Provider: "claude", Model: "claude-opus-4-6", Effort: "medium"}},
+		{"Codex:gpt-5.4:xhigh", "codex:gpt-5.4:xhigh", env.TierSpec{Provider: "codex", Model: "gpt-5.4", Effort: "xhigh"}},
+		{"claude:sonnet:none", "claude:sonnet:none", env.TierSpec{Provider: "claude", Model: "sonnet", Effort: "none"}},
+		{"claude:sonnet:low", "claude:sonnet:low", env.TierSpec{Provider: "claude", Model: "sonnet", Effort: "low"}},
+		{"claude:sonnet:max", "claude:sonnet:max", env.TierSpec{Provider: "claude", Model: "sonnet", Effort: "max"}},
+	}
+	for _, key := range []string{env.KeyTierT1, env.KeyTierT2, env.KeyTierT3, env.KeyTierT4} {
+		for _, tc := range validCases {
+			v, disp, err := env.Validate(key, tc.in, rt)
+			if err != nil || v != tc.wantStr || disp != tc.wantStr {
+				t.Errorf("Validate(%s, %q) = (%#v, %q, %v), want %q", key, tc.in, v, disp, err, tc.wantStr)
+			}
+		}
+	}
+	for _, tc := range validCases {
+		spec, norm, err := env.ParseTier(tc.in)
+		if err != nil || spec != tc.wantSpec || norm != tc.wantStr || spec.String() != tc.wantStr {
+			t.Errorf("ParseTier(%q) = (%+v, %q, %v), want (%+v, %q)", tc.in, spec, norm, err, tc.wantSpec, tc.wantStr)
+		}
+		if spec.IsEmpty() != (tc.wantStr == "") {
+			t.Errorf("ParseTier(%q).IsEmpty() = %v, want %v", tc.in, spec.IsEmpty(), tc.wantStr == "")
+		}
+	}
+
+	invalidCases := []struct {
+		in      string
+		wantMsg string
+	}{
+		{"   ", "空白"},
+		{" claude:sonnet", "空白"},
+		{"claude:sonnet ", "空白"},
+		{"claude:son net", "空白"},
+		{"claude:sonnet:high\n", "空白"},
+		{"claude", "provider:model"},
+		{"claude:sonnet:high:extra", "provider:model"},
+		{"badprovider:x:high", "provider"},
+		{":sonnet", "provider"},
+		{"claude:", "model"},
+		{"claude::high", "model"},
+		{"claude:sonnet:", "effort"},
+		{"claude:sonnet:ultra", "effort"},
+	}
+	for _, tc := range invalidCases {
+		if _, _, err := env.Validate(env.KeyTierT2, tc.in, rt); err == nil {
+			t.Errorf("Validate(tier.t2, %q): want error, got nil", tc.in)
+		} else if !strings.Contains(err.Error(), tc.wantMsg) {
+			t.Errorf("Validate(tier.t2, %q): error %q missing %q", tc.in, err.Error(), tc.wantMsg)
+		}
+	}
+}
+
+func TestResolveTierAndKeyLookup(t *testing.T) {
+	keys := env.KeyNames()
+	for i := 1; i < len(keys); i++ {
+		if keys[i-1] >= keys[i] {
+			t.Fatalf("KeyNames not strictly sorted: %v", keys)
+		}
+	}
+
+	if k, err := env.TierKey("T2"); err != nil || k != env.KeyTierT2 {
+		t.Fatalf("TierKey(T2) = (%q, %v), want (%q, nil)", k, err, env.KeyTierT2)
+	}
+	for _, bad := range []string{"", "t0", "t5", "tier.t1", "high"} {
+		if _, err := env.TierKey(bad); err == nil {
+			t.Errorf("TierKey(%q): want error, got nil", bad)
+		}
+	}
+
+	homeDir := t.TempDir()
+	lookupMap := func(m map[string]string) env.LookupEnvFunc {
+		return func(k string) (string, bool) {
+			v, ok := m[k]
+			return v, ok
+		}
+	}
+
+	res, err := env.ResolveTier("t2", env.ResolveOptions{HomeDir: homeDir, LookupEnv: lookupMap(nil)})
+	if err != nil || res.Tier != "t2" || res.Key != env.KeyTierT2 || !res.Spec.IsEmpty() || res.Raw != "" || res.Source != env.SourceDefault {
+		t.Fatalf("default ResolveTier(t2): %+v %v", res, err)
+	}
+
+	if err := env.WriteFile(homeDir, map[string]any{env.KeyTierT2: "agy:gemini-helium-high:HIGH"}); err != nil {
+		t.Fatal(err)
+	}
+	res, err = env.ResolveTier("t2", env.ResolveOptions{HomeDir: homeDir, LookupEnv: lookupMap(nil)})
+	wantSpec := env.TierSpec{Provider: "antigravity", Model: "gemini-helium-high", Effort: "high"}
+	if err != nil || res.Spec != wantSpec || res.Raw != "antigravity:gemini-helium-high:high" || res.Source != env.SourceConfig || !res.HasConfig {
+		t.Fatalf("config ResolveTier(t2): %+v %v", res, err)
+	}
+
+	res, err = env.ResolveTier("T2", env.ResolveOptions{
+		HomeDir:   homeDir,
+		LookupEnv: lookupMap(map[string]string{"IDEA_LOOP_TIER_T2": "claude:sonnet:medium"}),
+	})
+	wantEnvSpec := env.TierSpec{Provider: "claude", Model: "sonnet", Effort: "medium"}
+	if err != nil || res.Tier != "t2" || res.Spec != wantEnvSpec || res.Raw != "claude:sonnet:medium" || res.Source != env.SourceEnv || res.ConfigValue != "antigravity:gemini-helium-high:high" {
+		t.Fatalf("env ResolveTier(t2): %+v %v", res, err)
+	}
+
+	res, err = env.ResolveTier("t2", env.ResolveOptions{
+		HomeDir:   homeDir,
+		LookupEnv: lookupMap(map[string]string{"IDEA_LOOP_TIER_T2": ""}),
+	})
+	if err != nil || !res.Spec.IsEmpty() || res.Raw != "" || res.Source != env.SourceEnv {
+		t.Fatalf("empty env ResolveTier(t2): %+v %v", res, err)
+	}
+
+	_, err = env.ResolveTier("t2", env.ResolveOptions{
+		HomeDir:   homeDir,
+		LookupEnv: lookupMap(map[string]string{"IDEA_LOOP_TIER_T2": "bad:model:nope"}),
+	})
+	if err == nil || !strings.Contains(err.Error(), "IDEA_LOOP_TIER_T2") {
+		t.Fatalf("invalid env ResolveTier(t2): want error naming IDEA_LOOP_TIER_T2, got %v", err)
 	}
 }

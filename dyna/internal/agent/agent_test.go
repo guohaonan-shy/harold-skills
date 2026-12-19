@@ -706,6 +706,8 @@ func TestEveryAgentCommandIsInTheRegistryForSessions(t *testing.T) {
 		"agent codex run":     "session",
 		"agent codex image":   "session",
 		"agent claude run":    "session",
+		"agent tier resolve":  "session",
+		"agent spawn":         "session",
 	}
 	if len(got) != len(want) {
 		t.Fatalf("agent commands = %v, want %v", got, want)
