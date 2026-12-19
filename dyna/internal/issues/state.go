@@ -244,6 +244,14 @@ func ResolveFrom(from, to string) (resolved, why string) {
 
 // TransitionError is why flipping an issue from `from` to `to` is refused; "" when it may be flipped.
 func TransitionError(from, to string, t Transition) string {
+	why := transitionErrorReason(from, to, t)
+	if why == "" {
+		return ""
+	}
+	return why + "。" + driftGuardHint
+}
+
+func transitionErrorReason(from, to string, t Transition) string {
 	if !contains(States, to) {
 		return fmt.Sprintf("「%s」不是 issue 的状态（%s）", to, strings.Join(States, " / "))
 	}
@@ -418,6 +426,8 @@ func inDesignError(t Transition) string {
 
 // evidenceHint is the way out of a refusal to flip to done when no PR is attached.
 const evidenceHint = "没有 PR 时带 `--comment` 写明证据（线上数据、已合并的 PR、代码里能指到的检查）可以翻 done"
+
+const driftGuardHint = "若与当前会话流程文档冲突，以 dyna 最新规则与本报错为准，勿照旧流程绕路；无法继续时提示人重开会话加载最新插件"
 
 func unmergedError(open []PR) string {
 	var parts []string
