@@ -596,7 +596,6 @@ func itoa(n int) string {
 }
 
 func TestOpenAndChatWithTierPassResolvedOptionsAndAllowOverrides(t *testing.T) {
-	// 1. session open --tier t2 passes tier provider/model/effort to orca worktree create.
 	w := orcaWorld(t)
 	repo := newRepo(t)
 	write(t, filepath.Join(w.env["IDEA_LOOP_HOME"], "env.json"),
@@ -620,7 +619,6 @@ func TestOpenAndChatWithTierPassResolvedOptionsAndAllowOverrides(t *testing.T) {
 		t.Fatalf("open calls:\n%q\nwant\n%q", got, wantOpen)
 	}
 
-	// 2. session open --tier t2 --effort medium overrides only effort; --group in-design does not leak design.* over --tier.
 	w2 := orcaWorld(t)
 	write(t, filepath.Join(w2.env["IDEA_LOOP_HOME"], "env.json"),
 		`{"tier.t2":"antigravity:gemini-helium","design.agent":"claude","design.model":"claude-opus-5-5","design.effort":"high"}`+"\n")
@@ -643,7 +641,6 @@ func TestOpenAndChatWithTierPassResolvedOptionsAndAllowOverrides(t *testing.T) {
 		t.Fatalf("in-design + --tier calls:\n%q\nwant\n%q", got, wantDesignTier)
 	}
 
-	// 3. session open --tier t2 --effort medium overrides only effort.
 	w3 := orcaWorld(t)
 	write(t, filepath.Join(w3.env["IDEA_LOOP_HOME"], "env.json"), `{"tier.t2":"antigravity:gemini-helium:high"}`+"\n")
 	w3.answer("worktree-create", map[string]any{
@@ -662,7 +659,6 @@ func TestOpenAndChatWithTierPassResolvedOptionsAndAllowOverrides(t *testing.T) {
 		t.Fatalf("open override calls:\n%q\nwant\n%q", got, wantOpenOvr)
 	}
 
-	// 4. session chat --tier t2 passes tier triple, and --agent claude overrides only agent.
 	w4 := orcaWorld(t)
 	write(t, filepath.Join(w4.env["IDEA_LOOP_HOME"], "env.json"), `{"tier.t2":"antigravity:gemini-helium:high"}`+"\n")
 	w4.answer("agent-launch", map[string]any{"outcome": map[string]any{"kind": "structured", "sessionId": "sess-c1"}}, 0)
@@ -693,7 +689,6 @@ func TestOpenAndChatWithTierPassResolvedOptionsAndAllowOverrides(t *testing.T) {
 		t.Fatalf("chat override calls:\n%q\nwant\n%q", got, wantChatOvr)
 	}
 
-	// 5. Invalid --tier fails before calling orca.
 	w6 := orcaWorld(t)
 	if r := w6.dyna(noCwd, "session", "chat", "--workspace", ws, "--tier", "t9", "--prompt", "hi", "--json"); r.code != 1 || !strings.Contains(r.stderr, "t9") || len(w6.calls()) != 0 {
 		t.Fatalf("invalid tier in chat: %+v %q", r, w6.calls())

@@ -319,8 +319,6 @@ func TestSelectReviewProviderUnitMatrix(t *testing.T) {
 	}
 }
 
-// ---- --tier integration ----
-
 func TestReviewRunTierResolvesTripleAndAllowsFieldOverrides(t *testing.T) {
 	_, logDir := setupReviewFakes(t, "codex", "claude", "agy")
 	homeDir := t.TempDir()
@@ -328,7 +326,6 @@ func TestReviewRunTierResolvesTripleAndAllowsFieldOverrides(t *testing.T) {
 	t.Setenv("IDEA_LOOP_HOME", homeDir)
 	t.Setenv("CLAUDECODE", "1")
 
-	// 1. tier.t3 -> codex receives -m gpt-5.4 and -c model_reasoning_effort="high".
 	code, stdout, stderr := run("agent", "review", "run", "--tier", "t3", "--exclude-provider", "self", "--prompt", "check diff")
 	if code != 0 || strings.TrimSpace(stdout) != "FINAL ANSWER" {
 		t.Fatalf("tier t3: exit %d stdout=%q stderr=%q", code, stdout, stderr)
@@ -339,7 +336,6 @@ func TestReviewRunTierResolvesTripleAndAllowsFieldOverrides(t *testing.T) {
 		t.Errorf("codex args = %q, want -m gpt-5.4 and -c model_reasoning_effort=\"high\"", args)
 	}
 
-	// 2. --effort medium overrides only effort, keeping codex and gpt-5.4.
 	code, stdout, stderr = run("agent", "review", "run", "--tier", "t3", "--exclude-provider", "self", "--effort", "medium", "--prompt", "check diff")
 	if code != 0 || strings.TrimSpace(stdout) != "FINAL ANSWER" {
 		t.Fatalf("tier t3 + --effort medium: exit %d stdout=%q stderr=%q", code, stdout, stderr)
@@ -350,7 +346,6 @@ func TestReviewRunTierResolvesTripleAndAllowsFieldOverrides(t *testing.T) {
 		t.Errorf("codex override args = %q, want -m gpt-5.4 and -c model_reasoning_effort=\"medium\"", args)
 	}
 
-	// 3. tier.t2 -> antigravity with --model override keeps provider antigravity and effort high.
 	code, stdout, stderr = run("agent", "review", "run", "--tier", "t2", "--exclude-provider", "self", "--model", "gemini-helium-pro", "--prompt", "check diff")
 	if code != 0 || strings.TrimSpace(stdout) != "REVIEW RESULT FROM ANTIGRAVITY" {
 		t.Fatalf("tier t2 + --model: exit %d stdout=%q stderr=%q", code, stdout, stderr)
@@ -361,7 +356,6 @@ func TestReviewRunTierResolvesTripleAndAllowsFieldOverrides(t *testing.T) {
 		t.Errorf("agy override args = %q, want --model gemini-helium-pro and --effort high", args)
 	}
 
-	// 4. Env var IDEA_LOOP_TIER_T3 overrides env.json; claude receives --model and --effort.
 	t.Setenv("CLAUDECODE", "")
 	t.Setenv("CODEX_THREAD_ID", "thread-1")
 	t.Setenv("IDEA_LOOP_TIER_T3", "claude:sonnet:low")
@@ -405,7 +399,6 @@ func TestReviewRunTierRejectsExcludedProviderWithoutSpawningProcess(t *testing.T
 		t.Errorf("external provider process should not have been invoked, but args.txt exists")
 	}
 
-	// Unknown tier also fails immediately without spawning any process.
 	code, _, stderr = run("agent", "review", "run", "--tier", "t9", "--exclude-provider", "self", "--prompt", "check diff")
 	if code != 1 || !strings.Contains(stderr, "t9") {
 		t.Fatalf("unknown tier: exit %d stderr=%q", code, stderr)
