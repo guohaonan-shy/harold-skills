@@ -26,7 +26,7 @@ issue 是一件事的唯一记录：它走到哪，只看它的状态。spec 是
 
 ## 一组
 
-按「blocked by、相关与先放着」归成一组的用父子关系：一个父 issue + 多个子 issue。父 issue 是一次性批次，triage 讨论完翻 in-progress 后不再调度，子 issue 全关后自动 done，优先级取开着的子 issue 最高者。细则、改组与放量父 issue 读 [references/group.md](references/group.md)。版本用 milestone，模块用分类。
+按「blocked by、相关与先放着」归成一组的用父子关系：一个父 issue + 多个子 issue。父 issue 是一次性批次，triage 讨论完翻 in-progress 后不再调度，子 issue 全关后自动 done，优先级取开着的子 issue 最高者。细则、改组与放量父 issue 读 [references/group.md](references/group.md)，项目级多 agent 并行拆合与归组判据读 [references/planning-playbook.md](references/planning-playbook.md)。版本用 milestone，模块用分类。
 
 ## 状态
 

@@ -219,12 +219,13 @@ test('README：流程总览没有版本分支的例外，三个 skill 的行没�
   }
 });
 
-test('issue-triage：三种调用、同时最多 5 个 issue-triager、15 个一批、表好了通知、「不做」写进 records', () => {
+test('issue-triage：四种调用、同时最多 5 个 issue-triager、15 个一批、表好了通知、「不做」写进 records', () => {
   const md = skill('issue-triage');
   assert.match(front(md), /每周分拣/);
   assert.match(front(md), /P0/);
+  assert.match(front(md), /argument-hint:[^\n]*整理/);
   assert.doesNotMatch(front(md), /disable-model-invocation/, '可被模型调用');
-  for (const k of ['不带参数', '`全部`', '`P0 <号>`']) assert.ok(md.includes(k), `缺调用 ${k}`);
+  for (const k of ['不带参数', '`全部`', '`P0 <号>`', '`整理`']) assert.ok(md.includes(k), `缺调用 ${k}`);
   assert.match(md, /idea-loop:issue-triager/);
   assert.match(md, /issues backlog <docs> 15/);
   assert.match(md, /issues note/);
@@ -235,6 +236,60 @@ test('issue-triage：三种调用、同时最多 5 个 issue-triager、15 个一
   assert.match(md, /<docs>\/records\/out-of-scope\/<slug>\.md/);
   for (const k of ['todo + P1 / P2 / P3', 'triage + P1 / P2 / P3', 'canceled', '留在 backlog']) assert.ok(md.includes(k), `缺去向 ${k}`);
   assert.match(md, /triage 为「不用」/);
+});
+
+test('planning-playbook.md：单一真相源含四条多 agent 并行整理判据，issues、group.md 与 issue-triage 均指向它', () => {
+  const playbookPath = join(root, 'skills/engineering/issues/references/planning-playbook.md');
+  assert.ok(existsSync(playbookPath), '缺少 skills/engineering/issues/references/planning-playbook.md');
+  const playbook = readFileSync(playbookPath, 'utf8');
+  assert.match(playbook, /共用设计|共用组件/, '缺共用设计/组件统一归位判据');
+  assert.match(playbook, /同一个子 issue/, '缺合进同一个子 issue 要求');
+  assert.match(playbook, /同一.*模块/, '缺同代码模块防冲突判据');
+  assert.match(playbook, /blocked by/, '缺 blocked by 串行化说明');
+  assert.match(playbook, /并行/, '缺最大化无冲突并行判据');
+  assert.match(playbook, /in-progress[\s\S]{0,20}in-review/, '缺安全边界（in-progress / in-review）');
+  assert.match(playbook, /sub add/, '缺安全边界（不 sub add）');
+  assert.match(playbook, /done[\s\S]{0,15}canceled/, '缺安全边界（done / canceled 不参与归组）');
+
+  const issuesMd = skill('issues');
+  const groupSection = issuesMd.slice(issuesMd.indexOf('## 一组'), issuesMd.indexOf('## 状态'));
+  assert.match(groupSection, /references\/planning-playbook\.md/, 'issues/SKILL.md「一组」应指向 references/planning-playbook.md');
+
+  const groupMd = readFileSync(join(root, 'skills/engineering/issues/references/group.md'), 'utf8');
+  const groupHead = groupMd.slice(0, groupMd.indexOf('## 父 issue 的正文'));
+  assert.match(groupHead, /planning-playbook\.md/, 'group.md 开头归组条件应指向 planning-playbook.md');
+  const parentTriage = groupMd.slice(groupMd.indexOf('### 父 issue 的 triage 会话'), groupMd.indexOf('### 子 issue 的会话'));
+  const step2 = parentTriage.split('\n').find((l) => l.startsWith('2. '));
+  assert.ok(step2, 'group.md 缺父 issue 的 triage 会话第 2 步');
+  assert.match(step2, /planning-playbook\.md/, 'group.md 父 issue triage 第 2 步应指向 planning-playbook.md');
+  assert.match(step2, /共用设计|设计主题|同一个子 issue/, 'group.md 父 issue triage 第 2 步应覆盖共用设计主题归位');
+});
+
+test('issue-triage 整理分支：覆盖 backlog/triage/todo，指向 planning-playbook.md，保留不碰进行中父单边界并同步 README', () => {
+  const md = skill('issue-triage');
+  assert.ok(md.includes('## 整理'), 'issue-triage 缺「## 整理」一节');
+  const triageSection = md.slice(md.indexOf('## 分拣'), md.indexOf('## 整理'));
+  assert.match(triageSection, /planning-playbook\.md/, '分拣第 4 步归组判据应指向 planning-playbook.md');
+  const organizeSection = md.slice(md.indexOf('## 整理'), md.indexOf('## P0 当场复现'));
+  for (const k of ['backlog', 'triage', 'todo', 'planning-playbook.md', 'references/organize.md', '完成条件']) {
+    assert.ok(organizeSection.includes(k), `整理分支缺「${k}」`);
+  }
+  assert.match(organizeSection, /in-progress/, '整理分支应保留不碰 in-progress 父/子 issue 的安全边界');
+  assert.match(organizeSection, /不.*拒需求|不越权/, '整理分支应保留不越权替人拒需求边界');
+
+  const organizeRefPath = join(root, 'skills/engineering/issue-triage/references/organize.md');
+  assert.ok(existsSync(organizeRefPath), '缺少 skills/engineering/issue-triage/references/organize.md');
+  const organizeRef = readFileSync(organizeRefPath, 'utf8');
+  for (const k of ['backlog', 'triage', 'todo', 'planning-playbook.md', 'dyna worktree add', 'dyna worktree remove', '完成条件']) {
+    assert.ok(organizeRef.includes(k), `organize.md 缺「${k}」`);
+  }
+  assert.match(organizeRef, /in-progress/, 'organize.md 应保留不碰 in-progress 父/子 issue 的安全边界');
+  assert.match(organizeRef, /不.*拒需求|不越权/, 'organize.md 应保留不越权替人拒需求边界');
+
+  const readme = readFileSync(join(root, 'README.md'), 'utf8');
+  const triageRow = readme.split('\n').find((l) => l.startsWith('| `idea-loop:issue-triage`'));
+  assert.ok(triageRow && triageRow.includes('整理'), 'README.md 的 issue-triage 表格行应同步「整理」分支说明');
+  assert.ok(readme.includes('planning-playbook.md'), 'README.md 应同步 planning-playbook.md 说明');
 });
 
 test('issue-triager：frontmatter 不硬编码 provider model/effort，只读不翻状态，五步、复现调 verify、分拣证据写进 home 私有笔记、交回一行 JSON', () => {

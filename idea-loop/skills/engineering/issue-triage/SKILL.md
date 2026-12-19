@@ -1,7 +1,7 @@
 ---
 name: issue-triage
 description: backlog issue 的每周分拣，和疑似 P0 的 issue 的当场复现。分拣 backlog、或开完疑似 P0 的 issue 时用。
-argument-hint: "[全部 | P0 <issue 号>]"
+argument-hint: "[全部 | P0 <issue 号> | 整理]"
 ---
 
 backlog 里的 issue 没人验证过。你把它们交给 `idea-loop:issue-triager` 一个个查完，按各自交回的建议去向直接翻状态。状态怎么翻、前提是什么，读 `idea-loop:issues`。
@@ -10,20 +10,21 @@ backlog 里的 issue 没人验证过。你把它们交给 `idea-loop:issue-triag
 
 **Linear 项目**（`ISSUE_TRACKER.md` 第一个标题写 Linear）的号形如 `ENG-123`。
 
-三种调用，`$ARGUMENTS` 决定：
+四种调用，`$ARGUMENTS` 决定：
 
 | 调用 | 做什么 |
 |---|---|
 | 不带参数 | 每周分拣：取最早的 15 个 backlog issue，走「分拣」 |
 | `全部` | 存量分批跑完：每 15 个一批，一批接一批，直到取不到还没处理过的 |
 | `P0 <号>` | 走「P0 当场复现」 |
+| `整理` | 走「整理」：跨项目开着队列（`backlog` / `triage` / `todo`）做全局归组、拆合与串行依赖梳理 |
 
 ## 分拣
 
 1. **备环境**：把 origin 取到最新，`dyna worktree add triage-<批次或 P0 的号> --detach --base <主分支>` 切一个游离在最新主分支上的 worktree，给子代理查代码、复现用（它打印路径）；中间物放它的 `.tmp/triage/<号>/`。
 2. **取一批**：`dyna issues backlog <docs> 15`。`全部`：不带上限列出全部，每批取还没处理过的最早 15 个。
 3. **派子代理**：每个 issue 起一个 `idea-loop:issue-triager`，给 issue 号、项目目录的绝对路径（`<docs>` 就在它下面）和上面 worktree 的绝对路径，kickoff 第一行写「先读 `<插件根目录>/runtime/worker-contract.md`」；**同时最多 5 个**，一个交回再补下一个。它们各自把分拣结论与复现证据写进 `<docs>/raw/issues/<号>.md` 提交到 home（仅需作者补信息时发公共评论），交回一行 JSON（号、结论、笔记路径、公共评论链接或 `null`、建议去向、建议优先级，以及可选的 `relations` 关联提议）。**等本批全部子代理交回后再进入第 4 步。**
-4. **汇总并落关系**：先把本批所有 `relations` 提议汇总消解，再统一写关系并留依据评论：
+4. **汇总并落关系**：先把本批所有 `relations` 提议照 `idea-loop:issues`「一组」（`planning-playbook.md`）汇总消解，再统一写关系并留依据评论：
    - **汇总规则**：① 本批建议 `done` 或 `canceled`（且理由合规范）的 issue，不再为它建组或标挡路；② 同批互指或传递 `group`（如 A↔B、A–B–C）合并为同一组，只开一个父 issue；③ 同批双向 `blocked_by`（B 挡 C 且 C 挡 B）不建环，属同一处冲突的改按 `group` 归组，其余降为 `related`。
    - **落关系表**（每次落关系都在对应 issue 或父 issue 留依据评论：首次落关系不带 `--supersede`；同一父 issue 重复巡检更新归组依据时用 `dyna issues note <docs> <父号> <依据文件> --supersede` 删旧发新）：
 
@@ -53,6 +54,10 @@ backlog 里的 issue 没人验证过。你把它们交给 `idea-loop:issue-triag
 7. **收尾**：`dyna worktree remove <路径>` 删掉第 1 步的 worktree。`全部` 还有没处理的，回第 2 步，一批接一批跑完。
 
 完成条件：这一批每一行都按建议去向处理了，且所有非重复关联提议已落成平台原生关系。
+
+## 整理
+
+跨项目开着队列（`backlog` / `triage` / `todo`）照 `idea-loop:issues`「一组」（`planning-playbook.md`）做全局归组、拆合与串行依赖梳理；只读 worktree、落关系与不碰 `in-progress` 父/子 issue、不越权拒需求的完整步骤读 [references/organize.md](references/organize.md)。完成条件：应落关系已消环落盘并留依据评论、临时 worktree 已清理。
 
 ## P0 当场复现
 
