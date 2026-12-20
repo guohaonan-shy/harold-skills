@@ -37,7 +37,7 @@ description: 跨模型独立的设计审查者：看真实截图、设计规范�
 
 ## 下限检查
 
-仅在模式为「下限检查」时读 `design-studio:design-overall` 的「审查细则与纯 JSON 输出」（[floor-check.md](../skills/design-overall/references/floor-check.md)）：只读真实页面截图、项目 `DESIGN.md`、个人 `TASTE.md`（有则读）与拍板方向/决策，不改文件、不执行命令、不打 1–10 分，按 `Follows` / `Fixes` / `Doubt` 三路分流只交一个纯 JSON 对象。
+仅在模式为「下限检查」时调 `design-studio:design-overall`，按「实现后下限检查」读下限检查细则与纯 JSON 输出：只读真实页面截图、项目 `DESIGN.md`、个人 `TASTE.md`（有则读）与拍板方向/决策，不改文件、不执行命令、不打 1–10 分，按 `Follows` / `Fixes` / `Doubt` 三路分流只交一个纯 JSON 对象。
 
 ## 共用的步骤（验收与对账）
 

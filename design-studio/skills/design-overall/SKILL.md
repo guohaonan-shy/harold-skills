@@ -72,4 +72,4 @@ description: 设计一块界面的全局流程：判轻重两档、内嵌 Protot
 
 ## 实现后下限检查
 
-代码落完后，在真实运行页面拍主端与必要非主端视口截图，起 `design-studio:designer-master`（模式 `下限检查`）跑 1–2 轮无分数检查，按 `Follows` / `Fixes` / `Doubt` 三路分流；命中 `Doubt` 立刻停下用内嵌 Prototype 交人定夺。详见 [`references/light-track.md`](references/light-track.md)「二、实现后下限检查」。
+代码落完后，在真实运行页面拍主端与必要非主端视口截图，起 `design-studio:designer-master`（模式 `下限检查`）跑 1–2 轮无分数检查，按 `Follows` / `Fixes` / `Doubt` 三路分流；命中 `Doubt` 立刻停下用内嵌 Prototype 交人定夺。编排流程见 [`references/light-track.md`](references/light-track.md)「二、实现后下限检查」；下限检查细则与纯 JSON 输出见 [`references/floor-check.md`](references/floor-check.md)。

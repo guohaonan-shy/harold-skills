@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const text = readFileSync(join(pluginRoot, 'agents', 'designer-master.md'), 'utf8');
+const designOverallSkill = readFileSync(join(pluginRoot, 'skills', 'design-overall', 'SKILL.md'), 'utf8');
 const floorCheck = readFileSync(join(pluginRoot, 'skills', 'design-overall', 'references', 'floor-check.md'), 'utf8');
 const [, frontmatter, body] = text.split(/^---$/m);
 
@@ -31,12 +32,17 @@ test('covers all four modes and never nests another subagent', () => {
   assert.doesNotMatch(body, /ui-master|ui-reviewer|design-steward|uiux-imaginer/);
 });
 
-test('designer-master routes floor check to floor-check.md on demand instead of inlining rubric and JSON schema', () => {
+test('designer-master routes floor check via design-studio:design-overall without cross-directory relative paths', () => {
   const floorSection = body.slice(body.indexOf('## 下限检查'), body.indexOf('## 共用的步骤'));
-  assert.match(floorSection, /模式为「下限检查」时/);
-  assert.match(floorSection, /floor-check\.md/);
+  assert.match(floorSection, /模式为「下限检查」时调 `design-studio:design-overall`/);
+  assert.match(floorSection, /实现后下限检查/);
+  assert.doesNotMatch(body, /\.\.\/skills\//);
   assert.doesNotMatch(body, /"verdict": "Follows \| Fixes \| Doubt"/);
   assert.doesNotMatch(body, /\*\*哪里可以没有\*\*|\*\*AI tells\*\*/);
+
+  const overallFloorSection = designOverallSkill.slice(designOverallSkill.indexOf('## 实现后下限检查'));
+  assert.match(overallFloorSection, /references\/light-track\.md/);
+  assert.match(overallFloorSection, /references\/floor-check\.md/);
 });
 
 test('floor-check.md is the single source of truth for rubric, no 1–10 scoring, pure JSON schema, and Follows / Fixes / Doubt routing', () => {
