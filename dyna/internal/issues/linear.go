@@ -370,7 +370,7 @@ func (m *StageMap) ValidateAgainstTeam(meta *LinearTeamMeta) error {
 		if _, ok := meta.StateByName(expr.State); !ok {
 			errs = append(errs, fmt.Sprintf("阶段「%s」（%s）的状态「%s」在团队 %s 中不存在", stage, col, expr.State, meta.Key))
 		}
-		if !isClosedStage(stage) && expr.Label != "" {
+		if !isClosedStage(stage) && !expr.Local && expr.Label != "" {
 			if _, ok := meta.LabelByName(expr.Label); !ok {
 				errs = append(errs, fmt.Sprintf("阶段「%s」（%s）的 label「%s」在团队 %s 中不存在", stage, col, expr.Label, meta.Key))
 			}
@@ -877,11 +877,48 @@ const mutationIssueUpdate = `mutation($id: String!, $input: IssueUpdateInput!) {
   }
 }`
 
+func linearStageUnchanged(meta *LinearTeamMeta, issue LinearIssue, targetStateID string, targetLabelIDs []string) bool {
+	curStateID := issue.StateID
+	if curStateID == "" && issue.StateName != "" && meta != nil {
+		if st, ok := meta.StateByName(issue.StateName); ok {
+			curStateID = st.ID
+		}
+	}
+	if curStateID == "" || curStateID != targetStateID {
+		return false
+	}
+	curLabels := map[string]bool{}
+	for _, l := range issue.Labels {
+		if l.ID != "" {
+			curLabels[l.ID] = true
+		}
+	}
+	targetLabels := map[string]bool{}
+	for _, id := range targetLabelIDs {
+		if id != "" {
+			targetLabels[id] = true
+		}
+	}
+	if len(curLabels) != len(targetLabels) {
+		return false
+	}
+	for id := range targetLabels {
+		if !curLabels[id] {
+			return false
+		}
+	}
+	return true
+}
+
 // SetStage atomically writes both stateId and labelIds for targetStage in a single issueUpdate mutation.
+// When the issue already carries the target state and exact label set, no mutation is sent.
 func (c *LinearClient) SetStage(sm *StageMap, meta *LinearTeamMeta, issue LinearIssue, targetStage string) error {
 	stateID, labelIDs, err := PlanLinearStageUpdate(sm, meta, issue, targetStage)
 	if err != nil {
 		return err
+	}
+	if linearStageUnchanged(meta, issue, stateID, labelIDs) {
+		return nil
 	}
 	id := issue.ID
 	if id == "" {

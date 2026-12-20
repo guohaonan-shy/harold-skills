@@ -1,6 +1,8 @@
 package issues_test
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -350,4 +352,48 @@ func TestGitHubClosedRepairCommentSupersedePostsBeforeDeleting(t *testing.T) {
 	idx2, err := issues.ReadCommentIndex(p.docs, "26")
 	must(t, err)
 	eq(t, idx2.Has("261"), true)
+}
+
+func TestLocalStageAndCommentIndexCoexist(t *testing.T) {
+	p := docsWith(t, nil, str(linearStageTracker), "")
+
+	must(t, issues.WriteLocalStage(p.docs, "FA-40", ""))
+	if _, err := os.Stat(issues.CommentIndexPath(p.docs, "FA-40")); !os.IsNotExist(err) {
+		t.Fatalf("clearing local stage on non-existent index created file: %v", err)
+	}
+
+	must(t, issues.WriteLocalStage(p.docs, "FA-41", "triage"))
+	must(t, issues.RecordComment(p.docs, "FA-41", "c-1", "2026-01-01T00:01:00Z"))
+	must(t, issues.RecordComment(p.docs, "FA-41", "c-2", "2026-01-01T00:02:00Z"))
+	gotStage, err := issues.ReadLocalStage(p.docs, "FA-41")
+	must(t, err)
+	eq(t, gotStage, "triage")
+
+	srv := newFakeLinearServer()
+	it := srv.addIssue("FA-41", 41, "共存测试", "Backlog", []string{"triage"})
+	it.Comments = []fakeLinearComment{
+		{ID: "c-1", Body: "旧评论", CreatedAt: "2026-01-01T00:01:00Z"},
+		{ID: "c-2", Body: "新评论", CreatedAt: "2026-01-01T00:02:00Z"},
+	}
+	r := runLinear(p, nil, nil, srv, "clean", p.docs, "FA-41")
+	eq(t, r.code, 0, r.err)
+	idx, err := issues.ReadCommentIndex(p.docs, "FA-41")
+	must(t, err)
+	eq(t, idx.Stage, "triage")
+	eq(t, len(idx.Comments), 1)
+	eq(t, idx.Comments[0].ID, "c-2")
+
+	must(t, issues.WriteLocalStage(p.docs, "FA-41", ""))
+	idx, err = issues.ReadCommentIndex(p.docs, "FA-41")
+	must(t, err)
+	eq(t, idx.Stage, "")
+	eq(t, len(idx.Comments), 1)
+	eq(t, idx.Comments[0].ID, "c-2")
+
+	badPath := issues.CommentIndexPath(p.docs, "FA-42")
+	must(t, os.MkdirAll(filepath.Dir(badPath), 0o755))
+	must(t, os.WriteFile(badPath, []byte("{not-json"), 0o644))
+	if _, err := issues.ReadLocalStage(p.docs, "FA-42"); err == nil {
+		t.Fatalf("expected error on corrupted JSON, got nil")
+	}
 }
