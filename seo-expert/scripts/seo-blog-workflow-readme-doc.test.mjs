@@ -32,7 +32,7 @@ test('seo-expert/README.md has a blog workflow section with the four steps (the 
   assert.ok(BLOG, 'a "## The blog workflow" section exists');
   assert.match(BLOG, /four steps/);
   assert.match(BLOG, /\*\*Brief\*\*[\s\S]*makes no images/);
-  assert.match(BLOG, /\*\*Draft, then a revision loop\*\*[\s\S]*`dyna seo writing lint`/);
+  assert.match(BLOG, /\*\*Draft, then a revision loop\*\*[\s\S]*`dyna writer lint`/);
   assert.match(BLOG, /\*\*Images, after the loop\*\*[\s\S]*`seo-expert:cover`[\s\S]*`seo-expert:og`[\s\S]*final title and thesis/);
   assert.match(BLOG, /\*\*Publish\*\*[\s\S]*`dyna seo check`/);
   const order = ['**Brief**', '**Draft, then a revision loop**', '**Images, after the loop**', '**Publish**'].map((h) => BLOG.indexOf(h));
@@ -54,7 +54,7 @@ test('the README names what a project writes: the 写作 and 配图 keys of SEO.
 });
 
 test('the skills table lists seo-writing, cover, and og, and the writing lint under seo-writing', () => {
-  assert.match(README, /\| `seo-writing` \|[^\n]*`dyna seo writing lint`/);
+  assert.match(README, /\| `seo-writing` \|[^\n]*`dyna writer lint`/);
   assert.match(README, /\| `cover` \|/);
   assert.match(README, /\| `og` \|/);
 });

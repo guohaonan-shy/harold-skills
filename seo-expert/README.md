@@ -40,7 +40,7 @@ Site configurations and local ledgers live under a user-level workspace director
 | `competitor-analysis` | Analyze a single competitor or a multi-competitor market landscape (organic footprint, ranked keywords, content patterns, backlinks, and gaps) |
 | `keyword-research` | Discover keyword opportunities from seeds, verify merged search volumes (`dyna seo merged-volume`), evaluate SERPs, and prioritize |
 | `keyword-clustering` | Group keywords by SERP intent, map clusters to existing or new pages, and detect cannibalization (excluding brand queries) |
-| `seo-writing` | Write content briefs, draft or rewrite articles from briefs with a `dyna seo writing lint` + cold-read writing-judge revision loop, polish passages, and keep multilingual mirrors aligned |
+| `seo-writing` | Write content briefs, draft or rewrite articles from briefs with a `dyna writer lint` + cold-read writing-judge revision loop, polish passages, and keep multilingual mirrors aligned |
 | `cover` | Generate or render 1600×900 blog cover and hero images from `SEO.md` 「配图」 and `DESIGN.md` `blog-cover` sets (or the default recipe) with safe-zone crop checks |
 | `og` | Render 1200×630 OG share cards via `dyna seo og render` from built-in layouts (`poster`, `split`, `block`) or a project's own layout directory, driven by `DESIGN.md` tokens and `og-card` |
 
@@ -49,7 +49,7 @@ Site configurations and local ledgers live under a user-level workspace director
 Content articles move through four steps:
 
 1. **Brief** (`seo-expert:seo-writing` brief branch): research the target keyword, inspect the top 10 SERP pages and existing site pages, run premise checks, and propose angle candidates. The brief makes no images.
-2. **Draft, then a revision loop** (`seo-expert:seo-writing`): write from the brief and revise up to three rounds using `dyna seo writing lint` (plus optional `补充 lint`) and a cold-read writing judge (plus optional `第二评委`). Local findings are fixed in place; any `premise` finding stops the loop and is handed back verbatim with the writing judge's own words so a human decides the angle or thesis.
+2. **Draft, then a revision loop** (`seo-expert:seo-writing`): write from the brief and revise up to three rounds using `dyna writer lint` (plus optional `补充 lint`) and a cold-read writing judge (plus optional `第二评委`). Local findings are fixed in place; any `premise` finding stops the loop and is handed back verbatim with the writing judge's own words so a human decides the angle or thesis.
 3. **Images, after the loop** (`seo-expert:cover`, `seo-expert:og`): once the loop ends cleanly (or hits three rounds without `premise`), generate the cover and OG share card from the final title and thesis and write their frontmatter fields.
 4. **Publish** (`seo-expert:seo-publish`): verify content scope (`dyna seo scope`) and build artifacts (`dyna seo check`) before merge, then verify live pages (`dyna seo verify-live --wait`), record to the local ledger (`dyna seo record`), and track target keywords after deploy.
 
