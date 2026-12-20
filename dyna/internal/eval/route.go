@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/claudestream"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/trace"
 )
@@ -550,6 +551,42 @@ func frontmatterNameOf(skillMd string) string {
 	return s
 }
 
+// PluginSkills returns sorted unique `<plugin>:<name>` skills for every SKILL.md under `<pluginRoot>/skills/`.
+// Supports both categorized (`skills/<category>/<skill>/SKILL.md`) and flat (`skills/<skill>/SKILL.md`) layouts.
+func PluginSkills(pluginRoot string) []string {
+	plugin := pluginNameOf(pluginRoot, "")
+	skillsDir := filepath.Join(pluginRoot, "skills")
+	seen := map[string]bool{}
+	var out []string
+	_ = filepath.WalkDir(skillsDir, func(p string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() || d.Name() != "SKILL.md" {
+			return nil
+		}
+		b, readErr := os.ReadFile(p)
+		if readErr != nil {
+			return nil
+		}
+		name := frontmatterNameOf(string(b))
+		if name == "" {
+			name = filepath.Base(filepath.Dir(p))
+		}
+		if name == "" {
+			return nil
+		}
+		full := name
+		if plugin != "" {
+			full = plugin + ":" + name
+		}
+		if !seen[full] {
+			seen[full] = true
+			out = append(out, full)
+		}
+		return nil
+	})
+	sort.Strings(out)
+	return out
+}
+
 // ModelInvocableSkills returns sorted `<plugin>:<name>` skills under `<pluginRoot>/skills/<category>/<skill>/SKILL.md`
 // whose frontmatter does not set `disable-model-invocation: true`.
 func ModelInvocableSkills(pluginRoot string) []string {
@@ -989,6 +1026,9 @@ func InitOf(streamPath string) *StreamInit {
 			}
 			return &StreamInit{Skills: skills, Plugins: plugins}
 		}
+		if agyEv := claudestream.ParseAgyEvent(line); agyEv != nil && agyEv.Event == "init" {
+			return &StreamInit{Skills: []string{}, Plugins: []RoutePlugin{}}
+		}
 	}
 	return nil
 }
@@ -1029,6 +1069,7 @@ type RouteCaseResult struct {
 // RouteCacheFile is the JSON file written to `<repo>/.tmp/route/<fingerprint>.json`.
 type RouteCacheFile struct {
 	Fingerprint string                     `json:"fingerprint"`
+	Harness     string                     `json:"harness,omitempty"`
 	Head        *string                    `json:"head"`
 	Model       *string                    `json:"model"`
 	RanAt       string                     `json:"ranAt"`
@@ -1161,6 +1202,11 @@ func routeCaseForHash(c RouteCase) map[string]any {
 // ContentFingerprint computes the 64-hex SHA-256 fingerprint of pluginDir files (working tree, excluding gitignored and
 // `*.test.mjs`), selected cases, and model key. Returns error when pluginDir is not inside a git repository.
 func ContentFingerprint(pluginDir string, cases []RouteCase, model string) (string, error) {
+	return ContentFingerprintForHarness(pluginDir, cases, model, HarnessClaude)
+}
+
+// ContentFingerprintForHarness computes the 64-hex SHA-256 fingerprint including harness isolation when harness is non-default.
+func ContentFingerprintForHarness(pluginDir string, cases []RouteCase, model, harness string) (string, error) {
 	listedBytes, err := gitCmd(pluginDir, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
 	if err != nil {
 		return "", err
@@ -1203,6 +1249,9 @@ func ContentFingerprint(pluginDir string, cases []RouteCase, model string) (stri
 		fmt.Fprintf(h, "%s\x00%s\n", c.Name, canonicalJSON(routeCaseForHash(c)))
 	}
 	fmt.Fprintf(h, "model\x00%s\n", model)
+	if harness != "" && harness != HarnessClaude {
+		fmt.Fprintf(h, "harness\x00%s\n", harness)
+	}
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
