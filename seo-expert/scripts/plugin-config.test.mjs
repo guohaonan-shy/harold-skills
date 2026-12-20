@@ -67,13 +67,13 @@ test('skills and references carry no host-specific plugin variables or mcp__plug
   assert.deepEqual(hits, [], `\n${hits.join('\n')}`);
 });
 
-test('the plugin ships all 13 skills and 6 direction agents', () => {
+test('the plugin ships all 11 skills and 6 direction agents', () => {
   const skills = readdirSync(join(pluginRoot, 'skills'), { withFileTypes: true })
     .filter((d) => d.isDirectory() && existsSync(join(pluginRoot, 'skills', d.name, 'SKILL.md')))
     .map((d) => d.name)
     .sort();
   assert.deepEqual(skills, [
-    'competitor-analysis', 'cover', 'keyword-clustering', 'keyword-research', 'og',
+    'competitor-analysis', 'keyword-clustering', 'keyword-research',
     'seo-audit', 'seo-coach', 'seo-geo', 'seo-outreach', 'seo-publish', 'seo-scan', 'seo-setup', 'seo-writing',
   ]);
   const agents = readdirSync(join(pluginRoot, 'agents'))

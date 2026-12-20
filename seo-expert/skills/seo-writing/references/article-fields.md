@@ -1,10 +1,19 @@
-# 封面和 OG 的字段、FAQ 超出项目规范
+# 封面和 OG 的字段、待出图参数、FAQ 超出项目规范
 
-第 4 步「写」的「封面和 OG 的字段」和写作细则的「FAQ」这两处只有部分运行才走到：存量 brief 的「配图」一节列了图，读「封面和 OG 的字段」；FAQ 条数超出项目规范，读「FAQ 超出项目规范」。
+第 4 步「写」的「封面和 OG 的字段」、第 6 步「待出图参数」和写作细则的「FAQ」只有部分运行才走到：存量 brief 的「配图」一节列了图，读「封面和 OG 的字段」；按 brief 写完新文且无 `premise` / `ask-author`、非存量 brief 已有图时，读「待出图参数」；FAQ 条数超出项目规范，读「FAQ 超出项目规范」。
+
+## 待出图参数
+
+按 brief 写且无 `premise` / `ask-author`、且非存量 brief 已有图时，第 6 步交回附结构化块「**待出图参数**」，交给上层调用方串联出图并按封面/OG 字段写回各语言版本 frontmatter：
+
+- **文章终稿信息**：各语言终稿路径、最终 `title`、`slug`、一句话核心论点、摘要（`description`）、语言列表、文章类型原值（`writing.typeField` 的值）。
+- **站点配图配置**：原样透传 `dyna seo parse` 读出的 `SEO.md`「配图」节 6 项（`dir`、`tool`、`coverField`、`ogField`、`designMd`、`ogAssets`），缺项标空。
+
+完成条件：交回包含上述全部文章终稿信息与 6 项配图配置（缺项标空）。
 
 ## 封面和 OG 的字段
 
-新写的文章，图在 SKILL.md 第 5 步改稿循环之后由 `cover`、`og` 出，直接进图片目录、写 frontmatter，不走这一节。下面是存量 brief 已出好图时的做法：
+新写的文章不走这一节，改稿循环后由 SKILL.md 第 6 步把「待出图参数」交回上层调用方出图并写回 frontmatter。下面是存量 brief 已出好图时的做法：
 
 1. 把 brief「配图」一节列的图，从存量 brief 指定的配图目录拷进 `SEO.md`「配图」节的图片目录（`dyna seo scope --image-dir` 校验过的那个）。
 2. 把封面、OG 的路径写进各语言版本的 frontmatter，字段名取 `SEO.md`「配图」节的封面字段、OG 字段，写法照同一篇文章里别的图片。
