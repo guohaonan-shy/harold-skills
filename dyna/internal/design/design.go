@@ -7,6 +7,8 @@
 package design
 
 import (
+	"io"
+
 	"github.com/spf13/cobra"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/acceptance"
@@ -17,6 +19,7 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/flow"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/intent"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/lint"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/og"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/part"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/query"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/reference"
@@ -30,7 +33,9 @@ import (
 // Deps is what the module reaches outside the process for.
 type Deps struct {
 	// Env reads environment variables; nil means the process's.
-	Env home.Env
+	Env    home.Env
+	Stdout io.Writer
+	Stderr io.Writer
 	// DesignMD is the official DESIGN.md tool; nil means the real one.
 	DesignMD designmd.CLI
 }
@@ -40,7 +45,7 @@ func Command() *cobra.Command { return CommandWith(Deps{}) }
 
 // CommandWith is the `design` module.
 func CommandWith(d Deps) *cobra.Command {
-	root := registry.Group("design", "设计档案与设计流程的检查：档案校验、查询、归档、长页分段拍摄；上线前验收的结果；清扫记录；建画布、画布 lint、意图文件、评委一轮、流程图、量外部参考、DESIGN.md")
+	root := registry.Group("design", "设计档案与设计流程的检查：档案校验、查询、归档、长页分段拍摄；上线前验收的结果；清扫记录；建画布、画布 lint、意图文件、评委一轮、流程图、量外部参考、DESIGN.md、OG 分享卡")
 	archive := registry.Group("archive", "设计档案（docs/design/prod/）：check 校验、query 查询、write 归档、sections 长页分段拍摄")
 	archive.AddCommand(check.Command(), query.Command(), write.Command(), sections.Command())
 
@@ -51,6 +56,6 @@ func CommandWith(d Deps) *cobra.Command {
 	intents := registry.Group("intent", "意图文件（design/tmp/<spec-slug>/intent.md）：check 校验格式")
 	intents.AddCommand(intent.Command())
 
-	root.AddCommand(acceptance.Command(), archive, sweep.Command(), canvas.Command(), lint.Command(), intents, critics, flows, part.Command(part.Deps{Env: d.Env}), reference.Command(reference.Deps{Env: d.Env}), designmd.Command(designmd.Deps{Env: d.Env, CLI: d.DesignMD}))
+	root.AddCommand(acceptance.Command(), archive, sweep.Command(), canvas.Command(), lint.Command(), intents, critics, flows, og.Command(og.Deps{Env: d.Env, Stdout: d.Stdout, Stderr: d.Stderr}), part.Command(part.Deps{Env: d.Env}), reference.Command(reference.Deps{Env: d.Env}), designmd.Command(designmd.Deps{Env: d.Env, CLI: d.DesignMD}))
 	return root
 }

@@ -35,6 +35,10 @@ func TestRegistryHasTheDesignArchiveAndTestCommandsWithTheirCallers(t *testing.T
 		"design archive sections screen":    registry.CallerSession,
 		"design archive sections cover":     registry.CallerSession,
 		"design archive sections pinned":    registry.CallerSession,
+		"design og layouts":                 registry.CallerSession,
+		"design og html":                    registry.CallerSession,
+		"design og render":                  registry.CallerSession,
+		"design og md5":                     registry.CallerSession,
 		"test fixture design-archive":       registry.CallerTest,
 	}
 	if _, ok := have["mcp design-archive"]; ok {
@@ -97,5 +101,29 @@ func TestQueryAnswersThroughTheCommandTree(t *testing.T) {
 	_, errs, code = run(nil, "design", "archive", "query", dir, "page", "no-such-page")
 	if code != 1 || errs == "" {
 		t.Fatalf("a page that does not exist is exit 1 with the reason: %d %q", code, errs)
+	}
+}
+
+func TestDesignOGAndDeprecatedSeoOGAliasThroughApp(t *testing.T) {
+	assetsDir := t.TempDir()
+	for _, f := range []struct{ name, content string }{
+		{"_shared.css", "body{}"},
+		{"_shared.js", ""},
+		{"poster.html", `<html lang="{{lang}}"><head><style>{{vars}}{{css}}</style></head><body><h1>{{title}}</h1>{{brandHtml}}</body></html>`},
+	} {
+		if err := os.WriteFile(filepath.Join(assetsDir, f.name), []byte(f.content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	designOut, designErr, designCode := run(nil, "design", "og", "layouts", "--assets", assetsDir)
+	seoOut, seoErr, seoCode := run(nil, "seo", "og", "layouts", "--assets", assetsDir)
+	if designCode != 0 || designErr != "" || strings.TrimSpace(designOut) != "poster" {
+		t.Fatalf("design og layouts failed: code=%d out=%q err=%q", designCode, designOut, designErr)
+	}
+	if seoCode != designCode || seoOut != designOut {
+		t.Fatalf("seo og layouts mismatch: code=%d out=%q want=%q", seoCode, seoOut, designOut)
+	}
+	if !strings.Contains(seoErr, "dyna design og") {
+		t.Fatalf("expected deprecation notice on stderr, got %q", seoErr)
 	}
 }

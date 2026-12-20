@@ -16,10 +16,10 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/og"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/jsstr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
-	"github.com/guohaonan-shy/harold-skills/dyna/internal/seo/og"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/seo/writing"
 )
 
@@ -29,6 +29,7 @@ type Deps struct {
 	Env    Env
 	Stdin  io.Reader
 	Stdout io.Writer
+	Stderr io.Writer
 	// Cwd is the directory `scope --base` and `workspace` run in; empty means the process's.
 	Cwd string
 	// Now is the clock; nil means time.Now.
@@ -51,6 +52,13 @@ func (d Deps) out() io.Writer {
 		return os.Stdout
 	}
 	return d.Stdout
+}
+
+func (d Deps) err() io.Writer {
+	if d.Stderr == nil {
+		return os.Stderr
+	}
+	return d.Stderr
 }
 
 func (d Deps) in() io.Reader {
@@ -126,7 +134,7 @@ func Command(d Deps) *cobra.Command {
 		d.workspaceCommand(), d.parseCommand(), d.compareAuditsCommand(), d.allocateCommand(), d.checkCommand(), d.scopeCommand(),
 		d.syncContextCommand(), d.dueCommand(), d.gapsCommand(), d.verifyLiveCommand(),
 		d.recordCommand(), d.provenanceCommand(), d.mergedVolumeCommand(),
-		og.Command(og.Deps{Env: d.env(), Stdout: d.out()}), writing.Command(writing.Deps{Stdout: d.out(), ReadTypes: readWritingTypes}),
+		og.DeprecatedCommand(og.Deps{Env: d.env(), Stdout: d.out(), Stderr: d.err()}), writing.Command(writing.Deps{Stdout: d.out(), ReadTypes: readWritingTypes}),
 	)
 	return root
 }

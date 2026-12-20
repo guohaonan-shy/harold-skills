@@ -112,7 +112,7 @@ func NewRoot(io IO) *cobra.Command {
 	lookupEnv := home.ResolveLookupEnv(io.LookupEnv, io.Env)
 
 	root.AddCommand(issues.Command(issues.Deps{Env: io.Env, Stdin: io.Stdin, Stdout: io.Stdout, GH: io.GH, Git: io.Git, Keyring: io.Keyring, LinearGraphQL: io.LinearGraphQL, LinearFiles: io.LinearFiles}))
-	root.AddCommand(design.CommandWith(design.Deps{Env: io.Env, DesignMD: io.DesignMD}), testcmd.CommandWith(testcmd.Deps{Env: io.Env, Cwd: io.Cwd}))
+	root.AddCommand(design.CommandWith(design.Deps{Env: io.Env, Stdout: io.Stdout, Stderr: io.Stderr, DesignMD: io.DesignMD}), testcmd.CommandWith(testcmd.Deps{Env: io.Env, Cwd: io.Cwd}))
 	root.AddCommand(home.Command(home.Deps{Env: io.Env, LookupEnv: lookupEnv, Stdin: io.Stdin, Stdout: io.Stdout, Cwd: io.Cwd, Now: io.Now}))
 	root.AddCommand(envCommand(io, lookupEnv))
 	root.AddCommand(spec.Command(spec.Deps{Stdout: io.Stdout, Home: func() string { return home.Dir(io.Env) }}))
@@ -124,7 +124,7 @@ func NewRoot(io IO) *cobra.Command {
 	root.AddCommand(dreaming.Command(dreaming.Deps{Stdout: io.Stdout}))
 	root.AddCommand(retro.Command(retro.Deps{Env: io.Env, Stdout: io.Stdout}))
 	root.AddCommand(agent.Command(agent.Deps{Env: io.Env, LookupEnv: lookupEnv, Stdin: io.Stdin, Stdout: io.Stdout, Stderr: io.Stderr}))
-	root.AddCommand(seo.Command(seo.Deps{Env: seo.Env(io.Env), Stdin: io.Stdin, Stdout: io.Stdout, Cwd: io.Cwd, Now: io.Now}))
+	root.AddCommand(seo.Command(seo.Deps{Env: seo.Env(io.Env), Stdin: io.Stdin, Stdout: io.Stdout, Stderr: io.Stderr, Cwd: io.Cwd, Now: io.Now}))
 	root.AddCommand(rt.Command(rt.Deps{Env: io.Env, LookupEnv: lookupEnv, Stdin: io.Stdin, Stdout: io.Stdout, Stderr: io.Stderr, Now: io.Now, Cwd: io.Cwd}))
 	root.AddCommand(session.Command(session.Deps{Env: io.Env, LookupEnv: lookupEnv, Stdout: io.Stdout, Cwd: io.Cwd, GH: io.GH, Keyring: io.Keyring, LinearGraphQL: io.LinearGraphQL}))
 	root.AddCommand(pluginroot.Command(pluginroot.Deps{Env: io.Env, Stdout: io.Stdout}))

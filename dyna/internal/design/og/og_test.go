@@ -1,8 +1,5 @@
 package og
 
-// The assertions of og-render.test.mjs (main), and of og-render-browser.test.mjs through package ui's Chrome (skipped
-// when the machine has none, as the other Chrome tests are).
-
 import (
 	"bytes"
 	"context"
@@ -21,12 +18,13 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/spf13/cobra"
+
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/jsx"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/ui"
 )
 
-// assets is the plugin's own layouts, in this repository.
 var assets, _ = filepath.Abs(filepath.Join("..", "..", "..", "..", "seo-expert", "skills", "og", "assets"))
 
 var pixel, _ = base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
@@ -160,32 +158,43 @@ type result struct {
 	stdout, stderr string
 }
 
-func run(d Deps, args ...string) result {
-	var out bytes.Buffer
+func runCmd(makeCmd func(Deps) *cobra.Command, d Deps, args ...string) result {
+	var out, errb bytes.Buffer
 	d.Stdout = &out
+	d.Stderr = &errb
 	if d.Env == nil {
 		d.Env = func(string) string { return "" }
 	}
-	c := Command(d)
+	c := makeCmd(d)
 	c.SetArgs(args)
 	c.SetOut(&out)
-	c.SetErr(&out)
+	c.SetErr(&errb)
 	r := result{}
 	if err := c.Execute(); err != nil {
 		var ex *nexterr.Exit
 		if errors.As(err, &ex) {
-			r.code, r.stderr = ex.Code, ex.Msg
+			r.code = ex.Code
+			errb.WriteString(ex.Msg)
 		} else {
-			r.code, r.stderr = 1, err.Error()
+			r.code = 1
+			errb.WriteString(err.Error())
 		}
 	}
 	r.stdout = out.String()
+	r.stderr = errb.String()
 	return r
+}
+
+func run(d Deps, args ...string) result {
+	return runCmd(Command, d, args...)
 }
 
 func put(t *testing.T, dir, name string, v any) string {
 	t.Helper()
 	p := filepath.Join(dir, name)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	var b []byte
 	switch x := v.(type) {
 	case []byte:
@@ -234,7 +243,7 @@ func TestTheHTMLCommandWritesTheCardInliningALogoAndSaysWhatFellBack(t *testing.
 func TestABadParamsFileIsExit2ListingTheProblemsAndAMissingOneExit1(t *testing.T) {
 	d := t.TempDir()
 	bad := run(Deps{}, "html", put(t, d, "params.json", map[string]any{"layout": "poster"}), filepath.Join(d, "out.html"), "--assets", assets)
-	if bad.code != 2 || !strings.Contains(bad.stderr, "title") {
+	if bad.code != 2 || !strings.Contains(bad.stderr, "title") || !strings.HasPrefix(bad.stderr, "dyna design og: ") {
 		t.Fatal(bad)
 	}
 	if r := run(Deps{}, "html", filepath.Join(d, "none.json"), filepath.Join(d, "out.html"), "--assets", assets); r.code != 1 {
@@ -253,6 +262,116 @@ func TestABadParamsFileIsExit2ListingTheProblemsAndAMissingOneExit1(t *testing.T
 	}
 }
 
+func TestUsageAndHelpPointToDesignOGAndVisualPlaceholder(t *testing.T) {
+	missingArgs := run(Deps{}, "html")
+	if missingArgs.code != 1 || !strings.Contains(missingArgs.stderr, "dyna design og") {
+		t.Fatalf("expected usage referencing dyna design og, got %+v", missingArgs)
+	}
+	help := run(Deps{}, "render", "--help")
+	if help.code != 0 || !strings.Contains(help.stdout, "dyna design og layouts") || !strings.Contains(help.stdout, "{{visual}}") || strings.Contains(help.stdout, "split 版式") {
+		t.Fatalf("unexpected help text: %+v", help)
+	}
+}
+
+func makeAssetsDir(t *testing.T, root string, sub []string, layoutNames ...string) string {
+	t.Helper()
+	dir := filepath.Join(append([]string{root}, sub...)...)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range layoutNames {
+		put(t, dir, name+".html", "<html></html>")
+	}
+	return dir
+}
+
+func TestAssetsResolutionPrecedence(t *testing.T) {
+	studioRoot := t.TempDir()
+	seoRoot := t.TempDir()
+	ideaRoot := t.TempDir()
+
+	makeAssetsDir(t, ideaRoot, []string{"skills", "og", "assets"}, "idea-og")
+	makeAssetsDir(t, ideaRoot, []string{"skills", "graphic-assets", "assets"}, "idea-ga")
+	makeAssetsDir(t, seoRoot, []string{"skills", "og", "assets"}, "seo-og")
+	makeAssetsDir(t, studioRoot, []string{"skills", "og", "assets"}, "studio-og")
+	makeAssetsDir(t, studioRoot, []string{"skills", "graphic-assets", "assets"}, "studio-ga")
+
+	envMap := func(m map[string]string) func(string) string {
+		return func(k string) string { return m[k] }
+	}
+
+	r := run(Deps{Env: envMap(map[string]string{
+		EnvDesignStudioPluginRoot: studioRoot,
+		EnvSeoExpertPluginRoot:    seoRoot,
+		EnvPluginRoot:             ideaRoot,
+	})}, "layouts")
+	if r.code != 0 || strings.TrimSpace(r.stdout) != "studio-ga" {
+		t.Fatalf("expected studio graphic-assets first, got %+v", r)
+	}
+
+	if err := os.RemoveAll(filepath.Join(studioRoot, "skills", "graphic-assets")); err != nil {
+		t.Fatal(err)
+	}
+	r = run(Deps{Env: envMap(map[string]string{
+		EnvDesignStudioPluginRoot: studioRoot,
+		EnvSeoExpertPluginRoot:    seoRoot,
+		EnvPluginRoot:             ideaRoot,
+	})}, "layouts")
+	if r.code != 0 || strings.TrimSpace(r.stdout) != "studio-og" {
+		t.Fatalf("expected studio og second, got %+v", r)
+	}
+
+	if err := os.RemoveAll(filepath.Join(studioRoot, "skills", "og")); err != nil {
+		t.Fatal(err)
+	}
+	r = run(Deps{Env: envMap(map[string]string{
+		EnvDesignStudioPluginRoot: studioRoot,
+		EnvSeoExpertPluginRoot:    seoRoot,
+		EnvPluginRoot:             ideaRoot,
+	})}, "layouts")
+	if r.code != 0 || strings.TrimSpace(r.stdout) != "seo-og" {
+		t.Fatalf("expected seo-expert og third, got %+v", r)
+	}
+
+	if err := os.RemoveAll(filepath.Join(seoRoot, "skills", "og")); err != nil {
+		t.Fatal(err)
+	}
+	r = run(Deps{Env: envMap(map[string]string{
+		EnvDesignStudioPluginRoot: studioRoot,
+		EnvSeoExpertPluginRoot:    seoRoot,
+		EnvPluginRoot:             ideaRoot,
+	})}, "layouts")
+	if r.code != 0 || strings.TrimSpace(r.stdout) != "idea-ga" {
+		t.Fatalf("expected default root graphic-assets fourth, got %+v", r)
+	}
+
+	if err := os.RemoveAll(filepath.Join(ideaRoot, "skills", "graphic-assets")); err != nil {
+		t.Fatal(err)
+	}
+	r = run(Deps{Env: envMap(map[string]string{
+		EnvDesignStudioPluginRoot: studioRoot,
+		EnvSeoExpertPluginRoot:    seoRoot,
+		EnvPluginRoot:             ideaRoot,
+	})}, "layouts")
+	if r.code != 0 || strings.TrimSpace(r.stdout) != "idea-og" {
+		t.Fatalf("expected default root og fifth, got %+v", r)
+	}
+
+	if err := os.RemoveAll(filepath.Join(ideaRoot, "skills", "og")); err != nil {
+		t.Fatal(err)
+	}
+	none := run(Deps{Env: envMap(map[string]string{
+		EnvDesignStudioPluginRoot: studioRoot,
+		EnvSeoExpertPluginRoot:    seoRoot,
+		EnvPluginRoot:             ideaRoot,
+	})}, "layouts")
+	for _, want := range []string{EnvDesignStudioPluginRoot, EnvSeoExpertPluginRoot, EnvPluginRoot, "--assets"} {
+		if none.code != 1 || !strings.Contains(none.stderr, want) {
+			t.Fatalf("expected exit 1 mentioning %s, got %+v", want, none)
+		}
+	}
+}
+
 func TestLayoutsPrintsTheNamesAndTheAssetsComeFromThePluginRootOrTheFlag(t *testing.T) {
 	r := run(Deps{}, "layouts", "--assets", assets)
 	if r.code != 0 || strings.TrimSpace(r.stdout) != strings.Join(layouts(t), "\n") {
@@ -268,38 +387,46 @@ func TestLayoutsPrintsTheNamesAndTheAssetsComeFromThePluginRootOrTheFlag(t *test
 	if fromRoot.code != 0 || fromRoot.stdout != r.stdout {
 		t.Fatal(fromRoot)
 	}
-	if none := run(Deps{}, "layouts"); none.code != 1 || !strings.Contains(none.stderr, EnvSeoExpertPluginRoot) || !strings.Contains(none.stderr, EnvPluginRoot) || !strings.Contains(none.stderr, "--assets") {
-		t.Fatal(none)
+	none := run(Deps{}, "layouts")
+	for _, want := range []string{EnvDesignStudioPluginRoot, EnvSeoExpertPluginRoot, EnvPluginRoot, "--assets"} {
+		if none.code != 1 || !strings.Contains(none.stderr, want) {
+			t.Fatalf("expected exit 1 mentioning %s, got %+v", want, none)
+		}
 	}
 }
 
-func TestLayoutsUsesSeoExpertPluginRootWithoutIdeaLoop(t *testing.T) {
-	seoRoot := filepath.Join(assets, "..", "..", "..")
-	want := strings.Join(layouts(t), "\n") + "\n"
-
-	onlySeo := run(Deps{Env: func(k string) string {
-		if k == EnvSeoExpertPluginRoot {
-			return seoRoot
-		}
-		return ""
-	}}, "layouts")
-	if onlySeo.code != 0 || onlySeo.stdout != want {
-		t.Fatalf("expected exit 0 with built-in layouts, got %+v", onlySeo)
+func TestDeprecatedCommandDelegatesAndWarnsOnlyOnStderr(t *testing.T) {
+	d := t.TempDir()
+	paramsPath := put(t, d, "params.json", base)
+	pngFile := put(t, d, "card.png", pixel)
+	fakeShoot := func(context.Context, string, bool) (Verdict, []byte, error) {
+		return Verdict{Fit: "ok", Sizes: json.RawMessage(`{"title":72}`)}, pixel, nil
 	}
 
-	emptyIdea := t.TempDir()
-	preferSeo := run(Deps{Env: func(k string) string {
-		switch k {
-		case EnvSeoExpertPluginRoot:
-			return seoRoot
-		case EnvPluginRoot:
-			return emptyIdea
-		default:
-			return ""
-		}
-	}}, "layouts")
-	if preferSeo.code != 0 || preferSeo.stdout != want {
-		t.Fatalf("expected SEO_EXPERT_PLUGIN_ROOT to win over IDEA_LOOP_PLUGIN_ROOT, got %+v", preferSeo)
+	cases := []struct {
+		name string
+		deps Deps
+		args []string
+	}{
+		{"layouts", Deps{}, []string{"layouts", "--assets", assets}},
+		{"html", Deps{}, []string{"html", paramsPath, filepath.Join(d, "out.html"), "--assets", assets}},
+		{"render", Deps{Shoot: fakeShoot}, []string{"render", paramsPath, filepath.Join(d, "rendered.png"), "--assets", assets}},
+		{"md5", Deps{}, []string{"md5", pngFile}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			want := runCmd(Command, tc.deps, tc.args...)
+			got := runCmd(DeprecatedCommand, tc.deps, tc.args...)
+			if got.code != want.code || got.stdout != want.stdout {
+				t.Fatalf("mismatch:\nwant: %+v\ngot:  %+v", want, got)
+			}
+			if !strings.Contains(got.stderr, "dyna design og") {
+				t.Fatalf("expected deprecation warning pointing to dyna design og on stderr, got %q", got.stderr)
+			}
+			if strings.Contains(got.stdout, "已弃用") {
+				t.Fatalf("deprecation notice leaked to stdout: %q", got.stdout)
+			}
+		})
 	}
 }
 

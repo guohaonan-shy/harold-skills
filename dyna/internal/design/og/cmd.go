@@ -25,11 +25,15 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/ui"
 )
 
-// EnvSeoExpertPluginRoot is the seo-expert plugin's directory, set by its launcher (libexec/dyna); the layouts are read
-// from its skills/og/assets/ unless --assets names another directory.
+// EnvDesignStudioPluginRoot is the design-studio plugin's directory, set by its launcher (libexec/dyna); built-in
+// layouts are searched under its skills/graphic-assets/assets/ and skills/og/assets/ unless --assets is given.
+const EnvDesignStudioPluginRoot = "DESIGN_STUDIO_PLUGIN_ROOT"
+
+// EnvSeoExpertPluginRoot is the seo-expert plugin's directory, set by its launcher (libexec/dyna); built-in layouts
+// are read from its skills/og/assets/ as a transition fallback when EnvDesignStudioPluginRoot does not provide them.
 const EnvSeoExpertPluginRoot = "SEO_EXPERT_PLUGIN_ROOT"
 
-// EnvPluginRoot is the fallback plugin directory environment variable when EnvSeoExpertPluginRoot is unset.
+// EnvPluginRoot is the fallback plugin directory environment variable when neither plugin-specific root provides layouts.
 const EnvPluginRoot = "IDEA_LOOP_PLUGIN_ROOT"
 
 // Width and Height are the size of an OG card.
@@ -71,6 +75,13 @@ func (d Deps) out() io.Writer {
 	return d.Stdout
 }
 
+func (d Deps) err() io.Writer {
+	if d.Stderr == nil {
+		return os.Stderr
+	}
+	return d.Stderr
+}
+
 // verdictExpr reads the verdict the page's fit script wrote on <html>.
 const verdictExpr = `({ fit: document.documentElement.getAttribute('data-fit'), overflow: document.documentElement.getAttribute('data-overflow'), sizes: JSON.parse(document.documentElement.getAttribute('data-sizes') || '{}') })`
 
@@ -107,28 +118,42 @@ func (d Deps) get(url string) ([]byte, error) {
 }
 
 func fail(code int, format string, a ...any) error {
-	return &nexterr.Exit{Code: code, Msg: "og-render: " + fmt.Sprintf(format, a...)}
+	return &nexterr.Exit{Code: code, Msg: "dyna design og: " + fmt.Sprintf(format, a...)}
 }
 
-const usage = "用法：dyna seo og layouts | html <params.json> <out.html> | render <params.json> <out.png> [--html <out.html>] | md5 <file> [--url <url>]（layouts / html / render 可加 --assets <版式目录>）"
+const usage = "用法：dyna design og layouts | html <params.json> <out.html> | render <params.json> <out.png> [--html <out.html>] | md5 <file> [--url <url>]（layouts / html / render 可加 --assets <版式目录>）"
 
-// assets is the layouts' directory: --assets, else $SEO_EXPERT_PLUGIN_ROOT/skills/og/assets (when present),
-// else pluginroot.Resolve/skills/og/assets.
+func dirExists(p string) bool {
+	st, err := os.Stat(p)
+	return err == nil && st.IsDir()
+}
+
+// assets resolves the layouts directory: --assets, else DESIGN_STUDIO_PLUGIN_ROOT (skills/graphic-assets/assets then
+// skills/og/assets), else SEO_EXPERT_PLUGIN_ROOT (skills/og/assets), else pluginroot.Resolve (same two subpaths).
 func (d Deps) assets(cmd *cobra.Command) (string, error) {
 	if a, _ := cmd.Flags().GetString("assets"); a != "" {
 		return a, nil
 	}
+	if studioRoot := strings.TrimSpace(d.env(EnvDesignStudioPluginRoot)); studioRoot != "" {
+		for _, sub := range [][]string{{"skills", "graphic-assets", "assets"}, {"skills", "og", "assets"}} {
+			if dir := filepath.Join(append([]string{studioRoot}, sub...)...); dirExists(dir) {
+				return dir, nil
+			}
+		}
+	}
 	if seoRoot := strings.TrimSpace(d.env(EnvSeoExpertPluginRoot)); seoRoot != "" {
-		dir := filepath.Join(seoRoot, "skills", "og", "assets")
-		if st, err := os.Stat(dir); err == nil && st.IsDir() {
+		if dir := filepath.Join(seoRoot, "skills", "og", "assets"); dirExists(dir) {
 			return dir, nil
 		}
 	}
-	root := pluginroot.Resolve(d.env)
-	if root == "" {
-		return "", fail(1, "不知道版式模板在哪：%s 与 %s 都没设（经插件的 libexec/dyna 调用会自己设），也没给 --assets <目录>", EnvSeoExpertPluginRoot, EnvPluginRoot)
+	if root := strings.TrimSpace(pluginroot.Resolve(d.env)); root != "" {
+		for _, sub := range [][]string{{"skills", "graphic-assets", "assets"}, {"skills", "og", "assets"}} {
+			if dir := filepath.Join(append([]string{root}, sub...)...); dirExists(dir) {
+				return dir, nil
+			}
+		}
 	}
-	return filepath.Join(root, "skills", "og", "assets"), nil
+	return "", fail(1, "找不到内置版式目录：%s、%s 与 %s 下都没有可用版式目录（经插件的 libexec/dyna 调用会自己设），也没给 --assets <目录>", EnvDesignStudioPluginRoot, EnvSeoExpertPluginRoot, EnvPluginRoot)
 }
 
 func (d Deps) layouts(cmd *cobra.Command) (string, []string, error) {
@@ -197,15 +222,15 @@ func md5Hex(b []byte) string {
 }
 
 const paramsDoc = `params.json（路径相对 params 文件）：
-  layout     版式，dyna seo og layouts 列出的之一（必填）
+  layout     版式，dyna design og layouts 列出的之一（必填）
   title      大标题（必填）
   brand      没有 logo 时显示的名字（必填）
   kicker     小标签（可选）
   sub        一两行副标题（可选）
   site       域名或标语（可选）
   logo       logo 图片文件（可选）
-  image      split 版式的主体图片（可选）
-  stat       split 版式的数字面板 { value, label }（可选）
+  image      含 {{visual}} 占位符版式的主体图片（可选）
+  stat       含 {{visual}} 占位符版式的数字面板 { value, label }（可选）
   colors     { bg, surface, ink, muted, accent, accentInk } 的任意子集；没给的用中性默认值
   font       { family, link }：family 是 CSS font-family 列表，link 是加载它的 https 样式表地址（可选）
   titleSize  { max, min }：标题最大、最小字号（px）；不给就用各版式自己的范围
@@ -219,9 +244,9 @@ func leaf(use, short string, run func(cmd *cobra.Command, args []string) error) 
 	return c
 }
 
-// Command is the `og` group of the seo module.
+// Command is the `og` group of the design module.
 func Command(d Deps) *cobra.Command {
-	root := registry.Group("og", "OG 分享卡：用插件自带的版式，把文章的字和项目的品牌值渲染成 1200×630 的 PNG")
+	root := registry.Group("og", "OG 分享卡：用内置或自定义版式，把文章的字和项目的品牌值渲染成 1200×630 的 PNG")
 
 	layouts := leaf("layouts", "列出版式，一行一个", func(cmd *cobra.Command, args []string) error {
 		_, ls, err := d.layouts(cmd)
@@ -337,8 +362,20 @@ func Command(d Deps) *cobra.Command {
 	md5c.Flags().String("url", "", "预览服务里这张图的地址")
 
 	for _, c := range []*cobra.Command{layouts, html, render} {
-		c.Flags().String("assets", "", "版式目录；不给就用插件的 skills/og/assets（"+EnvPluginRoot+" 由插件的 libexec/dyna 设）")
+		c.Flags().String("assets", "", "版式目录；不给就依次查找 "+EnvDesignStudioPluginRoot+"、"+EnvSeoExpertPluginRoot+" 与默认插件根目录下的内置版式目录")
 	}
 	root.AddCommand(layouts, html, render, md5c)
+	return root
+}
+
+// DeprecatedCommand returns the `og` command group as a deprecated alias (for `dyna seo og`).
+// Cobra's built-in Deprecated field writes to stdout and would break JSON consumers, so this
+// emits a single notice line to stderr before delegating to the same subcommand implementation.
+func DeprecatedCommand(d Deps) *cobra.Command {
+	root := Command(d)
+	root.Short = "（已弃用，请改用 dyna design og）" + root.Short
+	root.PersistentPreRun = func(*cobra.Command, []string) {
+		fmt.Fprintln(d.err(), "dyna seo og 已弃用，请改用 dyna design og")
+	}
 	return root
 }

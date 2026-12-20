@@ -1,11 +1,11 @@
-// Package og is `dyna seo og`: the OG share card renderer — one JSON of the card's words and the project's brand
+// Package og is `dyna design og`: the OG share card renderer — one JSON of the card's words and the project's brand
 // values in, a 1200×630 PNG out.
 //
-// The `og` skill (skills/seo/og/) ships a few layouts as HTML templates (skills/seo/og/assets/<layout>.html). The
-// templates know nothing about any project: every color, the font, the logo and the words are placeholders. This
-// package fills them (escaping the text, falling back to neutral defaults for what the project did not give), then
-// screenshots the page in a browser (package ui's Chrome). The page fits its own text: every block shrinks from its
-// largest size to its smallest until it fits, and whatever still does not fit is reported, never clipped silently.
+// The layouts are HTML templates (<layout>.html) with shared _shared.css and _shared.js. The templates know nothing
+// about any project: every color, the font, the logo and the words are placeholders. This package fills them (escaping
+// the text, falling back to neutral defaults for what the project did not give), then screenshots the page in a browser
+// (package ui's Chrome). The page fits its own text: every block shrinks from its largest size to its smallest until it
+// fits, and whatever still does not fit is reported, never clipped silently.
 //
 // The deterministic core (Layouts, Normalize, DetectLang, RenderHTML) is pure but for reading the templates and the
 // pictures, and is unit-tested.
