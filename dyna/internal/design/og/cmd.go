@@ -121,7 +121,7 @@ func fail(code int, format string, a ...any) error {
 	return &nexterr.Exit{Code: code, Msg: "dyna design og: " + fmt.Sprintf(format, a...)}
 }
 
-const usage = "用法：dyna design og layouts | html <params.json> <out.html> | render <params.json> <out.png> [--html <out.html>] | md5 <file> [--url <url>]（layouts / html / render 可加 --assets <版式目录>）"
+const usage = "用法：dyna design og layouts | html <params.json> <out.html> | render <params.json> <out.png> [--html <out.html>] | md5 <file> [--url <url>] | sheet <out.png> <item>... [--cols <n>] [--width <px>] [--title <text>]（layouts / html / render 可加 --assets <版式目录>）"
 
 func dirExists(p string) bool {
 	st, err := os.Stat(p)
@@ -361,10 +361,55 @@ func Command(d Deps) *cobra.Command {
 	})
 	md5c.Flags().String("url", "", "预览服务里这张图的地址")
 
+	sheet := leaf("sheet <out.png> <item>...", "把多张 PNG 合成带风格标签的网格对比图：写出 PNG，打印 {png, count, cols, rows, width, height}", func(cmd *cobra.Command, args []string) error {
+		if len(args) < 2 {
+			return &nexterr.Exit{Code: 1, Msg: usage}
+		}
+		cols, _ := cmd.Flags().GetInt("cols")
+		if cols <= 0 {
+			return fail(1, "--cols 必须为正整数，收到 %d", cols)
+		}
+		width, _ := cmd.Flags().GetInt("width")
+		if width < SheetMinWidth || width > SheetMaxWidth {
+			return fail(1, "--width 必须在 [%d, %d] 范围内，收到 %d", SheetMinWidth, SheetMaxWidth, width)
+		}
+		title, _ := cmd.Flags().GetString("title")
+
+		items := make([]SheetItem, 0, len(args)-1)
+		for _, raw := range args[1:] {
+			items = append(items, ParseSheetItem(raw))
+		}
+		res, err := ComposeSheet(items, SheetOptions{Cols: cols, Width: width, Title: title})
+		if err != nil {
+			if errors.Is(err, ErrInvalidPNG) {
+				return fail(2, "%v", err)
+			}
+			return fail(1, "%v", err)
+		}
+		if err := os.WriteFile(args[0], res.PNG, 0o644); err != nil {
+			return fail(1, "%v", err)
+		}
+		return d.printJSON(struct {
+			PNG    string `json:"png"`
+			Count  int    `json:"count"`
+			Cols   int    `json:"cols"`
+			Rows   int    `json:"rows"`
+			Width  int    `json:"width"`
+			Height int    `json:"height"`
+		}{args[0], res.Count, res.Cols, res.Rows, res.Width, res.Height})
+	})
+	sheet.Long = sheet.Short + "\n\n" + `参数：
+  <out.png>  输出对比图 PNG 路径
+  <item>...  输入 PNG 项（至少 1 个）；含 "=" 且左侧非空时按首个 "=" 拆分为 <label>=<path>，否则取文件名主干作标签
+退出码：0 写出了；1 用法、标志超范围、读不到输入或写失败；2 输入文件不是合法 PNG`
+	sheet.Flags().Int("cols", SheetDefaultCols, "每行列数（正整数，默认 2）")
+	sheet.Flags().Int("width", SheetDefaultWidth, "单格缩略图宽度（px，100–2400，默认 600）")
+	sheet.Flags().String("title", "", "顶部总标题文字（可选）")
+
 	for _, c := range []*cobra.Command{layouts, html, render} {
 		c.Flags().String("assets", "", "版式目录；不给就依次查找 "+EnvDesignStudioPluginRoot+"、"+EnvSeoExpertPluginRoot+" 与默认插件根目录下的内置版式目录")
 	}
-	root.AddCommand(layouts, html, render, md5c)
+	root.AddCommand(layouts, html, render, md5c, sheet)
 	return root
 }
 

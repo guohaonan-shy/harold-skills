@@ -39,6 +39,7 @@ func TestRegistryHasTheDesignArchiveAndTestCommandsWithTheirCallers(t *testing.T
 		"design og html":                    registry.CallerSession,
 		"design og render":                  registry.CallerSession,
 		"design og md5":                     registry.CallerSession,
+		"design og sheet":                   registry.CallerSession,
 		"test fixture design-archive":       registry.CallerTest,
 	}
 	if _, ok := have["mcp design-archive"]; ok {

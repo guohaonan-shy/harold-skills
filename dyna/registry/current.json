@@ -1299,6 +1299,48 @@
       ]
     },
     {
+      "command": "design og sheet",
+      "module": "design",
+      "use": "sheet <out.png> <item>...",
+      "summary": "把多张 PNG 合成带风格标签的网格对比图：写出 PNG，打印 {png, count, cols, rows, width, height}",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "out.png",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "item",
+          "kind": "positional",
+          "required": true,
+          "variadic": true
+        },
+        {
+          "name": "cols",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "每行列数（正整数，默认 2）"
+        },
+        {
+          "name": "title",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "顶部总标题文字（可选）"
+        },
+        {
+          "name": "width",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "单格缩略图宽度（px，100–2400，默认 600）"
+        }
+      ]
+    },
+    {
       "command": "design part finish",
       "module": "design",
       "use": "finish",
@@ -4998,6 +5040,48 @@
           "required": false,
           "value": "string",
           "description": "同时把填好的 HTML 写到这个文件"
+        }
+      ]
+    },
+    {
+      "command": "seo og sheet",
+      "module": "seo",
+      "use": "sheet <out.png> <item>...",
+      "summary": "把多张 PNG 合成带风格标签的网格对比图：写出 PNG，打印 {png, count, cols, rows, width, height}",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "out.png",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "item",
+          "kind": "positional",
+          "required": true,
+          "variadic": true
+        },
+        {
+          "name": "cols",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "每行列数（正整数，默认 2）"
+        },
+        {
+          "name": "title",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "顶部总标题文字（可选）"
+        },
+        {
+          "name": "width",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "单格缩略图宽度（px，100–2400，默认 600）"
         }
       ]
     },
