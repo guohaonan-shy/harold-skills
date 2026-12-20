@@ -98,13 +98,13 @@ func TestTwoRunsInOneMonthAreTwoLines(t *testing.T) {
 func TestAFailingRunKeepsExitAndTheFirstLineOfStderrCutTo200Characters(t *testing.T) {
 	home := t.TempDir()
 	env := map[string]string{"HOME": home}
-	// an unknown module: the message is one line and carries what was typed
-	_, errs, code := logged(t, env, nil, "bogus")
+	// a short error (< 200 chars): the message is one line and kept intact
+	_, errs, code := logged(t, env, nil, "version", "--bogus")
 	if code == 0 {
-		t.Fatal("an unknown module must fail")
+		t.Fatal("an unknown flag must fail")
 	}
 	l := lines(t, home, time.Now().Local().Format("2006-01"))
-	if len(l) != 1 || l[0]["exit"] != float64(code) || l[0]["command"] != "bogus" {
+	if len(l) != 1 || l[0]["exit"] != float64(code) || l[0]["command"] != "version" {
 		t.Fatal(l)
 	}
 	if l[0]["error"] != strings.Split(errs, "\n")[0] {

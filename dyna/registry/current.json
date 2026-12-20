@@ -4617,6 +4617,151 @@
       ]
     },
     {
+      "command": "research balance",
+      "module": "research",
+      "use": "balance",
+      "summary": "查询当前 Monid 工作区余额与冻结额",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "timeout",
+          "kind": "flag",
+          "required": false,
+          "value": "duration",
+          "description": "单次请求及异步轮询超时时间"
+        }
+      ]
+    },
+    {
+      "command": "research discover",
+      "module": "research",
+      "use": "discover <query>",
+      "summary": "检索 Monid 端点目录（默认仅返回免费端点，--all 查看全量目录与价格）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "query",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "all",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "查看全量目录与价格（仅查看，不放开付费执行）"
+        },
+        {
+          "name": "limit",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "最多返回的端点数量"
+        },
+        {
+          "name": "timeout",
+          "kind": "flag",
+          "required": false,
+          "value": "duration",
+          "description": "单次请求及异步轮询超时时间"
+        }
+      ]
+    },
+    {
+      "command": "research inspect",
+      "module": "research",
+      "use": "inspect <provider> <endpoint>",
+      "summary": "查看 Monid 端点的输入 schema、标签与价格信息",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "provider",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "endpoint",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "timeout",
+          "kind": "flag",
+          "required": false,
+          "value": "duration",
+          "description": "单次请求及异步轮询超时时间"
+        }
+      ]
+    },
+    {
+      "command": "research login",
+      "module": "research",
+      "use": "login",
+      "summary": "将 Monid API key 存入系统钥匙串（仅支持交互式无回显终端或标准输入，禁止命令行传明文）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "timeout",
+          "kind": "flag",
+          "required": false,
+          "value": "duration",
+          "description": "单次请求及异步轮询超时时间"
+        }
+      ]
+    },
+    {
+      "command": "research run",
+      "module": "research",
+      "use": "run <provider> <endpoint>",
+      "summary": "执行 Monid 免费端点（执行前实时校验免费标签或零价格，非免费直接拒绝）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "provider",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "endpoint",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "input",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "JSON 格式的请求输入"
+        },
+        {
+          "name": "input-file",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "从 JSON 文件读取请求输入"
+        },
+        {
+          "name": "output",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "将完整结果写入指定文件，标准输出仅打印路径与字节数摘要"
+        },
+        {
+          "name": "timeout",
+          "kind": "flag",
+          "required": false,
+          "value": "duration",
+          "description": "单次请求及异步轮询超时时间"
+        }
+      ]
+    },
+    {
       "command": "retro digest",
       "module": "retro",
       "use": "digest <transcript.jsonl>",
