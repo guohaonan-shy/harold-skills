@@ -143,8 +143,11 @@ func TestNewFormatViolationsFailLintWithExit1AndHookWithExit2(t *testing.T) {
 	rawHex6 := validMinimalDesignMD + "\n强调色写成 #1d4ed8。\n"
 	rawHex8 := validMinimalDesignMD + "\n半透明色 #1d4ed8cc。\n"
 	rawHex3Alpha := validMinimalDesignMD + "\n短色号 #abc。\n"
+	rawHexInFence := validMinimalDesignMD + "\n```css\n:root { --brand: #1d4ed8; }\n```\n"
 	rawTable := validMinimalDesignMD + "\n| 级 | 大小 |\n|---|---|\n| sm | 12px |\n| md | 1rem |\n| lg | 24px |\n"
+	rawTableTwoCol := validMinimalDesignMD + "\n级 | 大小\n---|---\nsm | 12px\nmd | 1rem\nlg | 24px\n"
 	rawList := validMinimalDesignMD + "\n- 小间距：8px\n- 中间距：16px\n- 大间距：2rem\n"
+	rawListOrderedParen := validMinimalDesignMD + "\n1) 小间距：8px\n2) 中间距：16px\n3) 大间距：2rem\n"
 	dateISO := validMinimalDesignMD + "\n2026-07-16 确认首页例外。\n"
 	dateCN := validMinimalDesignMD + "\n2026年7月 起允许阴影。\n"
 	pagePrecedentEN := validMinimalDesignMD + "\n保留一条 named exception。\n"
@@ -162,8 +165,11 @@ func TestNewFormatViolationsFailLintWithExit1AndHookWithExit2(t *testing.T) {
 		{"raw-hex-6", rawHex6, "no-raw-values"},
 		{"raw-hex-8", rawHex8, "no-raw-values"},
 		{"raw-hex-3-alpha", rawHex3Alpha, "no-raw-values"},
+		{"raw-hex-in-fenced-code-block", rawHexInFence, "no-raw-values"},
 		{"raw-table-px-rem", rawTable, "no-raw-values"},
+		{"raw-table-two-col-no-outer-pipes", rawTableTwoCol, "no-raw-values"},
 		{"raw-list-px-rem", rawList, "no-raw-values"},
+		{"raw-list-ordered-paren", rawListOrderedParen, "no-raw-values"},
 		{"date-iso", dateISO, "no-date-or-page-precedent"},
 		{"date-cn", dateCN, "no-date-or-page-precedent"},
 		{"page-precedent-en", pagePrecedentEN, "no-date-or-page-precedent"},

@@ -49,7 +49,7 @@ var (
 	rawURLRe           = regexp.MustCompile(`https?://\S+`)
 	filePointerRe      = regexp.MustCompile(`@[A-Za-z0-9_./~-]+`)
 	pxRemRe            = regexp.MustCompile(`(?i)\d+(?:\.\d+)?(?:px|rem)`)
-	listItemRe         = regexp.MustCompile(`^[ \t]*(?:[-*+]|\d+\.)[ \t]+`)
+	listItemRe         = regexp.MustCompile(`^[ \t]*(?:[-*+]|\d+[.)])[ \t]+`)
 	dateISORe          = regexp.MustCompile(`(?:^|[^0-9A-Za-z_])(20\d{2}[-/.]\d{1,2}(?:[-/.]\d{1,2})?)(?:$|[^0-9A-Za-z_])`)
 	dateCNRe           = regexp.MustCompile(`20\d{2}\s*年\s*\d{1,2}\s*月(?:\s*\d{1,2}\s*[日号])?`)
 	namedExceptionRe   = regexp.MustCompile(`(?i)(?:^|[^A-Za-z0-9_])named\s+exception(?:$|[^A-Za-z0-9_])`)
@@ -287,28 +287,27 @@ func checkRawValues(lines []string, startLine int, add func(severity, rule strin
 				continue
 			}
 		}
-		if fenceLen > 0 {
-			continue
-		}
-
 		cleaned := stripLinksAndURLs(line)
 		if hex, ok := findBareHex(cleaned); ok {
 			add("error", "no-raw-values", lineNum, fmt.Sprintf("正文禁止出现裸 hex 色号 %s，请改用代码真值指针", hex))
 		}
+		if fenceLen > 0 {
+			continue
+		}
 
 		trimmed := strings.TrimSpace(line)
 		switch {
-		case isTableLine(trimmed):
-			if curKind != blockTable {
-				flushBlock()
-				curKind = blockTable
-				curStart = lineNum
-			}
-			curCount += countPxRem(line)
 		case listItemRe.MatchString(line):
 			if curKind != blockList {
 				flushBlock()
 				curKind = blockList
+				curStart = lineNum
+			}
+			curCount += countPxRem(line)
+		case isTableLine(trimmed):
+			if curKind != blockTable {
+				flushBlock()
+				curKind = blockTable
 				curStart = lineNum
 			}
 			curCount += countPxRem(line)
@@ -322,7 +321,14 @@ func checkRawValues(lines []string, startLine int, add func(severity, rule strin
 }
 
 func isTableLine(trimmed string) bool {
-	return strings.HasPrefix(trimmed, "|") || strings.Count(trimmed, "|") >= 2
+	if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+		return false
+	}
+	if strings.HasPrefix(trimmed, "|") || strings.Count(trimmed, "|") >= 2 {
+		return true
+	}
+	idx := strings.IndexByte(trimmed, '|')
+	return idx > 0 && idx < len(trimmed)-1
 }
 
 func findBareHex(s string) (string, bool) {
