@@ -98,7 +98,6 @@ func TestTwoRunsInOneMonthAreTwoLines(t *testing.T) {
 func TestAFailingRunKeepsExitAndTheFirstLineOfStderrCutTo200Characters(t *testing.T) {
 	home := t.TempDir()
 	env := map[string]string{"HOME": home}
-	// a short error (< 200 chars): the message is one line and kept intact
 	_, errs, code := logged(t, env, nil, "version", "--bogus")
 	if code == 0 {
 		t.Fatal("an unknown flag must fail")

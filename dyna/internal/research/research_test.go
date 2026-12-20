@@ -71,7 +71,6 @@ func envMap(m map[string]string) func(string) string {
 func TestLoginAndBalanceAuthPrecedence(t *testing.T) {
 	kr := newMemKeyring()
 
-	// Missing both env and keyring fails with setup hint.
 	r := runCLI(func(io *app.IO) {
 		io.Research.Keyring = kr
 	}, "research", "balance")
@@ -84,7 +83,6 @@ func TestLoginAndBalanceAuthPrecedence(t *testing.T) {
 		}
 	}
 
-	// Passing API key as positional CLI argument is rejected.
 	r = runCLI(func(io *app.IO) {
 		io.Research.Keyring = kr
 	}, "research", "login", "monid_live_plaintext")
@@ -92,7 +90,6 @@ func TestLoginAndBalanceAuthPrecedence(t *testing.T) {
 		t.Fatalf("expected login with positional arg to fail, got out=%q", r.out)
 	}
 
-	// Login via stdin stores secret without echoing it.
 	keychainSecret := "monid_live_keychain_secret"
 	r = runCLI(func(io *app.IO) {
 		io.Stdin = strings.NewReader(keychainSecret + "\n")
@@ -121,7 +118,6 @@ func TestLoginAndBalanceAuthPrecedence(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	// Keyring key is used when MONID_API_KEY is unset.
 	r = runCLI(func(io *app.IO) {
 		io.Env = envMap(map[string]string{"MONID_API_BASE_URL": srv.URL})
 		io.Research.Keyring = kr
@@ -141,7 +137,6 @@ func TestLoginAndBalanceAuthPrecedence(t *testing.T) {
 		t.Fatalf("unexpected balance payload: %v", bal)
 	}
 
-	// MONID_API_KEY takes precedence over keyring.
 	envSecret := "monid_live_env_override"
 	r = runCLI(func(io *app.IO) {
 		io.Env = envMap(map[string]string{
@@ -283,7 +278,6 @@ func TestRunFreeGuardAndInputOutput(t *testing.T) {
 		"MONID_API_BASE_URL": srv.URL,
 	})
 
-	// Paid endpoint is rejected without calling /v1/run.
 	r := runCLI(func(io *app.IO) {
 		io.Env = baseEnv
 		io.Research.HTTPClient = srv.Client()
@@ -298,7 +292,6 @@ func TestRunFreeGuardAndInputOutput(t *testing.T) {
 		t.Fatalf("paid endpoint must not invoke /v1/run, got %d calls", runCalled)
 	}
 
-	// Missing price & tags fails closed without calling /v1/run.
 	r = runCLI(func(io *app.IO) {
 		io.Env = baseEnv
 		io.Research.HTTPClient = srv.Client()
@@ -310,7 +303,6 @@ func TestRunFreeGuardAndInputOutput(t *testing.T) {
 		t.Fatalf("fail-closed endpoint must not invoke /v1/run, got %d calls", runCalled)
 	}
 
-	// Free-tagged endpoint succeeds with inline -i JSON and returns compact JSON.
 	r = runCLI(func(io *app.IO) {
 		io.Env = baseEnv
 		io.Research.HTTPClient = srv.Client()
@@ -331,7 +323,6 @@ func TestRunFreeGuardAndInputOutput(t *testing.T) {
 		t.Fatalf("unexpected run output: %q", r.out)
 	}
 
-	// Zero-price endpoint succeeds with -f input-file and -o output file.
 	tmpDir := t.TempDir()
 	inPath := filepath.Join(tmpDir, "input.json")
 	outPath := filepath.Join(tmpDir, "nested", "result.json")
@@ -372,7 +363,6 @@ type roundTripFunc func(*http.Request) (*http.Response, error)
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 func TestRetryTransientNetworkAnd5xx(t *testing.T) {
-	// 502 -> 503 -> 200 succeeds after 2 retries with 1s, 3s backoff.
 	attempts := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		attempts++
@@ -408,7 +398,6 @@ func TestRetryTransientNetworkAnd5xx(t *testing.T) {
 		t.Fatalf("backoff sleeps = %v, want %v", sleeps, wantSleeps)
 	}
 
-	// Exhausting 2 retries on 504 stops at 3 attempts and fails.
 	failAttempts := 0
 	srv504 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		failAttempts++
@@ -430,7 +419,6 @@ func TestRetryTransientNetworkAnd5xx(t *testing.T) {
 		t.Fatalf("504 attempts = %d, want 3 (1 initial + 2 retries)", failAttempts)
 	}
 
-	// Transient transport/TLS/timeout error retries and succeeds.
 	netAttempts := 0
 	netClient := &http.Client{
 		Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
@@ -550,7 +538,6 @@ func TestAsync202Polling(t *testing.T) {
 		t.Fatalf("unexpected async output: %q", r.out)
 	}
 
-	// Terminal FAILED status returns non-zero error.
 	srvFail := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch req.URL.Path {

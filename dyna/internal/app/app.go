@@ -244,7 +244,6 @@ func prDeps(io IO) pr.Deps {
 	return d
 }
 
-// researchDeps is the research module's dependencies: what the process already has, and what a test put in IO.Research.
 func researchDeps(io IO) research.Deps {
 	d := io.Research
 	d.Env, d.Stdin, d.Stdout, d.Stderr = io.Env, io.Stdin, io.Stdout, io.Stderr
