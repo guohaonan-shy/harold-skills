@@ -14,7 +14,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
-const doc = readFileSync(join(pluginRoot, 'agents', 'ui-reviewer.md'), 'utf8');
+const doc = readFileSync(join(pluginRoot, 'agents', 'designer-master.md'), 'utf8');
 const acceptance = readFileSync(join(pluginRoot, 'skills', 'check-acceptance', 'SKILL.md'), 'utf8');
 // The archive mode's body lives in design-archive's review-archive reference (#246).
 const archiveDoc = readFileSync(join(pluginRoot, 'skills', 'design-archive', 'references', 'review-archive.md'), 'utf8');
@@ -22,7 +22,7 @@ const archiveDoc = readFileSync(join(pluginRoot, 'skills', 'design-archive', 're
 function section(title, text = doc) {
   const lines = text.split('\n');
   const start = lines.findIndex((l) => l.startsWith(`## ${title}`));
-  assert.ok(start >= 0, `ui-reviewer.md has no "## ${title}" section`);
+  assert.ok(start >= 0, `designer-master.md has no "## ${title}" section`);
   const rest = lines.slice(start + 1);
   const end = rest.findIndex((l) => l.startsWith('## '));
   return rest.slice(0, end < 0 ? undefined : end).map((l, i) => ({ n: start + 2 + i, text: l }));
@@ -64,20 +64,17 @@ test('the acceptance sends a need without a frozen canvas to its own branch by n
   assert.match(text, /design-studio:design-archive[^\n]*「UI 审查：没有冻结画布的需求」/);
 });
 
-test('a need without a frozen canvas sends the light track to check-acceptance\'s light reference instead of saying it again', () => {
+test('a need without a reference board sends the light track to check-acceptance\'s light reference instead of saying it again', () => {
   const noCanvas = readFileSync(join(pluginRoot, 'skills', 'design-archive', 'references', 'review-no-canvas.md'), 'utf8');
-  assert.match(noCanvas, /`picked\.json`[^\n]*design-studio:check-acceptance[^\n]*「没有整页定稿时读」/);
+  assert.match(noCanvas, /design-studio:check-acceptance[^\n]*「没有整页参考板时读」/);
   for (const said of ['shotAnchor', 'humanChanged', '只比对挑中的块']) {
     assert.doesNotMatch(noCanvas, new RegExp(said), `the light track's ${said} is said again here; it lives in check-acceptance's light reference`);
   }
 });
 
-test('light-track acceptance: recognizes picked.json, compares only picked blocks, and skips blocks marked 人后来改了', () => {
+test('light-track acceptance: checks only changed parts without pixel diff, and handles legacy picked.json humanChanged gracefully', () => {
   const light = readFileSync(join(pluginRoot, 'skills', 'check-acceptance', 'references', 'light-track.md'), 'utf8');
-  assert.match(light, /挑中清单[^\n]*`[^`]*picked\.json`/);
-  assert.match(light, /只比画布上选定的那一块和页面里对应的那个零件/);
-  assert.match(light, /不做整页像素比对/);
-  assert.match(light, /shotAnchor/);
+  assert.match(light, /只核本次改动目标，不做整页或逐格像素比对/);
   assert.match(light, /humanChanged: true/);
-  assert.match(light, /人后来改了/);
+  assert.doesNotMatch(light, /dyna ui measure|shotAnchor/);
 });

@@ -1,40 +1,41 @@
-# 阶段一：意图 grill 的一轮
+# 重档：内嵌 Prototype 探索与轻量 Figma 参考板组装
 
-编排者进阶段一读，也是回阶段一时读。阶段一由跟人聊的设计会话直接调 `design-studio:taste` 问出人的偏好并写意图文件全部章节，`uiux-imaginer` 只负责找参考、量尺寸与拆零件。人在场，每轮等人。
+编排者进重档探索与参考板组装时读。本阶段由设计会话直接完成参考调研、内嵌 Prototype 方向探索、写意图文件与组装轻量 Figma 参考板，人在场，每轮等人。
 
 ## 开工先读既有偏好
 
-进阶段一之前，会话与 `uiux-imaginer` 先读三样（有才读）：
+动手前先读三样（有才读）：
 
 - 个人品味文件（`TASTE.md`，调用方给了路径才读）；
-- 项目 `DESIGN.md` 的 `## Taste`；
+- 项目 `DESIGN.md`（审美标杆、全局视觉原则、`Never` 硬红线与品味条目）；
 - 这个页面在设计档案（`docs/design/prod/`）里的「否掉过」。
 
 已排除的做法不再放进候选或反复提议。
 
 ## 第一轮
 
-意图文件还不存在。派 `uiux-imaginer` 做「找参考并备好第一轮候选」：它读需求文件（含友商截图与已有调研）、`PRODUCT.md`、既有偏好和人的原话，照 [reference-lookup.md](reference-lookup.md) 先看友商再看 Mobbin，把第一轮能点的候选零件拆进 `docs/design/tmp/<设计名>/taste/`。
+意图文件还不存在：
 
-会话同时照需求和人的原话起草第一版 `intent.md`：每块一条意图条目，能从需求和人的原话里写出来的先写，写不出来的不编，留到提问。项目没有 `DESIGN.md` 时，「语言」（配色、字体、形状、调性）是第一批意图条目：由你调 `design-studio:design-modeling`（看「新建」）起草，人确认后写入。
+1. **参考调研与拆零件**（按需）：读需求文件（含调用方给的友商截图与已有调研）、`PRODUCT.md`、既有偏好和人的原话，照 [reference-lookup.md](reference-lookup.md) 先看友商再看设计库，把第一轮能点的候选零件拆进 `docs/design/tmp/<设计名>/taste/`。
+2. **起草 `intent.md`**：每块一条意图条目，能从需求和人的原话里写出来的先写，写不出来的不编，留到提问。项目没有 `DESIGN.md` 时，「语言」（配色、字体、形状、调性）是第一批意图条目：调 `design-studio:design-modeling`（看「新建」）起草，人确认后写入。
+3. **主端视口**：读项目 `DESIGN.md` 的主端视口（例：web 为主用桌面 1440）；没有这一行（或没有 `DESIGN.md`），列为第一批要人答的问题问一次，答案调 `design-studio:design-modeling`（看「新建」）写进 `DESIGN.md`，之后不再问。
+4. **明暗默认锁站点那一档**：规则只在 [intent-file.md](intent-file.md) 的「明暗和整体色调」；人要相反的，摆进「这一轮要人定的」。
 
-**主端**：阶段一、二只做产品的主端，视口读项目 `DESIGN.md` 的一行「主端视口」（例：web 为主的写桌面 1440）。没有这一行（或没有 `DESIGN.md`），把它列为第一批要人答的问题，问人一次；答案由你写进 `DESIGN.md`（调 `design-studio:design-modeling`，看它的「新建」），之后不再问。出原型只画主端视口。
-
-**明暗默认锁站点那一档**：规则只在 [intent-file.md](intent-file.md) 的「明暗和整体色调」；人要相反的，你把它摆进「这一轮要人定的」。
-
-第一轮的完成条件：`taste/` 里有第一轮候选零件，完成第一轮提问与意图记录，`intent.md` 过了 `dyna design intent check`，会话画出的主端 `v1` 出了。
+第一轮完成条件：既有偏好已读，首批方向变种（内嵌 Prototype）或候选零件已备好，`intent.md` 过 `dyna design intent check`。
 
 ## 每一轮
 
-1. **调 `design-studio:taste` 直接提问**：走它的「做设计时」入口，传入意图文件、零件目录 `docs/design/tmp/<设计名>/taste/`、`DESIGN.md` 与 `TASTE.md` 路径。照它的流程在对话里直接跟人聊、猜、逼近并记录，不在这里重复它的步骤，也不让 `uiux-imaginer` 写问题或经会话转述原话。需要新参考时再派 `uiux-imaginer` 做「补找参考」。
-2. **写意图文件与搬选中的零件**：由你更新 `intent.md` 全部章节（规则见 [intent-file.md](intent-file.md)），并把选中的零件从 `taste/` 搬进 `canvas/`；人说的执行层决定或放行某条 lint 规则，复述给人确认后写入「人的决定」；人说的跟旧条目矛盾，先把两句并排摆给人问。改完跑 `dyna design intent check`，合格才往下。
-3. **对话内嵌 Prototype 与合入正式画布**：讨论局部细节与「还没定的分叉」时，先用对话内嵌可交互 Prototype 给人对比拍板（遵守 `DESIGN.md` 与已有组件，不在浏览器另开临时标签页）；拍板后照 [drawing.md](drawing.md)「出原型」合进主端正式画布 `canvas/v<N>.html`（只读意图文件文字，不照参考原图画，按 Flow 用 `data-flow-to` 灰色箭头和 `data-desc` 灰色文字串起各 Frame；改已上线界面时并排放一块「现在的样子」）。画完按块截图并落 `notes.md`，核对每条意图条目都能在画布里找到、每处改动都对得上一条意图。
-4. **给人看**：照 `SKILL.md` 的「给人看」，在对话里放这一版的块与本轮要人定的候选或问题。
+1. **调 `design-studio:taste` 提问与逼近**（需要定品味/挑零件时）：走它的「做设计时」入口，传入意图文件、零件目录 `docs/design/tmp/<设计名>/taste/`、`DESIGN.md` 与 `TASTE.md` 路径，在对话里直接跟人聊、猜、逼近并记录。
+2. **对话内嵌 Prototype 挑方向**：针对核心版式、视觉方向或「还没定的分叉」，在对话里出 **2–3 个拉开差距的可交互 HTML Prototype 变种**给人点着挑（须遵守 `DESIGN.md` 并复用已有组件，不在浏览器另开临时对比标签页）。局部单组件/动效需要深磨时，可引导人跑 `/design-studio:polish-details`。
+3. **更新 `intent.md`**：更新全部章节（规则见 [intent-file.md](intent-file.md)），原话逐字抄；人说的执行层决定或放行某条 lint 规则，复述确认后写入「人的决定」；与旧条目矛盾时先并排摆给人问。改完跑 `dyna design intent check`，合格才往下。
+4. **组装轻量 Figma 参考板**：核心方向拍板后，照 [drawing.md](drawing.md) 将多屏关键状态组装进无限缩放参考板 `canvas/v<N>.html`（只读意图文件文字，不照参考原图画；按用户路径用 `data-flow-to` 灰色箭头和 `data-desc` 灰字描述串起各 Frame；改已上线界面时并排放一块「现在的样子」；需要多端参考时在同一张参考板加对应端 Frame）。
+5. **给人看**：照 `SKILL.md` 的「给人看」，在对话里摆内嵌 Prototype 或以 `file://` 打开最新一版参考板供人体验整体用户路径。
 
-## 结束
+## 拍板收尾
 
-人说 grill 结束才进阶段二。结束前再核一遍：意图文件过了校验；每个意图条目有人的原话；「还没定的分叉」已经空了或人说了留着也没关系。三条都过了，告诉人：进入自动打磨，评委自动打分，停下才来找人。
+人看完全局路径并明确拍板后才进入交接（不自动收敛、不替人拍板）。拍板前核对：
+- `intent.md` 过 `dyna design intent check`，每条意图条目有人的原话；
+- 「还没定的分叉」已清空或人明确留待实现期定；
+- 参考板已覆盖拍板的关键状态与用户路径，并过了一遍 [drawing.md](drawing.md)「交付前自检」。
 
-## 回到阶段一
-
-阶段二停下后人提出新的意图问题，只对那一块回阶段一：需要新参考就派 `uiux-imaginer` 补找，由你调 `design-studio:taste` 问清并只改那一块的意图条目，会话照 [drawing.md](drawing.md) 按它出一版原型，其余块一字不动，人说这块结束后再进阶段二。
+三项都过，照 [handoff.md](handoff.md) 清点「已排除」并交回轻量化「设计定稿摘要」。

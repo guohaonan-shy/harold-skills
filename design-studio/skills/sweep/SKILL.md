@@ -48,7 +48,7 @@ description: 设计库的定期清扫。说设计库清扫、打扫设计库时�
 
 ### 4. 提建议
 
-起 `design-studio:design-steward`，范围「对账」，交回的每条建议跑 `dyna design sweep advice add <项目目录> --key <键> --target DESIGN.md --text <一句话>`；键对同一件事每次取同一个（文件、章、短名）。返回 `declined` 的不进报告。调用方给了 `TASTE.md` 的路径，照 `design-studio:taste` 的「提炼模式」无人值守地提，同样只记。`DESIGN.md`、`TASTE.md` 一个字不改。
+照 `design-studio:design-modeling` 的「对账」检查 `DESIGN.md`，每条建议跑 `dyna design sweep advice add <项目目录> --key <键> --target DESIGN.md --text <一句话>`；键对同一件事每次取同一个（文件、章、短名）。返回 `declined` 的不进报告。调用方给了 `TASTE.md` 的路径，照 `design-studio:taste` 的「提炼模式」无人值守地提，同样只记。`DESIGN.md`、`TASTE.md` 一个字不改。
 
 完成条件：每条建议都记了或因说过不要而丢了。
 
