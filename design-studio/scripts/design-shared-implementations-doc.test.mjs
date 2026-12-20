@@ -1,9 +1,3 @@
-/**
- * Tripwire — DESIGN.md's 「代码与资产真值指针」 holds 「共用实现」 entries (with the 5 fields),
- * `sections.md` defines the 4 minimal sections, `reconcile.md` checks dead pointers / missing checks /
- * exemption counts without `@google/design.md` or `design-steward`, `new.md` does not register shared
- * implementations up front, and `feedback.md` writes shared-implementation candidates in the entry shape.
- */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -32,8 +26,6 @@ function section(doc, title, level = 2) {
 }
 
 const FOUR_SECTIONS = ['审美标杆', '全局视觉原则', 'Never', '代码与资产真值指针'];
-
-// --- sections.md: 4 fixed sections & 共用实现 entry ---------------------------------------------------------------
 
 test('sections.md headings match the 4 minimal sections in order', () => {
   const heads = sections.split('\n').filter((l) => l.startsWith('## ')).map((l) => l.slice(3).trim());
@@ -83,8 +75,6 @@ test('sections.md: the example entry uses generic names', () => {
   assert.match(c, /整页加载失败视图/);
 });
 
-// --- Reconcile: shared-implementation checks + minimal lint -------------------------------------------------------
-
 test('reconcile.md: checks 共用实现 dead pointer, missing check, exemption count vs baseline commit, and dyna design md lint', () => {
   assert.match(reconcile, /共用实现/);
   assert.match(reconcile, /`@`[^。\n]*(不在|失效)|(不在|失效)[^。\n]*`@`/);
@@ -98,8 +88,6 @@ test('reconcile.md: checks 共用实现 dead pointer, missing check, exemption c
   assert.doesNotMatch(reconcile, /@google\/design\.md/);
   assert.doesNotMatch(reconcile, /design-steward/);
 });
-
-// --- new.md & feedback.md & SKILL.md ------------------------------------------------------------------------------
 
 test('new.md writes the 4 sections without frontmatter tokens and does not register shared implementations up front', () => {
   assert.match(newRef, /sections\.md/);

@@ -1,8 +1,3 @@
-/**
- * Tripwire — idea-loop's side of DESIGN.md's 「代码与资产真值指针」 and 「共用实现」 entries:
- * the implementer looks up tokens and shared implementations through DESIGN.md's 「代码与资产真值指针」
- * and reaches design-studio:design-modeling by skill name (never by references/ path).
- */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

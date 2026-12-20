@@ -1,9 +1,3 @@
-/**
- * Tripwire — `design-studio:design-modeling` enforces the minimal 4-section Design Harness spec:
- * 4 required sections, 2000-char body limit, no frontmatter token mirror, no `design-steward` calls,
- * visual approval cards (side-by-side render + Why + scope), legacy migration flow, 6 references
- * with no broken links, and old 3 references removed.
- */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -207,4 +201,19 @@ test('a compliant 4-section DESIGN.md passes dyna design md lint (0 errors) and 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('taste skill and taste-file.md drop retired DESIGN.md token and ## Taste references', () => {
+  const tasteSkill = readFileSync(join(pluginRoot, 'skills', 'taste', 'SKILL.md'), 'utf8');
+  const tasteFile = readFileSync(join(pluginRoot, 'skills', 'taste', 'references', 'taste-file.md'), 'utf8');
+
+  for (const [name, doc] of [['taste/SKILL.md', tasteSkill], ['taste/references/taste-file.md', tasteFile]]) {
+    assert.doesNotMatch(doc, /## Taste/, `${name} still references retired ## Taste section`);
+    assert.doesNotMatch(doc, /DESIGN\.md`?\s*品味节/, `${name} still references retired DESIGN.md 品味节`);
+    assert.doesNotMatch(doc, /DESIGN\.md`?\s*token/i, `${name} still assigns values to DESIGN.md token`);
+    for (const heading of ['## 审美标杆', '## 全局视觉原则', '## Never']) {
+      assert.ok(doc.includes(heading), `${name} must reference minimal DESIGN.md section ${heading}`);
+    }
+  }
+  assert.match(tasteFile, /真实代码与资产/, 'taste-file.md must assign concrete values to 真实代码与资产');
 });
