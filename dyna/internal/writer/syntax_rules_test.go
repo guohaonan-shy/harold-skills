@@ -184,3 +184,100 @@ func TestSyntaxRulesConfigThresholdDisableValidationAndChineseSkip(t *testing.T)
 		t.Fatalf("zh file should not trigger English syntax rules: code=%d stderr=%q stdout=%s", r.code, r.stderr, r.stdout)
 	}
 }
+
+func TestListSoftWrapQuotesExempt(t *testing.T) {
+	dir := t.TempDir()
+	cleanDoc := strings.Join([]string{
+		"## Wrapped list quotes",
+		"",
+		`- A weak sample says "The goal isn't speed,`,
+		`  it's control, highlighting the point."`,
+		`- Another sample says “That's not practice.`,
+		`  That's repetition, underscoring the gap.”`,
+		`1. Numbered item quotes "The issue isn't time;`,
+		`   it's focus, reinforcing the claim."`,
+	}, "\n") + "\n"
+	cleanFile := put(t, dir, "wrapped-quotes.en.md", cleanDoc)
+
+	r := lint("--profile=essay", cleanFile)
+	if r.code != 0 || r.report == nil || !r.report.Clean {
+		t.Fatalf("soft-wrapped quoted list items should be clean: code=%d stderr=%q stdout=%s", r.code, r.stderr, r.stdout)
+	}
+
+	hitDoc := strings.Join([]string{
+		"## Wrapped list hits",
+		"",
+		`- First item has an "unclosed quote`,
+		`- Second item logs every pause,`,
+		`  highlighting the exact break in rhythm.`,
+	}, "\n") + "\n"
+	hitFile := put(t, dir, "wrapped-hit.en.md", hitDoc)
+
+	r = lint("--profile=essay", hitFile)
+	if r.code != 1 || r.report == nil {
+		t.Fatalf("unquoted soft-wrapped list item should still trigger: code=%d stderr=%q stdout=%s", r.code, r.stderr, r.stdout)
+	}
+	pt := r.report.Rules["participial-tail"]
+	if len(pt) != 1 {
+		t.Fatalf("participial-tail count = %d, want 1: %+v", len(pt), pt)
+	}
+	if want := lineOf(t, hitDoc, "logs every pause,"); pt[0].Line != want {
+		t.Errorf("participial-tail line = %d, want %d", pt[0].Line, want)
+	}
+}
+
+func TestTildeFencedCodeBlockExempt(t *testing.T) {
+	dir := t.TempDir()
+	cleanDoc := strings.Join([]string{
+		"## Tilde fences",
+		"",
+		"~~~markdown",
+		"That's not practice. That's repetition.",
+		"The goal isn't speed — it's control, highlighting the gap.",
+		"```",
+		"The issue isn't time — it's focus, underscoring the point.",
+		"~~~",
+		"",
+		"~~~~",
+		"The point isn't speed — it's control, fostering steady habits.",
+		"~~~",
+		"That's not a shortcut. That's a system, demonstrating the pattern.",
+		"~~~~",
+		"",
+		"````",
+		"The answer isn't volume — it's precision, reflecting real speech.",
+		"~~~",
+		"```",
+		"The problem isn't luck — it's timing, reinforcing the claim.",
+		"````",
+	}, "\n") + "\n"
+	cleanFile := put(t, dir, "tilde-clean.en.md", cleanDoc)
+
+	r := lint("--profile=essay", cleanFile)
+	if r.code != 0 || r.report == nil || !r.report.Clean {
+		t.Fatalf("tilde and nested fenced code blocks should be clean: code=%d stderr=%q stdout=%s", r.code, r.stderr, r.stdout)
+	}
+
+	afterDoc := strings.Join([]string{
+		"## After tilde fence",
+		"",
+		"~~~",
+		"The goal isn't speed — it's control, highlighting the gap.",
+		"~~~",
+		"",
+		"The report tracks every pause, showcasing the drop in pace.",
+	}, "\n") + "\n"
+	afterFile := put(t, dir, "tilde-after.en.md", afterDoc)
+
+	r = lint("--profile=essay", afterFile)
+	if r.code != 1 || r.report == nil {
+		t.Fatalf("prose after closing tilde fence should still be scanned: code=%d stderr=%q stdout=%s", r.code, r.stderr, r.stdout)
+	}
+	pt := r.report.Rules["participial-tail"]
+	if len(pt) != 1 {
+		t.Fatalf("participial-tail count = %d, want 1: %+v", len(pt), pt)
+	}
+	if want := lineOf(t, afterDoc, "showcasing the drop"); pt[0].Line != want {
+		t.Errorf("participial-tail line = %d, want %d", pt[0].Line, want)
+	}
+}

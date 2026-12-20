@@ -309,7 +309,6 @@ type block struct {
 }
 
 var (
-	fenceRe   = regexp.MustCompile("^```")
 	closeTag  = regexp.MustCompile(`>\s*$`)
 	headingRe = regexp.MustCompile(`^#{1,6}\s`)
 	listRe    = regexp.MustCompile(`^\s*([-*+]\s|\d+\.\s)`)
@@ -320,6 +319,45 @@ var (
 	htmlRe    = regexp.MustCompile(`^\s*<`)
 	esmRe     = regexp.MustCompile(`^\s*(import|export)\s`)
 )
+
+func trimFenceIndent(ln string) string {
+	n := 0
+	for n < 3 && n < len(ln) && ln[n] == ' ' {
+		n++
+	}
+	return ln[n:]
+}
+
+func openFence(ln string) (byte, int) {
+	s := trimFenceIndent(ln)
+	if len(s) < 3 || (s[0] != '`' && s[0] != '~') {
+		return 0, 0
+	}
+	ch := s[0]
+	n := 0
+	for n < len(s) && s[n] == ch {
+		n++
+	}
+	if n < 3 {
+		return 0, 0
+	}
+	if ch == '`' && strings.ContainsRune(s[n:], '`') {
+		return 0, 0
+	}
+	return ch, n
+}
+
+func isClosingFence(ln string, ch byte, minLen int) bool {
+	s := trimFenceIndent(ln)
+	n := 0
+	for n < len(s) && s[n] == ch {
+		n++
+	}
+	if n < minLen {
+		return false
+	}
+	return strings.TrimSpace(s[n:]) == ""
+}
 
 // parse splits a file into frontmatter and blocks; every block knows its first line.
 func parse(raw string) (string, []block) {
@@ -336,7 +374,9 @@ func parse(raw string) (string, []block) {
 		}
 	}
 	var blocks []block
-	inFence, inJsx := false, false
+	var fenceChar byte
+	fenceLen := 0
+	inJsx := false
 	var cur *block
 	push := func() {
 		if cur != nil && len(cur.lines) > 0 {
@@ -347,16 +387,17 @@ func parse(raw string) (string, []block) {
 	for ; i < len(lines); i++ {
 		ln := lines[i]
 		no := i + 1
-		if fenceRe.MatchString(ln) {
-			push()
-			inFence = !inFence
-			blocks = append(blocks, block{typ: "code", lines: []string{ln}, start: no})
+		if fenceLen > 0 {
+			blocks[len(blocks)-1].lines = append(blocks[len(blocks)-1].lines, ln)
+			if isClosingFence(ln, fenceChar, fenceLen) {
+				fenceChar, fenceLen = 0, 0
+			}
 			continue
 		}
-		if inFence {
-			if len(blocks) > 0 {
-				blocks[len(blocks)-1].lines = append(blocks[len(blocks)-1].lines, ln)
-			}
+		if ch, n := openFence(ln); n > 0 {
+			push()
+			fenceChar, fenceLen = ch, n
+			blocks = append(blocks, block{typ: "code", lines: []string{ln}, start: no})
 			continue
 		}
 		// a JSX element spans several lines; stay inside its opening tag until the tag closes
@@ -401,6 +442,10 @@ func parse(raw string) (string, []block) {
 			inJsx = true
 			continue
 		}
+		if cur != nil && cur.typ == "list" && typ == "para" {
+			cur.lines = append(cur.lines, ln)
+			continue
+		}
 		if cur == nil || cur.typ != typ {
 			push()
 			cur = &block{typ: typ, start: no}
@@ -439,6 +484,25 @@ func (j joined) lineAt(offset int) int {
 		k++
 	}
 	return j.start + k
+}
+
+func splitListItems(b block) []block {
+	var items []block
+	var cur *block
+	for k, ln := range b.lines {
+		if cur == nil || listRe.MatchString(ln) {
+			if cur != nil {
+				items = append(items, *cur)
+			}
+			cur = &block{typ: "list", start: b.start + k, lines: []string{ln}}
+			continue
+		}
+		cur.lines = append(cur.lines, ln)
+	}
+	if cur != nil {
+		items = append(items, *cur)
+	}
+	return items
 }
 
 // ── one file ──
@@ -977,9 +1041,9 @@ func LintText(raw, file, lang string, cfg Config, kind string) ([]Finding, Stats
 			if b.typ == "para" {
 				scanEnSyntax(clean, cleaned.lineAt)
 			} else {
-				for k, li := range b.lines {
-					lineNo := b.start + k
-					scanEnSyntax(stripInline(li), func(int) int { return lineNo })
+				for _, item := range splitListItems(b) {
+					itemClean := blockText(item, stripInline)
+					scanEnSyntax(itemClean.text, itemClean.lineAt)
 				}
 			}
 		}
