@@ -4,14 +4,24 @@
  *
  * 脚本里没有任何项目内容：下面的 scorer、字段、样本名都是造出来的。
  */
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtempSync as fsMkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PROMPT_FILE, extractPath, packJob, renderInput } from './judge-pack.mjs'
+
+const tempDirs = []
+const mkdtempSync = (...args) => {
+  const dir = fsMkdtempSync(...args)
+  tempDirs.push(dir)
+  return dir
+}
+after(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true })
+})
 
 const here = dirname(fileURLToPath(import.meta.url))
 const PACK = join(here, 'judge-pack.mjs')

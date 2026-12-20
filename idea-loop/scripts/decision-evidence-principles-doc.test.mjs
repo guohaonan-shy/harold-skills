@@ -116,7 +116,7 @@ test('evidence 的正文和它自己的做法文件指自己 references/ 下的�
   }
 });
 
-test('截图标注、图表、录屏三份做法各自写全该写的，图表没有 mermaid 退路', () => {
+test('截图标注、图表、录屏三份做法各自写全该写的，图表禁用 mermaid/ASCII 且没有 mermaid 退路', () => {
   const ref = (f) => readFileSync(join(evidenceDir, 'references', f), 'utf8');
   const shot = ref('screenshot.md');
   for (const phrase of ['只截那个组件', '浮层', '2 倍像素密度', '主语言', '390', 'flow compose', '第一格没有箭头', 'circles', 'caption', '不手画', '浏览器', '无头']) {
@@ -128,7 +128,13 @@ test('截图标注、图表、录屏三份做法各自写全该写的，图表�
   }
   assert.match(chart, /停下/);
   assert.match(chart, /装上/);
-  assert.doesNotMatch(chart, /mermaid/i, 'chart.md 不写 mermaid 退路');
+  assert.match(chart, /excalidrawer[^\n]*不用\s*mermaid\s*或\s*ASCII\s*图/i, 'chart.md 缺「一律用 excalidrawer，不用 mermaid 或 ASCII 图」硬护栏');
+  const mermaidLines = chart.split('\n').filter((line) => /mermaid/i.test(line));
+  assert.ok(mermaidLines.length > 0, 'chart.md 应显式写出禁用 mermaid 的硬护栏');
+  for (const line of mermaidLines) {
+    assert.match(line, /不用|禁止/, `chart.md 提到 mermaid 的行不是禁令：${line}`);
+    assert.doesNotMatch(line, /退路|退回|降级|改用\s*mermaid|fallback/i, `chart.md 不得把 mermaid 当退路：${line}`);
+  }
   const video = ref('video.md');
   for (const phrase of ['端到端', 'PR 里让人验收', '10MB', '动效', 'recordVideo', 'simctl', 'ffmpeg', 'H\\.264', 'faststart', '分段', '开头', '加速', '不带声音', '日志或接口响应', '<video', 'controls', '发文件给人']) {
     assert.match(video, new RegExp(phrase), `video.md 缺：${phrase}`);

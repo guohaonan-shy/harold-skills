@@ -590,7 +590,7 @@ func TestRetroReplayE2E(t *testing.T) {
 	t.Run("e2e: the worker sees the project as of the case commit and what it wrote is judged", func(t *testing.T) {
 		t.Parallel()
 		env := setupE2E(t, e2eSetupOpts{before: "reply: plain", after: "reply: FIXED"})
-		r := runE2E(t, env, nil, runE2EOpts{})
+		r := runE2E(t, env, []string{"--keep-workdirs"}, runE2EOpts{})
 		dir := extractRunDir(t, r.stdout)
 		if b, _ := os.ReadFile(filepath.Join(dir, "after", "project", "README.md")); string(b) != "project at the decision commit\n" {
 			t.Fatalf("README=%q", string(b))
@@ -615,7 +615,7 @@ func TestRetroReplayE2E(t *testing.T) {
 			}
 		}
 		dir := extractRunDir(t, r.stdout)
-		if !fileExists(filepath.Join(dir, "before", "project", "docs", "out.md")) || !fileExists(filepath.Join(dir, "after", "run.stream.jsonl")) {
+		if !fileExists(filepath.Join(dir, "before", "artifact.md")) || !fileExists(filepath.Join(dir, "after", "run.stream.jsonl")) {
 			t.Fatal("run dir artifacts missing")
 		}
 	})
@@ -1194,7 +1194,7 @@ func TestRetroReplayE2E(t *testing.T) {
 	t.Run("e2e: the case commit has no copy of the plugin (a case from another repository): both projects are the commit as unpacked, no plugin file appears", func(t *testing.T) {
 		t.Parallel()
 		env := setupE2E(t, e2eSetupOpts{before: "reply: plain\n" + peeksMark, after: "reply: FIXED\nskill: idea-loop:demo\n" + peeksMark, pluginFiles: sidesWith("idea-loop")})
-		r := runE2E(t, env, nil, runE2EOpts{})
+		r := runE2E(t, env, []string{"--keep-workdirs"}, runE2EOpts{})
 		seen := readPeeks(env)
 		dir := extractRunDir(t, r.stdout)
 		for _, k := range []string{"plain", "FIXED"} {

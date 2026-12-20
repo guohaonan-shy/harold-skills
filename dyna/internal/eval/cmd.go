@@ -123,6 +123,8 @@ func replayCommand(d Deps) *cobra.Command {
 	f.String("before-dyna", "", "改前会话使用的 dyna 路径（覆盖 IDEA_LOOP_DYNA_BIN）")
 	f.String("after-dyna", "", "改后会话使用的 dyna 路径（覆盖 IDEA_LOOP_DYNA_BIN）")
 	f.String("mcp-config", "", "评测连接器配置文件路径（JSON 含 mcpServers；未传时默认读 ~/.idea-loop/eval-mcp.json）")
+	f.Bool("keep-workdirs", false, "跑完保留改前/改后项目副本与改前插件副本，供排障检查（默认跑完自动删除以减容）")
+	f.Int("keep-days", DefaultKeepDays, "启动时自动清理输出目录下超过该天数的旧运行记录（默认 7，0 表示跳过清理）")
 
 	registry.Mark(c, registry.CallerSession, "dyna eval replay --help")
 	return c
@@ -174,6 +176,9 @@ func parseReplayOptions(cmd *cobra.Command) (ReplayOptions, error) {
 	if o.MCPConfig, err = absIfSet(mustStr(f, "mcp-config")); err != nil {
 		return o, err
 	}
+	o.KeepWorkdirs, _ = f.GetBool("keep-workdirs")
+	o.KeepDays, _ = f.GetInt("keep-days")
+	o.KeepDaysExplicit = f.Changed("keep-days")
 	if rawCases := mustStr(f, "cases"); rawCases != "" {
 		for _, part := range strings.Split(rawCases, ",") {
 			if s := strings.TrimSpace(part); s != "" {

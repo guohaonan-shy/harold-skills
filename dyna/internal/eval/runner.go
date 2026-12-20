@@ -61,6 +61,9 @@ type ReplayOptions struct {
 	BeforeDyna         string
 	AfterDyna          string
 	MCPConfig          string
+	KeepWorkdirs       bool
+	KeepDays           int
+	KeepDaysExplicit   bool
 }
 
 type resolvedTargets struct {
@@ -312,6 +315,8 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 
 	runID := d.now().UTC().Format("20060102T150405")
 	runDir := filepath.Join(opts.Out, c.Name, runID)
+	keepDays, _ := resolveKeepDays(opts.KeepDays, opts.KeepDaysExplicit)
+	cleanupExpiredRuns(opts.Out, keepDays, d.now(), runDir, d.errOut())
 	if err := os.RemoveAll(runDir); err != nil {
 		return executeReplayOutcome{}, err
 	}
@@ -769,6 +774,9 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 		return executeReplayOutcome{}, err
 	}
 	code := d.reportReplay(result, runDir, c.Name, t.CasesRoot)
+	if !opts.KeepWorkdirs {
+		slimReplayRunDir(runDir, d.errOut())
+	}
 	return executeReplayOutcome{Code: code, Result: &result, RunDir: runDir}, nil
 }
 
@@ -1138,6 +1146,12 @@ func (d Deps) runReplay(opts ReplayOptions) error {
 	} else if math.IsNaN(opts.TimeoutMin) || math.IsInf(opts.TimeoutMin, 0) || opts.TimeoutMin <= 0 {
 		return &nexterr.Exit{Code: ExitBadArgs, Msg: fmt.Sprintf("--timeout-min 必须大于 0（现在是 %v）", opts.TimeoutMin)}
 	}
+	keepDays, err := resolveKeepDays(opts.KeepDays, opts.KeepDaysExplicit)
+	if err != nil {
+		return &nexterr.Exit{Code: ExitBadArgs, Msg: err.Error()}
+	}
+	opts.KeepDays = keepDays
+	opts.KeepDaysExplicit = true
 	if opts.Out == "" {
 		opts.Out = DefaultReplayOut
 	}

@@ -9,10 +9,10 @@
  * Bash PreToolUse guards reached through hooks.json, and the PreToolUse matcher that sends a Linear connector's tools
  * to the issues guard.
  */
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,7 +29,15 @@ const all = Object.entries(hooks).flatMap(([event, entries]) =>
 /** The PreToolUse matcher for a Linear connector's tools: any connection's prefix, not only the claude.ai one. */
 const linearMatcher = 'mcp__.*[Ll][Ii][Nn][Ee][Aa][Rr].*__.*';
 
-const tmp = (what) => realpathSync(mkdtempSync(join(tmpdir(), `hooks-config-${what}-`)));
+const tempDirs = [];
+const tmp = (what) => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), `hooks-config-${what}-`)));
+  tempDirs.push(dir);
+  return dir;
+};
+after(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
+});
 
 /** A plugin directory of its own with the real launcher and the version range written as given. */
 function pluginWith(range) {

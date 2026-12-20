@@ -3,10 +3,10 @@
  * none, upgrades one below the floor, never stops a hook when unavailable, and surfaces `noindex` SEO errors via
  * `dyna seo check --hook` with exit code 2.
  */
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
@@ -16,7 +16,15 @@ const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const needsGo = { skip: spawnSync('go', ['version']).status !== 0 };
 const RANGE = '>=0.0.51 <1.0.0';
 
-const tmp = (what) => realpathSync(mkdtempSync(join(tmpdir(), `seo-expert-dyna-${what}-`)));
+const tempDirs = [];
+const tmp = (what) => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), `seo-expert-dyna-${what}-`)));
+  tempDirs.push(dir);
+  return dir;
+};
+after(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
+});
 
 function pluginWith(range = RANGE) {
   const root = tmp('plugin');

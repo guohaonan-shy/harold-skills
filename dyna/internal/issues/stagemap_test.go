@@ -344,3 +344,236 @@ triage：跳过
 		t.Errorf("unexpected newGH map: %+v", smGH.Rules)
 	}
 }
+
+const linearLocalStageTracker = `# Issue tracker：Linear
+
+## 团队
+
+- 团队：Demo，key ` + "`FA`" + `
+
+## 状态
+
+| 阶段 | 写成 | 也认作 |
+|---|---|---|
+| backlog | Backlog + 无 | |
+| triage | ` + "`Backlog + 本地`" + ` | |
+| in-design | Backlog　+　Local | |
+| todo | Todo + 无 | |
+| in-progress | In Progress + 无 | |
+| in-review | In Review + 无 | |
+| done | Done + 无 | |
+| canceled | Canceled + 无 | Duplicate |
+`
+
+func TestStageMapLocalStageParseAndValidate(t *testing.T) {
+	sm, err := ParseStageMap(linearLocalStageTracker)
+	if err != nil {
+		t.Fatalf("ParseStageMap(linearLocalStageTracker): %v", err)
+	}
+	if !sm.Rules["triage"].Write.Local || sm.Rules["triage"].Write.State != "Backlog" || sm.Rules["triage"].Write.Label != "" {
+		t.Fatalf("triage rule = %+v, want Backlog + Local", sm.Rules["triage"].Write)
+	}
+	if got := sm.Rules["triage"].Write.String(); got != "Backlog + 本地" {
+		t.Errorf("triage String() = %q, want %q", got, "Backlog + 本地")
+	}
+	if !sm.Rules["in-design"].Write.Local || sm.Rules["in-design"].Write.State != "Backlog" || sm.Rules["in-design"].Write.Label != "" {
+		t.Fatalf("in-design rule = %+v, want Backlog + Local", sm.Rules["in-design"].Write)
+	}
+	if !sm.IsLocalStage("triage") || !sm.IsLocalStage("in-design") || sm.IsLocalStage("backlog") || sm.IsLocalStage("todo") {
+		t.Errorf("unexpected IsLocalStage results")
+	}
+	if len(sm.ManagedLabels) != 0 {
+		t.Errorf("ManagedLabels = %v, want empty", sm.ManagedLabels)
+	}
+
+	meta := &LinearTeamMeta{
+		Key: "FA",
+		States: []LinearState{
+			{ID: "s-backlog", Name: "Backlog", Type: "backlog"},
+			{ID: "s-todo", Name: "Todo", Type: "unstarted"},
+			{ID: "s-prog", Name: "In Progress", Type: "started"},
+			{ID: "s-rev", Name: "In Review", Type: "started"},
+			{ID: "s-done", Name: "Done", Type: "completed"},
+			{ID: "s-can", Name: "Canceled", Type: "canceled"},
+			{ID: "s-dup", Name: "Duplicate", Type: "canceled"},
+		},
+	}
+	if err := sm.ValidateAgainstTeam(meta); err != nil {
+		t.Fatalf("ValidateAgainstTeam should succeed for 7-state team without labels: %v", err)
+	}
+
+	missingStateMeta := &LinearTeamMeta{
+		Key:    "FA",
+		States: meta.States[1:],
+	}
+	if err := sm.ValidateAgainstTeam(missingStateMeta); err == nil || !strings.Contains(err.Error(), "Backlog") {
+		t.Fatalf("expected missing anchored state error, got: %v", err)
+	}
+}
+
+func TestStageMapLocalStageRejectsIllegalConfigs(t *testing.T) {
+	cases := []struct {
+		name string
+		md   string
+	}{
+		{
+			name: "github open stage with local",
+			md: `# Issue tracker：GitHub
+
+## 状态
+
+| 阶段 | 写成 | 也认作 |
+|---|---|---|
+| backlog | 无 | |
+| triage | open + 本地 | |
+| in-design | status:in-design | |
+| todo | status:todo | |
+| in-progress | status:in-progress | |
+| in-review | status:in-review | |
+| done | completed | |
+| canceled | not_planned | |
+`,
+		},
+		{
+			name: "github closed stage with local",
+			md: `# Issue tracker：GitHub
+
+## 状态
+
+| 阶段 | 写成 | 也认作 |
+|---|---|---|
+| backlog | 无 | |
+| triage | status:triage | |
+| in-design | status:in-design | |
+| todo | status:todo | |
+| in-progress | status:in-progress | |
+| in-review | status:in-review | |
+| done | completed + 本地 | |
+| canceled | not_planned | |
+`,
+		},
+		{
+			name: "linear closed stage with local",
+			md: `# Issue tracker：Linear
+
+## 状态
+
+| 阶段 | 写成 | 也认作 |
+|---|---|---|
+| backlog | Backlog + 无 | |
+| triage | Backlog + 本地 | |
+| in-design | Backlog + 本地 | |
+| todo | Todo + 无 | |
+| in-progress | In Progress + 无 | |
+| in-review | In Review + 无 | |
+| done | Done + 本地 | |
+| canceled | Canceled + 无 | |
+`,
+		},
+		{
+			name: "linear also column with local",
+			md: `# Issue tracker：Linear
+
+## 状态
+
+| 阶段 | 写成 | 也认作 |
+|---|---|---|
+| backlog | Backlog + 无 | |
+| triage | Triage + 无 | Backlog + 本地 |
+| in-design | Backlog + 本地 | |
+| todo | Todo + 无 | |
+| in-progress | In Progress + 无 | |
+| in-review | In Review + 无 | |
+| done | Done + 无 | |
+| canceled | Canceled + 无 | |
+`,
+		},
+		{
+			name: "linear local anchored on closed state",
+			md: `# Issue tracker：Linear
+
+## 状态
+
+| 阶段 | 写成 | 也认作 |
+|---|---|---|
+| backlog | Backlog + 无 | |
+| triage | Done + 本地 | |
+| in-design | Backlog + 本地 | |
+| todo | Todo + 无 | |
+| in-progress | In Progress + 无 | |
+| in-review | In Review + 无 | |
+| done | Done + 无 | |
+| canceled | Canceled + 无 | |
+`,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := ParseStageMap(tc.md); err == nil {
+				t.Errorf("expected error for %s, got nil", tc.name)
+			}
+		})
+	}
+}
+
+func TestStageMapMatchWithLocalAndDrift(t *testing.T) {
+	sm, err := ParseStageMap(linearLocalStageTracker)
+	if err != nil {
+		t.Fatalf("ParseStageMap: %v", err)
+	}
+	cases := []struct {
+		name   string
+		state  string
+		labels []string
+		local  string
+		want   string
+	}{
+		{"backlog without local", "Backlog", []string{"Bug"}, "", "backlog"},
+		{"backlog with leftover unmanaged label", "Backlog", []string{"coding", "Bug"}, "", "backlog"},
+		{"local triage hit", "Backlog", []string{"coding"}, "triage", "triage"},
+		{"local in-design hit", "Backlog", nil, "in-design", "in-design"},
+		{"drift to in-progress auto-heals", "In Progress", nil, "triage", "in-progress"},
+		{"drift to todo auto-heals", "Todo", nil, "in-design", "todo"},
+		{"drift to done ignores local", "Done", nil, "triage", "done"},
+		{"drift to canceled duplicate ignores local", "Duplicate", nil, "triage", "canceled"},
+		{"stale non-local stage ignored", "Backlog", nil, "todo", "backlog"},
+		{"unknown local stage ignored", "Backlog", nil, "nonexistent", "backlog"},
+	}
+	for _, tc := range cases {
+		got := sm.MatchWithLocal(tc.state, tc.labels, tc.local)
+		if got.Stage != tc.want {
+			t.Errorf("%s: MatchWithLocal(%q, %v, %q) = %q, want %q", tc.name, tc.state, tc.labels, tc.local, got.Stage, tc.want)
+		}
+	}
+
+	plan, err := sm.PlanWrite("triage", []string{"Bug"})
+	if err != nil {
+		t.Fatalf("PlanWrite(triage): %v", err)
+	}
+	if plan.State != "Backlog" || plan.Label != "" || !plan.Local || plan.Close {
+		t.Errorf("PlanWrite(triage) = %+v", plan)
+	}
+
+	hybridTracker := `# Issue tracker：Linear
+
+## 状态
+
+| 阶段 | 写成 | 也认作 |
+|---|---|---|
+| backlog | Backlog + 无 | |
+| triage | Backlog + 本地 | |
+| in-design | Backlog + design | |
+| todo | Todo + 无 | |
+| in-progress | In Progress + 无 | |
+| in-review | In Review + 无 | |
+| done | Done + 无 | |
+| canceled | Canceled + 无 | |
+`
+	smHybrid, err := ParseStageMap(hybridTracker)
+	if err != nil {
+		t.Fatalf("ParseStageMap(hybrid): %v", err)
+	}
+	if got := smHybrid.MatchWithLocal("Backlog", []string{"design"}, "triage"); got.Stage != "in-design" {
+		t.Errorf("managed label should override local stage, got %+v", got)
+	}
+}
