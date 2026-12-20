@@ -31,8 +31,6 @@ import (
 type Deps struct {
 	// Env reads environment variables; nil means the process's.
 	Env home.Env
-	// DesignMD is the official DESIGN.md tool; nil means the real one.
-	DesignMD designmd.CLI
 }
 
 // Command is the `design` module with the process's own environment.
@@ -51,6 +49,6 @@ func CommandWith(d Deps) *cobra.Command {
 	intents := registry.Group("intent", "意图文件（design/tmp/<spec-slug>/intent.md）：check 校验格式")
 	intents.AddCommand(intent.Command())
 
-	root.AddCommand(acceptance.Command(), archive, sweep.Command(), canvas.Command(), lint.Command(), intents, critics, flows, part.Command(part.Deps{Env: d.Env}), reference.Command(reference.Deps{Env: d.Env}), designmd.Command(designmd.Deps{Env: d.Env, CLI: d.DesignMD}))
+	root.AddCommand(acceptance.Command(), archive, sweep.Command(), canvas.Command(), lint.Command(), intents, critics, flows, part.Command(part.Deps{Env: d.Env}), reference.Command(reference.Deps{Env: d.Env}), designmd.Command())
 	return root
 }
