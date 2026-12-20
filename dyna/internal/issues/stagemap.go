@@ -13,12 +13,14 @@ const StageMismatch = "mismatch"
 const StageHeading = "状态"
 
 // PlatformExpr is one platform-side expression for a stage.
-// On Linear, State is the workflow state name (e.g. "In Progress") and Label is a single label name (e.g. "in-review") or "".
+// On Linear, State is the workflow state name (e.g. "In Progress"), Label is a single label name (e.g. "in-review") or "",
+// and Local is true when the stage is anchored to State on Linear and tracked locally in home without a platform label.
 // On GitHub, open stages have State "open" and Label "status:<name>" (or "" for backlog);
 // closed stages have State "completed" or "not_planned" and Label "".
 type PlatformExpr struct {
 	State string
 	Label string
+	Local bool
 }
 
 // String formats the expression in the human-readable form used in ISSUE_TRACKER.md and error messages.
@@ -28,6 +30,9 @@ func (e PlatformExpr) String() string {
 			return "无"
 		}
 		return e.Label
+	}
+	if e.Local {
+		return e.State + " + 本地"
 	}
 	if e.Label == "" {
 		return e.State + " + 无"
@@ -56,6 +61,7 @@ type WritePlan struct {
 	Stage        string
 	State        string
 	Close        bool
+	Local        bool
 	Label        string
 	RemoveLabels []string
 	FinalLabels  []string
@@ -118,12 +124,17 @@ func splitTableCells(line string) []string {
 }
 
 func stripTicks(s string) string {
-	return strings.Trim(strings.TrimSpace(s), "`")
+	return strings.TrimSpace(strings.Trim(strings.TrimSpace(s), "`"))
 }
 
 func isNoneToken(s string) bool {
 	t := strings.ToLower(stripTicks(s))
 	return t == "" || t == "无" || t == "-" || t == "—" || t == "none"
+}
+
+func isLocalToken(s string) bool {
+	t := strings.ToLower(stripTicks(s))
+	return t == "本地" || t == "local"
 }
 
 func findStageTable(md string) (header []string, rows []tableRow, found bool) {
@@ -193,32 +204,44 @@ func parseLinearExpr(raw string, closed bool) (PlatformExpr, error) {
 	}
 	parts := strings.Split(t, "+")
 	if len(parts) > 2 {
-		return PlatformExpr{}, fmt.Errorf("「%s」里只能有一个「+」（格式：<状态> + <label 或无>）", raw)
+		return PlatformExpr{}, fmt.Errorf("「%s」里只能有一个「+」（格式：<状态> + <label / 无 / 本地>）", raw)
 	}
 	state := stripTicks(parts[0])
 	if state == "" {
 		return PlatformExpr{}, fmt.Errorf("「%s」缺少状态名", raw)
 	}
 	label := ""
+	local := false
 	if len(parts) == 2 {
 		rhs := strings.TrimSpace(parts[1])
 		if rhs == "" {
 			return PlatformExpr{}, fmt.Errorf("「%s」的「+」后面不能为空（没有 label 写「无」）", raw)
 		}
-		if !isNoneToken(rhs) {
+		if isLocalToken(rhs) {
+			if closed {
+				return PlatformExpr{}, fmt.Errorf("关闭阶段不能使用「+ 本地」（「%s」）", raw)
+			}
+			local = true
+		} else if !isNoneToken(rhs) {
 			label = stripTicks(rhs)
 		}
 	}
 	if closed {
 		label = ""
 	}
-	return PlatformExpr{State: state, Label: label}, nil
+	return PlatformExpr{State: state, Label: label, Local: local}, nil
 }
 
 func parseGitHubExpr(raw string, closed bool) (PlatformExpr, error) {
 	t := stripTicks(raw)
 	if t == "" {
 		return PlatformExpr{}, fmt.Errorf("表达式为空")
+	}
+	if strings.Contains(t, "+") {
+		parts := strings.Split(t, "+")
+		if len(parts) == 2 && isLocalToken(parts[1]) {
+			return PlatformExpr{}, fmt.Errorf("GitHub 项目不支持「+ 本地」（「%s」）", raw)
+		}
 	}
 	if closed {
 		low := strings.ToLower(t)
@@ -346,6 +369,9 @@ func ParseStageMap(md string) (*StageMap, error) {
 				if err != nil {
 					return nil, fmt.Errorf("第 %d 行（%s 的「也认作」）：%v", row.line, stage, err)
 				}
+				if ex.Local {
+					return nil, fmt.Errorf("第 %d 行（%s 的「也认作」）：「也认作」不能写「+ 本地」，本地阶段只能在「写成」列声明", row.line, stage)
+				}
 				alsoExprs = append(alsoExprs, ex)
 			}
 		}
@@ -434,6 +460,9 @@ func (m *StageMap) validate() error {
 			return out
 		}()...)
 		for _, item := range entries {
+			if item.expr.Local {
+				return fmt.Errorf("阶段对照表无效：关闭阶段「%s」（第 %d 行，%s）不能使用「+ 本地」", s, r.Line, item.col)
+			}
 			k := exprKey(true, item.expr)
 			if prev, ok := seen[k]; ok {
 				return fmt.Errorf("阶段对照表冲突：「%s」（第 %d 行，%s）与「%s」（第 %d 行，%s）都匹配状态「%s」",
@@ -464,9 +493,20 @@ func (m *StageMap) validate() error {
 			}{"也认作", a})
 		}
 		for _, item := range entries {
+			if item.expr.Local {
+				if m.Platform != "linear" {
+					return fmt.Errorf("阶段对照表无效：GitHub 项目阶段「%s」（第 %d 行，%s）不支持「+ 本地」", s, r.Line, item.col)
+				}
+				if item.col == "也认作" {
+					return fmt.Errorf("阶段对照表无效：「%s」（第 %d 行，也认作）不能写「+ 本地」", s, r.Line)
+				}
+			}
 			if prev, clash := closedStates[normalizePlatformState(item.expr.State)]; clash {
 				return fmt.Errorf("阶段对照表冲突：「%s」（第 %d 行，%s）使用了已关闭阶段「%s」（第 %d 行，%s）的状态「%s」（done / canceled 只看状态，忽略 label）",
 					s, r.Line, item.col, prev.stage, prev.line, prev.col, item.expr.State)
+			}
+			if item.expr.Local {
+				continue
 			}
 			k := exprKey(false, item.expr)
 			if prev, ok := seen[k]; ok {
@@ -510,10 +550,25 @@ func (m *StageMap) isStageLabel(l string) bool {
 	return m.managedLower[strings.ToLower(l)]
 }
 
+// IsLocalStage reports whether stage is an enabled local-tracked Linear stage (`<state> + 本地`).
+func (m *StageMap) IsLocalStage(stage string) bool {
+	if m == nil {
+		return false
+	}
+	r, ok := m.Rules[stage]
+	return ok && !r.Unused && !isClosedStage(stage) && r.Write.Local
+}
+
 // Match resolves an issue's platform state and labels into a workflow stage using the StageMap.
 // Closed stages (done / canceled) match solely on platformState and ignore labels.
 // When no rule matches, Stage is StageMismatch ("mismatch") and ActualState / ActualLabels preserve the raw values.
 func (m *StageMap) Match(platformState string, labels []string) StageMatch {
+	return m.MatchWithLocal(platformState, labels, "")
+}
+
+// MatchWithLocal resolves an issue's platform state, labels, and optional home-local stage override.
+// Priority: closed stages -> platform managed stage labels -> local stage when anchored state matches -> regular open rules.
+func (m *StageMap) MatchWithLocal(platformState string, labels []string, localStage string) StageMatch {
 	copied := make([]string, len(labels))
 	copy(copied, labels)
 	res := StageMatch{
@@ -552,6 +607,11 @@ func (m *StageMap) Match(platformState string, labels []string) StageMatch {
 	lbl := ""
 	if len(stageLabels) == 1 {
 		lbl = stageLabels[0]
+	} else if ls := strings.TrimSpace(localStage); ls != "" {
+		if m.IsLocalStage(ls) && normalizePlatformState(m.Rules[ls].Write.State) == normState {
+			res.Stage = ls
+			return res
+		}
 	}
 	wantKey := exprKey(false, PlatformExpr{State: platformState, Label: lbl})
 	for _, s := range States {
@@ -562,12 +622,12 @@ func (m *StageMap) Match(platformState string, labels []string) StageMatch {
 		if r.Unused {
 			continue
 		}
-		if exprKey(false, r.Write) == wantKey {
+		if !r.Write.Local && exprKey(false, r.Write) == wantKey {
 			res.Stage = s
 			return res
 		}
 		for _, a := range r.Also {
-			if exprKey(false, a) == wantKey {
+			if !a.Local && exprKey(false, a) == wantKey {
 				res.Stage = s
 				return res
 			}
@@ -622,6 +682,7 @@ func (m *StageMap) PlanWrite(targetStage string, currentLabels []string) (WriteP
 		Stage:        targetStage,
 		State:        r.Write.State,
 		Close:        closed,
+		Local:        r.Write.Local,
 		Label:        targetLabel,
 		RemoveLabels: removeLabels,
 		FinalLabels:  finalLabels,

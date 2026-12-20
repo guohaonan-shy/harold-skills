@@ -2,6 +2,8 @@ package issues
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -9,6 +11,22 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/repos"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/spec"
 )
+
+func matchLinearStage(sm *StageMap, docs, issueKey, stateName string, labels []string) (StageMatch, error) {
+	localStage, err := ReadLocalStage(docs, issueKey)
+	if err != nil {
+		return StageMatch{}, err
+	}
+	return sm.MatchWithLocal(stateName, labels, localStage), nil
+}
+
+func syncLocalStage(sm *StageMap, docs, issueKey, targetStage string) error {
+	localStage := ""
+	if sm.IsLocalStage(targetStage) {
+		localStage = targetStage
+	}
+	return WriteLocalStage(docs, issueKey, localStage)
+}
 
 func formatLabels(labels []string) string {
 	if len(labels) == 0 {
@@ -32,7 +50,14 @@ func LinearShow(lc *LinearClient, gh GH, docs string, r spec.IssueRef, git GH, r
 	if err != nil {
 		return Shown{}, err
 	}
-	match := sm.Match(it.StateName, it.LabelNames())
+	key := it.Identifier
+	if key == "" {
+		key = r.Key
+	}
+	match, err := matchLinearStage(sm, docs, key, it.StateName, it.LabelNames())
+	if err != nil {
+		return Shown{}, err
+	}
 
 	slug, _, hasSpec := SpecFor(docs, r)
 	var specSlug *string
@@ -116,7 +141,14 @@ func checkLinearFlip(lc *LinearClient, gh GH, sm *StageMap, docs, targetStage st
 		return f, err
 	}
 	f.issue = it
-	f.match = sm.Match(it.StateName, it.LabelNames())
+	key := it.Identifier
+	if key == "" {
+		key = r.Key
+	}
+	f.match, err = matchLinearStage(sm, docs, key, it.StateName, it.LabelNames())
+	if err != nil {
+		return f, err
+	}
 	f.cur = f.match.Stage
 
 	actualParent := it.SubTotal > 0
@@ -251,6 +283,9 @@ func LinearSet(lc *LinearClient, gh GH, docs, targetStage string, refs []spec.Is
 		if err := lc.SetStage(sm, meta, f.issue, targetStage); err != nil {
 			return lines, fmt.Errorf("写入 %s 到阶段「%s」失败（平台状态与 label 未变，重跑同一条命令可继续）：%w", key, targetStage, err)
 		}
+		if err := syncLocalStage(sm, docs, key, targetStage); err != nil {
+			return lines, fmt.Errorf("%s 平台状态已更新，但写入本地阶段失败：%w", key, err)
+		}
 		commentBody := strings.TrimSpace(o.Comment)
 		newCommentID := ""
 		if commentBody != "" {
@@ -326,8 +361,11 @@ func LinearList(lc *LinearClient, docs, state string, f LinearListFilter) ([]Lin
 	}
 	var in []LinearIssue
 	for _, it := range all {
-		stage := sm.Match(it.StateName, it.LabelNames()).Stage
-		if stage != state {
+		match, err := matchLinearStage(sm, docs, it.Identifier, it.StateName, it.LabelNames())
+		if err != nil {
+			return nil, err
+		}
+		if match.Stage != state {
 			continue
 		}
 		if f.Unblocked && len(it.BlockedBy) > 0 {
@@ -417,8 +455,11 @@ func LinearCandidates(lc *LinearClient, gh GH, docs, repo string, limit int, sta
 	byKey := map[string]LinearIssue{}
 	byID := map[string]LinearIssue{}
 	for _, it := range all {
-		st := sm.Match(it.StateName, it.LabelNames()).Stage
-		stageByKey[it.Identifier] = st
+		match, err := matchLinearStage(sm, docs, it.Identifier, it.StateName, it.LabelNames())
+		if err != nil {
+			return nil, err
+		}
+		stageByKey[it.Identifier] = match.Stage
 		byKey[it.Identifier] = it
 		if it.ID != "" {
 			byID[it.ID] = it
@@ -577,11 +618,16 @@ func LinearReconcile(lc *LinearClient, docs string, gh GH, repo string) (done, p
 		why   string
 	}
 	stageByKey := map[string]string{}
+	matchByKey := map[string]StageMatch{}
 	activeParents := map[string]bool{}
 	for _, it := range open {
-		st := sm.Match(it.StateName, it.LabelNames()).Stage
-		stageByKey[it.Identifier] = st
-		if it.SubTotal > 0 && (st == "in-progress" || st == "in-review") {
+		m, err := matchLinearStage(sm, docs, it.Identifier, it.StateName, it.LabelNames())
+		if err != nil {
+			return nil, nil, err
+		}
+		matchByKey[it.Identifier] = m
+		stageByKey[it.Identifier] = m.Stage
+		if it.SubTotal > 0 && (m.Stage == "in-progress" || m.Stage == "in-review") {
 			activeParents[it.Identifier] = true
 		}
 	}
@@ -647,7 +693,7 @@ func LinearReconcile(lc *LinearClient, docs string, gh GH, repo string) (done, p
 		if subDone[it.Identifier] {
 			continue
 		}
-		match := sm.Match(it.StateName, it.LabelNames())
+		match := matchByKey[it.Identifier]
 		if match.Stage == StageMismatch {
 			problems = append(problems, fmt.Sprintf("%s 的状态组合（状态「%s」，label：%s）不在项目阶段对照表里（%s）：用 dyna issues set <docs> <阶段> %s --repair --comment=<原因> 修复",
 				it.Identifier, match.ActualState, formatLabels(match.ActualLabels), StageMismatch, it.Identifier))
@@ -735,14 +781,24 @@ func LinearReconcile(lc *LinearClient, docs string, gh GH, repo string) (done, p
 	}
 
 	closedKeys := map[string]bool{}
+	actionLocal := map[string]string{}
 	for _, a := range actions {
 		if err := lc.SetStage(sm, meta, a.issue, a.to); err != nil {
 			return done, problems, fmt.Errorf("写入 %s 到阶段「%s」失败（平台状态与 label 未变）：%w", a.issue.Identifier, a.to, err)
+		}
+		if err := syncLocalStage(sm, docs, a.issue.Identifier, a.to); err != nil {
+			return done, problems, fmt.Errorf("%s 平台状态已更新，但写入本地阶段失败：%w", a.issue.Identifier, err)
+		}
+		if sm.IsLocalStage(a.to) {
+			actionLocal[strings.ToUpper(a.issue.Identifier)] = a.to
 		}
 		done = append(done, fmt.Sprintf("%s: %s → %s（%s）", a.issue.Identifier, a.from, a.to, a.why))
 		if _, closes := Closed[a.to]; closes {
 			closedKeys[strings.ToUpper(a.issue.Identifier)] = true
 		}
+	}
+	if err := cleanStaleLocalStages(sm, docs, open, closedKeys, actionLocal); err != nil {
+		return done, problems, err
 	}
 	if canFetchPRs {
 		crossProblems, err := crossGroupBlockProblemsLinear(gh, docs, repo, open, closedKeys, prsByKey)
@@ -824,4 +880,66 @@ func crossGroupBlockProblemsLinear(gh GH, docs, repo string, open []LinearIssue,
 		}
 	}
 	return problems, nil
+}
+
+func cleanStaleLocalStages(sm *StageMap, docs string, open []LinearIssue, closedKeys map[string]bool, actionLocal map[string]string) error {
+	if docs == "" {
+		return nil
+	}
+	dir := filepath.Join(docs, "raw", "issues")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	openByUpper := map[string]LinearIssue{}
+	for _, it := range open {
+		openByUpper[strings.ToUpper(it.Identifier)] = it
+	}
+	for _, ent := range entries {
+		if ent.IsDir() || !strings.HasSuffix(ent.Name(), ".json") {
+			continue
+		}
+		key := strings.TrimSuffix(ent.Name(), ".json")
+		idx, err := ReadCommentIndex(docs, key)
+		if err != nil {
+			return err
+		}
+		ls := strings.TrimSpace(idx.Stage)
+		if ls == "" {
+			continue
+		}
+		upper := strings.ToUpper(key)
+		if want, ok := actionLocal[upper]; ok && want == ls {
+			continue
+		}
+		if closedKeys[upper] {
+			if err := WriteLocalStage(docs, key, ""); err != nil {
+				return err
+			}
+			continue
+		}
+		it, isOpen := openByUpper[upper]
+		valid := false
+		if isOpen && sm.IsLocalStage(ls) {
+			hasStageLabel := false
+			for _, l := range it.LabelNames() {
+				if sm.isStageLabel(l) {
+					hasStageLabel = true
+					break
+				}
+			}
+			if !hasStageLabel && normalizePlatformState(sm.Rules[ls].Write.State) == normalizePlatformState(it.StateName) {
+				valid = true
+			}
+		}
+		if !valid {
+			if err := WriteLocalStage(docs, key, ""); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
