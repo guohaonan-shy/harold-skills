@@ -72,7 +72,7 @@ func TestRegistryHasEverySeoCommandMarkedForSessionsWithTheArgumentsTheOldScript
 	}
 	want := []string{
 		"seo allocate", "seo check", "seo compare-audits", "seo due", "seo gaps", "seo merged-volume",
-		"seo og html", "seo og layouts", "seo og md5", "seo og render", "seo parse", "seo provenance",
+		"seo og html", "seo og layouts", "seo og md5", "seo og render", "seo og sheet", "seo parse", "seo provenance",
 		"seo record add", "seo record list", "seo record rollback-check", "seo scope", "seo sync-context",
 		"seo verify-live", "seo workspace list", "seo workspace register", "seo workspace set", "seo workspace show",
 		"seo writing lint", "seo writing map",
@@ -112,6 +112,7 @@ func TestRegistryHasEverySeoCommandMarkedForSessionsWithTheArgumentsTheOldScript
 		"seo og html":               "assets",
 		"seo og render":             "assets,html",
 		"seo og md5":                "url",
+		"seo og sheet":              "cols,title,width",
 		"seo writing lint":          "config,format,lang,seo-md",
 		"seo writing map":           "site",
 		"seo verify-live":           "interval,max-wait,urls,wait",

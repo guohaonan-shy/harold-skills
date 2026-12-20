@@ -1,11 +1,11 @@
-// Package og is `dyna seo og`: the OG share card renderer — one JSON of the card's words and the project's brand
+// Package og is `dyna design og`: the OG share card renderer — one JSON of the card's words and the project's brand
 // values in, a 1200×630 PNG out.
 //
-// The `og` skill (skills/seo/og/) ships a few layouts as HTML templates (skills/seo/og/assets/<layout>.html). The
-// templates know nothing about any project: every color, the font, the logo and the words are placeholders. This
-// package fills them (escaping the text, falling back to neutral defaults for what the project did not give), then
-// screenshots the page in a browser (package ui's Chrome). The page fits its own text: every block shrinks from its
-// largest size to its smallest until it fits, and whatever still does not fit is reported, never clipped silently.
+// The layouts are HTML templates (<layout>.html) with shared _shared.css and _shared.js. The templates know nothing
+// about any project: every color, the font, the logo and the words are placeholders. This package fills them (escaping
+// the text, falling back to neutral defaults for what the project did not give), then screenshots the page in a browser
+// (package ui's Chrome). The page fits its own text: every block shrinks from its largest size to its smallest until it
+// fits, and whatever still does not fit is reported, never clipped silently.
 //
 // The deterministic core (Layouts, Normalize, DetectLang, RenderHTML) is pure but for reading the templates and the
 // pictures, and is unit-tested.
@@ -49,11 +49,17 @@ const DefaultFont = `ui-sans-serif,system-ui,-apple-system,"Segoe UI",` + cjkFal
 var titleSize = map[string][2]int{"poster": {108, 44}, "split": {72, 34}, "block": {78, 36}}
 
 var (
-	colorRe  = regexp.MustCompile(`(?i)^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla|oklch|oklab)\([0-9a-z.,%\s/+-]+\))$`)
-	cjkRe    = regexp.MustCompile(`[\x{3040}-\x{30FF}\x{3400}-\x{9FFF}\x{AC00}-\x{D7AF}]`)
-	familyRe = regexp.MustCompile(`[;{}<>]`)
-	linkRe   = regexp.MustCompile(`^https://[^\s"'<>]+$`)
-	slotRe   = regexp.MustCompile(`\{\{(\w+)\}\}`)
+	colorRe           = regexp.MustCompile(`(?i)^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla|oklch|oklab)\([0-9a-z.,%\s/+-]+\))$`)
+	cjkRe             = regexp.MustCompile(`[\x{3040}-\x{30FF}\x{3400}-\x{9FFF}\x{AC00}-\x{D7AF}]`)
+	familyRe          = regexp.MustCompile(`[;{}<>]`)
+	linkRe            = regexp.MustCompile(`^https://[^\s"'<>]+$`)
+	slotRe            = regexp.MustCompile(`\{\{(\w+)\}\}`)
+	cssURLRe          = regexp.MustCompile(`(?i)\burl\(\s*(?:"([^"]*)"|'([^']*)'|([^)"']*))\s*\)`)
+	imgTagRe          = regexp.MustCompile(`(?i)<img\b[^>]*>`)
+	imgSrcRe          = regexp.MustCompile(`(?i)(^|\s)(src\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s"'=<>` + "`" + `]+))`)
+	styleBlockRe      = regexp.MustCompile(`(?is)<style\b[^>]*>.*?</style>`)
+	styleAttrDoubleRe = regexp.MustCompile(`(?i)(\sstyle\s*=\s*")([^"]*)(")`)
+	styleAttrSingleRe = regexp.MustCompile(`(?i)(\sstyle\s*=\s*')([^']*)(')`)
 )
 
 func isText(v any) bool {
@@ -206,6 +212,149 @@ func esc(s string) string { return escaper.Replace(s) }
 
 var mime = map[string]string{".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml"}
 
+var assetMime = map[string]string{
+	".png":   "image/png",
+	".jpg":   "image/jpeg",
+	".jpeg":  "image/jpeg",
+	".webp":  "image/webp",
+	".gif":   "image/gif",
+	".svg":   "image/svg+xml",
+	".woff2": "font/woff2",
+	".woff":  "font/woff",
+	".ttf":   "font/ttf",
+	".otf":   "font/otf",
+}
+
+func shouldSkipAssetRef(ref string) bool {
+	ref = strings.TrimSpace(ref)
+	if ref == "" {
+		return true
+	}
+	lower := strings.ToLower(ref)
+	return strings.HasPrefix(lower, "data:") ||
+		strings.HasPrefix(lower, "http://") ||
+		strings.HasPrefix(lower, "https://") ||
+		strings.HasPrefix(ref, "//") ||
+		strings.HasPrefix(ref, "#") ||
+		strings.Contains(ref, "{{")
+}
+
+func assetDataURI(assetsDir, rawRef string) (string, error) {
+	ref := strings.TrimSpace(rawRef)
+	clean := ref
+	if i := strings.IndexAny(clean, "?#"); i >= 0 {
+		clean = clean[:i]
+	}
+	resolved := filepath.Join(assetsDir, filepath.FromSlash(clean))
+	m := assetMime[strings.ToLower(filepath.Ext(clean))]
+	if m == "" {
+		return "", fmt.Errorf("版式资源格式不支持：%s（解析路径：%s）", ref, resolved)
+	}
+	b, err := os.ReadFile(resolved)
+	if err != nil {
+		return "", fmt.Errorf("版式资源不可读：%s（解析路径：%s）：%v", ref, resolved, reason(err))
+	}
+	return "data:" + m + ";base64," + base64.StdEncoding.EncodeToString(b), nil
+}
+
+func replaceMatches(src string, re *regexp.Regexp, fn func(match []int) (string, error)) (string, error) {
+	matches := re.FindAllStringSubmatchIndex(src, -1)
+	if len(matches) == 0 {
+		return src, nil
+	}
+	var b strings.Builder
+	last := 0
+	for _, m := range matches {
+		b.WriteString(src[last:m[0]])
+		rep, err := fn(m)
+		if err != nil {
+			return "", err
+		}
+		b.WriteString(rep)
+		last = m[1]
+	}
+	b.WriteString(src[last:])
+	return b.String(), nil
+}
+
+func submatch(src string, m []int, group int) string {
+	start, end := m[group*2], m[group*2+1]
+	if start < 0 || end < 0 {
+		return ""
+	}
+	return src[start:end]
+}
+
+func inlineCSSURLs(src, assetsDir, quote string) (string, error) {
+	return replaceMatches(src, cssURLRe, func(m []int) (string, error) {
+		raw := submatch(src, m, 1)
+		if raw == "" && m[2] < 0 {
+			raw = submatch(src, m, 2)
+		}
+		if raw == "" && m[2] < 0 && m[4] < 0 {
+			raw = submatch(src, m, 3)
+		}
+		if shouldSkipAssetRef(raw) {
+			return src[m[0]:m[1]], nil
+		}
+		uri, err := assetDataURI(assetsDir, raw)
+		if err != nil {
+			return "", err
+		}
+		return "url(" + quote + uri + quote + ")", nil
+	})
+}
+
+func inlineHTMLAssets(src, assetsDir string) (string, error) {
+	out, err := replaceMatches(src, imgTagRe, func(m []int) (string, error) {
+		tag := src[m[0]:m[1]]
+		return replaceMatches(tag, imgSrcRe, func(sm []int) (string, error) {
+			raw := submatch(tag, sm, 3)
+			if raw == "" && sm[6] < 0 {
+				raw = submatch(tag, sm, 4)
+			}
+			if raw == "" && sm[6] < 0 && sm[8] < 0 {
+				raw = submatch(tag, sm, 5)
+			}
+			if shouldSkipAssetRef(raw) {
+				return tag[sm[0]:sm[1]], nil
+			}
+			uri, err := assetDataURI(assetsDir, raw)
+			if err != nil {
+				return "", err
+			}
+			return submatch(tag, sm, 1) + submatch(tag, sm, 2) + `"` + uri + `"`, nil
+		})
+	})
+	if err != nil {
+		return "", err
+	}
+	out, err = replaceMatches(out, styleBlockRe, func(m []int) (string, error) {
+		return inlineCSSURLs(out[m[0]:m[1]], assetsDir, `"`)
+	})
+	if err != nil {
+		return "", err
+	}
+	out, err = replaceMatches(out, styleAttrDoubleRe, func(m []int) (string, error) {
+		// Inside double-quoted HTML style="...", use single quotes for url('...') so the attribute is not closed early.
+		inlined, err := inlineCSSURLs(submatch(out, m, 2), assetsDir, "'")
+		if err != nil {
+			return "", err
+		}
+		return submatch(out, m, 1) + inlined + submatch(out, m, 3), nil
+	})
+	if err != nil {
+		return "", err
+	}
+	return replaceMatches(out, styleAttrSingleRe, func(m []int) (string, error) {
+		inlined, err := inlineCSSURLs(submatch(out, m, 2), assetsDir, `"`)
+		if err != nil {
+			return "", err
+		}
+		return submatch(out, m, 1) + inlined + submatch(out, m, 3), nil
+	})
+}
+
 func dataURI(file string) (string, error) {
 	m := mime[strings.ToLower(filepath.Ext(file))]
 	if m == "" {
@@ -309,6 +458,10 @@ func RenderHTML(v any, baseDir, assets string) (Card, error) {
 	if err != nil {
 		return Card{}, err
 	}
+	cssText, err := inlineCSSURLs(string(css), assets, `"`)
+	if err != nil {
+		return Card{}, err
+	}
 	js, err := os.ReadFile(filepath.Join(assets, "_shared.js"))
 	if err != nil {
 		return Card{}, err
@@ -327,22 +480,26 @@ func RenderHTML(v any, baseDir, assets string) (Card, error) {
 	if l, _ := get(p.m.Get("font"), "link").(string); l != "" {
 		fontLink = `<link rel="stylesheet" href="` + esc(l) + `">`
 	}
+	tpl, err := os.ReadFile(filepath.Join(assets, layout+".html"))
+	if err != nil {
+		return Card{}, err
+	}
+	tplText, err := inlineHTMLAssets(string(tpl), assets)
+	if err != nil {
+		return Card{}, err
+	}
 	visual := ""
-	if layout == "split" {
+	if strings.Contains(tplText, "{{visual}}") {
 		if visual, err = visualFor(p, baseDir); err != nil {
 			return Card{}, err
 		}
 	}
 	fill := map[string]string{
-		"lang": esc(p.Lang), "fontLink": fontLink, "vars": vars, "css": string(css), "js": string(js),
+		"lang": esc(p.Lang), "fontLink": fontLink, "vars": vars, "css": cssText, "js": string(js),
 		"title": esc(p.str("title")), "titleFit": titleFit, "kicker": esc(p.str("kicker")), "sub": esc(p.str("sub")),
 		"site": esc(p.str("site")), "brandHtml": brandHTML, "visual": visual,
 	}
-	tpl, err := os.ReadFile(filepath.Join(assets, layout+".html"))
-	if err != nil {
-		return Card{}, err
-	}
-	html := slotRe.ReplaceAllStringFunc(string(tpl), func(m string) string {
+	html := slotRe.ReplaceAllStringFunc(tplText, func(m string) string {
 		if v, ok := fill[slotRe.FindStringSubmatch(m)[1]]; ok {
 			return v
 		}

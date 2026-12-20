@@ -251,3 +251,18 @@ test('the range file of the plugin is one the launcher can read', () => {
   const text = readFileSync(join(pluginRoot, 'dyna-version'), 'utf8').split('\n').filter((l) => !/^\s*#/.test(l) && l.trim()).join(' ').trim();
   assert.match(text, /^>=\d+\.\d+\.\d+ <\d+\.\d+\.\d+$/);
 });
+
+test('standalone design-studio/libexec/dyna exports DESIGN_STUDIO_PLUGIN_ROOT so design og layouts works with empty HOME', needsGo, () => {
+  const home = tmp('home');
+  const root = pluginWith();
+  const assetsDir = join(root, 'skills', 'graphic-assets', 'assets');
+  mkdirSync(assetsDir, { recursive: true });
+  writeFileSync(join(assetsDir, '_shared.css'), '');
+  writeFileSync(join(assetsDir, 'poster.html'), '<html></html>');
+  writeFileSync(join(assetsDir, 'split.html'), '<html></html>');
+  put(dynaOf('0.0.45'), local(home));
+  const r = launch(root, home, ['design', 'og', 'layouts'], { env: offline() });
+  assert.equal(r.code, 0, `expected exit 0, got ${r.code}; out=${r.out}; err=${r.err}`);
+  assert.equal(r.err, '');
+  assert.deepEqual(r.out.trim().split('\n').filter(Boolean), ['poster', 'split']);
+});
