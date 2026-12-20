@@ -68,7 +68,7 @@ test('SKILL.md: a premise is not fixed by the writer, and stops with the writing
 });
 
 test('SKILL.md: cover and og are called once, after the loop, using seo-expert: namespace', () => {
-  assert.match(STEP, /循环结束（干净，或三轮到顶，且没有 `premise`）后，调 `seo-expert:cover`、`seo-expert:og` 出图/);
+  assert.match(STEP, /循环结束（干净，或三轮到顶，且没有 `premise` \/ `ask-author`）后，调 `seo-expert:cover`、`seo-expert:og` 出图/);
   assert.doesNotMatch(STEP, /重出图|出图跟着变/);
   for (const slug of ['cover', 'og']) {
     assert.ok(existsSync(path('skills', slug, 'SKILL.md')), `skill ${slug} exists`);

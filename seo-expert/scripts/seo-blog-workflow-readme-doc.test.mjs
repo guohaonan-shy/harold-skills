@@ -41,9 +41,10 @@ test('seo-expert/README.md has a blog workflow section with the four steps (the 
   assert.doesNotMatch(BLOG, /re-runs `cover`/);
 });
 
-test("the README says a `premise` stops the loop and hands back the writing judge's own words", () => {
-  assert.match(BLOG, /`premise`/);
+test("the README says a `premise` or `ask-author` stops the loop and blocks image generation", () => {
+  assert.match(BLOG, /`premise` or `ask-author` finding stops the loop/);
   assert.match(BLOG, /writing judge's own words/);
+  assert.match(BLOG, /without `premise` or `ask-author`/);
 });
 
 test('the README names what a project writes: the 写作 and 配图 keys of SEO.md and the two DESIGN.md components', () => {
