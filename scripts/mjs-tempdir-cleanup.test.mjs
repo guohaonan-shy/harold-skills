@@ -1,7 +1,3 @@
-/**
- * Guard — every .mjs file in this repository that creates a temp directory with mkdtemp / mkdtempSync
- * must also clean it up (rmSync / rm), so bare `node --test` runs do not leak into $TMPDIR.
- */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
