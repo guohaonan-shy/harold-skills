@@ -17,7 +17,6 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/agent"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/calllog"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design"
-	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/designmd"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/dreaming"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/env"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/eval"
@@ -68,8 +67,6 @@ type IO struct {
 	Now func() time.Time
 	// PR is the pr module's outside world (gh, git, GitHub's token endpoint); a field left nil is the real one.
 	PR pr.Deps
-	// DesignMD is the official DESIGN.md tool `design md` runs; nil means the real one.
-	DesignMD designmd.CLI
 	// CallLog turns on the call log: one line per run in ~/.idea-loop/log (HOME read from Env). Only the real
 	// process sets it, so a test that runs commands in memory never writes into the machine's own home.
 	CallLog bool
@@ -112,7 +109,7 @@ func NewRoot(io IO) *cobra.Command {
 	lookupEnv := home.ResolveLookupEnv(io.LookupEnv, io.Env)
 
 	root.AddCommand(issues.Command(issues.Deps{Env: io.Env, Stdin: io.Stdin, Stdout: io.Stdout, GH: io.GH, Git: io.Git, Keyring: io.Keyring, LinearGraphQL: io.LinearGraphQL, LinearFiles: io.LinearFiles}))
-	root.AddCommand(design.CommandWith(design.Deps{Env: io.Env, DesignMD: io.DesignMD}), testcmd.CommandWith(testcmd.Deps{Env: io.Env, Cwd: io.Cwd}))
+	root.AddCommand(design.CommandWith(design.Deps{Env: io.Env}), testcmd.CommandWith(testcmd.Deps{Env: io.Env, Cwd: io.Cwd}))
 	root.AddCommand(home.Command(home.Deps{Env: io.Env, LookupEnv: lookupEnv, Stdin: io.Stdin, Stdout: io.Stdout, Cwd: io.Cwd, Now: io.Now}))
 	root.AddCommand(envCommand(io, lookupEnv))
 	root.AddCommand(spec.Command(spec.Deps{Stdout: io.Stdout, Home: func() string { return home.Dir(io.Env) }}))
