@@ -56,6 +56,10 @@ func (d Deps) runAblateCore(opts AblateOptions) error {
 	if opts.TimeoutMinExplicit && (math.IsNaN(opts.TimeoutMin) || math.IsInf(opts.TimeoutMin, 0) || opts.TimeoutMin <= 0) {
 		return bad(fmt.Sprintf("--timeout-min 必须大于 0（现在是 %v）", opts.TimeoutMin))
 	}
+	keepDays, err := resolveKeepDays(opts.KeepDays, opts.KeepDaysExplicit)
+	if err != nil {
+		return bad(err.Error())
+	}
 	if opts.Out == "" {
 		opts.Out = DefaultReplayOut
 	}
@@ -149,6 +153,7 @@ func (d Deps) runAblateCore(opts AblateOptions) error {
 
 	runID := d.now().UTC().Format("20060102T150405")
 	runDir := filepath.Join(opts.Out, "ablation", runID)
+	cleanupExpiredRuns(opts.Out, keepDays, d.now(), runDir, d.errOut())
 	if err := os.RemoveAll(runDir); err != nil {
 		return err
 	}

@@ -1977,6 +1977,20 @@
           "description": "home 仓库目录（用例带 home_commit 时必填）"
         },
         {
+          "name": "keep-days",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "启动时自动清理输出目录下超过该天数的旧运行记录（默认 7，0 表示跳过清理）"
+        },
+        {
+          "name": "keep-workdirs",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "每个 trial 跑完保留各对比分支下的项目副本，供排障检查（默认跑完自动删除以减容）"
+        },
+        {
           "name": "last-run",
           "kind": "flag",
           "required": false,
@@ -2118,6 +2132,20 @@
           "required": false,
           "value": "string",
           "description": "home 仓库目录（用例带 home_commit 时必填）"
+        },
+        {
+          "name": "keep-days",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "启动时自动清理输出目录下超过该天数的旧运行记录（默认 7，0 表示跳过清理）"
+        },
+        {
+          "name": "keep-workdirs",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "跑完保留改前/改后项目副本与改前插件副本，供排障检查（默认跑完自动删除以减容）"
         },
         {
           "name": "list",

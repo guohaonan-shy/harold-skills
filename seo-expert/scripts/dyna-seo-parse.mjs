@@ -2,15 +2,20 @@
  * The SEO.md parser and image-directory scope check for seo-expert tests, backed by `dyna seo parse` and
  * `dyna seo scope --image-dir`.
  */
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runDyna } from './dyna-test-bin.mjs';
 
-function seoMdFile(md) {
-  const file = join(mkdtempSync(join(tmpdir(), 'seo-md-')), 'SEO.md');
-  writeFileSync(file, md);
-  return file;
+function withSeoMdFile(md, fn) {
+  const dir = mkdtempSync(join(tmpdir(), 'seo-md-'));
+  try {
+    const file = join(dir, 'SEO.md');
+    writeFileSync(file, md);
+    return fn(file);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 function json(r, what) {
@@ -20,11 +25,11 @@ function json(r, what) {
 
 /** `dyna seo parse` on this SEO.md text. */
 export function parseSeoMd(md) {
-  return json(runDyna(['seo', 'parse', seoMdFile(md)]), 'dyna seo parse');
+  return withSeoMdFile(md, (file) => json(runDyna(['seo', 'parse', file]), 'dyna seo parse'));
 }
 
 /** `dyna seo scope <SEO.md> --image-dir=<dir>`: is the image directory inside the 内容路径 this SEO.md lists. */
 export function imageDirInScope(dir, contentPaths) {
   const md = contentPaths.length ? `# SEO\n\n## 构建与检查\n- 内容路径：${contentPaths.map((c) => `\`${c}\``).join('；')}\n` : '# SEO\n';
-  return json(runDyna(['seo', 'scope', seoMdFile(md), `--image-dir=${dir}`]), 'dyna seo scope --image-dir');
+  return withSeoMdFile(md, (file) => json(runDyna(['seo', 'scope', file, `--image-dir=${dir}`]), 'dyna seo scope --image-dir'));
 }

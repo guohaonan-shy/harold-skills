@@ -265,7 +265,7 @@ Node tests across this whole repo (every plugin's `scripts/`) run under **one
 command**, from the repo root:
 
 ```
-node --test '*/scripts/*.test.mjs' 'scripts/*.test.mjs'
+dyna test exec -- node --test '*/scripts/*.test.mjs' 'scripts/*.test.mjs'
 ```
 
 Node's own test runner, no test framework and no `package.json` — the glob is

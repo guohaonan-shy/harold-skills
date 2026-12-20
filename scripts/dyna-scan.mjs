@@ -6,7 +6,7 @@
  * equal to the command tree by the Go tests) and reports, with file and line:
  *   - a module or command that is not there, or a flag the command does not have;
  *   - a command only a hook may call (caller `hook`) written anywhere but hooks.json;
- *   - a command only tests may call (caller `test`) written in the plugin at all.
+ *   - a command only tests may call (caller `test`) written in skills, agents, hooks or MCP configs (README.md may document test commands).
  * Whether the plugin's floor (the lowest version in its `dyna-version`) is released — has an archived
  * snapshot `dyna/registry/<version>.json` — is `floorArchived`, which the daily release calls.
  *
@@ -134,6 +134,7 @@ export function dynaMentions(name, text) {
 export function scanText({ name, text, registry, against = `登记表 ${registry.version}` }) {
   const out = [];
   const isHooks = basename(name) === 'hooks.json';
+  const isReadme = basename(name) === 'README.md';
   for (const { line, words } of dynaMentions(name, text)) {
     if (!words.length || !WORD.test(words[0])) continue; // `dyna <模块>`, `dyna --help`: no command named
     const at = `${name}:${line}`;
@@ -155,7 +156,7 @@ export function scanText({ name, text, registry, against = `登记表 ${registry
       if (!r.leaf.args.some((a) => a.kind === 'flag' && a.name === f[1])) out.push(`${at}  dyna ${r.path}：没有参数 --${f[1]}（${against}）`);
     }
     if (r.leaf.caller === 'hook' && !isHooks) out.push(`${at}  dyna ${r.path}：这条命令只许 hooks.json 引用`);
-    if (r.leaf.caller === 'test') out.push(`${at}  dyna ${r.path}：这条命令只许测试、REVIEW.md、DEVELOPMENT.md 引用，插件里不能写`);
+    if (r.leaf.caller === 'test' && !isReadme) out.push(`${at}  dyna ${r.path}：这条命令只许测试、README.md、REVIEW.md、DEVELOPMENT.md 引用，skill/agent 里不能写`);
   }
   return out;
 }

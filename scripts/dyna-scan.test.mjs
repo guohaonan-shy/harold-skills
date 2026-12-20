@@ -1,10 +1,20 @@
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync as fsMkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { floorArchived, lowerBound, mentions, readRange, scanPlugin, scanText } from './dyna-scan.mjs';
+
+const tempDirs = [];
+const mkdtempSync = (...args) => {
+  const dir = fsMkdtempSync(...args);
+  tempDirs.push(dir);
+  return dir;
+};
+after(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
+});
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -56,11 +66,12 @@ test('a command only a hook may call is red anywhere but hooks.json', () => {
   assert.match(scan('hooks/hooks.json', hooks.replace('guard', 'guardd'))[0], /hooks\/hooks\.json:\d+ .*guardd/);
 });
 
-test('a command only tests may call is red in the plugin', () => {
+test('a command only tests may call is red in skills/agents and allowed in README.md', () => {
   const v = scan('agents/a.md', '```\ndyna test run foo\n```');
   assert.equal(v.length, 1);
-  assert.match(v[0], /只许测试、REVIEW\.md、DEVELOPMENT\.md 引用/);
+  assert.match(v[0], /只许测试、README\.md、REVIEW\.md、DEVELOPMENT\.md 引用/);
   assert.match(v[0], /^agents\/a\.md:2 /);
+  assert.deepEqual(scan('README.md', '```\ndyna test run foo\n```'), []);
 });
 
 test('dyna self install and upgrade are the launcher\'s own and are not looked up in the registry; another self action is red', () => {
