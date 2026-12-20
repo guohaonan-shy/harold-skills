@@ -42,6 +42,9 @@ type AblateOptions struct {
 	Budget             float64
 	BudgetExplicit     bool
 	LastRun            bool
+	KeepWorkdirs       bool
+	KeepDays           int
+	KeepDaysExplicit   bool
 }
 
 func ablateCommand(d Deps) *cobra.Command {
@@ -123,6 +126,8 @@ func ablateCommand(d Deps) *cobra.Command {
 	f.Bool("core", false, "换代对照：跑全部 core: true 的用例，「不带」去掉各用例 guards 的规则（要配 --model）")
 	f.String("budget", strconv.FormatFloat(DefaultCoreBudget, 'f', -1, 64), "--core 整轮花费上限（美元，默认 150）")
 	f.Bool("last-run", false, "只读：打印上一次换代对照的模型与日期")
+	f.Bool("keep-workdirs", false, "每个 trial 跑完保留各对比分支下的项目副本，供排障检查（默认跑完自动删除以减容）")
+	f.Int("keep-days", DefaultKeepDays, "启动时自动清理输出目录下超过该天数的旧运行记录（默认 7，0 表示跳过清理）")
 
 	registry.Mark(c, registry.CallerSession, "dyna eval ablate --help")
 	return c
@@ -177,6 +182,9 @@ func parseAblateOptions(cmd *cobra.Command, args []string) (AblateOptions, error
 	}
 	o.Core, _ = f.GetBool("core")
 	o.LastRun, _ = f.GetBool("last-run")
+	o.KeepWorkdirs, _ = f.GetBool("keep-workdirs")
+	o.KeepDays, _ = f.GetInt("keep-days")
+	o.KeepDaysExplicit = f.Changed("keep-days")
 	o.BudgetExplicit = f.Changed("budget")
 	o.Budget = DefaultCoreBudget
 	if o.BudgetExplicit {
@@ -615,6 +623,9 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 	if err := writeJSONFile(filepath.Join(p.TrialDir, "trial-result.json"), trial); err != nil {
 		return ablationTrialOutcome{}, err
 	}
+	if !opts.KeepWorkdirs {
+		slimAblationTrialDir(p.TrialDir, d.errOut())
+	}
 	if verdicts == nil {
 		fmt.Fprintf(out, "  [第 %d 次] 判官没给出可解析的是/否，这一次不计入，见 %s\n", p.TrialIndex, judgeDir)
 	}
@@ -637,6 +648,10 @@ func (d Deps) runAblate(opts AblateOptions) error {
 	}
 	if opts.TimeoutMinExplicit && (math.IsNaN(opts.TimeoutMin) || math.IsInf(opts.TimeoutMin, 0) || opts.TimeoutMin <= 0) {
 		return bad(fmt.Sprintf("--timeout-min 必须大于 0（现在是 %v）", opts.TimeoutMin))
+	}
+	keepDays, err := resolveKeepDays(opts.KeepDays, opts.KeepDaysExplicit)
+	if err != nil {
+		return bad(err.Error())
 	}
 	var sectionPtr *string
 	if opts.SectionExplicit || opts.Section != "" {
@@ -770,6 +785,7 @@ func (d Deps) runAblate(opts AblateOptions) error {
 
 	runID := d.now().UTC().Format("20060102T150405")
 	runDir := filepath.Join(opts.Out, "ablation", runID)
+	cleanupExpiredRuns(opts.Out, keepDays, d.now(), runDir, d.errOut())
 	if err := os.RemoveAll(runDir); err != nil {
 		return err
 	}

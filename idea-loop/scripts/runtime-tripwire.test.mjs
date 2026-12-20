@@ -12,12 +12,22 @@
  * those declare which tools a skill or agent may call; a tool declared but absent in some runtime is harmless,
  * and the declaration is not a flow an agent follows. The same words in the body are still hits.
  */
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync as fsMkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+const tempDirs = [];
+const mkdtempSync = (...args) => {
+  const dir = fsMkdtempSync(...args);
+  tempDirs.push(dir);
+  return dir;
+};
+after(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
+});
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SCANNED = ['skills', 'agents'];

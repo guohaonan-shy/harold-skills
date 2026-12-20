@@ -2,10 +2,10 @@
  * judge-settle 的行为：评分按打乱时留下的对应关系还原，一批结果折成统计脚本读的形状。跑：
  *   `node --test ai-eval/scripts/judge-settle.test.mjs`
  */
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync as fsMkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -15,6 +15,16 @@ import { packJob } from './judge-pack.mjs'
 import { pairedStats } from './paired-stats.mjs'
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'judge-settle.mjs')
+
+const tempDirs = []
+const mkdtempSync = (...args) => {
+  const dir = fsMkdtempSync(...args)
+  tempDirs.push(dir)
+  return dir
+}
+after(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true })
+})
 
 const MAPPING = {
   labels: [

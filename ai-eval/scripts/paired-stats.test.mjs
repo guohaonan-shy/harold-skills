@@ -5,16 +5,26 @@
  * 输入是 judge-settle 的输出（还原成基线 / 候选的评分）和项目写的样本描述，脚本里没有任何项目内容：
  * 下面的指标、样本、case 名都是造出来的。
  */
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync as fsMkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { judgeRegression, pairedStats } from './paired-stats.mjs'
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'paired-stats.mjs')
+
+const tempDirs = []
+const mkdtempSync = (...args) => {
+  const dir = fsMkdtempSync(...args)
+  tempDirs.push(dir)
+  return dir
+}
+after(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true })
+})
 
 const scored = (score) => ({ status: 'scored', score, reason: '「原文」' })
 const cells = (scores) =>

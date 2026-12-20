@@ -7,10 +7,10 @@
  * gate is the binary's, so that is what is being tested. A stand-in shell script plays the binary where only what
  * the launcher passes on matters. Releases are directories read through file:// URLs.
  */
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -20,7 +20,15 @@ const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = join(pluginRoot, '..');
 const hasGo = spawnSync('go', ['version']).status === 0;
 
-const tmp = (what) => realpathSync(mkdtempSync(join(tmpdir(), `dyna-${what}-`)));
+const tempDirs = [];
+const tmp = (what) => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), `dyna-${what}-`)));
+  tempDirs.push(dir);
+  return dir;
+};
+after(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
+});
 
 /** A plugin directory of its own: the real launcher, with the range file written as given. */
 function pluginWith(range) {

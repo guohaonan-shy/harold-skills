@@ -1,6 +1,6 @@
-package writing
+package writer
 
-// `dyna seo writing map`: the numbers a writing judge would otherwise count by eye. It only counts; it never says a
+// `dyna writer map`: the numbers a writing judge would otherwise count by eye. It only counts; it never says a
 // number is wrong, so its exit code means "the command ran", not "the article is fine".
 
 import (
@@ -17,7 +17,10 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 )
 
-const mapUsage = "usage: dyna seo writing map [--site=<domain>] <file|dir>..."
+const (
+	mapUsage      = "usage: dyna writer map [--site=<domain>] <file|dir>..."
+	aliasMapUsage = "usage: dyna seo writing map [--site=<domain>] <file|dir>..."
+)
 
 const mapLong = `给写作评委的计数：每个 H2 一行的词数和站内链接数，加上格式分布。只出数、不判对错。和 lint 的区别：lint 判有没有问题（有发现退出 1），map 只给数，退出码只表示命令本身成没成。
 
@@ -239,7 +242,7 @@ func (r MapReport) JSON() string {
 	return strings.TrimRight(buf.String(), "\n")
 }
 
-func newMapCommand(d Deps) *cobra.Command {
+func newMapCommand(d Deps, usageStr string) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:           "map [--site=<domain>] <file|dir>...",
 		Short:         "写作评委的计数：每个 H2 的词数和站内链接数、加粗引号引用框的分布；只出数不判对错（判对错用 lint），退出 0 表示命令成功",
@@ -249,7 +252,7 @@ func newMapCommand(d Deps) *cobra.Command {
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 {
-				return bad(mapUsage)
+				return bad(usageStr)
 			}
 			site, _ := cmd.Flags().GetString("site")
 			rep, err := MapPaths(args, site)
@@ -261,7 +264,7 @@ func newMapCommand(d Deps) *cobra.Command {
 		},
 	}
 	cmd.Flags().String("site", "", "站点域名（如 example.com）：这个域名的绝对链接也算站内链接；不给就只数相对路径")
-	cmd.SetFlagErrorFunc(func(*cobra.Command, error) error { return bad(mapUsage) })
+	cmd.SetFlagErrorFunc(func(*cobra.Command, error) error { return bad(usageStr) })
 	registry.Mark(cmd, registry.CallerSession, "")
 	return cmd
 }

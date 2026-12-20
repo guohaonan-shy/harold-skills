@@ -1,5 +1,5 @@
 {
-  "version": "0.0.60",
+  "version": "0.0.61",
   "commands": [
     {
       "command": "agent claude run",
@@ -1160,7 +1160,7 @@
       "command": "design md diff",
       "module": "design",
       "use": "diff <before> <after>",
-      "summary": "官方 DESIGN.md diff：比较改前（备份）和改后的 DESIGN.md，判是否退化（新增了 error 或 warning）；输出与退出码照官方工具",
+      "summary": "离线极简护栏 diff：比较改前与改后的 DESIGN.md，输出结构化 JSON；新增 error 时 regression 为 true 并退出 1",
       "caller": "session",
       "next": "",
       "args": [
@@ -1180,7 +1180,7 @@
       "command": "design md lint",
       "module": "design",
       "use": "lint [DESIGN.md]",
-      "summary": "官方 DESIGN.md lint：直接跑是打印官方报告、有 error 退出 1；--hook 从 PostToolUse 事件取被写的文件，只管叫 DESIGN.md 的，有 error 退出 2 并写到 stderr，工具跑不起来只留一行说明、退出 0",
+      "summary": "离线极简护栏 lint：校验 4 节骨架、2000 字上限、禁 token 镜像、禁裸色号/数值表与日期先例（旧 13 章文件仅给迁移 warning）；直接跑有 error 退出 1，--hook 有 error 退出 2 写 stderr",
       "caller": "session",
       "next": "",
       "args": [
@@ -2119,6 +2119,20 @@
           "description": "home 仓库目录（用例带 home_commit 时必填）"
         },
         {
+          "name": "keep-days",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "启动时自动清理输出目录下超过该天数的旧运行记录（默认 7，0 表示跳过清理）"
+        },
+        {
+          "name": "keep-workdirs",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "每个 trial 跑完保留各对比分支下的项目副本，供排障检查（默认跑完自动删除以减容）"
+        },
+        {
           "name": "last-run",
           "kind": "flag",
           "required": false,
@@ -2260,6 +2274,20 @@
           "required": false,
           "value": "string",
           "description": "home 仓库目录（用例带 home_commit 时必填）"
+        },
+        {
+          "name": "keep-days",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "启动时自动清理输出目录下超过该天数的旧运行记录（默认 7，0 表示跳过清理）"
+        },
+        {
+          "name": "keep-workdirs",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "跑完保留改前/改后项目副本与改前插件副本，供排障检查（默认跑完自动删除以减容）"
         },
         {
           "name": "list",
@@ -6592,6 +6620,100 @@
           "required": false,
           "value": "string",
           "description": "主 checkout 的目录（建和删用同一个路径）；不给就用当前目录；不给就从 worktree 自己找到它的主 checkout"
+        }
+      ]
+    },
+    {
+      "command": "writer lint",
+      "module": "writer",
+      "use": "lint [--profile=seo|blog|essay|tech|social] [--config=<file.json>] [--seo-md=<SEO.md>] <file|dir>...",
+      "summary": "文章的机械检查（句数、逗号、套话、图注、frontmatter、中英结构）：一条都没有退出 0，有发现退出 1，用法或配置不对退出 2",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "--profile=seo|blog|essay|tech|social",
+          "kind": "positional",
+          "required": false
+        },
+        {
+          "name": "--config=<file.json>",
+          "kind": "positional",
+          "required": false
+        },
+        {
+          "name": "--seo-md=<SEO.md>",
+          "kind": "positional",
+          "required": false
+        },
+        {
+          "name": "file|dir",
+          "kind": "positional",
+          "required": true,
+          "variadic": true
+        },
+        {
+          "name": "config",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "覆盖默认值的 JSON 配置文件（SEO.md「写作」的「lint 配置」）"
+        },
+        {
+          "name": "format",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "json 或 text"
+        },
+        {
+          "name": "lang",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "强制语言：en 或 zh；不给就看文件名，再看正文"
+        },
+        {
+          "name": "profile",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "写作场景预设：seo / blog / essay / tech / social（默认 seo）；--config 叠在预设之上覆盖"
+        },
+        {
+          "name": "seo-md",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "SEO.md 的路径：按「写作」的类型字段和类型映射判每篇文章的通用类型（correction-phrasing、按类型的句数线用它）"
+        }
+      ]
+    },
+    {
+      "command": "writer map",
+      "module": "writer",
+      "use": "map [--site=<domain>] <file|dir>...",
+      "summary": "写作评委的计数：每个 H2 的词数和站内链接数、加粗引号引用框的分布；只出数不判对错（判对错用 lint），退出 0 表示命令成功",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "--site=<domain>",
+          "kind": "positional",
+          "required": false
+        },
+        {
+          "name": "file|dir",
+          "kind": "positional",
+          "required": true,
+          "variadic": true
+        },
+        {
+          "name": "site",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "站点域名（如 example.com）：这个域名的绝对链接也算站内链接；不给就只数相对路径"
         }
       ]
     }

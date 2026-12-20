@@ -1,7 +1,7 @@
 // The bridge between browser.test.mjs and dyna's Go code: every function answers from the helper binary
 // testdata/sectionscli (SECTIONS_BIN), so the browser test exercises the code dyna ships, not a copy.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -34,7 +34,11 @@ export const decodePng = (buffer) => {
 /** { within, percent, threshold, antialias, reason }: `dyna ui compare` with its default tolerances. */
 export const comparePngs = (a, b) => {
   const dir = mkdtempSync(join(tmpdir(), 'sections-png-'));
-  writeFileSync(join(dir, 'a.png'), a);
-  writeFileSync(join(dir, 'b.png'), b);
-  return JSON.parse(call(['png', 'compare', join(dir, 'a.png'), join(dir, 'b.png')]));
+  try {
+    writeFileSync(join(dir, 'a.png'), a);
+    writeFileSync(join(dir, 'b.png'), b);
+    return JSON.parse(call(['png', 'compare', join(dir, 'a.png'), join(dir, 'b.png')]));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 };

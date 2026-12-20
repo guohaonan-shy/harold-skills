@@ -334,8 +334,12 @@ type LinearSubRow struct {
 	Priority *string `json:"priority"`
 }
 
-func linearRow(sm *StageMap, b LinearIssueBrief) LinearIssueRow {
-	return LinearIssueRow{Number: b.Identifier, Title: b.Title, State: sm.Match(b.StateName, b.Labels).Stage, Open: !isLinearStateClosed(b.StateType)}
+func linearRow(sm *StageMap, docs string, b LinearIssueBrief) (LinearIssueRow, error) {
+	match, err := matchLinearStage(sm, docs, b.Identifier, b.StateName, b.Labels)
+	if err != nil {
+		return LinearIssueRow{}, err
+	}
+	return LinearIssueRow{Number: b.Identifier, Title: b.Title, State: match.Stage, Open: !isLinearStateClosed(b.StateType)}, nil
 }
 
 func linearPriorityName(p int) string { return LinearIssue{Priority: p}.PriorityLabel() }
@@ -408,6 +412,11 @@ func LinearNewIssue(lc *LinearClient, docs string, o NewIssueOpts) (string, erro
 	if err != nil {
 		return "", err
 	}
+	if sm.IsLocalStage(state) {
+		if err := WriteLocalStage(docs, created.Identifier, state); err != nil {
+			return created.Identifier, fmt.Errorf("开了 %s，但写入本地阶段「%s」失败：%w", created.Identifier, state, err)
+		}
+	}
 	return created.Identifier, nil
 }
 
@@ -462,6 +471,11 @@ func LinearNewParent(lc *LinearClient, docs, title, body, state string, subs []s
 	if err != nil {
 		return "", err
 	}
+	if sm.IsLocalStage(state) {
+		if err := WriteLocalStage(docs, created.Identifier, state); err != nil {
+			return created.Identifier, fmt.Errorf("开了 %s，但写入本地阶段「%s」失败：%w", created.Identifier, state, err)
+		}
+	}
 	for _, k := range kids {
 		if err := lc.UpdateIssue(k.ID, map[string]any{"parentId": created.ID}); err != nil {
 			return created.Identifier, fmt.Errorf("开了 %s，挂 %s 时出错（之后用 dyna issues sub add 补）：%v", created.Identifier, k.Identifier, err)
@@ -506,7 +520,11 @@ func LinearSubAdd(lc *LinearClient, docs string, parent spec.IssueRef, children 
 	if err != nil {
 		return nil, err
 	}
-	if sm.Match(p.StateName, p.LabelNames()).Stage == "in-progress" {
+	pMatch, err := matchLinearStage(sm, docs, p.Identifier, p.StateName, p.LabelNames())
+	if err != nil {
+		return nil, err
+	}
+	if pMatch.Stage == "in-progress" {
 		return nil, fmt.Errorf("%s 已经是 in-progress：这一组的范围已定，不再挂进新的子 issue；新发现的问题单独开 issue（摘出已有的子 issue 用 dyna issues sub remove）", pk)
 	}
 	var lines []string
@@ -560,7 +578,11 @@ func LinearSubRemove(lc *LinearClient, docs string, parent spec.IssueRef, childr
 		}
 		gone[strings.ToUpper(k)] = true
 	}
-	if sm.Match(p.StateName, p.LabelNames()).Stage == "in-progress" && len(subs) > 0 && len(gone) == len(under) {
+	pMatch, err := matchLinearStage(sm, docs, p.Identifier, p.StateName, p.LabelNames())
+	if err != nil {
+		return nil, err
+	}
+	if pMatch.Stage == "in-progress" && len(subs) > 0 && len(gone) == len(under) {
 		return nil, fmt.Errorf("%s 是 in-progress，这次要摘的包括它最后一个子 issue：摘光后它不再是父 issue，却卡在 in-progress 没有出口，没摘；先把 %s 关成 done 或 canceled（dyna issues set <docs> done|canceled %s）", pk, pk, pk)
 	}
 	var lines []string
@@ -593,7 +615,10 @@ func LinearSubList(lc *LinearClient, docs string, parent spec.IssueRef) ([]Linea
 	}
 	out := make([]LinearSubRow, 0, len(kids))
 	for _, k := range kids {
-		r := linearRow(sm, k)
+		r, err := linearRow(sm, docs, k)
+		if err != nil {
+			return nil, err
+		}
 		row := LinearSubRow{Number: r.Number, Title: r.Title, State: r.State, Open: r.Open}
 		if p := linearPriorityName(k.Priority); p != "" {
 			row.Priority = &p
@@ -741,7 +766,11 @@ func LinearBlockList(lc *LinearClient, docs string, n spec.IssueRef) ([]LinearIs
 	}
 	out := []LinearIssueRow{}
 	for _, r := range findRelations(rels, "blocks", "", key) {
-		out = append(out, linearRow(sm, r.From))
+		row, err := linearRow(sm, docs, r.From)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, row)
 	}
 	return out, nil
 }
@@ -804,7 +833,11 @@ func LinearRelatedList(lc *LinearClient, docs string, n spec.IssueRef) ([]Linear
 		if sameKey(other.Identifier, key) {
 			other = r.From
 		}
-		out = append(out, linearRow(sm, other))
+		row, err := linearRow(sm, docs, other)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, row)
 	}
 	return out, nil
 }
@@ -859,7 +892,11 @@ func LinearCancelDuplicate(lc *LinearClient, gh GH, docs string, refs []spec.Iss
 			return nil, err
 		}
 		targets = append(targets, it)
-		if sm.Match(it.StateName, it.LabelNames()).Stage != "canceled" {
+		match, err := matchLinearStage(sm, docs, it.Identifier, it.StateName, it.LabelNames())
+		if err != nil {
+			return nil, err
+		}
+		if match.Stage != "canceled" {
 			flip = append(flip, refs[i])
 		}
 	}

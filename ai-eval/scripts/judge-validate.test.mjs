@@ -4,16 +4,26 @@
  *
  * 脚本不认识任何项目，只查形状，不判分数对不对。
  */
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync as fsMkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { validateScores } from './judge-validate.mjs'
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'judge-validate.mjs')
+
+const tempDirs = []
+const mkdtempSync = (...args) => {
+  const dir = fsMkdtempSync(...args)
+  tempDirs.push(dir)
+  return dir
+}
+after(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true })
+})
 const EXPECT = { reports: 4 }
 
 const scored = (label, score = 0.5) => ({ label, status: 'scored', score, reason: '「原文」……' })

@@ -15,13 +15,23 @@
  * `SETUP_DOCS_ROOT` points the test at another copy of skills/engineering/setup (the text before the change),
  * to see that these checks fail on it.
  */
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync as fsMkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runDyna } from './dyna-test-bin.mjs';
+
+const tempDirs = [];
+const mkdtempSync = (...args) => {
+  const dir = fsMkdtempSync(...args);
+  tempDirs.push(dir);
+  return dir;
+};
+after(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
+});
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const setupDir = process.env.SETUP_DOCS_ROOT || join(pluginRoot, 'skills', 'engineering', 'setup');

@@ -24,7 +24,7 @@ import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync as fsMkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -115,8 +115,16 @@ before(async () => {
     }
   }
 }, { timeout: LAUNCH_TIMEOUT_MS });
+const tempDirs = [];
+const mkdtempSync = (...args) => {
+  const dir = fsMkdtempSync(...args);
+  tempDirs.push(dir);
+  return dir;
+};
+
 after(async () => {
   if (browser) await browser.close();
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
 });
 
 const browserTest = (name, fn) =>

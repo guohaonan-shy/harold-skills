@@ -1,4 +1,4 @@
-package writing
+package writer
 
 // The assertions of writing-lint.test.mjs (main, #403), through the command: a clean base article per language, one
 // change per rule with the line it must point at, the config, EN / ZH parity and the command-line contract.
@@ -268,11 +268,11 @@ func TestEveryRuleHasAFixtureCase(t *testing.T) {
 	}
 	got = append(got, "locale-parity")
 	// the three rules that need more than the text have their own tests (lint_types_test.go)
-	got = append(got, "zh-corner-quote", "cta-link", "correction-phrasing")
+	got = append(got, "zh-corner-quote", "cta-link", "correction-phrasing", "negative-parallel", "participial-tail")
 	sort.Strings(got)
 	want := append([]string{}, Rules...)
 	sort.Strings(want)
-	if strings.Join(got, ",") != strings.Join(want, ",") || len(Rules) != 21 {
+	if strings.Join(got, ",") != strings.Join(want, ",") || len(Rules) != 23 {
 		t.Fatal(got)
 	}
 }

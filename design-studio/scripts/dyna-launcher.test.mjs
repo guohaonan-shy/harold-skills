@@ -6,10 +6,10 @@
  * plugin's launcher by the `#!`, so a stand-in script would be taken for a launcher. Releases are directories read
  * through file:// URLs; HOME is always a temporary one.
  */
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, sep } from 'node:path';
@@ -19,7 +19,15 @@ const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const needsGo = { skip: spawnSync('go', ['version']).status !== 0 };
 const RANGE = '>=0.0.43 <1.0.0';
 
-const tmp = (what) => realpathSync(mkdtempSync(join(tmpdir(), `studio-dyna-${what}-`)));
+const tempDirs = [];
+const tmp = (what) => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), `studio-dyna-${what}-`)));
+  tempDirs.push(dir);
+  return dir;
+};
+after(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
+});
 
 function pluginWith(range = RANGE) {
   const root = tmp('plugin');

@@ -4,16 +4,26 @@
  *
  * 点这个文件，不要点目录。输入是两个判官对同一批报告的评分，脚本里没有任何项目内容：下面的指标、报告名都是造出来的。
  */
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync as fsMkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { compareJudges } from './judge-agreement.mjs'
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'judge-agreement.mjs')
+
+const tempDirs = []
+const mkdtempSync = (...args) => {
+  const dir = fsMkdtempSync(...args)
+  tempDirs.push(dir)
+  return dir
+}
+after(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true })
+})
 
 /** 一份判官评分：scores 是 { 报告: { 指标: 分数 | null } }，null 是判官写了「无法判断」。 */
 const judgeOf = (judge, scores) => ({ format: 1, judge, scores })

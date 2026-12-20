@@ -4,14 +4,24 @@
  *
  * 不真起 codex：`runCodex` 起的是一个假的可执行文件，它把收到的参数、环境和 stdin 记下来。
  */
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync as fsMkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { EFFORT, MODEL, WITHHELD_ENV, appendRecord, launchArgs, runCodex, scrubbedEnv, tokensUsedIn } from './judge-launch.mjs'
 
 const flagValue = (args, flag) => args[args.indexOf(flag) + 1]
+
+const tempDirs = []
+const mkdtempSync = (...args) => {
+  const dir = fsMkdtempSync(...args)
+  tempDirs.push(dir)
+  return dir
+}
+after(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true })
+})
 
 test('启动参数：模型 gpt-6-luna、思考强度 high、一次性会话、提示走 stdin', () => {
   const args = launchArgs({ cwd: '/work/dir', lastMessage: '/work/last.txt' })

@@ -20,7 +20,7 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/jsstr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
-	"github.com/guohaonan-shy/harold-skills/dyna/internal/seo/writing"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/writer"
 )
 
 // Deps is what the commands reach outside the process through, so tests can stand in for the clock, the live site and
@@ -134,7 +134,7 @@ func Command(d Deps) *cobra.Command {
 		d.workspaceCommand(), d.parseCommand(), d.compareAuditsCommand(), d.allocateCommand(), d.checkCommand(), d.scopeCommand(),
 		d.syncContextCommand(), d.dueCommand(), d.gapsCommand(), d.verifyLiveCommand(),
 		d.recordCommand(), d.provenanceCommand(), d.mergedVolumeCommand(),
-		og.DeprecatedCommand(og.Deps{Env: d.env(), Stdout: d.out(), Stderr: d.err()}), writing.Command(writing.Deps{Stdout: d.out(), ReadTypes: readWritingTypes}),
+		og.DeprecatedCommand(og.Deps{Env: d.env(), Stdout: d.out(), Stderr: d.err()}), writer.AliasCommand(writer.Deps{Stdout: d.out(), ReadTypes: ReadWritingTypes}),
 	)
 	return root
 }
@@ -673,14 +673,14 @@ func slicesHasEmpty(xs []string) bool {
 	return false
 }
 
-// readWritingTypes is what `dyna seo writing lint --seo-md` reads from SEO.md: the type field and the type mapping,
+// ReadWritingTypes is what `--seo-md` reads from SEO.md: the type field and the type mapping,
 // from the same parse as `dyna seo parse`.
-func readWritingTypes(file string) (writing.Types, error) {
+func ReadWritingTypes(file string) (writer.Types, error) {
 	seo, err := ReadSeoMd(file)
 	if err != nil {
-		return writing.Types{}, err
+		return writer.Types{}, err
 	}
-	t := writing.Types{Map: map[string]string{}}
+	t := writer.Types{Map: map[string]string{}}
 	if seo.Writing.TypeField != nil {
 		t.Field = *seo.Writing.TypeField
 	}

@@ -4,14 +4,24 @@
  *
  * 不真起 codex：单个任务的测试注入假的 `run`；命令行的测试起一个假的 codex 可执行文件。
  */
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync as fsMkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { judgeJob, pool } from './judge-run.mjs'
+
+const tempDirs = []
+const mkdtempSync = (...args) => {
+  const dir = fsMkdtempSync(...args)
+  tempDirs.push(dir)
+  return dir
+}
+after(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true })
+})
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'judge-run.mjs')
 const TAG_SCORES = { B1: 1, B2: 0.9, B3: 0.8, C1: 0.25, C2: 0.5, C3: 0.75 }
