@@ -200,7 +200,17 @@ func Command(d Deps) *cobra.Command {
 	runCmd.Flags().StringP("output", "o", "", "将完整结果写入指定文件，标准输出仅打印路径与字节数摘要")
 	registry.Mark(runCmd, registry.CallerSession, "")
 
-	root.AddCommand(login, balance, discover, inspect, runCmd)
+	root.AddCommand(
+		login,
+		balance,
+		discover,
+		inspect,
+		runCmd,
+		redditCommand(d),
+		youtubeCommand(d),
+		xCommand(d),
+		tiktokCommand(d),
+	)
 	return root
 }
 
