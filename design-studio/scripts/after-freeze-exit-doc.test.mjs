@@ -1,7 +1,3 @@
-/**
- * Tripwire — where design-overall ends: after sign-off, the session triages excluded items, hands back a
- * lightweight design summary and reference pointers, and leaves editing requirements and committing to the caller.
- */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

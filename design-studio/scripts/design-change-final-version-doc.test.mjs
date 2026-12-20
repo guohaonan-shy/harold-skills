@@ -1,7 +1,3 @@
-/**
- * Tripwire — a post-sign-off reference board update that is revised still hands back the final version `v<终>`,
- * not a numbered attempt, and leaves showing, committing and code changes to the caller.
- */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

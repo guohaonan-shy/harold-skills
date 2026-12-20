@@ -78,3 +78,10 @@ test('light-track acceptance: checks only changed parts without pixel diff, and 
   assert.match(light, /humanChanged: true/);
   assert.doesNotMatch(light, /dyna ui measure|shotAnchor/);
 });
+
+test('archive mode uses settled summary, intent, and lightweight reference board instead of frozen canvas diff or canvas matrix default cell', () => {
+  assert.match(archiveDoc, /拍板摘要/);
+  assert.match(archiveDoc, /轻量参考板/);
+  assert.match(archiveDoc, /违背硬红线或明显偏离拍板方向/);
+  assert.doesNotMatch(archiveDoc, /最终画布[^\n]*是设计的唯一真相|冻结画布比对|画布矩阵的默认格/);
+});

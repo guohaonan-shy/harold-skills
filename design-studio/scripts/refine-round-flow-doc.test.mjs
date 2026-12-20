@@ -1,10 +1,3 @@
-/**
- * Tripwire — `design-overall` is the Design Harness entry: classifies light vs heavy track, explores
- * directions via inline interactive Prototypes obeying DESIGN.md, assembles multi-screen user paths on a
- * lightweight Figma-style reference board (`dyna design canvas init` + `flow.js`), hands back a lightweight
- * design summary, and runs 1–2 round post-implementation floor checks via `designer-master` (Follows / Fixes /
- * Doubt → Person). Retired 8-round scoring loops, freeze.json pixel truth, and old agents stay gone.
- */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -63,7 +56,7 @@ test('retired phase-two, phase-three, freeze, and after-freeze references are de
   for (const gone of ['phase-two.md', 'phase-three.md', 'freeze.md', 'after-freeze.md']) {
     assert.ok(!existsSync(join(refineDir, 'references', gone)), `retired references/${gone} still exists`);
   }
-  for (const kept of ['canvas.md', 'intent-file.md', 'drawing.md', 'light-track.md', 'design-change.md', 'phase-one.md', 'resume.md', 'handoff.md', 'reference-lookup.md', 'asset-stage.md']) {
+  for (const kept of ['canvas.md', 'intent-file.md', 'drawing.md', 'light-track.md', 'floor-check.md', 'design-change.md', 'phase-one.md', 'resume.md', 'handoff.md', 'reference-lookup.md', 'asset-stage.md']) {
     assert.ok(existsSync(join(refineDir, 'references', kept)), `missing references/${kept}`);
   }
 });
@@ -120,11 +113,11 @@ test('the human is shown inline Prototypes and the single formal reference board
   }
 });
 
-test('no retired 8-round scoring, critic CLI, freeze.json, or old agent references remain anywhere in design-overall', () => {
+test('no retired 8-round scoring, critic CLI, freeze.json, freeze record, or old agent references remain anywhere in design-overall', () => {
   for (const file of refineFiles) {
     const text = readFileSync(file, 'utf8');
     const where = relative(pluginRoot, file);
-    assert.doesNotMatch(text, /ui-master|ui-reviewer|design-steward|uiux-imaginer|dyna design critic|dyna ui measure|freeze\.json|adapt-scores\.json|scores\.json|第 8 轮/, `${where}: retired harness machinery is back`);
+    assert.doesNotMatch(text, /ui-master|ui-reviewer|design-steward|uiux-imaginer|dyna design critic|dyna ui measure|freeze\.json|freeze record|adapt-scores\.json|scores\.json|第 8 轮/, `${where}: retired harness machinery is back`);
   }
 });
 

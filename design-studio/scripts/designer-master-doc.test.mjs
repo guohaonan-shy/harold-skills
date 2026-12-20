@@ -1,9 +1,3 @@
-/**
- * Tripwire — `designer-master` is the sole cross-model independent design reviewer in design-studio:
- * covers four modes (下限检查 / 每轮走查 / 归档 / 对账), uses no 1–10 scoring in floor check, routes via
- * Follows / Fixes / Doubt (Doubt → Person), keeps the 10-field result.json shape with the updated
- * findings[].kind closed set, and never nests another subagent.
- */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -12,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const text = readFileSync(join(pluginRoot, 'agents', 'designer-master.md'), 'utf8');
+const floorCheck = readFileSync(join(pluginRoot, 'skills', 'design-overall', 'references', 'floor-check.md'), 'utf8');
 const [, frontmatter, body] = text.split(/^---$/m);
 
 test('designer-master is the sole agent in design-studio', () => {
@@ -36,19 +31,26 @@ test('covers all four modes and never nests another subagent', () => {
   assert.doesNotMatch(body, /ui-master|ui-reviewer|design-steward|uiux-imaginer/);
 });
 
-test('floor check has no 1–10 scoring and outputs pure JSON with Follows / Fixes / Doubt routing', () => {
-  const floor = body.slice(body.indexOf('## 模式一：下限检查'), body.indexOf('## 共用的步骤'));
-  assert.match(floor, /不给 1–10 分|不含任何分数字段/);
-  assert.doesNotMatch(floor, /"score"/);
-  assert.match(floor, /"verdict": "Follows \| Fixes \| Doubt"/);
-  assert.match(floor, /"route": "Fixes \| Doubt"/);
+test('designer-master routes floor check to floor-check.md on demand instead of inlining rubric and JSON schema', () => {
+  const floorSection = body.slice(body.indexOf('## 下限检查'), body.indexOf('## 共用的步骤'));
+  assert.match(floorSection, /模式为「下限检查」时/);
+  assert.match(floorSection, /floor-check\.md/);
+  assert.doesNotMatch(body, /"verdict": "Follows \| Fixes \| Doubt"/);
+  assert.doesNotMatch(body, /\*\*哪里可以没有\*\*|\*\*AI tells\*\*/);
+});
+
+test('floor-check.md is the single source of truth for rubric, no 1–10 scoring, pure JSON schema, and Follows / Fixes / Doubt routing', () => {
+  assert.match(floorCheck, /不给 1–10 分|不含任何分数字段/);
+  assert.doesNotMatch(floorCheck, /"score"/);
+  assert.match(floorCheck, /"verdict": "Follows \| Fixes \| Doubt"/);
+  assert.match(floorCheck, /"route": "Fixes \| Doubt"/);
   for (const field of ['"items"', '"state"', '"where"', '"detail"', '"why"', '"suggestion"', '"note"']) {
-    assert.ok(floor.includes(field), `floor check JSON lacks ${field}`);
+    assert.ok(floorCheck.includes(field), `floor check JSON lacks ${field}`);
   }
-  assert.match(floor, /\*\*哪里可以没有\*\*/);
-  assert.match(floor, /\*\*AI tells\*\*/);
-  assert.match(floor, /定格帧截图/);
-  assert.match(floor, /内嵌可交互 Prototype 变种交人定夺/);
+  assert.match(floorCheck, /\*\*哪里可以没有\*\*/);
+  assert.match(floorCheck, /\*\*AI tells\*\*/);
+  assert.match(floorCheck, /定格帧截图/);
+  assert.match(floorCheck, /内嵌可交互 Prototype 变种交人定夺/);
 });
 
 test('acceptance and reconcile output keeps the 10-field result.json shape and updated findings[].kind closed set', () => {

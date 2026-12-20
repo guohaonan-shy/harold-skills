@@ -1,10 +1,3 @@
-/**
- * Tripwire — the UI acceptance before a merge is one stop: `check-acceptance` defines its three words once
- * (拦 / 建议 / 没做完) next to the table that sorts every kind of finding into them, aligns its blocking kinds
- * with `dyna design acceptance result` (走不通 / 违背硬红线或明显偏离拍板方向 / 归档没过), leaves `result` to
- * the command, has `designer-master` produce non-blocking advice directly without nesting a subagent, and
- * removes all pixel-diff (`dyna ui measure`) and retired `ui-master` / `ui-reviewer` references.
- */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
