@@ -1,4 +1,4 @@
-// Package writing is `dyna seo writing lint`: the mechanical half of checking an article (markdown / mdx with
+// Package writer is `dyna writer lint`: the mechanical half of checking an article (markdown / mdx). It flags only what a pattern can verify: sentence and comma counts, filler phrases, caption and
 // frontmatter). It flags only what a pattern can verify: sentence and comma counts, filler phrases, caption and
 // frontmatter gaps, markup slips, EN / ZH structure parity. Whether a hook is strong or a thesis holds is a judgment,
 // left to a reader (a judge sub-agent), never to this command.
@@ -32,11 +32,16 @@
 //	correction-phrasing   a sentence that corrects other people's claims ("most reviews get it wrong"), only in an
 //	                      article whose general type is 对比与研究; warn. The type comes from `--seo-md`; a file with no
 //	                      usable type is listed under `skipped`, which is not a finding and does not change the exit code.
+//	negative-parallel     strict formulaic negative-parallel contrast in English prose/lists (e.g. "isn't X — it's Y",
+//	                      "The point isn't...", "That's not X. That's Y."); note when an article's count exceeds
+//	                      `thresholds.maxNegativeParallelPerArticle` (default 1). Quotes and non-prose blocks are exempt.
+//	participial-tail      empty sentence- or clause-final participial tail in English prose/lists (", highlighting...",
+//	                      ", underscoring...", etc.); note. Quotes and non-prose blocks are exempt.
 //
 // The config (`--config`, a JSON file) is merged over DefaultConfig: anything left out keeps its default, a list
 // replaces the default list, and a key the command does not know is an error, so a typo cannot pass silently.
 // `thresholds.maxSentencesPerParagraphByType` is the one open map: its keys are general page types.
-package writing
+package writer
 
 import (
 	"encoding/json"
@@ -52,7 +57,29 @@ var Rules = []string{
 	"para-sentences", "visual-break", "bullet-long", "transition-density", "dash-density", "comma-chain",
 	"faq-thin", "ai-slop", "colon-opener", "stray-italic", "image-caption", "required-fields",
 	"image-field", "faqs-field", "locale-parity", "table-div-align", "tilde-number", "numeric-range-hyphen",
-	"zh-corner-quote", "cta-link", "correction-phrasing",
+	"zh-corner-quote", "cta-link", "correction-phrasing", "negative-parallel", "participial-tail",
+}
+
+// Profiles is the closed set of built-in writing profiles accepted by `--profile`.
+var Profiles = []string{"seo", "blog", "essay", "tech", "social"}
+
+var profileDisabledRules = map[string][]string{
+	"seo":  {},
+	"blog": {"faqs-field", "faq-thin", "cta-link", "correction-phrasing"},
+	"essay": {
+		"required-fields", "image-field", "faqs-field", "faq-thin",
+		"cta-link", "locale-parity", "correction-phrasing",
+	},
+	"tech": {
+		"required-fields", "image-field", "faqs-field", "faq-thin",
+		"cta-link", "locale-parity", "correction-phrasing",
+		"visual-break", "stray-italic",
+	},
+	"social": {
+		"required-fields", "image-field", "faqs-field", "faq-thin",
+		"cta-link", "locale-parity", "correction-phrasing",
+		"visual-break", "image-caption", "table-div-align",
+	},
 }
 
 // PageTypes are the general page types an article can be mapped to (SEO.md's 写作 maps a site's own types onto these).
@@ -87,6 +114,7 @@ type Config struct {
 		MaxDashPer100Words             float64            `json:"maxDashPer100Words"`
 		MaxCommasPerSentence           float64            `json:"maxCommasPerSentence"`
 		FaqMinWords                    ByLang[float64]    `json:"faqMinWords"`
+		MaxNegativeParallelPerArticle  float64            `json:"maxNegativeParallelPerArticle"`
 	} `json:"thresholds"`
 	Wordlists struct {
 		AISlop       ByLang[[]string] `json:"aiSlop"`
@@ -125,7 +153,8 @@ const defaultJSON = `{
     "maxTransitionsPerSentence": 1,
     "maxDashPer100Words": 1,
     "maxCommasPerSentence": 3,
-    "faqMinWords": { "en": 25, "zh": 40 }
+    "faqMinWords": { "en": 25, "zh": 40 },
+    "maxNegativeParallelPerArticle": 1
   },
   "wordlists": {
     "aiSlop": {
@@ -245,6 +274,9 @@ func merge(user any, base *frontmatter.Map, path string) (*frontmatter.Map, erro
 			if !ok || math.IsInf(n, 0) || math.IsNaN(n) || n < 0 {
 				return nil, fmt.Errorf("config: \"%s\" must be a non-negative number", where)
 			}
+			if where == "thresholds.maxNegativeParallelPerArticle" && math.Trunc(n) != n {
+				return nil, fmt.Errorf("config: \"%s\" must be a non-negative integer", where)
+			}
 			out.Set(key, n)
 		case bool:
 			if _, ok := v.(bool); !ok {
@@ -289,11 +321,50 @@ func mergeOpenNumbers(user any, where string) (*frontmatter.Map, error) {
 	return out, nil
 }
 
-// MergeConfig merges a user config (parsed JSON) over the defaults.
-func MergeConfig(user any) (Config, error) {
-	tree, err := merge(user, defaultTree(), "")
+func profileTree(profile string) (*frontmatter.Map, error) {
+	if profile == "" {
+		profile = "seo"
+	}
+	disabled, ok := profileDisabledRules[profile]
+	if !ok {
+		return nil, fmt.Errorf("unknown profile %q (valid profiles: %s)", profile, strings.Join(Profiles, ", "))
+	}
+	tree := defaultTree()
+	list := make([]any, len(disabled))
+	for i, r := range disabled {
+		list[i] = r
+	}
+	tree.Set("disableRules", list)
+	return tree, nil
+}
+
+// ProfileConfig returns the baseline config for one built-in profile.
+func ProfileConfig(profile string) (Config, error) {
+	tree, err := profileTree(profile)
 	if err != nil {
 		return Config{}, err
 	}
 	return toConfig(tree)
+}
+
+// MergeConfigWithProfile builds the baseline config from profile and merges user (parsed JSON, optional) on top.
+// When user omits disableRules, the profile's default disableRules are preserved; when user sets disableRules, it replaces them.
+func MergeConfigWithProfile(profile string, user any) (Config, error) {
+	base, err := profileTree(profile)
+	if err != nil {
+		return Config{}, err
+	}
+	if user == nil {
+		return toConfig(base)
+	}
+	tree, err := merge(user, base, "")
+	if err != nil {
+		return Config{}, err
+	}
+	return toConfig(tree)
+}
+
+// MergeConfig merges a user config (parsed JSON) over the defaults.
+func MergeConfig(user any) (Config, error) {
+	return MergeConfigWithProfile("seo", user)
 }
