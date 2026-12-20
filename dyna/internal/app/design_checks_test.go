@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/designmd"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 )
 
@@ -94,12 +93,15 @@ func TestTheDesignHooksAnswerAPostToolUseEvent(t *testing.T) {
 
 	md := filepath.Join(root, "DESIGN.md")
 	os.WriteFile(md, []byte("# x\n"), 0o644)
-	cli := func(args ...string) designmd.Result {
-		return designmd.Result{Stdout: `{"findings":[{"severity":"error","message":"bad","rule":"broken-ref"}]}`}
-	}
-	_, errs, code = runWith(IO{DesignMD: cli}, `{"tool_input":{"file_path":"`+md+`"}}`, "design", "md", "lint", "--hook")
-	if code != 2 || !strings.Contains(errs, "@google/design.md lint found 1 error(s) in "+md) {
+	_, errs, code = runWith(IO{}, `{"tool_input":{"file_path":"`+md+`"}}`, "design", "md", "lint", "--hook")
+	if code != 2 || !strings.Contains(errs, "dyna design md lint") || !strings.Contains(errs, "required-sections") {
 		t.Fatal(code, errs)
+	}
+
+	other := filepath.Join(root, "README.md")
+	os.WriteFile(other, []byte("# x\n"), 0o644)
+	if out, errs, code := runWith(IO{}, `{"tool_input":{"file_path":"`+other+`"}}`, "design", "md", "lint", "--hook"); code != 0 || out != "" || errs != "" {
+		t.Fatalf("non-DESIGN.md should be silent: code=%d out=%q errs=%q", code, out, errs)
 	}
 }
 
