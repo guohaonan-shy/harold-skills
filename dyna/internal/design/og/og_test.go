@@ -151,6 +151,243 @@ func TestLanguageIsReadFromTheTitle(t *testing.T) {
 	}
 }
 
+func TestCustomLayoutVisualPlaceholder(t *testing.T) {
+	d := t.TempDir()
+	customAssets := filepath.Join(d, "assets")
+	put(t, customAssets, "_shared.css", "body{width:1200px;height:630px}")
+	put(t, customAssets, "_shared.js", "")
+	put(t, customAssets, "ribbon.html", `<!doctype html><html lang="{{lang}}"><head><style>{{css}}</style></head><body><h1>{{title}}</h1><div class="panel">{{visual}}</div><script>{{js}}</script></body></html>`)
+	put(t, customAssets, "plain.html", `<!doctype html><html lang="{{lang}}"><head><style>{{css}}</style></head><body><h1>{{title}}</h1><script>{{js}}</script></body></html>`)
+	put(t, d, "subject.png", pixel)
+
+	cases := []struct {
+		name string
+		kv   map[string]any
+		want string
+	}{
+		{"image", map[string]any{"layout": "ribbon", "title": "Ribbon Card", "brand": "Acme", "image": "subject.png"}, `<div class="visual"><img src="data:image/png;base64,`},
+		{"stat", map[string]any{"layout": "ribbon", "title": "Ribbon Card", "brand": "Acme", "stat": map[string]any{"value": "42%", "label": "faster"}}, `<div class="visual stat">`},
+		{"default rings", map[string]any{"layout": "ribbon", "title": "Ribbon Card", "brand": "Acme"}, `<div class="visual rings"><svg`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			outHTML := filepath.Join(d, tc.name+".html")
+			r := run(Deps{}, "html", put(t, d, tc.name+".json", tc.kv), outHTML, "--assets", customAssets)
+			if r.code != 0 {
+				t.Fatalf("expected exit 0, got %+v", r)
+			}
+			raw, err := os.ReadFile(outHTML)
+			if err != nil {
+				t.Fatal(err)
+			}
+			html := string(raw)
+			if !strings.Contains(html, tc.want) {
+				t.Fatalf("expected %q in rendered HTML, got:\n%s", tc.want, html)
+			}
+			if strings.Contains(html, "{{visual}}") {
+				t.Fatalf("leftover {{visual}} in rendered HTML")
+			}
+		})
+	}
+
+	t.Run("layout without visual placeholder skips visual resolution", func(t *testing.T) {
+		outHTML := filepath.Join(d, "plain.html")
+		r := run(Deps{}, "html", put(t, d, "plain.json", map[string]any{
+			"layout": "plain",
+			"title":  "Plain Card",
+			"brand":  "Acme",
+			"image":  "does-not-exist.png",
+		}), outHTML, "--assets", customAssets)
+		if r.code != 0 {
+			t.Fatalf("expected exit 0 when layout has no {{visual}}, got %+v", r)
+		}
+	})
+}
+
+func TestInlineRelativeAssetsAndSkipSet(t *testing.T) {
+	d := t.TempDir()
+	customAssets := filepath.Join(d, "assets")
+	put(t, customAssets, "_shared.js", "")
+
+	put(t, customAssets, "bg.png", pixel)
+	put(t, customAssets, "photo.jpg", []byte("jpg-bytes"))
+	put(t, customAssets, "photo.jpeg", []byte("jpeg-bytes"))
+	put(t, customAssets, "art.webp", []byte("webp-bytes"))
+	put(t, customAssets, "anim.gif", []byte("gif-bytes"))
+	put(t, customAssets, "badge.svg", `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"></svg>`)
+	put(t, customAssets, "fonts/body.woff2", []byte("woff2-bytes"))
+	put(t, customAssets, "fonts/alt.woff", []byte("woff-bytes"))
+	put(t, customAssets, "fonts/serif.ttf", []byte("ttf-bytes"))
+	put(t, customAssets, "fonts/display.otf", []byte("otf-bytes"))
+
+	put(t, customAssets, "_shared.css", `
+@font-face { src: url("fonts/body.woff2?v=2#subset"), url('fonts/alt.woff'), url(fonts/serif.ttf), url(fonts/display.otf); }
+.a { background: url('bg.png?v=1'), url("photo.jpg"), url(photo.jpeg), url(art.webp), url(anim.gif); }
+.skip {
+  background: url(""), url(#clip), url("data:image/svg+xml;utf8,<svg></svg>"),
+              url(http://example.com/a.png), url(HTTPS://example.com/b.png),
+              url("//cdn.example.com/c.png"), url("{{cssPlaceholder}}");
+}
+`)
+	put(t, customAssets, "custom.html", `<!doctype html><html lang="{{lang}}"><head><style>
+{{css}}
+.hero { background: url("bg.png#top"); }
+</style></head><body>
+<h1>{{title}}</h1>
+<div class="inline" style="background-image: url('bg.png')"></div>
+<img class="deco" data-src="not-a-real-file.png" src="badge.svg?v=3#icon" alt="badge" width="64">
+<img src="">
+<img src="data:image/png;base64,AAAA">
+<img src="http://example.com/x.png">
+<img src="HTTPS://example.com/y.png">
+<img src="//cdn.example.com/z.png">
+<img src="#anchor">
+<img src="{{unknownSlot}}">
+<script>{{js}}</script>
+</body></html>`)
+
+	c, err := RenderHTML(params(t, map[string]any{
+		"layout": "custom",
+		"title":  `Text with <img src="missing-in-title.png"> and url("missing-in-title.png")`,
+		"brand":  "Acme",
+	}), d, customAssets)
+	if err != nil {
+		t.Fatalf("unexpected RenderHTML error: %v", err)
+	}
+
+	b64 := func(b []byte) string { return base64.StdEncoding.EncodeToString(b) }
+	wantSnippets := []string{
+		`url("data:font/woff2;base64,` + b64([]byte("woff2-bytes")) + `")`,
+		`url("data:font/woff;base64,` + b64([]byte("woff-bytes")) + `")`,
+		`url("data:font/ttf;base64,` + b64([]byte("ttf-bytes")) + `")`,
+		`url("data:font/otf;base64,` + b64([]byte("otf-bytes")) + `")`,
+		`url("data:image/png;base64,` + b64(pixel) + `")`,
+		`url("data:image/jpeg;base64,` + b64([]byte("jpg-bytes")) + `")`,
+		`url("data:image/jpeg;base64,` + b64([]byte("jpeg-bytes")) + `")`,
+		`url("data:image/webp;base64,` + b64([]byte("webp-bytes")) + `")`,
+		`url("data:image/gif;base64,` + b64([]byte("gif-bytes")) + `")`,
+		`data:image/png;base64,` + b64(pixel),
+		`<img class="deco" data-src="not-a-real-file.png" src="data:image/svg+xml;base64,` + b64([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"></svg>`)) + `" alt="badge" width="64">`,
+		`url("")`,
+		`url(#clip)`,
+		`url("data:image/svg+xml;utf8,<svg></svg>")`,
+		`url(http://example.com/a.png)`,
+		`url(HTTPS://example.com/b.png)`,
+		`url("//cdn.example.com/c.png")`,
+		`url("{{cssPlaceholder}}")`,
+		`<img src="">`,
+		`<img src="data:image/png;base64,AAAA">`,
+		`<img src="http://example.com/x.png">`,
+		`<img src="HTTPS://example.com/y.png">`,
+		`<img src="//cdn.example.com/z.png">`,
+		`<img src="#anchor">`,
+		`<img src="{{unknownSlot}}">`,
+	}
+	for _, want := range wantSnippets {
+		if !strings.Contains(c.HTML, want) {
+			t.Errorf("missing expected snippet:\n  %s\nin HTML:\n%s", want, c.HTML)
+		}
+	}
+	if strings.Contains(c.HTML, `style="background-image: url("data:`) {
+		t.Errorf("inline style attribute was broken by unescaped double quotes:\n%s", c.HTML)
+	}
+}
+
+func TestMissingOrUnsupportedTemplateAssetExits2WithoutWritingOutput(t *testing.T) {
+	cases := []struct {
+		name     string
+		css      string
+		tpl      string
+		setup    func(t *testing.T, assetsDir string)
+		wantRef  string
+		wantFile string
+	}{
+		{
+			name:     "missing asset in _shared.css",
+			css:      `body { background: url("missing-bg.png"); }`,
+			tpl:      `<!doctype html><html><head><style>{{css}}</style></head><body>{{title}}</body></html>`,
+			wantRef:  "missing-bg.png",
+			wantFile: "missing-bg.png",
+		},
+		{
+			name:     "missing asset in img src",
+			css:      `body {}`,
+			tpl:      `<!doctype html><html><head><style>{{css}}</style></head><body><img src="sub/missing-badge.svg"></body></html>`,
+			wantRef:  "sub/missing-badge.svg",
+			wantFile: filepath.Join("sub", "missing-badge.svg"),
+		},
+		{
+			name: "unreadable directory as asset",
+			css:  `body {}`,
+			tpl:  `<!doctype html><html><head><style>{{css}}</style></head><body><img src="dir-asset.png"></body></html>`,
+			setup: func(t *testing.T, assetsDir string) {
+				if err := os.MkdirAll(filepath.Join(assetsDir, "dir-asset.png"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			},
+			wantRef:  "dir-asset.png",
+			wantFile: "dir-asset.png",
+		},
+		{
+			name: "unsupported extension",
+			css:  `body { background: url("bad.bmp"); }`,
+			tpl:  `<!doctype html><html><head><style>{{css}}</style></head><body>{{title}}</body></html>`,
+			setup: func(t *testing.T, assetsDir string) {
+				put(t, assetsDir, "bad.bmp", []byte("bmp"))
+			},
+			wantRef:  "bad.bmp",
+			wantFile: "bad.bmp",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			d := t.TempDir()
+			customAssets := filepath.Join(d, "assets")
+			put(t, customAssets, "_shared.css", tc.css)
+			put(t, customAssets, "_shared.js", "")
+			put(t, customAssets, "broken.html", tc.tpl)
+			if tc.setup != nil {
+				tc.setup(t, customAssets)
+			}
+			paramsFile := put(t, d, "params.json", map[string]any{
+				"layout": "broken",
+				"title":  "Broken Card",
+				"brand":  "Acme",
+			})
+			wantResolved := filepath.Join(customAssets, tc.wantFile)
+
+			outHTML := filepath.Join(d, "out.html")
+			rHTML := run(Deps{}, "html", paramsFile, outHTML, "--assets", customAssets)
+			if rHTML.code != 2 || !strings.Contains(rHTML.stderr, tc.wantRef) || !strings.Contains(rHTML.stderr, wantResolved) {
+				t.Fatalf("html: expected exit 2 with %q and %q, got %+v", tc.wantRef, wantResolved, rHTML)
+			}
+			if _, err := os.Stat(outHTML); !os.IsNotExist(err) {
+				t.Fatalf("html: output file should not exist on error, stat err=%v", err)
+			}
+
+			outPNG := filepath.Join(d, "out.png")
+			sideHTML := filepath.Join(d, "side.html")
+			shootCalled := false
+			rRender := run(Deps{Shoot: func(context.Context, string, bool) (Verdict, []byte, error) {
+				shootCalled = true
+				return Verdict{Fit: "ok"}, pixel, nil
+			}}, "render", paramsFile, outPNG, "--html", sideHTML, "--assets", customAssets)
+			if rRender.code != 2 || !strings.Contains(rRender.stderr, tc.wantRef) || !strings.Contains(rRender.stderr, wantResolved) {
+				t.Fatalf("render: expected exit 2 with %q and %q, got %+v", tc.wantRef, wantResolved, rRender)
+			}
+			if shootCalled {
+				t.Fatal("render: browser should not be invoked when template asset fails")
+			}
+			for _, f := range []string{outPNG, sideHTML} {
+				if _, err := os.Stat(f); !os.IsNotExist(err) {
+					t.Fatalf("render: %s should not exist on error, stat err=%v", f, err)
+				}
+			}
+		})
+	}
+}
+
 // ---- the commands ----
 
 type result struct {
@@ -611,5 +848,88 @@ func TestInABrowserTheSameParamsRenderToTheSameBytesAndTheCommandWritesThePNG(t 
 	}
 	if _, err := os.Stat(filepath.Join(d, "card.html")); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestInABrowserCustomLayoutWithVisualAndRelativeBackgroundRenders1200x630(t *testing.T) {
+	chromeOrSkip(t)
+	d := t.TempDir()
+	customAssets := filepath.Join(d, "assets")
+	sharedJS, err := os.ReadFile(filepath.Join(assets, "_shared.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sharedCSS, err := os.ReadFile(filepath.Join(assets, "_shared.css"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(t, customAssets, "_shared.js", sharedJS)
+	put(t, customAssets, "_shared.css", string(sharedCSS)+"\nbody{background-image:url(\"bg.png\");background-size:cover}\n")
+	put(t, customAssets, "bg.png", pixel)
+	put(t, customAssets, "badge.svg", `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#2b3440"/></svg>`)
+	put(t, customAssets, "ribbon.html", `<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<style>
+:root { {{vars}} }
+{{css}}
+.wrap{position:absolute;inset:48px;display:flex;gap:40px;align-items:center}
+.copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:20px}
+.tbox{height:240px}
+.title{width:100%}
+.badge{width:32px;height:32px}
+.panel{width:360px;height:420px;border-radius:24px;overflow:hidden;position:relative;background-image:url("bg.png")}
+.visual{position:absolute;inset:0}
+.visual img{width:100%;height:100%;object-fit:cover;display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="copy">
+    <img class="badge" src="badge.svg" alt="">
+    <div class="tbox"><h1 class="title" data-fit="{{titleFit}}">{{title}}</h1></div>
+  </div>
+  <div class="panel">{{visual}}</div>
+</div>
+<script>{{js}}</script>
+</body>
+</html>`)
+	put(t, d, "subject.png", pixel)
+	paramsPath := put(t, d, "params.json", map[string]any{
+		"layout": "ribbon",
+		"title":  "Custom ribbon layout with inline assets",
+		"brand":  "Acme",
+		"image":  "subject.png",
+	})
+	pngPath := filepath.Join(d, "ribbon.png")
+	htmlPath := filepath.Join(d, "ribbon.html")
+
+	r := run(Deps{Env: os.Getenv}, "render", paramsPath, pngPath, "--html", htmlPath, "--assets", customAssets)
+	if r.code != 0 {
+		t.Fatalf("expected exit 0, got %+v", r)
+	}
+	var out struct {
+		PNG    string `json:"png"`
+		Layout string `json:"layout"`
+		Fit    string `json:"fit"`
+	}
+	if err := json.Unmarshal([]byte(r.stdout), &out); err != nil || out.Fit != "ok" || out.Layout != "ribbon" || out.PNG != pngPath {
+		t.Fatalf("unexpected render output: %v, %s", err, r.stdout)
+	}
+	pngBytes, err := os.ReadFile(pngPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := ui.DecodePNG(pngBytes, "ribbon")
+	if err != nil || img.Width != Width || img.Height != Height {
+		t.Fatalf("expected %dx%d PNG, got %dx%d (err=%v)", Width, Height, img.Width, img.Height, err)
+	}
+	renderedHTML, err := os.ReadFile(htmlPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(renderedHTML), `url("data:image/png;base64,`) || !strings.Contains(string(renderedHTML), `src="data:image/svg+xml;base64,`) {
+		t.Fatalf("expected inlined background and badge assets in rendered HTML")
 	}
 }
