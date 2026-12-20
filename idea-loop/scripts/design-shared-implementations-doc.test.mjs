@@ -1,7 +1,7 @@
 /**
- * Tripwire — idea-loop's side of DESIGN.md's 「共用实现」 entries (what the entries are and how DESIGN.md is written is
- * design-studio's design-modeling, tested there): the implementer checks them before building a UI, and the kept history
- * note lists the chapters in the official order.
+ * Tripwire — idea-loop's side of DESIGN.md's 「代码与资产真值指针」 and 「共用实现」 entries:
+ * the implementer looks up tokens and shared implementations through DESIGN.md's 「代码与资产真值指针」
+ * and reaches design-studio:design-modeling by skill name (never by references/ path).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -26,7 +26,7 @@ function section(doc, title, level = 2) {
   return rest.slice(0, end < 0 ? undefined : end).join('\n');
 }
 
-/** The official order, then the two extensions the plugin adds after it. */
+/** The official order kept in the historical design record docs/design-modeling.md. */
 const ORDER = ['Overview', 'Colors', 'Typography', 'Layout', 'Elevation & Depth', 'Shapes', 'Motion', 'Voice & Content Strategy', 'Components', "Do's and Don'ts", 'Responsive Behavior', 'Known Gaps'];
 
 function assertInOrder(text, names, where) {
@@ -38,9 +38,16 @@ function assertInOrder(text, names, where) {
   }
 }
 
-test('ui-tickets.md: before building a UI, look up DESIGN.md 共用实现 entries; a hit uses the named implementation; beyond 可变 stops for the human', () => {
+test('ui-tickets.md: token mapping locates real code tokens via DESIGN.md 「代码与资产真值指针」 and keeps candidate pointer', () => {
+  assert.match(uiTickets, /代码与资产真值指针/);
+  assert.match(uiTickets, /design-studio:design-modeling` 的「设计法候选的形态」/);
+  assert.doesNotMatch(uiTickets, /Components 章的「共用实现」/);
+});
+
+test('ui-tickets.md: before building a UI, look up DESIGN.md 「代码与资产真值指针」 共用实现 entries; a hit uses the named implementation; beyond 可变 stops for the human', () => {
   const s = section(uiTickets, '建一块 UI 前查共用实现');
   assert.match(s, /DESIGN\.md/);
+  assert.match(s, /代码与资产真值指针/);
   assert.match(s, /共用实现/);
   assert.match(s, /命中[^。\n]*用(那个|指定)的?实现|命中就用/, 'missing: a hit uses the named implementation');
   assert.match(s, /超出[^。\n]*可变[^。\n]*停下/, 'missing: beyond 可变 stops');
@@ -50,7 +57,7 @@ test('ui-tickets.md: before building a UI, look up DESIGN.md 共用实现 entrie
 test('ui-tickets.md: reaches the 共用实现 entries by calling the design-modeling skill, not by pointing at its references file', () => {
   const s = section(uiTickets, '建一块 UI 前查共用实现');
   assert.match(s, /调 `design-studio:design-modeling`/, 'missing: call the design-modeling skill');
-  assert.doesNotMatch(s, /chapters\.md/, "another skill's references/ file must not be named");
+  assert.doesNotMatch(s, /chapters\.md|sections\.md/, "another skill's references/ file must not be named");
 });
 
 test('docs/design-modeling.md lists the chapters in the official order', () => {

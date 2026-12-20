@@ -1,9 +1,8 @@
 /**
- * Tripwire — DESIGN.md can register a 「共用实现」 entry (the one implementation a class of screens must use), the
- * implementer checks those entries before building a UI, the reconcile references check them, and the chapter table
- * follows the official section order with a Voice & Content Strategy chapter.
- *
- * These checks read the plugin's reference text; they cannot see whether an agent follows it at run time.
+ * Tripwire — DESIGN.md's 「代码与资产真值指针」 holds 「共用实现」 entries (with the 5 fields),
+ * `sections.md` defines the 4 minimal sections, `reconcile.md` checks dead pointers / missing checks /
+ * exemption counts without `@google/design.md` or `design-steward`, `new.md` does not register shared
+ * implementations up front, and `feedback.md` writes shared-implementation candidates in the entry shape.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,10 +15,10 @@ const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 
 const modelingDir = ['skills', 'design-modeling'];
 const skill = read(...modelingDir, 'SKILL.md');
-const chapters = read(...modelingDir, 'references', 'chapters.md');
+const sections = read(...modelingDir, 'references', 'sections.md');
 const reconcile = read(...modelingDir, 'references', 'reconcile.md');
 const newRef = read(...modelingDir, 'references', 'new.md');
-const distill = read(...modelingDir, 'references', 'distill.md');
+const feedback = read(...modelingDir, 'references', 'feedback.md');
 
 /** Text of a `## <title>` (or `### `) section, up to the next heading of the same or higher level. */
 function section(doc, title, level = 2) {
@@ -32,39 +31,33 @@ function section(doc, title, level = 2) {
   return rest.slice(0, end < 0 ? undefined : end).join('\n');
 }
 
-const ORDER = ['Overview', 'Colors', 'Typography', 'Layout', 'Elevation & Depth', 'Shapes', 'Motion', 'Voice & Content Strategy', 'Components', "Do's and Don'ts", 'Taste', 'Responsive Behavior', 'Known Gaps'];
+const FOUR_SECTIONS = ['审美标杆', '全局视觉原则', 'Never', '代码与资产真值指针'];
 
-/** SKILL.md body = after the frontmatter, same measure as AGENTS.md. */
-function body(doc) {
-  let seen = 0;
-  const rest = [];
-  for (const line of doc.split('\n')) {
-    if (seen >= 2) rest.push(line);
-    if (line === '---') seen++;
-  }
-  return rest.join('\n');
-}
+// --- sections.md: 4 fixed sections & 共用实现 entry ---------------------------------------------------------------
 
-// --- Components: the 共用实现 entry ------------------------------------------------------------------------------
-
-test('chapters.md Components: a 共用实现 entry with the @ pointer and the four other fields', () => {
-  const c = section(chapters, 'Components');
-  assert.match(c, /共用实现/, 'Components has no 共用实现 entry');
-  assert.match(c, /`@<路径>`|`@[^`\s]+`/, 'no @ pointer');
-  for (const field of ['用在', '可变', '不许自画', '检查']) assert.match(c, new RegExp(field), `entry field missing: ${field}`);
+test('sections.md headings match the 4 minimal sections in order', () => {
+  const heads = sections.split('\n').filter((l) => l.startsWith('## ')).map((l) => l.slice(3).trim());
+  assert.deepEqual(heads, FOUR_SECTIONS, 'sections.md heading order');
 });
 
-test('chapters.md Components: whole-page views shared by a group of pages enter as this entry; the entry does not recopy looks; not in front matter', () => {
-  const c = section(chapters, 'Components');
+test('sections.md 代码与资产真值指针: has a 共用实现 entry with the @ pointer and the four other fields', () => {
+  const c = section(sections, '代码与资产真值指针');
+  assert.match(c, /共用实现/, '代码与资产真值指针 has no 共用实现 entry');
+  assert.match(c, /`@<路径>`|`@[^`\s]+`/, 'no @ pointer');
+  for (const field of ['用在', '可变', '不许自画', '检查']) {
+    assert.match(c, new RegExp(field), `entry field missing: ${field}`);
+  }
+});
+
+test('sections.md 代码与资产真值指针: whole-page shared views enter as this entry; does not recopy looks; excludes 首页 hero', () => {
+  const c = section(sections, '代码与资产真值指针');
   assert.match(c, /整页[^。\n]*(失败|404|空状态)/, 'whole-page shared views (失败 / 404 / 空状态) are not named');
   assert.match(c, /不重抄外观/, 'missing: the entry does not recopy the look recipe');
-  assert.match(c, /不进 front matter/, 'missing: the entry is not in front matter');
   assert.match(c, /首页 hero/, 'ordinary page-level structure (首页 hero) must still be excluded');
 });
 
-test('chapters.md Components: pointer resolution rules and the project-owned check', () => {
-  const c = section(chapters, 'Components');
-  // 0.2.0: DESIGN.md lives in the project directory in home, the implementation in the code repository
+test('sections.md 代码与资产真值指针: pointer resolution rules and project-owned check', () => {
+  const c = section(sections, '代码与资产真值指针');
   assert.match(c, /从代码仓库根目录解析/, 'missing: the path resolves from the code repository root');
   assert.match(c, /不以 `\/` 开头/, 'missing: no leading slash');
   assert.match(c, /不出代码仓库/, 'missing: does not leave the code repository');
@@ -74,91 +67,59 @@ test('chapters.md Components: pointer resolution rules and the project-owned che
   assert.match(c, /不提供扫描脚本/, 'missing: the plugin ships no scan script');
 });
 
-test('chapters.md Components: who registers matches distill — human judges must-unify; fresh DESIGN.md does not register; a candidate with no check yet is written with 检查 待补 plus a drafted issue', () => {
-  const c = section(chapters, 'Components');
+test('sections.md 代码与资产真值指针: who registers — human judges must-unify; fresh DESIGN.md does not register; missing check uses 待补 + issue', () => {
+  const c = section(sections, '代码与资产真值指针');
   const who = c.split('\n').find((l) => l.includes('谁来登记'));
   assert.ok(who, 'no 谁来登记 line');
   assert.match(who, /必须统一/);
   assert.match(who, /不主动登记/);
-  assert.match(who, /待补/, 'missing: 检查 is written as 待补 when no project check exists yet');
-  assert.match(who, /共用实现缺检查/, 'missing: the drafted issue');
-  assert.doesNotMatch(who, /已有项目测试/, 'an existing project test must not be a precondition for registering');
+  assert.match(who, /待补/);
+  assert.match(who, /共用实现缺检查/);
+  assert.doesNotMatch(who, /已有项目测试/);
 });
 
-test('chapters.md: the example entry uses generic names', () => {
-  const c = section(chapters, 'Components');
-  assert.match(c, /整页加载失败视图/, 'the example entry should be the generic 整页加载失败视图');
+test('sections.md: the example entry uses generic names', () => {
+  const c = section(sections, '代码与资产真值指针');
+  assert.match(c, /整页加载失败视图/);
 });
 
-// --- Reconcile: one more kind of finding --------------------------------------------------------------------------
+// --- Reconcile: shared-implementation checks + minimal lint -------------------------------------------------------
 
-for (const [name, doc] of [['design-modeling reconcile.md', reconcile]]) {
-  test(`${name}: has a 共用实现 kind with dead pointer, missing check, exemption count vs last time`, () => {
-    assert.match(doc, /共用实现/, 'no 共用实现 kind');
-    assert.match(doc, /`@`[^。\n]*(不在|失效)|(不在|失效)[^。\n]*`@`/, 'missing: dead @ pointer');
-    assert.match(doc, /共用实现缺检查/, 'missing: the issue 「共用实现缺检查」');
-    assert.match(doc, /豁免清单/, 'missing: exemption list');
-    assert.match(doc, /基准提交/, 'missing: compared with the exemption list at the baseline commit of the last scheduled run');
-    assert.match(doc, /只报当前条数/, 'missing: with no baseline commit only the current count is reported');
-    assert.match(doc, /变多/, 'missing: more exemptions than last time is raised');
-    assert.match(doc, /变少或持平只报不提|持平[^。\n]*只报不提/, 'missing: fewer or equal is only reported');
-  });
-}
-
-test('design-modeling reconcile.md: the baseline commit is one the human gives', () => {
+test('reconcile.md: checks 共用实现 dead pointer, missing check, exemption count vs baseline commit, and dyna design md lint', () => {
+  assert.match(reconcile, /共用实现/);
+  assert.match(reconcile, /`@`[^。\n]*(不在|失效)|(不在|失效)[^。\n]*`@`/);
+  assert.match(reconcile, /共用实现缺检查/);
+  assert.match(reconcile, /豁免清单/);
   assert.match(reconcile, /人给了基准提交/);
+  assert.match(reconcile, /只报当前条数/);
+  assert.match(reconcile, /变多/);
+  assert.match(reconcile, /变少或持平只报不提|持平[^。\n]*只报不提/);
+  assert.match(reconcile, /dyna design md lint/);
+  assert.doesNotMatch(reconcile, /@google\/design\.md/);
+  assert.doesNotMatch(reconcile, /design-steward/);
 });
 
-test('reconcile.md: the official lint 0.4.0 does not report a missing @ target, so reconcile checks the file itself; broken-ref later', () => {
-  assert.match(reconcile, /@google\/design\.md` 0\.4\.0|@google\/design\.md 0\.4\.0/, 'missing: lint version 0.4.0');
-  assert.match(reconcile, /不报缺失的 `@` 目标|不报[^。\n]*缺失/, 'missing: lint does not report a missing @ target');
-  assert.match(reconcile, /broken-ref/, 'missing: broken-ref');
-  assert.match(reconcile, /官方 `lint` 的 warning/, 'missing: later handled as an official lint warning');
+// --- new.md & feedback.md & SKILL.md ------------------------------------------------------------------------------
+
+test('new.md writes the 4 sections without frontmatter tokens and does not register shared implementations up front', () => {
+  assert.match(newRef, /sections\.md/);
+  assert.match(newRef, /不主动登记共用实现/);
+  assert.doesNotMatch(newRef, /@google\/design\.md|chapters\.md|front matter/i);
 });
 
-// --- Chapter table: official order, Voice chapter -----------------------------------------------------------------
-
-test('SKILL.md chapter table follows the official order; Motion is no longer an extension; Voice chapter is listed', () => {
-  const table = section(skill, '结构', 2);
-  const rows = table.split('\n').filter((l) => /^\| [A-Z]/.test(l)).map((l) => l.split('|')[1].trim());
-  const names = rows.map((r) => r.replace(/（扩展）/, ''));
-  assert.deepEqual(names, ORDER, 'SKILL.md chapter table order');
-  assert.ok(!rows.includes('Motion（扩展）') && rows.includes('Motion'), 'Motion should be listed without the 扩展 mark');
-  assert.ok(rows.includes('Responsive Behavior（扩展）') && rows.includes('Known Gaps（扩展）'), 'Responsive Behavior and Known Gaps stay marked 扩展');
+test('feedback.md writes a 共用实现 item in the entry shape and drafts 「共用实现缺检查」 when no check exists', () => {
+  assert.match(feedback, /共用实现/);
+  assert.match(feedback, /sections\.md/);
+  assert.match(feedback, /共用实现缺检查/);
+  assert.match(feedback, /名单外自己画就红/);
 });
 
-test('chapters.md headings follow the official order', () => {
-  const heads = chapters.split('\n').filter((l) => l.startsWith('## ')).map((l) => l.slice(3).trim().replace(/（扩展）/, ''));
-  assert.deepEqual(heads, ORDER, 'chapters.md section order');
-  assert.ok(chapters.includes('## Motion\n'), 'chapters.md keeps the chapter name "Motion" without the 扩展 mark');
-});
-
-test('chapters.md Voice & Content Strategy: tone, case, button copy, empty / loading / error copy with a next step, numbers dates units; terms point at GLOSSARY.md', () => {
-  const v = section(chapters, 'Voice & Content Strategy');
-  for (const w of ['语气', '大小写', '按钮文案', '空', '加载', '错误', '下一步', '数字', '日期', '单位']) assert.match(v, new RegExp(w), `Voice chapter misses: ${w}`);
-  assert.match(v, /GLOSSARY\.md/, 'terms must point at GLOSSARY.md');
-  assert.match(v, /不重抄词表/, 'missing: do not recopy the word list');
-  assert.match(v, /没有[^。\n]*才在本章写/, 'missing: only a project without GLOSSARY.md writes terms here');
-});
-
-test('new.md writes the new order and Voice chapter but does not register shared implementations', () => {
-  assert.match(newRef, /Voice/, 'new.md does not mention the Voice chapter');
-  assert.match(newRef, /不主动登记共用实现/, 'missing: no shared-implementation entries on a fresh DESIGN.md');
-  assert.match(newRef, /候选/, 'missing: they come later through candidates');
-  assert.doesNotMatch(newRef, /项目测试/, 'new.md must only say nobody has judged 必须统一 yet, not name a project test as a precondition');
-});
-
-test('distill.md writes a 共用实现 candidate in the entry shape and drafts 「共用实现缺检查」 when there is no check yet', () => {
-  assert.match(distill, /共用实现/);
-  assert.match(distill, /条目形状|chapters\.md/, 'missing: written in the entry shape');
-  assert.match(distill, /共用实现缺检查/, 'missing: the issue draft when there is no check');
-  assert.match(distill, /名单外自己画就红/, 'missing: what the check has to do');
-});
-
-// --- Nothing regresses --------------------------------------------------------------------------------------------
-
-test('no reference still marks Motion as an extension', () => {
-  for (const [n, d] of [['SKILL.md', skill], ['chapters.md', chapters], ['new.md', newRef]]) {
-    assert.doesNotMatch(d, /Motion（扩展）/, `${n} still marks Motion as 扩展`);
+test('SKILL.md 「四节结构」 lists the 4 sections in order', () => {
+  const s = section(skill, '四节结构');
+  let at = -1;
+  for (const name of FOUR_SECTIONS) {
+    const i = s.indexOf(`## ${name}`, at + 1);
+    assert.ok(i > at, `SKILL.md 「四节结构」 misses or misorders "## ${name}"`);
+    at = i;
   }
 });
