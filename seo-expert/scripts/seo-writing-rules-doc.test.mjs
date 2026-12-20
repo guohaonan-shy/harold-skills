@@ -23,6 +23,7 @@ const BRIEF = ref('brief');
 const CHECKS = ref('checks');
 const PLATFORMS = ref('platforms');
 const RULE_CHANGES = ref('rule-changes');
+const RUBRIC = ref('judge-rubric');
 const PAGE_OPTIMIZER = readIf('agents', 'page-optimizer.md');
 
 function section(doc, headingStart) {
@@ -210,4 +211,31 @@ test('rule-changes.md: four gates in order — a real incident, the cheapest lay
   assert.match(section(RULE_CHANGES, '2. 放进最便宜的一层'), /lint[^\n]*写成 lint 检查[^\n]*不写成文字/);
   assert.match(section(RULE_CHANGES, '3. 对全部已发文章回放'), /用旧规则和新规则各把全部已发文章过一遍/);
   assert.match(section(RULE_CHANGES, '4. 改标准要人点头'), /人点头之前不合入/);
+});
+
+test('story.md: includes zero-draft oral capture opening and [TK: 具体问题] hard placeholder protocol', () => {
+  assert.match(STORY, /口述/);
+  assert.match(STORY, /原始流水账/);
+  assert.match(STORY, /原句骨架/);
+  assert.match(STORY, /\[TK: 具体问题\]/);
+});
+
+test('judge-rubric.md: includes ask-author scope, Flatten/Relation test, and Hard gate for fabrication/attribution', () => {
+  assert.match(RUBRIC, /`local \| ask-author \| premise`/);
+  assert.match(RUBRIC, /Flatten test/);
+  assert.match(RUBRIC, /Relation test/);
+  assert.match(RUBRIC, /Hard gate/);
+  assert.match(RUBRIC, /不得标 `local`/);
+});
+
+test('seo-writing docs: migrated all dyna seo writing commands to dyna writer', () => {
+  assert.match(STYLE, /`dyna writer lint`/);
+  assert.match(RULE_CHANGES, /`dyna writer lint`/);
+  const hits = [];
+  for (const file of markdownFiles(path(...W))) {
+    readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+      if (/dyna seo writing/.test(line)) hits.push(`${file}:${i + 1}`);
+    });
+  }
+  assert.deepEqual(hits, [], 'no dyna seo writing command left in seo-writing docs');
 });

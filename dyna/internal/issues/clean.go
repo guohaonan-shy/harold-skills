@@ -23,8 +23,10 @@ type CommentRecord struct {
 	CreatedAt string `json:"createdAt"`
 }
 
-// CommentIndex is the per-issue JSON index of comment IDs written by idea-loop.
+// CommentIndex is the per-issue JSON index in <docs>/raw/issues/<issue>.json,
+// holding idea-loop comment IDs and an optional home-local Linear stage.
 type CommentIndex struct {
+	Stage    string          `json:"stage,omitempty"`
 	Comments []CommentRecord `json:"comments"`
 }
 
@@ -89,6 +91,39 @@ func WriteCommentIndex(docs, issueKey string, idx CommentIndex) error {
 	return os.WriteFile(p, []byte(Dump(idx)+"\n"), 0o644)
 }
 
+// ReadLocalStage reads the home-local stage recorded in <docs>/raw/issues/<issueKey>.json.
+// A missing file returns an empty string without error; corrupted JSON returns an error.
+func ReadLocalStage(docs, issueKey string) (string, error) {
+	idx, err := ReadCommentIndex(docs, issueKey)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(idx.Stage), nil
+}
+
+// WriteLocalStage updates the home-local stage in <docs>/raw/issues/<issueKey>.json while preserving comments.
+// Passing an empty stage clears it without creating a new file when none exists.
+func WriteLocalStage(docs, issueKey, stage string) error {
+	if docs == "" || issueKey == "" {
+		return nil
+	}
+	stage = strings.TrimSpace(stage)
+	if stage == "" {
+		if _, err := os.Stat(CommentIndexPath(docs, issueKey)); os.IsNotExist(err) {
+			return nil
+		}
+	}
+	idx, err := ReadCommentIndex(docs, issueKey)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(idx.Stage) == stage {
+		return nil
+	}
+	idx.Stage = stage
+	return WriteCommentIndex(docs, issueKey, idx)
+}
+
 // RecordComment appends a comment ID to <docs>/raw/issues/<issueKey>.json when id is non-empty and not already present.
 func RecordComment(docs, issueKey, id, createdAt string) error {
 	if docs == "" || issueKey == "" || id == "" {
@@ -124,7 +159,8 @@ func pruneCommentIndex(docs, issueKey string, idx CommentIndex, removed map[stri
 	if !changed {
 		return nil
 	}
-	return WriteCommentIndex(docs, issueKey, CommentIndex{Comments: kept})
+	idx.Comments = kept
+	return WriteCommentIndex(docs, issueKey, idx)
 }
 
 var ghCommentIDRe = regexp.MustCompile(`#issuecomment-(\d+)\b`)

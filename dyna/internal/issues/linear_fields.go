@@ -106,7 +106,11 @@ func LinearReadIssue(lc *LinearClient, docs string, r spec.IssueRef, files Linea
 		Labels: it.LabelNames(), Assignees: []string{}, Comments: []Comment{}, Files: []LinearReadFile{},
 	}
 	if sm, err := ReadStageMap(docs); err == nil && sm != nil {
-		out.State = sm.Match(it.StateName, it.LabelNames()).Stage
+		match, err := matchLinearStage(sm, docs, it.Identifier, it.StateName, it.LabelNames())
+		if err != nil {
+			return LinearRead{}, err
+		}
+		out.State = match.Stage
 	}
 	if n := linearUserName(it.Assignee); n != "" {
 		out.Assignees = append(out.Assignees, n)
@@ -501,7 +505,11 @@ func LinearBacklog(lc *LinearClient, docs string, limit int) ([]LinearBacklogRow
 	}
 	var waiting []LinearIssue
 	for _, it := range all {
-		if sm.Match(it.StateName, it.LabelNames()).Stage == "backlog" {
+		match, err := matchLinearStage(sm, docs, it.Identifier, it.StateName, it.LabelNames())
+		if err != nil {
+			return nil, err
+		}
+		if match.Stage == "backlog" {
 			waiting = append(waiting, it)
 		}
 	}

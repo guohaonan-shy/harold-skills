@@ -68,7 +68,7 @@ test('SKILL.md: a premise is not fixed by the writer, and stops with the writing
 });
 
 test('SKILL.md: cover and og are called once, after the loop, using seo-expert: namespace', () => {
-  assert.match(STEP, /循环结束（干净，或三轮到顶，且没有 `premise`）后，调 `seo-expert:cover`、`seo-expert:og` 出图/);
+  assert.match(STEP, /循环结束（干净，或三轮到顶，且没有 `premise` \/ `ask-author`）后，调 `seo-expert:cover`、`seo-expert:og` 出图/);
   assert.doesNotMatch(STEP, /重出图|出图跟着变/);
   for (const slug of ['cover', 'og']) {
     assert.ok(existsSync(path('skills', slug, 'SKILL.md')), `skill ${slug} exists`);
@@ -88,7 +88,8 @@ test('SKILL.md: the handback gains lint 结果, 写作评委轮次, 没干净的
 test('SKILL.md: the files it points at exist', () => {
   assert.ok(SKILL.length > 0, 'SKILL.md body is empty');
   for (const f of ['judge-rubric.md', 'revision-loop.md', 'brief.md', 'article-fields.md']) assert.ok(existsSync(path(...WRITING_DIR, 'references', f)), f);
-  assert.match(LOOP, /`dyna seo writing lint \[--config=<项目目录>\/<lintConfig>\]/);
+  assert.match(LOOP, /`dyna writer lint \[--config=<项目目录>\/<lintConfig>\]/);
+  assert.doesNotMatch(LOOP, /dyna seo writing/);
   assert.doesNotMatch(LOOP, /\.mjs" |`S\//, 'the loop still runs a plugin script');
 });
 
@@ -138,7 +139,8 @@ const JUDGE_INPUT = section(RUBRIC, '给写作评委的输入');
 test('judge-rubric.md: the write-judge\'s input carries the type and the map output, and the project\'s failure-case file is not in it', () => {
   assert.ok(JUDGE_INPUT, 'the input section exists');
   assert.match(JUDGE_INPUT, /类型（对比与研究 \/ 数据研究 \/ 故事 \/ 教程）/);
-  assert.match(JUDGE_INPUT, /`dyna seo writing map` 对这一版稿件的输出文件路径/);
+  assert.match(JUDGE_INPUT, /`dyna writer map` 对这一版稿件的输出文件路径/);
+  assert.doesNotMatch(RUBRIC, /dyna seo writing/);
   assert.match(JUDGE_INPUT, /项目的文风文件路径/);
   assert.doesNotMatch(JUDGE_INPUT, /失败案例/);
   assert.doesNotMatch(RUBRIC, /失败案例/, 'the rubric never hands the failure cases to the write-judge');
@@ -169,7 +171,7 @@ test('judge-rubric.md: scores are a trend for the human; only findings decide wh
 });
 
 test('revision-loop.md: lint runs with --seo-md, and the plugin asks for a dyna that has it and map', () => {
-  assert.match(LOOP, /dyna seo writing lint \[--config=<项目目录>\/<lintConfig>\] --seo-md=<项目目录>\/SEO\.md </);
+  assert.match(LOOP, /dyna writer lint \[--config=<项目目录>\/<lintConfig>\] --seo-md=<项目目录>\/SEO\.md </);
   assert.match(LOOP, /`skipped` 列出取不到类型的文件和原因，不是问题，不影响退出码/);
   const lower = readIf('dyna-version').match(/>=(\d+)\.(\d+)\.(\d+)/);
   assert.ok(lower, 'dyna-version has a lower bound');
@@ -182,9 +184,9 @@ const step = (title) => (LOOP.split(/^### /m).find((b) => b.startsWith(title)) ?
 test('revision-loop.md: map runs for every language version before the judges start, and its output path goes to them', () => {
   const judge = step('2. 写作评委');
   assert.ok(judge, 'the judge step exists');
-  assert.match(judge, /起写作评委前，对每个语言版本各跑一次 `dyna seo writing map \[--site=<域名>\] <该语言版本文件>`/);
+  assert.match(judge, /起写作评委前，对每个语言版本各跑一次 `dyna writer map \[--site=<域名>\] <该语言版本文件>`/);
   assert.match(judge, /输出写进 `\/tmp\/seo-writing\/<slug>\/map\.<语言>\.json`/);
-  assert.ok(judge.indexOf('dyna seo writing map') < judge.indexOf('起一个**新的**子代理'), 'map comes before the judges are started');
+  assert.ok(judge.indexOf('dyna writer map') < judge.indexOf('起一个**新的**子代理'), 'map comes before the judges are started');
   assert.match(judge, /`map` 输出给该语言版本那份的文件路径/);
   assert.match(judge, /类型的来源同 SKILL\.md 第 2 步/);
 });
@@ -211,8 +213,9 @@ test('revision-loop.md: every `local` the judge reported has its own handed-back
   assert.match(STEP, /完成条件：[^\n]*每条 `local` 各有一条（位置、改前、改后）/);
 });
 
-test('comparison.md: counts of words and links per section come from `dyna seo writing map`, not from a guess', () => {
-  assert.match(COMPARISON, /字数和链接数用 `dyna seo writing map <各语言版本文件>` 数/);
+test('comparison.md: counts of words and links per section come from `dyna writer map`, not from a guess', () => {
+  assert.match(COMPARISON, /字数和链接数用 `dyna writer map <各语言版本文件>` 数/);
+  assert.doesNotMatch(COMPARISON, /dyna seo writing/);
 });
 
 test('revision-loop.md: the caller turns the handback items into verified rows', () => {
@@ -230,4 +233,42 @@ test('revision-loop.md: the completion condition reads the same for a dirty and 
   assert.match(done, /没干净的每条各有一行「没验成」/);
   assert.match(done, /全干净时没有这类行/);
   assert.doesNotMatch(done, /三项各有对应的/);
+});
+
+test('judge-rubric.md: defines ask-author third scope, Flatten/Relation tests, and fabrication/attribution Hard gate', () => {
+  assert.match(RUBRIC, /- `ask-author`：/);
+  assert.match(RUBRIC, /`local \| ask-author \| premise`/);
+  assert.match(RUBRIC, /\[TK: 具体问题\]/);
+  assert.match(RUBRIC, /静默注水/);
+  const thesisLine = RUBRIC.split('\n').find((l) => l.startsWith('2. **thesis**')) ?? '';
+  const specLine = RUBRIC.split('\n').find((l) => l.startsWith('5. **specificity**')) ?? '';
+  assert.match(thesisLine, /Flatten test/);
+  assert.match(thesisLine, /Relation test/);
+  assert.match(specLine, /Flatten test/);
+  assert.match(specLine, /Relation test/);
+  const gate = section(RUBRIC, 'Hard gate');
+  assert.ok(gate, 'a Hard gate section exists');
+  assert.match(gate, /事实编造/);
+  assert.match(gate, /归属漂移/);
+  assert.match(gate, /blocker/);
+  assert.match(gate, /不得标 `local`/);
+});
+
+test('revision-loop.md & SKILL.md: premise > ask-author > local priority, ask-author [TK] stop protocol, and pre-handback warmth/telegraphic self-check', () => {
+  assert.match(LOOP, /`premise > ask-author > local`/);
+  const ask = LOOP.split('\n## ').find((b) => b.startsWith('`ask-author`')) ?? '';
+  assert.ok(ask, 'an `ask-author` section exists in revision-loop.md');
+  assert.match(ask, /\[TK: 具体问题\]/);
+  assert.match(ask, /不进下一轮/);
+  assert.match(ask, /不出图/);
+  assert.match(ask, /写作评委原话/);
+  const stop = section(LOOP, '停');
+  assert.match(stop, /防失温/);
+  assert.match(stop, /电报/);
+  assert.match(stop, /para-sentences/);
+  assert.match(stop, /comma-chain/);
+  assert.match(stop, /negative-parallel/);
+  assert.match(stop, /不额外起写作评委子代理/);
+  assert.match(STEP, /`ask-author`/);
+  assert.match(STEP, /\[TK: 具体问题\]/);
 });

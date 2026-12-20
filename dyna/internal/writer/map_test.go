@@ -1,6 +1,6 @@
-package writing
+package writer
 
-// `dyna seo writing map`: the counts a writing judge reads instead of counting by eye. It never judges, so the
+// `dyna writer map`: the counts a writing judge reads instead of counting by eye. It never judges, so the
 // assertions are on the numbers and on what the exit code does and does not mean.
 
 import (
@@ -184,7 +184,7 @@ func TestMapTheExitCodeSaysOnlyThatTheCommandRanAndNamesTheFileItCouldNotRead(t 
 	if r.code == 0 || !strings.Contains(r.stderr, missing) || r.stdout != "" {
 		t.Errorf("a missing file: %+v", r)
 	}
-	if r := mapCmd(); r.code != 2 || !strings.Contains(r.stderr, "usage: dyna seo writing map") {
+	if r := mapCmd(); r.code != 2 || !strings.Contains(r.stderr, "usage: dyna writer map") {
 		t.Errorf("no arguments: %+v", r)
 	}
 	if r := mapCmd("--nope", noisy); r.code != 2 {
