@@ -76,15 +76,15 @@ description: 站点文章的写法：写 brief、按 brief 写新文或改写、
 
 ## 5. 改稿循环（只有按 brief 写走这步）
 
-初稿写完，一轮一轮改到干净，托管时中间不停；人在场时，结束后把交回和图一起摆给人改一遍。每轮：跑 lint（通用写作 lint 带「写作」节的 `lintConfig`，再跑 `extraLint`）；起写作评委子代理，按 [`references/judge-rubric.md`](references/judge-rubric.md) 给每个语言版本打分（配了 `secondJudge` 就一起打）；lint 的问题和写作评委的 `local` 问题自己改，回到 lint。命令、写作评委怎么起、第二评委怎么接读 [`references/revision-loop.md`](references/revision-loop.md)。
+初稿写完，一轮一轮改到干净，托管时中间不停。每轮：跑 lint（通用写作 lint 带「写作」节的 `lintConfig`，再跑 `extraLint`）；起写作评委子代理，按 [`references/judge-rubric.md`](references/judge-rubric.md) 给每个语言版本打分（配了 `secondJudge` 就一起打）；lint 的问题和写作评委的 `local` 问题自己改，回到 lint。细则读 [`references/revision-loop.md`](references/revision-loop.md)。
 
 lint 一条问题没有、写作评委没有 `local` 问题，就是干净，结束。最多三轮，三轮后没干净的写进交回的「没干净的」。`extraLint`、`secondJudge` 写 `无` 或没写，这一样跳过，循环照常跑。
 
-写作评委报出 `premise`（改它要动论点、章节或事实断言）：不自己改，这一轮其余的照改，然后停，写作评委原话进交回的 `premise` 一节，做法照 `references/revision-loop.md` 的「`premise`」。
+写作评委报出 `premise`（改它要动论点、章节或事实断言）：不自己改，这一轮其余的照改，然后停，写作评委原话进交回的 `premise` 一节，做法照 `references/revision-loop.md` 的「`premise`」；报出 `ask-author` 同停，落 `[TK: 具体问题]`，见同文。
 
-循环结束（干净，或三轮到顶，且没有 `premise`）后，调 `seo-expert:cover`、`seo-expert:og` 出图（存量 brief 已有图的除外），标题和论点用终稿的，图进站点图片目录、写 frontmatter；人在场时终稿和图一起摆给人。
+循环结束（干净，或三轮到顶，且没有 `premise` / `ask-author`）后，调 `seo-expert:cover`、`seo-expert:og` 出图（存量 brief 已有图的除外），标题和论点用终稿的，图进站点图片目录、写 frontmatter；人在场时终稿和图一起摆给人。
 
-完成条件：每个语言版本最后一轮 lint 的结果和写作评委轮次有了，每条 `local` 各有一条（位置、改前、改后）；要么干净，要么「没干净的」逐条列出；有 `premise` 就贴着写作评委原话、不出图；没有就图和封面、OG 字段有了。
+完成条件：每个语言版本最后一轮 lint 的结果和写作评委轮次有了，每条 `local` 各有一条（位置、改前、改后）；要么干净，要么「没干净的」逐条列出；有 `premise` / `ask-author` 贴原话、不出图；否则出图。
 
 ## 6. 检查，交回
 

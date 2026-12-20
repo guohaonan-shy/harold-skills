@@ -1,4 +1,4 @@
-package writing
+package writer
 
 import (
 	"fmt"
@@ -309,7 +309,6 @@ type block struct {
 }
 
 var (
-	fenceRe   = regexp.MustCompile("^```")
 	closeTag  = regexp.MustCompile(`>\s*$`)
 	headingRe = regexp.MustCompile(`^#{1,6}\s`)
 	listRe    = regexp.MustCompile(`^\s*([-*+]\s|\d+\.\s)`)
@@ -320,6 +319,45 @@ var (
 	htmlRe    = regexp.MustCompile(`^\s*<`)
 	esmRe     = regexp.MustCompile(`^\s*(import|export)\s`)
 )
+
+func trimFenceIndent(ln string) string {
+	n := 0
+	for n < 3 && n < len(ln) && ln[n] == ' ' {
+		n++
+	}
+	return ln[n:]
+}
+
+func openFence(ln string) (byte, int) {
+	s := trimFenceIndent(ln)
+	if len(s) < 3 || (s[0] != '`' && s[0] != '~') {
+		return 0, 0
+	}
+	ch := s[0]
+	n := 0
+	for n < len(s) && s[n] == ch {
+		n++
+	}
+	if n < 3 {
+		return 0, 0
+	}
+	if ch == '`' && strings.ContainsRune(s[n:], '`') {
+		return 0, 0
+	}
+	return ch, n
+}
+
+func isClosingFence(ln string, ch byte, minLen int) bool {
+	s := trimFenceIndent(ln)
+	n := 0
+	for n < len(s) && s[n] == ch {
+		n++
+	}
+	if n < minLen {
+		return false
+	}
+	return strings.TrimSpace(s[n:]) == ""
+}
 
 // parse splits a file into frontmatter and blocks; every block knows its first line.
 func parse(raw string) (string, []block) {
@@ -336,7 +374,9 @@ func parse(raw string) (string, []block) {
 		}
 	}
 	var blocks []block
-	inFence, inJsx := false, false
+	var fenceChar byte
+	fenceLen := 0
+	inJsx := false
 	var cur *block
 	push := func() {
 		if cur != nil && len(cur.lines) > 0 {
@@ -347,16 +387,17 @@ func parse(raw string) (string, []block) {
 	for ; i < len(lines); i++ {
 		ln := lines[i]
 		no := i + 1
-		if fenceRe.MatchString(ln) {
-			push()
-			inFence = !inFence
-			blocks = append(blocks, block{typ: "code", lines: []string{ln}, start: no})
+		if fenceLen > 0 {
+			blocks[len(blocks)-1].lines = append(blocks[len(blocks)-1].lines, ln)
+			if isClosingFence(ln, fenceChar, fenceLen) {
+				fenceChar, fenceLen = 0, 0
+			}
 			continue
 		}
-		if inFence {
-			if len(blocks) > 0 {
-				blocks[len(blocks)-1].lines = append(blocks[len(blocks)-1].lines, ln)
-			}
+		if ch, n := openFence(ln); n > 0 {
+			push()
+			fenceChar, fenceLen = ch, n
+			blocks = append(blocks, block{typ: "code", lines: []string{ln}, start: no})
 			continue
 		}
 		// a JSX element spans several lines; stay inside its opening tag until the tag closes
@@ -401,6 +442,10 @@ func parse(raw string) (string, []block) {
 			inJsx = true
 			continue
 		}
+		if cur != nil && cur.typ == "list" && typ == "para" {
+			cur.lines = append(cur.lines, ln)
+			continue
+		}
 		if cur == nil || cur.typ != typ {
 			push()
 			cur = &block{typ: typ, start: no}
@@ -439,6 +484,25 @@ func (j joined) lineAt(offset int) int {
 		k++
 	}
 	return j.start + k
+}
+
+func splitListItems(b block) []block {
+	var items []block
+	var cur *block
+	for k, ln := range b.lines {
+		if cur == nil || listRe.MatchString(ln) {
+			if cur != nil {
+				items = append(items, *cur)
+			}
+			cur = &block{typ: "list", start: b.start + k, lines: []string{ln}}
+			continue
+		}
+		cur.lines = append(cur.lines, ln)
+	}
+	if cur != nil {
+		items = append(items, *cur)
+	}
+	return items
 }
 
 // ── one file ──
@@ -481,13 +545,61 @@ func (s Stats) get(k string) int {
 }
 
 var (
-	italicLabel  = regexp.MustCompile(`\[[^\]]*\]`)
-	divAlignRe   = regexp.MustCompile(`(?i)<div[^>]*text-align`)
-	tildeRe      = regexp.MustCompile(`~\s*\d`)
-	headingStrip = regexp.MustCompile(`^#+\s*`)
-	h2Re         = regexp.MustCompile(`^##\s`)
-	h3Re         = regexp.MustCompile(`^###\s`)
+	italicLabel       = regexp.MustCompile(`\[[^\]]*\]`)
+	divAlignRe        = regexp.MustCompile(`(?i)<div[^>]*text-align`)
+	tildeRe           = regexp.MustCompile(`~\s*\d`)
+	headingStrip      = regexp.MustCompile(`^#+\s*`)
+	h2Re              = regexp.MustCompile(`^##\s`)
+	h3Re              = regexp.MustCompile(`^###\s`)
+	doubleQuotedRe    = regexp.MustCompile(`"[^"]*"|“[^”]*”`)
+	negParallelClause = regexp.MustCompile(`(?i)\b(?:isn['’]t|is\s+not|aren['’]t|are\s+not|wasn['’]t|was\s+not|doesn['’]t|does\s+not)\b\s+[^.!?\n]{1,120}?(?:[;—–,]\s*|\s+-\s+|--\s*)(?:it['’]s|it\s+is|they['’]re|they\s+are|it\s+[a-z]{2,})\b`)
+	negParallelTopic  = regexp.MustCompile(`(?i)\bthe\s+(?:point|goal|question|problem|issue|answer|real\s+[a-z]+)\s+(?:isn['’]t|is\s+not)\b`)
+	negParallelPair   = regexp.MustCompile(`(?i)\b(?:that['’]s|that\s+is|this\s+is|it['’]s|it\s+is)\s+not\b[^.!?\n]{1,120}\.\s+(?:that['’]s|that\s+is|this\s+is|it['’]s|it\s+is)\b`)
+	leadingNotRe      = regexp.MustCompile(`(?i)^\s+not\b`)
+	participialTailRe = regexp.MustCompile(`(?i),\s+(?:(?:thereby|thus|further|effectively|ultimately)\s+)?(?:highlighting|underscoring|fostering|showcasing|reflecting|signaling|illustrating|demonstrating|reinforcing)\b[^.!?;:\n]{1,160}(?:[.!?;]|$)`)
 )
+
+func maskDoubleQuotes(s string) string {
+	return doubleQuotedRe.ReplaceAllStringFunc(s, func(m string) string {
+		return strings.Repeat(" ", len(m))
+	})
+}
+
+func findNegativeParallels(masked string) [][2]int {
+	var spans [][2]int
+	for _, m := range negParallelClause.FindAllStringIndex(masked, -1) {
+		spans = append(spans, [2]int{m[0], m[1]})
+	}
+	for _, m := range negParallelTopic.FindAllStringIndex(masked, -1) {
+		spans = append(spans, [2]int{m[0], m[1]})
+	}
+	for _, m := range negParallelPair.FindAllStringIndex(masked, -1) {
+		if !leadingNotRe.MatchString(masked[m[1]:]) {
+			spans = append(spans, [2]int{m[0], m[1]})
+		}
+	}
+	if len(spans) <= 1 {
+		return spans
+	}
+	sort.Slice(spans, func(i, j int) bool {
+		if spans[i][0] != spans[j][0] {
+			return spans[i][0] < spans[j][0]
+		}
+		return spans[i][1] > spans[j][1]
+	})
+	merged := spans[:1]
+	for _, sp := range spans[1:] {
+		last := &merged[len(merged)-1]
+		if sp[0] < last[1] {
+			if sp[1] > last[1] {
+				last[1] = sp[1]
+			}
+			continue
+		}
+		merged = append(merged, sp)
+	}
+	return merged
+}
 
 // strayItalics finds `*italic*` the way /(?:^|[^*\\])\*(?!\*)([^*\n ][^*\n]*?)\*(?!\*)/g does: the offset of each
 // opening star, and the text between the stars.
@@ -747,6 +859,12 @@ func LintText(raw, file, lang string, cfg Config, kind string) ([]Finding, Stats
 	breakReported := false
 	totalWords, totalDashes, firstDashLine := 0, 0, 0
 	seenFirstQuote := false
+	type negParallelHit struct {
+		line    int
+		heading string
+		text    string
+	}
+	var negHits []negParallelHit
 	var stats Stats
 	visual := map[string]bool{"table": true, "image": true, "quote": true, "list": true, "hr": true}
 
@@ -904,6 +1022,36 @@ func LintText(raw, file, lang string, cfg Config, kind string) ([]Finding, Stats
 			for k, at := range ats {
 				add("numeric-range-hyphen", "note", bt.lineAt(at), fmt.Sprintf(`Numeric range "%s" uses a hyphen under "%s"; use an en-dash "%s" (ignore if it is a date or an id).`, ranges[k], heading, strings.Replace(ranges[k], "-", "–", 1)))
 			}
+		}
+
+		if L == "en" && (b.typ == "para" || b.typ == "list") {
+			scanEnSyntax := func(rawText string, lineFor func(int) int) {
+				masked := maskDoubleQuotes(rawText)
+				for _, sp := range findNegativeParallels(masked) {
+					negHits = append(negHits, negParallelHit{
+						line:    lineFor(sp[0]),
+						heading: heading,
+						text:    masked[sp[0]:sp[1]],
+					})
+				}
+				for _, m := range participialTailRe.FindAllStringIndex(masked, -1) {
+					add("participial-tail", "note", lineFor(m[0]), fmt.Sprintf(`Empty participial tail under "%s"; cut or state the concrete effect directly: "%s"`, heading, snippet(masked[m[0]:m[1]])))
+				}
+			}
+			if b.typ == "para" {
+				scanEnSyntax(clean, cleaned.lineAt)
+			} else {
+				for _, item := range splitListItems(b) {
+					itemClean := blockText(item, stripInline)
+					scanEnSyntax(itemClean.text, itemClean.lineAt)
+				}
+			}
+		}
+	}
+
+	if float64(len(negHits)) > th.MaxNegativeParallelPerArticle {
+		for _, h := range negHits {
+			add("negative-parallel", "note", h.line, fmt.Sprintf(`Formulaic negative-parallel contrast under "%s" (%d in article, limit %s): "%s"`, h.heading, len(negHits), jsnum.Format(th.MaxNegativeParallelPerArticle), snippet(h.text)))
 		}
 	}
 
