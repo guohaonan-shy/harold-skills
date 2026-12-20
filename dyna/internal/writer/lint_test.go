@@ -1,4 +1,4 @@
-package writing
+package writer
 
 // The assertions of writing-lint.test.mjs (main, #403), through the command: a clean base article per language, one
 // change per rule with the line it must point at, the config, EN / ZH parity and the command-line contract.

@@ -41,6 +41,7 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/ui"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/version"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/worktree"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/writer"
 )
 
 // Environment variables the plugin's small script sets before it hands over to this binary.
@@ -125,6 +126,7 @@ func NewRoot(io IO) *cobra.Command {
 	root.AddCommand(retro.Command(retro.Deps{Env: io.Env, Stdout: io.Stdout}))
 	root.AddCommand(agent.Command(agent.Deps{Env: io.Env, LookupEnv: lookupEnv, Stdin: io.Stdin, Stdout: io.Stdout, Stderr: io.Stderr}))
 	root.AddCommand(seo.Command(seo.Deps{Env: seo.Env(io.Env), Stdin: io.Stdin, Stdout: io.Stdout, Cwd: io.Cwd, Now: io.Now}))
+	root.AddCommand(writer.Command(writer.Deps{Stdout: io.Stdout, ReadTypes: seo.ReadWritingTypes}))
 	root.AddCommand(rt.Command(rt.Deps{Env: io.Env, LookupEnv: lookupEnv, Stdin: io.Stdin, Stdout: io.Stdout, Stderr: io.Stderr, Now: io.Now, Cwd: io.Cwd}))
 	root.AddCommand(session.Command(session.Deps{Env: io.Env, LookupEnv: lookupEnv, Stdout: io.Stdout, Cwd: io.Cwd, GH: io.GH, Keyring: io.Keyring, LinearGraphQL: io.LinearGraphQL}))
 	root.AddCommand(pluginroot.Command(pluginroot.Deps{Env: io.Env, Stdout: io.Stdout}))

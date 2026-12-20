@@ -1,4 +1,4 @@
-package writing
+package writer
 
 // The three checks that need more than the text (corner quotes, the CTA link, correcting other people's claims), the
 // article type read through `--seo-md`, and the per-type sentence limit. SEO.md itself is read by the seo package;

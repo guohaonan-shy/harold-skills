@@ -1,4 +1,4 @@
-package writing
+package writer
 
 import (
 	"fmt"
@@ -11,9 +11,19 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
 )
 
-const usage = "usage: dyna seo writing lint [--config=<file.json>] [--seo-md=<SEO.md>] [--lang=en|zh] [--format=json|text] <file|dir>..."
+const (
+	usage      = "usage: dyna writer lint [--profile=seo|blog|essay|tech|social] [--config=<file.json>] [--seo-md=<SEO.md>] [--lang=en|zh] [--format=json|text] <file|dir>..."
+	aliasUsage = "usage: dyna seo writing lint [--config=<file.json>] [--seo-md=<SEO.md>] [--lang=en|zh] [--format=json|text] <file|dir>..."
+)
 
-const long = `文章（带 frontmatter 的 markdown / mdx）的机械检查：句数、逗号、套话、图注和 frontmatter 的缺漏、标记写错、中英两版结构对不上。只查规则能判定的；钩子强不强、论点站不站得住交给评委。
+const long = `文章（markdown / mdx）的机械检查：句数、逗号、套话、图注和 frontmatter 的缺漏、标记写错、中英两版结构对不上。只查规则能判定的；钩子强不强、论点站不站得住交给评委。
+
+写作场景预设（--profile，默认 seo；--config 叠在其上覆盖）：
+  seo（默认）：启用全部规则。
+  blog：保留基础 frontmatter（required-fields、image-field）与正文规则，关闭 SEO 专属规则（faqs-field、faq-thin、cta-link、correction-phrasing）。
+  essay：允许无 frontmatter，关闭站点与双语规则（required-fields、image-field、faqs-field、faq-thin、cta-link、locale-parity、correction-phrasing）。
+  tech：在 essay 基础上再关闭 visual-break、stray-italic。
+  social：在 essay 基础上再关闭 visual-break、image-caption、table-div-align。
 
 目录 = 它下面直接的每个 .md / .mdx。文件的语言：--lang，否则看文件名（<slug>.<locale>.md：locale 以 zh 开头或等于配置里的 localePair.zh 是中文，其余英文），否则看正文。
 
@@ -52,11 +62,29 @@ func (d Deps) out() io.Writer {
 
 func bad(msg string) error { return &nexterr.Exit{Code: 2, Msg: msg} }
 
-// Command is the `writing` group of the seo module.
+// Command is the top-level `writer` module.
 func Command(d Deps) *cobra.Command {
-	root := registry.Group("writing", "站点文章的写作检查")
+	root := registry.Group("writer", "文章的机械写作检查与结构计数（支持按写作场景切换 --profile）")
+	root.AddCommand(newLintCommand(d, true, usage))
+	root.AddCommand(newMapCommand(d, mapUsage))
+	return root
+}
+
+// AliasCommand is the `writing` compatibility group under `seo`, forwarding to `writer` with profile fixed to seo.
+func AliasCommand(d Deps) *cobra.Command {
+	root := registry.Group("writing", "站点文章的写作检查（dyna writer 的兼容别名，默认 --profile=seo）")
+	root.AddCommand(newLintCommand(d, false, aliasUsage))
+	root.AddCommand(newMapCommand(d, aliasMapUsage))
+	return root
+}
+
+func newLintCommand(d Deps, withProfile bool, usageStr string) *cobra.Command {
+	use := "lint [--config=<file.json>] [--seo-md=<SEO.md>] <file|dir>..."
+	if withProfile {
+		use = "lint [--profile=seo|blog|essay|tech|social] [--config=<file.json>] [--seo-md=<SEO.md>] <file|dir>..."
+	}
 	lint := &cobra.Command{
-		Use:           "lint [--config=<file.json>] [--seo-md=<SEO.md>] <file|dir>...",
+		Use:           use,
 		Short:         "文章的机械检查（句数、逗号、套话、图注、frontmatter、中英结构）：一条都没有退出 0，有发现退出 1，用法或配置不对退出 2",
 		Long:          long,
 		Args:          cobra.ArbitraryArgs,
@@ -64,29 +92,33 @@ func Command(d Deps) *cobra.Command {
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 0 {
-				return bad(usage)
+				return bad(usageStr)
 			}
 			lang, _ := cmd.Flags().GetString("lang")
 			if lang != "" && lang != "en" && lang != "zh" {
-				return bad("--lang must be en or zh\n" + usage)
+				return bad("--lang must be en or zh\n" + usageStr)
 			}
 			format, _ := cmd.Flags().GetString("format")
 			if format != "json" && format != "text" {
-				return bad("--format must be json or text\n" + usage)
+				return bad("--format must be json or text\n" + usageStr)
 			}
-			cfg := DefaultConfig()
+			profile := "seo"
+			if withProfile {
+				profile, _ = cmd.Flags().GetString("profile")
+			}
+			var user any
 			if path, _ := cmd.Flags().GetString("config"); path != "" {
 				raw, err := os.ReadFile(path)
-				var user any
 				if err == nil {
 					user, err = parseJSON(raw)
 				}
 				if err != nil {
 					return bad(fmt.Sprintf("cannot read config %s: %v", path, err))
 				}
-				if cfg, err = MergeConfig(user); err != nil {
-					return bad(err.Error())
-				}
+			}
+			cfg, err := MergeConfigWithProfile(profile, user)
+			if err != nil {
+				return bad(err.Error())
 			}
 			var types *Types
 			if path, _ := cmd.Flags().GetString("seo-md"); path != "" {
@@ -114,13 +146,14 @@ func Command(d Deps) *cobra.Command {
 			return nil
 		},
 	}
+	if withProfile {
+		lint.Flags().String("profile", "seo", "写作场景预设：seo / blog / essay / tech / social（默认 seo）；--config 叠在预设之上覆盖")
+	}
 	lint.Flags().String("config", "", "覆盖默认值的 JSON 配置文件（SEO.md「写作」的「lint 配置」）")
 	lint.Flags().String("seo-md", "", "SEO.md 的路径：按「写作」的类型字段和类型映射判每篇文章的通用类型（correction-phrasing、按类型的句数线用它）")
 	lint.Flags().String("lang", "", "强制语言：en 或 zh；不给就看文件名，再看正文")
 	lint.Flags().String("format", "json", "json 或 text")
-	lint.SetFlagErrorFunc(func(*cobra.Command, error) error { return bad(usage) })
+	lint.SetFlagErrorFunc(func(*cobra.Command, error) error { return bad(usageStr) })
 	registry.Mark(lint, registry.CallerSession, "")
-	root.AddCommand(lint)
-	root.AddCommand(newMapCommand(d))
-	return root
+	return lint
 }
