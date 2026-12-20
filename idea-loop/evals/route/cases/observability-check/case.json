@@ -1,5 +1,5 @@
 {
-  "commit": "c38c9ec30a4bf584a83b7236f651b4d82909e059",
+  "commit": "c38c9ec325dc3f02a8c76be4a7e087e3c864f4dd",
   "prompt": "帮我查一下这个项目线上最近 7 天这个报错发生过几次、影响了多少用户，顺便看看 OBSERVABILITY.md 里的埋点定义",
   "expect_skills": [
     "idea-loop:observability"

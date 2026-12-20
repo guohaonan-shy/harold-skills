@@ -616,6 +616,35 @@ func UncoveredSkills(skills []string, cases []*RouteCase) []string {
 	return out
 }
 
+// IsShallowRepo reports whether the git repository at dir is a shallow clone.
+func IsShallowRepo(dir string) bool {
+	b, err := gitCmd(dir, "rev-parse", "--is-shallow-repository")
+	if err != nil {
+		return false
+	}
+	return strings.TrimSpace(string(b)) == "true"
+}
+
+// MissingLocalCommits returns diagnostics for non-nil cases without an external repo whose commit is not a valid commit object in repo.
+func MissingLocalCommits(repo string, cases []*RouteCase) []string {
+	var missing []string
+	for _, c := range cases {
+		if c == nil || c.Repo != "" {
+			continue
+		}
+		commit := strings.TrimSpace(c.Commit)
+		if commit == "" {
+			continue
+		}
+		cmd := exec.Command("git", "cat-file", "-e", commit+"^{commit}")
+		cmd.Dir = repo
+		if err := cmd.Run(); err != nil {
+			missing = append(missing, fmt.Sprintf("%s: %s 里没有提交 %s", c.Name, repo, commit))
+		}
+	}
+	return missing
+}
+
 // ---------- which cases a diff selects ----------
 
 // DescriptionOf returns the frontmatter `description` text (single-line, folded, or literal) with whitespace squeezed.
