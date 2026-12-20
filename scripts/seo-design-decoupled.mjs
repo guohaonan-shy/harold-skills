@@ -19,12 +19,18 @@ const named = (names) => new RegExp(`(?<![\\w-])(?:${names.join('|')})(?![\\w-])
 
 const shortSkillInvocation = (names) => {
   const alts = names.join('|');
-  const qOpen = '[`\'"「『]?';
-  const qClose = '[`\'"」』]?';
+  const qOpen = '[`\'"「『]';
+  const qClose = '[`\'"」』]';
+  const zhDirect = '(?:调用|(?<![协强微基色格单步论定])调|跑|执行|启动|触发|交由|交给|派)';
+  const enDirect = '\\b(?:run|invoke|call|trigger|execute)';
+  const anyVerb = `(?:${zhDirect}|走|用|进|${enDirect}|\\buse)`;
   return new RegExp(
     [
-      `(?:调用|调|跑|走|用|执行|启动|触发|进|交由|交给|派|\\b(?:run|invoke|call|use))\\s*${qOpen}(?:${alts})${qClose}\\s*(?:技能|skill|子代理|代理|agent)(?![\\w-])`,
-      `(?:技能|skill|子代理|代理|agent)\\s*[:：]?\\s*${qOpen}(?:${alts})${qClose}(?![\\w-])`,
+      `${anyVerb}\\s*${qOpen}?(?:${alts})${qClose}?\\s*(?:技能|skill|子代理|代理|agent)(?![\\w-])`,
+      `${anyVerb}\\s*${qOpen}(?:${alts})${qClose}(?![\\w-])`,
+      `${zhDirect}\\s*(?:${alts})(?![\\w-])`,
+      `${enDirect}\\s+(?:${alts})(?![\\w-])`,
+      `(?:技能|skill|子代理|代理|agent)\\s*[:：]?\\s*${qOpen}?(?:${alts})${qClose}?(?![\\w-])`,
       `(?<![\\w./:-])/(?:${alts})(?![\\w./\\\\-])`,
       `(?<![\\w:/-])(?:[a-z][a-z0-9-]*)?:(?:${alts})(?![\\w-])`,
     ].join('|'),

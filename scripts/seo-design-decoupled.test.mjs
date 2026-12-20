@@ -89,17 +89,30 @@ test('rule 2: design-studio skill/agent names are red in seo-expert (short names
     '由 ui-reviewer 验收',
     '派 design-steward 对账',
     '调用 taste 技能',
+    '调用 taste 记录偏好',
+    '调 sweep 清扫设计库',
+    '跑 sweep 清扫',
+    '交给 taste 处理',
+    '用 `taste` 记录偏好',
     '跑 `sweep` skill',
     '走 /taste 提炼',
     '调 :sweep 清扫',
+    'invoke taste to record preferences',
+    'run sweep to clean the design library',
+    'call sweep to clean up',
+    'use `taste` to record preferences',
   ]) {
     assert.deepEqual(seoRulesOf('seo-expert/a.md', text), [2], text);
   }
   for (const text of [
     'my-graphic-assets',
     'good taste in writing',
+    'clean sweep',
+    'use taste wisely',
+    'run a sweep across pages',
     'sweep across the whole site',
     'a broad sweep of keywords',
+    '微调 taste 语气',
     'https://example.com/taste',
   ]) {
     assert.deepEqual(seoRulesOf('seo-expert/a.md', text), [], text);
@@ -188,9 +201,13 @@ test('rule 6: seo-expert skill/agent names are red in design-studio (including s
   ]) {
     assert.deepEqual(designRulesOf('design-studio/a.md', text), [6], text);
   }
-  assert.deepEqual(designRulesOf('design-studio/a.md', '调用 og 技能', ['og', 'cover']), [6]);
+  for (const text of ['调用 og 技能', '调用 og 生成分享卡', '调 cover 出封面', 'invoke og to render card']) {
+    assert.deepEqual(designRulesOf('design-studio/a.md', text, ['og', 'cover']), [6], text);
+  }
   assert.deepEqual(designRulesOf('design-studio/a.md', 'my-seo-writing'), []);
-  assert.deepEqual(designRulesOf('design-studio/a.md', 'cover image and og card', ['og', 'cover']), []);
+  for (const text of ['cover image and og card', 'use cover wisely', '用 cover 图']) {
+    assert.deepEqual(designRulesOf('design-studio/a.md', text, ['og', 'cover']), [], text);
+  }
 });
 
 test('rule 7: dyna seo and dyna writer commands are red in design-studio markdown, .json, and scripts', () => {
@@ -245,7 +262,6 @@ test('pre-migration coupling snippets trigger red in both directions', () => {
 });
 
 const git = (...args) => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-// Pre-migration main commit before #828 moved og/cover from seo-expert into design-studio.
 const PRE_MIGRATION = '364df49f1398ef919180e555d8cbba226f7af706';
 
 test('pre-migration git baseline fails both directions of the guard', (t) => {
