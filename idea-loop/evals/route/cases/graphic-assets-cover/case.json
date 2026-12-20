@@ -1,0 +1,8 @@
+{
+  "commit": "0221eda2c1a373f20b9560e584a317b98f1ea91c",
+  "prompt": "这篇发布文章还没配图，帮我做一张列表封面和顶部大图",
+  "expect_skills": [
+    "design-studio:graphic-assets"
+  ],
+  "synthetic_basis": "graphic-assets 的 description：「做封面、重出封面、出头图、顶部大图」"
+}
