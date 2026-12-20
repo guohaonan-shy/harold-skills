@@ -32,13 +32,15 @@ const long = `文章（markdown / mdx）的机械检查：句数、逗号、套�
 输出（标准输出，默认 JSON；--format=text 打印同一份清单）：{ clean, total, bySeverity: { error, warn, note }, files, skipped（有才有）: [ { file, rule, reason } ], rules: { <规则名>: [ { file, line, severity, message } ] } }，rules 只列查到东西的规则，同一规则内按文件、行排。
 退出码：0 一条都没有，1 至少一条，2 用法不对、文件读不了、SEO.md 读不了或配置不合法（原因在标准错误）。
 
-规则：para-sentences、visual-break、bullet-long、transition-density、dash-density、comma-chain、faq-thin、ai-slop、colon-opener、stray-italic、image-caption、required-fields、image-field、faqs-field、locale-parity、table-div-align、tilde-number、numeric-range-hyphen、zh-corner-quote、cta-link、correction-phrasing；每条都能在配置里关掉。
+规则：para-sentences、visual-break、bullet-long、transition-density、dash-density、comma-chain、faq-thin、ai-slop、colon-opener、stray-italic、image-caption、required-fields、image-field、faqs-field、locale-parity、table-div-align、tilde-number、numeric-range-hyphen、zh-corner-quote、cta-link、correction-phrasing、negative-parallel、participial-tail；每条都能在配置里关掉。
   zh-corner-quote：中文文件的正文、标题、列表、表格、引用、图注、alt、frontmatter 字符串里出现「」『』；warn；默认开（繁体站在 disableRules 里关）。
   cta-link：fields.cta 配了字段名（例 cta.buttonHref，点号进嵌套）时，缺失 warn，为空、是 # 或含 placeholder error；没配这条不跑。
   correction-phrasing：「对比与研究」的文章里出现「大多数测评都搞错了」这类纠正别人的句式；warn；词表是 wordlists.correctionPhrases。
+  negative-parallel：英文正文与列表块里的严格负向平行对比（跳过双引号与非正文块）；单篇命中次数超过 thresholds.maxNegativeParallelPerArticle（默认 1）时逐条报 note。
+  participial-tail：英文正文与列表块里的句末空洞分词修饰尾（", highlighting..." 等，跳过双引号与非正文块）；逢出现报 note。
 
 配置（--config，一个 JSON 文件，通常是 SEO.md「写作」的「lint 配置」）：没写的保持默认，写了的列表替换默认列表；不认识的键报错（退出 2）。
-  "thresholds": maxSentencesPerParagraph 4、maxSentencesPerParagraphByType {}（键是通用类型，值是句数，对上类型的文件代替 maxSentencesPerParagraph）、visualBreakWords { en 250, zh 400 }、maxBulletWidth 240、maxTransitionsPerSentence 1、maxDashPer100Words 1、maxCommasPerSentence 3、faqMinWords { en 25, zh 40 }
+  "thresholds": maxSentencesPerParagraph 4、maxSentencesPerParagraphByType {}（键是通用类型，值是句数，对上类型的文件代替 maxSentencesPerParagraph）、visualBreakWords { en 250, zh 400 }、maxBulletWidth 240、maxTransitionsPerSentence 1、maxDashPer100Words 1、maxCommasPerSentence 3、faqMinWords { en 25, zh 40 }、maxNegativeParallelPerArticle 1
   "wordlists": aiSlop / transitions / colonOpeners / correctionPhrases，各有 { en: [...], zh: [...] }
   "fields": required ["title","excerpt"]、image ["cover","ogImage"]、faqs "faqs"、faqAnswer "a"、captionAttribute "title"、cta ""（空 = cta-link 不跑）
   "localePair": { en "en", zh "zh-CN", requireBoth false }

@@ -141,3 +141,32 @@ func TestSeoWritingAliasMatchesWriterCommands(t *testing.T) {
 		t.Fatalf("map mismatch:\nwriter (%d, err=%q):\n%s\nseo writing (%d, err=%q):\n%s", wMapCode, wMapErr, wMapOut, sMapCode, sMapErr, sMapOut)
 	}
 }
+
+func TestEnglishSyntaxRulesViaWriterAndSeoWritingAlias(t *testing.T) {
+	dir := t.TempDir()
+	writeFile := func(name, body string) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+
+	article := writeFile("post.en.md", "---\ntitle: Practice notes\nexcerpt: Notes on targeted drills.\ncover: /img/cover.png\nfaqs:\n  - q: How long?\n    a: \"Most targeted practice sessions take about fifteen minutes from listening to the prompt through repeating the weak segment cleanly three times in a row.\"\n---\n\n## Overview\n\nThat's not practice. That's repetition.\n\nThe report tracks every pause, highlighting where rhythm breaks.\n")
+	cfgZero := writeFile("zero.json", `{"thresholds": {"maxNegativeParallelPerArticle": 0}}`)
+
+	wOut, wErr, wCode := run(nil, "writer", "lint", "--profile=seo", "--config="+cfgZero, article)
+	sOut, sErr, sCode := run(nil, "seo", "writing", "lint", "--config="+cfgZero, article)
+	if wCode != 1 || sCode != wCode || wOut != sOut || wErr != sErr {
+		t.Fatalf("syntax rules alias mismatch:\nwriter (%d, err=%q):\n%s\nseo writing (%d, err=%q):\n%s", wCode, wErr, wOut, sCode, sErr, sOut)
+	}
+	var rep struct {
+		Rules map[string][]any `json:"rules"`
+	}
+	if err := json.Unmarshal([]byte(wOut), &rep); err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Rules["negative-parallel"]) != 1 || len(rep.Rules["participial-tail"]) != 1 {
+		t.Fatalf("expected 1 negative-parallel and 1 participial-tail, got: %s", wOut)
+	}
+}

@@ -266,10 +266,10 @@ func TestSeoMdThatCannotBeReadIsExit2AndSoIsTheFlagWithNothingToReadItWith(t *te
 
 func TestTheNewDefaults(t *testing.T) {
 	c := DefaultConfig()
-	if len(c.Thresholds.MaxSentencesPerParagraphByType) != 0 || c.Fields.Cta != "" || len(c.Wordlists.CorrectionPhrases.En) == 0 || len(c.Wordlists.CorrectionPhrases.Zh) == 0 {
+	if len(c.Thresholds.MaxSentencesPerParagraphByType) != 0 || c.Thresholds.MaxNegativeParallelPerArticle != 1 || c.Fields.Cta != "" || len(c.Wordlists.CorrectionPhrases.En) == 0 || len(c.Wordlists.CorrectionPhrases.Zh) == 0 {
 		t.Fatalf("%+v", c)
 	}
-	if len(Rules) != 21 {
+	if len(Rules) != 23 {
 		t.Fatal(Rules)
 	}
 }

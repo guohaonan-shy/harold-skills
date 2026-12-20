@@ -32,6 +32,11 @@
 //	correction-phrasing   a sentence that corrects other people's claims ("most reviews get it wrong"), only in an
 //	                      article whose general type is 对比与研究; warn. The type comes from `--seo-md`; a file with no
 //	                      usable type is listed under `skipped`, which is not a finding and does not change the exit code.
+//	negative-parallel     strict formulaic negative-parallel contrast in English prose/lists (e.g. "isn't X — it's Y",
+//	                      "The point isn't...", "That's not X. That's Y."); note when an article's count exceeds
+//	                      `thresholds.maxNegativeParallelPerArticle` (default 1). Quotes and non-prose blocks are exempt.
+//	participial-tail      empty sentence- or clause-final participial tail in English prose/lists (", highlighting...",
+//	                      ", underscoring...", etc.); note. Quotes and non-prose blocks are exempt.
 //
 // The config (`--config`, a JSON file) is merged over DefaultConfig: anything left out keeps its default, a list
 // replaces the default list, and a key the command does not know is an error, so a typo cannot pass silently.
@@ -52,7 +57,7 @@ var Rules = []string{
 	"para-sentences", "visual-break", "bullet-long", "transition-density", "dash-density", "comma-chain",
 	"faq-thin", "ai-slop", "colon-opener", "stray-italic", "image-caption", "required-fields",
 	"image-field", "faqs-field", "locale-parity", "table-div-align", "tilde-number", "numeric-range-hyphen",
-	"zh-corner-quote", "cta-link", "correction-phrasing",
+	"zh-corner-quote", "cta-link", "correction-phrasing", "negative-parallel", "participial-tail",
 }
 
 // Profiles is the closed set of built-in writing profiles accepted by `--profile`.
@@ -109,6 +114,7 @@ type Config struct {
 		MaxDashPer100Words             float64            `json:"maxDashPer100Words"`
 		MaxCommasPerSentence           float64            `json:"maxCommasPerSentence"`
 		FaqMinWords                    ByLang[float64]    `json:"faqMinWords"`
+		MaxNegativeParallelPerArticle  float64            `json:"maxNegativeParallelPerArticle"`
 	} `json:"thresholds"`
 	Wordlists struct {
 		AISlop       ByLang[[]string] `json:"aiSlop"`
@@ -147,7 +153,8 @@ const defaultJSON = `{
     "maxTransitionsPerSentence": 1,
     "maxDashPer100Words": 1,
     "maxCommasPerSentence": 3,
-    "faqMinWords": { "en": 25, "zh": 40 }
+    "faqMinWords": { "en": 25, "zh": 40 },
+    "maxNegativeParallelPerArticle": 1
   },
   "wordlists": {
     "aiSlop": {
@@ -266,6 +273,9 @@ func merge(user any, base *frontmatter.Map, path string) (*frontmatter.Map, erro
 			n, ok := v.(float64)
 			if !ok || math.IsInf(n, 0) || math.IsNaN(n) || n < 0 {
 				return nil, fmt.Errorf("config: \"%s\" must be a non-negative number", where)
+			}
+			if where == "thresholds.maxNegativeParallelPerArticle" && math.Trunc(n) != n {
+				return nil, fmt.Errorf("config: \"%s\" must be a non-negative integer", where)
 			}
 			out.Set(key, n)
 		case bool:
