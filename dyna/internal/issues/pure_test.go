@@ -648,3 +648,62 @@ func TestHandEditsStatus(t *testing.T) {
 		}
 	}
 }
+
+func TestTransitionErrorAppendsDriftGuardHint(t *testing.T) {
+	refusals := []struct {
+		name string
+		from string
+		to   string
+		tr   Transition
+		core string
+	}{
+		{
+			name: "parent triage to in-design",
+			from: "triage",
+			to:   "in-design",
+			tr:   Transition{Parent: true},
+			core: `父 issue 只走 triage → in-progress`,
+		},
+		{
+			name: "plain illegal flip",
+			from: "backlog",
+			to:   "in-progress",
+			tr:   Transition{},
+			core: `「backlog」不能翻成「in-progress」`,
+		},
+		{
+			name: "missing spec prerequisite",
+			from: "triage",
+			to:   "todo",
+			tr:   Transition{},
+			core: `没有 spec`,
+		},
+		{
+			name: "missing design summary prerequisite",
+			from: "in-design",
+			to:   "todo",
+			tr:   Transition{Spec: mdp(specOpts{UI: uiLine})},
+			core: `冻结摘要`,
+		},
+		{
+			name: "same state",
+			from: "todo",
+			to:   "todo",
+			tr:   Transition{},
+			core: `已经是「todo」`,
+		},
+	}
+	for _, tc := range refusals {
+		why := TransitionError(tc.from, tc.to, tc.tr)
+		mustMatch(t, tc.core, why)
+		mustMatch(t, `以 dyna 最新规则.*报错为准`, why)
+		mustMatch(t, `绕路`, why)
+		mustMatch(t, `重开会话`, why)
+		if strings.Contains(why, "\n") {
+			t.Errorf("%s: refusal must stay single-line, got %q", tc.name, why)
+		}
+	}
+	if why := TransitionError("backlog", "triage", Transition{}); why != "" {
+		t.Errorf("allowed transition returned unexpected refusal: %q", why)
+	}
+}
