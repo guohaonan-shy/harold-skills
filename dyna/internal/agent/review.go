@@ -11,6 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/env"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/pluginroot"
@@ -194,6 +195,7 @@ func reviewRunCommand(d Deps) *cobra.Command {
 		cobra.NoArgs,
 		func(cmd *cobra.Command, args []string) error { return reviewRun(d, cmd) })
 	f := c.Flags()
+	f.String("tier", "", "模型档位：t1 / t2 / t3 / t4（读 dyna env 的 tier.<档位>，可被 --provider / --model / --effort 逐字段覆盖）")
 	f.String("provider", "", "评审使用的 provider：codex / claude / antigravity（不填时在 PATH 上自动选第一个未被 --exclude-provider 排除的）")
 	f.String("exclude-provider", "", "排除的 provider，逗号分隔（支持 codex / claude / antigravity / self；用于跨模型评审避开作者同家族）")
 	f.String("prompt-file", "", "prompt 所在的文件（与 --prompt 二选一）")
@@ -230,15 +232,59 @@ func reviewRun(d Deps, cmd *cobra.Command) error {
 	if effort != "" && !effortWord.MatchString(effort) {
 		return fmt.Errorf("--effort 写成 low / medium / high 这样的词；收到「%s」", effort)
 	}
+	tierFlag, _ := cmd.Flags().GetString("tier")
 	providerFlag, _ := cmd.Flags().GetString("provider")
 	excludeFlag, _ := cmd.Flags().GetString("exclude-provider")
 	binFlag, _ := cmd.Flags().GetString("bin")
+	model, _ := cmd.Flags().GetString("model")
+
+	var tierKey string
+	var providerFromTier bool
+	if strings.TrimSpace(tierFlag) != "" {
+		rt, err := env.ResolveTier(tierFlag, env.ResolveOptions{
+			HomeDir:   home.Dir(d.env()),
+			LookupEnv: env.LookupEnvFunc(home.ResolveLookupEnv(d.LookupEnv, d.env())),
+		})
+		if err != nil {
+			return err
+		}
+		tierKey = rt.Key
+		if !rt.Spec.IsEmpty() {
+			if strings.TrimSpace(providerFlag) == "" {
+				providerFlag = rt.Spec.Provider
+				providerFromTier = true
+			}
+			if strings.TrimSpace(model) == "" {
+				model = rt.Spec.Model
+			}
+			if strings.TrimSpace(effort) == "" {
+				effort = rt.Spec.Effort
+			}
+		}
+	}
+
+	if providerFromTier {
+		excluded, err := parseExcludedProviders(excludeFlag, d.env())
+		if err != nil {
+			return err
+		}
+		if excluded[providerFlag] {
+			alt := "codex"
+			for _, cand := range ReviewProviders {
+				if !excluded[cand] {
+					alt = cand
+					break
+				}
+			}
+			return fmt.Errorf("跨模型评审冲突：档位 %s 解析出的 provider「%s」命中了 --exclude-provider=%s，拒绝静默同家族评审；可临时覆盖，例如追加 --provider %s --model <模型>", tierKey, providerFlag, excludeFlag, alt)
+		}
+	}
+
 	provider, bin, err := SelectReviewProvider(providerFlag, excludeFlag, binFlag, d.env(), exec.LookPath)
 	if err != nil {
 		return err
 	}
 	out, _ := cmd.Flags().GetString("out")
-	model, _ := cmd.Flags().GetString("model")
 	return runReviewProvider(d, reviewExecConfig{
 		Provider: provider,
 		Bin:      bin,

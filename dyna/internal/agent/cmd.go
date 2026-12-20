@@ -35,9 +35,11 @@ const (
 
 // Deps is what the commands reach outside the process through.
 type Deps struct {
-	Env    home.Env
-	Stdout io.Writer
-	Stderr io.Writer
+	Env       home.Env
+	LookupEnv home.LookupEnvFunc
+	Stdin     io.Reader
+	Stdout    io.Writer
+	Stderr    io.Writer
 }
 
 func (d Deps) env() home.Env {
@@ -45,6 +47,13 @@ func (d Deps) env() home.Env {
 		return home.OSEnv
 	}
 	return d.Env
+}
+
+func (d Deps) in() io.Reader {
+	if d.Stdin == nil {
+		return os.Stdin
+	}
+	return d.Stdin
 }
 
 func (d Deps) out() io.Writer {
@@ -67,7 +76,10 @@ func Command(d Deps) *cobra.Command {
 	claude := registry.Group("claude", "Claude：无头跑一个会话，读它的事件流")
 	claude.AddCommand(claudeRunCommand(d))
 
-	root.AddCommand(review, codex, claude)
+	tier := registry.Group("tier", "模型档位（t1–t4）解析：查询生效 provider/model/effort 与原生或编排派发通道")
+	tier.AddCommand(tierResolveCommand(d))
+
+	root.AddCommand(review, codex, claude, tier, spawnCommand(d))
 	return root
 }
 

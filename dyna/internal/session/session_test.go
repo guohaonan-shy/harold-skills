@@ -594,3 +594,106 @@ func itoa(n int) string {
 	b, _ := json.Marshal(n)
 	return string(b)
 }
+
+func TestOpenAndChatWithTierPassResolvedOptionsAndAllowOverrides(t *testing.T) {
+	w := orcaWorld(t)
+	repo := newRepo(t)
+	write(t, filepath.Join(w.env["IDEA_LOOP_HOME"], "env.json"),
+		`{"tier.t2":"antigravity:gemini-helium:high","design.agent":"claude","design.model":"claude-opus-5-5","design.effort":"low"}`+"\n")
+	ws := "/ws/20-tier"
+	w.answer("worktree-create", map[string]any{
+		"worktree": orcaRow(ws, "issue/20-tier", "20-tier", "in-progress"),
+		"launch":   map[string]any{"outcome": map[string]any{"kind": "structured", "sessionId": "sess-t2"}},
+	}, 0)
+	w.answer("worktree-set", map[string]any{"worktree": orcaRow(ws, "issue/20-tier", "20-tier", "in-progress")}, 0)
+
+	r := w.dyna(noCwd, "session", "open", "--repo", repo, "--name", "20-tier", "--tier", "t2", "--prompt", "do #20", "--json")
+	if r.code != 0 {
+		t.Fatalf("open --tier t2: %+v", r)
+	}
+	wantOpen := [][]string{
+		{"worktree", "create", "--repo", "path:" + repo, "--name", "20-tier", "--no-parent",
+			"--agent", "antigravity", "--surface", "chat", "--model", "gemini-helium", "--effort", "high", "--prompt", "do #20", "--json"},
+	}
+	if got := w.calls(); !reflect.DeepEqual(got, wantOpen) {
+		t.Fatalf("open calls:\n%q\nwant\n%q", got, wantOpen)
+	}
+
+	w2 := orcaWorld(t)
+	write(t, filepath.Join(w2.env["IDEA_LOOP_HOME"], "env.json"),
+		`{"tier.t2":"antigravity:gemini-helium","design.agent":"claude","design.model":"claude-opus-5-5","design.effort":"high"}`+"\n")
+	w2.answer("worktree-create", map[string]any{
+		"worktree": orcaRow(ws, "issue/21-design-tier", "21-design-tier", "status-7"),
+		"launch":   map[string]any{"outcome": map[string]any{"kind": "structured", "sessionId": "sess-dt"}},
+	}, 0)
+	w2.answer("worktree-set", map[string]any{"worktree": orcaRow(ws, "issue/21-design-tier", "21-design-tier", "status-7")}, 0)
+
+	r = w2.dyna(noCwd, "session", "open", "--repo", repo, "--name", "21-design-tier", "--group", "in-design", "--tier", "t2", "--prompt", "design #21", "--json")
+	if r.code != 0 {
+		t.Fatalf("open in-design --tier t2: %+v", r)
+	}
+	wantDesignTier := [][]string{
+		{"worktree", "create", "--repo", "path:" + repo, "--name", "21-design-tier", "--no-parent",
+			"--agent", "antigravity", "--surface", "chat", "--model", "gemini-helium", "--prompt", "design #21", "--json"},
+		{"worktree", "set", "--worktree", "path:" + ws, "--workspace-status", "status-7", "--json"},
+	}
+	if got := w2.calls(); !reflect.DeepEqual(got, wantDesignTier) {
+		t.Fatalf("in-design + --tier calls:\n%q\nwant\n%q", got, wantDesignTier)
+	}
+
+	w3 := orcaWorld(t)
+	write(t, filepath.Join(w3.env["IDEA_LOOP_HOME"], "env.json"), `{"tier.t2":"antigravity:gemini-helium:high"}`+"\n")
+	w3.answer("worktree-create", map[string]any{
+		"worktree": orcaRow(ws, "issue/22-ovr", "22-ovr", "in-progress"),
+		"launch":   map[string]any{"outcome": map[string]any{"kind": "structured", "sessionId": "sess-ovr"}},
+	}, 0)
+	r = w3.dyna(noCwd, "session", "open", "--repo", repo, "--name", "22-ovr", "--tier", "t2", "--effort", "medium", "--prompt", "do #22", "--json")
+	if r.code != 0 {
+		t.Fatalf("open --tier t2 --effort medium: %+v", r)
+	}
+	wantOpenOvr := [][]string{
+		{"worktree", "create", "--repo", "path:" + repo, "--name", "22-ovr", "--no-parent",
+			"--agent", "antigravity", "--surface", "chat", "--model", "gemini-helium", "--effort", "medium", "--prompt", "do #22", "--json"},
+	}
+	if got := w3.calls(); !reflect.DeepEqual(got, wantOpenOvr) {
+		t.Fatalf("open override calls:\n%q\nwant\n%q", got, wantOpenOvr)
+	}
+
+	w4 := orcaWorld(t)
+	write(t, filepath.Join(w4.env["IDEA_LOOP_HOME"], "env.json"), `{"tier.t2":"antigravity:gemini-helium:high"}`+"\n")
+	w4.answer("agent-launch", map[string]any{"outcome": map[string]any{"kind": "structured", "sessionId": "sess-c1"}}, 0)
+	r = w4.dyna(noCwd, "session", "chat", "--workspace", ws, "--tier", "t2", "--prompt", "hello", "--json")
+	if r.code != 0 {
+		t.Fatalf("chat --tier t2: %+v", r)
+	}
+	wantChat := [][]string{
+		{"agent", "launch", "--agent", "antigravity", "--worktree", "path:" + ws, "--surface", "chat",
+			"--model", "gemini-helium", "--effort", "high", "--prompt", "hello", "--json"},
+	}
+	if got := w4.calls(); !reflect.DeepEqual(got, wantChat) {
+		t.Fatalf("chat calls:\n%q\nwant\n%q", got, wantChat)
+	}
+
+	w5 := orcaWorld(t)
+	write(t, filepath.Join(w5.env["IDEA_LOOP_HOME"], "env.json"), `{"tier.t2":"antigravity:gemini-helium:high"}`+"\n")
+	w5.answer("agent-launch", map[string]any{"outcome": map[string]any{"kind": "structured", "sessionId": "sess-c2"}}, 0)
+	r = w5.dyna(noCwd, "session", "chat", "--workspace", ws, "--tier", "t2", "--agent", "claude", "--prompt", "hello", "--json")
+	if r.code != 0 {
+		t.Fatalf("chat --tier t2 --agent claude: %+v", r)
+	}
+	wantChatOvr := [][]string{
+		{"agent", "launch", "--agent", "claude", "--worktree", "path:" + ws, "--surface", "chat",
+			"--model", "gemini-helium", "--effort", "high", "--prompt", "hello", "--json"},
+	}
+	if got := w5.calls(); !reflect.DeepEqual(got, wantChatOvr) {
+		t.Fatalf("chat override calls:\n%q\nwant\n%q", got, wantChatOvr)
+	}
+
+	w6 := orcaWorld(t)
+	if r := w6.dyna(noCwd, "session", "chat", "--workspace", ws, "--tier", "t9", "--prompt", "hi", "--json"); r.code != 1 || !strings.Contains(r.stderr, "t9") || len(w6.calls()) != 0 {
+		t.Fatalf("invalid tier in chat: %+v %q", r, w6.calls())
+	}
+	if r := w6.dyna(noCwd, "session", "open", "--repo", repo, "--name", "bad", "--tier", "t9", "--prompt", "hi", "--json"); r.code != 1 || !strings.Contains(r.stderr, "t9") || len(w6.calls()) != 0 {
+		t.Fatalf("invalid tier in open: %+v %q", r, w6.calls())
+	}
+}

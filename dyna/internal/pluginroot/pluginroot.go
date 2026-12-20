@@ -79,6 +79,28 @@ func Resolve(env Env) string {
 	return p
 }
 
+// ResolveSibling finds a named plugin directory (such as design-studio or seo-expert), checking
+// first beside ideaLoopRoot and then in the host's installed plugin directories under HOME.
+func ResolveSibling(env Env, ideaLoopRoot, name string) string {
+	if env == nil {
+		env = os.Getenv
+	}
+	if name == "idea-loop" && ideaLoopRoot != "" {
+		return ideaLoopRoot
+	}
+	if ideaLoopRoot != "" {
+		if sibling := filepath.Join(filepath.Dir(ideaLoopRoot), name); isPluginDir(sibling) {
+			return sibling
+		}
+	}
+	homeDir := strings.TrimSpace(env("HOME"))
+	if homeDir == "" {
+		return ""
+	}
+	p, _ := findInstalled(homeDir, name, env)
+	return p
+}
+
 type hostKind int
 
 const (

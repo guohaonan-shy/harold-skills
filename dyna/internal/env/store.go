@@ -88,7 +88,7 @@ func validateJSONValue(spec KeySpec, v any, rt RuntimeSource) (any, error) {
 		default:
 			return nil, fmt.Errorf("要写正整数（大于 0）或「不设」，当前类型不对（%v）", v)
 		}
-	case KindPeriods, KindSkip, KindRuntime, KindStatusID, KindOptToken:
+	case KindPeriods, KindSkip, KindRuntime, KindStatusID, KindOptToken, KindTier:
 		s, ok := v.(string)
 		if !ok {
 			return nil, fmt.Errorf("必须是字符串，当前类型不对（%v）", v)
@@ -330,4 +330,40 @@ func ResolveDesignLaunch(opts ResolveOptions, isPart bool) (DesignLaunch, error)
 		}
 	}
 	return DesignLaunch{Agent: agent, Model: model, Effort: effort}, nil
+}
+
+// ResolvedTier holds the effective parsed triple and provenance for one tier (t1–t4).
+type ResolvedTier struct {
+	Tier        string   `json:"tier"`
+	Key         string   `json:"key"`
+	Raw         string   `json:"raw"`
+	Spec        TierSpec `json:"spec"`
+	Source      string   `json:"source"`
+	ConfigValue string   `json:"configValue,omitempty"`
+	HasConfig   bool     `json:"hasConfig,omitempty"`
+}
+
+// ResolveTier resolves tier (t1–t4) through the standard precedence layers and parses its triple.
+func ResolveTier(tier string, opts ResolveOptions) (ResolvedTier, error) {
+	key, err := TierKey(tier)
+	if err != nil {
+		return ResolvedTier{}, err
+	}
+	res, err := Resolve(key, opts)
+	if err != nil {
+		return ResolvedTier{}, err
+	}
+	spec, norm, err := ParseTier(res.Value)
+	if err != nil {
+		return ResolvedTier{}, err
+	}
+	return ResolvedTier{
+		Tier:        strings.TrimPrefix(key, "tier."),
+		Key:         key,
+		Raw:         norm,
+		Spec:        spec,
+		Source:      res.Source,
+		ConfigValue: res.ConfigValue,
+		HasConfig:   res.HasConfig,
+	}, nil
 }

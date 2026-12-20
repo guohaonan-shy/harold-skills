@@ -188,6 +188,32 @@ func describe(w console.Workspace) string {
 	return fmt.Sprintf("%s  %s  %s  %s", w.Path, w.Branch, group, w.Title)
 }
 
+func applyTier(d Deps, tierFlag string, agent, model, effort *string) error {
+	if strings.TrimSpace(tierFlag) == "" {
+		return nil
+	}
+	rt, err := env.ResolveTier(tierFlag, env.ResolveOptions{
+		HomeDir:   home.Dir(d.env()),
+		LookupEnv: env.LookupEnvFunc(home.ResolveLookupEnv(d.LookupEnv, d.env())),
+	})
+	if err != nil {
+		return err
+	}
+	if rt.Spec.IsEmpty() {
+		return nil
+	}
+	if *agent == "" {
+		*agent = rt.Spec.Provider
+	}
+	if *model == "" {
+		*model = rt.Spec.Model
+	}
+	if *effort == "" && *model != "" {
+		*effort = rt.Spec.Effort
+	}
+	return nil
+}
+
 const moduleLong = `会话管理：开工作区和 chat、给会话发消息、等这一轮结束、读回复、列会话与工作区、设分组与标题、收工作区。
 
 由哪个控制台做，跟着运行环境走（dyna runtime name；说明开头写「基于：<名>」的，往上找到第一个有实现的）。现在有实现的：orca。运行环境没有实现的，每条命令都报错退出 1，会话管理照能力清单的退路做。
@@ -206,7 +232,12 @@ func Command(d Deps) *cobra.Command {
 			o := console.OpenOptions{Repo: str(cmd, "repo"), Name: str(cmd, "name"), Branch: str(cmd, "branch"), Base: str(cmd, "base"),
 				Title: str(cmd, "title"), Group: str(cmd, "group"), Issue: str(cmd, "issue"),
 				Agent: str(cmd, "agent"), Model: str(cmd, "model"), Effort: str(cmd, "effort"), Prompt: str(cmd, "prompt")}
-			if o.Group == "in-design" && o.Prompt != "" {
+			tierFlag := str(cmd, "tier")
+			if strings.TrimSpace(tierFlag) != "" {
+				if err := applyTier(d, tierFlag, &o.Agent, &o.Model, &o.Effort); err != nil {
+					return err
+				}
+			} else if o.Group == "in-design" && o.Prompt != "" {
 				pref, err := env.ResolveDesignLaunch(env.ResolveOptions{
 					HomeDir:   home.Dir(d.env()),
 					LookupEnv: env.LookupEnvFunc(home.ResolveLookupEnv(d.LookupEnv, d.env())),
@@ -246,6 +277,7 @@ func Command(d Deps) *cobra.Command {
 	open.Flags().String("title", "", "标题，如「<仓库名>#<号> <标题>」")
 	open.Flags().String("group", "", "分组：triage、in-design、in-progress、in-review、blocked、done")
 	open.Flags().String("issue", "", "关联的 issue：GitHub 的号（12），或 Linear 的号（FA-123）、链接；Linear 的挂成 Linear issue")
+	open.Flags().String("tier", "", "模型档位：t1 / t2 / t3 / t4（读 dyna env 的 tier.<档位>，可被 --agent / --model / --effort 逐字段覆盖；传入时不再读 design.*）")
 	open.Flags().String("agent", "", "chat 用哪个 agent；不给用控制台的默认 agent（in-design 会先读 dyna env 的 design.agent）")
 	open.Flags().String("model", "", "chat 用哪个模型 id；不给用默认（in-design 会先读 dyna env 的 design.model）")
 	open.Flags().String("effort", "", "模型的思考强度（如 low / medium / high，需配 --model；in-design 会先读 dyna env 的 design.effort）")
@@ -254,14 +286,18 @@ func Command(d Deps) *cobra.Command {
 	chat := leaf("chat", "在已有工作区里开一个 chat 并发出 --prompt，打印会话 id",
 		func(c console.Console, cmd *cobra.Command, args []string) error {
 			focus, _ := cmd.Flags().GetBool("focus")
-			s, err := c.Chat(console.ChatOptions{
+			o := console.ChatOptions{
 				Workspace: str(cmd, "workspace"),
 				Agent:     str(cmd, "agent"),
 				Model:     str(cmd, "model"),
 				Effort:    str(cmd, "effort"),
 				Prompt:    str(cmd, "prompt"),
 				Focus:     focus,
-			})
+			}
+			if err := applyTier(d, str(cmd, "tier"), &o.Agent, &o.Model, &o.Effort); err != nil {
+				return err
+			}
+			s, err := c.Chat(o)
 			if err != nil {
 				return err
 			}
@@ -269,6 +305,7 @@ func Command(d Deps) *cobra.Command {
 		}, d)
 	chat.Args = cobra.NoArgs
 	chat.Flags().String("workspace", "", "工作区路径")
+	chat.Flags().String("tier", "", "模型档位：t1 / t2 / t3 / t4（读 dyna env 的 tier.<档位>，可被 --agent / --model / --effort 逐字段覆盖）")
 	chat.Flags().String("agent", "", "用哪个 agent；不给用控制台的默认 agent")
 	chat.Flags().String("model", "", "用哪个模型 id；不给用默认")
 	chat.Flags().String("effort", "", "模型的思考强度（如 low / medium / high，需配 --model）")

@@ -3,7 +3,8 @@
  *
  * run-a-round.md has the tier rules (the human's word first, then two light rounds with fixes, UI walkthrough,
  * first round by the whole diff, later rounds by the fix) and the light tier's command (`light` prompt,
- * `--effort medium --timeout 10m`) next to the heavy one; review-report.md opens a review report with the tier
+ * `--tier t2 --exclude-provider self --timeout 10m`) next to the heavy one (`--tier t3 --exclude-provider self`,
+ * without hardcoded `--effort`); review-report.md opens a review report with the tier
  * and one reason; review-loop.md says what the entry marker's `tier` field is. Env overrides
  * (PR_REVIEW_ROUND_REF, PR_REVIEW_REPORT_REF, PR_REVIEW_LOOP_REF) let the checks run against the old text.
  */
@@ -44,13 +45,22 @@ test('run-a-round.md picks the tier in order: the human first, then two light ro
   assert.match(rules, /夜间模式/);
 });
 
-test('run-a-round.md has the light tier command next to the heavy one', () => {
+test('run-a-round.md has the light tier command next to the heavy one, aligned with dyna agent review run --tier', () => {
   const light = section(runARound, '轻档');
   assert.match(light, /dyna agent review prompt light /);
-  assert.match(light, /dyna agent review run --exclude-provider self --effort medium --timeout 10m /);
+  assert.match(light, /dyna agent review run --tier t2 --exclude-provider self --timeout 10m /);
+  assert.doesNotMatch(light, /dyna agent review run [^\n]*--effort\b/, 'light command template must not hardcode --effort');
   assert.match(light, /"spec": \[\.\.\.\], "standards": \[\.\.\.\]/);
   const heavy = section(runARound, '重档');
-  assert.equal(heavy.split('--effort high').length - 1, 2, 'the heavy tier still runs two high-effort processes');
+  const heavyCmds = heavy.match(/dyna agent review run --tier t3 --exclude-provider self /g) ?? [];
+  assert.equal(heavyCmds.length, 2, 'the heavy tier runs two --tier t3 processes');
+  assert.doesNotMatch(heavy, /dyna agent review run [^\n]*--effort\b/, 'heavy command templates must not hardcode --effort');
+
+  const registryPath = join(refs, '..', '..', '..', '..', '..', 'dyna', 'registry', 'current.json');
+  const registry = JSON.parse(readFileSync(registryPath, 'utf8'));
+  const reviewRun = registry.commands.find((c) => c.command === 'agent review run');
+  assert.ok(reviewRun, 'dyna registry must include agent review run');
+  assert.ok(reviewRun.args.some((a) => a.kind === 'flag' && a.name === 'tier'), 'agent review run must expose --tier');
 });
 
 test('review-report.md opens a review report with the tier and one reason for it', () => {
