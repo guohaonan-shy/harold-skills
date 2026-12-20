@@ -87,8 +87,8 @@ test('the runtime directory holds capabilities.md, bundled Orca descriptions, th
   const cli = read('playwright-cli.md');
 
   assert.match(orca, /^标记：`ORCA_APP_VERSION`/m);
-  assert.doesNotMatch(orca, /\bdesigner\b/, 'orca.md must not reference retired designer');
-  assert.doesNotMatch(agy, /\bdesigner\b/, 'orca-antigravity.md must not reference retired designer');
+  assert.doesNotMatch(orca, /\bdesigner\b(?!-master)/, 'orca.md must not reference retired designer');
+  assert.doesNotMatch(agy, /\bdesigner\b(?!-master)/, 'orca-antigravity.md must not reference retired designer');
   assert.match(orca, /看板状态[\s\S]*status-7[\s\S]*dyna env set orca\.status\.in-design/);
   assert.match(agy, /^标记：`ORCA_APP_VERSION` \+ `ANTIGRAVITY_APP_DATA_DIR`/m);
   assert.match(agy, /^基于：orca$/m);
@@ -252,16 +252,14 @@ test('both bundled runtimes declare subagent roles by t1-t4 tier with no hardcod
     ['implementer', 't2'],
     ['memory-mechanizer', 't2'],
     ['adr-reconciler', 't3'],
-    ['design-steward', 't3'],
-    ['ui-reviewer', 't3'],
-    ['uiux-imaginer', 't3'],
     ['verifier', 't3'],
-    ['ui-master', 't4'],
+    ['designer-master', 't4'],
   ];
   for (const file of ['orca.md', 'orca-antigravity.md']) {
     const sub = sectionText(read(file), '子代理');
     assert.doesNotMatch(sub, /\b(haiku|sonnet|opus|fable)\b/i, `${file} 「子代理」 must not hardcode vendor model names`);
     assert.doesNotMatch(sub, /Model:\s*"(flash|inherit|pro|flash_lite)"/, `${file} 「子代理」 must not hardcode Antigravity Model aliases`);
+    assert.doesNotMatch(sub, /\b(design-steward|ui-reviewer|ui-master|uiux-imaginer)\b/, `${file} 「子代理」 must not list retired design agents`);
     const tableRows = sub.split('\n').filter((l) => l.startsWith('|')).slice(2);
     for (const [role, tier] of expectedTiers) {
       const row = tableRows.find((l) => l.includes(`\`${role}\``));
@@ -307,10 +305,8 @@ test('orca-antigravity 「子代理」 routes write/command roles through TypeNa
       ['implementer', 't2'],
       ['memory-mechanizer', 't2'],
       ['adr-reconciler', 't3'],
-      ['design-steward', 't3'],
-      ['ui-reviewer', 't3'],
-      ['uiux-imaginer', 't3'],
       ['verifier', 't3'],
+      ['designer-master', 't4'],
     ];
     for (const [role, tier] of selfRoles) {
       const row = rowFor(role);
@@ -320,14 +316,10 @@ test('orca-antigravity 「子代理」 routes write/command roles through TypeNa
       assert.match(row, /`Workspace: "inherit"`/, `${role} row must keep Workspace: "inherit"`);
     }
 
-    const uiMasterRow = rowFor('ui-master');
-    assert.ok(uiMasterRow, 'missing roster row for ui-master');
-    assert.match(uiMasterRow, /\|\s*`t4`\s*\|/, 'ui-master row must declare tier t4');
-    assert.match(uiMasterRow, /`TypeName: "ui-master"`/, 'ui-master stays on its native role');
-    assert.doesNotMatch(uiMasterRow, /`TypeName: "self"`/, 'ui-master does not switch to self');
-    for (const writeDesignRole of ['adr-reconciler', 'design-steward', 'ui-reviewer', 'uiux-imaginer']) {
-      assert.ok(!uiMasterRow.includes(`\`${writeDesignRole}\``), `ui-master must be on its own row separate from ${writeDesignRole}`);
-    }
+    const dmRow = rowFor('designer-master');
+    assert.ok(dmRow, 'missing roster row for designer-master');
+    assert.match(dmRow, /跨模型|跨 provider/, 'designer-master row must state cross-model independent reviewer principle');
+    assert.doesNotMatch(sub, /\b(design-steward|ui-reviewer|ui-master|uiux-imaginer)\b/, 'retired design agents must not remain in orca-antigravity');
 
     const researchRow = tableRows.find((l) => l.includes('`TypeName: "research"`'));
     assert.ok(researchRow, 'missing roster row for pure read-only research tasks');

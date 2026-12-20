@@ -68,7 +68,7 @@ test('wiki-conventions「知识库落地」: commit straight to home, only the l
   assert.match(rule, /只提交列出的文件/);
   assert.match(rule, /home 没推上去/);
   assert.match(rule, /流程照走/);
-  for (const artifact of ['spec', 'raw', '工单', '冻结的设计', '设计档案', 'dreaming', '「不做」记录', 'retro']) assert.ok(rule.includes(artifact), artifact);
+  for (const artifact of ['spec', 'raw', '工单', '定稿的设计产物', '设计档案', 'dreaming', '「不做」记录', 'retro']) assert.ok(rule.includes(artifact), artifact);
   assert.match(rule, /代码 PR 合并成功后才跑归档命令/);
   assert.match(rule, /`delta\/`/);
   assert.match(rule, /回退那次提交/);

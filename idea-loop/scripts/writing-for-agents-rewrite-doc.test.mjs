@@ -94,7 +94,7 @@ test('规矩的归属: sixteen rules, each owned by one place', () => {
   const rows = tableRows(section('规矩的归属'));
   assert.equal(rows.length, 16);
   const owned = rows.map((r) => r.split('|')[2]?.trim() ?? '');
-  for (const o of ['evidence', 'pr-review', 'wiki-conventions', 'issues', 'pr', 'tdd', 'dyna runtime show', 'writing-for-agents', 'implementer', 'dreaming', 'design-studio:ui-reviewer', 'design-studio:check-acceptance', 'dyna design acceptance result']) {
+  for (const o of ['evidence', 'pr-review', 'wiki-conventions', 'issues', 'pr', 'tdd', 'dyna runtime show', 'writing-for-agents', 'implementer', 'dreaming', 'design-studio:designer-master', 'design-studio:check-acceptance', 'dyna design acceptance result']) {
     assert.ok(owned.some((c) => c.includes(`\`${o}`)), `no row is owned by ${o}`);
   }
   assert.equal(owned.filter((c) => c.startsWith('`issues`')).length, 3, 'status / body format, the public-comment & private-note rule, and the Linear way are owned by issues');
@@ -112,12 +112,12 @@ test('规矩的归属: sixteen rules, each owned by one place', () => {
     rows.some(
       (r) =>
         /result\.json/.test(r) &&
-        r.includes('`design-studio:ui-reviewer`') &&
+        r.includes('`design-studio:designer-master`') &&
         r.includes('`design-studio:check-acceptance`') &&
         r.includes('`dyna design acceptance result`') &&
         r.includes('`ui-walkthrough.md`'),
     ),
-    'result.json 一行应同时登记 ui-reviewer、check-acceptance、dyna design acceptance result 与 ui-walkthrough.md 四方归属',
+    'result.json 一行应同时登记 designer-master、check-acceptance、dyna design acceptance result 与 ui-walkthrough.md 四方归属',
   );
   assert.ok(rows.some((r) => /证据怎么写/.test(r) && r.includes('`evidence`')), '证据一项归 evidence');
   assert.ok(rows.some((r) => /依据只认四种/.test(r) && r.includes('`pr-review`')), '依据一项归 pr-review 的 review 标准');

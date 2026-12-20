@@ -1,10 +1,8 @@
 /**
- * Tripwire — the freeze summary's fourth item is one name everywhere: the 「一行打磨摘要」 that issue-session
- * writes into the spec from design-studio's freeze.json (references/design-session.md). to-ticket copies it into a ticket's 「设计冻结」 field and the
- * implementer reads it back from there. Nothing calls it a ledger summary. What stops a rejected option being
- * implemented again is the intent file's 「已排除」 and 「人的决定」, so the implementer is pointed there.
- *
- * These checks read the text; they cannot see whether an executor follows it.
+ * Tripwire — the lightweight 「设计定稿摘要」 has four fixed fields everywhere: issue-session writes them
+ * into the spec, to-ticket copies them into a ticket's 「设计参考」 field, and ui-tickets reads them back
+ * along with intent.md's 「已排除」 and 「人的决定」. The command that flips the issue out of in-design
+ * accepts the exact summary template written by design-session.md.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,11 +20,15 @@ const freezeField = read('engineering', 'to-ticket', 'references', 'freeze-field
 const designSession = read('engineering', 'issue-session', 'references', 'design-session.md');
 const uiTickets = read('engineering', 'implement', 'references', 'ui-tickets.md');
 
-test('the item is called 一行打磨摘要 in to-ticket (twice), the freeze-field reference and ui-tickets', () => {
-  assert.equal((toTicket.match(/一行打磨摘要/g) || []).length, 2, 'to-ticket/SKILL.md: 条件一处、模板一处');
-  assert.match(freezeField, /\*\*一行打磨摘要\*\*/, 'freeze-field.md');
-  assert.match(uiTickets, /\*\*一行打磨摘要\*\*/, 'ui-tickets.md');
-  assert.match(designSession, /\*\*一行打磨摘要\*\*/, 'design-session.md');
+test('the four lightweight design summary fields align across design-session, to-ticket and ui-tickets', () => {
+  for (const field of ['档位', '参考指针', '拍板方向与关键决策', '状态与数据契约变更']) {
+    assert.ok(designSession.includes(`**${field}**`), `design-session.md missing ${field}`);
+    assert.ok(toTicket.includes(field), `to-ticket/SKILL.md missing ${field}`);
+    assert.ok(freezeField.includes(`**${field}**`), `freeze-field.md missing ${field}`);
+  }
+  assert.match(uiTickets, /设计参考/);
+  assert.match(uiTickets, /拍板方向与关键决策/);
+  assert.match(uiTickets, /状态与数据契约变更/);
 });
 
 test('nobody still calls it a ledger summary', () => {
@@ -42,10 +44,10 @@ test('ui-tickets points at the intent file\'s 「已排除」 and 「人的决�
   assert.doesNotMatch(uiTickets, /被否掉/, '仍写「被否掉」');
 });
 
-test('the freeze summary design-session.md writes has the five items, and the command that flips the issue takes it', () => {
+test('the design summary design-session.md writes has the four items, and the command that flips the issue takes it', () => {
   const summary = designSession.match(/```\n([\s\S]*?)```/)[1].replace(/^ {3}/gm, '');
-  assert.deepEqual([...summary.matchAll(/^- \*\*(.+?)\*\*/gm)].map((m) => m[1]), ['画布指针', '矩阵', 'mismatch 阈值', '一行打磨摘要', '状态矩阵与数据契约变更']);
-  const dir = mkdtempSync(join(tmpdir(), 'freeze-'));
+  assert.deepEqual([...summary.matchAll(/^- \*\*(.+?)\*\*/gm)].map((m) => m[1]), ['档位', '参考指针', '拍板方向与关键决策', '状态与数据契约变更']);
+  const dir = mkdtempSync(join(tmpdir(), 'design-final-'));
   const flip = (decisions) => {
     const home = join(dir, 'home');
     const docs = join(home, 'projects', 'example-app', 'docs');
@@ -57,7 +59,7 @@ test('the freeze summary design-session.md writes has the five items, and the co
   try {
     const before = flip('先做徽章。\n');
     assert.notEqual(before.status, 0, 'a spec without the summary is refused');
-    assert.match(before.stdout + before.stderr, /冻结摘要/);
+    assert.match(before.stdout + before.stderr, /设计定稿摘要/);
     const after = flip(`先做徽章。\n\n${summary}`);
     assert.equal(after.status, 0, after.stdout + after.stderr);
   } finally {

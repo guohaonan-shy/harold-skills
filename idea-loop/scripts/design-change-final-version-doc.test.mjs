@@ -1,7 +1,7 @@
 /**
- * Tripwire — implement's and pr-review's 「设计变更」 delegate to design-studio's design-overall (「定稿后再改」), which says which version
- * of the canvas counts. idea-loop does the rest: shows the human, commits, and appends the cell to the ticket, whose
- * wording is written once, in pr-review's 「回工单」. Light track bypasses this entry and marks picked.json instead.
+ * Tripwire — implement's and pr-review's 「设计变更」 default to updating code directly and delegate
+ * to design-studio's design-overall (「拍板后再改」) when the heavy-track reference canvas needs to
+ * stay in sync. The ticket cell wording is written once, in pr-review's 「回工单」.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +12,6 @@ import { fileURLToPath } from 'node:url';
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 
-// implement's 「设计变更」 section is a pointer; the paragraph itself lives in its own reference
 const implement = read('skills', 'engineering', 'implement', 'SKILL.md');
 const implementDesignChange = read('skills', 'engineering', 'implement', 'references', 'design-change.md');
 const prReview = read('skills', 'engineering', 'pr-review', 'SKILL.md');
@@ -28,11 +27,10 @@ function section(doc, title) {
 }
 
 for (const [name, doc] of [['implement', implement], ['pr-review', prReview]]) {
-  test(`${name}: the design-change section points at design-overall (定稿后再改) and does not restate the cell`, () => {
+  test(`${name}: the design-change section points at design-overall (拍板后再改) and does not restate the cell`, () => {
     const text = section(doc, '设计变更') + '\n' + (name === 'implement' ? implementDesignChange : prReviewDesignChange);
     assert.match(text, /design-studio:design-overall/, `${name} does not call design-overall`);
-    assert.match(text, /定稿后再改/, `${name} does not name 定稿后再改`);
-    assert.match(text, /picked\.json/, `${name} does not state the light-track picked.json path`);
+    assert.match(text, /拍板后再改/, `${name} does not name 拍板后再改`);
     assert.doesNotMatch(text, /v<N\+\d+>/, 'the section pins a specific attempt');
     assert.doesNotMatch(text, /canvas\/v</, 'the cell text lives only in 回工单');
     assert.match(text, /没装 design-studio/, 'what happens without design-studio');
@@ -40,10 +38,10 @@ for (const [name, doc] of [['implement', implement], ['pr-review', prReview]]) {
   });
 }
 
-test('the cell a design change appends to its ticket is written in one place, pr-review\'s 「回工单」, with the final version', () => {
+test('the cell a design change appends to its ticket is written in one place, pr-review\'s 「回工单」', () => {
   const cell = /- \[ \] 设计变更（<日期>）/g;
   const back = prReview.slice(prReview.indexOf('### 回工单'), prReview.indexOf('## 设计变更'));
-  assert.match(back, /`- \[ \] 设计变更（<日期>）：<格> 照 canvas\/v<定稿>\.html 做，比对命令对这一版`/);
+  assert.match(back, /`- \[ \] 设计变更（<日期>）：<格> 照拍板决定（或参考板 canvas\/v<终>\.html）改实现并过下限检查`/);
   assert.equal([prReview, implement, prReviewDesignChange, implementDesignChange].join('\n').match(cell).length, 1);
 });
 

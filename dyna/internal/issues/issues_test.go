@@ -207,8 +207,8 @@ func TestSetInDesignFlipsTheLabelAndTodoNeedsTheFreezeSummaryFirst(t *testing.T)
 	f.strict = true
 	eq(t, run(p, f, "set", p.docs, "in-design", "1").lines(), []string{"#1: triage → in-design"})
 	eq(t, f.issues[1].Labels, []string{"status:in-design"})
-	// no freeze summary yet: todo is refused and says what is missing
-	refused(t, run(p, f, "set", p.docs, "todo", "1"), `#1：spec 的「实现决策」里还没有「冻结摘要」`)
+	// no design summary yet: todo is refused and says what is missing
+	refused(t, run(p, f, "set", p.docs, "todo", "1"), `#1：spec 的「实现决策」里还没有「设计定稿摘要」`)
 	eq(t, f.issues[1].Labels, []string{"status:in-design"})
 	// the design is frozen into the spec: todo goes through
 	must(t, os.WriteFile(filepath.Join(p.docs, spec), []byte(specText(sp{Issues: "[1]", UI: "- 点重试 → 只重跑这一题", Freeze: true})), 0o644))

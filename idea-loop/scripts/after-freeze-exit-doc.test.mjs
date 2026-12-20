@@ -46,8 +46,8 @@ test('without design-studio a design session stops and the issue stays in in-des
   assert.match(none, /人说跳过设计才往下[^\n]*`--skip-design`/);
 });
 
-test('a design that is not wholly frozen writes nothing into the spec and flips nothing', () => {
-  assert.match(designSession, /`result` 不是 `pass`、文件不在或解析不了，都是还没冻结：spec 不动、不翻状态/);
+test('a design that is not wholly finalised writes nothing into the spec and flips nothing', () => {
+  assert.match(designSession, /四项缺任意项[^\n]*都是还没定稿：spec 不动、不翻状态/);
 });
 
 test('nothing in the plugin points at the issue-session section 「换阶段」, which does not exist', () => {

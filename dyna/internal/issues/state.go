@@ -385,6 +385,17 @@ func transitionErrorReason(from, to string, t Transition) string {
 }
 
 func designSummaryError(md string, fromInDesign bool) string {
+	final := spec.DesignFinalSummary(md)
+	if final.Complete() {
+		return ""
+	}
+	if final.Present {
+		quoted := make([]string, len(final.Missing))
+		for i, m := range final.Missing {
+			quoted[i] = "「" + m + "」"
+		}
+		return "spec 的「设计定稿摘要」缺少" + strings.Join(quoted, "、") + "——「档位」「参考指针」「拍板方向与关键决策」「状态与数据契约变更」四项都写全才翻 todo"
+	}
 	if spec.HasFreezeSummary(md) {
 		return ""
 	}
@@ -400,9 +411,9 @@ func designSummaryError(md string, fromInDesign bool) string {
 		return "spec 的「轻档摘要」缺少" + strings.Join(quoted, "、") + "——「画布」「选定的块」「人的原话」三项都写全才翻 todo"
 	}
 	if fromInDesign {
-		return "spec 的「实现决策」里还没有「冻结摘要」（重档）或「轻档摘要」（轻档）——设计冻结写进「冻结摘要」，或改走轻档挑定零件写进「轻档摘要」才翻 todo；没装 design 插件时带 --skip-design，并在汇报里写明跳过了设计"
+		return "spec 的「实现决策」里还没有「设计定稿摘要」（或历史「冻结摘要」/「轻档摘要」）——拍板写进「设计定稿摘要」才翻 todo；没装 design 插件时带 --skip-design，并在汇报里写明跳过了设计"
 	}
-	return "spec 碰 UI，「实现决策」里还没有「冻结摘要」（重档）或「轻档摘要」（轻档）——走重档进 in-design 设计冻结，或走轻档挑定零件写进「轻档摘要」；没装 design 插件时带 --skip-design，并在汇报里写明跳过了设计"
+	return "spec 碰 UI，「实现决策」里还没有「设计定稿摘要」（或历史「冻结摘要」/「轻档摘要」）——走重档进 in-design 拍板参考板，或走轻档拍板写进「设计定稿摘要」；没装 design 插件时带 --skip-design，并在汇报里写明跳过了设计"
 }
 
 func inDesignError(t Transition) string {
@@ -414,6 +425,9 @@ func inDesignError(t Transition) string {
 	}
 	if !spec.TouchesUI(*t.Spec) {
 		return "spec 不碰 UI（没有「前端交互」），不用设计，直接翻 todo"
+	}
+	if spec.DesignFinalSummary(*t.Spec).Present {
+		return "spec 已有设计定稿摘要，设计做完了，直接翻 todo（要改走重档，先删设计定稿摘要）"
 	}
 	if spec.HasFreezeSummary(*t.Spec) {
 		return "spec 已有冻结摘要，设计做完了，直接翻 todo"
