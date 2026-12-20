@@ -5,16 +5,26 @@
  * 输入是项目交过来的描述（每个样本的 covers）和项目 EVAL.md 的文字，脚本里没有任何项目内容：
  * 下面的 case 名、用户任务、样本名都是造出来的，只为让统计和校验的规则可测。
  */
-import { test } from 'node:test'
+import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync as fsMkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseEvalMd, checkCovers, coverageReport, renderMarkdown } from './coverage.mjs'
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'coverage.mjs')
+
+const tempDirs = []
+const mkdtempSync = (...args) => {
+  const dir = fsMkdtempSync(...args)
+  tempDirs.push(dir)
+  return dir
+}
+after(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true })
+})
 
 const EVAL_MD = `# EVAL
 

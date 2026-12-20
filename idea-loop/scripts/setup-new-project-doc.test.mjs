@@ -8,14 +8,24 @@
  * - ISSUE_TRACKER.md templates have no 「仓库」 section; 「分类 label」 holds the categories, and the script that reads
  *   them (`dyna issues labels`) reads a file made from the template.
  */
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync as fsMkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chmodSync } from 'node:fs';
 import { runDyna } from './dyna-test-bin.mjs';
+
+const tempDirs = [];
+const mkdtempSync = (...args) => {
+  const dir = fsMkdtempSync(...args);
+  tempDirs.push(dir);
+  return dir;
+};
+after(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
+});
 
 // The three sentences `dyna home where` answers with when it finds no project directory (dyna/internal/home).
 const NOT_MOVED = '这个项目还没搬进 home，先跑 `/idea-loop:setup` 迁移';
