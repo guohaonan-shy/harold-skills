@@ -1,9 +1,3 @@
-/**
- * Tripwire — the lightweight 「设计定稿摘要」 has four fixed fields everywhere: issue-session writes them
- * into the spec, to-ticket copies them into a ticket's 「设计参考」 field, and ui-tickets reads them back
- * along with intent.md's 「已排除」 and 「人的决定」. The command that flips the issue out of in-design
- * accepts the exact summary template written by design-session.md.
- */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

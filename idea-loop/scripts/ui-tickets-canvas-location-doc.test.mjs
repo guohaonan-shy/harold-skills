@@ -1,9 +1,3 @@
-/**
- * Tripwire — ui-tickets.md says one thing about where the reference canvas / prototype snapshot is.
- * It is committed to home, under <项目目录>/docs/design/tmp/, not on the code branch: neither it nor
- * `delta/` is in the implementer's worktree, and both are read and written through the tmp absolute
- * path the dispatcher hands over.
- */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

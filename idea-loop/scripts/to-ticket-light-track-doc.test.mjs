@@ -1,8 +1,3 @@
-/**
- * Tripwire — to-ticket accepts the lightweight 「设计定稿摘要」, copies its four items into the
- * ticket's 「设计参考」 field without pixel-comparison cells, and appends the designer-master
- * lower-bound check acceptance cell on the last UI ticket touching the same surface.
- */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

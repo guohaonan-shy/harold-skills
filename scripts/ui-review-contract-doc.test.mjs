@@ -1,9 +1,3 @@
-/**
- * Tripwire — the contract between idea-loop's pr-review and design-studio's designer-master: the caller gives inputs and reads
- * `result.json`. Its shape and the four results are written in the agent's definition; pr-review's reference says what it
- * gives and how it converts what it gets. The two are in different plugins and neither may read the other's files, so
- * nothing else notices when one side renames a field.
- */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

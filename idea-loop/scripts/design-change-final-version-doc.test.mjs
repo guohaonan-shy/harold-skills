@@ -1,8 +1,3 @@
-/**
- * Tripwire — implement's and pr-review's 「设计变更」 default to updating code directly and delegate
- * to design-studio's design-overall (「拍板后再改」) when the heavy-track reference canvas needs to
- * stay in sync. The ticket cell wording is written once, in pr-review's 「回工单」.
- */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
