@@ -30,15 +30,19 @@ test('杠杆 2：issue-tracker-linear.md 说明与表格默认推荐「<锚定�
   assert.match(inDesignLine, /\+\s*本地/, 'in-design 行占位说明缺少「+ 本地」默认推荐');
 });
 
-test('杠杆 3：issues/references/linear.md 在字段表与注意事项中补充「状态 + 本地」', () => {
+test('杠杆 3：issues/references/linear.md 在字段表定义「状态 + 本地」，注意事项简短引用不重复', () => {
   const doc = read('skills', 'engineering', 'issues', 'references', 'linear.md');
   const statusRow = doc.split('\n').find((line) => line.startsWith('| 状态 |'));
   assert.ok(statusRow, 'linear.md 字段表缺少「状态」行');
   assert.match(statusRow, /状态\s*\+\s*本地/, 'linear.md 字段表状态行缺少「状态 + 本地」');
+  assert.match(statusRow, /<docs>\/raw\/issues\/<号>\.json/, 'linear.md 字段表状态行缺少本地存储路径说明');
+  assert.match(statusRow, /同事不可见/, 'linear.md 字段表状态行缺少可见性说明');
 
   const notesIdx = doc.indexOf('## 要知道的几件事');
   assert.notEqual(notesIdx, -1, 'linear.md 缺少「## 要知道的几件事」');
   const notesSection = doc.slice(notesIdx);
   assert.match(notesSection, /状态\s*\+\s*本地/, 'linear.md「要知道的几件事」缺少「状态 + 本地」');
-  assert.match(notesSection, /<docs>\/raw\/issues\/<号>\.json/, 'linear.md 缺少本地存储路径说明');
+  assert.match(notesSection, /「字段」表/, 'linear.md「要知道的几件事」应简短引用「字段」表');
+  assert.doesNotMatch(notesSection, /<docs>\/raw\/issues\/<号>\.json/, 'linear.md「要知道的几件事」不应重复本地存储路径说明');
+  assert.doesNotMatch(notesSection, /同事不可见/, 'linear.md「要知道的几件事」不应重复可见性说明');
 });

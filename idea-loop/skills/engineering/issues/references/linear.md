@@ -44,7 +44,7 @@
 
 ## 要知道的几件事
 
-- **Triage / In Design 团队可能没开**：团队没有对应 workflow state 时，可在 `ISSUE_TRACKER.md` 对照表里写成「状态 + 本地」（存在 `home` 的 `<docs>/raw/issues/<号>.json`，平台侧仅保持锚定原生状态，同事不可见）或「状态 + 单选 label 组里的 label」；确实不用的阶段写「不用」（含义见 `issues` 技能的「状态」节）。
+- **Triage / In Design 团队可能没开**：团队没有对应 workflow state 时，可在 `ISSUE_TRACKER.md` 对照表里写成「状态 + 本地」（见「字段」表「状态」行）或「状态 + 单选 label 组里的 label」；确实不用的阶段写「不用」（含义见 `issues` 技能的「状态」节）。
 - **PR 带 issue 的号**；PR 合并才算 done，跟 GitHub 一致。
 - **不读不写**：Linear 的 Project、Cycle、Estimate、文档。放量父 issue 和放量挡路只在 GitHub 项目上用，Linear 上要挡用 blocked by。
 - Linear 的 PR 与 issue 是多对多的，idea-loop 仍按一个 issue 一个会话、每个改到的仓库一个 PR 用（单仓库项目就是一个 PR）。
