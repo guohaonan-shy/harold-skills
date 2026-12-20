@@ -1,6 +1,6 @@
 # OG 分享卡（1200×630）
 
-制作或重出 OG 分享卡时读这份。全部命令走 `dyna design og`（`layouts`、`render`、`sheet`、`md5`）；经 `<插件根目录>/libexec/dyna` 启动器调用时自动定位内置版式目录，未走启动器且用内置版式时显式带 `--assets <插件根目录>/skills/graphic-assets/assets`。
+制作或重出 OG 分享卡时读这份。全部命令走 `dyna design og`（`layouts`、`render`、`sheet`、`md5`）；经插件启动器调用时自动定位内置版式目录，未走启动器且用内置版式时显式带 `--assets <插件根目录>/skills/graphic-assets/assets`。
 
 ## 1. 定卡上的字
 
@@ -22,10 +22,10 @@
 - **人在场（未锁定单一版式）**：
   1. **自由探索优先**：先不套既有模板，围绕内容论点、`DESIGN.md` 的全局视觉原则与 `Never` 红线，以及个人 `TASTE.md`（如有），在临时目录写 2–3 个非模板自由版式 HTML，经 `dyna design og render` 渲染为临时 PNG，再拼成带标签的网格对比图展示给人挑选（临时候选只留临时目录，不进仓库）：
      ```
-     <插件根目录>/libexec/dyna design og sheet /tmp/og/<slug>-sheet.png <方向1>=/tmp/og/<slug>-1.png <方向2>=/tmp/og/<slug>-2.png
+     dyna design og sheet /tmp/og/<slug>-sheet.png <方向1>=/tmp/og/<slug>-1.png <方向2>=/tmp/og/<slug>-2.png
      ```
   2. **挑中后提取品味并落盘**：人挑中满意方向后，提炼为什么好看的品味偏好，按 `design-studio:taste` 的「记」经人确认沉淀进个人 `TASTE.md`（反复偏好某类构图时可选沉淀为新项目模板），再将选中方向的成品（含全部语言版本）渲染写入目标输出目录。
-  3. **现有模板兜底**：自由探索始终不满意时，立即切回项目版式目录（`<插件根目录>/libexec/dyna design og layouts --assets <目录>`）或插件内置版式（`<插件根目录>/libexec/dyna design og layouts`，内置三种区别见 [`layouts.md`](layouts.md)）。若项目模板库包含多种风格，同样在临时目录渲全套并用 `dyna design og sheet` 拼对比图给人挑，挑中后再将选中风格成品写入目标输出目录。
+  3. **现有模板兜底**：自由探索始终不满意时，立即切回项目版式目录（`dyna design og layouts --assets <目录>`）或插件内置版式（`dyna design og layouts`，内置三种区别见 [`layouts.md`](layouts.md)）。若项目模板库包含多种风格，同样在临时目录渲全套并用 `dyna design og sheet` 拼对比图给人挑，挑中后再将选中风格成品写入目标输出目录。
 - **托管模式**：为保持无人值守时的品牌一致与可控，直接走项目版式目录（`dyna design og layouts --assets <目录>`）；无项目版式时退回插件内置版式（默认 `poster`，项目目录无 `poster` 则取列表第一个）。存在多种风格时按内容题材与各风格定位选出推荐风格，仅渲染这一种（含全部语言版本）写入目标输出目录，并在交回固定写明「AI 照推荐定：<风格与理由>」。
 
 完成条件：人在场已完成对比挑图并定出最终方案（临时候选未进仓库）；托管已确定唯一推荐风格并写清理由。
@@ -42,7 +42,7 @@
 渲染命令：
 
 ```
-<插件根目录>/libexec/dyna design og render <params.json> <输出目录或 /tmp/og>/<文件名>.png [--assets <版式目录>]
+dyna design og render <params.json> <输出目录或 /tmp/og>/<文件名>.png [--assets <版式目录>]
 ```
 
 使用项目版式目录或临时自由版式目录时必须带 `--assets`；用内置版式且未走启动器时带 `--assets <插件根目录>/skills/graphic-assets/assets`。
