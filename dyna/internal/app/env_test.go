@@ -533,3 +533,114 @@ func TestEnvEmptyEnvVarDistinguishesUnsetFromEmpty(t *testing.T) {
 		}
 	}
 }
+
+func TestEnvTierSetGetUnsetListAndEnvOverride(t *testing.T) {
+	w := newEnvWorld(t, true)
+
+	out, errs, code := w.run(nil, "env", "set", "tier.t2", "antigravity:gemini-helium-high")
+	if code != 0 {
+		t.Fatalf("set tier.t2 failed: code=%d out=%q err=%q", code, out, errs)
+	}
+	out, errs, code = w.run(nil, "env", "get", "tier.t2", "--json")
+	if code != 0 {
+		t.Fatalf("get tier.t2 --json failed: code=%d err=%q", code, errs)
+	}
+	var got env.Resolved
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Key != "tier.t2" || got.Value != "antigravity:gemini-helium-high" || got.Source != env.SourceConfig {
+		t.Fatalf("get tier.t2 --json: %+v", got)
+	}
+
+	out, errs, code = w.run(nil, "env", "set", "tier.t2", "agy:gemini-helium-high:HIGH")
+	if code != 0 {
+		t.Fatalf("set tier.t2 alias failed: code=%d out=%q err=%q", code, out, errs)
+	}
+	out, errs, code = w.run(nil, "env", "get", "tier.t2", "--json")
+	if code != 0 {
+		t.Fatalf("get tier.t2 normalized failed: code=%d err=%q", code, errs)
+	}
+	got = env.Resolved{}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Value != "antigravity:gemini-helium-high:high" || got.Source != env.SourceConfig {
+		t.Fatalf("normalized tier.t2: %+v", got)
+	}
+
+	envPath := filepath.Join(w.home, env.FileName)
+	beforeBytes, err := os.ReadFile(envPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	beforeHead := gitRun(t, w.home, "rev-parse", "HEAD")
+
+	badTriples := []string{
+		"openai:gpt-4:high",
+		"claude:sonnet:ultra",
+		"claude:",
+		"claude:sonnet:high:extra",
+		"claude:son net",
+		" claude:sonnet",
+	}
+	for _, bad := range badTriples {
+		_, errs, code := w.run(nil, "env", "set", "tier.t2", bad)
+		if code == 0 || errs == "" {
+			t.Errorf("set tier.t2 %q: expected non-zero with error message, got code=%d err=%q", bad, code, errs)
+		}
+		afterBytes, err := os.ReadFile(envPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(beforeBytes, afterBytes) {
+			t.Errorf("set tier.t2 %q modified env.json", bad)
+		}
+		if head := gitRun(t, w.home, "rev-parse", "HEAD"); head != beforeHead {
+			t.Errorf("set tier.t2 %q created a commit", bad)
+		}
+	}
+
+	out, errs, code = w.run(map[string]string{"IDEA_LOOP_TIER_T2": "CLAUDE:sonnet:Medium"}, "env", "get", "tier.t2", "--json")
+	if code != 0 {
+		t.Fatalf("get tier.t2 with env override: code=%d err=%q", code, errs)
+	}
+	got = env.Resolved{}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Value != "claude:sonnet:medium" || got.Source != env.SourceEnv {
+		t.Fatalf("env override tier.t2: %+v", got)
+	}
+
+	_, errs, code = w.run(map[string]string{"IDEA_LOOP_TIER_T2": "badprovider:x:high"}, "env", "get", "tier.t2")
+	if code == 0 || !strings.Contains(errs, "IDEA_LOOP_TIER_T2") {
+		t.Fatalf("invalid env IDEA_LOOP_TIER_T2: code=%d err=%q", code, errs)
+	}
+
+	out, errs, code = w.run(nil, "env", "unset", "tier.t2")
+	if code != 0 {
+		t.Fatalf("unset tier.t2 failed: code=%d out=%q err=%q", code, out, errs)
+	}
+	out, errs, code = w.run(nil, "env", "get", "tier.t2", "--json")
+	if code != 0 {
+		t.Fatalf("get tier.t2 after unset: code=%d err=%q", code, errs)
+	}
+	got = env.Resolved{}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Value != "" || !got.HasValue || got.Source != env.SourceDefault {
+		t.Fatalf("after unset tier.t2: %+v", got)
+	}
+
+	out, errs, code = w.run(nil, "env", "list")
+	if code != 0 {
+		t.Fatalf("env list failed: code=%d err=%q", code, errs)
+	}
+	for _, k := range []string{"tier.t1", "tier.t2", "tier.t3", "tier.t4"} {
+		if !strings.Contains(out, k) {
+			t.Errorf("env list missing %q:\n%s", k, out)
+		}
+	}
+}

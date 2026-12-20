@@ -19,6 +19,12 @@ import { fileURLToPath } from 'node:url';
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MANIFEST_DIRS = ['.claude-plugin', '.antigravity-plugin', '.codex-plugin'];
 const ANTIGRAVITY_MODELS = ['inherit', 'flash', 'pro', 'flash_lite'];
+const ANTIGRAVITY_DISPLAY_NAME = /^(Gemini (Neon|Carbon|Helium|Hydrogen) \((Low|Medium|High|XHigh)\)|Orchestrator \((Neon|Carbon)\))$/;
+const ANTIGRAVITY_DYNAMIC_PLACEHOLDER = /^<nativeModel>$/;
+
+function isAllowedAntigravityModel(value) {
+  return ANTIGRAVITY_MODELS.includes(value) || ANTIGRAVITY_DISPLAY_NAME.test(value) || ANTIGRAVITY_DYNAMIC_PLACEHOLDER.test(value);
+}
 
 function pluginDirsOf(root) {
   return readdirSync(root, { withFileTypes: true })
@@ -113,9 +119,9 @@ function antigravitySubagentModel(root, plugin) {
     for (const file of walk(join(root, plugin, sub), (n) => n.endsWith('.md'))) {
       readFileSync(file, 'utf8').split('\n').forEach((text, line) => {
         if (!/Model:/.test(text)) return;
-        const bad = [...text.matchAll(/Model:\s*"([^"]*)"/g)].map((m) => m[1]).filter((v) => !ANTIGRAVITY_MODELS.includes(v));
+        const bad = [...text.matchAll(/Model:\s*"([^"]*)"/g)].map((m) => m[1]).filter((v) => !isAllowedAntigravityModel(v));
         if (bad.length) {
-          hits.push({ file: relative(root, file), line, text, fix: `"${bad.join('", "')}" is not a tier: use one of ${ANTIGRAVITY_MODELS.join(' / ')}` });
+          hits.push({ file: relative(root, file), line, text, fix: `"${bad.join('", "')}" is not an allowed Antigravity Model value: use ${ANTIGRAVITY_MODELS.join(' / ')}, an official display name, or <nativeModel>` });
         } else if (/effort/i.test(text)) {
           hits.push({ file: relative(root, file), line, text, fix: 'invoke_subagent takes no effort: drop it from the Model: line' });
         }
@@ -136,8 +142,8 @@ const QUIRKS = [
   {
     harness: 'Antigravity',
     quirk: 'subagent model tier',
-    what: 'invoke_subagent\'s Model takes only inherit / flash / pro / flash_lite, and no effort',
-    source: 'issue #720; agy 1.5.28 binary error "unsupported model ... must be one of \'inherit\', \'flash\', \'pro\', \'flash_lite\'"',
+    what: 'invoke_subagent\'s Model takes only inherit / flash / pro / flash_lite, an official Gemini display name, or <nativeModel>, and no effort',
+    source: 'issue #720 & #822; agy invoke_subagent rejects raw slugs (e.g. gemini-3.1-pro) and accepts aliases or display names mapped by dyna agent tier resolve',
     check: antigravitySubagentModel,
   },
 ];
@@ -286,13 +292,26 @@ test('Antigravity: a concrete model name and an effort on a Model: line are two 
   });
 });
 
-test('Antigravity: the four tiers without effort pass, in skills/, agents/ and runtime/', () => {
+test('Antigravity: the four tiers, official display names, and <nativeModel> without effort pass, in skills/, agents/ and runtime/', () => {
   withFixture({
     'sample/.claude-plugin/plugin.json': manifest,
-    'sample/runtime/demo.md': '`Model: "inherit"`\n`Model: "flash"`\n',
+    'sample/runtime/demo.md': '`Model: "inherit"`\n`Model: "flash"`\n`Model: "Gemini Helium (High)"`\n`Model: "Orchestrator (Neon)"`\n`Model: "<nativeModel>"`\n',
     'sample/skills/x/SKILL.md': '`Model: "pro"`\n',
     'sample/agents/y.md': '`Model: "flash_lite"`\n',
   }, (root) => assert.deepEqual(scan(root), []));
+});
+
+test('Antigravity: raw agy slugs and effort alongside display names or <nativeModel> are still violations', () => {
+  withFixture({
+    'sample/.antigravity-plugin/plugin.json': manifest,
+    'sample/runtime/demo.md': '`Model: "gemini-helium-high"`\n`Model: "Gemini Helium (High)"`, `effort: "high"`\n`Model: "<nativeModel>"`, `effort: "medium"`\n',
+  }, (root) => {
+    const hits = scan(root);
+    assert.equal(hits.length, 3, hits.join('\n'));
+    assert.match(hits[0], /gemini-helium-high/);
+    assert.match(hits[1], /drop it from the Model: line/);
+    assert.match(hits[2], /drop it from the Model: line/);
+  });
 });
 
 test('Antigravity: skills/ and agents/ are scanned too, other directories are not', () => {
@@ -327,8 +346,8 @@ test('the mistakes this guards against go red on a copy of the real plugin', () 
     rmSync(join(root, 'idea-loop', 'skills', 'engineering', 'setup', 'agents', 'openai.yaml'));
     const runtime = join(root, 'idea-loop', 'runtime', 'orca-antigravity.md');
     const text = readFileSync(runtime, 'utf8');
-    const edited = text.replace(/(\| `issue-triager` \|[^\n]*?)`Model: "flash"`/, '$1`Model: "gemini-3.1-pro"`');
-    assert.notEqual(edited, text, 'issue-triager row with Model: "flash" not found in orca-antigravity.md');
+    const edited = text.replace(/(\| `issue-triager` \|[^\n]*?`TypeName: "self"`)/, '$1，`Model: "gemini-3.1-pro"`');
+    assert.notEqual(edited, text, 'issue-triager row with TypeName: "self" not found in orca-antigravity.md');
     writeFileSync(runtime, edited);
     const hits = scan(root);
     assert.equal(hits.length, 2, hits.join('\n'));

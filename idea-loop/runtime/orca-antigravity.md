@@ -30,21 +30,21 @@ Orca 里的 Antigravity (`agy`) 会话。继承 `orca.md` 的定时任务、浏�
 
 ## 子代理
 
-默认走 Antigravity 原生 `invoke_subagent`（Gemini 同族，`Workspace: "inherit"`，不建 Orca 子工作区）。插件自定义子代理省略工具清单时在 Antigravity 默认无写文件与命令执行工具，需要写文件或跑命令的角色统一走内置 `TypeName: "self"` 并在任务书显式读对应角色定义；纯只读探路走 `TypeName: "research"`，纯看图评审的 `ui-master` 保持原生 `TypeName: "ui-master"`。`Model` 档位：`flash` 用于轻量探路与分拣，`inherit` 继承主会话用于主力对账、审查、设计与代码实现。并行改代码的角色由任务书配合 `dyna worktree add` / `dyna worktree remove` 隔离分支。仅人显式要求跨 provider 或指定外部模型时，按 `orca` 的例外路径走 `orca orchestration worker-start --worktree current`。
+默认经 `dyna agent tier resolve <档位> --json` 决定通道：`dispatch` 为 `native` 时走 Antigravity 原生 `invoke_subagent`（`Workspace: "inherit"`，不建 Orca 子工作区）；`dispatch` 为 `spawn`（跨 provider 或原生工具不支持）时同 `orca` 走 `dyna agent spawn`。插件自定义子代理省略工具清单时在 Antigravity 默认无写文件与命令执行工具，需要写文件或跑命令的角色统一走内置 `TypeName: "self"` 并在任务书显式读对应角色定义；纯只读探路走 `TypeName: "research"`，纯看图评审的 `ui-master` 保持原生 `TypeName: "ui-master"`。`Model` 统一传 `tier resolve` 返回的 `nativeModel`（含未配置默认回退与 `agy` slug 到显示名的映射）。并行改代码的角色由任务书配合 `dyna worktree add` / `dyna worktree remove` 隔离分支。
 
-| 角色（`design-steward`/`ui-reviewer`/`ui-master`/`uiux-imaginer` 属 `design-studio`，其余属 `idea-loop`） | 隔离 worktree | Antigravity（原生 `invoke_subagent`） | 说明 |
-|---|---|---|---|
-| 其它纯只读小任务 | 否 | `TypeName: "research"`，`Model: "flash"`，`Workspace: "inherit"` | 纯只读探路 |
-| `explorer` | 否 | `TypeName: "self"`，`Model: "flash"`，`Workspace: "inherit"` | 探路与写共享笔记 |
-| `issue-triager` | 否（共用批次） | `TypeName: "self"`，`Model: "flash"`，`Workspace: "inherit"` | backlog 分拣复现 |
-| `adr-reconciler` / `design-steward` / `ui-reviewer` / `uiux-imaginer` | 否 | `TypeName: "self"`，`Model: "inherit"`，`Workspace: "inherit"` | 对账、审查与设计 |
-| `ui-master` | 否 | `TypeName: "ui-master"`，`Model: "inherit"`，`Workspace: "inherit"` | 纯看图设计评委 |
-| `verifier` | 否 | `TypeName: "self"`，`Model: "inherit"`，`Workspace: "inherit"` | PR 独立全局验证 |
-| `implementer` | **是**（非 Orca） | `TypeName: "self"`，`Model: "inherit"`，`Workspace: "inherit"`；`dyna worktree add` 建独立 worktree，落地后 `dyna worktree remove` 收回 | 工单实现与验证 |
-| `memory-mechanizer` | **是**（非 Orca） | `TypeName: "self"`，`Model: "inherit"`，`Workspace: "inherit"`；任务书即全部说明，`dyna worktree add` 建独立 worktree，收完 PR 后 `dyna worktree remove` 收回 | 记忆规矩机械化 |
+| 角色（`design-steward`/`ui-reviewer`/`ui-master`/`uiux-imaginer` 属 `design-studio`，其余属 `idea-loop`） | 档位 | 隔离 worktree | Antigravity（原生 `invoke_subagent`） | 说明 |
+|---|---|---|---|---|
+| 其它纯只读小任务 | `t1` | 否 | `TypeName: "research"`，`Workspace: "inherit"` | 纯只读探路 |
+| `explorer` | `t1` | 否 | `TypeName: "self"`，`Workspace: "inherit"` | 探路与写共享笔记 |
+| `issue-triager` | `t1` | 否（共用批次） | `TypeName: "self"`，`Workspace: "inherit"` | backlog 分拣复现 |
+| `implementer` | `t2` | **是**（非 Orca） | `TypeName: "self"`，`Workspace: "inherit"`；`dyna worktree add` 建独立 worktree，落地后 `dyna worktree remove` 收回 | 工单实现与验证 |
+| `memory-mechanizer` | `t2` | **是**（非 Orca） | `TypeName: "self"`，`Workspace: "inherit"`；任务书即全部说明，`dyna worktree add` 建独立 worktree，收完 PR 后 `dyna worktree remove` 收回 | 记忆规矩机械化 |
+| `adr-reconciler` / `design-steward` / `ui-reviewer` / `uiux-imaginer` | `t3` | 否 | `TypeName: "self"`，`Workspace: "inherit"` | 对账、审查与设计 |
+| `verifier` | `t3` | 否 | `TypeName: "self"`，`Workspace: "inherit"` | PR 独立全局验证 |
+| `ui-master` | `t4` | 否 | `TypeName: "ui-master"`，`Workspace: "inherit"` | 纯看图设计评委 |
 
-- **派一个子代理**：任务书第一行写「先读 `<插件根目录>/runtime/worker-contract.md`」（操作者底线，`research` 等临时子代理同样）。走 `TypeName: "self"` 承载具体角色时，紧接着写明先读 `<对应插件根目录>/agents/<角色>.md` 并按其职责执行（无独立定义文件的角色如 `memory-mechanizer` 除外）。默认用原生 `invoke_subagent`（按表传 `TypeName`、`Model` 与 `Workspace: "inherit"`；改代码角色在任务书里用 `dyna worktree add` / `remove` 隔离分支）。例外跨 provider 同 `orca`。
-- **给子代理发后续消息**：默认用原生 `send_message` 传子代理会话 id；例外走 Orca 编排同 `orca`。
+- **派一个子代理**：先跑 `dyna agent tier resolve <档位> --json`（支持单次覆盖，参数见 `--help`）。`dispatch: "native"` 时用原生 `invoke_subagent`：任务书第一行写「先读 `<插件根目录>/runtime/worker-contract.md`」（操作者底线，`research` 等临时子代理同样），走 `TypeName: "self"` 承载具体角色时紧接着写明先读 `<对应插件根目录>/agents/<角色>.md` 并按其职责执行（无独立定义文件的角色如 `memory-mechanizer` 除外），按表传 `TypeName`、`Workspace: "inherit"` 与 `Model: "<nativeModel>"`（改代码角色在任务书里用 `dyna worktree add` / `remove` 隔离分支）。`dispatch: "spawn"` 时同 `orca` 跑 `dyna agent spawn --tier <档位> --role <角色> --spec-file <任务书> --json`。
+- **给子代理发后续消息**：`native` 用原生 `send_message` 传子代理会话 id；`spawn` 走 Orca 编排同 `orca`。
 
 ## 向人提问
 

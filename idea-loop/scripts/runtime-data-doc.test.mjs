@@ -87,7 +87,6 @@ test('the runtime directory holds capabilities.md, bundled Orca descriptions, th
   const cli = read('playwright-cli.md');
 
   assert.match(orca, /^标记：`ORCA_APP_VERSION`/m);
-  assert.match(orca, /\| `ui-master` \|[^|\n]*\|[^|\n]*Fable[^|\n]*high[^|\n]*\|/, 'orca.md pins ui-master to Fable + high');
   assert.doesNotMatch(orca, /\bdesigner\b/, 'orca.md must not reference retired designer');
   assert.doesNotMatch(agy, /\bdesigner\b/, 'orca-antigravity.md must not reference retired designer');
   assert.match(orca, /看板状态[\s\S]*status-7[\s\S]*dyna env set orca\.status\.in-design/);
@@ -246,6 +245,41 @@ test('playwright-cli.md says it holds in every runtime and covers every part of 
   assert.doesNotMatch(cli, /mcp__playwright|npx -y @playwright\/cli/);
 });
 
+test('both bundled runtimes declare subagent roles by t1-t4 tier with no hardcoded vendor model names and dispatch via dyna agent tier resolve / spawn', () => {
+  const expectedTiers = [
+    ['explorer', 't1'],
+    ['issue-triager', 't1'],
+    ['implementer', 't2'],
+    ['memory-mechanizer', 't2'],
+    ['adr-reconciler', 't3'],
+    ['design-steward', 't3'],
+    ['ui-reviewer', 't3'],
+    ['uiux-imaginer', 't3'],
+    ['verifier', 't3'],
+    ['ui-master', 't4'],
+  ];
+  for (const file of ['orca.md', 'orca-antigravity.md']) {
+    const sub = sectionText(read(file), '子代理');
+    assert.doesNotMatch(sub, /\b(haiku|sonnet|opus|fable)\b/i, `${file} 「子代理」 must not hardcode vendor model names`);
+    assert.doesNotMatch(sub, /Model:\s*"(flash|inherit|pro|flash_lite)"/, `${file} 「子代理」 must not hardcode Antigravity Model aliases`);
+    const tableRows = sub.split('\n').filter((l) => l.startsWith('|')).slice(2);
+    for (const [role, tier] of expectedTiers) {
+      const row = tableRows.find((l) => l.includes(`\`${role}\``));
+      assert.ok(row, `${file}: missing roster row for ${role}`);
+      assert.match(row, new RegExp(`\\|\\s*\`${tier}\`\\s*\\|`), `${file}: ${role} must map to tier ${tier}`);
+    }
+    const readOnlyRow = tableRows.find((l) => /只读小任务/.test(l));
+    assert.ok(readOnlyRow, `${file}: missing row for pure read-only small tasks`);
+    assert.match(readOnlyRow, /\|\s*`t1`\s*\|/, `${file}: pure read-only small tasks must map to tier t1`);
+
+    const dispatch = sub.split('\n').find((l) => l.startsWith('- **派一个子代理**'));
+    assert.ok(dispatch, `${file}: missing 派一个子代理 item`);
+    assert.match(dispatch, /dyna agent tier resolve/, `${file}: 派一个子代理 must resolve tier via dyna agent tier resolve`);
+    assert.match(dispatch, /dyna agent spawn/, `${file}: 派一个子代理 must dispatch spawn via dyna agent spawn`);
+    assert.doesNotMatch(dispatch, /orca orchestration worker-start/, `${file}: 派一个子代理 must not hand-assemble orca orchestration worker-start`);
+  }
+});
+
 test('orca-antigravity 「子代理」 routes write/command roles through TypeName "self" and loads agents/<role>.md in the kickoff', () => {
   const root = mkdtempSync(join(tmpdir(), 'runtime-agy-subagent-'));
   try {
@@ -268,26 +302,27 @@ test('orca-antigravity 「子代理」 routes write/command roles through TypeNa
     const rowFor = (role) => tableRows.find((l) => l.includes(`\`${role}\``));
 
     const selfRoles = [
-      ['explorer', 'flash'],
-      ['issue-triager', 'flash'],
-      ['adr-reconciler', 'inherit'],
-      ['design-steward', 'inherit'],
-      ['ui-reviewer', 'inherit'],
-      ['uiux-imaginer', 'inherit'],
-      ['verifier', 'inherit'],
-      ['implementer', 'inherit'],
-      ['memory-mechanizer', 'inherit'],
+      ['explorer', 't1'],
+      ['issue-triager', 't1'],
+      ['implementer', 't2'],
+      ['memory-mechanizer', 't2'],
+      ['adr-reconciler', 't3'],
+      ['design-steward', 't3'],
+      ['ui-reviewer', 't3'],
+      ['uiux-imaginer', 't3'],
+      ['verifier', 't3'],
     ];
-    for (const [role, model] of selfRoles) {
+    for (const [role, tier] of selfRoles) {
       const row = rowFor(role);
       assert.ok(row, `missing roster row for ${role}`);
+      assert.match(row, new RegExp(`\\|\\s*\`${tier}\`\\s*\\|`), `${role} row must declare tier ${tier}`);
       assert.match(row, /`TypeName: "self"`/, `${role} row must use TypeName: "self"`);
-      assert.match(row, new RegExp(`\`Model: "${model}"\``), `${role} row must keep Model: "${model}"`);
       assert.match(row, /`Workspace: "inherit"`/, `${role} row must keep Workspace: "inherit"`);
     }
 
     const uiMasterRow = rowFor('ui-master');
     assert.ok(uiMasterRow, 'missing roster row for ui-master');
+    assert.match(uiMasterRow, /\|\s*`t4`\s*\|/, 'ui-master row must declare tier t4');
     assert.match(uiMasterRow, /`TypeName: "ui-master"`/, 'ui-master stays on its native role');
     assert.doesNotMatch(uiMasterRow, /`TypeName: "self"`/, 'ui-master does not switch to self');
     for (const writeDesignRole of ['adr-reconciler', 'design-steward', 'ui-reviewer', 'uiux-imaginer']) {
@@ -296,12 +331,14 @@ test('orca-antigravity 「子代理」 routes write/command roles through TypeNa
 
     const researchRow = tableRows.find((l) => l.includes('`TypeName: "research"`'));
     assert.ok(researchRow, 'missing roster row for pure read-only research tasks');
+    assert.match(researchRow, /\|\s*`t1`\s*\|/, 'pure read-only research row must declare tier t1');
     assert.ok(!researchRow.includes('`explorer`'), 'pure read-only research row must be separate from explorer');
 
     const dispatch = sub.split('\n').find((l) => l.startsWith('- **派一个子代理**'));
     assert.ok(dispatch, 'missing 派一个子代理 item');
     assert.match(dispatch, /`TypeName: "self"`[^\n]*`[^`\n]*agents\/<角色>\.md`/, 'dispatch item requires reading agents/<角色>.md when using self');
     assert.match(dispatch, /无独立定义文件|memory-mechanizer/, 'dispatch item notes roles without a standalone agent definition file');
+    assert.match(dispatch, /`Model: "<nativeModel>"`/, 'dispatch item passes nativeModel from dyna agent tier resolve');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

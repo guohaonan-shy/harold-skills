@@ -33,7 +33,7 @@
 
 ## 跨模型评审：重档两个进程并行，轻档一个进程
 
-prompt 是固定模板，只填这一轮不一样的引用。先把机械检查结果写进工作目录的 `checks.md`，把前几轮人批了「不修」或「开 issue」的条目写进 `wontfix.md`（没有就写「无」）。规则来源照 review-standards 的「规则来源：只认写下来的」列。命令拒绝时照它说的补齐再跑。不写死模型名；若运行环境指定了评审 provider / model，就显式传 `--provider` / `--model`（`--effort` 照档位），仍加 `--exclude-provider self` 确保跨模型家族；未指定时由 `--exclude-provider self` 自动在 PATH 上挑与当前会话不同家族的可用 provider。两档都：
+prompt 是固定模板，只填这一轮不一样的引用。先把机械检查结果写进工作目录的 `checks.md`，把前几轮人批了「不修」或「开 issue」的条目写进 `wontfix.md`（没有就写「无」）。规则来源照 review-standards 的「规则来源：只认写下来的」列。命令拒绝时照它说的补齐再跑。不写死模型名；重档传 `--tier t3`、轻档传 `--tier t2`（读取 `dyna env` 对应档位，不写死 `--effort` 免得盖掉档位内强度；未配置时自动回退既有行为，由 `--exclude-provider self` 在 PATH 上挑与当前会话不同家族的可用 provider；需临时覆盖可追加 `--provider` / `--model` / `--effort`）。两档都：
 
 - **沙箱保持默认只读**，不加 `--sandbox workspace-write`；模板里也已写明只读。
 - 超时退出 124 并结束整个进程组，那一轴记为「未完成」。启动失败、非零退出、没有结果都算未完成，**未完成不等于没问题**。
@@ -49,8 +49,8 @@ dyna agent review prompt standards <工作目录>/standards-prompt.md worktree=<
 然后**并行**在后台起两个进程，各自等它退出：
 
 ```
-dyna agent review run --exclude-provider self --effort high --prompt-file <工作目录>/spec-prompt.md --cwd <worktree> --out <工作目录>/spec-out.md
-dyna agent review run --exclude-provider self --effort high --prompt-file <工作目录>/standards-prompt.md --cwd <worktree> --out <工作目录>/standards-out.md
+dyna agent review run --tier t3 --exclude-provider self --prompt-file <工作目录>/spec-prompt.md --cwd <worktree> --out <工作目录>/spec-out.md
+dyna agent review run --tier t3 --exclude-provider self --prompt-file <工作目录>/standards-prompt.md --cwd <worktree> --out <工作目录>/standards-out.md
 ```
 
 - 命令自带 20 分钟超时。**20 分钟是总预算，从这两个进程起跑的那一刻算，两轴评审与等 UI 走查结果共用**，不是各 20 分钟。
@@ -59,7 +59,7 @@ dyna agent review run --exclude-provider self --effort high --prompt-file <工�
 
 ```
 dyna agent review prompt light <工作目录>/light-prompt.md worktree=<worktree> base=<merge-base> spec=<spec 路径> tickets=<工单目录> rules=<规则来源的路径，逗号隔开> checks=<工作目录>/checks.md wontfix=<工作目录>/wontfix.md
-dyna agent review run --exclude-provider self --effort medium --timeout 10m --prompt-file <工作目录>/light-prompt.md --cwd <worktree> --out <工作目录>/light-out.md
+dyna agent review run --tier t2 --exclude-provider self --timeout 10m --prompt-file <工作目录>/light-prompt.md --cwd <worktree> --out <工作目录>/light-out.md
 ```
 
 - 输出是一个 `{"spec": [...], "standards": [...]}`：拆成两组候选，`spec` 当 Spec 进程的输出、`standards` 当 Standards 进程的输出，往下核实、去重、校验、分开编号照旧。进程未完成，两轴都记「未完成」。

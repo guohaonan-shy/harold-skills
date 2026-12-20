@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // FileName is the settings file in home's root directory.
@@ -53,6 +54,7 @@ const (
 	KindSkip     KeyKind = "skip"
 	KindStatusID KeyKind = "status-id"
 	KindOptToken KeyKind = "opt-token"
+	KindTier     KeyKind = "tier"
 )
 
 const (
@@ -72,7 +74,38 @@ const (
 	KeyOrcaStatusInDesign = "orca.status.in-design"
 	// DefaultOrcaStatusInDesign is the default board column id for in-design in Orca.
 	DefaultOrcaStatusInDesign = "status-7"
+	// KeyTierT1 is the dyna env key for the t1 model tier triple.
+	KeyTierT1 = "tier.t1"
+	// KeyTierT2 is the dyna env key for the t2 model tier triple.
+	KeyTierT2 = "tier.t2"
+	// KeyTierT3 is the dyna env key for the t3 model tier triple.
+	KeyTierT3 = "tier.t3"
+	// KeyTierT4 is the dyna env key for the t4 model tier triple.
+	KeyTierT4 = "tier.t4"
 )
+
+// TierSpec is a parsed provider:model[:effort] triple for a model tier.
+type TierSpec struct {
+	Provider string `json:"provider,omitempty"`
+	Model    string `json:"model,omitempty"`
+	Effort   string `json:"effort,omitempty"`
+}
+
+// IsEmpty reports whether no provider:model[:effort] triple is configured.
+func (t TierSpec) IsEmpty() bool {
+	return t.Provider == "" && t.Model == "" && t.Effort == ""
+}
+
+// String formats the normalized triple, or returns "" when empty.
+func (t TierSpec) String() string {
+	if t.IsEmpty() {
+		return ""
+	}
+	if t.Effort == "" {
+		return t.Provider + ":" + t.Model
+	}
+	return t.Provider + ":" + t.Model + ":" + t.Effort
+}
 
 // KeySpec describes one key in the closed set.
 type KeySpec struct {
@@ -87,6 +120,12 @@ type KeySpec struct {
 var (
 	// Dispatches are the valid states in dispatch.periods.
 	Dispatches = []string{"triage", "in-design", "todo"}
+	// TierNames are the valid model tier names in ascending order.
+	TierNames = []string{"t1", "t2", "t3", "t4"}
+	// ValidTierProviders are the canonical providers accepted in tier triples.
+	ValidTierProviders = []string{"claude", "codex", "antigravity"}
+	// ValidTierEfforts are the canonical effort levels accepted in tier triples.
+	ValidTierEfforts = []string{"none", "low", "medium", "high", "xhigh", "max"}
 
 	envVarReplacer = strings.NewReplacer(".", "_", "-", "_")
 
@@ -104,6 +143,10 @@ var (
 		{Name: KeyOrcaStatusBlocked, Kind: KindStatusID, EnvVar: EnvVarName(KeyOrcaStatusBlocked), Default: DefaultOrcaStatusBlocked, HasDefault: true},
 		{Name: KeyOrcaStatusInDesign, Kind: KindStatusID, EnvVar: EnvVarName(KeyOrcaStatusInDesign), Default: DefaultOrcaStatusInDesign, HasDefault: true},
 		{Name: "runtime", Kind: KindRuntime, EnvVar: EnvVarName("runtime"), HasDefault: false, HasMarker: true},
+		{Name: KeyTierT1, Kind: KindTier, EnvVar: EnvVarName(KeyTierT1), Default: "", HasDefault: true},
+		{Name: KeyTierT2, Kind: KindTier, EnvVar: EnvVarName(KeyTierT2), Default: "", HasDefault: true},
+		{Name: KeyTierT3, Kind: KindTier, EnvVar: EnvVarName(KeyTierT3), Default: "", HasDefault: true},
+		{Name: KeyTierT4, Kind: KindTier, EnvVar: EnvVarName(KeyTierT4), Default: "", HasDefault: true},
 	}
 
 	keyIndex = func() map[string]KeySpec {
@@ -197,6 +240,12 @@ func Validate(key, raw string, rt RuntimeSource) (any, string, error) {
 			return nil, "", fmt.Errorf("「%s」不能包含空白字符", raw)
 		}
 		return s, s, nil
+	case KindTier:
+		_, disp, err := ParseTier(raw)
+		if err != nil {
+			return nil, "", err
+		}
+		return disp, disp, nil
 	case KindRuntime:
 		name := strings.TrimSpace(raw)
 		if name == "" {
@@ -220,6 +269,60 @@ func Validate(key, raw string, rt RuntimeSource) (any, string, error) {
 	default:
 		return nil, "", unknownKeyErr(key)
 	}
+}
+
+// TierKey maps a tier name (t1–t4, case-insensitive) to its dyna env key.
+func TierKey(tier string) (string, error) {
+	norm := strings.ToLower(strings.TrimSpace(tier))
+	switch norm {
+	case "t1":
+		return KeyTierT1, nil
+	case "t2":
+		return KeyTierT2, nil
+	case "t3":
+		return KeyTierT3, nil
+	case "t4":
+		return KeyTierT4, nil
+	default:
+		return "", fmt.Errorf("不认识的档位「%s」；允许的档位：%s", tier, strings.Join(TierNames, ", "))
+	}
+}
+
+// ParseTier parses and normalizes a provider:model[:effort] triple (empty string allowed).
+func ParseTier(raw string) (TierSpec, string, error) {
+	if raw == "" {
+		return TierSpec{}, "", nil
+	}
+	if strings.IndexFunc(raw, unicode.IsSpace) >= 0 {
+		return TierSpec{}, "", fmt.Errorf("档位值「%s」不能包含空白字符", raw)
+	}
+	parts := strings.Split(raw, ":")
+	if len(parts) != 2 && len(parts) != 3 {
+		return TierSpec{}, "", fmt.Errorf("档位值「%s」格式不对：必须为 provider:model 或 provider:model:effort", raw)
+	}
+	provider := strings.ToLower(parts[0])
+	if provider == "agy" {
+		provider = "antigravity"
+	}
+	if !containsStr(ValidTierProviders, provider) {
+		return TierSpec{}, "", fmt.Errorf("不合法的 provider「%s」；允许的值：%s（别名 agy）", parts[0], strings.Join(ValidTierProviders, ", "))
+	}
+	model := parts[1]
+	if model == "" {
+		return TierSpec{}, "", fmt.Errorf("档位值「%s」缺少 model：格式为 provider:model 或 provider:model:effort", raw)
+	}
+	var effort string
+	if len(parts) == 3 {
+		effort = strings.ToLower(parts[2])
+		if effort == "" {
+			return TierSpec{}, "", fmt.Errorf("档位值「%s」含多余冒号或 effort 为空；允许的 effort：%s", raw, strings.Join(ValidTierEfforts, ", "))
+		}
+		if !containsStr(ValidTierEfforts, effort) {
+			return TierSpec{}, "", fmt.Errorf("不合法的 effort「%s」；允许的值：%s", parts[2], strings.Join(ValidTierEfforts, ", "))
+		}
+	}
+	spec := TierSpec{Provider: provider, Model: model, Effort: effort}
+	return spec, spec.String(), nil
 }
 
 // ParseCap parses a positive integer or 「不设」.
