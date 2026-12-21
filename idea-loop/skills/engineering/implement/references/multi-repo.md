@@ -4,7 +4,7 @@
 
 ## 派工
 
-**派工隔离方式**：省略原生 worktree 隔离参数，在派工消息中写明：执行方对每个涉及仓库用 `dyna worktree add` 自建独立 worktree。
+**派工隔离方式**：按 `dyna runtime show 子代理` 的角色表；派工消息写明由执行方用 `dyna worktree add` 自建独立 worktree。
 
 「派工」那张列表照给，再给这张的每个仓库三样：
 
