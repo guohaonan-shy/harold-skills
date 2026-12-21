@@ -542,6 +542,7 @@ type AblationTrial struct {
 // AblationResult is the JSON contract written to `<runDir>/ablation-result.json`.
 type AblationResult struct {
 	Mode         string                `json:"mode"`
+	Harness      string                `json:"harness,omitempty"`
 	RunID        string                `json:"runId"`
 	RunDir       string                `json:"runDir"`
 	Target       string                `json:"target"`
@@ -593,12 +594,17 @@ func FormatAblationReport(res AblationResult) string {
 		"- **用例**：" + strings.Join(caseParts, "、"),
 		fmt.Sprintf("- **次数**：每用例「带」「不带」各 %d 次（共 %d 次成对盲测），判官答用例自己的是/否题", res.RunsPerCase, len(res.Trials)),
 		"- **归类**：带全是、不带全是 → 已内化，可删候选；带全是、不带全否 → 有用；带全是、不带部分是 → 不定，保留；带不全是 → 退化候选",
+	}
+	if res.Harness != "" && res.Harness != HarnessClaude {
+		lines = append(lines, "- **被测**："+HarnessLabel(res.Harness))
+	}
+	lines = append(lines,
 		"",
 		"## 逐个用例",
 		"",
 		"| 用例 | 带（答是/有效） | 不带（答是/有效） | 有效次数 | 归类 |",
 		"|---|---:|---:|---:|---|",
-	}
+	)
 	for _, v := range res.CaseVerdicts {
 		lines = append(lines, fmt.Sprintf("| `%s` | %d/%d | %d/%d | %d/%d | %s |",
 			v.Case, v.Baseline.Yes, v.Baseline.Valid, v.Ablated.Yes, v.Ablated.Valid, v.Baseline.Valid, v.Runs, v.Label))
@@ -638,14 +644,9 @@ func FormatAblationReport(res AblationResult) string {
 		if t.BaselineReads != nil {
 			reads = strconv.Itoa(t.BaselineReads.TotalReads)
 		}
-		judge := t.Judge
-		switch t.Judge {
-		case "codex":
-			judge = "Codex"
-		case "claude":
-			judge = "Claude"
-		case "":
-			judge = "?"
+		judge := "?"
+		if t.Judge != "" {
+			judge = FormatJudgeLabel(t.Judge, res.Harness)
 		}
 		lines = append(lines, fmt.Sprintf("| %d | `%s` | %s | %s | %s | %s | %s |",
 			t.Trial, t.Case, mapping, answerLabel(t.Verdicts, true), answerLabel(t.Verdicts, false), reads, judge))

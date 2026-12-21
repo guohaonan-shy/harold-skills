@@ -26,6 +26,7 @@ func Clock(t time.Time) string {
 // ReplayCaseRecord is one case's result as rendered into a review loop entry.
 type ReplayCaseRecord struct {
 	Case      string
+	Harness   string
 	Outcome   string
 	Reason    string
 	Judge     string
@@ -306,12 +307,11 @@ func describeCase(r ReplayCaseRecord) []string {
 		fmt.Sprintf("- `%s`：%s", r.Case, label),
 		"  - " + r.Reason,
 	}
+	if r.Harness != "" {
+		lines = append(lines, "  - 被测："+HarnessLabel(r.Harness))
+	}
 	if r.Judge != "" {
-		jLabel := judgeLabels[r.Judge]
-		if jLabel == "" {
-			jLabel = r.Judge
-		}
-		lines = append(lines, "  - 评委："+jLabel)
+		lines = append(lines, "  - 评委："+FormatJudgeLabel(r.Judge, r.Harness))
 	}
 	if ex := DescribeExercised(r.Exercised); ex != "" {
 		lines = append(lines, "  - 改动核对："+ex)

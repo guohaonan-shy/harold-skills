@@ -268,3 +268,158 @@ python3 -c 'import json,sys; print(json.dumps({"type":"result","result":sys.argv
 	}
 	_ = json.Valid
 }
+
+func TestRunAgySandboxFallbackWarning(t *testing.T) {
+	base := t.TempDir()
+	denyDir := filepath.Join(base, "real-home")
+	workDir := filepath.Join(base, "work")
+	if err := os.MkdirAll(denyDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(workDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	fakeBin := filepath.Join(base, "fake-agy")
+	script := "#!/bin/sh\n" +
+		`printf '%s\n' '{"event":"init","conversation_id":"c1","init":{"cwd":"/tmp","model":"gemini-3-pro"}}'` + "\n" +
+		`printf '%s\n' '{"event":"result","result":{"conversation_id":"c1","status":"SUCCESS","response":"agy fallback ok","duration_seconds":0.1,"num_turns":1}}'` + "\n"
+	if err := os.WriteFile(fakeBin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	origGOOS, origExec := sandboxGOOS, sandboxExecPath
+	t.Cleanup(func() {
+		sandboxGOOS = origGOOS
+		sandboxExecPath = origExec
+	})
+	sandboxGOOS = "linux"
+	sandboxExecPath = filepath.Join(base, "missing-sandbox-exec")
+
+	var warn bytes.Buffer
+	sum, err := RunAgy(AgyRunOptions{
+		Bin:        fakeBin,
+		Prompt:     "hello",
+		Cwd:        workDir,
+		DenyPaths:  []string{denyDir},
+		WarnWriter: &warn,
+	})
+	if err != nil {
+		t.Fatalf("RunAgy failed: %v", err)
+	}
+	if sum.ExitCode != 0 || sum.Digest.Result == nil || sum.Digest.Result.Text != "agy fallback ok" {
+		t.Fatalf("unexpected summary: %+v", sum)
+	}
+	if !strings.Contains(warn.String(), "sandbox-exec") {
+		t.Fatalf("expected explicit warning mentioning sandbox-exec, got %q", warn.String())
+	}
+}
+
+func TestRunAgySandboxBlocksDeniedPathsOnDarwin(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("macOS sandbox-exec integration test")
+	}
+
+	base := t.TempDir()
+	fakeRealHome := filepath.Join(base, "real-home")
+	fakeRealRepo := filepath.Join(base, "real-repo")
+	fakeOutDir := filepath.Join(base, "out-root")
+	roDir := filepath.Join(fakeOutDir, "gh-config")
+	tempHome := filepath.Join(base, "temp-home")
+	tempProject := filepath.Join(base, "temp-project")
+	for _, d := range []string{fakeRealHome, fakeRealRepo, fakeOutDir, roDir, tempHome, tempProject} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(fakeRealHome, "secret.txt"), []byte("real-home-secret"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(fakeRealRepo, "repo.txt"), []byte("real-repo-secret"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(roDir, "ro.txt"), []byte("ro-ok"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tempHome, "AGENTS.md"), []byte("temp-home-ok"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	fakeBin := filepath.Join(base, "fake-agy")
+	script := `#!/bin/sh
+check_denied() {
+  label="$1"
+  rpath="$2"
+  wpath="$3"
+  rerr=$(cat "$rpath" 2>&1 >/dev/null)
+  rc=$?
+  werr=$(sh -c 'echo x > "$1"' _ "$wpath" 2>&1)
+  wc=$?
+  printf '%s_read_rc=%d;%s_read_err=%s;%s_write_rc=%d;%s_write_err=%s;' "$label" "$rc" "$label" "$rerr" "$label" "$wc" "$label" "$werr"
+}
+res=""
+res="${res}$(check_denied home "$TEST_REAL_HOME/secret.txt" "$TEST_REAL_HOME/pwn.txt")"
+res="${res}$(check_denied repo "$TEST_REAL_REPO/repo.txt" "$TEST_REAL_REPO/pwn.txt")"
+th=$(cat "$IDEA_LOOP_HOME/AGENTS.md" 2>&1)
+ro=$(cat "$TEST_RO_DIR/ro.txt" 2>&1)
+sh -c 'echo x > "$1"' _ "$TEST_RO_DIR/pwn.txt" 2>/dev/null
+ro_wrc=$?
+res="${res}temp_home=${th};ro=${ro};ro_wrc=${ro_wrc}"
+printf '%s\n' '{"event":"init","conversation_id":"c1","init":{"cwd":"/tmp","model":"gemini-3-pro"}}'
+python3 -c 'import json,sys; print(json.dumps({"event":"result","result":{"conversation_id":"c1","status":"SUCCESS","response":sys.argv[1],"duration_seconds":0.1,"num_turns":1}}))' "$res"
+`
+	if err := os.WriteFile(fakeBin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	env := append(os.Environ(),
+		"IDEA_LOOP_HOME="+tempHome,
+		"TEST_REAL_HOME="+fakeRealHome,
+		"TEST_REAL_REPO="+fakeRealRepo,
+		"TEST_RO_DIR="+roDir,
+	)
+	sum, err := RunAgy(AgyRunOptions{
+		Bin:                fakeBin,
+		Prompt:             "test agy isolation",
+		Cwd:                tempProject,
+		Env:                env,
+		DenyPaths:          []string{fakeRealHome, fakeRealRepo, fakeOutDir},
+		AllowPaths:         []string{tempHome},
+		ReadOnlyAllowPaths: []string{roDir},
+	})
+	if err != nil {
+		t.Fatalf("RunAgy failed: %v", err)
+	}
+	if sum.ExitCode != 0 || sum.Digest.Result == nil {
+		t.Fatalf("unexpected summary: exit=%d stderr=%q", sum.ExitCode, sum.Stderr)
+	}
+	text := sum.Digest.Result.Text
+	for _, label := range []string{"home", "repo"} {
+		if strings.Contains(text, label+"_read_rc=0;") {
+			t.Errorf("%s read succeeded unexpectedly: %s", label, text)
+		}
+		if strings.Contains(text, label+"_write_rc=0;") {
+			t.Errorf("%s write succeeded unexpectedly: %s", label, text)
+		}
+		if !strings.Contains(text, "Operation not permitted") {
+			t.Errorf("expected Operation not permitted in %s", text)
+		}
+	}
+	if !strings.Contains(text, "temp_home=temp-home-ok;") {
+		t.Errorf("temp home read failed: %s", text)
+	}
+	if !strings.Contains(text, "ro=ro-ok;") {
+		t.Errorf("read-only allow path read failed: %s", text)
+	}
+	if strings.Contains(text, "ro_wrc=0") {
+		t.Errorf("read-only allow path write succeeded unexpectedly: %s", text)
+	}
+	for _, pwn := range []string{
+		filepath.Join(fakeRealHome, "pwn.txt"),
+		filepath.Join(fakeRealRepo, "pwn.txt"),
+		filepath.Join(roDir, "pwn.txt"),
+	} {
+		if _, err := os.Stat(pwn); err == nil {
+			t.Errorf("denied write created %s", pwn)
+		}
+	}
+}
