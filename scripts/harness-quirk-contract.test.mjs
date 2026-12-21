@@ -131,6 +131,66 @@ function antigravitySubagentModel(root, plugin) {
   return hits;
 }
 
+const CODEX_COMPATIBLE_MATCHER_PART = /^(Bash|Write|Edit|mcp__.*)$/;
+const NON_CODEX_PLUGIN_ROOT_VAR = /\$\{?(?:CODEX_PLUGIN_ROOT|ANTIGRAVITY_PLUGIN_ROOT|GEMINI_PLUGIN_ROOT)\}?/;
+
+function findLineIndex(lines, needle, startAt = 0) {
+  for (let i = startAt; i < lines.length; i++) {
+    if (lines[i].includes(needle)) return i;
+  }
+  return 0;
+}
+
+function codexHookCompatibility(root, plugin) {
+  const dir = join(root, plugin);
+  if (!existsSync(join(dir, '.codex-plugin', 'plugin.json'))) return [];
+  const hooksPath = join(dir, 'hooks', 'hooks.json');
+  if (!existsSync(hooksPath)) return [];
+  const raw = readFileSync(hooksPath, 'utf8');
+  const lines = raw.split('\n');
+  const rel = relative(root, hooksPath);
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (err) {
+    return [{ file: rel, line: 0, text: lines[0] ?? '', fix: `invalid JSON in hooks.json: ${err.message}` }];
+  }
+  const hits = [];
+  const hooksMap = parsed?.hooks ?? {};
+  for (const [eventName, entries] of Object.entries(hooksMap)) {
+    if (!Array.isArray(entries)) continue;
+    for (const entry of entries) {
+      if (typeof entry?.matcher === 'string' && entry.matcher.length > 0) {
+        const badParts = entry.matcher.split('|').filter((p) => !CODEX_COMPATIBLE_MATCHER_PART.test(p));
+        if (badParts.length > 0) {
+          const line = findLineIndex(lines, `"matcher": "${entry.matcher}"`);
+          hits.push({
+            file: rel,
+            line,
+            text: lines[line] ?? entry.matcher,
+            fix: `${eventName} matcher "${entry.matcher}" contains Codex-incompatible tool(s) (${badParts.join(', ')}): use Bash, Write|Edit, or mcp__*`,
+          });
+        }
+      }
+      if (!Array.isArray(entry?.hooks)) continue;
+      for (const h of entry.hooks) {
+        if (typeof h?.command !== 'string') continue;
+        const m = h.command.match(NON_CODEX_PLUGIN_ROOT_VAR);
+        if (m) {
+          const line = findLineIndex(lines, m[0]);
+          hits.push({
+            file: rel,
+            line,
+            text: lines[line] ?? h.command,
+            fix: `Codex plugin hooks expand CLAUDE_PLUGIN_ROOT (not ${m[0]}): replace with \${CLAUDE_PLUGIN_ROOT}`,
+          });
+        }
+      }
+    }
+  }
+  return hits;
+}
+
 const QUIRKS = [
   {
     harness: 'Codex',
@@ -138,6 +198,13 @@ const QUIRKS = [
     what: 'Codex does not read disable-model-invocation; it reads policy.allow_implicit_invocation in the skill\'s agents/openai.yaml',
     source: 'issue #720; codex-cli 0.175.0 binary has no parser for disable-model-invocation; Codex\'s own ~/.codex/skills/.system/review-agent/agents/openai.yaml writes policy: allow_implicit_invocation: false',
     check: codexInvocationPolicy,
+  },
+  {
+    harness: 'Codex',
+    quirk: 'hook compatibility',
+    what: 'Codex plugin hooks expand CLAUDE_PLUGIN_ROOT (not CODEX_PLUGIN_ROOT / ANTIGRAVITY_PLUGIN_ROOT) and match Bash, Write|Edit, or mcp__* tools',
+    source: 'issue #780; OpenAI Codex Hooks docs and codex-cli 0.175.0 first-hand test confirm native hooks/hooks.json support with CLAUDE_PLUGIN_ROOT and Bash / Write|Edit / mcp__.* matchers',
+    check: codexHookCompatibility,
   },
   {
     harness: 'Antigravity',
@@ -323,17 +390,72 @@ test('Antigravity: skills/ and agents/ are scanned too, other directories are no
   }, (root) => assert.equal(scan(root).length, 2));
 });
 
+// ---------- Codex: hook compatibility ----------
+
+test('Codex: hooks.json with CLAUDE_PLUGIN_ROOT and Bash / Write|Edit / mcp__* matchers passes', () => {
+  withFixture({
+    'sample/.codex-plugin/plugin.json': manifest,
+    'sample/hooks/hooks.json': JSON.stringify({
+      hooks: {
+        SessionStart: [{ hooks: [{ type: 'command', command: '"${CLAUDE_PLUGIN_ROOT}/bin/dyna" runtime inject runtime --hook' }] }],
+        PreToolUse: [
+          { matcher: 'Bash', hooks: [{ type: 'command', command: '"${CLAUDE_PLUGIN_ROOT}/bin/dyna" issues guard --hook' }] },
+          { matcher: 'mcp__.*linear.*__.*', hooks: [{ type: 'command', command: '"${CLAUDE_PLUGIN_ROOT}/bin/dyna" issues guard --hook' }] },
+        ],
+        PostToolUse: [{ matcher: 'Write|Edit', hooks: [{ type: 'command', command: '"${CLAUDE_PLUGIN_ROOT}/bin/dyna" spec check --hook' }] }],
+      },
+    }, null, 2),
+  }, (root) => assert.deepEqual(scan(root), []));
+});
+
+test('Codex: hooks.json with non-Codex plugin root var or incompatible matcher reports violations', () => {
+  withFixture({
+    'sample/.codex-plugin/plugin.json': manifest,
+    'sample/hooks/hooks.json': JSON.stringify({
+      hooks: {
+        PreToolUse: [
+          { matcher: 'Agent', hooks: [{ type: 'command', command: '"${CODEX_PLUGIN_ROOT}/bin/dyna" issues guard --hook' }] },
+        ],
+        PostToolUse: [
+          { matcher: 'Write|NotebookEdit', hooks: [{ type: 'command', command: '"${ANTIGRAVITY_PLUGIN_ROOT}/libexec/dyna" design lint --hook' }] },
+        ],
+      },
+    }, null, 2),
+  }, (root) => {
+    const hits = scan(root);
+    assert.equal(hits.length, 4, hits.join('\n'));
+    assert.match(hits[0], /^sample\/hooks\/hooks\.json:\d+  Codex\/hook compatibility  .*"Agent".*-> .*Codex-incompatible/);
+    assert.match(hits[1], /^sample\/hooks\/hooks\.json:\d+  Codex\/hook compatibility  .*CODEX_PLUGIN_ROOT.*-> .*CLAUDE_PLUGIN_ROOT/);
+    assert.match(hits[2], /^sample\/hooks\/hooks\.json:\d+  Codex\/hook compatibility  .*"Write\|NotebookEdit".*-> .*NotebookEdit/);
+    assert.match(hits[3], /^sample\/hooks\/hooks\.json:\d+  Codex\/hook compatibility  .*ANTIGRAVITY_PLUGIN_ROOT.*-> .*CLAUDE_PLUGIN_ROOT/);
+  });
+});
+
+test('Codex: hooks.json in a plugin without a Codex manifest is not checked by the Codex hook row', () => {
+  withFixture({
+    'sample/.claude-plugin/plugin.json': manifest,
+    'sample/hooks/hooks.json': JSON.stringify({
+      hooks: {
+        PreToolUse: [{ matcher: 'Agent', hooks: [{ type: 'command', command: '"${CODEX_PLUGIN_ROOT}/bin/dyna" check' }] }],
+      },
+    }, null, 2),
+  }, (root) => assert.deepEqual(scan(root), []));
+});
+
 // ---------- real repository ----------
 
 test('no plugin in this repository violates a known harness quirk', () => {
-  assert.ok(pluginDirsOf(repoRoot).includes('idea-loop'));
+  const plugins = pluginDirsOf(repoRoot);
+  for (const name of ['idea-loop', 'design-studio', 'seo-expert']) {
+    assert.ok(plugins.includes(name), `expected plugin ${name} in repo`);
+  }
   const hits = scan(repoRoot);
   assert.deepEqual(hits, [], `\n${hits.join('\n')}`);
 });
 
 function copyOfPlugin(plugin) {
   const root = mkdtempSync(join(tmpdir(), 'harness-quirk-real-'));
-  for (const sub of [...MANIFEST_DIRS, 'skills', 'agents', 'runtime']) {
+  for (const sub of [...MANIFEST_DIRS, 'skills', 'agents', 'runtime', 'hooks']) {
     if (existsSync(join(repoRoot, plugin, sub))) cpSync(join(repoRoot, plugin, sub), join(root, plugin, sub), { recursive: true });
   }
   return root;
@@ -344,15 +466,21 @@ test('the mistakes this guards against go red on a copy of the real plugin', () 
   try {
     assert.deepEqual(scan(root), []);
     rmSync(join(root, 'idea-loop', 'skills', 'engineering', 'setup', 'agents', 'openai.yaml'));
+    const hooksFile = join(root, 'idea-loop', 'hooks', 'hooks.json');
+    const hooksText = readFileSync(hooksFile, 'utf8');
+    const editedHooks = hooksText.replace('${CLAUDE_PLUGIN_ROOT}', '${CODEX_PLUGIN_ROOT}');
+    assert.notEqual(editedHooks, hooksText, 'CLAUDE_PLUGIN_ROOT not found in hooks.json');
+    writeFileSync(hooksFile, editedHooks);
     const runtime = join(root, 'idea-loop', 'runtime', 'orca-antigravity.md');
     const text = readFileSync(runtime, 'utf8');
     const edited = text.replace(/(\| `issue-triager` \|[^\n]*?`TypeName: "self"`)/, '$1，`Model: "gemini-3.1-pro"`');
     assert.notEqual(edited, text, 'issue-triager row with TypeName: "self" not found in orca-antigravity.md');
     writeFileSync(runtime, edited);
     const hits = scan(root);
-    assert.equal(hits.length, 2, hits.join('\n'));
+    assert.equal(hits.length, 3, hits.join('\n'));
     assert.match(hits[0], /^idea-loop\/skills\/engineering\/setup\/SKILL\.md:\d+  Codex\/invocation policy/);
-    assert.match(hits[1], /^idea-loop\/runtime\/orca-antigravity\.md:\d+  Antigravity\/subagent model tier  .*issue-triager/);
+    assert.match(hits[1], /^idea-loop\/hooks\/hooks\.json:\d+  Codex\/hook compatibility  .*CODEX_PLUGIN_ROOT/);
+    assert.match(hits[2], /^idea-loop\/runtime\/orca-antigravity\.md:\d+  Antigravity\/subagent model tier  .*issue-triager/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
