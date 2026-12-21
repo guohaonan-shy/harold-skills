@@ -4417,7 +4417,7 @@
       "command": "pr loop archive",
       "module": "pr",
       "use": "archive <file> <owner/repo> <pr>",
-      "summary": "把文件里还没在 PR 上的汇报各发成一条评论（有 GitHub App 就用它的身份），本地图先传到证据分支；已发过的不重发",
+      "summary": "把文件里还没在 PR 上的汇报合并发成一条折叠评论（展开最终一轮、超长自动分块；有 GitHub App 就用它的身份），本地图先统一传到证据分支；已发过的不重发",
       "caller": "session",
       "next": "",
       "args": [

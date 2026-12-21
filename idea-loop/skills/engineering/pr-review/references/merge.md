@@ -11,7 +11,7 @@
 1. `dyna pr loop check <loop>` 列出没处理完的条目，再看 PR 描述「要你做的事」还有没有没勾的；有未处理的条目或没勾的就提醒人一句，人仍然说合并就继续。
    报告交出后 PR 目标分支可能又前进了：再做一次 `../SKILL.md`「前提」里「PR 先合入最新目标分支」那一条，有新合入就推送、等 CI 绿，再往下。
 2. **有设计产物就先过「合并前归档」**：只写 `delta/`、跑归档校验，不写 `prod/`；走完再到第 3 步，没有就直接第 3 步。设计定稿时 `commit` 到 home 的参考板或快照就在 `tmp/<spec-slug>/` 里。**归档是合并步骤里的一步，没有钩子替你拦**：在网页上点合并、或在别的会话里合并会绕过第 5 步，所以合并统一在 issue 会话里做；发现已经绕过的，告诉人，再跑一次归档；没人发现的，由每周设计清扫补进档案。只有调研目录的需求不归档：调研页随 `tmp/` 的生命周期删，想早点清就手动删；用进设计的调研结论已经写在意图文件里，随设计一起归档。
-3. **归档 review loop**：`dyna pr loop archive <loop> <owner/repo> <PR 号>`，每份汇报各贴成 PR 上的一条评论，引用的本地图同时上传、换成链接（[`review-loop.md`](review-loop.md)）。中途失败直接重跑，贴过的不会重复。
+3. **归档 review loop**：`dyna pr loop archive <loop> <owner/repo> <PR 号>`，把未归档的条目合并成一条折叠评论（展开最终一轮、其余双层折叠，超长自动分块），引用的本地图同时上传、换成链接（[`review-loop.md`](review-loop.md)）。中途失败直接重跑，归档过的不会重复。
 4. **合并**：`dyna pr merge <owner/repo> <PR 号> --method <合并方式>`，合并方式取 `<项目目录>/DEVELOPMENT.md` 的「分支」节。合并失败就停下告诉人。
 5. **合并成功后做知识库收尾**：下面的「合并后归档并删工单」。合并失败就停下，这一步不做。
 6. **翻 done**：PR 合并后（无论合入主分支还是父集成分支），先 `dyna issues show <docs> <号>` 看阶段：不是 done 才 `dyna issues set <docs> done <号>`（它核「自有 PR 全部合并」，不过就照它说的原因处理；漏翻了，`dyna issues reconcile <docs>` 会补）；已经是 done（平台在合并时关了它，不是 `set` 翻的）且是多仓库项目，跑 `dyna home merge-issue <号>`（合过了什么都不做）。spec 随它覆盖的 issue 全部关闭而了结，不改 spec 自己。若本 issue 还有等发版后在本会话做的收尾（含发版后才在跨平台看板标完成），合并后不直接关会话、交回 `issue-session` 进 `Blocked`（`dyna session block`），跨平台完成标记留到唤醒后执行。

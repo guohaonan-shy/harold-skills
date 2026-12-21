@@ -8,9 +8,11 @@ package pr
 // session he was already in. So every report the loop makes (a Review 汇报: implement's stops and pr-review's
 // rounds are one kind of report) is shown in the session and appended, in the same words, to one file per PR;
 // his rulings and what was done about them are appended under it. The file is the loop's memory: a session that
-// was compacted or reopened reads it and carries on. When Harold says merge, each report is posted to the PR as
-// one plain comment — a record, not a conversation — and the local file is deleted. Layout and wording:
-// skills/engineering/pr-review/references/review-loop.md and review-report.md of the plugin.
+// was compacted or reopened reads it and carries on. When Harold says merge, unarchived entries are merged into
+// one structured PR comment (expanding the final review round, or the last entry if none, and collapsing earlier
+// entries; split into preceding folded comments if over 65,000 characters) — a record, not a conversation — and
+// the local file is deleted. Layout and wording: skills/engineering/pr-review/references/review-loop.md and
+// review-report.md of the plugin.
 //
 // File: <worktree root>/.tmp/review-loop/<PR>.md
 //
@@ -122,12 +124,7 @@ type marker struct {
 	attempt int
 }
 
-// readMarker reads the JSON of an entry or archive marker. ok is false when it is not an object.
-func readMarker(text string) (marker, bool) {
-	var raw map[string]any
-	if err := json.Unmarshal([]byte(text), &raw); err != nil {
-		return marker{}, false
-	}
+func readMarkerMap(raw map[string]any) marker {
 	var m marker
 	m.kind, _ = raw["kind"].(string)
 	m.round, _ = raw["round"].(float64)
@@ -162,7 +159,16 @@ func readMarker(text string) (marker, bool) {
 	if _, isStr := raw["kind"].(string); !isStr {
 		m.kind = "\x00"
 	}
-	return m, true
+	return m
+}
+
+// readMarker reads the JSON of an entry or archive marker. ok is false when it is not an object.
+func readMarker(text string) (marker, bool) {
+	var raw map[string]any
+	if err := json.Unmarshal([]byte(text), &raw); err != nil {
+		return marker{}, false
+	}
+	return readMarkerMap(raw), true
 }
 
 // ParseLoop is the entries of a review-loop file, in order. Lines before the first entry (the title) are ignored.
@@ -298,10 +304,17 @@ func keyOf(kind, from string, round float64, head string, attempt int) string {
 	return k
 }
 
-func archiveMarker(kind string, round int, from, head string, attempt int) string {
+func entryFrom(e Entry) string {
+	if e.Source == "impl" && e.Kind == "review" {
+		return "impl"
+	}
+	return ""
+}
+
+func archiveMarkerJSON(kind string, round int, from, head string, attempt int) string {
 	k, _ := json.Marshal(kind)
 	var b strings.Builder
-	fmt.Fprintf(&b, `<!-- idea-loop-archive {"kind":%s,"round":%d`, k, round)
+	fmt.Fprintf(&b, `{"kind":%s,"round":%d`, k, round)
 	if from != "" {
 		f, _ := json.Marshal(from)
 		fmt.Fprintf(&b, `,"from":%s`, f)
@@ -313,8 +326,20 @@ func archiveMarker(kind string, round int, from, head string, attempt int) strin
 	if attempt > 1 {
 		fmt.Fprintf(&b, `,"attempt":%d`, attempt)
 	}
-	b.WriteString(`} -->`)
+	b.WriteByte('}')
 	return b.String()
+}
+
+func archiveMarker(kind string, round int, from, head string, attempt int) string {
+	return `<!-- idea-loop-archive ` + archiveMarkerJSON(kind, round, from, head, attempt) + ` -->`
+}
+
+func archiveEntriesMarker(entries []Entry) string {
+	parts := make([]string, len(entries))
+	for i, e := range entries {
+		parts[i] = archiveMarkerJSON(e.Kind, e.Round, entryFrom(e), e.Head, e.Attempt)
+	}
+	return `<!-- idea-loop-archive {"entries":[` + strings.Join(parts, ",") + `]} -->`
 }
 
 // ArchiveMarker is the line that marks a comment as the archive of one entry.
@@ -322,31 +347,38 @@ func ArchiveMarker(kind string, round int, from string) string {
 	return archiveMarker(kind, round, from, "", 0)
 }
 
+func markPosted(posted map[string]bool, rec marker) {
+	from := ""
+	if rec.hasFr {
+		from = rec.from
+	}
+	posted[keyOf(rec.kind, from, rec.round, rec.head, rec.attempt)] = true
+}
+
 // ToArchive is the entries not yet posted to the PR, judged by the markers on its existing comments (their bodies).
+// Both legacy single-entry markers and merged multi-entry list markers are recognized.
 func ToArchive(entries []Entry, comments []string) []Entry {
 	posted := map[string]bool{}
 	for _, c := range comments {
-		m := archivedRe.FindStringSubmatch(c)
-		if m == nil {
-			continue
+		for _, m := range archivedRe.FindAllStringSubmatch(c, -1) {
+			var raw map[string]any
+			if err := json.Unmarshal([]byte(m[1]), &raw); err != nil {
+				continue
+			}
+			if list, ok := raw["entries"].([]any); ok {
+				for _, item := range list {
+					if obj, ok := item.(map[string]any); ok {
+						markPosted(posted, readMarkerMap(obj))
+					}
+				}
+				continue
+			}
+			markPosted(posted, readMarkerMap(raw))
 		}
-		rec, ok := readMarker(m[1])
-		if !ok {
-			continue
-		}
-		from := ""
-		if rec.hasFr {
-			from = rec.from
-		}
-		posted[keyOf(rec.kind, from, rec.round, rec.head, rec.attempt)] = true
 	}
 	var out []Entry
 	for _, e := range entries {
-		from := ""
-		if e.Source == "impl" && e.Kind == "review" {
-			from = "impl"
-		}
-		if !posted[keyOf(e.Kind, from, float64(e.Round), e.Head, e.Attempt)] {
+		if !posted[keyOf(e.Kind, entryFrom(e), float64(e.Round), e.Head, e.Attempt)] {
 			out = append(out, e)
 		}
 	}
@@ -381,32 +413,209 @@ func WithFigureUrls(body string, urls map[string]string) string {
 	})
 }
 
+func entryLabel(e Entry) string {
+	switch {
+	case e.Kind == "review" && e.Source == "impl":
+		return fmt.Sprintf("实现阶段第 %d 次汇报", e.Round)
+	case e.Kind == "pause":
+		return fmt.Sprintf("第 %d 次停下", e.Round)
+	case e.Kind == "review":
+		return fmt.Sprintf("review 第 %d 轮", e.Round)
+	case e.Kind == "verify":
+		return fmt.Sprintf("全局验证第 %d 轮", e.Round)
+	default:
+		return fmt.Sprintf("规则回放第 %d 次", e.Round)
+	}
+}
+
+func shortHead(head string) string {
+	if len(head) > 7 {
+		return head[:7]
+	}
+	return head
+}
+
+func foldedSummary(e Entry) string {
+	s := entryLabel(e)
+	if e.Kind == "verify" && e.Head != "" {
+		s += fmt.Sprintf("（head %s）", shortHead(e.Head))
+	}
+	if e.Rulings > 0 {
+		s += "（含批示）"
+	}
+	return s
+}
+
+func kindBreakdown(entries []Entry) string {
+	var implCount, verifyCount, reviewCount, replayCount int
+	for _, e := range entries {
+		switch {
+		case e.Source == "impl":
+			implCount++
+		case e.Kind == "verify":
+			verifyCount++
+		case e.Kind == "review":
+			reviewCount++
+		case e.Kind == "replay":
+			replayCount++
+		}
+	}
+	var parts []string
+	if implCount > 0 {
+		parts = append(parts, fmt.Sprintf("实现 %d", implCount))
+	}
+	if verifyCount > 0 {
+		parts = append(parts, fmt.Sprintf("验证 %d", verifyCount))
+	}
+	if reviewCount > 0 {
+		parts = append(parts, fmt.Sprintf("review %d", reviewCount))
+	}
+	if replayCount > 0 {
+		parts = append(parts, fmt.Sprintf("回放 %d", replayCount))
+	}
+	return strings.Join(parts, " · ")
+}
+
+func renderOuterFold(outerSummary string, folded []Entry) string {
+	inner := make([]string, len(folded))
+	for i, e := range folded {
+		// Blank lines inside <details> are required by GitHub Flavored Markdown so nested tables and <details> render.
+		inner[i] = fmt.Sprintf("<details>\n<summary>%s</summary>\n\n%s\n\n</details>", foldedSummary(e), e.Body)
+	}
+	return fmt.Sprintf("<details>\n<summary>%s</summary>\n\n%s\n\n</details>", outerSummary, strings.Join(inner, "\n\n"))
+}
+
+func renderPrefixComment(part int, batch []Entry) string {
+	marker := archiveEntriesMarker(batch)
+	counts := kindBreakdown(batch)
+	note := fmt.Sprintf("> 记录：更早的 review loop 记录（第 %d 部分，共 %d 条：%s），往来在会话里进行，详情已折叠。", part, len(batch), counts)
+	outerSummary := fmt.Sprintf("展开更早记录（第 %d 部分，%d 条：%s）", part, len(batch), counts)
+	return marker + "\n" + note + "\n\n" + renderOuterFold(outerSummary, batch)
+}
+
+func renderFinalComment(folded []Entry, expanded Entry, hasPrefix bool) string {
+	covered := make([]Entry, 0, len(folded)+1)
+	covered = append(covered, folded...)
+	covered = append(covered, expanded)
+	marker := archiveEntriesMarker(covered)
+	counts := kindBreakdown(covered)
+	if len(folded) == 0 {
+		note := fmt.Sprintf("> 记录：本次共归档 1 条（%s），往来在会话里进行，下面是原样记录。", counts)
+		if hasPrefix {
+			note = fmt.Sprintf("> 记录：本评论为最终结论（共 1 条：%s），更早记录见前序归档评论，往来在会话里进行。", counts)
+		}
+		return marker + "\n" + note + "\n\n" + expanded.Body
+	}
+	note := fmt.Sprintf("> 记录：本次共归档 %d 条（%s），往来在会话里进行。最终结论在下方，更早记录已折叠。", len(covered), counts)
+	outerSummary := fmt.Sprintf("展开更早记录（%d 条：%s）", len(folded), kindBreakdown(folded))
+	return marker + "\n" + note + "\n\n" + expanded.Body + "\n\n" + renderOuterFold(outerSummary, folded)
+}
+
+func pickExpandedIndex(entries []Entry) int {
+	for i := len(entries) - 1; i >= 0; i-- {
+		if entries[i].Kind == "review" && entries[i].Source == "review" {
+			return i
+		}
+	}
+	return len(entries) - 1
+}
+
+// ArchiveComment is one rendered PR archive comment and the entries it covers.
+type ArchiveComment struct {
+	Body    string
+	Primary Entry
+	Entries []Entry
+}
+
+// ArchiveComments merges pending review-loop entries into one structured comment (expanding the final review
+// round, or the last entry if there is no review round, and collapsing earlier entries in a two-layer <details>
+// block). When the combined body exceeds the 65,000 UTF-16 character limit, earlier folded entries are split
+// into preceding folded comments so the expanded entry always lands in the final comment. A single entry that
+// exceeds the limit on its own returns an error.
+func ArchiveComments(entries []Entry) ([]ArchiveComment, error) {
+	if len(entries) == 0 {
+		return nil, nil
+	}
+	expIdx := pickExpandedIndex(entries)
+	expanded := entries[expIdx]
+	folded := make([]Entry, 0, len(entries)-1)
+	for i, e := range entries {
+		if i != expIdx {
+			folded = append(folded, e)
+		}
+	}
+
+	if n := jsLen(renderFinalComment(nil, expanded, false)); n > maxComment {
+		return nil, fmt.Errorf("%s is %d characters (limit %d); fold detail in the file before archiving", entryLabel(expanded), n, maxComment)
+	}
+	for _, f := range folded {
+		if n := jsLen(renderPrefixComment(1, []Entry{f})); n > maxComment {
+			return nil, fmt.Errorf("%s is %d characters (limit %d); fold detail in the file before archiving", entryLabel(f), n, maxComment)
+		}
+	}
+
+	if body := renderFinalComment(folded, expanded, false); jsLen(body) <= maxComment {
+		covered := append(append([]Entry{}, folded...), expanded)
+		return []ArchiveComment{{Body: body, Primary: expanded, Entries: covered}}, nil
+	}
+
+	var out []ArchiveComment
+	var batch []Entry
+	var finalFolded []Entry
+	part := 1
+
+	flushBatch := func() {
+		body := renderPrefixComment(part, batch)
+		copied := append([]Entry{}, batch...)
+		out = append(out, ArchiveComment{Body: body, Primary: copied[len(copied)-1], Entries: copied})
+		part++
+		batch = nil
+	}
+
+	for i, f := range folded {
+		if len(batch) == 0 && jsLen(renderFinalComment(folded[i:], expanded, len(out) > 0)) <= maxComment {
+			finalFolded = folded[i:]
+			break
+		}
+		cand := append(append([]Entry{}, batch...), f)
+		if jsLen(renderPrefixComment(part, cand)) <= maxComment {
+			batch = cand
+			continue
+		}
+		flushBatch()
+		if jsLen(renderFinalComment(folded[i:], expanded, true)) <= maxComment {
+			finalFolded = folded[i:]
+			break
+		}
+		batch = []Entry{f}
+	}
+
+	if len(batch) > 0 {
+		if jsLen(renderFinalComment(batch, expanded, len(out) > 0)) <= maxComment {
+			finalFolded = batch
+		} else {
+			flushBatch()
+		}
+	}
+
+	finalBody := renderFinalComment(finalFolded, expanded, len(out) > 0)
+	if n := jsLen(finalBody); n > maxComment {
+		return nil, fmt.Errorf("%s is %d characters (limit %d); fold detail in the file before archiving", entryLabel(expanded), n, maxComment)
+	}
+	covered := append(append([]Entry{}, finalFolded...), expanded)
+	out = append(out, ArchiveComment{Body: finalBody, Primary: expanded, Entries: covered})
+	return out, nil
+}
+
 // ArchiveBody is the comment that archives one entry. It carries no signature, whoever posts it (the repository's
 // GitHub App or the gh login).
 func ArchiveBody(e Entry) (string, error) {
-	impl := e.Kind == "review" && e.Source == "impl"
-	var label string
-	switch {
-	case impl:
-		label = fmt.Sprintf("实现阶段第 %d 次汇报", e.Round)
-	case e.Kind == "pause":
-		label = fmt.Sprintf("第 %d 次停下", e.Round)
-	case e.Kind == "review":
-		label = fmt.Sprintf("review 第 %d 轮", e.Round)
-	case e.Kind == "verify":
-		label = fmt.Sprintf("全局验证第 %d 轮", e.Round)
-	default:
-		label = fmt.Sprintf("规则回放第 %d 次", e.Round)
-	}
-	from := ""
-	if impl {
-		from = "impl"
-	}
+	label := entryLabel(e)
 	note := fmt.Sprintf("> 记录：%s在会话里进行，下面是原样的汇报、批示和处理结果。", label)
 	if e.Kind == "verify" {
 		note = fmt.Sprintf("> 记录：%s在会话里进行，下面是原样的验证记录。", label)
 	}
-	body := archiveMarker(e.Kind, e.Round, from, e.Head, e.Attempt) + "\n" + note + "\n\n" + e.Body
+	body := archiveMarker(e.Kind, e.Round, entryFrom(e), e.Head, e.Attempt) + "\n" + note + "\n\n" + e.Body
 	if n := jsLen(body); n > maxComment {
 		return "", fmt.Errorf("%s is %d characters (limit %d); fold detail in the file before archiving", label, n, maxComment)
 	}

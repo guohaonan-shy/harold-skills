@@ -542,3 +542,212 @@ func TestVerifyRetriesStayInCurrentReviewRoundAndArchiveSeparately(t *testing.T)
 		t.Fatalf("both same-head attempts archived should be idempotent, left: %+v", left)
 	}
 }
+
+func TestArchiveCommentsMergesMultiRoundIntoSingleTwoLayerCollapsedComment(t *testing.T) {
+	text := `# PR #770 的 review loop
+
+<!-- idea-loop-entry {"kind":"review","round":1,"from":"impl"} -->
+## 来自实现 · 第 1 次
+落地 2 张。
+
+### 你的批示（2026-12-20 10:00）
+> 选 A
+
+### 做了什么
+- 按 A 落地
+
+<!-- idea-loop-entry {"kind":"verify","round":1,"head":"abc1234567890"} -->
+## 全局验证 第 1 轮
+| 件 | 结论 |
+|---|---|
+| 1 | 不成立 |
+
+<!-- idea-loop-entry {"kind":"verify","round":1,"head":"def5678901234"} -->
+## 全局验证 第 1 轮
+| 件 | 结论 |
+|---|---|
+| 1 | 成立 |
+
+<!-- idea-loop-entry {"kind":"review","round":1,"tier":"heavy"} -->
+## Review 第 1 轮
+发现 1 项。
+
+### 做了什么
+- 已修
+
+<!-- idea-loop-entry {"kind":"review","round":2,"tier":"light"} -->
+## Review 第 2 轮
+最终全部通过。
+
+### 做了什么
+- 没有要修的
+`
+	entries := parseText(t, text)
+	comments, err := ArchiveComments(entries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(comments) != 1 {
+		t.Fatalf("want 1 merged comment, got %d", len(comments))
+	}
+	c := comments[0]
+	if c.Primary.Kind != "review" || c.Primary.Round != 2 || c.Primary.Source != "review" {
+		t.Fatalf("primary should be final review round 2, got %+v", c.Primary)
+	}
+	body := c.Body
+	if !strings.HasPrefix(body, "<!-- idea-loop-archive ") {
+		t.Fatalf("missing archive marker prefix:\n%s", body)
+	}
+	mustMatch(t, `> 记录：.*5 条.*实现 1 · 验证 2 · review 2`, body)
+	outerIdx := strings.Index(body, "<details>\n<summary>展开更早记录（4 条：实现 1 · 验证 2 · review 1）</summary>")
+	if outerIdx < 0 {
+		t.Fatalf("missing outer details summary with counts:\n%s", body)
+	}
+	expandedPart := body[:outerIdx]
+	if !strings.Contains(expandedPart, "最终全部通过。") {
+		t.Fatalf("expected final review round 2 in expanded part:\n%s", expandedPart)
+	}
+	foldedPart := body[outerIdx:]
+	wantSummaries := []string{
+		"<summary>实现阶段第 1 次汇报（含批示）</summary>",
+		"<summary>全局验证第 1 轮（head abc1234）</summary>",
+		"<summary>全局验证第 1 轮（head def5678）</summary>",
+		"<summary>review 第 1 轮</summary>",
+	}
+	pos := 0
+	for _, s := range wantSummaries {
+		idx := strings.Index(foldedPart[pos:], s)
+		if idx < 0 {
+			t.Fatalf("missing inner summary %q in chronological order:\n%s", s, foldedPart)
+		}
+		pos += idx + len(s)
+	}
+	if strings.Count(foldedPart, "</summary>\n\n") != strings.Count(foldedPart, "</summary>") {
+		t.Fatalf("every </summary> must be followed by a blank line:\n%s", foldedPart)
+	}
+	if strings.Count(foldedPart, "\n\n</details>") != strings.Count(foldedPart, "</details>") {
+		t.Fatalf("every </details> must be preceded by a blank line:\n%s", foldedPart)
+	}
+	if left := ToArchive(entries, []string{body}); len(left) != 0 {
+		t.Fatalf("merged archive marker must cover all entries, left: %+v", left)
+	}
+}
+
+func TestArchiveCommentsSingleEntryAndFallbackWithoutReview(t *testing.T) {
+	single := parseText(t, `<!-- idea-loop-entry {"kind":"verify","round":1,"head":"abc1234"} -->
+## 全局验证 第 1 轮
+全部成立
+`)
+	comments, err := ArchiveComments(single)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(comments) != 1 {
+		t.Fatalf("want 1 comment, got %d", len(comments))
+	}
+	if strings.Contains(comments[0].Body, "<details>") {
+		t.Fatalf("single entry must not render an empty outer collapse:\n%s", comments[0].Body)
+	}
+	if !strings.Contains(comments[0].Body, "全部成立") {
+		t.Fatalf("single entry body missing:\n%s", comments[0].Body)
+	}
+
+	noReviewRound := parseText(t, `<!-- idea-loop-entry {"kind":"review","round":1,"from":"impl"} -->
+## 来自实现 · 第 1 次
+实现汇报
+
+<!-- idea-loop-entry {"kind":"verify","round":1,"head":"abc1234"} -->
+## 全局验证 第 1 轮
+验证通过
+`)
+	comments, err = ArchiveComments(noReviewRound)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(comments) != 1 {
+		t.Fatalf("want 1 comment, got %d", len(comments))
+	}
+	if comments[0].Primary.Kind != "verify" {
+		t.Fatalf("fallback primary should be last entry (verify), got %+v", comments[0].Primary)
+	}
+	outerIdx := strings.Index(comments[0].Body, "<details>")
+	if outerIdx < 0 {
+		t.Fatalf("expected outer details for folded impl entry:\n%s", comments[0].Body)
+	}
+	if !strings.Contains(comments[0].Body[:outerIdx], "验证通过") {
+		t.Fatalf("last entry should be expanded:\n%s", comments[0].Body)
+	}
+	if !strings.Contains(comments[0].Body[outerIdx:], "实现阶段第 1 次汇报") {
+		t.Fatalf("impl entry should be folded:\n%s", comments[0].Body)
+	}
+}
+
+func TestArchiveCommentsSplitsOverLimitAndSupportsResumeAndRejectsOversizedSingleEntry(t *testing.T) {
+	big1 := strings.Repeat("a", 28000)
+	big2 := strings.Repeat("b", 28000)
+	big3 := strings.Repeat("c", 28000)
+	entries := []Entry{
+		{Kind: "verify", Round: 1, Source: "verify", Head: "aaa1111", Body: "## V1\n" + big1},
+		{Kind: "verify", Round: 2, Source: "verify", Head: "bbb2222", Body: "## V2\n" + big2},
+		{Kind: "review", Round: 1, Source: "review", Body: "## R1\n" + big3},
+	}
+	comments, err := ArchiveComments(entries)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(comments) < 2 {
+		t.Fatalf("expected split into multiple comments, got %d", len(comments))
+	}
+	for i, c := range comments {
+		if n := jsLen(c.Body); n > maxComment {
+			t.Fatalf("chunk %d exceeds limit: %d > %d", i, n, maxComment)
+		}
+		if !strings.HasPrefix(c.Body, "<!-- idea-loop-archive ") {
+			t.Fatalf("chunk %d missing marker", i)
+		}
+	}
+	if !strings.Contains(comments[0].Body, "第 1 部分") || !strings.Contains(comments[0].Body, "<details>") {
+		t.Fatalf("prefix chunk should be folded with part order:\n%s", comments[0].Body[:200])
+	}
+	last := comments[len(comments)-1]
+	if last.Primary.Kind != "review" || last.Primary.Round != 1 {
+		t.Fatalf("final chunk primary should be review round 1, got %+v", last.Primary)
+	}
+	if !strings.Contains(last.Body, "## R1") {
+		t.Fatalf("final chunk missing expanded review body")
+	}
+
+	remaining := ToArchive(entries, []string{comments[0].Body})
+	if len(remaining) == 0 || len(remaining) >= len(entries) {
+		t.Fatalf("resume after chunk 0 should leave strict subset, got %d of %d", len(remaining), len(entries))
+	}
+	resumed, err := ArchiveComments(remaining)
+	if err != nil {
+		t.Fatal(err)
+	}
+	allBodies := []string{comments[0].Body}
+	for _, r := range resumed {
+		allBodies = append(allBodies, r.Body)
+	}
+	if left := ToArchive(entries, allBodies); len(left) != 0 {
+		t.Fatalf("after resuming remaining chunks all entries must be archived, left: %+v", left)
+	}
+
+	_, err = ArchiveComments([]Entry{{Kind: "review", Round: 1, Source: "review", Body: strings.Repeat("x", 66000)}})
+	wantErr(t, "limit", err)
+	_, err = ArchiveComments([]Entry{
+		{Kind: "verify", Round: 1, Source: "verify", Head: "aaa1111", Body: strings.Repeat("y", 66000)},
+		{Kind: "review", Round: 1, Source: "review", Body: "ok"},
+	})
+	wantErr(t, "limit", err)
+}
+
+func TestToArchiveRecognizesBothLegacySingleAndMergedListMarkers(t *testing.T) {
+	entries := parseText(t, mergedText)
+	legacy := ArchiveMarker("pause", 1, "") + "\n> 记录"
+	merged := `<!-- idea-loop-archive {"entries":[{"kind":"review","round":1}]} -->` + "\n> 记录"
+	left := ToArchive(entries, []string{legacy, merged})
+	if len(left) != 1 || left[0].Kind != "review" || left[0].Source != "impl" || left[0].Round != 2 {
+		t.Fatalf("expected only impl review 2 left, got %+v", left)
+	}
+}
