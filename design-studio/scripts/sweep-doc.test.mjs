@@ -2,9 +2,9 @@
  * Tripwire — the design-library sweep owns the archive's one exception, and stays a 4-step read-only anti-drift sync.
  *
  * The sweep writes `prod/` without a person looking at drafts first; every other writer needs a person's yes. That
- * exception is written once, in design-archive's SKILL.md, and names the sweep. The sweep no longer proposes rule
- * changes (DESIGN.md / TASTE.md), no longer maintains a component canvas (`docs/design/library/`), and no longer opens
- * code PRs (`dyna design sweep pr`).
+ * exception is written once, in design-archive's SKILL.md, and names the sweep. The sweep only reconciles the design
+ * archive; rule proposals (DESIGN.md / TASTE.md), component canvases (`docs/design/library/`), and code PRs
+ * (`dyna design sweep pr`) stay outside its scope.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
