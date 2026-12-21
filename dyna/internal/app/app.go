@@ -28,6 +28,7 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/pluginroot"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/pr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/research"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/retro"
 	rt "github.com/guohaonan-shy/harold-skills/dyna/internal/runtime"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/semver"
@@ -68,6 +69,8 @@ type IO struct {
 	Now func() time.Time
 	// PR is the pr module's outside world (gh, git, GitHub's token endpoint); a field left nil is the real one.
 	PR pr.Deps
+	// Research is the research module's outside world (keyring, HTTP client, sleep); a field left nil is the real one.
+	Research research.Deps
 	// CallLog turns on the call log: one line per run in ~/.idea-loop/log (HOME read from Env). Only the real
 	// process sets it, so a test that runs commands in memory never writes into the machine's own home.
 	CallLog bool
@@ -110,7 +113,7 @@ func NewRoot(io IO) *cobra.Command {
 	lookupEnv := home.ResolveLookupEnv(io.LookupEnv, io.Env)
 
 	root.AddCommand(issues.Command(issues.Deps{Env: io.Env, Stdin: io.Stdin, Stdout: io.Stdout, GH: io.GH, Git: io.Git, Keyring: io.Keyring, LinearGraphQL: io.LinearGraphQL, LinearFiles: io.LinearFiles}))
-	root.AddCommand(design.CommandWith(design.Deps{Env: io.Env}), testcmd.CommandWith(testcmd.Deps{Env: io.Env, Cwd: io.Cwd}))
+	root.AddCommand(design.CommandWith(design.Deps{Env: io.Env, Stdout: io.Stdout, Stderr: io.Stderr}), testcmd.CommandWith(testcmd.Deps{Env: io.Env, Cwd: io.Cwd}))
 	root.AddCommand(home.Command(home.Deps{Env: io.Env, LookupEnv: lookupEnv, Stdin: io.Stdin, Stdout: io.Stdout, Cwd: io.Cwd, Now: io.Now}))
 	root.AddCommand(envCommand(io, lookupEnv))
 	root.AddCommand(spec.Command(spec.Deps{Stdout: io.Stdout, Home: func() string { return home.Dir(io.Env) }}))
@@ -119,10 +122,11 @@ func NewRoot(io IO) *cobra.Command {
 	root.AddCommand(ui.Command(ui.Deps{Env: io.Env, Stdout: io.Stdout, Stderr: io.Stderr}))
 	root.AddCommand(serve.Command(serve.Deps{Stdout: io.Stdout}))
 	root.AddCommand(pr.Command(prDeps(io)))
+	root.AddCommand(research.Command(researchDeps(io)))
 	root.AddCommand(dreaming.Command(dreaming.Deps{Stdout: io.Stdout}))
 	root.AddCommand(retro.Command(retro.Deps{Env: io.Env, Stdout: io.Stdout}))
 	root.AddCommand(agent.Command(agent.Deps{Env: io.Env, LookupEnv: lookupEnv, Stdin: io.Stdin, Stdout: io.Stdout, Stderr: io.Stderr}))
-	root.AddCommand(seo.Command(seo.Deps{Env: seo.Env(io.Env), Stdin: io.Stdin, Stdout: io.Stdout, Cwd: io.Cwd, Now: io.Now}))
+	root.AddCommand(seo.Command(seo.Deps{Env: seo.Env(io.Env), Stdin: io.Stdin, Stdout: io.Stdout, Stderr: io.Stderr, Cwd: io.Cwd, Now: io.Now}))
 	root.AddCommand(writer.Command(writer.Deps{Stdout: io.Stdout, ReadTypes: seo.ReadWritingTypes}))
 	root.AddCommand(rt.Command(rt.Deps{Env: io.Env, LookupEnv: lookupEnv, Stdin: io.Stdin, Stdout: io.Stdout, Stderr: io.Stderr, Now: io.Now, Cwd: io.Cwd}))
 	root.AddCommand(session.Command(session.Deps{Env: io.Env, LookupEnv: lookupEnv, Stdout: io.Stdout, Cwd: io.Cwd, GH: io.GH, Keyring: io.Keyring, LinearGraphQL: io.LinearGraphQL}))
@@ -237,6 +241,12 @@ func loadLegacyEnv(e home.Env, cwd string) (env.LegacyImport, error) {
 func prDeps(io IO) pr.Deps {
 	d := io.PR
 	d.Env, d.Stdin, d.Stdout = io.Env, io.Stdin, io.Stdout
+	return d
+}
+
+func researchDeps(io IO) research.Deps {
+	d := io.Research
+	d.Env, d.Stdin, d.Stdout, d.Stderr = io.Env, io.Stdin, io.Stdout, io.Stderr
 	return d
 }
 

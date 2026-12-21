@@ -255,6 +255,7 @@ the skill text and a launcher.
   `git worktree remove`), `home` (project directory, commit, map, index, ADR numbering, the four user-level config changes, the memory and
   glossary checks), `issues` (status flips, labels, blocked-by, reading and opening issues, `guard --hook` that stops a hand-written
   `gh issue edit` of a `status:*` label and a session's write to a Linear connector), `pr` (description, review loop, evidence, candidates),
+  `research` (optional free-tier social media and external data sampling via Monid with keychain auth, retries, transcript trimming and paid-endpoint guard; run `dyna research --help` for subcommands),
   `retro` (pool, digest, the replay runner's fixed-path install), `runtime`, `serve`, `spec`, `test` (what the plugin's own
   tests use), `trace` (reads the session logs: `trace scan`, `trace read`, and `trace health`, the weekly health check dreaming runs: fixed red lines over the last 7 days, zero-read references over 30 days, the model-upgrade reminder, the `健康度` proposal rows and an optional per-day snapshot) and `ui` (measure, compare, the shared browser's lock). `dyna <module> --help` lists a module's commands. There is no script of
   this plugin to call by path any more: what `scripts/` once held is these commands, tested by `go test` in `dyna/`.
