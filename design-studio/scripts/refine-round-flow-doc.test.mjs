@@ -44,9 +44,10 @@ test('design-overall can be called by the model, and its description only routes
 
 test('the body has the Design Harness sections and no retired phase-two/phase-three/freeze sections', () => {
   const titles = [...body.matchAll(/^## (.*)$/gm)].map((m) => m[1]);
-  for (const needed of ['判档与分路', '开工前', '起步', '给人看', '重档：探索与参考板组装', '交接与收尾', '实现后下限检查']) {
+  for (const needed of ['判档与分路', '开工前', '起步', '给人看', '重档：探索与参考板组装', '交接与收尾', '实现后下限检查', '找参考']) {
     assert.ok(titles.includes(needed), `missing section ${needed}; got: ${titles.join(' / ')}`);
   }
+  assert.match(sectionOf(body, '找参考'), /references\/reference-lookup\.md/);
   for (const retired of ['阶段二：自动打磨', '阶段三：多端适配', '签字', '冻结之后']) {
     assert.ok(!titles.includes(retired), `retired section ${retired} is back`);
   }
@@ -150,6 +151,28 @@ test('reference-lookup puts peers before Mobbin, uses Mobbin tool short names, a
   for (const tool of ['search_screens', 'search_flows', 'search_sections']) assert.ok(text.includes(tool), tool);
   assert.match(text, /Mobbin 没连上/);
   assert.match(text, /## 接新库/);
+});
+
+test('reference-lookup includes TasteLabs shelves, short tool names, cost boundaries, local download, and fallback', () => {
+  const text = ref('reference-lookup.md');
+  assert.match(text, /Mobbin \+ TasteLabs/);
+  assert.match(text, /## 库：TasteLabs/);
+  const sec = sectionOf(text, '库：TasteLabs');
+  for (const shelf of ['website', 'webapp_flow', 'slides', 'graphic_asset']) {
+    assert.ok(sec.includes(`\`${shelf}\``), `missing shelf ${shelf}`);
+  }
+  for (const tool of ['search', 'get_search_result', 'get_webapp_flow_steps', 'get_deck_slides']) {
+    assert.ok(sec.includes(`\`${tool}\``), `missing tool ${tool}`);
+  }
+  assert.match(sec, /extract_website/);
+  assert.match(sec, /verify_brand_adherence/);
+  assert.match(sec, /taste-director|brand-adherence/);
+  assert.match(sec, /session_id/);
+  assert.match(sec, /filters\.layout/);
+  assert.match(sec, /跨货架/);
+  assert.match(sec, /canvas\/assets\/refs\//);
+  assert.match(sec, /没有 TasteLabs 参考图：TasteLabs 没连上/);
+  assert.doesNotMatch(text, /mcp__plugin_|插件自带/);
 });
 
 test('canvas reference defines lightweight Figma reference board and keeps 旧画布 at the end', () => {

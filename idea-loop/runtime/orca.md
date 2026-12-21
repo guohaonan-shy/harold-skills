@@ -96,6 +96,7 @@ Claude Code 自带 `CronCreate` / `CronList` / `CronDelete`（先 `ToolSearch` �
 - **MCP**：用户级 `claude mcp add --scope user …`，终端 `claude` 后 `/mcp` 授权，查 `claude mcp get <名字>`；或 Orca 设置界面登记共享 MCP（查 `orca mcp list --json`），不重复登记。
 - **`@playwright/cli`**：全局装 `npm i -g @playwright/cli`，查 `playwright-cli --version`；不在 `PATH` 上就重装。
 - **Mobbin MCP**：属 `design-studio`（可选，找参考用，不随 `idea-loop` 带）。在 Orca MCP 设置界面加 HTTP 服务 `mobbin`（`https://api.mobbin.com/mcp`，全 provider 开启并 OAuth 登录），查 `orca mcp list --json`。
+- **TasteLabs MCP**：属 `design-studio`（可选，免费 200 credits 起步，不随 `idea-loop` 带）。在 Orca MCP 设置界面加 HTTP 服务 `taste-engine`（`https://mcp.tastelabs.com/mcp`，全 provider 开启并 OAuth 登录或配 Bearer API Key），查 `orca mcp list --json`。
 - **允许规则**：Orca 默认 `--dangerously-skip-permissions` 起 Claude；改逐条批准时规则打印给人加进 `~/.claude/settings.json` 的 `permissions.allow`。SSH 工作区：提醒开启 Settings → SSH → 编辑主机 → Advanced Connection → Allow this host's orca CLI to control Orca。
 - **把目录加成 Orca 的项目**：home 和各项目 clone 跑 `orca repo add --path <目录>`；查 `orca repo list`。
 - **看板状态**：Orca 看板设置（左下角「|ı|」→ 齿轮）把 Todo 改名 Triage，后加 Design 列给 `in-design`，并确认 Blocked 列给 `blocked`；从 `profiles/<profile>/profile-state.db` 的 `workspaceStatuses` 读出列 id，与默认值不同时写入：`in-design` 默认 `status-7`（`dyna env set orca.status.in-design <id>`），`blocked` 默认 `status-6`（`dyna env set orca.status.blocked <id>`）。
