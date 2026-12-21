@@ -6,8 +6,8 @@
  * ticks by itself, a scroll container inside an app shell, a pin that holds a screen, … The generated code is
  * Playwright code by design (the session runs it with `playwright-cli run-code`), so the page that runs it is a
  * Playwright page. Playwright and a Chromium are looked up where this machine has them (the project's own
- * node_modules, the npx cache, the Playwright browser cache); with none found the
- * tests are skipped, not failed.
+ * node_modules, global `@playwright/cli` on PATH or under `npm root -g`, the npx cache, and the Playwright browser
+ * cache); with `IDEA_LOOP_BROWSER_TESTS=1` set, missing Playwright or Chromium fails the test instead of skipping.
  *
  * The code builders, the `sections` command and the PNG decoding and comparison all answer from dyna's Go code,
  * through the helper binary testdata/sectionscli (go-sections.mjs is the bridge). Nothing here reads the old
@@ -24,36 +24,13 @@ import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { existsSync, mkdtempSync as fsMkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync as fsMkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { findPlaywright, formatLaunchFailure } from './find-playwright.mjs';
 import { attribute, buildCoverCode, buildMeasureCode, buildPinnedCode, buildScreenCode, buildShootCode, buildStepCode, buildTimeCode, shootTargets } from './go-sections.mjs';
 import { comparePngs, decodePng } from './go-sections.mjs';
-
-const home = homedir();
-const dirs = (p) => (existsSync(p) && statSync(p).isDirectory() ? readdirSync(p).map((n) => join(p, n)) : []);
-
-function findPlaywright() {
-  const cores = [];
-  try {
-    cores.push(createRequire(join(process.cwd(), 'noop.js')).resolve('playwright-core'));
-  } catch (e) {
-    // not installed in the project
-  }
-  for (const d of dirs(join(home, '.npm', '_npx'))) {
-    const core = join(d, 'node_modules', 'playwright-core');
-    if (existsSync(core)) cores.push(core);
-  }
-  const caches = [join(home, 'Library', 'Caches', 'ms-playwright'), join(home, '.cache', 'ms-playwright')];
-  const exes = caches.flatMap(dirs)
-    .filter((d) => /chromium_headless_shell-/.test(d))
-    .sort()
-    .reverse()
-    .flatMap((d) => dirs(d))
-    .flatMap((d) => dirs(d).filter((f) => /chrome-headless-shell$/.test(f)));
-  return { cores, exes };
-}
 
 const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
   body { margin: 0; font: 16px sans-serif; }
@@ -95,25 +72,29 @@ const OPT_IN = 'IDEA_LOOP_BROWSER_TESTS';
 const CASE_TIMEOUT_MS = 120_000;
 const LAUNCH_TIMEOUT_MS = 60_000;
 let skip = process.env[OPT_IN] === '1'
-  ? 'no Playwright with a Chromium found on this machine'
+  ? false
   : `设 \`${OPT_IN}=1\` 单独跑，见 REVIEW.md`;
 
 before(async () => {
   if (process.env[OPT_IN] !== '1') return;
-  const { cores, exes } = findPlaywright();
+  const { cores, exes, searched } = findPlaywright();
+  const attempts = [];
+  const req = createRequire(import.meta.url);
   for (const core of cores) {
     for (const exe of [undefined, ...exes]) {
       try {
-        const { chromium } = createRequire(core + '/')(core);
+        const { chromium } = req(core);
         browser = await chromium.launch(exe ? { executablePath: exe } : {});
         page = await (await browser.newContext()).newPage();
-        skip = false;
         return;
       } catch (e) {
         browser = null;
+        const firstLine = String(e?.message || e).split('\n')[0];
+        attempts.push(`${core} (${exe || 'default browser'}): ${firstLine}`);
       }
     }
   }
+  throw new Error(formatLaunchFailure({ searched, attempts }));
 }, { timeout: LAUNCH_TIMEOUT_MS });
 const tempDirs = [];
 const mkdtempSync = (...args) => {
