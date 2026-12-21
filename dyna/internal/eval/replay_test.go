@@ -279,6 +279,15 @@ func TestRetroReplayUnit(t *testing.T) {
 		if v, ok := envLookup(gotCustom, "FAKE_LOG"); !ok || v != "/x/log" {
 			t.Fatalf("expected FAKE_LOG allowed with RETRO_CLAUDE_BIN, got %v", gotCustom)
 		}
+
+		withAgyBin := append(append([]string(nil), parent...), "RETRO_AGY_BIN=/tmp/fake-agy")
+		gotAgy := ReplayChildEnv(withAgyBin, "/e")
+		if v, ok := envLookup(gotAgy, "FAKE_LOG"); !ok || v != "/x/log" {
+			t.Fatalf("expected FAKE_LOG allowed with RETRO_AGY_BIN, got %v", gotAgy)
+		}
+		if _, ok := envLookup(gotAgy, "GRAFANA_TOKEN"); ok {
+			t.Fatalf("expected GRAFANA_TOKEN stripped with RETRO_AGY_BIN, got %v", gotAgy)
+		}
 	})
 
 	t.Run("replayChildEnv: when the parent has no gh variables at all, GH_CONFIG_DIR is still set to the empty dir", func(t *testing.T) {

@@ -21,9 +21,8 @@ import { fileURLToPath } from 'node:url';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SCANNED = ['skills', 'agents', 'docs', 'runtime', 'README.md', '../AGENTS.md'];
-// `uiux-imaginer` (the intent-grill agent) stays; only the skill `uiux-imagine` is retired
-// `uiux-refine-merge` is a spec slug, not the skill
-const RETIRED = [/uiux-imagine\b/, /uiux-research/, /uiux-refine(?!-merge)/, /direction-note/, /direction note/i, /交接画布/, /board\.html/, /按意图出/, /Imagine handoff/i, /`handoff\//, /\bdesigner\b/, /design-change-sync/];
+// `uiux-refine-merge` is a spec slug, not the skill; `designer-master` is the unified design reviewer
+const RETIRED = [/uiux-imagine\b/, /uiux-research/, /uiux-refine(?!-merge)/, /direction-note/, /direction note/i, /交接画布/, /board\.html/, /按意图出/, /Imagine handoff/i, /`handoff\//, /\bdesigner\b(?!-master)/, /design-change-sync/, /\bui-master\b/, /\bui-reviewer\b/, /\bdesign-steward\b/, /\buiux-imaginer\b/, /idea-loop:ui-measure\b/];
 
 function files(path) {
   if (!statSync(path).isDirectory()) return [path];
@@ -48,7 +47,7 @@ test('skills, agents, docs, runtime, README and AGENTS.md no longer name uiux-im
 });
 
 test('the retired skills and agent are gone from the tree', () => {
-  for (const path of ['skills/design', 'agents/uiux-researcher.md']) {
+  for (const path of ['skills/design', 'skills/engineering/ui-measure', 'agents/uiux-researcher.md']) {
     assert.throws(() => statSync(join(pluginRoot, path)), { code: 'ENOENT' }, `${path} still exists`);
   }
 });

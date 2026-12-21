@@ -11,7 +11,7 @@ argument-hint: "<issue 号>"
 | 会话 | 谁开的 | 认领成 | 做完 |
 |---|---|---|---|
 | triage 会话 | 人或调度 | triage | grill、起草 spec；碰 UI 判档（轻档 `set todo`，重档 `set in-design`），其余 `set todo`，收尾 |
-| 设计会话 | 调度 | in-design | 重档冻结或改轻档，`set todo`，收尾 |
+| 设计会话 | 调度 | in-design | 拍板写设计定稿摘要，`set todo`，收尾 |
 | todo 会话 | 调度 | in-progress，PR 转 ready 后 in-review | 读 spec（没有就起草），实现，review，合并，done，收尾 |
 
 任务里写了「夜间模式」：照 [night-mode.md](references/night-mode.md) 做。
@@ -41,12 +41,12 @@ argument-hint: "<issue 号>"
 ## triage 会话
 
 1. **先 grill，再起草**：输入是 issue 全文、评论与私有笔记；bug 走 [bug](references/bug-playbook.md)、功能与改进走 [功能](references/feature-playbook.md) playbook。照 [draft-spec.md](references/draft-spec.md) 的「先跟人谈清」：查清事实，有要人定的调 `idea-loop:grill-with-everything` 谈清，再调 `idea-loop:to-spec` 写 spec、自校验、提交到 home；关掉、先放着也照它。
-2. **设计**：不碰 UI 或已有摘要跳过；有「前端交互」照 [design-session.md](references/design-session.md) 判档：轻档去第 3 步；重档发摘要（注明设计待冻结）后 `dyna issues set <docs> in-design $ARGUMENTS`，收尾。
+2. **设计**：不碰 UI 或已有摘要跳过；有「前端交互」照 [design-session.md](references/design-session.md) 判档：轻档去第 3 步；重档发摘要（注明待定稿）后 `dyna issues set <docs> in-design $ARGUMENTS`，收尾。
 3. **交给调度**：发最终方案摘要（目标、要点与不做项，不写路径和提交号）：`dyna issues note <docs> $ARGUMENTS <摘要文件> --supersede`；再 `dyna issues set <docs> todo $ARGUMENTS`，去「收尾」。被拒时补齐。完成条件：摘要已发、旧评已删、状态已翻。
 
 ## 设计会话
 
-照 [design-session.md](references/design-session.md) 调 `design-studio:design-overall`。完成条件：冻结或轻档摘要提交到 home。仅改了方案时 `dyna issues note <docs> $ARGUMENTS <摘要文件> --supersede` 发更新摘要，否则不发评论；`dyna issues set <docs> todo $ARGUMENTS`，收尾。
+照 [design-session.md](references/design-session.md) 调 `design-studio:design-overall`。完成条件：定稿摘要提交到 home。仅改了方案时 `dyna issues note <docs> $ARGUMENTS <摘要文件> --supersede` 发更新摘要，否则不发评论；`dyna issues set <docs> todo $ARGUMENTS`，收尾。
 
 ## todo 会话
 

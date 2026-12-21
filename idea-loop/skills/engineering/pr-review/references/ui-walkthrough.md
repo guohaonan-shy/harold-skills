@@ -1,6 +1,6 @@
 # UI 走查与归档：委托给 design-studio 验收
 
-**有设计产物**时读：`../SKILL.md` 的「跑一轮」第 2 步起每轮走查，[merge.md](merge.md) 的「合并前归档」起归档。两处都是起一次 `design-studio:ui-reviewer` 做验收（它调 `design-studio:check-acceptance`），只差模式：照这份给输入、换算结果。没有设计产物的 PR 不读。
+**有设计产物**时读：`../SKILL.md` 的「跑一轮」第 2 步起每轮走查，[merge.md](merge.md) 的「合并前归档」起归档。两处都是起一次 `design-studio:designer-master` 做验收（它调 `design-studio:check-acceptance`），只差模式：照这份给输入、换算结果。没有设计产物的 PR 不读。
 
 ## 没装 design-studio
 
@@ -11,12 +11,12 @@
 
 ## 给什么
 
-按『子代理』能力（`dyna runtime show 子代理`）起 `design-studio:ui-reviewer`。每轮走查跟 [run-a-round.md](run-a-round.md) 的两个评审进程同一轮起，不等它走完才起两轴评审。任务第一行写「先读 `<插件根目录>/runtime/worker-contract.md`」（操作者底线），再写这些，路径都用绝对路径：
+按『子代理』能力（`dyna runtime show 子代理`）起 `design-studio:designer-master`。每轮走查跟 [run-a-round.md](run-a-round.md) 的两个评审进程同一轮起，不等它走完才起两轴评审。任务第一行写「先读 `<插件根目录>/runtime/worker-contract.md`」（操作者底线），再写这些，路径都用绝对路径：
 
 | 输入 | 每轮走查 | 归档 |
 |---|---|---|
 | 模式 | 每轮走查 | 归档 |
-| 档位 | 设计产物的 `canvas/` 有冻结记录给「重」；只有挑中清单 `picked.json` 给「轻」 | 同左 |
+| 档位 | 设计产物的 `canvas/` 有参考板 `v<N>.html`（或历史 `freeze.json`）给「重」；只有 `prototype/` 快照、`intent.md` 或历史 `picked.json` 给「轻」 | 同左 |
 | 上一轮的结果文件 | `round-<N-1>/ui/result.json`；第 1 轮不给 | 最近一轮的 `round-<N>/ui/result.json` |
 | 设计名 | spec 名 `<spec-slug>` | 同左 |
 | 项目目录 | 项目目录 | 同左 |
@@ -51,7 +51,7 @@
 | `coverage` | 汇报折叠区：`walked` 进「核对过、没有问题的」，`unreachable`、`human`、`notRun` 进「没覆盖到的」 |
 | `sweep` | 不是 `null` 就把这句原样接在汇报「结论」那一行末尾 |
 
-**换成 Spec 候选**：每条的 `title`、`quote`、`now`、`impact`、`figure`（拍不到的是 `no_screenshot`）、`locations` 原样；`kind`（走不通、跟定稿对不上、归档没过）写在 `now` 开头；`options` 与 `recommend` 放进 `decide`；补 `id`（`U1`、`U2`……）、`behavior: true`、`on_screen: true`。
+**换成 Spec 候选**：每条的 `title`、`quote`、`now`、`impact`、`figure`（拍不到的是 `no_screenshot`）、`locations` 原样；`kind`（走不通、违背硬红线或明显偏离拍板方向、归档没过）写在 `now` 开头；`options` 与 `recommend` 放进 `decide`；补 `id`（`U1`、`U2`……）、`behavior: true`、`on_screen: true`。
 
 ## 走查发现的去处
 

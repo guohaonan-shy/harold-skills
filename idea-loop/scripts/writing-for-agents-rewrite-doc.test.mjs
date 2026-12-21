@@ -36,9 +36,9 @@ test('the main file points at the reference once, saying when to read it', () =>
   assert.match(line, /重写或新写 skill、agent 定义时读/);
 });
 
-test('重写核对表: nine items, each with a way to verify', () => {
+test('重写核对表: ten items, each with a way to verify', () => {
   const rows = tableRows(section('重写核对表'));
-  assert.equal(rows.length, 9, `核对表应有九行，实际 ${rows.length}`);
+  assert.equal(rows.length, 10, `核对表应有十行，实际 ${rows.length}`);
   const keys = [
     /代码做得了、判得出的[^|]*不写成文字[^|]*\|[^|]*「剪枝」[^|]*例：/,
     /分支[^|]*(移出|references)/,
@@ -49,6 +49,7 @@ test('重写核对表: nine items, each with a way to verify', () => {
     /共享的规矩只写一处/,
     /dyna <模块> <命令>/,
     /不写外部工具的具体命令/,
+    /RULES_MAP\.md/,
   ];
   keys.forEach((re, i) => {
     assert.match(rows[i], re, `第 ${i + 1} 行不对`);
@@ -57,10 +58,11 @@ test('重写核对表: nine items, each with a way to verify', () => {
   });
 });
 
-test('重写核对表: the mechanical checks name their method (word count, history search, command search)', () => {
+test('重写核对表: the mechanical checks name their method (skill-lint, rules-map check, history search)', () => {
   const s = section('重写核对表');
+  assert.match(s, /dyna spec skill-lint/);
+  assert.match(s, /dyna home rules-map check/);
   assert.match(s, /grep -nE '20\[0-9\]\{2\}-\[0-9\]\{2\}-\[0-9\]\{2\}\|人定\|原话\|依据：'/);
-  assert.match(s, /\(gh\|git\) \[a-z\]/);
   assert.match(s, /Standards 轴/);
   assert.match(s, /当前快照/);
 });
@@ -75,7 +77,7 @@ test('外部工具命令的归类: four classes, each with what to write', () =>
   assert.match(s, /换路/);
 });
 
-test('4500 线: safety-net cap matches skill-lint (4500), drops 500-char headroom, names code/lint and review growth report, and measures references with their skill', () => {
+test('4500 线: safety-net cap matches skill-lint (4500), drops 500-char headroom, delegates measurement to skill-lint, names code/lint and review growth report, and measures references with their skill', () => {
   const skillLintGo = readFileSync(join(pluginRoot, '..', 'dyna', 'internal', 'spec', 'skilllint.go'), 'utf8');
   const maxChars = (skillLintGo.match(/const MaxSkillBodyChars = (\d+)/) || [])[1];
   assert.equal(maxChars, '4500', 'dyna/internal/spec/skilllint.go MaxSkillBodyChars 应保持 4500');
@@ -83,9 +85,9 @@ test('4500 线: safety-net cap matches skill-lint (4500), drops 500-char headroo
   assert.match(s, new RegExp(maxChars));
   assert.doesNotMatch(s, /500 字余量/);
   assert.match(s, /防静默失控的兜底红线/);
+  assert.match(s, /dyna spec skill-lint/);
   assert.match(s, /代码或 lint 替代散文/);
   assert.match(s, /review.*字数增长报告/);
-  assert.match(s, /LC_ALL=en_US\.UTF-8 wc -m/);
   assert.match(s, /参考文件不受/);
   assert.match(s, /一起量/);
 });
@@ -94,7 +96,7 @@ test('规矩的归属: sixteen rules, each owned by one place', () => {
   const rows = tableRows(section('规矩的归属'));
   assert.equal(rows.length, 16);
   const owned = rows.map((r) => r.split('|')[2]?.trim() ?? '');
-  for (const o of ['evidence', 'pr-review', 'wiki-conventions', 'issues', 'pr', 'tdd', 'dyna runtime show', 'writing-for-agents', 'implementer', 'dreaming', 'design-studio:ui-reviewer', 'design-studio:check-acceptance', 'dyna design acceptance result']) {
+  for (const o of ['evidence', 'pr-review', 'wiki-conventions', 'issues', 'pr', 'tdd', 'dyna runtime show', 'writing-for-agents', 'implementer', 'dreaming', 'design-studio:designer-master', 'design-studio:check-acceptance', 'dyna design acceptance result']) {
     assert.ok(owned.some((c) => c.includes(`\`${o}`)), `no row is owned by ${o}`);
   }
   assert.equal(owned.filter((c) => c.startsWith('`issues`')).length, 3, 'status / body format, the public-comment & private-note rule, and the Linear way are owned by issues');
@@ -112,12 +114,12 @@ test('规矩的归属: sixteen rules, each owned by one place', () => {
     rows.some(
       (r) =>
         /result\.json/.test(r) &&
-        r.includes('`design-studio:ui-reviewer`') &&
+        r.includes('`design-studio:designer-master`') &&
         r.includes('`design-studio:check-acceptance`') &&
         r.includes('`dyna design acceptance result`') &&
         r.includes('`ui-walkthrough.md`'),
     ),
-    'result.json 一行应同时登记 ui-reviewer、check-acceptance、dyna design acceptance result 与 ui-walkthrough.md 四方归属',
+    'result.json 一行应同时登记 designer-master、check-acceptance、dyna design acceptance result 与 ui-walkthrough.md 四方归属',
   );
   assert.ok(rows.some((r) => /证据怎么写/.test(r) && r.includes('`evidence`')), '证据一项归 evidence');
   assert.ok(rows.some((r) => /依据只认四种/.test(r) && r.includes('`pr-review`')), '依据一项归 pr-review 的 review 标准');
@@ -159,7 +161,7 @@ test('the rewritten files carry no inline gh / git command', () => {
   }
 });
 
-test('the completion condition counts the nine items', () => {
-  assert.match(ref, /核对表九项每项都过了/);
+test('the completion condition covers every checklist item', () => {
+  assert.match(ref, /核对表每项都过了/);
   assert.doesNotMatch(ref, /八项/);
 });

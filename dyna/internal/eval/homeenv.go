@@ -153,7 +153,8 @@ func allowReplayChildEnvKey(key string, allowFake bool) bool {
 func ReplayChildEnv(env []string, ghConfigDir string) []string {
 	claudeBin, _ := envLookup(env, "RETRO_CLAUDE_BIN")
 	codexBin, _ := envLookup(env, "RETRO_CODEX_BIN")
-	allowFake := isTestRuntime() || strings.TrimSpace(claudeBin) != "" || strings.TrimSpace(codexBin) != ""
+	agyBin, _ := envLookup(env, "RETRO_AGY_BIN")
+	allowFake := isTestRuntime() || strings.TrimSpace(claudeBin) != "" || strings.TrimSpace(codexBin) != "" || strings.TrimSpace(agyBin) != ""
 
 	out := make([]string, 0, len(env)+1)
 	for _, kv := range env {

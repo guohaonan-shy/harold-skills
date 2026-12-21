@@ -76,10 +76,13 @@ func Command(d Deps) *cobra.Command {
 	claude := registry.Group("claude", "Claude：无头跑一个会话，读它的事件流")
 	claude.AddCommand(claudeRunCommand(d))
 
+	agy := registry.Group("agy", "Antigravity：无头跑一个会话，读它的事件流")
+	agy.AddCommand(agyRunCommand(d))
+
 	tier := registry.Group("tier", "模型档位（t1–t4）解析：查询生效 provider/model/effort 与原生或编排派发通道")
 	tier.AddCommand(tierResolveCommand(d))
 
-	root.AddCommand(review, codex, claude, tier, spawnCommand(d))
+	root.AddCommand(review, codex, claude, agy, tier, spawnCommand(d))
 	return root
 }
 

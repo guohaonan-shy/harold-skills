@@ -130,6 +130,7 @@ func refused(t *testing.T, v map[string]any, parts ...string) {
 
 func TestAFindingKindOutsideTheThreeIsRefused(t *testing.T) {
 	refused(t, file(map[string]any{"findings": []any{finding("不好看")}}), "findings[0].kind", "不好看")
+	refused(t, file(map[string]any{"findings": []any{finding("跟定稿对不上")}}), "findings[0].kind", "跟定稿对不上", "走不通、违背硬红线或明显偏离拍板方向、归档没过")
 	refused(t, file(map[string]any{"findings": []any{map[string]any{"title": "x"}}}), "findings[0].kind")
 	refused(t, file(map[string]any{"findings": []any{map[string]any{"kind": KindBroken}}}), "findings[0].title")
 }
@@ -206,7 +207,7 @@ func readBack(t *testing.T, path string) map[string]any {
 }
 
 func TestTheCommandWritesTheResultBackAndKeepsEverythingElse(t *testing.T) {
-	v := file(map[string]any{"findings": []any{finding(KindMismatch)}, "reason": "提交按钮颜色对不上"})
+	v := file(map[string]any{"findings": []any{finding("违背硬红线或明显偏离拍板方向")}, "reason": "违背 DESIGN.md Never 红线"})
 	dir, rf := project(t, []string{"canvas"}, v)
 	out, err := run("result", rf, "--project", dir, "--design", "checkout")
 	if exitCode(err) != 0 {
@@ -216,7 +217,7 @@ func TestTheCommandWritesTheResultBackAndKeepsEverythingElse(t *testing.T) {
 	if back["result"] != "fail" {
 		t.Fatalf("result written = %v, want fail", back["result"])
 	}
-	if back["reason"] != "提交按钮颜色对不上" || len(back["findings"].([]any)) != 1 {
+	if back["reason"] != "违背 DESIGN.md Never 红线" || len(back["findings"].([]any)) != 1 {
 		t.Fatalf("the rest of the file changed: %v", back)
 	}
 	if !strings.Contains(out, "fail") {
@@ -246,19 +247,21 @@ func TestTheCommandSaysSkippedWhenTheDesignHasNoArtifact(t *testing.T) {
 }
 
 func TestTheCommandRefusesABadFileWithExit2AndLeavesItAlone(t *testing.T) {
-	v := file(map[string]any{"findings": []any{finding("不好看")}})
-	dir, rf := project(t, []string{"canvas"}, v)
-	before, _ := os.ReadFile(rf)
-	out, err := run("result", rf, "--project", dir, "--design", "checkout")
-	if exitCode(err) != 2 {
-		t.Fatalf("exit %d, want 2: %v\n%s", exitCode(err), err, out)
-	}
-	if !strings.Contains(out, "findings[0].kind") {
-		t.Fatalf("output does not name the bad field: %q", out)
-	}
-	after, _ := os.ReadFile(rf)
-	if !bytes.Equal(before, after) {
-		t.Fatal("a refused file was rewritten")
+	for _, badKind := range []string{"不好看", "跟定稿对不上"} {
+		v := file(map[string]any{"findings": []any{finding(badKind)}})
+		dir, rf := project(t, []string{"canvas"}, v)
+		before, _ := os.ReadFile(rf)
+		out, err := run("result", rf, "--project", dir, "--design", "checkout")
+		if exitCode(err) != 2 {
+			t.Fatalf("%s: exit %d, want 2: %v\n%s", badKind, exitCode(err), err, out)
+		}
+		if !strings.Contains(out, "findings[0].kind") || !strings.Contains(out, "走不通、违背硬红线或明显偏离拍板方向、归档没过") {
+			t.Fatalf("%s: output does not name the bad field and new closed set: %q", badKind, out)
+		}
+		after, _ := os.ReadFile(rf)
+		if !bytes.Equal(before, after) {
+			t.Fatalf("%s: a refused file was rewritten", badKind)
+		}
 	}
 }
 

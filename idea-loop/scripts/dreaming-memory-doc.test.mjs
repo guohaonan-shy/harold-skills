@@ -63,10 +63,12 @@ test('judging reads a body only to merge, to correct, to place an entry with a p
   assert.match(judge, /要合并/);
   assert.match(judge, /要订正/);
   assert.match(judge, /要判一条有项目出处（项目前缀、`originSessionId` 对得上某个项目）的条目归不归那个项目/);
-  assert.match(judge, /判一条 `feedback` 记忆能不能机械化/);
+  assert.match(judge, /dyna home memory feedback/);
+  assert.match(judge, /不可机械化：<一句话理由>/);
+  assert.match(judge, /最多挑 2 条/);
   assert.match(judge, /是不是已被项目知识库或已上线检查覆盖/);
   assert.match(judge, /没有项目出处的条目不为判归属读正文，留在根里/);
-  assert.match(judge, /完成条件：每条 feedback 记忆都答了「能不能机械化」「是不是已被覆盖」两问/);
+  assert.match(judge, /完成条件：`dyna home memory feedback` 列出的每条未处置 `feedback` 记忆都已落盘二选一结果/);
   assert.match(judge, /fetch`? 后读 `origin\/<基准分支>`/);
   assert.match(judge, /知识库不往记忆沉淀/);
 });

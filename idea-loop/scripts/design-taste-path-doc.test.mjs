@@ -30,10 +30,10 @@ test('design-session.md passes home root TASTE.md path into design-studio', () =
   assert.match(give, /home 根目录|<home>\/TASTE\.md/, '「给什么」 must locate TASTE.md at home root');
 });
 
-test('design-session.md commits approved TASTE.md changes with freeze.json files to home', () => {
+test('design-session.md commits approved TASTE.md changes with hand-back files to home', () => {
   const writeSpec = section(designSession, '写进 spec');
   assert.ok(writeSpec, 'design-session.md has no 「写进 spec」 section');
-  assert.match(writeSpec, /freeze\.json[^\n]*`files`[^\n]*TASTE\.md/, 'commit step must include TASTE.md via freeze.json files');
+  assert.match(writeSpec, /`files`[^\n]*TASTE\.md/, 'commit step must include TASTE.md via hand-back files');
 });
 
 test('home-maps.md device map template documents TASTE.md at home root', () => {

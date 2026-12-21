@@ -63,9 +63,9 @@ Every claim, metric, logo, or screenshot shown on a surface must follow one of f
 - **DESIGN.md drift check** (before sign-off, when `DESIGN.md` exists): sample computed values (color, spacing, type
   scale, radius) from the rendered preview against the project's declared tokens. Any off-token value is either fixed
   to a token or named as a candidate.
-- **On sign-off, write candidates only**: each generalizable decision goes as one line in the freeze record's
-  `设计法候选` section (naming the archive object it hangs on; 「无」 if none). Never edit `DESIGN.md` directly during
-  design; distillation runs through `design-studio:design-modeling`.
+- **On sign-off, record candidates only**: capture generalizable decisions in `intent.md` and the lightweight sign-off
+  summary (or as candidates via `design-studio:design-modeling`, naming the archive object; 「无」 if none). Never edit
+  `DESIGN.md` silently during design; any rule update goes through `design-studio:design-modeling` with human approval.
 
 ## Close-out
 

@@ -30,7 +30,7 @@ func spawnCommand(d Deps) *cobra.Command {
 	f.String("provider", "", "单次覆盖 provider（claude / codex / antigravity，别名 agy）")
 	f.String("model", "", "单次覆盖模型 ID")
 	f.String("effort", "", "单次覆盖思考强度（none / low / medium / high / xhigh / max）")
-	f.String("role", "", "可选角色名（如 implementer / ui-master）；对应插件存在 agents/<role>.md 时自动注入读取指针")
+	f.String("role", "", "可选角色名（如 implementer / designer-master）；对应插件存在 agents/<role>.md 时自动注入读取指针")
 	f.String("spec-file", "", "任务书文件路径，或传 - 从标准输入读取（必填）")
 	f.String("worktree", "current", "传给 orca orchestration worker-start 的 --worktree 值（默认 current）")
 	f.Bool("json", false, "以 JSON 输出结果（默认透传 orca orchestration worker-start --json 的输出）")

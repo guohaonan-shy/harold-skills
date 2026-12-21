@@ -186,11 +186,11 @@ func (s LightSummaryState) Complete() bool {
 
 var lightSummaryFields = []string{"画布", "选定的块", "人的原话"}
 
-// LightSummary inspects 「轻档摘要」 under 「实现决策」 for its three required fields:
-// 画布, 选定的块, and 人的原话.
-func LightSummary(md string) LightSummaryState {
+var designFinalSummaryFields = []string{"档位", "参考指针", "拍板方向与关键决策", "状态与数据契约变更"}
+
+func summaryFieldsState(md, heading string, required []string) LightSummaryState {
 	impl, _ := Section(md, "实现决策")
-	body, ok := Section(impl, "轻档摘要")
+	body, ok := Section(impl, heading)
 	if !ok {
 		return LightSummaryState{}
 	}
@@ -215,12 +215,23 @@ func LightSummary(md string) LightSummaryState {
 		}
 	}
 	var missing []string
-	for _, f := range lightSummaryFields {
+	for _, f := range required {
 		if !found[f] {
 			missing = append(missing, f)
 		}
 	}
 	return LightSummaryState{Present: true, Missing: missing}
+}
+
+// LightSummary inspects 「轻档摘要」 under 「实现决策」 for its three required fields:
+// 画布, 选定的块, and 人的原话.
+func LightSummary(md string) LightSummaryState {
+	return summaryFieldsState(md, "轻档摘要", lightSummaryFields)
+}
+
+// DesignFinalSummary inspects 「设计定稿摘要」 under 「实现决策」 for its four required fields.
+func DesignFinalSummary(md string) LightSummaryState {
+	return summaryFieldsState(md, "设计定稿摘要", designFinalSummaryFields)
 }
 
 func hasLightSummaryValue(raw string) bool {

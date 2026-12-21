@@ -325,7 +325,7 @@ const realSeoNames = namesOf('seo-expert');
 const realModules = [...new Set([...JSON.parse(read('dyna/registry/current.json')).commands.map((c) => c.command.split(' ')[0]), 'writer'])];
 
 test('real seo-expert has 0 coupling violations toward design-studio (rules 1 to 3)', () => {
-  assert.equal(realDesignNames.length, 12, `expected 8 skills + 4 agents in design-studio, got ${realDesignNames.length}`);
+  assert.equal(realDesignNames.length, 9, `expected 8 skills + 1 agent in design-studio, got ${realDesignNames.length}`);
   const violations = filesOf('seo-expert').flatMap((file) =>
     seoToDesignCoupledLines({ file, text: read(file), designNames: realDesignNames, ownNames: realSeoNames, modules: realModules }),
   );

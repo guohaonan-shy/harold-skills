@@ -1,6 +1,86 @@
 {
-  "version": "0.0.61",
+  "version": "0.0.63",
   "commands": [
+    {
+      "command": "agent agy run",
+      "module": "agent",
+      "use": "run",
+      "summary": "起 agy -p 无头跑一个会话并等它结束：stdin 关掉，默认 20 分钟超时，退出或超时时结束整个进程组；事件流（stream-json）存进 --stream，边跑边读，不带 --json 时打印会话最后说的话，带 --json 时打印退出情况和做了什么；超时退出 124，因 --stop-on-escalation 中止退出 3，其余失败退出 1",
+      "caller": "session",
+      "next": "dyna agent agy run --help",
+      "args": [
+        {
+          "name": "bin",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "agy 命令（默认 PATH 上的 agy；测试放假的）"
+        },
+        {
+          "name": "cwd",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "会话的工作目录（默认当前目录）"
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "打印 JSON：退出码、是否超时、escalation、stderr、digest；不带时只打印会话最后说的话"
+        },
+        {
+          "name": "model",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "模型名称"
+        },
+        {
+          "name": "prompt",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "prompt 文字（与 --prompt-file 二选一）"
+        },
+        {
+          "name": "prompt-file",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "prompt 所在的文件（与 --prompt 二选一）"
+        },
+        {
+          "name": "skip-permissions",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "跳过权限检查（无人值守的跑要它）"
+        },
+        {
+          "name": "stop-on-escalation",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "会话一起子代理或一开浏览器就结束它（退出 3，summary 里写是哪个工具）"
+        },
+        {
+          "name": "stream",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "事件流存到这个文件（默认不存）"
+        },
+        {
+          "name": "timeout",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "超过这个时长就结束它（如 20m、90s）"
+        }
+      ]
+    },
     {
       "command": "agent claude run",
       "module": "agent",
@@ -420,7 +500,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "可选角色名（如 implementer / ui-master）；对应插件存在 agents/<role>.md 时自动注入读取指针"
+          "description": "可选角色名（如 implementer / designer-master）；对应插件存在 agents/<role>.md 时自动注入读取指针"
         },
         {
           "name": "spec-file",
@@ -492,7 +572,7 @@
       "command": "design acceptance result",
       "module": "design",
       "use": "result <result.json> --project <项目目录> --design <设计名>",
-      "summary": "验收结果：校验 result.json 的形状（findings 每条的 kind 只能是走不通、跟定稿对不上、归档没过；advice、coverage），算出 result 写回：没有设计产物 skipped，findings 不空 fail，coverage 的 unreachable 或 notRun 不空 incomplete，都空 pass；advice、sweep、coverage.human 不参与。sweep 也由它写回：读清扫记录 docs/design/sweep.json，上次跑完距今超过两个周期写「设计库 N 天没清扫」，否则或从没清扫过写 null。形状不对退出 2，逐条说哪里不对，文件不动",
+      "summary": "验收结果：校验 result.json 的形状（findings 每条的 kind 只能是走不通、违背硬红线或明显偏离拍板方向、归档没过；advice、coverage），算出 result 写回：没有设计产物 skipped，findings 不空 fail，coverage 的 unreachable 或 notRun 不空 incomplete，都空 pass；advice、sweep、coverage.human 不参与。sweep 也由它写回：读清扫记录 docs/design/sweep.json，上次跑完距今超过两个周期写「设计库 N 天没清扫」，否则或从没清扫过写 null。形状不对退出 2，逐条说哪里不对，文件不动",
       "caller": "session",
       "next": "dyna design acceptance result <result.json> --project <项目目录> --design <设计名>",
       "args": [
@@ -2112,6 +2192,13 @@
           "description": "换代对照：跑全部 core: true 的用例，「不带」去掉各用例 guards 的规则（要配 --model）"
         },
         {
+          "name": "harness",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "被测会话使用的 harness：claude 或 agy（别名 antigravity，默认 claude）"
+        },
+        {
           "name": "home-repo",
           "kind": "flag",
           "required": false,
@@ -2151,7 +2238,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "传给 Claude 会话的模型别名"
+          "description": "传给被测会话的模型别名"
         },
         {
           "name": "out",
@@ -2269,6 +2356,13 @@
           "description": "用例根目录（其下放 cases/）"
         },
         {
+          "name": "harness",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "被测会话使用的 harness：claude 或 agy（别名 antigravity，默认 claude）"
+        },
+        {
           "name": "home-repo",
           "kind": "flag",
           "required": false,
@@ -2308,7 +2402,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "传给 Claude 会话的模型别名"
+          "description": "传给被测会话的模型别名"
         },
         {
           "name": "out",
@@ -2426,6 +2520,13 @@
           "description": "会话使用的 dyna 路径（覆盖 IDEA_LOOP_DYNA_BIN）"
         },
         {
+          "name": "harness",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "被测会话使用的 harness：claude 或 agy（别名 antigravity，默认 claude）"
+        },
+        {
           "name": "home-repo",
           "kind": "flag",
           "required": false,
@@ -2444,7 +2545,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "传给 Claude 会话的模型别名（默认本机设置里的模型）"
+          "description": "传给被测会话的模型别名（默认本机设置里的模型）"
         },
         {
           "name": "out",
@@ -2805,6 +2906,28 @@
       ]
     },
     {
+      "command": "home memory feedback",
+      "module": "home",
+      "use": "feedback [home]",
+      "summary": "递归列出未处置的 feedback 记忆（兼容顶层与 metadata.type: feedback，跳过 graduated/、MEMORY.md 及已标「机械化：」/「不可机械化：」的条目）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "home",
+          "kind": "positional",
+          "required": false
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "输出 JSON"
+        }
+      ]
+    },
+    {
       "command": "home merge-issue",
       "module": "home",
       "use": "merge-issue <号>",
@@ -2834,6 +2957,44 @@
       "caller": "session",
       "next": "",
       "args": []
+    },
+    {
+      "command": "home rules-map check",
+      "module": "home",
+      "use": "check",
+      "summary": "校验项目目录 RULES_MAP.md 的死引用与 guard_globs 漏登；未建 RULES_MAP.md 的项目退出 0 并提示未启用；有死引用或漏登退出 2",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "输出 JSON"
+        },
+        {
+          "name": "project",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "项目名（不带就取当前工作区所在的项目）"
+        },
+        {
+          "name": "project-dir",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "显式指定项目目录路径（含 RULES_MAP.md 的目录）"
+        },
+        {
+          "name": "repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "显式指定代码仓库路径"
+        }
+      ]
     },
     {
       "command": "home where",
@@ -4613,6 +4774,611 @@
           "required": false,
           "value": "bool",
           "description": "输出 JSON（改了命令就存进 dyna/registry/current.json，发版时归档成 <版本>.json）"
+        }
+      ]
+    },
+    {
+      "command": "research balance",
+      "module": "research",
+      "use": "balance",
+      "summary": "查询当前 Monid 工作区余额与冻结额",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "timeout",
+          "kind": "flag",
+          "required": false,
+          "value": "duration",
+          "description": "单次请求及异步轮询超时时间"
+        }
+      ]
+    },
+    {
+      "command": "research discover",
+      "module": "research",
+      "use": "discover <query>",
+      "summary": "检索 Monid 端点目录（默认仅返回免费端点，--all 查看全量目录与价格）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "query",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "all",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "查看全量目录与价格（仅查看，不放开付费执行）"
+        },
+        {
+          "name": "limit",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "最多返回的端点数量"
+        },
+        {
+          "name": "timeout",
+          "kind": "flag",
+          "required": false,
+          "value": "duration",
+          "description": "单次请求及异步轮询超时时间"
+        }
+      ]
+    },
+    {
+      "command": "research inspect",
+      "module": "research",
+      "use": "inspect <provider> <endpoint>",
+      "summary": "查看 Monid 端点的输入 schema、标签与价格信息",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "provider",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "endpoint",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "timeout",
+          "kind": "flag",
+          "required": false,
+          "value": "duration",
+          "description": "单次请求及异步轮询超时时间"
+        }
+      ]
+    },
+    {
+      "command": "research login",
+      "module": "research",
+      "use": "login",
+      "summary": "将 Monid API key 存入系统钥匙串（仅支持交互式无回显终端或标准输入，禁止命令行传明文）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "timeout",
+          "kind": "flag",
+          "required": false,
+          "value": "duration",
+          "description": "单次请求及异步轮询超时时间"
+        }
+      ]
+    },
+    {
+      "command": "research reddit comments",
+      "module": "research",
+      "use": "comments <post-url-or-id>",
+      "summary": "免费抓取 Reddit 帖子评论（sft /free/reddit/comments）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "post-url-or-id",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "limit",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "最多返回的评论条数"
+        },
+        {
+          "name": "output",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "将完整结果写入指定文件，标准输出仅打印路径与字节数摘要"
+        },
+        {
+          "name": "sort",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "评论排序方式（如 best、top、new、controversial）"
+        },
+        {
+          "name": "timeout",
+          "kind": "flag",
+          "required": false,
+          "value": "duration",
+          "description": "单次请求及异步轮询超时时间"
+        }
+      ]
+    },
+    {
+      "command": "research reddit post",
+      "module": "research",
+      "use": "post <post-url-or-id>",
+      "summary": "免费获取 Reddit 帖子详情（sft /free/reddit/post）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "post-url-or-id",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "output",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "将完整结果写入指定文件，标准输出仅打印路径与字节数摘要"
+        },
+        {
+          "name": "timeout",
+          "kind": "flag",
+          "required": false,
+          "value": "duration",
+          "description": "单次请求及异步轮询超时时间"
+        }
+      ]
+    },
+    {
+      "command": "research reddit search",
+      "module": "research",
+      "use": "search <query>",
+      "summary": "免费检索 Reddit 帖子（sft /free/reddit/search）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "query",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "limit",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "最多返回的帖子条数"
+        },
+        {
+          "name": "output",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "将完整结果写入指定文件，标准输出仅打印路径与字节数摘要"
+        },
+        {
+          "name": "sort",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "排序方式（如 relevance、hot、top、new、comments）"
+        },
+        {
+          "name": "subreddit",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "限定检索的 subreddit 名称（如 macapps 或 r/macapps）"
+        },
+        {
+          "name": "time",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "时间窗（如 hour、day、week、month、year、all）"
+        },
+        {
+          "name": "timeout",
+          "kind": "flag",
+          "required": false,
+          "value": "duration",
+          "description": "单次请求及异步轮询超时时间"
+        }
+      ]
+    },
+    {
+      "command": "research reddit subreddit",
+      "module": "research",
+      "use": "subreddit <name>",
+      "summary": "免费获取指定 subreddit 帖子列表（sft /free/reddit/subreddit-posts）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "name",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "limit",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "最多返回的帖子条数"
+        },
+        {
+          "name": "output",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "将完整结果写入指定文件，标准输出仅打印路径与字节数摘要"
+        },
+        {
+          "name": "sort",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "排序方式（如 hot、new、top、rising）"
+        },
+        {
+          "name": "time",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "时间窗（如 hour、day、week、month、year、all）"
+        },
+        {
+          "name": "timeout",
+          "kind": "flag",
+          "required": false,
+          "value": "duration",
+          "description": "单次请求及异步轮询超时时间"
+        }
+      ]
+    },
+    {
+      "command": "research run",
+      "module": "research",
+      "use": "run <provider> <endpoint>",
+      "summary": "执行 Monid 免费端点（执行前实时校验免费标签或零价格，非免费直接拒绝）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "provider",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "endpoint",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "input",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "JSON 格式的请求输入"
+        },
+        {
+          "name": "input-file",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "从 JSON 文件读取请求输入"
+        },
+        {
+          "name": "output",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "将完整结果写入指定文件，标准输出仅打印路径与字节数摘要"
+        },
+        {
+          "name": "timeout",
+          "kind": "flag",
+          "required": false,
+          "value": "duration",
+          "description": "单次请求及异步轮询超时时间"
+        }
+      ]
+    },
+    {
+      "command": "research tiktok comments",
+      "module": "research",
+      "use": "comments <video-url-or-id>",
+      "summary": "免费抓取 TikTok 视频评论（sft /free/tiktok/comments）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "video-url-or-id",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "limit",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "最多返回的评论条数"
+        },
+        {
+          "name": "output",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "将完整结果写入指定文件，标准输出仅打印路径与字节数摘要"
+        },
+        {
+          "name": "timeout",
+          "kind": "flag",
+          "required": false,
+          "value": "duration",
+          "description": "单次请求及异步轮询超时时间"
+        }
+      ]
+    },
+    {
+      "command": "research tiktok search",
+      "module": "research",
+      "use": "search <query>",
+      "summary": "免费检索 TikTok 视频（sft /free/tiktok/search）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "query",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "limit",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "最多返回的视频条数"
+        },
+        {
+          "name": "output",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "将完整结果写入指定文件，标准输出仅打印路径与字节数摘要"
+        },
+        {
+          "name": "timeout",
+          "kind": "flag",
+          "required": false,
+          "value": "duration",
+          "description": "单次请求及异步轮询超时时间"
+        }
+      ]
+    },
+    {
+      "command": "research tiktok transcript",
+      "module": "research",
+      "use": "transcript <video-url-or-id>",
+      "summary": "免费抓取 TikTok 视频字幕（sft /free/tiktok/transcript）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "video-url-or-id",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "output",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "将完整结果写入指定文件，标准输出仅打印路径与字节数摘要"
+        },
+        {
+          "name": "timeout",
+          "kind": "flag",
+          "required": false,
+          "value": "duration",
+          "description": "单次请求及异步轮询超时时间"
+        }
+      ]
+    },
+    {
+      "command": "research x search",
+      "module": "research",
+      "use": "search <query>",
+      "summary": "免费检索 X 帖子（sft /free/x/search）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "query",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "limit",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "最多返回的帖子条数"
+        },
+        {
+          "name": "output",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "将完整结果写入指定文件，标准输出仅打印路径与字节数摘要"
+        },
+        {
+          "name": "timeout",
+          "kind": "flag",
+          "required": false,
+          "value": "duration",
+          "description": "单次请求及异步轮询超时时间"
+        }
+      ]
+    },
+    {
+      "command": "research youtube comments",
+      "module": "research",
+      "use": "comments <video-url-or-id>",
+      "summary": "免费抓取 YouTube 视频评论（sft /free/youtube/comments）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "video-url-or-id",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "limit",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "最多返回的评论条数"
+        },
+        {
+          "name": "output",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "将完整结果写入指定文件，标准输出仅打印路径与字节数摘要"
+        },
+        {
+          "name": "timeout",
+          "kind": "flag",
+          "required": false,
+          "value": "duration",
+          "description": "单次请求及异步轮询超时时间"
+        }
+      ]
+    },
+    {
+      "command": "research youtube search",
+      "module": "research",
+      "use": "search <query>",
+      "summary": "免费检索 YouTube 视频（sft /free/youtube/search）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "query",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "limit",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "最多返回的视频条数"
+        },
+        {
+          "name": "output",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "将完整结果写入指定文件，标准输出仅打印路径与字节数摘要"
+        },
+        {
+          "name": "timeout",
+          "kind": "flag",
+          "required": false,
+          "value": "duration",
+          "description": "单次请求及异步轮询超时时间"
+        }
+      ]
+    },
+    {
+      "command": "research youtube transcript",
+      "module": "research",
+      "use": "transcript <video-url-or-id>",
+      "summary": "免费抓取 YouTube 视频字幕（默认剥离 segments 时间戳，--with-segments 保留）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "video-url-or-id",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "lang",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "优先抓取的字幕语言代码（如 en）"
+        },
+        {
+          "name": "output",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "将完整结果写入指定文件，标准输出仅打印路径与字节数摘要"
+        },
+        {
+          "name": "timeout",
+          "kind": "flag",
+          "required": false,
+          "value": "duration",
+          "description": "单次请求及异步轮询超时时间"
+        },
+        {
+          "name": "with-segments",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "保留原始逐句时间戳 segments 数组（默认剥离以节省上下文）"
+        }
+      ]
+    },
+    {
+      "command": "research youtube video",
+      "module": "research",
+      "use": "video <video-url-or-id>",
+      "summary": "免费获取 YouTube 视频详情（sft /free/youtube/video）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "video-url-or-id",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "output",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "将完整结果写入指定文件，标准输出仅打印路径与字节数摘要"
+        },
+        {
+          "name": "timeout",
+          "kind": "flag",
+          "required": false,
+          "value": "duration",
+          "description": "单次请求及异步轮询超时时间"
         }
       ]
     },

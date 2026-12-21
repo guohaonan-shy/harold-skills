@@ -141,7 +141,7 @@ test('initial-scan.md: the sentence that points at the modelling trade-offs carr
 
 test('a reconcile is the sweep\'s: judge, then write what holds, the broken stays out of prod/; a first scan still waits for the human', () => {
   const text = read('skills/design-archive/references/reconcile.md');
-  const at = ['2. 派 `design-studio:ui-reviewer` 去对', '3. 按判定落', '4. 校验、归档'].map((h) => text.indexOf('## ' + h + '\n'));
+  const at = ['2. 派 `design-studio:designer-master` 去对', '3. 按判定落', '4. 校验、归档'].map((h) => text.indexOf('## ' + h + '\n'));
   assert.ok(at.every((i, n) => i > 0 && (n === 0 || i > at[n - 1])), `${at}`);
   assert.match(text, /design-studio:sweep/);
   assert.match(sectionOf(text, '3. 按判定落'), /\| 产品坏了 \| 不进档案/);

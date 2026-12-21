@@ -7,10 +7,8 @@
 顶层是 [marketplace.json](.claude-plugin/marketplace.json)，各插件目录独立分发，功能清单见各自 `README.md`。
 
 - `dyna/` **不是插件**（不进 `marketplace.json`），是 `idea-loop` 的 Go 命令行，单独发 GitHub Releases（见 `~/home/projects/harold-skills/DEVELOPMENT.md`）。
-- 增删或改名某 plugin 的 skill、agent、hook、脚本或改变产物位置时，同步改它自己的 `README.md`（目录树与多端清单漂移由 `scripts/plugin-readme-drift.test.mjs` 守门；仅改参考文件措辞且 `README.md` 未涉该细节时不动 `README.md`）。
-- 开发 PR 不改版本号（CI 守着）；交审核报告写「版本由每日发版升，本 PR 不改」。
+- **规则与强制手段对照表**：全仓机械守门清单与检查入口见 `~/home/projects/harold-skills/RULES_MAP.md`（`dyna home rules-map check` 校验）。其中开发 PR 不改版本号（审核报告写「版本由每日发版升，本 PR 不改」）、插件结构变更同步 `README.md`（仅改参考文件措辞且未涉详情时不动）、`SKILL.md` / `AGENTS.md` 结构红线分别由 `scripts/*-version.test.mjs`、`scripts/plugin-readme-drift.test.mjs` 与 `dyna spec skill-lint` 机械守门。
 - **每日自动发版是用户规则「只由我做：对外发布」的例外**：`.github/workflows/release.yml` 每天一次，main 当前提交 CI 绿、且上次发版后 `dyna/` 或插件有改动才发版、推 `release` 分支（插件只从它交付）；失败即停、不推 `release`，自动开 issue 进 triage。
-- 结构红线由 `dyna spec skill-lint` 机械检查（`SKILL.md` / agent 正文 ≤ 4500 字、`AGENTS.md` 6 KB 告警 / 8 KB 上限、相对链接无断链，含 skill 参考文件）。
 
 ### `idea-loop` 的约定与刻意例外
 
