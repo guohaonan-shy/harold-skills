@@ -108,7 +108,17 @@ test('the sweep prompt template carries the required parameters and the idea-loo
   for (const [what, re] of [['project directory', /^项目目录：/m], ['code directory', /^代码目录：/m], ['base branch', /基准分支：/], ['dev server', /^开发服务：/m]]) {
     assert.match(tpl, re, `the template carries the ${what}`);
   }
-  for (const fill of ['`dyna home commit', '`idea-loop:pr`', '`idea-loop:issues`', '『推送』']) assert.ok(tpl.includes(fill), `the template fills ${fill}`);
+  for (const fill of ['`dyna home commit', '`idea-loop:issues`', '『推送』']) assert.ok(tpl.includes(fill), `the template fills ${fill}`);
+  assert.doesNotMatch(ref, /`DESIGN\.md` 的建议记下/, 'weekly-design-sweep.md no longer mentions DESIGN.md advice');
+  assert.doesNotMatch(tpl, /开 PR 的做法|`idea-loop:pr`/, 'the sweep prompt template no longer carries PR instructions');
   assert.match(ref, /`design-sweep-<仓库名>`/, 'the task id');
   assert.match(ref, /不装[^\n]*prompt/, 'a refusal still hands the prompt over');
+});
+
+test('wiki-conventions drops retired design/library/ and sweep advice wording', () => {
+  const wiki = readFileSync(join(root, 'skills', 'productivity', 'wiki-conventions', 'SKILL.md'), 'utf8');
+  assert.doesNotMatch(wiki, /design\/library\//, 'wiki-conventions still lists design/library/');
+  const sweepRow = wiki.split('\n').find((l) => l.includes('design/sweep.json')) ?? '';
+  assert.ok(sweepRow, 'wiki-conventions keeps design/sweep.json row');
+  assert.doesNotMatch(sweepRow, /建议/, 'design/sweep.json row still mentions 建议');
 });

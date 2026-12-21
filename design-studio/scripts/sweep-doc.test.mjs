@@ -1,11 +1,10 @@
 /**
- * Tripwire — the design-library sweep owns the archive's one exception, and the reconcile references are the sweep's.
+ * Tripwire — the design-library sweep owns the archive's one exception, and stays a 4-step read-only anti-drift sync.
  *
  * The sweep writes `prod/` without a person looking at drafts first; every other writer needs a person's yes. That
- * exception is written once, in design-archive's SKILL.md, and names the sweep. The reconcile reference and the
- * reconcile mode of the UI review are called by the sweep: no scheduler, no proposal table, no "lay it out and wait for a
- * nod" step, no closed set of dispositions for a person to approve. design-steward hands advice (old text, new text, why,
- * a figure), not rows to execute.
+ * exception is written once, in design-archive's SKILL.md, and names the sweep. The sweep no longer proposes rule
+ * changes (DESIGN.md / TASTE.md), no longer maintains a component canvas (`docs/design/library/`), and no longer opens
+ * code PRs (`dyna design sweep pr`).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,13 +40,7 @@ test('the archive exception is the sweep\'s, written once in design-archive\'s S
   assert.match(line, /人批过/, 'the rule itself (a person approves first) is gone');
 });
 
-test('sweep no longer points at retired design-steward and delegates DESIGN.md reconcile to design-modeling', () => {
-  const skill = read('skills', 'sweep', 'SKILL.md');
-  assert.doesNotMatch(skill, /design-steward/);
-  assert.match(skill, /design-studio:design-modeling[^\n]*「对账」/);
-});
-
-test('the sweep skill exists, routes on its trigger words only, and points at the review references by name', () => {
+test('the sweep skill is a 4-step read-only sync and routes on its trigger words only', () => {
   const p = join(pluginRoot, 'skills', 'sweep', 'SKILL.md');
   assert.ok(existsSync(p), 'skills/sweep/SKILL.md is missing');
   const text = readFileSync(p, 'utf8');
@@ -58,36 +51,44 @@ test('the sweep skill exists, routes on its trigger words only, and points at th
   assert.match(text, /design-studio:design-archive[^\n]*「对账设计档案」/, 'the archive-filling step points at the reconcile reference by name and section');
   for (const cmd of ['dyna design sweep start', 'dyna design sweep finish']) assert.ok(text.includes(cmd), `the skill does not run ${cmd}`);
   const steps = text.match(/^### \d+\./gm) ?? [];
-  assert.equal(steps.length, 6, 'six steps');
+  assert.equal(steps.length, 4, `expected 4 steps, got ${steps.length}`);
   const done = text.match(/完成条件/g) ?? [];
-  assert.ok(done.length >= 6, 'every step ends in a completion condition');
+  assert.ok(done.length >= 4, 'every step ends in a completion condition');
 });
 
-test('picking one PR: the skill asks the repository through dyna design sweep pr and keeps the rules in its reference', () => {
+test('the sweep skill and README drop retired advice proposals, component canvas, and auto-PR', () => {
   const skill = read('skills', 'sweep', 'SKILL.md');
-  assert.ok(skill.includes('dyna design sweep pr'), 'the skill does not run dyna design sweep pr');
-  assert.match(skill, /\(references\/pick-one\.md\)/, 'the skill does not point at the pick-one reference');
-  assert.match(skill, /等合并的 PR（链接和等了几天/, 'the report section for the waiting PR does not ask for the link and the days');
-  const ref = read('skills', 'sweep', 'references', 'pick-one.md');
-  for (const w of ['有开着的', '有没开的分支', '可以挑', '查不了']) assert.ok(ref.includes(w), `the reference lacks the case ${w}`);
-  for (const w of ['明显拉低质感', '重复造', '过期的', '只差一点', '各占一半', 'closed']) assert.ok(ref.includes(w), `the reference lacks ${w}`);
-  assert.match(ref, /<!-- design-sweep-key: <键> -->/, 'the machine-read marker line is not given verbatim');
-  const selfCheck = ref.split('## 3.')[1]?.split('## 4.')[0] ?? '';
-  for (const w of ['测试', '进得去', '同一视口']) assert.ok(selfCheck.includes(w), `the self-check lacks ${w}`);
-});
-
-test('the component canvas: the skill points at its reference, and the reference says what goes on it, how it changes, what it is drawn from', () => {
-  const skill = read('skills', 'sweep', 'SKILL.md');
-  assert.doesNotMatch(skill, /本版未做/, 'the component canvas is still marked as not in this version');
-  assert.match(skill, /\(references\/component-canvas\.md\)/, 'the skill does not point at the component-canvas reference');
-  assert.match(skill, /改了哪几块/, 'the report does not list which blocks changed');
-  assert.match(skill, /对不上没写/, 'the report does not list the blocks that did not match and were not written');
-  const ref = read('skills', 'sweep', 'references', 'component-canvas.md');
-  assert.ok(ref.includes('docs/design/library/'), 'the reference does not say where the canvas lives');
-  for (const w of ['DESIGN.md', '两个以上页面', '只有一页']) assert.ok(ref.includes(w), `what goes on it: lacks ${w}`);
-  for (const cmd of ['dyna design canvas init', 'dyna design archive query', 'lint hook']) assert.ok(ref.includes(cmd), `the reference does not run ${cmd}`);
-  assert.match(ref, /`matched`/, 'code-changed components are not taken from affected\'s matched');
-  assert.match(ref, /删掉/, 'blocks nobody uses any more are not removed');
-  assert.match(ref, /data-state/, 'the reference does not say blocks carry no design labels');
-  assert.match(ref, /截图/, 'the drawn block is not checked against a real screenshot');
+  const readme = read('README.md');
+  for (const retired of [
+    /design-steward/,
+    /design-modeling/,
+    /TASTE\.md/,
+    /dyna design sweep advice/,
+    /dyna design sweep pr/,
+    /component-canvas/,
+    /pick-one/,
+    /docs\/design\/library/,
+    /组件画布/,
+    /开 PR 的做法/,
+    /等合并的 PR/,
+    /没定的建议/,
+    /人回了建议/,
+  ]) {
+    assert.doesNotMatch(skill, retired, `skills/sweep/SKILL.md still mentions retired ${retired}`);
+  }
+  for (const retired of [
+    /dyna design sweep pr/,
+    /dyna design sweep advice/,
+    /component-canvas/,
+    /pick-one/,
+    /docs\/design\/library/,
+    /开 PR 的做法/,
+    /open and declined advice/,
+    /component canvas/i,
+  ]) {
+    assert.doesNotMatch(readme, retired, `design-studio/README.md still mentions retired ${retired}`);
+  }
+  for (const f of ['component-canvas.md', 'pick-one.md']) {
+    assert.ok(!existsSync(join(pluginRoot, 'skills', 'sweep', 'references', f)), `retired reference ${f} still exists`);
+  }
 });

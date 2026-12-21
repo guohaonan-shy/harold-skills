@@ -378,43 +378,15 @@ func TestJSONCarriesTheBlockOnlyForANewCanvas(t *testing.T) {
 	}
 }
 
-// ---- the component canvas: docs/design/library/, one block per shared component, never compared ----
-
-func TestTheComponentCanvasIsWatchedButNotItsAssets(t *testing.T) {
+func TestDocsDesignLibraryIsNoLongerWatchedByTheHook(t *testing.T) {
 	dir := "/x/" + homeProject + "/docs/design/library"
-	if !IsCanvas(dir+"/v1.html") || IsCanvas(dir+"/assets/a.html") || IsCanvas(dir+"/notes.md") {
-		t.Fatal("the component canvas is the HTML directly inside docs/design/library/")
+	if IsCanvas(dir + "/v1.html") {
+		t.Fatal("docs/design/library/ is retired and must not be watched by the hook")
 	}
-}
-
-func TestABlockOnTheComponentCanvasThatCarriesAStateLabelIsP0AndTheHookBlocksIt(t *testing.T) {
 	root := t.TempDir()
-	labeled := `<template id="Button" data-name="Button · default / hover / disabled" data-state="default"><button>Go</button></template>`
-	full := `<template id="Card" data-name="Card" data-page="home" data-device="desktop" data-state="home" data-w="400"><div>Card</div></template>`
-	plain := `<template id="Input" data-name="Input · empty / filled / error"><input aria-label="Email"></template>`
-	html := newCanvas(labeled, full, plain)
-	file := put(t, root, homeProject+"/docs/design/library/v1.html", html)
-	fs := Lint(html, file)
-	got := findingsOf(fs, "library-block-labeled")
-	if len(got) != 2 || got[0].Block != "Button" || got[1].Block != "Card" || got[0].Severity != "P0" || !strings.Contains(got[0].Detail, "data-state") {
-		t.Fatalf("each labeled block on the component canvas is one P0 naming it: %+v", fs)
-	}
-	if len(findingsOf(fs, "canvas-block-unlabeled")) != 0 {
-		t.Errorf("a component block is not a design, so a partial label is not 'unlabeled': %+v", fs)
-	}
-	_, errs, code := execute(event(file), "--hook")
-	if code != 2 || !strings.Contains(errs, "library-block-labeled") || !strings.Contains(errs, "Button") {
-		t.Fatal(code, errs)
-	}
-	clean := put(t, root, homeProject+"/docs/design/library/v2.html", newCanvas(plain))
-	if _, errs, code := execute(event(clean), "--hook"); code != 0 || errs != "" {
-		t.Fatal("a component canvas with no labels is silent", code, errs)
-	}
-}
-
-func TestAStateLabelOutsideTheComponentCanvasIsStillADesign(t *testing.T) {
-	file := "/x/docs/design/tmp/demo/canvas/v1.html"
-	if fs := findingsOf(Lint(newCanvas(loginMobile+`<p>Sign in</p></template>`), file), "library-block-labeled"); len(fs) != 0 {
-		t.Fatalf("%+v", fs)
+	labeled := `<template id="Button" data-name="Button" data-state="default"><button>Go</button></template>`
+	file := put(t, root, homeProject+"/docs/design/library/v1.html", newCanvas(labeled))
+	if _, errs, code := execute(event(file), "--hook"); code != 0 || errs != "" {
+		t.Fatalf("hook should ignore retired docs/design/library/, got exit %d: %s", code, errs)
 	}
 }
