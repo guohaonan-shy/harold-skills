@@ -431,7 +431,7 @@ func TestRule4SeveralEdgesBetweenTwoStatesNeedAViaThatNamesOneOfThem(t *testing.
 	matches(t, `nope`, badVia.Violations[0].Message)
 }
 
-// ---------- rule 5: decisions and candidates ----------
+// ---------- rule 5: decisions ----------
 
 func TestRule5AStateFileWithADecisionSection(t *testing.T) {
 	r := run(t, bend(t, map[string]edit{LIST: func(s string) string {
@@ -453,18 +453,53 @@ func TestRule5否掉过MaySay无ButNotBeEmpty(t *testing.T) {
 	wantRules(t, run(t, bend(t, map[string]edit{RECIPE_CARD: sub("- 否掉过：无", "- 否掉过：")}, nil)), 5)
 }
 
-func TestRule5ACandidateMissingAnyOf并进为什么证据(t *testing.T) {
-	for _, label := range []string{"并进", "为什么", "证据"} {
-		r := run(t, bend(t, map[string]edit{SAVE_POP: subRe(`(?m)^  - `+label+`：.*\n?`, "")}, nil))
-		wantRules(t, r, 5)
-		matches(t, "缺「"+label+"」", r.Violations[0].Message)
+func TestRule5CandidateSectionIsOptionalAndLegacySectionIsTolerated(t *testing.T) {
+	stripCandidates := subRe(`(?s)\n*## 设计法候选.*$`, "\n")
+	withoutCand := bend(t, map[string]edit{
+		COOKBOOK:    stripCandidates,
+		RECIPE_CARD: stripCandidates,
+		SAVE_POP:    stripCandidates,
+		SAVE_JOUR:   stripCandidates,
+	}, nil)
+	noViolations(t, run(t, withoutCand))
+
+	stdoutA, _, codeA := cli(repo(t, withoutCand), "--json")
+	if codeA != 0 {
+		t.Fatalf("fixture A exit %d:\n%s", codeA, stdoutA)
+	}
+	var outA struct {
+		Ok         bool  `json:"ok"`
+		Violations []any `json:"violations"`
+	}
+	if err := json.Unmarshal([]byte(stdoutA), &outA); err != nil {
+		t.Fatalf("fixture A json: %v\n%s", err, stdoutA)
+	}
+	if !outA.Ok || len(outA.Violations) != 0 {
+		t.Fatalf("fixture A unexpected output: %+v", outA)
+	}
+
+	legacyWithIncomplete := bend(t, map[string]edit{
+		SAVE_POP: subRe(`(?m)^  - 证据：.*\n?`, ""),
+	}, nil)
+	noViolations(t, run(t, legacyWithIncomplete))
+
+	stdoutB, _, codeB := cli(repo(t, legacyWithIncomplete), "--json")
+	if codeB != 0 {
+		t.Fatalf("fixture B exit %d:\n%s", codeB, stdoutB)
+	}
+	var outB struct {
+		Ok         bool  `json:"ok"`
+		Violations []any `json:"violations"`
+	}
+	if err := json.Unmarshal([]byte(stdoutB), &outB); err != nil {
+		t.Fatalf("fixture B json: %v\n%s", err, stdoutB)
+	}
+	if !outB.Ok || len(outB.Violations) != 0 {
+		t.Fatalf("fixture B unexpected output: %+v", outB)
 	}
 }
 
-func TestRule5BothSectionsMustExistAndMustNotBeLeftEmpty(t *testing.T) {
-	noCandidates := run(t, bend(t, map[string]edit{COOKBOOK: sub("## 设计法候选\n\n无", "")}, nil))
-	wantRules(t, noCandidates, 5)
-	matches(t, `设计法候选`, noCandidates.Violations[0].Message)
+func TestRule5DecisionSectionMustExistAndMustNotBeLeftEmpty(t *testing.T) {
 	pantry := P("pages/pantry/pantry.md")
 	wantRules(t, run(t, bend(t, map[string]edit{pantry: sub("## 决定\n\n无", "## 决定\n")}, nil)), 5)
 	wantRules(t, run(t, bend(t, map[string]edit{pantry: sub("## 决定\n\n无\n\n", "")}, nil)), 5)

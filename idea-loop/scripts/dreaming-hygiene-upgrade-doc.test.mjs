@@ -60,7 +60,8 @@ test('read-only home hygiene & skill-noise audit checks home AGENTS.md and remin
 
 test('docs-reconcile supports mechanized-rule condensation and zero-cost static #618 ablation nominations without running paid replays', () => {
   assert.match(docsReconcile, /已机械化规则可收拢/);
-  assert.match(docsReconcile, /CI \/ lint \/ AST/);
+  assert.match(docsReconcile, /RULES_MAP\.md/);
+  assert.match(docsReconcile, /dyna home rules-map check/);
   assert.match(docsReconcile, /收拢为一行检查命令或测试文件引用/);
   assert.match(docsReconcile, /> 50 KB/);
   assert.match(docsReconcile, /> 15 KB/);

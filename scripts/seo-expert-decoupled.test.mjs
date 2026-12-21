@@ -236,8 +236,8 @@ const seoNames = namesOf('seo-expert');
 const ideaLoopNames = namesOf('idea-loop');
 const modules = [...new Set([...JSON.parse(read('dyna/registry/current.json')).commands.map((c) => c.command.split(' ')[0]), 'writer'])];
 
-test('real seo-expert has 13 skills + 6 agents and 0 coupling violations (rules 1 to 5)', () => {
-  assert.equal(seoNames.length, 19, `expected 13 skills + 6 agents, got ${seoNames.length}: ${seoNames.join(', ')}`);
+test('real seo-expert has 11 skills + 6 agents and 0 coupling violations (rules 1 to 5)', () => {
+  assert.equal(seoNames.length, 17, `expected 11 skills + 6 agents, got ${seoNames.length}: ${seoNames.join(', ')}`);
   const foreign = foreignIdeaLoopNames(ideaLoopNames, seoNames);
   const shortForeign = foreignIdeaLoopShortNames(ideaLoopNames, seoNames);
   const violations = filesOf('seo-expert').flatMap((file) => seoCoupledLines({ file, text: read(file), foreign, shortForeign, modules }));

@@ -266,3 +266,13 @@ test('standalone design-studio/libexec/dyna exports DESIGN_STUDIO_PLUGIN_ROOT so
   assert.equal(r.err, '');
   assert.deepEqual(r.out.trim().split('\n').filter(Boolean), ['poster', 'split']);
 });
+
+test('the real design-studio plugin launcher locates built-in graphic-assets layouts without --assets', needsGo, () => {
+  const home = tmp('home');
+  const floor = readFileSync(join(pluginRoot, 'dyna-version'), 'utf8').match(/>=(\d+\.\d+\.\d+)/)[1];
+  put(dynaOf(floor), local(home));
+  const r = launch(pluginRoot, home, ['design', 'og', 'layouts'], { env: offline() });
+  assert.equal(r.code, 0, `expected exit 0, got ${r.code}; out=${r.out}; err=${r.err}`);
+  assert.equal(r.err, '');
+  assert.deepEqual(r.out.trim().split('\n').filter(Boolean).sort(), ['block', 'poster', 'split']);
+});

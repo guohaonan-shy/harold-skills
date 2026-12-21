@@ -12,7 +12,7 @@
 //	2 a state that starts async work writes loading / failure / empty — each an existing state or 「不适用」
 //	3 every wikilink resolves; an edge's component is a component, its motion a motion; docs/ basenames are unique
 //	4 consecutive states of a journey are joined by an edge; with several, `via` names one
-//	5 state files carry no 「决定」; every decision has 为什么 / 否掉过 / 来源; every candidate 并进 / 为什么 / 证据
+//	5 state files carry no 「决定」; every non-state object has 「决定」 and every decision has 为什么 / 否掉过 / 来源
 //	6 literal motion values carry `deviates`; `usedBy` matches the references actually found
 //	7 sections of a long entry state: closed type set, ids, `locate` shapes, `from` / `section` references, `user`
 //	  edges name their section, `scrollDriven` only `true`
@@ -32,7 +32,6 @@ import (
 	"regexp"
 	"sort"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/archive"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/frontmatter"
@@ -45,7 +44,7 @@ var Rules = map[int]string{
 	2: "async",
 	3: "引用",
 	4: "用户路径",
-	5: "决定与候选",
+	5: "决定",
 	6: "动效",
 	7: "分段",
 	8: "边的截图",
@@ -187,13 +186,6 @@ func nullable(s string) string {
 		return "null"
 	}
 	return s
-}
-
-func sliceChars(s string, n int) string {
-	if utf8.RuneCountInString(s) <= n {
-		return s
-	}
-	return string([]rune(s)[:n])
 }
 
 var (
@@ -450,7 +442,7 @@ func Archive(a *archive.Archive, opts Options) ([]Violation, error) {
 		}
 	}
 
-	// ---------- 5: decisions and candidates ----------
+	// ---------- 5: decisions ----------
 	for _, o := range objs {
 		if o.Kind == "state" {
 			var bad []archive.Heading
@@ -469,12 +461,8 @@ func Archive(a *archive.Archive, opts Options) ([]Violation, error) {
 			continue
 		}
 		dec := archive.SectionOf(o.Body, "决定")
-		cand := archive.SectionOf(o.Body, "设计法候选")
 		if dec == nil {
 			c.v(5, o.File, "", "缺「## 决定」一节（没有决定就写「无」）")
-		}
-		if cand == nil {
-			c.v(5, o.File, "", "缺「## 设计法候选」一节（没有候选就写「无」）")
 		}
 		if dec != nil {
 			d := archive.ParseDecisions(dec)
@@ -495,22 +483,6 @@ func Archive(a *archive.Archive, opts Options) ([]Violation, error) {
 							extra = "（确实没有备选写「无」）"
 						}
 						c.v(5, o.File, fmt.Sprintf("决定 %d（正文第 %d 行）", e.N, e.Line), fmt.Sprintf("决定 %d 缺「%s」%s", e.N, it.label, extra))
-					}
-				}
-			}
-		}
-		if cand != nil {
-			cs := archive.ParseCandidates(cand)
-			for _, p := range cs.Problems {
-				c.v(5, o.File, fmt.Sprintf("正文第 %d 行起的「设计法候选」", cand.Line), p)
-			}
-			for _, e := range cs.Entries {
-				for _, it := range []struct {
-					label string
-					val   *string
-				}{{"并进", e.Merge}, {"为什么", e.Why}, {"证据", e.Evidence}} {
-					if !filledText(it.val) {
-						c.v(5, o.File, fmt.Sprintf("候选「%s」（正文第 %d 行）", sliceChars(e.Rule, 24), e.Line), fmt.Sprintf("候选缺「%s」", it.label))
 					}
 				}
 			}

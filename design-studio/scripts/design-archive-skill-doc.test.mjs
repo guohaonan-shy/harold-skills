@@ -36,3 +36,22 @@ test('the 按需读 table routes each ui-reviewer branch to a reference that exi
   assert.match(walkthrough, /每条发现怎么写/);
   assert.doesNotMatch(walkthrough, /"coverage"/, 'the shape of result.json is in the agent definition only');
 });
+
+test('design-archive is slimmed to User Flow + shared components + key states, without required 设计法候选 or retired DESIGN.md / ui-reviewer refs', () => {
+  const readRef = (name) => readFileSync(join(skillDir, 'references', name), 'utf8');
+  const skill = readFileSync(join(skillDir, 'SKILL.md'), 'utf8');
+  assert.match(skill, /用户路径图谱 \+ 共用组件清单 \+ 关键状态图/);
+  assert.doesNotMatch(skill, /准入分层表/);
+  assert.doesNotMatch(skill, /DESIGN\.md`? 的 Components 章/);
+
+  for (const name of ['writing.md', 'initial-scan.md', 'review-archive.md']) {
+    const text = readRef(name);
+    assert.doesNotMatch(text, /设计法候选/, `${name} should not require or mention 设计法候选`);
+  }
+  assert.doesNotMatch(readRef('writing.md'), /DESIGN\.md`? 基础件/);
+
+  const reconcile = readRef('reconcile.md');
+  assert.doesNotMatch(reconcile, /\breviewer\b/);
+  assert.match(reconcile, /能解释差别的提交找不到，就不替换档案/);
+  assert.match(reconcile, /分不清「档案过期」和「产品坏了」，按产品坏了报/);
+});

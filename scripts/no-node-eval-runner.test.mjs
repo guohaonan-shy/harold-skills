@@ -16,6 +16,13 @@ import { fileURLToPath } from 'node:url';
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pluginRoot = process.env.EVAL_DOCS_PLUGIN_ROOT ?? join(repoRoot, 'idea-loop');
 const agentsMd = process.env.ROOT_AGENTS_MD ?? join(repoRoot, 'AGENTS.md');
+const workflowsDir = process.env.EVAL_WORKFLOWS_DIR ?? join(repoRoot, '.github', 'workflows');
+
+const BANNED_IN_CI = [
+  { name: 'dyna eval', re: /\bdyna\s+eval\b/ },
+  { name: 'claude plugin eval', re: /\bclaude\s+plugin\s+eval\b/ },
+  { name: 'promptfoo', re: /\bpromptfoo\b/ },
+];
 
 const BANNED = [
   { name: 'retro-replay.mjs', re: /retro-replay\.mjs/ },
@@ -86,4 +93,23 @@ test('idea-loop/evals/retro/ and idea-loop/evals/route/ hold no .mjs runner scri
     }
   }
   assert.deepEqual(leftover, [], `仍残留 Node 执行器脚本：\n${leftover.join('\n')}`);
+});
+
+test('GitHub Actions workflows never run paid skill/agent evals in CI', () => {
+  if (!existsSync(workflowsDir)) return;
+  const hits = [];
+  for (const name of readdirSync(workflowsDir)) {
+    if (!name.endsWith('.yml') && !name.endsWith('.yaml')) continue;
+    const full = join(workflowsDir, name);
+    const lines = readFileSync(full, 'utf8').split('\n');
+    lines.forEach((line, i) => {
+      if (line.trim().startsWith('#')) return;
+      for (const { name: rule, re } of BANNED_IN_CI) {
+        if (re.test(line)) {
+          hits.push(`${name}:${i + 1} [${rule}] ${line.trim().slice(0, 120)}`);
+        }
+      }
+    });
+  }
+  assert.deepEqual(hits, [], `CI 工作流禁止运行付费 skill/agent 评测（评测仅在本地运行）：\n${hits.join('\n')}`);
 });

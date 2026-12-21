@@ -1,8 +1,8 @@
 // Package sweep is `dyna design sweep …`: the sweep record (`docs/design/sweep.json` under the project directory) that a
 // design-library sweep reads when it starts and writes when it ends. The record, not the scheduler's run history, holds
 // where the last sweep got to, so the base survives a change of who runs the sweep. The judgements live here, not in the
-// agent: the base moves only when a run finishes, states not judged stay in the next run's scope, a run cut off half way
-// is reported by the next start, advice the person declined is not proposed again.
+// agent: the base moves only when a run finishes, states not judged stay in the next run's scope, and a run cut off half
+// way is reported by the next start.
 package sweep
 
 import (
@@ -33,14 +33,6 @@ type Finish struct {
 	Result string `json:"result"`
 }
 
-// Advice is one proposed change to DESIGN.md or TASTE.md, kept until the person decides it.
-type Advice struct {
-	Key    string `json:"key"`
-	Target string `json:"target"`
-	Text   string `json:"text"`
-	Since  string `json:"since"`
-}
-
 // Record is the sweep record as stored.
 type Record struct {
 	Interval      int      `json:"interval"`
@@ -48,8 +40,6 @@ type Record struct {
 	LastStart     string   `json:"lastStart"`
 	LastFinish    *Finish  `json:"lastFinish"`
 	PendingStates []string `json:"pendingStates"`
-	OpenAdvice    []Advice `json:"openAdvice"`
-	Declined      []string `json:"declined"`
 }
 
 // File is where the record of the project at dir lives.
@@ -77,12 +67,6 @@ func (r Record) normal() Record {
 	}
 	if r.PendingStates == nil {
 		r.PendingStates = []string{}
-	}
-	if r.OpenAdvice == nil {
-		r.OpenAdvice = []Advice{}
-	}
-	if r.Declined == nil {
-		r.Declined = []string{}
 	}
 	return r
 }
@@ -140,8 +124,6 @@ type Opening struct {
 	Base          string   `json:"base"`
 	Scope         string   `json:"scope"`
 	PendingStates []string `json:"pendingStates"`
-	OpenAdvice    int      `json:"openAdvice"`
-	Declined      []string `json:"declined"`
 	Interval      int      `json:"interval"`
 	LastFinish    *Finish  `json:"lastFinish"`
 }
@@ -161,8 +143,6 @@ func Start(r Record, now time.Time, interval int) (Record, Opening) {
 		Base:          r.Base,
 		Scope:         scope,
 		PendingStates: r.PendingStates,
-		OpenAdvice:    len(r.OpenAdvice),
-		Declined:      r.Declined,
 		Interval:      r.Interval,
 		LastFinish:    r.LastFinish,
 	}
@@ -208,50 +188,4 @@ func union(a, b []string) []string {
 	}
 	sort.Strings(out)
 	return out
-}
-
-// Decisions on a piece of advice.
-const (
-	Adopt   = "采纳"
-	Decline = "不要"
-)
-
-// AddAdvice keeps a new piece of advice open. One the person declined, or one already open, is not added; added says which.
-func AddAdvice(r Record, now time.Time, a Advice) (Record, string) {
-	r = r.normal()
-	for _, k := range r.Declined {
-		if k == a.Key {
-			return r, "declined"
-		}
-	}
-	for _, o := range r.OpenAdvice {
-		if o.Key == a.Key {
-			return r, "open"
-		}
-	}
-	a.Since = stamp(now)
-	r.OpenAdvice = append(r.OpenAdvice, a)
-	return r, "added"
-}
-
-// Decide closes an open piece of advice: adopted ones go, declined ones are remembered so they are not proposed again.
-func Decide(r Record, key, decision string) (Record, error) {
-	r = r.normal()
-	if decision != Adopt && decision != Decline {
-		return r, fmt.Errorf("决定只能是 %s 或 %s，收到 %q", Adopt, Decline, decision)
-	}
-	idx := -1
-	for i, o := range r.OpenAdvice {
-		if o.Key == key {
-			idx = i
-		}
-	}
-	if idx < 0 {
-		return r, fmt.Errorf("没有这条没定的建议：%s", key)
-	}
-	r.OpenAdvice = append(r.OpenAdvice[:idx:idx], r.OpenAdvice[idx+1:]...)
-	if decision == Decline {
-		r.Declined = union(r.Declined, []string{key})
-	}
-	return r, nil
 }

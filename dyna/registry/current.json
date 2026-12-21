@@ -1,5 +1,5 @@
 {
-  "version": "0.0.63",
+  "version": "0.0.64",
   "commands": [
     {
       "command": "agent agy run",
@@ -1210,7 +1210,7 @@
       "command": "design lint",
       "module": "design",
       "use": "lint [file.html]...",
-      "summary": "设计画布的机械检查（AI 味特征；新画布另查块里看窗口的写法和块的标注，其余规则逐块查）：P0/P1 退出 2；--hook 从 PostToolUse 事件里取被写的画布，只拦 docs/design/tmp/<spec-slug>/canvas/ 与组件画布 docs/design/library/ 下的（组件画布的块带 data-page、data-device、data-state 任一个即 P0）",
+      "summary": "设计画布的机械检查（AI 味特征；新画布另查块里看窗口的写法和块的标注，其余规则逐块查）：P0/P1 退出 2；--hook 从 PostToolUse 事件里取被写的画布，只拦 docs/design/tmp/<spec-slug>/canvas/ 下的",
       "caller": "hook",
       "next": "",
       "args": [
@@ -1762,94 +1762,6 @@
       ]
     },
     {
-      "command": "design sweep advice add",
-      "module": "design",
-      "use": "add <项目目录> --key <键> --target <文件> --text <一句话> [--json]",
-      "summary": "记一条没定的建议；人说过不要的、已经开着的同一个键不再记（status 写 declined / open）",
-      "caller": "session",
-      "next": "",
-      "args": [
-        {
-          "name": "项目目录",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "键",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "文件",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "一句话",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "--json",
-          "kind": "positional",
-          "required": false
-        },
-        {
-          "name": "json",
-          "kind": "flag",
-          "required": false,
-          "value": "bool",
-          "description": "输出 JSON（key、status、openAdvice）"
-        },
-        {
-          "name": "key",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "这条建议的键：同一件事每次用同一个（如目标文件加章节加一个短名）"
-        },
-        {
-          "name": "target",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "DESIGN.md 或 TASTE.md"
-        },
-        {
-          "name": "text",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "一句话：改什么；旧文、新文、为什么、图放在报告里"
-        }
-      ]
-    },
-    {
-      "command": "design sweep advice decide",
-      "module": "design",
-      "use": "decide <项目目录> <键> <采纳|不要>",
-      "summary": "记人对一条没定的建议的话：采纳的移出，不要的记下、之后 add 同一个键不再记",
-      "caller": "session",
-      "next": "dyna design sweep show <项目目录>",
-      "args": [
-        {
-          "name": "项目目录",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "键",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "采纳|不要",
-          "kind": "positional",
-          "required": true
-        }
-      ]
-    },
-    {
       "command": "design sweep finish",
       "module": "design",
       "use": "finish <项目目录> --result <结论> [--base <提交>] [--pending <状态 id>]… [--json]",
@@ -1904,61 +1816,6 @@
       ]
     },
     {
-      "command": "design sweep pr",
-      "module": "design",
-      "use": "pr (--prs <文件> [--branches <文件>] | --unavailable <原因>) [--prefix <前缀>] [--json]",
-      "summary": "判这次能不能开清扫 PR：读查到的 PR 列表和远端分支（不联网），只看分支名以前缀开头的，判四种情形之一：有开着的（不开新的，报链接和等了几天）、有没开的分支（对它重做自查、过了补开）、可以挑、查不了；人关掉没合并的记号列在 closed，不再提",
-      "caller": "session",
-      "next": "",
-      "args": [
-        {
-          "name": "文件",
-          "kind": "positional",
-          "required": true
-        },
-        {
-          "name": "--json",
-          "kind": "positional",
-          "required": false
-        },
-        {
-          "name": "branches",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "远端分支文件：git ls-remote --heads <远端> 的输出，或一行一个分支名；不给就不判没开的分支"
-        },
-        {
-          "name": "json",
-          "kind": "flag",
-          "required": false,
-          "value": "bool",
-          "description": "输出 JSON（verdict、mayOpen、open[number,url,branch,key,days]、unopened[branch,key]、closed、reason）"
-        },
-        {
-          "name": "prefix",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "清扫 PR 的分支名前缀"
-        },
-        {
-          "name": "prs",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "PR 列表文件：gh pr list --state all --json number,url,state,headRefName,createdAt,body 的输出"
-        },
-        {
-          "name": "unavailable",
-          "kind": "flag",
-          "required": false,
-          "value": "string",
-          "description": "PR 列表查不了（没网、没权限）的原因；给了就判「查不了」"
-        }
-      ]
-    },
-    {
       "command": "design sweep show",
       "module": "design",
       "use": "show <项目目录> [--json]",
@@ -1989,7 +1846,7 @@
       "command": "design sweep start",
       "module": "design",
       "use": "start <项目目录> [--interval <天>] [--json]",
-      "summary": "开跑：读上次的起点、没判完的状态、没定的建议条数，报上次有没有没跑完，再记一笔开跑（不提交）",
+      "summary": "开跑：读上次的起点和没判完的状态，报上次有没有没跑完，再记一笔开跑（不提交）",
       "caller": "session",
       "next": "",
       "args": [
@@ -2015,7 +1872,7 @@
           "kind": "flag",
           "required": false,
           "value": "bool",
-          "description": "输出 JSON（unfinished、base、scope、pendingStates、openAdvice、declined、interval、lastFinish）"
+          "description": "输出 JSON（unfinished、base、scope、pendingStates、interval、lastFinish）"
         }
       ]
     },
@@ -2906,6 +2763,28 @@
       ]
     },
     {
+      "command": "home memory feedback",
+      "module": "home",
+      "use": "feedback [home]",
+      "summary": "递归列出未处置的 feedback 记忆（兼容顶层与 metadata.type: feedback，跳过 graduated/、MEMORY.md 及已标「机械化：」/「不可机械化：」的条目）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "home",
+          "kind": "positional",
+          "required": false
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "输出 JSON"
+        }
+      ]
+    },
+    {
       "command": "home merge-issue",
       "module": "home",
       "use": "merge-issue <号>",
@@ -2935,6 +2814,44 @@
       "caller": "session",
       "next": "",
       "args": []
+    },
+    {
+      "command": "home rules-map check",
+      "module": "home",
+      "use": "check",
+      "summary": "校验项目目录 RULES_MAP.md 的死引用与 guard_globs 漏登；未建 RULES_MAP.md 的项目退出 0 并提示未启用；有死引用或漏登退出 2",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "输出 JSON"
+        },
+        {
+          "name": "project",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "项目名（不带就取当前工作区所在的项目）"
+        },
+        {
+          "name": "project-dir",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "显式指定项目目录路径（含 RULES_MAP.md 的目录）"
+        },
+        {
+          "name": "repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "显式指定代码仓库路径"
+        }
+      ]
     },
     {
       "command": "home where",

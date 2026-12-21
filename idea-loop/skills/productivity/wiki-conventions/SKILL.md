@@ -3,40 +3,39 @@ name: wiki-conventions
 description: 项目目录、docs/ 知识库、术语表、worktree 下 .tmp/ 中间产物的约定。动 docs/、往 .tmp/ 放东西、碰术语表（新增、改名、订正术语，给领域概念起名）之前用。
 ---
 
-这份 skill 定下知识库和中间产物放哪、叫什么、何时提交、何时删；读完，手上的产物能落到对的位置。
+定下知识库与中间产物放哪、叫什么、何时提交和删；读完，产物能落到对的位置。
 
 ## 目录
 
-`docs/` 和项目级规则都在项目目录里（见下面「项目目录」）。下表路径都从 `docs/` 起算。
+`docs/` 和项目级规则见「项目目录」。下表路径从 `docs/` 起算。
 
 | 目录 | 收什么 | 谁写 | `type` | 什么时候消失 |
 |---|---|---|---|---|
 | `index.md`（每层一个） | 索引；顶层是导航 | `dyna home index` 从 frontmatter 生成（`design/prod/index.md` 由归档命令生成） | 无 | 不消失 |
 | `raw/` | 素材与事实，忠实不编辑（含 `assets/`） | 会话产物 | `raw` | 不消失 |
-| `spec/` | 还没了结的规格，每份一个目录，目录与正文同名 | 会话产物 | `spec` | issue 全关后 dreaming 写 ADR、删 spec |
+| `spec/` | 未了结规格，一 spec 一目录、目录与正文同名 | 会话产物 | `spec` | issue 全关后 dreaming 写 ADR、删 spec |
 | `spec/` 里每份的 `tickets/` | 工单，单 PR 的临时凭据 | `idea-loop:to-ticket` | 无 | 代码 PR 合并后删 |
 | `adr/` | spec 了结后的总结 | dreaming | `adr` | 永久 |
 | `design/tmp/` | 设计过程，一需求一目录：`intent.md` 意图、`canvas/` 轻量 Figma 参考板（重档）、`prototype/` 单屏快照（轻档）、`delta/` 差异；放弃只丢草稿（暂缓挪去 `design/pending/`），结论写回 spec/issue | `design-studio:design-overall`；`delta/` 合并前写 | 无（历史冻结记录 `design`） | 代码 PR 合并后归档时清掉 |
 | `design/pending/` | 暂缓的设计，只在本地、从不提交；怎么挪来、怎么接回在 `design-studio:design-overall` | `design-studio:design-overall` | 无 | 人说删 |
-| `design/prod/` | 设计档案：线上现在的样子，提交；对象与字段见 `design-studio:design-archive` 的「图的实体」 | 归档命令 | `design-*` | 下个需求归档时覆盖或删除 |
-| `design/sweep.json` | 清扫记录：起点、没判完的状态、建议；随档案提交 | `dyna design sweep` | 无 | 不消失 |
-| `design/library/` | 组件画布：一个共用组件一块，不进比对；提交 | `design-studio:sweep` | 无 | 不消失 |
+| `design/prod/` | 设计档案：线上现状，提交；对象与字段见 `design-studio:design-archive` 的「图的实体」 | 归档命令 | `design-*` | 下次归档覆盖或删除 |
+| `design/sweep.json` | 清扫记录：起点、没判完的状态；随档案提交 | `dyna design sweep` | 无 | 不消失 |
 | `domain/` | 领域知识：业务机制、规则、数据结论 | 存量，不由单次会话产生 | `domain` | 不消失 |
 | `reference/` | 常驻手册：约定与参考资料 | 存量或会话维护 | `reference` | 不消失 |
 | `records/` | 运营台账，一类一个子目录 | 会话建，人改 | `record` | 不进 spec 的生命周期，dreaming 不删 |
-| 项目目录本身 | 项目级规则，一份文件管一件事（清单见「项目目录」） | 前四份由 `/idea-loop:setup` 建 | — | 不消失 |
+| 项目目录本身 | 项目级规则，一文件管一事（见「项目目录」） | 前四份由 `/idea-loop:setup` 建 | — | 不消失 |
 
 文档正文语言跟 `docs/` 里已有的文档一致。
 
 ### 项目目录
 
-**项目目录**是这个项目在 home 里的目录 `<home>/projects/<名字>/`。`docs/`（别的 skill 里的 `<docs>`）和项目级规则 `DEVELOPMENT.md`、`REVIEW.md`、`CODING_STANDARDS.md`、`PRODUCT.md`、`ISSUE_TRACKER.md`、`GLOSSARY.md`、`DESIGN.md`、`OBSERVABILITY.md`（可观测性档案，读写调 `idea-loop:observability`）都在它下面；代码仓库只留代码和自己的 `AGENTS.md` / `CLAUDE.md`。读写这些文件、给命令的 `<docs>`，用项目目录里的路径；读源码、跑测试、起服务、开分支和 PR 仍在代码 worktree 里。设备地图、项目地图的模板（setup、dreaming 共用）见 [references/home-maps.md](references/home-maps.md)。怎么拿到，看你是谁：
+**项目目录**是项目在 home 里的目录 `<home>/projects/<名字>/`。`docs/`（别的 skill 里的 `<docs>`）和项目级规则 `DEVELOPMENT.md`、`REVIEW.md`、`CODING_STANDARDS.md`、`PRODUCT.md`、`ISSUE_TRACKER.md`、`GLOSSARY.md`、`DESIGN.md`、`OBSERVABILITY.md`（可观测性档案，读写调 `idea-loop:observability`）、`RULES_MAP.md`（可选：规则与强制手段对照表，校验跑 `dyna home rules-map check`）都在其下；代码仓只留代码与 `AGENTS.md` / `CLAUDE.md`。读写这些文件、给命令的 `<docs>`，用项目目录路径；读源码、跑测试、起服务、开分支和 PR 仍在代码 worktree 里。设备与项目地图模板（setup、dreaming 共用）见 [references/home-maps.md](references/home-maps.md)。怎么拿到，看你是谁：
 
-- **主会话开在代码 worktree 里**：会话开场注入的「项目目录：<路径>」那一行；没有，在这个 worktree 里跑 `dyna home where`（不带 `--project`）。
-- **主会话开在 home 里**：`dyna home where --project <名字>`，取输出的 `projectDir`。
+- **主会话在代码 worktree**：用开场注入的「项目目录：<路径>」；没有则在此 worktree 跑 `dyna home where`（不带 `--project`）。
+- **主会话在 home**：`dyna home where --project <名字>`，取 `projectDir`。
 - **主会话开在 home 的 worktree 里**（多仓库项目的 issue 工作区）：项目目录、提交与合进 main、记忆，读 [references/home-worktree.md](references/home-worktree.md)。
-- **子代理**：调用方在 prompt 里给的路径，不自己去找；prompt 里没有，就停下，交回写明缺项目目录。
-- **拿不到**（`where` 退出码非 0，或开场注入的是迁移提示）：照它输出的那句话停下告诉人（如先跑 `/idea-loop:setup` 迁移），不去读代码仓库里的同名文件。
+- **子代理**：用 prompt 里给的路径，不自找；没有就停下，交回写明缺项目目录。
+- **拿不到**（`where` 非 0，或开场注入迁移提示）：照输出停下告诉人（如跑 `/idea-loop:setup` 迁移），不去读代码仓库里的同名文件。
 
 ### frontmatter
 
