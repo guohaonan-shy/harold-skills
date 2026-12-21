@@ -58,7 +58,8 @@ Mobbin 没有 Android：Android 的问题搜 `ios`，候选的 `what` 里写明�
 无 iOS 专项库；iOS 内页仍用 Mobbin。
 
 - **搜索与微调**：
-  - `search`（1 credit/次）：支持风格词 + `page_type` / `industry` / `hue` / `layout` 硬过滤、`depth: "deep"`、`discovery: true`（标杆发现模式）；看中某张后用 `result_id` 或 `image_b64` 加自然语言方向词（如更暖、更克制、更多留白）做二次微调。
+  - `search`（1 credit/次）：支持风格词 + `page_type` / `industry` / `hue` / `layout` 硬过滤、`depth: "deep"`、`discovery: true`（标杆发现模式）；首搜只写核心意图与用户原话词，不替用户提前写死颜色或构图，`filters.layout` 仅在用户明确要求布局时传（避免结果偏去工作室作品集）。
+  - **顺序会话与微调**：同任务首次 `search` 单独发起拿 `session_id`，后续调用一律透传该 `session_id`（不并行发两次首搜）；看中某张后用 `result_id` 或 `image_b64` 加自然语言方向词（如更暖、更克制、更多留白）做二次微调，也支持跨货架迁移（例如拿选中的 `website` URL 当 `result_id` 去搜 `graphic_asset` 封面/分享卡，保持站点与平面资产视觉一致）。
   - `get_search_result`（免费）：取单条详情；`get_webapp_flow_steps`（免费）：拉流程全步骤图；`get_deck_slides`（免费）：读 Deck 其余页。
   - 返回 0 条结果时放宽一个硬过滤条件重试至多一次；仍无结果则如实写「没找到」并附搜索词，不凑图。
   - 成本与职责边界：不安装官方 `taste-director` / `brand-adherence` skills，不默认调用高消耗的 `extract_website`（20 credits）与 `verify_brand_adherence`（10/30 credits）——拆解测量用本地 `dyna design reference`，审查交本地设计审查者。

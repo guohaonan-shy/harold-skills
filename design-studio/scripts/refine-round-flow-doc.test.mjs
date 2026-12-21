@@ -166,6 +166,9 @@ test('reference-lookup includes TasteLabs shelves, short tool names, cost bounda
   assert.match(sec, /extract_website/);
   assert.match(sec, /verify_brand_adherence/);
   assert.match(sec, /taste-director|brand-adherence/);
+  assert.match(sec, /session_id/);
+  assert.match(sec, /filters\.layout/);
+  assert.match(sec, /跨货架/);
   assert.match(sec, /canvas\/assets\/refs\//);
   assert.match(sec, /没有 TasteLabs 参考图：TasteLabs 没连上/);
   assert.doesNotMatch(text, /mcp__plugin_|插件自带/);
