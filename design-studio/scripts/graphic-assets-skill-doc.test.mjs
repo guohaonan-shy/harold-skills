@@ -47,11 +47,12 @@ test('SKILL.md is model-invocable, routes OG and cover/hero triggers only, and s
   assert.ok([...BODY].length <= 4500, `SKILL.md body exceeded 4500 chars: ${[...BODY].length}`);
 });
 
-test('SKILL.md points at both branch references and every linked reference exists', () => {
-  for (const rel of ['references/og.md', 'references/cover.md']) {
-    assert.ok(BODY.includes(rel), `SKILL.md missing branch pointer ${rel}`);
+test('SKILL.md points at both branch references and reference-lookup.md, and every linked reference exists', () => {
+  for (const rel of ['references/og.md', 'references/cover.md', '../design-overall/references/reference-lookup.md']) {
+    assert.ok(BODY.includes(rel), `SKILL.md missing pointer ${rel}`);
     assert.ok(existsSync(join(skillDir, rel)), `missing ${rel}`);
   }
+  assert.match(BODY, /graphic_asset/);
   for (const [docName, text, baseDir] of [
     ['SKILL.md', BODY, skillDir],
     ['references/og.md', OG, join(skillDir, 'references')],
