@@ -119,7 +119,6 @@ func TestMemoryFeedbackListsPendingTopLevelAndNestedAndFiltersHandled(t *testing
 		}, "\n"),
 	})
 
-	// Default home (from IDEA_LOOP_HOME) with --json
 	rj := m.run(m.root, "home", "memory", "feedback", "--json").ok(t)
 	var out struct {
 		Home  string `json:"home"`
@@ -168,7 +167,6 @@ func TestMemoryFeedbackListsPendingTopLevelAndNestedAndFiltersHandled(t *testing
 		}
 	}
 
-	// Explicit home path argument with default text output
 	rt := m.run(m.root, "home", "memory", "feedback", m.home).ok(t)
 	if !strings.Contains(rt.out, "3 条") ||
 		!strings.Contains(rt.out, "top-level-pending.md") ||

@@ -52,17 +52,14 @@ func TestRulesMapCheckDetectsDeletedGuardFileAndMissingGuardGlobAndAllowsNormalT
 		"",
 	}, "\n"))
 
-	// Baseline: all registered and present.
 	r := w.run(w.code, "home", "rules-map", "check").ok(t)
 	if !strings.Contains(r.out, "green") {
 		t.Fatalf("expected green output, got: %s", r.out)
 	}
 
-	// Normal unit test not matching guard_globs must exit 0.
 	write(t, w.code, "scripts/helper.test.mjs", "export {}\n")
 	w.run(w.code, "home", "rules-map", "check").ok(t)
 
-	// New guard file matching guard_globs but unregistered must fail with missing registration.
 	write(t, w.code, "scripts/new-guard.test.mjs", "export {}\n")
 	rMissing := w.run(w.code, "home", "rules-map", "check")
 	if rMissing.code == 0 || !strings.Contains(rMissing.all(), "漏登") || !strings.Contains(rMissing.all(), "scripts/new-guard.test.mjs") {
@@ -72,7 +69,6 @@ func TestRulesMapCheckDetectsDeletedGuardFileAndMissingGuardGlobAndAllowsNormalT
 		t.Fatal(err)
 	}
 
-	// Deleting a registered guard file must fail with dead reference.
 	if err := os.Remove(filepath.Join(w.code, "scripts/version-guard.test.mjs")); err != nil {
 		t.Fatal(err)
 	}
@@ -127,10 +123,8 @@ func TestRulesMapCheckVerifiesHooksDynaSubcommandsAndBothDocLocations(t *testing
 	}, "\n")
 	write(t, projDir, "RULES_MAP.md", validMap)
 
-	// Explicit --project-dir and --repo flags work from any cwd.
 	w.run(w.root, "home", "rules-map", "check", "--project-dir", projDir, "--repo", w.code).ok(t)
 
-	// Broken hook entry, unknown dyna subcommand, and missing doc path must all be reported as dead references.
 	brokenMap := strings.Join([]string{
 		"| 规则 | 强制层级 | 强制手段 | 文档/散文位置 |",
 		"|---|---|---|---|",
