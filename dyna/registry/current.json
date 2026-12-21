@@ -2906,6 +2906,28 @@
       ]
     },
     {
+      "command": "home memory feedback",
+      "module": "home",
+      "use": "feedback [home]",
+      "summary": "递归列出未处置的 feedback 记忆（兼容顶层与 metadata.type: feedback，跳过 graduated/、MEMORY.md 及已标「机械化：」/「不可机械化：」的条目）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "home",
+          "kind": "positional",
+          "required": false
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "输出 JSON"
+        }
+      ]
+    },
+    {
       "command": "home merge-issue",
       "module": "home",
       "use": "merge-issue <号>",
@@ -2935,6 +2957,44 @@
       "caller": "session",
       "next": "",
       "args": []
+    },
+    {
+      "command": "home rules-map check",
+      "module": "home",
+      "use": "check",
+      "summary": "校验项目目录 RULES_MAP.md 的死引用与 guard_globs 漏登；未建 RULES_MAP.md 的项目退出 0 并提示未启用；有死引用或漏登退出 2",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "输出 JSON"
+        },
+        {
+          "name": "project",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "项目名（不带就取当前工作区所在的项目）"
+        },
+        {
+          "name": "project-dir",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "显式指定项目目录路径（含 RULES_MAP.md 的目录）"
+        },
+        {
+          "name": "repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "显式指定代码仓库路径"
+        }
+      ]
     },
     {
       "command": "home where",

@@ -436,7 +436,36 @@ func Command(d Deps) *cobra.Command {
 			d.println(strings.Join(out, "\n"))
 			return &nexterr.Exit{Code: 2}
 		})
-	memory.AddCommand(memCheck)
+	memFeedback := leaf("feedback [home]", "递归列出未处置的 feedback 记忆（兼容顶层与 metadata.type: feedback，跳过 graduated/、MEMORY.md 及已标「机械化：」/「不可机械化：」的条目）", sess,
+		"", func(cmd *cobra.Command, args []string) error {
+			homeDir := Dir(d.env())
+			if a := arg(args, 0); a != "" {
+				homeDir, _ = filepath.Abs(a)
+			}
+			if !isDir(homeDir) {
+				return nexterr.Plain("memory-feedback: %s 不是一个目录", homeDir)
+			}
+			rep, err := ListFeedbackMemories(homeDir)
+			if err != nil {
+				return err
+			}
+			if asJSON, _ := cmd.Flags().GetBool("json"); asJSON {
+				fmt.Fprint(d.out(), dump(rep))
+				return nil
+			}
+			if rep.Count == 0 {
+				d.println("未处置的 feedback 记忆：0 条")
+				return nil
+			}
+			out := []string{fmt.Sprintf("未处置的 feedback 记忆：%d 条", rep.Count)}
+			for _, it := range rep.Items {
+				out = append(out, fmt.Sprintf("  - [%s] %s — %s", it.Project, it.RelPath, it.Summary))
+			}
+			d.println(strings.Join(out, "\n"))
+			return nil
+		})
+	memFeedback.Flags().Bool("json", false, "输出 JSON")
+	memory.AddCommand(memCheck, memFeedback)
 
 	glossary := registry.Group("glossary", "GLOSSARY.md 的格式检查")
 	glossaryCheck := leaf("check [file]", "查 GLOSSARY.md 的格式；有问题退出 2。--hook：读 PostToolUse 事件，写到 GLOSSARY.md 才查，有问题退出 2 并在 stderr 回话", registry.CallerHook,
@@ -467,7 +496,73 @@ func Command(d Deps) *cobra.Command {
 	glossaryCheck.Flags().Bool("hook", false, "从 stdin 读 PostToolUse 事件；有问题退出码 2、理由写到 stderr")
 	glossary.AddCommand(glossaryCheck)
 
-	root.AddCommand(where, projects, dispatch, commit, mergeIssue, mapCmd, index, adr, config, memory, glossary)
+	rulesMap := registry.Group("rules-map", "项目规则与强制手段对照表（RULES_MAP.md）的防漂移校验")
+	rulesMapCheck := leaf("check", "校验项目目录 RULES_MAP.md 的死引用与 guard_globs 漏登；未建 RULES_MAP.md 的项目退出 0 并提示未启用；有死引用或漏登退出 2", sess,
+		"", func(cmd *cobra.Command, args []string) error {
+			projectDir, _ := cmd.Flags().GetString("project-dir")
+			repoDir, _ := cmd.Flags().GetString("repo")
+			projectName, _ := cmd.Flags().GetString("project")
+			asJSON, _ := cmd.Flags().GetBool("json")
+
+			if projectDir == "" || repoDir == "" {
+				found, err := d.project(cmd)
+				if err != nil {
+					return err
+				}
+				if projectDir == "" {
+					projectDir = found.ProjectDir
+				}
+				if repoDir == "" {
+					if projectName == "" {
+						if top, ok := gitOut(d.cwd(), "rev-parse", "--show-toplevel"); ok && top != "" && realish(top) != realish(Dir(d.env())) {
+							repoDir = top
+						}
+					}
+					if repoDir == "" {
+						repoDir = found.CloneDir
+					}
+				}
+			}
+			if projectDir != "" {
+				projectDir, _ = filepath.Abs(projectDir)
+			}
+			if repoDir != "" {
+				repoDir, _ = filepath.Abs(repoDir)
+			}
+
+			rep, err := CheckRulesMap(RulesMapOptions{
+				ProjectDir: projectDir,
+				RepoDir:    repoDir,
+				HasCommand: func(words []string) bool { return hasCobraCommand(cmd.Root(), words) },
+			})
+			if err != nil {
+				return err
+			}
+			if asJSON {
+				fmt.Fprint(d.out(), dump(rep))
+			} else if !rep.Enabled {
+				d.println(fmt.Sprintf("rules-map-check: 未启用（%s 不存在）", rep.RulesMap))
+			} else if rep.OK {
+				d.println(fmt.Sprintf("rules-map-check: green ✓ (%s) —— 共核验 %d 条规则", rep.RulesMap, rep.Rows))
+			} else {
+				out := []string{fmt.Sprintf("rules-map-check: 有问题 (%s) ——", rep.RulesMap)}
+				for _, p := range rep.Problems {
+					out = append(out, "  - "+p)
+				}
+				d.println(strings.Join(out, "\n"))
+			}
+			if !rep.OK {
+				return &nexterr.Exit{Code: 2}
+			}
+			return nil
+		})
+	rulesMapCheck.Flags().String("project", "", "项目名（不带就取当前工作区所在的项目）")
+	rulesMapCheck.Flags().String("project-dir", "", "显式指定项目目录路径（含 RULES_MAP.md 的目录）")
+	rulesMapCheck.Flags().String("repo", "", "显式指定代码仓库路径")
+	rulesMapCheck.Flags().Bool("json", false, "输出 JSON")
+	rulesMap.AddCommand(rulesMapCheck)
+
+	root.AddCommand(where, projects, dispatch, commit, mergeIssue, mapCmd, index, adr, config, memory, glossary, rulesMap)
 	return root
 }
 
