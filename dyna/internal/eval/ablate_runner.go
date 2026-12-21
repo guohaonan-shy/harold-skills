@@ -30,6 +30,7 @@ type AblateOptions struct {
 	Repo               string
 	Out                string
 	Model              string
+	Harness            string
 	TimeoutMin         float64
 	TimeoutMinExplicit bool
 	CasesRoot          string
@@ -115,7 +116,8 @@ func ablateCommand(d Deps) *cobra.Command {
 	_ = f.MarkHidden("threshold")
 	f.String("repo", "", "被测项目的 git 仓库目录（默认从 --worktree 或当前目录的 git 根取）")
 	f.String("out", DefaultReplayOut, "运行产物输出目录（结果落在 <out>/ablation/<runId>）")
-	f.String("model", "", "传给 Claude 会话的模型别名")
+	f.String("model", "", "传给被测会话的模型别名")
+	f.String("harness", HarnessClaude, "被测会话使用的 harness：claude 或 agy（别名 antigravity，默认 claude）")
 	f.Float64("timeout-min", DefaultTimeoutMin, "单个会话超时分钟数（小用例默认 20，含大用例默认 45）")
 	f.String("cases-root", "", "用例根目录（其下放 cases/）")
 	f.String("after-plugin", "", "要消融的插件目录")
@@ -160,6 +162,9 @@ func parseAblateOptions(cmd *cobra.Command, args []string) (AblateOptions, error
 		return o, err
 	}
 	o.Model, _ = f.GetString("model")
+	if o.Harness, err = NormalizeHarness(mustStr(f, "harness")); err != nil {
+		return o, err
+	}
 	o.TimeoutMin, _ = f.GetFloat64("timeout-min")
 	o.TimeoutMinExplicit = f.Changed("timeout-min")
 	if o.CasesRoot, err = absIfSet(mustStr(f, "cases-root")); err != nil {
@@ -219,7 +224,8 @@ type ablationTrialParams struct {
 	PluginRelDir string
 	TrialIndex   int
 	TrialDir     string
-	Codex        string
+	Judge        string
+	JudgeBin     string
 	ChildEnv     []string
 	TimeoutMin   float64
 	// Model, when set, overrides opts.Model for the sessions (not the judge): the old model of a regression check.
@@ -272,12 +278,15 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 		sessionModel = p.Model
 	}
 
+	harness := opts.Harness
+	if harness == "" {
+		harness = HarnessClaude
+	}
 	products := map[string]string{}
 	var costs AblationTrialCosts
 	traces := &AblationTrialTraces{}
 	var baselineReads *ReadAudit
 	timeout := timeoutMinDuration(p.TimeoutMin)
-	claudeBin := claudeBinFromEnv(env)
 
 	for _, s := range sides {
 		dir := filepath.Join(p.TrialDir, s.side)
@@ -286,10 +295,15 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 		if err != nil {
 			return ablationTrialOutcome{}, err
 		}
-		stagedDir, removeStaged, err := StagePlugin(tmpBase, s.plugin, t.AfterPlugin)
-		if err != nil {
-			RemoveWorkDir(project)
-			return ablationTrialOutcome{}, err
+		var stagedDir string
+		removeStaged := func() {}
+		if harness != HarnessAgy {
+			var stageErr error
+			stagedDir, removeStaged, stageErr = StagePlugin(tmpBase, s.plugin, t.AfterPlugin)
+			if stageErr != nil {
+				RemoveWorkDir(project)
+				return ablationTrialOutcome{}, stageErr
+			}
 		}
 		var preparedHome *PreparedHome
 
@@ -306,8 +320,16 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 				return nil, err
 			}
 			swapped := false
+			var agyPluginDir, agyPluginRel string
 			err := PrepareProject(t.Repo, c.Commit, project, func(dest string) error {
 				swapped = SwapPluginFiles(dest, p.PluginRelDir, t.AfterPlugin, s.plugin, p.PluginDiff)
+				if harness == HarnessAgy {
+					var agyErr error
+					agyPluginDir, agyPluginRel, agyErr = StageAgyPlugin(dest, s.plugin, t.AfterPlugin)
+					if agyErr != nil {
+						return agyErr
+					}
+				}
 				if c.Browser {
 					if err := SeedBrowser(dest); err != nil {
 						return err
@@ -344,15 +366,26 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 				return nil, err
 			}
 			preparedHome = &h
-			baseSHA, err := SeedRulesMemory(project, h.Rules)
-			if err != nil {
-				return nil, err
-			}
 			sideEnv, dynaBinDir, removeDyna, err := StageDynaBin(WithHome(p.ChildEnv, h.Dir), sideDyna, tmpBase)
 			if err != nil {
 				return nil, err
 			}
 			defer removeDyna()
+			var baseSHA string
+			if harness == HarnessAgy {
+				baseSHA, err = SeedAgyRules(project, AgyRulesOptions{
+					PluginDir: agyPluginDir,
+					HomeDir:   h.Dir,
+					Rules:     h.Rules,
+					DynaBin:   sideDyna,
+					Env:       sideEnv,
+				})
+			} else {
+				baseSHA, err = SeedRulesMemory(project, h.Rules)
+			}
+			if err != nil {
+				return nil, err
+			}
 			allowPaths := []string{project, h.Dir, stagedDir, dynaBinDir}
 			denyPaths := BuildEvalDenyPaths(SandboxDenyOptions{
 				HostEnv:    env,
@@ -365,12 +398,16 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 			streamPath := filepath.Join(dir, "run.stream.jsonl")
 			fmt.Fprintf(out, "  [第 %d 次] %s …", p.TrialIndex, s.side)
 
-			sum, err := d.runClaude(agent.ClaudeRunOptions{
-				Bin:                claudeBin,
+			var pluginDirs []string
+			if stagedDir != "" {
+				pluginDirs = []string{stagedDir}
+			}
+			sum, err := d.runHarnessSession(HarnessRunOptions{
+				Harness:            harness,
 				Prompt:             BuildWorkerPrompt(c),
 				Cwd:                project,
 				Env:                sideEnv,
-				PluginDirs:         []string{stagedDir},
+				PluginDirs:         pluginDirs,
 				MCPConfig:          p.MCPConfig,
 				ExtraMCPConfigs:    extraMCPConfigsForCase(project, c.Browser, p.StrictMCP),
 				StrictMCPConfig:    p.StrictMCP,
@@ -442,7 +479,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 					costs.Ablated = sum.Digest.Result.Cost
 				}
 			}
-			if why := noResultReason(sum); why != "" {
+			if why := noResultReasonForHarness(sum, harness); why != "" {
 				fmt.Fprintf(out, " 没有产出 result（%s），见 %s\n", why, dir)
 				return &ablationTrialOutcome{
 					Code:     ExitNoResult,
@@ -466,9 +503,22 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 			})
 			_ = os.WriteFile(filepath.Join(dir, "artifact.md"), []byte(products[s.side]), 0o644)
 
-			roots := []string{stagedDir}
-			if realStaged, err := filepath.EvalSymlinks(stagedDir); err == nil {
-				roots = append(roots, realStaged)
+			var roots []string
+			var relDirs []string
+			if stagedDir != "" {
+				roots = append(roots, stagedDir)
+				if realStaged, err := filepath.EvalSymlinks(stagedDir); err == nil {
+					roots = append(roots, realStaged)
+				}
+			}
+			if agyPluginDir != "" {
+				roots = append(roots, agyPluginDir)
+				if realAgy, err := filepath.EvalSymlinks(agyPluginDir); err == nil {
+					roots = append(roots, realAgy)
+				}
+				if agyPluginRel != "" {
+					relDirs = append(relDirs, agyPluginRel)
+				}
 			}
 			if swapped {
 				p1 := strings.TrimRight(filepath.Join(project, filepath.FromSlash(p.PluginRelDir)), "/")
@@ -477,12 +527,12 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 					p2 := strings.TrimRight(filepath.Join(realProj, filepath.FromSlash(p.PluginRelDir)), "/")
 					roots = append(roots, p2)
 				}
+				if p.PluginRelDir != "" {
+					relDirs = append(relDirs, p.PluginRelDir)
+				}
 			}
 			roots = uniqueStrings(roots)
-			var relDirs []string
-			if swapped && p.PluginRelDir != "" {
-				relDirs = []string{p.PluginRelDir}
-			}
+			relDirs = uniqueStrings(relDirs)
 			scope, err := trace.NewPluginScope(roots, relDirs)
 			if err != nil {
 				fmt.Fprintf(out, " 体检读不了：%v\n", err)
@@ -508,10 +558,18 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 				ra := AuditTranscriptReads(traces.Baseline, p.Ablated.TargetFiles)
 				baselineReads = &ra
 				_ = writeJSONFile(filepath.Join(dir, "read-audit.json"), baselineReads)
-				fmt.Fprintf(out, " 完成，%s，读取目标 %d 次\n", formatUSD(sum.Digest.Result.Cost), baselineReads.TotalReads)
+				if harness == HarnessAgy && sum.Digest.Result.Cost == nil {
+					fmt.Fprintf(out, " 完成（不占 Claude 额度），读取目标 %d 次\n", baselineReads.TotalReads)
+				} else {
+					fmt.Fprintf(out, " 完成，%s，读取目标 %d 次\n", formatUSD(sum.Digest.Result.Cost), baselineReads.TotalReads)
+				}
 			} else {
 				traces.Ablated = &session
-				fmt.Fprintf(out, " 完成，%s\n", formatUSD(sum.Digest.Result.Cost))
+				if harness == HarnessAgy && sum.Digest.Result.Cost == nil {
+					fmt.Fprintln(out, " 完成（不占 Claude 额度）")
+				} else {
+					fmt.Fprintf(out, " 完成，%s\n", formatUSD(sum.Digest.Result.Cost))
+				}
 			}
 			return nil, nil
 		}()
@@ -537,9 +595,9 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 		prodA, prodB = products["ablated"], products["baseline"]
 	}
 	judgePrompt := BuildJudgePrompt(c, prodA, prodB)
-	judge := "claude"
-	if p.Codex != "" {
-		judge = "codex"
+	judge, judgeBin := p.Judge, p.JudgeBin
+	if judge == "" {
+		judge, judgeBin, _ = ChooseInitialJudge(harness, env)
 	}
 	judgeText := ""
 
@@ -549,7 +607,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 		outPath := filepath.Join(judgeDir, "codex.stdout.txt")
 		fmt.Fprintf(out, "  [第 %d 次] 盲测判定（Codex）…", p.TrialIndex)
 		text, err := agent.RunCodex(agent.CodexRunOptions{
-			Bin:     p.Codex,
+			Bin:     judgeBin,
 			Prompt:  judgePrompt,
 			Cwd:     judgeDir,
 			Env:     p.ChildEnv,
@@ -563,8 +621,10 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 			_ = os.WriteFile(outPath+".stderr.log", []byte(err.Error()), 0o644)
 		}
 		if answer, why := codexJudgeText(text, err); why != "" {
-			fmt.Fprintf(out, " Codex 没给出判定（%s），评委退回 Claude\n", why)
-			judge = "claude"
+			fb, fbBin, _ := FallbackJudge(harness, "codex", env)
+			fmt.Fprintf(out, " Codex 没给出判定（%s），评委退回 %s\n", why, FormatJudgeLabel(fb, harness))
+			judge = fb
+			judgeBin = fbBin
 		} else {
 			judgeText = answer
 			fmt.Fprintln(out, " 完成（不占 Claude 额度）")
@@ -575,7 +635,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 		jStream := filepath.Join(judgeDir, "run.stream.jsonl")
 		fmt.Fprintf(out, "  [第 %d 次] 盲测判定 …", p.TrialIndex)
 		j, err := d.runClaude(agent.ClaudeRunOptions{
-			Bin:        claudeBin,
+			Bin:        judgeBin,
 			Prompt:     judgePrompt,
 			Cwd:        judgeDir,
 			Env:        p.ChildEnv,
@@ -591,6 +651,43 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 			costs.Judge = j.Digest.Result.Cost
 		}
 		if why != "" {
+			if fb, fbBin, _ := FallbackJudge(harness, "claude", env); fb != "" {
+				fmt.Fprintf(out, " Claude 没给出判定（%s），评委退回 %s\n", why, FormatJudgeLabel(fb, harness))
+				judge = fb
+				judgeBin = fbBin
+			} else {
+				fmt.Fprintf(out, " 没有产出 result（%s），见 %s\n", why, judgeDir)
+				return ablationTrialOutcome{
+					Code:      ExitNoResult,
+					Message:   fmt.Sprintf("第 %d 次判定会话没有产出 result（%s），现场在 %s", p.TrialIndex, why, judgeDir),
+					TrialDir:  p.TrialDir,
+					Side:      "判官",
+					SpentCost: costs.sum(),
+				}, nil
+			}
+		} else {
+			fmt.Fprintf(out, " 完成，%s\n", formatUSD(j.Digest.Result.Cost))
+			judgeText = j.Digest.Result.Text
+		}
+	}
+
+	if judge == "agy" {
+		jStream := filepath.Join(judgeDir, "run.stream.jsonl")
+		fmt.Fprintf(out, "  [第 %d 次] 盲测判定（%s）…", p.TrialIndex, FormatJudgeLabel(judge, harness))
+		j, err := agent.RunAgy(agent.AgyRunOptions{
+			Bin:        judgeBin,
+			Prompt:     judgePrompt,
+			Cwd:        judgeDir,
+			Env:        p.ChildEnv,
+			Model:      opts.Model,
+			StreamPath: jStream,
+			Timeout:    timeout,
+		})
+		why := noResultReason(j)
+		if err != nil {
+			why = err.Error()
+		}
+		if why != "" {
 			fmt.Fprintf(out, " 没有产出 result（%s），见 %s\n", why, judgeDir)
 			return ablationTrialOutcome{
 				Code:      ExitNoResult,
@@ -600,7 +697,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 				SpentCost: costs.sum(),
 			}, nil
 		}
-		fmt.Fprintf(out, " 完成，%s\n", formatUSD(j.Digest.Result.Cost))
+		fmt.Fprintln(out, " 完成（不占 Claude 额度）")
 		judgeText = j.Digest.Result.Text
 	}
 	_ = os.WriteFile(filepath.Join(judgeDir, "result.txt"), []byte(judgeText), 0o644)
@@ -767,8 +864,13 @@ func (d Deps) runAblate(opts AblateOptions) error {
 	}
 
 	out := d.out()
+	harness := opts.Harness
+	if harness == "" {
+		harness = HarnessClaude
+	}
+	opts.Harness = harness
 	est := EstimateAblationCostUsd(len(found), runsPerCase)
-	codex := LocateCodex(env)
+	initJudge, initJudgeBin, _ := ChooseInitialJudge(harness, env)
 	secNote := ""
 	if ablated.Section != nil && *ablated.Section != "" {
 		secNote = fmt.Sprintf("（章节 %s）", *ablated.Section)
@@ -777,10 +879,15 @@ func (d Deps) runAblate(opts AblateOptions) error {
 		ablated.Target, secNote, ablated.Kind, len(ablated.TargetFiles), ablated.RemovedBytes)
 	fmt.Fprintf(out, "用例：%s · 每用例「带」「不带」各 %d 次，判官答是/否题 · 预计花费约 %s–%s\n",
 		strings.Join(names, "、"), runsPerCase, formatUSDVal(est.Low), formatUSDVal(est.High))
-	if codex != "" {
-		fmt.Fprintf(out, "评委：Codex（%s）\n", codex)
-	} else {
+	if harness == HarnessAgy {
+		fmt.Fprintf(out, "被测：%s\n", HarnessLabel(harness))
+	}
+	if initJudge == "codex" {
+		fmt.Fprintf(out, "评委：Codex（%s）\n", initJudgeBin)
+	} else if harness == HarnessClaude {
 		fmt.Fprintln(out, "没找到 Codex，评委用 Claude")
+	} else {
+		fmt.Fprintf(out, "没找到 Codex，评委：%s\n", FormatJudgeLabel(initJudge, harness))
 	}
 
 	runID := d.now().UTC().Format("20060102T150405")
@@ -827,7 +934,8 @@ func (d Deps) runAblate(opts AblateOptions) error {
 				PluginRelDir: pluginRelDir,
 				TrialIndex:   k,
 				TrialDir:     trialDir,
-				Codex:        codex,
+				Judge:        initJudge,
+				JudgeBin:     initJudgeBin,
 				ChildEnv:     childEnv,
 				TimeoutMin:   timeoutMin,
 				MCPConfig:    caseMCPConfig,
@@ -865,10 +973,7 @@ func (d Deps) runAblate(opts AblateOptions) error {
 			judgesUsed = append(judgesUsed, tr.Judge)
 		}
 	}
-	judge := "claude"
-	if codex != "" {
-		judge = "codex"
-	}
+	judge := initJudge
 	if len(judgesUsed) == 1 {
 		judge = judgesUsed[0]
 	} else if len(judgesUsed) > 1 {
@@ -877,6 +982,7 @@ func (d Deps) runAblate(opts AblateOptions) error {
 
 	result := AblationResult{
 		Mode:         "ablation",
+		Harness:      harness,
 		RunID:        runID,
 		RunDir:       runDir,
 		Target:       ablated.Target,

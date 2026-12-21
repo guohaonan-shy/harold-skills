@@ -111,7 +111,8 @@ func replayCommand(d Deps) *cobra.Command {
 	f.String("base", "", "改前插件取自哪个 git 引用（默认 main）")
 	f.String("repo", "", "被测项目的 git 仓库目录（默认从 --worktree 或当前目录的 git 根取）")
 	f.String("out", DefaultReplayOut, "运行产物输出目录")
-	f.String("model", "", "传给 Claude 会话的模型别名")
+	f.String("model", "", "传给被测会话的模型别名")
+	f.String("harness", HarnessClaude, "被测会话使用的 harness：claude 或 agy（别名 antigravity，默认 claude）")
 	f.Float64("timeout-min", DefaultTimeoutMin, "单个会话超时分钟数（普通回放默认 20，--run-large 默认 45）")
 	f.String("cases-root", "", "用例根目录（其下放 cases/）")
 	f.String("before-plugin", "", "改前插件目录（跳过从 --base 导出）")
@@ -148,6 +149,9 @@ func parseReplayOptions(cmd *cobra.Command) (ReplayOptions, error) {
 		return o, err
 	}
 	o.Model, _ = f.GetString("model")
+	if o.Harness, err = NormalizeHarness(mustStr(f, "harness")); err != nil {
+		return o, err
+	}
 	o.TimeoutMin, _ = f.GetFloat64("timeout-min")
 	o.TimeoutMinExplicit = f.Changed("timeout-min")
 	if o.CasesRoot, err = absIfSet(mustStr(f, "cases-root")); err != nil {

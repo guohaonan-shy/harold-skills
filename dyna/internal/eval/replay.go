@@ -511,6 +511,7 @@ type ReplayResult struct {
 	Case          string          `json:"case"`
 	RunID         string          `json:"runId"`
 	Commit        string          `json:"commit"`
+	Harness       string          `json:"harness,omitempty"`
 	Question      string          `json:"question"`
 	Judge         string          `json:"judge"`
 	AfterIs       string          `json:"afterIs"`
