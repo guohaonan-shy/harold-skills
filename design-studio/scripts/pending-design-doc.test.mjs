@@ -12,8 +12,8 @@ const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'skills', 'desig
 const read = (...p) => readFileSync(join(dir, ...p), 'utf8');
 
 test('先不做: moved as it is, never over an existing one, not committed, and the caller is told where and why', () => {
-  const line = read('references', 'after-freeze.md').split('\n').find((l) => l.startsWith('**这块界面先不做**'));
-  assert.ok(line, 'after-freeze.md has no 「这块界面先不做」');
+  const line = read('references', 'handoff.md').split('\n').find((l) => l.startsWith('**这块界面先不做**'));
+  assert.ok(line, 'handoff.md has no 「这块界面先不做」');
   assert.match(line, /原样挪到 `docs\/design\/pending\/<设计名>\/`/);
   assert.match(line, /目标已存在就停下问人，不覆盖/);
   assert.match(line, /不提交/);

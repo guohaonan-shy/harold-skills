@@ -18,6 +18,10 @@ const SCANNED = ['skills', 'agents', 'README.md'];
 // `uiux-refine-merge` is the slug of the spec that made the merge, not the skill
 const RETIRED = [
   /uiux-imagine\b/,
+  /uiux-imaginer\b/,
+  /ui-master\b/,
+  /ui-reviewer\b/,
+  /design-steward\b/,
   /uiux-research/,
   /uiux-refine(?!-merge)/,
   /direction-note/,
@@ -28,9 +32,9 @@ const RETIRED = [
   /Imagine handoff/i,
   /`handoff\//,
   /design-change-sync/,
-  /design-studio:designer\b/,
+  /design-studio:designer(?!-master)\b/,
   /agents\/designer\.md/,
-  /(?:由|给|起|交)\s*designer\b/,
+  /(?:由|给|起|交)\s*designer(?!-master)\b/,
   /\bdesigner\s*(?:出|改|做|交|的|与|和|不|只|在|已|会|把|从|照|守|写|按|定义|任务)/,
   /`designer`/,
 ];
@@ -58,7 +62,18 @@ test('skills, agents and README no longer name uiux-imagine, uiux-research, uiux
 });
 
 test('the retired skills and agents are gone from the tree', () => {
-  for (const path of ['skills/uiux-imagine', 'skills/uiux-research', 'skills/uiux-refine', 'skills/design-change-sync', 'agents/uiux-researcher.md', 'agents/designer.md']) {
+  for (const path of [
+    'skills/uiux-imagine',
+    'skills/uiux-research',
+    'skills/uiux-refine',
+    'skills/design-change-sync',
+    'agents/uiux-researcher.md',
+    'agents/designer.md',
+    'agents/ui-master.md',
+    'agents/ui-reviewer.md',
+    'agents/design-steward.md',
+    'agents/uiux-imaginer.md',
+  ]) {
     assert.throws(() => statSync(join(pluginRoot, path)), { code: 'ENOENT' }, `${path} still exists`);
   }
 });
@@ -76,15 +91,15 @@ test('the design skill body stays within 4000 characters', () => {
   }
 });
 
-test('the design skill keeps a skeleton: each phase is one pointer and a done-condition, and the phase details sit in the phase references', () => {
+test('the design skill keeps a skeleton: key stages point at their references and stay concise', () => {
   const body = readFileSync(join(pluginRoot, 'skills/design-overall/SKILL.md'), 'utf8').split(/^---$/m).slice(2).join('---');
-  for (const [phase, file] of [['阶段一', 'phase-one.md'], ['阶段二', 'phase-two.md'], ['阶段三', 'phase-three.md']]) {
-    const at = body.search(new RegExp(`^## ${phase}`, 'm'));
-    assert.ok(at >= 0, `no section ${phase}`);
+  for (const [heading, file] of [['重档：探索与参考板组装', 'phase-one.md'], ['交接与收尾', 'handoff.md'], ['实现后下限检查', 'light-track.md']]) {
+    const at = body.search(new RegExp(`^## ${heading}`, 'm'));
+    assert.ok(at >= 0, `no section ${heading}`);
     const rest = body.slice(at + 1);
     const section = rest.slice(0, Math.max(rest.indexOf('\n## '), 0) || rest.length);
-    assert.ok(section.includes(`references/${file}`), `${phase} does not point at references/${file}`);
-    assert.ok(section.length < 700, `${phase} is ${section.length} characters: the detail belongs in references/${file}`);
+    assert.ok(section.includes(`references/${file}`), `${heading} does not point at references/${file}`);
+    assert.ok(section.length < 700, `${heading} is ${section.length} characters: the detail belongs in references/${file}`);
   }
-  assert.doesNotMatch(body, /\| 不涨 \|/, 'the stop table belongs in phase-two.md');
+  assert.doesNotMatch(body, /\| 不涨 \|/, 'the retired stop table is gone');
 });

@@ -24,12 +24,12 @@ import (
 // The three kinds of finding: each one blocks the merge until the human rules on it.
 const (
 	KindBroken   = "走不通"
-	KindMismatch = "跟定稿对不上"
+	KindOffTrack = "违背硬红线或明显偏离拍板方向"
 	KindArchive  = "归档没过"
 )
 
 // Kinds is the closed set of a finding's kind.
-var Kinds = []string{KindBroken, KindMismatch, KindArchive}
+var Kinds = []string{KindBroken, KindOffTrack, KindArchive}
 
 // Modes is the closed set of an acceptance's mode.
 var Modes = []string{"每轮走查", "归档"}
@@ -204,7 +204,7 @@ func Command() *cobra.Command {
 func resultCommand() *cobra.Command {
 	c := &cobra.Command{
 		Use:           "result <result.json> --project <项目目录> --design <设计名>",
-		Short:         "验收结果：校验 result.json 的形状（findings 每条的 kind 只能是走不通、跟定稿对不上、归档没过；advice、coverage），算出 result 写回：没有设计产物 skipped，findings 不空 fail，coverage 的 unreachable 或 notRun 不空 incomplete，都空 pass；advice、sweep、coverage.human 不参与。sweep 也由它写回：读清扫记录 docs/design/sweep.json，上次跑完距今超过两个周期写「设计库 N 天没清扫」，否则或从没清扫过写 null。形状不对退出 2，逐条说哪里不对，文件不动",
+		Short:         "验收结果：校验 result.json 的形状（findings 每条的 kind 只能是走不通、违背硬红线或明显偏离拍板方向、归档没过；advice、coverage），算出 result 写回：没有设计产物 skipped，findings 不空 fail，coverage 的 unreachable 或 notRun 不空 incomplete，都空 pass；advice、sweep、coverage.human 不参与。sweep 也由它写回：读清扫记录 docs/design/sweep.json，上次跑完距今超过两个周期写「设计库 N 天没清扫」，否则或从没清扫过写 null。形状不对退出 2，逐条说哪里不对，文件不动",
 		Args:          cobra.ArbitraryArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,

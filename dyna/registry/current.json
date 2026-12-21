@@ -500,7 +500,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "可选角色名（如 implementer / ui-master）；对应插件存在 agents/<role>.md 时自动注入读取指针"
+          "description": "可选角色名（如 implementer / designer-master）；对应插件存在 agents/<role>.md 时自动注入读取指针"
         },
         {
           "name": "spec-file",
@@ -572,7 +572,7 @@
       "command": "design acceptance result",
       "module": "design",
       "use": "result <result.json> --project <项目目录> --design <设计名>",
-      "summary": "验收结果：校验 result.json 的形状（findings 每条的 kind 只能是走不通、跟定稿对不上、归档没过；advice、coverage），算出 result 写回：没有设计产物 skipped，findings 不空 fail，coverage 的 unreachable 或 notRun 不空 incomplete，都空 pass；advice、sweep、coverage.human 不参与。sweep 也由它写回：读清扫记录 docs/design/sweep.json，上次跑完距今超过两个周期写「设计库 N 天没清扫」，否则或从没清扫过写 null。形状不对退出 2，逐条说哪里不对，文件不动",
+      "summary": "验收结果：校验 result.json 的形状（findings 每条的 kind 只能是走不通、违背硬红线或明显偏离拍板方向、归档没过；advice、coverage），算出 result 写回：没有设计产物 skipped，findings 不空 fail，coverage 的 unreachable 或 notRun 不空 incomplete，都空 pass；advice、sweep、coverage.human 不参与。sweep 也由它写回：读清扫记录 docs/design/sweep.json，上次跑完距今超过两个周期写「设计库 N 天没清扫」，否则或从没清扫过写 null。形状不对退出 2，逐条说哪里不对，文件不动",
       "caller": "session",
       "next": "dyna design acceptance result <result.json> --project <项目目录> --design <设计名>",
       "args": [

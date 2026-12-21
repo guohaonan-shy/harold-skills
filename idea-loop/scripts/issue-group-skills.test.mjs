@@ -127,7 +127,7 @@ test('issue-session：设计会话一节——调 design-overall，冻结提交�
   const todo = md.slice(md.indexOf('## todo 会话'), md.indexOf('## 实现'));
   assert.match(todo, /references\/hand-back\.md/, 'todo 会话把交回的做法放在参考里');
   const handBack = readFileSync(join(root, 'skills/engineering/issue-session/references/hand-back.md'), 'utf8');
-  assert.match(handBack, /碰 UI[^\n]*没有冻结摘要也没有轻档摘要[^\n]*<docs>\/raw\/issues\/\$ARGUMENTS\.md[^\n]*issues set <docs> in-design \$ARGUMENTS(?![^\n]*--comment=)/, 'todo 会话碰 UI 无冻结/轻档摘要、spec 已定稿：写私有笔记后翻 in-design');
+  assert.match(handBack, /碰 UI[^\n]*没有设计定稿摘要[^\n]*<docs>\/raw\/issues\/\$ARGUMENTS\.md[^\n]*issues set <docs> in-design \$ARGUMENTS(?![^\n]*--comment=)/, 'todo 会话碰 UI 无设计定稿摘要、spec 已定稿：写私有笔记后翻 in-design');
   assert.match(handBack, /<docs>\/raw\/issues\/\$ARGUMENTS\.md[^\n]*issues set <docs> triage \$ARGUMENTS(?![^\n]*--comment=)/, '要人定的写私有笔记后翻回 triage');
 });
 

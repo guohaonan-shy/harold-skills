@@ -74,7 +74,7 @@ spec 只给下游 agent 读；人读第 5 步写在会话里的那一段。
 | API 契约（路由、schema、序列化） | TDD API 测试 | |
 | DB schema、迁移、并发与事务语义 | 真 DB 测试 | |
 | LLM 行为（prompt、工具上下文、workflow 升级） | eval pipeline / benchmark，见 [`references/llm-eval-gate.md`](references/llm-eval-gate.md) | 跑前冻结准出（见左）；skill 改动写「见杠杆诊断各处的验证」 |
-| 视觉正确性 | UI 实现环（`idea-loop:ui-measure`，见 [`references/ui-spec.md`](references/ui-spec.md)） | |
+| 视觉正确性 | `design-studio:designer-master` 下限检查（1–2 轮三路分流）+ 合并前验收（`design-studio:check-acceptance`），见 [`references/ui-spec.md`](references/ui-spec.md) | |
 | 端到端用户路径 | 浏览器端到端测试 | |
 
 前三行能先写红测试，走 TDD（`idea-loop:tdd`）；后三行换对应仪器；prompt 产出的结构（schema、字段、枚举闭集）走 TDD；工具用目标项目自己的。然后写：
