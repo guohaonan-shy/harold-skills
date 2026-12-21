@@ -109,7 +109,6 @@ install_at() {
   fi
 }
 
-# make find_dyna give a binary inside the range, or say on the last line of stderr why not
 prepare() {
   bin=$(find_dyna)
   if [ -z "$bin" ]; then
