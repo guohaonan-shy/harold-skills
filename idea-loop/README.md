@@ -281,7 +281,7 @@ repository's own `dyna/` once per test file (`scripts/dyna-test-bin.mjs`), never
 What the deterministic scripts used to do is `dyna` code now, and its tests are Go tests: `cd dyna && go test ./...`
 (`go vet ./...` and `gofmt -l .` are its typecheck and lint). The browser boundary (`dyna ui measure`) has no
 unit test on purpose, as before — mocking a browser would test the mock; the sections shooting's generated code is run
-in a real Chromium by a Go test that runs only with `IDEA_LOOP_BROWSER_TESTS=1` (and skips when no Chromium is found), so the full
+in a real Chromium by a Go test that runs only with `IDEA_LOOP_BROWSER_TESTS=1` (and fails when Node, Playwright or Chromium is unavailable), so the full
 `go test ./...` leaves it out. It takes about 5 minutes; run it on its own, in the background, when the sections shooting's browser code, the screenshot
 compare it uses or the test itself changes:
 
