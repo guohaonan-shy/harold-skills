@@ -13,11 +13,13 @@ import (
 	"time"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/agent"
+	rt "github.com/guohaonan-shy/harold-skills/dyna/internal/runtime"
 )
 
 const fakeCodexSession = `#!/bin/sh
 [ "$FAKE_MODE" = warm ] && exit 0
 printf '%s\n' "$@" > "$FAKE_DIR/args.txt"
+env > "$FAKE_DIR/env.txt"
 cat > "$FAKE_DIR/stdin.txt"
 case "$FAKE_MODE" in
   agent)
@@ -266,4 +268,130 @@ func TestCodexSessionMissingBinaryReportsNextStep(t *testing.T) {
 	if code != 1 || !strings.Contains(stderr, "没找到 codex") || !strings.Contains(stderr, "下一条：") {
 		t.Errorf("exit %d: %s", code, stderr)
 	}
+}
+
+func parseEnvDump(raw string) map[string]string {
+	out := map[string]string{}
+	for _, line := range strings.Split(raw, "\n") {
+		if k, v, ok := strings.Cut(line, "="); ok && k != "" {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+func TestRunCodexSessionStripsForeignHostMarkers(t *testing.T) {
+	foreign := []string{
+		"ANTIGRAVITY_APP_DATA_DIR",
+		"ANTIGRAVITY_AGENT",
+		"ANTIGRAVITY_CONVERSATION_ID",
+		"CLAUDECODE",
+		"CLAUDE_CODE_ENTRYPOINT",
+		"CLAUDE_CODE_SESSION_ID",
+		"CLAUDE_PID",
+	}
+
+	pluginRoot := filepath.Join(t.TempDir(), "idea-loop")
+	rtDir := filepath.Join(pluginRoot, "runtime")
+	if err := os.MkdirAll(rtDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(rtDir, "orca.md"), []byte("# orca\n\n标记：`ORCA_APP_VERSION`\n\n## 推送\n\n无\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(rtDir, "orca-antigravity.md"), []byte("# orca-antigravity\n\n标记：`ORCA_APP_VERSION` + `ANTIGRAVITY_APP_DATA_DIR`\n基于：orca\n\n## 推送\n\n无\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(rtDir, "orca-codex.md"), []byte("# orca-codex\n\n标记：`ORCA_APP_VERSION` + `CODEX_THREAD_ID`\n基于：orca\n\n## 推送\n\n无\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	assertStripped := func(t *testing.T, got map[string]string) {
+		t.Helper()
+		if got["ORCA_APP_VERSION"] != "1.2.3" {
+			t.Fatalf("ORCA_APP_VERSION = %q, want 1.2.3", got["ORCA_APP_VERSION"])
+		}
+		for _, k := range foreign {
+			if v, ok := got[k]; ok {
+				t.Errorf("foreign host marker %s=%q leaked into codex child env", k, v)
+			}
+		}
+		det, err := rt.Detect(func(k string) string {
+			switch k {
+			case "CODEX_THREAD_ID":
+				return "thread-1"
+			case "IDEA_LOOP_PLUGIN_ROOT":
+				return pluginRoot
+			case "IDEA_LOOP_RUNTIME":
+				return ""
+			default:
+				return got[k]
+			}
+		}, t.TempDir())
+		if err != nil {
+			t.Fatalf("rt.Detect: %v", err)
+		}
+		if det.Name != "orca-codex" || len(det.Notes) != 0 {
+			t.Fatalf("rt.Detect = (name=%q, notes=%v), want (orca-codex, nil)", det.Name, det.Notes)
+		}
+	}
+
+	t.Run("inherits os.Environ when Env is nil", func(t *testing.T) {
+		e := setupCodexSession(t)
+		t.Setenv("ORCA_APP_VERSION", "1.2.3")
+		t.Setenv("ANTIGRAVITY_APP_DATA_DIR", "/tmp/agy")
+		t.Setenv("ANTIGRAVITY_AGENT", "1")
+		t.Setenv("ANTIGRAVITY_CONVERSATION_ID", "conv-1")
+		t.Setenv("CLAUDECODE", "1")
+		t.Setenv("CLAUDE_CODE_ENTRYPOINT", "cli")
+		t.Setenv("CLAUDE_CODE_SESSION_ID", "sess-1")
+		t.Setenv("CLAUDE_PID", "99999")
+
+		sum, err := agent.RunCodexSession(agent.CodexSessionOptions{
+			Prompt:  "check env",
+			Cwd:     t.TempDir(),
+			Timeout: 10 * time.Second,
+		})
+		if err != nil {
+			t.Fatalf("RunCodexSession error: %v", err)
+		}
+		if sum.ExitCode != 0 {
+			t.Fatalf("exit %d, stderr %q", sum.ExitCode, sum.Stderr)
+		}
+		assertStripped(t, parseEnvDump(e.read("env.txt")))
+	})
+
+	t.Run("filters explicit Env without mutating caller slice", func(t *testing.T) {
+		e := setupCodexSession(t)
+		explicit := []string{
+			"PATH=" + os.Getenv("PATH"),
+			"FAKE_DIR=" + e.dir,
+			"ORCA_APP_VERSION=1.2.3",
+			"ANTIGRAVITY_APP_DATA_DIR=/tmp/agy",
+			"ANTIGRAVITY_AGENT=1",
+			"ANTIGRAVITY_CONVERSATION_ID=conv-1",
+			"CLAUDECODE=1",
+			"CLAUDE_CODE_ENTRYPOINT=cli",
+			"CLAUDE_CODE_SESSION_ID=sess-1",
+			"CLAUDE_PID=99999",
+		}
+		origLen := len(explicit)
+
+		sum, err := agent.RunCodexSession(agent.CodexSessionOptions{
+			Prompt:  "check explicit env",
+			Cwd:     t.TempDir(),
+			Env:     explicit,
+			Timeout: 10 * time.Second,
+		})
+		if err != nil {
+			t.Fatalf("RunCodexSession error: %v", err)
+		}
+		if sum.ExitCode != 0 {
+			t.Fatalf("exit %d, stderr %q", sum.ExitCode, sum.Stderr)
+		}
+		if len(explicit) != origLen {
+			t.Fatalf("caller env slice mutated: len %d -> %d", origLen, len(explicit))
+		}
+		assertStripped(t, parseEnvDump(e.read("env.txt")))
+	})
 }

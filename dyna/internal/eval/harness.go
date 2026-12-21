@@ -567,7 +567,7 @@ func StageCodexHome(o CodexHomeOptions) (*StagedCodexHome, error) {
 	if codexBin == "codex" {
 		codexBin = codexUnderTestBinFromEnv(hostEnv)
 	}
-	installEnv := setEnvVar(execEnv, "CODEX_HOME", codexHome)
+	installEnv := setEnvVar(agent.SanitizeCodexChildEnv(execEnv), "CODEX_HOME", codexHome)
 
 	if _, stderrText, err := runCodexPluginCmd(codexBin, installEnv, "plugin", "marketplace", "add", mktDir, "--json"); err != nil {
 		cleanup()
@@ -705,11 +705,12 @@ func (d Deps) runHarnessSession(o HarnessRunOptions) (agent.ClaudeSummary, error
 			WarnWriter:         o.WarnWriter,
 		})
 	case HarnessCodex:
+		codexEnv := agent.SanitizeCodexChildEnv(o.Env)
 		return agent.RunCodexSession(agent.CodexSessionOptions{
-			Bin:                codexUnderTestBinFromEnv(o.Env),
+			Bin:                codexUnderTestBinFromEnv(codexEnv),
 			Prompt:             o.Prompt,
 			Cwd:                o.Cwd,
-			Env:                o.Env,
+			Env:                codexEnv,
 			SkipPermissions:    o.SkipPermissions,
 			Model:              o.Model,
 			StreamPath:         o.StreamPath,

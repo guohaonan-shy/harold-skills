@@ -1,16 +1,19 @@
 package eval
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/agent"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/claudestream"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
+	rt "github.com/guohaonan-shy/harold-skills/dyna/internal/runtime"
 )
 
 func TestNormalizeHarness(t *testing.T) {
@@ -377,5 +380,152 @@ func TestStageCodexHomeMissingAuthFailsInRealMode(t *testing.T) {
 	var exit *nexterr.Exit
 	if !errors.As(err, &exit) || exit.Code != ExitBadArgs {
 		t.Fatalf("err = %v, want ExitBadArgs (2)", err)
+	}
+}
+
+func TestStageCodexHomeAndRunHarnessSessionStripForeignHostMarkers(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	envLog := filepath.Join(root, "codex-env.jsonl")
+	fakeBin := filepath.Join(root, "fake-codex")
+	script := `#!/usr/bin/env node
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+const keys = [
+  'ORCA_APP_VERSION',
+  'ANTIGRAVITY_APP_DATA_DIR',
+  'ANTIGRAVITY_AGENT',
+  'ANTIGRAVITY_CONVERSATION_ID',
+  'CLAUDECODE',
+  'CLAUDE_CODE_ENTRYPOINT',
+  'CLAUDE_CODE_SESSION_ID',
+  'CLAUDE_PID',
+];
+const captured = {};
+for (const k of keys) {
+  if (Object.prototype.hasOwnProperty.call(process.env, k)) captured[k] = process.env[k];
+}
+fs.appendFileSync(process.env.FAKE_ENV_LOG, JSON.stringify({ cmd: args.slice(0, 3), env: captured }) + '\n');
+if (args[0] === 'plugin' && args[1] === 'marketplace' && args[2] === 'add') {
+  process.stdout.write(JSON.stringify({ marketplaceName: 'eval-local' }) + '\n');
+  process.exit(0);
+}
+if (args[0] === 'plugin' && args[1] === 'add') {
+  process.stdout.write(JSON.stringify({ installedPath: process.env.CODEX_HOME }) + '\n');
+  process.exit(0);
+}
+process.stdout.write(JSON.stringify({ type: 'thread.started', thread_id: 't-1' }) + '\n');
+process.stdout.write(JSON.stringify({ type: 'item.completed', item: { id: 'm1', type: 'agent_message', text: 'ok' } }) + '\n');
+process.stdout.write(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 1, output_tokens: 1 } }) + '\n');
+`
+	if err := os.WriteFile(fakeBin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	srcPlugin := filepath.Join(root, "idea-loop")
+	_ = os.MkdirAll(filepath.Join(srcPlugin, ".codex-plugin"), 0o755)
+	_ = os.WriteFile(filepath.Join(srcPlugin, ".codex-plugin", "plugin.json"), []byte(`{"name":"idea-loop","version":"0.0.1"}`), 0o644)
+	_ = os.MkdirAll(filepath.Join(srcPlugin, "runtime"), 0o755)
+	_ = os.WriteFile(filepath.Join(srcPlugin, "runtime", "orca.md"), []byte("# orca\n\n标记：`ORCA_APP_VERSION`\n\n## 推送\n\n无\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(srcPlugin, "runtime", "orca-antigravity.md"), []byte("# orca-antigravity\n\n标记：`ORCA_APP_VERSION` + `ANTIGRAVITY_APP_DATA_DIR`\n基于：orca\n\n## 推送\n\n无\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(srcPlugin, "runtime", "orca-codex.md"), []byte("# orca-codex\n\n标记：`ORCA_APP_VERSION` + `CODEX_THREAD_ID`\n基于：orca\n\n## 推送\n\n无\n"), 0o644)
+
+	parentEnv := []string{
+		"PATH=" + os.Getenv("PATH"),
+		"HOME=" + root,
+		"FAKE_ENV_LOG=" + envLog,
+		"RETRO_CODEX_UNDER_TEST_BIN=" + fakeBin,
+		"ORCA_APP_VERSION=1.2.3",
+		"ANTIGRAVITY_APP_DATA_DIR=/tmp/agy",
+		"ANTIGRAVITY_AGENT=1",
+		"ANTIGRAVITY_CONVERSATION_ID=conv-1",
+		"CLAUDECODE=1",
+		"CLAUDE_CODE_ENTRYPOINT=cli",
+		"CLAUDE_CODE_SESSION_ID=sess-1",
+		"CLAUDE_PID=99999",
+	}
+
+	staged, err := StageCodexHome(CodexHomeOptions{
+		TmpBase:     root,
+		SrcPlugin:   srcPlugin,
+		AfterPlugin: srcPlugin,
+		HostEnv:     parentEnv,
+		ExecEnv:     parentEnv,
+	})
+	if err != nil {
+		t.Fatalf("StageCodexHome: %v", err)
+	}
+	defer staged.Remove()
+
+	runEnv := setEnvVar(parentEnv, "CODEX_HOME", staged.CodexHome)
+	sum, err := RunHarnessSession(HarnessRunOptions{
+		Harness: HarnessCodex,
+		Prompt:  "hello",
+		Cwd:     root,
+		Env:     runEnv,
+		Timeout: 10 * time.Second,
+	})
+	if err != nil {
+		t.Fatalf("RunHarnessSession: %v", err)
+	}
+	if sum.ExitCode != 0 {
+		t.Fatalf("exit %d, stderr %q", sum.ExitCode, sum.Stderr)
+	}
+
+	raw, err := os.ReadFile(envLog)
+	if err != nil {
+		t.Fatalf("read env log: %v", err)
+	}
+	var records []struct {
+		Cmd []string          `json:"cmd"`
+		Env map[string]string `json:"env"`
+	}
+	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+		var rec struct {
+			Cmd []string          `json:"cmd"`
+			Env map[string]string `json:"env"`
+		}
+		if err := json.Unmarshal([]byte(line), &rec); err != nil {
+			t.Fatalf("unmarshal %q: %v", line, err)
+		}
+		records = append(records, rec)
+	}
+	if len(records) != 3 {
+		t.Fatalf("expected 3 codex invocations (marketplace add, plugin add, exec), got %d", len(records))
+	}
+	foreign := []string{
+		"ANTIGRAVITY_APP_DATA_DIR",
+		"ANTIGRAVITY_AGENT",
+		"ANTIGRAVITY_CONVERSATION_ID",
+		"CLAUDECODE",
+		"CLAUDE_CODE_ENTRYPOINT",
+		"CLAUDE_CODE_SESSION_ID",
+		"CLAUDE_PID",
+	}
+	for _, rec := range records {
+		if rec.Env["ORCA_APP_VERSION"] != "1.2.3" {
+			t.Errorf("cmd %v: ORCA_APP_VERSION = %q, want 1.2.3", rec.Cmd, rec.Env["ORCA_APP_VERSION"])
+		}
+		for _, k := range foreign {
+			if v, ok := rec.Env[k]; ok {
+				t.Errorf("cmd %v: foreign host marker %s=%q leaked", rec.Cmd, k, v)
+			}
+		}
+		det, err := rt.Detect(func(k string) string {
+			switch k {
+			case "CODEX_THREAD_ID":
+				return "thread-1"
+			case "IDEA_LOOP_PLUGIN_ROOT":
+				return srcPlugin
+			default:
+				return rec.Env[k]
+			}
+		}, t.TempDir())
+		if err != nil {
+			t.Fatalf("cmd %v: rt.Detect: %v", rec.Cmd, err)
+		}
+		if det.Name != "orca-codex" || len(det.Notes) != 0 {
+			t.Fatalf("cmd %v: rt.Detect = (name=%q, notes=%v), want (orca-codex, nil)", rec.Cmd, det.Name, det.Notes)
+		}
 	}
 }

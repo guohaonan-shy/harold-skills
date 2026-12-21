@@ -104,6 +104,13 @@ if (process.env.FAKE_LOG) {
     codexHome,
     agentsMd,
     pluginFiles: listRel(cacheDir),
+    hostEnv: {
+      ORCA_APP_VERSION: process.env.ORCA_APP_VERSION || '',
+      ANTIGRAVITY_APP_DATA_DIR: process.env.ANTIGRAVITY_APP_DATA_DIR || '',
+      CLAUDECODE: process.env.CLAUDECODE || '',
+      CLAUDE_CODE_ENTRYPOINT: process.env.CLAUDE_CODE_ENTRYPOINT || '',
+      CLAUDE_PID: process.env.CLAUDE_PID || '',
+    },
   }) + '\n');
 }
 
@@ -186,6 +193,11 @@ func runCodexE2E(t *testing.T, env e2eEnv, codexUnderTestBin string, extraArgs [
 	childEnv = setEnvVar(childEnv, "FAKE_LOG", env.log)
 	childEnv = setEnvVar(childEnv, "TMPDIR", env.tmp)
 	childEnv = setEnvVar(childEnv, "IDEA_LOOP_DYNA_BIN", testDynaBin(t))
+	childEnv = setEnvVar(childEnv, "ORCA_APP_VERSION", "1.2.3")
+	childEnv = setEnvVar(childEnv, "ANTIGRAVITY_APP_DATA_DIR", "/tmp/agy")
+	childEnv = setEnvVar(childEnv, "CLAUDECODE", "1")
+	childEnv = setEnvVar(childEnv, "CLAUDE_CODE_ENTRYPOINT", "cli")
+	childEnv = setEnvVar(childEnv, "CLAUDE_PID", "99999")
 	if judgeClaude != "" {
 		childEnv = setEnvVar(childEnv, "RETRO_CLAUDE_BIN", judgeClaude)
 	}
@@ -281,21 +293,23 @@ func TestReplayCodexHarness(t *testing.T) {
 			t.Fatalf("read probe log: %v", err)
 		}
 		var recs []struct {
-			Kind        string   `json:"kind"`
-			Args        []string `json:"args"`
-			Prompt      string   `json:"prompt"`
-			CodexHome   string   `json:"codexHome"`
-			AgentsMd    string   `json:"agentsMd"`
-			PluginFiles []string `json:"pluginFiles"`
+			Kind        string            `json:"kind"`
+			Args        []string          `json:"args"`
+			Prompt      string            `json:"prompt"`
+			CodexHome   string            `json:"codexHome"`
+			AgentsMd    string            `json:"agentsMd"`
+			PluginFiles []string          `json:"pluginFiles"`
+			HostEnv     map[string]string `json:"hostEnv"`
 		}
 		for _, line := range strings.Split(strings.TrimSpace(string(rawLog)), "\n") {
 			var rec struct {
-				Kind        string   `json:"kind"`
-				Args        []string `json:"args"`
-				Prompt      string   `json:"prompt"`
-				CodexHome   string   `json:"codexHome"`
-				AgentsMd    string   `json:"agentsMd"`
-				PluginFiles []string `json:"pluginFiles"`
+				Kind        string            `json:"kind"`
+				Args        []string          `json:"args"`
+				Prompt      string            `json:"prompt"`
+				CodexHome   string            `json:"codexHome"`
+				AgentsMd    string            `json:"agentsMd"`
+				PluginFiles []string          `json:"pluginFiles"`
+				HostEnv     map[string]string `json:"hostEnv"`
 			}
 			if json.Unmarshal([]byte(line), &rec) == nil && rec.Kind == "codex-worker" {
 				recs = append(recs, rec)
@@ -329,6 +343,14 @@ func TestReplayCodexHarness(t *testing.T) {
 			for _, pf := range rec.PluginFiles {
 				if strings.HasPrefix(pf, "evals/") {
 					t.Fatalf("evals/ must be excluded from installed plugin: %q", pf)
+				}
+			}
+			if rec.HostEnv["ORCA_APP_VERSION"] != "1.2.3" {
+				t.Fatalf("codex-worker missing ORCA_APP_VERSION: %+v", rec.HostEnv)
+			}
+			for _, k := range []string{"ANTIGRAVITY_APP_DATA_DIR", "CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_PID"} {
+				if rec.HostEnv[k] != "" {
+					t.Fatalf("codex-worker leaked foreign host marker %s=%q", k, rec.HostEnv[k])
 				}
 			}
 		}

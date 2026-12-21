@@ -55,6 +55,33 @@ func codexSessionCommand(d Deps) *cobra.Command {
 	return c
 }
 
+var codexForeignHostMarkers = map[string]bool{
+	"ANTIGRAVITY_APP_DATA_DIR":    true,
+	"ANTIGRAVITY_AGENT":           true,
+	"ANTIGRAVITY_CONVERSATION_ID": true,
+	"CLAUDECODE":                  true,
+	"CLAUDE_CODE_ENTRYPOINT":      true,
+	"CLAUDE_CODE_SESSION_ID":      true,
+	"CLAUDE_PID":                  true,
+}
+
+// SanitizeCodexChildEnv returns a copy of env (defaulting to os.Environ() when nil) with foreign host
+// markers from Antigravity and Claude removed, preserving shared markers such as ORCA_APP_VERSION.
+func SanitizeCodexChildEnv(env []string) []string {
+	if env == nil {
+		env = os.Environ()
+	}
+	out := make([]string, 0, len(env))
+	for _, kv := range env {
+		k, _, ok := strings.Cut(kv, "=")
+		if ok && codexForeignHostMarkers[k] {
+			continue
+		}
+		out = append(out, kv)
+	}
+	return out
+}
+
 // RunCodexSession runs `codex exec --json --ephemeral --dangerously-bypass-hook-trust --skip-git-repo-check`
 // in a process group of its own, writes its event stream to o.StreamPath (when set), digests events as they
 // arrive, and returns the unified summary once the session ends.
@@ -70,11 +97,12 @@ func RunCodexSession(o CodexSessionOptions) (ClaudeSummary, error) {
 			return ClaudeSummary{}, err
 		}
 	}
+	childEnv := SanitizeCodexChildEnv(o.Env)
 	binName := o.Bin
 	if binName == "" {
 		binName = "codex"
 	}
-	bin, err := lookPathWithEnv(binName, o.Env)
+	bin, err := lookPathWithEnv(binName, childEnv)
 	if err != nil {
 		return ClaudeSummary{}, nexterr.New("装好 Codex 命令行（brew install codex，或 npm install -g @openai/codex）后重跑同一条命令",
 			"没找到 %s 命令（PATH 上没有）；不猜路径、不改 Codex 配置", binName)
@@ -162,7 +190,7 @@ func RunCodexSession(o CodexSessionOptions) (ClaudeSummary, error) {
 
 	proc, err = proctree.Start(execBin, execArgs, proctree.Options{
 		Dir:     cwd,
-		Env:     o.Env,
+		Env:     childEnv,
 		Stdin:   stdin,
 		Stdout:  stdout,
 		Stderr:  stderr,
