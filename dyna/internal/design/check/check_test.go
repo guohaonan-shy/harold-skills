@@ -454,7 +454,6 @@ func TestRule5否掉过MaySay无ButNotBeEmpty(t *testing.T) {
 }
 
 func TestRule5CandidateSectionIsOptionalAndLegacySectionIsTolerated(t *testing.T) {
-	// Fixture A: non-state objects (page, component, motion, journey) omit 「## 设计法候选」
 	stripCandidates := subRe(`(?s)\n*## 设计法候选.*$`, "\n")
 	withoutCand := bend(t, map[string]edit{
 		COOKBOOK:    stripCandidates,
@@ -479,7 +478,6 @@ func TestRule5CandidateSectionIsOptionalAndLegacySectionIsTolerated(t *testing.T
 		t.Fatalf("fixture A unexpected output: %+v", outA)
 	}
 
-	// Fixture B: legacy archive retaining 「## 设计法候选」 (even with incomplete old candidate items) passes
 	legacyWithIncomplete := bend(t, map[string]edit{
 		SAVE_POP: subRe(`(?m)^  - 证据：.*\n?`, ""),
 	}, nil)
