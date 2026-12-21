@@ -1,6 +1,6 @@
 # 多仓库工单：每个要改的仓库各一个 commit
 
-implementer 收到每个仓库的三样（嵌入 worktree 的绝对路径、起点 SHA、仓库 `AGENTS.md` 的绝对路径）时读这份。派给你的 worktree 在 home 上，代码不在那里；工单「仓库」行列了几个仓库，就交几个 commit，trailer 同一个 `Ticket: <NN>-<slug>`。
+implementer 收到每个仓库的三样（嵌入 worktree 的绝对路径、起点 SHA、仓库 `AGENTS.md` 的绝对路径）时读这份。你的初始工作目录在 home 工作区里，代码在嵌入的各仓库中；工单「仓库」行列了几个仓库，就交几个 commit，trailer 同一个 `Ticket: <NN>-<slug>`。
 
 ## 开工前
 

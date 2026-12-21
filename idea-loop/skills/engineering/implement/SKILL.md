@@ -46,7 +46,7 @@ scope 和工单照 spec 与 `idea-loop:to-ticket`：编排者不改 scope、不�
 - tmp 绝对路径 `<项目目录>/docs/design/tmp/<spec-slug>/`（还不存在也照给）
 - 已落地的提交列表
 - 重派时：半成品分支（有就带）、决定或退回摘要
-- 多仓库项目：每个仓库另给的三样和交齐条件，连同核对、落地，读 [references/multi-repo.md](references/multi-repo.md)
+- 多仓库项目：派工隔离方式、每个仓库另给的三样和交齐条件，连同核对、落地，读 [references/multi-repo.md](references/multi-repo.md)
 
 一次处理一个交回：核对 → 落地 → 回收 → 补派。
 
