@@ -144,7 +144,7 @@ func (d Deps) runAblateCore(opts AblateOptions) error {
 	est := EstimateCoreCostUsd(len(core), runsPerCase)
 	pluginVersion := PluginVersionOf(t.AfterPlugin)
 	fmt.Fprintf(out, "换代对照：模型 %s，插件 %s\n", opts.Model, pluginVersion)
-	if harness == HarnessAgy {
+	if harness != HarnessClaude {
 		fmt.Fprintf(out, "被测：%s\n", HarnessLabel(harness))
 	}
 	fmt.Fprintf(out, "代表集：%d 个用例（%s）\n", len(core), strings.Join(names, "、"))
@@ -153,13 +153,7 @@ func (d Deps) runAblateCore(opts AblateOptions) error {
 	fmt.Fprintf(out, "整轮上限：%s（累计花费到了就不再开新用例）\n", formatUSDVal(opts.Budget))
 	fmt.Fprintln(out, FormatLastEvolveRun(prev))
 	initJudge, initJudgeBin, _ := ChooseInitialJudge(harness, env)
-	if initJudge == "codex" {
-		fmt.Fprintf(out, "评委：Codex（%s）\n", initJudgeBin)
-	} else if harness == HarnessClaude {
-		fmt.Fprintln(out, "没找到 Codex，评委用 Claude")
-	} else {
-		fmt.Fprintf(out, "没找到 Codex，评委：%s\n", FormatJudgeLabel(initJudge, harness))
-	}
+	fmt.Fprintln(out, formatInitialJudgeLine(harness, initJudge, initJudgeBin))
 
 	runID := d.now().UTC().Format("20060102T150405")
 	runDir := filepath.Join(opts.Out, "ablation", runID)

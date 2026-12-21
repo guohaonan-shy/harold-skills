@@ -78,24 +78,28 @@ test('capabilities.md states the fallback with its two exceptions and asking in 
 const HOOK_OUTPUT_LIMIT = 10000;
 
 test('the runtime directory holds capabilities.md, bundled Orca descriptions, the marker-less mic reference and the operator baselines', () => {
-  assert.deepEqual(readdirSync(dir).sort(), ['capabilities.md', 'fake-mic.md', 'orca-antigravity.md', 'orca.md', 'playwright-cli.md', 'worker-contract.md']);
+  assert.deepEqual(readdirSync(dir).sort(), ['capabilities.md', 'fake-mic.md', 'orca-antigravity.md', 'orca-codex.md', 'orca.md', 'playwright-cli.md', 'worker-contract.md']);
   assert.doesNotMatch(read('worker-contract.md'), /^标记：/m, 'the operator baselines are not a runtime description');
 
   const orca = read('orca.md');
   const agy = read('orca-antigravity.md');
+  const codex = read('orca-codex.md');
   const mic = read('fake-mic.md');
   const cli = read('playwright-cli.md');
 
   assert.match(orca, /^标记：`ORCA_APP_VERSION`/m);
   assert.doesNotMatch(orca, /\bdesigner\b(?!-master)/, 'orca.md must not reference retired designer');
   assert.doesNotMatch(agy, /\bdesigner\b(?!-master)/, 'orca-antigravity.md must not reference retired designer');
+  assert.doesNotMatch(codex, /\bdesigner\b(?!-master)/, 'orca-codex.md must not reference retired designer');
   assert.match(orca, /看板状态[\s\S]*status-7[\s\S]*dyna env set orca\.status\.in-design/);
   assert.match(agy, /^标记：`ORCA_APP_VERSION` \+ `ANTIGRAVITY_APP_DATA_DIR`/m);
   assert.match(agy, /^基于：orca$/m);
+  assert.match(codex, /^标记：`ORCA_APP_VERSION` \+ `CODEX_THREAD_ID`/m);
+  assert.match(codex, /^基于：orca$/m);
   assert.doesNotMatch(mic, /^标记：/m, 'detail reference must not carry a marker line');
   assert.doesNotMatch(cli, /^标记：/m, 'detail reference must not carry a marker line');
 
-  for (const [name, text] of [['orca.md', orca], ['orca-antigravity.md', agy], ['fake-mic.md', mic], ['playwright-cli.md', cli]]) {
+  for (const [name, text] of [['orca.md', orca], ['orca-antigravity.md', agy], ['orca-codex.md', codex], ['fake-mic.md', mic], ['playwright-cli.md', cli]]) {
     for (const forbidden of ['vm-harold-1', 'fish-agent', '/home/harold', '~/home/runtime/', 'github-issue-triage', 'idea-loop 插件自带']) {
       assert.ok(!text.includes(forbidden), `${name} must not contain ${forbidden}`);
     }
@@ -118,7 +122,7 @@ test('bundled Orca descriptions pass `dyna runtime check`, resolve in an empty h
     assert.notEqual(red.status, 0);
     assert.match(red.stdout + red.stderr, /子代理/);
 
-    for (const file of ['orca.md', 'orca-antigravity.md']) {
+    for (const file of ['orca.md', 'orca-antigravity.md', 'orca-codex.md']) {
       const ok = runDyna(['runtime', 'check', join(dir, file)], { env: baseEnv, cwd: work });
       assert.equal(ok.status, 0, `${file}: ${ok.stdout}${ok.stderr}`);
     }
@@ -126,6 +130,7 @@ test('bundled Orca descriptions pass `dyna runtime check`, resolve in an empty h
     assert.equal(auto.status, 0, auto.stdout + auto.stderr);
     assert.match(auto.stdout, /orca/);
     assert.match(auto.stdout, /orca-antigravity/);
+    assert.match(auto.stdout, /orca-codex/);
 
     const orcaEnv = { ...baseEnv, ORCA_APP_VERSION: '1.4.300' };
     const orcaName = runDyna(['runtime', 'name'], { env: orcaEnv, cwd: work });
@@ -158,6 +163,21 @@ test('bundled Orca descriptions pass `dyna runtime check`, resolve in an empty h
     assert.ok(agyInject.stdout.length > 0 && agyInject.stdout.length < HOOK_OUTPUT_LIMIT, `orca-antigravity inject length ${agyInject.stdout.length}`);
     assert.match(agyInject.stdout, /把目录加成 Orca 的项目[\s\S]*orca repo add/);
     assert.match(agyInject.stdout, /看板状态[\s\S]*dyna env set orca\.status\.in-design/);
+
+    const codexEnv = { ...orcaEnv, CODEX_THREAD_ID: 'thr_test' };
+    const codexName = runDyna(['runtime', 'name'], { env: codexEnv, cwd: work });
+    assert.equal(codexName.status, 0, codexName.stderr);
+    assert.equal(codexName.stdout.trim(), 'orca-codex');
+    const codexSub = runDyna(['runtime', 'show', '子代理'], { env: codexEnv, cwd: work });
+    assert.equal(codexSub.status, 0, codexSub.stderr);
+    assert.match(codexSub.stdout, /spawn_agent/);
+    const codexCron = runDyna(['runtime', 'show', '定时任务'], { env: codexEnv, cwd: work });
+    assert.equal(codexCron.status, 0, codexCron.stderr);
+    assert.match(codexCron.stdout, /orca automations/);
+    const codexInject = runDyna(['runtime', 'inject', 'reference'], { env: codexEnv, cwd: work });
+    assert.equal(codexInject.status, 0, codexInject.stderr);
+    assert.ok(codexInject.stdout.length > 0 && codexInject.stdout.length < HOOK_OUTPUT_LIMIT, `orca-codex inject length ${codexInject.stdout.length}`);
+    assert.ok(!codexInject.stdout.includes('${CLAUDE_PLUGIN_ROOT}'), 'plugin root placeholder must be expanded');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -222,7 +242,7 @@ test('every bundled description\'s 「浏览器」 points at runtime/playwright-
   try {
     const env = { IDEA_LOOP_PLUGIN_ROOT: pluginRoot, IDEA_LOOP_HOME: join(root, 'home'), HOME: root, ORCA_APP_VERSION: '1.4.300' };
     mkdirSync(env.IDEA_LOOP_HOME, { recursive: true });
-    for (const [name, extra] of [['orca', {}], ['orca-antigravity', { ANTIGRAVITY_APP_DATA_DIR: join(root, 'agy') }]]) {
+    for (const [name, extra] of [['orca', {}], ['orca-antigravity', { ANTIGRAVITY_APP_DATA_DIR: join(root, 'agy') }], ['orca-codex', { CODEX_THREAD_ID: 'thr_test' }]]) {
       const browser = runDyna(['runtime', 'show', '浏览器'], { env: { ...env, ...extra }, cwd: root });
       assert.equal(browser.status, 0, `${name}: ${browser.stderr}`);
       assert.match(browser.stdout, /\*\*全部做法\*\*[^\n]*runtime\/playwright-cli\.md/, `${name}: 「浏览器」 does not point at runtime/playwright-cli.md`);
@@ -245,7 +265,7 @@ test('playwright-cli.md says it holds in every runtime and covers every part of 
   assert.doesNotMatch(cli, /mcp__playwright|npx -y @playwright\/cli/);
 });
 
-test('both bundled runtimes declare subagent roles by t1-t4 tier with no hardcoded vendor model names and dispatch via dyna agent tier resolve / spawn', () => {
+test('all bundled runtimes declare subagent roles by t1-t4 tier with no hardcoded vendor model names and dispatch via dyna agent tier resolve / spawn', () => {
   const expectedTiers = [
     ['explorer', 't1'],
     ['issue-triager', 't1'],
@@ -255,7 +275,7 @@ test('both bundled runtimes declare subagent roles by t1-t4 tier with no hardcod
     ['verifier', 't3'],
     ['designer-master', 't4'],
   ];
-  for (const file of ['orca.md', 'orca-antigravity.md']) {
+  for (const file of ['orca.md', 'orca-antigravity.md', 'orca-codex.md']) {
     const sub = sectionText(read(file), '子代理');
     assert.doesNotMatch(sub, /\b(haiku|sonnet|opus|fable)\b/i, `${file} 「子代理」 must not hardcode vendor model names`);
     assert.doesNotMatch(sub, /Model:\s*"(flash|inherit|pro|flash_lite)"/, `${file} 「子代理」 must not hardcode Antigravity Model aliases`);

@@ -223,3 +223,92 @@ func TestTierResolveValidationAndEdgeCases(t *testing.T) {
 		t.Errorf("agy conflicting effort = %+v, want spawn", got)
 	}
 }
+
+func TestTierResolveCodexNativeAndCrossProviderSpawn(t *testing.T) {
+	h := setupTierTestEnv(t)
+	t.Setenv("CODEX_THREAD_ID", "thread-codex-1")
+
+	// Unconfigured t1 and t2 default to native inherit
+	for _, tier := range []string{"t1", "t2"} {
+		code, stdout, stderr := run("agent", "tier", "resolve", tier, "--json")
+		if code != 0 {
+			t.Fatalf("codex default %s exit %d: %s", tier, code, stderr)
+		}
+		got := decodeTierResolution(t, stdout)
+		if got.SelfProvider != "codex" || got.Dispatch != agent.DispatchNative || got.NativeModel != "inherit" {
+			t.Errorf("codex default %s = %+v", tier, got)
+		}
+	}
+
+	// Explicit provider codex with empty model or inherit (with and without effort)
+	for _, tc := range []struct {
+		name   string
+		args   []string
+		effort string
+	}{
+		{"provider-only", []string{"--provider", "codex"}, ""},
+		{"provider-with-effort", []string{"--provider", "codex", "--effort", "high"}, "high"},
+		{"inherit", []string{"--provider", "codex", "--model", "inherit"}, ""},
+		{"inherit-with-effort", []string{"--provider", "codex", "--model", "inherit", "--effort", "medium"}, "medium"},
+	} {
+		args := append([]string{"agent", "tier", "resolve", "t2"}, tc.args...)
+		args = append(args, "--json")
+		code, stdout, stderr := run(args...)
+		if code != 0 {
+			t.Fatalf("%s exit %d: %s", tc.name, code, stderr)
+		}
+		got := decodeTierResolution(t, stdout)
+		if got.Dispatch != agent.DispatchNative || got.NativeModel != "inherit" || got.Effort != tc.effort {
+			t.Errorf("%s = %+v, want dispatch=native nativeModel=inherit effort=%q", tc.name, got, tc.effort)
+		}
+	}
+
+	// Valid Codex models (with and without effort) stay native and preserve model + effort
+	for _, tc := range []struct {
+		model  string
+		effort string
+	}{
+		{"gpt-6.2-sol", "high"},
+		{"gpt-5.3-codex", ""},
+		{"o1-mini", "low"},
+		{"o3", "xhigh"},
+		{"o4-mini", "medium"},
+		{"codex-mini-latest", ""},
+	} {
+		args := []string{"agent", "tier", "resolve", "t2", "--provider", "codex", "--model", tc.model, "--json"}
+		if tc.effort != "" {
+			args = append(args, "--effort", tc.effort)
+		}
+		code, stdout, stderr := run(args...)
+		if code != 0 {
+			t.Fatalf("model %s exit %d: %s", tc.model, code, stderr)
+		}
+		got := decodeTierResolution(t, stdout)
+		if got.Dispatch != agent.DispatchNative || got.NativeModel != tc.model || got.Effort != tc.effort {
+			t.Errorf("model %s effort %s = %+v", tc.model, tc.effort, got)
+		}
+	}
+
+	// Non-Codex model under codex provider falls back to spawn
+	for _, badModel := range []string{"claude-sonnet-4-6", "gemini-helium-high", "unknown-model"} {
+		code, stdout, stderr := run("agent", "tier", "resolve", "t3", "--provider", "codex", "--model", badModel, "--json")
+		if code != 0 {
+			t.Fatalf("non-codex model %s exit %d: %s", badModel, code, stderr)
+		}
+		got := decodeTierResolution(t, stdout)
+		if got.Dispatch != agent.DispatchSpawn || got.NativeModel != "" {
+			t.Errorf("non-codex model %s = %+v, want spawn", badModel, got)
+		}
+	}
+
+	// Cross-provider tier config in Codex session falls back to spawn
+	writeEnvJSON(t, h, `{"tier.t4": "claude:opus:high"}`)
+	code, stdout, stderr := run("agent", "tier", "resolve", "t4", "--json")
+	if code != 0 {
+		t.Fatalf("cross-provider t4 exit %d: %s", code, stderr)
+	}
+	got := decodeTierResolution(t, stdout)
+	if got.Provider != "claude" || got.Dispatch != agent.DispatchSpawn || got.NativeModel != "" {
+		t.Errorf("cross-provider t4 = %+v, want spawn", got)
+	}
+}

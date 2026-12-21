@@ -334,6 +334,86 @@
       ]
     },
     {
+      "command": "agent codex session",
+      "module": "agent",
+      "use": "session",
+      "summary": "起 codex exec --json 无头跑一个会话并等它结束：stdin 关掉（超长 prompt 改走 stdin），默认 20 分钟超时，退出或超时时结束整个进程组；事件流（JSONL）存进 --stream，边跑边读，不带 --json 时打印会话最后说的话，带 --json 时打印退出情况和做了什么；超时退出 124，因 --stop-on-escalation 中止退出 3，其余失败退出 1",
+      "caller": "session",
+      "next": "dyna agent codex session --help",
+      "args": [
+        {
+          "name": "bin",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "codex 命令（默认 PATH 上的 codex；测试放假的）"
+        },
+        {
+          "name": "cwd",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "会话的工作目录（默认当前目录）"
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "打印 JSON：退出码、是否超时、escalation、stderr、digest；不带时只打印会话最后说的话"
+        },
+        {
+          "name": "model",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "模型名称"
+        },
+        {
+          "name": "prompt",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "prompt 文字（与 --prompt-file 二选一）"
+        },
+        {
+          "name": "prompt-file",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "prompt 所在的文件（与 --prompt 二选一）"
+        },
+        {
+          "name": "skip-permissions",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "跳过审批与内置沙箱（无人值守或外层已有沙箱时用）"
+        },
+        {
+          "name": "stop-on-escalation",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "会话一起子代理或一开浏览器就结束它（退出 3，summary 里写是哪个工具）"
+        },
+        {
+          "name": "stream",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "事件流存到这个文件（默认不存）"
+        },
+        {
+          "name": "timeout",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "超过这个时长就结束它（如 20m、90s）"
+        }
+      ]
+    },
+    {
       "command": "agent review prompt",
       "module": "agent",
       "use": "prompt <spec|standards|light> <out-file> [key=value...]",
@@ -2053,7 +2133,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "被测会话使用的 harness：claude 或 agy（别名 antigravity，默认 claude）"
+          "description": "被测会话使用的 harness：claude、agy（别名 antigravity）或 codex（默认 claude）"
         },
         {
           "name": "home-repo",
@@ -2217,7 +2297,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "被测会话使用的 harness：claude 或 agy（别名 antigravity，默认 claude）"
+          "description": "被测会话使用的 harness：claude、agy（别名 antigravity）或 codex（默认 claude）"
         },
         {
           "name": "home-repo",
@@ -2381,7 +2461,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "被测会话使用的 harness：claude 或 agy（别名 antigravity，默认 claude）"
+          "description": "被测会话使用的 harness：claude、agy（别名 antigravity）或 codex（默认 claude）"
         },
         {
           "name": "home-repo",

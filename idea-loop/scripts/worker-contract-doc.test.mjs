@@ -56,12 +56,12 @@ test('the baseline page carries the six clauses', () => {
     'review-standards.md no longer has a Diff 注释审计 section');
 });
 
-test('the capability template and both bundled runtimes put the page on the kickoff\'s first line', () => {
+test('the capability template and all bundled runtimes put the page on the kickoff\'s first line', () => {
   const template = section(read('runtime', 'capabilities.md'), '### 子代理');
   const item = template.split('\n').find((l) => l.startsWith('- **派一个子代理**'));
   assert.ok(item, 'the template has no 派一个子代理 item');
   assert.match(item, FIRST_LINE);
-  for (const name of ['orca.md', 'orca-antigravity.md']) {
+  for (const name of ['orca.md', 'orca-antigravity.md', 'orca-codex.md']) {
     const sub = section(read('runtime', name), '## 子代理');
     const dispatch = sub.split('\n').find((l) => l.startsWith('- **派一个子代理**'));
     assert.ok(dispatch, `${name} has no 派一个子代理 item`);

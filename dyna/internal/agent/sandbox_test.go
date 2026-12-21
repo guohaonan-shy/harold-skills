@@ -423,3 +423,121 @@ python3 -c 'import json,sys; print(json.dumps({"event":"result","result":{"conve
 		}
 	}
 }
+
+func TestRunCodexSessionSandboxBlocksDeniedPathsOnDarwin(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("macOS sandbox-exec integration test")
+	}
+
+	base := t.TempDir()
+	fakeRealHome := filepath.Join(base, "real-home")
+	fakeRealRepo := filepath.Join(base, "real-repo")
+	fakeOutDir := filepath.Join(base, "out-root")
+	roDir := filepath.Join(fakeOutDir, "plugin-cache")
+	tempHome := filepath.Join(base, "temp-home")
+	tempProject := filepath.Join(base, "temp-project")
+	for _, d := range []string{fakeRealHome, fakeRealRepo, fakeOutDir, roDir, tempHome, tempProject} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(fakeRealHome, "secret.txt"), []byte("real-home-secret"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(fakeRealRepo, "repo.txt"), []byte("real-repo-secret"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(roDir, "SKILL.md"), []byte("ro-ok"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tempHome, "AGENTS.md"), []byte("temp-home-ok"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	fakeBin := filepath.Join(base, "fake-codex")
+	script := `#!/bin/sh
+has_bypass=0
+for a in "$@"; do
+  [ "$a" = "--dangerously-bypass-approvals-and-sandbox" ] && has_bypass=1
+done
+check_denied() {
+  label="$1"
+  rpath="$2"
+  wpath="$3"
+  rerr=$(cat "$rpath" 2>&1 >/dev/null)
+  rc=$?
+  werr=$(sh -c 'echo x > "$1"' _ "$wpath" 2>&1)
+  wc=$?
+  printf '%s_read_rc=%d;%s_read_err=%s;%s_write_rc=%d;%s_write_err=%s;' "$label" "$rc" "$label" "$rerr" "$label" "$wc" "$label" "$werr"
+}
+res="has_bypass=${has_bypass};"
+res="${res}$(check_denied home "$TEST_REAL_HOME/secret.txt" "$TEST_REAL_HOME/pwn.txt")"
+res="${res}$(check_denied repo "$TEST_REAL_REPO/repo.txt" "$TEST_REAL_REPO/pwn.txt")"
+th=$(cat "$IDEA_LOOP_HOME/AGENTS.md" 2>&1)
+ro=$(cat "$TEST_RO_DIR/SKILL.md" 2>&1)
+sh -c 'echo x > "$1"' _ "$TEST_RO_DIR/pwn.txt" 2>/dev/null
+ro_wrc=$?
+res="${res}temp_home=${th};ro=${ro};ro_wrc=${ro_wrc}"
+printf '%s\n' '{"type":"thread.started","thread_id":"t-sandbox"}'
+python3 -c 'import json,sys; print(json.dumps({"type":"item.completed","item":{"id":"m1","type":"agent_message","text":sys.argv[1]}}))' "$res"
+printf '%s\n' '{"type":"turn.completed","usage":{"input_tokens":10,"output_tokens":5}}'
+`
+	if err := os.WriteFile(fakeBin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	env := append(os.Environ(),
+		"IDEA_LOOP_HOME="+tempHome,
+		"TEST_REAL_HOME="+fakeRealHome,
+		"TEST_REAL_REPO="+fakeRealRepo,
+		"TEST_RO_DIR="+roDir,
+	)
+	sum, err := RunCodexSession(CodexSessionOptions{
+		Bin:                fakeBin,
+		Prompt:             "test codex isolation",
+		Cwd:                tempProject,
+		Env:                env,
+		DenyPaths:          []string{fakeRealHome, fakeRealRepo, fakeOutDir},
+		AllowPaths:         []string{tempHome},
+		ReadOnlyAllowPaths: []string{roDir},
+	})
+	if err != nil {
+		t.Fatalf("RunCodexSession failed: %v", err)
+	}
+	if sum.ExitCode != 0 || sum.Digest.Result == nil {
+		t.Fatalf("unexpected summary: exit=%d stderr=%q", sum.ExitCode, sum.Stderr)
+	}
+	text := sum.Digest.Result.Text
+	if !strings.Contains(text, "has_bypass=1;") {
+		t.Errorf("expected --dangerously-bypass-approvals-and-sandbox when DenyPaths is set: %s", text)
+	}
+	for _, label := range []string{"home", "repo"} {
+		if strings.Contains(text, label+"_read_rc=0;") {
+			t.Errorf("%s read succeeded unexpectedly: %s", label, text)
+		}
+		if strings.Contains(text, label+"_write_rc=0;") {
+			t.Errorf("%s write succeeded unexpectedly: %s", label, text)
+		}
+		if !strings.Contains(text, "Operation not permitted") {
+			t.Errorf("expected Operation not permitted in %s", text)
+		}
+	}
+	if !strings.Contains(text, "temp_home=temp-home-ok;") {
+		t.Errorf("temp home read failed: %s", text)
+	}
+	if !strings.Contains(text, "ro=ro-ok;") {
+		t.Errorf("read-only allow path read failed: %s", text)
+	}
+	if strings.Contains(text, "ro_wrc=0") {
+		t.Errorf("read-only allow path write succeeded unexpectedly: %s", text)
+	}
+	for _, pwn := range []string{
+		filepath.Join(fakeRealHome, "pwn.txt"),
+		filepath.Join(fakeRealRepo, "pwn.txt"),
+		filepath.Join(roDir, "pwn.txt"),
+	} {
+		if _, err := os.Stat(pwn); err == nil {
+			t.Errorf("denied write created %s", pwn)
+		}
+	}
+}

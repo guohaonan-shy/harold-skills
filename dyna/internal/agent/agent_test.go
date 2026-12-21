@@ -707,6 +707,7 @@ func TestEveryAgentCommandIsInTheRegistryForSessions(t *testing.T) {
 		"agent review run":    "session",
 		"agent codex prompt":  "session",
 		"agent codex run":     "session",
+		"agent codex session": "session",
 		"agent codex image":   "session",
 		"agent claude run":    "session",
 		"agent agy run":       "session",

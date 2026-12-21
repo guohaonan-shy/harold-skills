@@ -197,3 +197,76 @@ func jsonString(s string) string {
 func envFunc(m map[string]string) func(string) string {
 	return func(k string) string { return m[k] }
 }
+
+func TestPluginOrcaCodexRuntimeDetectionInheritanceAndCheck(t *testing.T) {
+	p := pluginRoot()
+	base := map[string]string{
+		rt.EnvPluginRoot: p,
+		"IDEA_LOOP_HOME": noHome,
+		"HOME":           noUser,
+	}
+	withEnv := func(kv ...string) map[string]string {
+		m := make(map[string]string, len(base)+len(kv)/2)
+		for k, v := range base {
+			m[k] = v
+		}
+		for i := 0; i < len(kv); i += 2 {
+			m[kv[i]] = kv[i+1]
+		}
+		return m
+	}
+
+	if r := dyna(withEnv("ORCA_APP_VERSION", "1.0.0"), "runtime", "name"); r.code != 0 || r.stdout != "orca\n" {
+		t.Fatalf("orca only: %+v", r)
+	}
+	if r := dyna(withEnv("ORCA_APP_VERSION", "1.0.0", "ANTIGRAVITY_APP_DATA_DIR", "/tmp/agy"), "runtime", "name"); r.code != 0 || r.stdout != "orca-antigravity\n" {
+		t.Fatalf("orca-antigravity: %+v", r)
+	}
+	codexEnv := withEnv("ORCA_APP_VERSION", "1.0.0", "CODEX_THREAD_ID", "thread-123")
+	if r := dyna(codexEnv, "runtime", "name"); r.code != 0 || r.stdout != "orca-codex\n" {
+		t.Fatalf("orca-codex: %+v", r)
+	}
+
+	if r := dyna(base, "runtime", "check"); r.code != 0 {
+		t.Fatalf("runtime check failed:\nstdout=%s\nstderr=%s", r.stdout, r.stderr)
+	}
+
+	full := dyna(codexEnv, "runtime", "inject", "reference")
+	if full.code != 0 {
+		t.Fatalf("runtime inject reference failed: %+v", full)
+	}
+	for _, heading := range []string{
+		"## 定时任务", "## 会话内循环", "## 会话管理", "## 子代理",
+		"## 浏览器", "## 交互浏览器", "## 向人提问", "## 发布审阅页",
+		"## 推送", "## 发文件给人", "## 调用 MCP", "## 装与设置",
+	} {
+		if !strings.Contains(full.stdout, heading) {
+			t.Errorf("runtime inject reference missing section %q", heading)
+		}
+	}
+
+	checkSection := func(capName string, mustHave, mustNotHave []string) {
+		t.Helper()
+		r := dyna(codexEnv, "runtime", "show", capName)
+		if r.code != 0 {
+			t.Fatalf("show %s: %+v", capName, r)
+		}
+		for _, want := range mustHave {
+			if !strings.Contains(r.stdout, want) {
+				t.Errorf("show %s missing %q:\n%s", capName, want, r.stdout)
+			}
+		}
+		for _, ban := range mustNotHave {
+			if strings.Contains(r.stdout, ban) {
+				t.Errorf("show %s must not contain %q:\n%s", capName, ban, r.stdout)
+			}
+		}
+	}
+
+	checkSection("会话内循环", []string{"没有"}, []string{"CronCreate", "ToolSearch"})
+	checkSection("会话管理", []string{"~/.codex/sessions/", "CODEX_THREAD_ID", `dyna session close "$P"`}, []string{"--end-self", "~/.claude/projects"})
+	checkSection("子代理", []string{"dyna agent tier resolve", "spawn_agent", "send_input", "wait", "worker-contract.md", "dyna worktree add", "dyna worktree remove", "dyna agent spawn"}, []string{"原生 `Agent`", "SendMessage"})
+	checkSection("向人提问", []string{"编号选项", "orca orchestration ask"}, []string{"AskUserQuestion"})
+	checkSection("调用 MCP", []string{"mcp__"}, []string{"ToolSearch", "~/.claude.json"})
+	checkSection("装与设置", []string{"~/.codex/config.toml", "codex plugin marketplace add", "codex plugin add", "/hooks", "orca mcp list --json"}, []string{"claude mcp add", "~/.claude/settings.json"})
+}

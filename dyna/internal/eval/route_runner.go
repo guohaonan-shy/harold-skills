@@ -1,6 +1,7 @@
 package eval
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -134,7 +135,7 @@ func routeCommand(d Deps) *cobra.Command {
 	f.String("worktree", "", "工作树目录，等价于 --repo <dir> --after-plugin <dir>/idea-loop --cases-root <dir>/idea-loop/evals/route")
 	f.String("home-repo", "", "home 仓库目录（用例带 home_commit 时使用，默认 home 目录）")
 	f.String("model", "", "传给被测会话的模型别名（默认本机设置里的模型）")
-	f.String("harness", HarnessClaude, "被测会话使用的 harness：claude 或 agy（别名 antigravity，默认 claude）")
+	f.String("harness", HarnessClaude, "被测会话使用的 harness：claude、agy（别名 antigravity）或 codex（默认 claude）")
 	f.String("budget", strconv.FormatFloat(DefaultRouteBudget, 'f', -1, 64), "整轮花费上限（美元，默认 25）")
 	f.String("dyna", "", "会话使用的 dyna 路径（覆盖 IDEA_LOOP_DYNA_BIN）")
 	f.String("out", DefaultRouteOut, "运行产物输出目录")
@@ -220,7 +221,7 @@ func (d Deps) runRouteAttempt(c RouteCase, t resolvedTargets, clone string, opts
 	}
 	var stagedDir string
 	removeStaged := func() {}
-	if harness != HarnessAgy {
+	if harness == HarnessClaude {
 		var stageErr error
 		stagedDir, removeStaged, stageErr = StagePlugin(tmpBase, t.AfterPlugin, t.AfterPlugin)
 		if stageErr != nil {
@@ -280,7 +281,9 @@ func (d Deps) runRouteAttempt(c RouteCase, t resolvedTargets, clone string, opts
 		return routeAttemptInternal{}, err
 	}
 	defer removeDyna()
-	if harness == HarnessAgy {
+	var stagedCodex *StagedCodexHome
+	switch harness {
+	case HarnessAgy:
 		if _, err := SeedAgyRules(project, AgyRulesOptions{
 			PluginDir: agyPluginDir,
 			HomeDir:   h.Dir,
@@ -290,13 +293,35 @@ func (d Deps) runRouteAttempt(c RouteCase, t resolvedTargets, clone string, opts
 		}); err != nil {
 			return routeAttemptInternal{}, err
 		}
-	} else {
+	case HarnessCodex:
+		stagedCodex, err = StageCodexHome(CodexHomeOptions{
+			TmpBase:     tmpBase,
+			SrcPlugin:   t.AfterPlugin,
+			AfterPlugin: t.AfterPlugin,
+			Rules:       h.Rules,
+			HostEnv:     d.envSlice(),
+			ExecEnv:     attemptEnv,
+		})
+		if err != nil {
+			return routeAttemptInternal{}, err
+		}
+		defer stagedCodex.Remove()
+		attemptEnv = setEnvVar(attemptEnv, "CODEX_HOME", stagedCodex.CodexHome)
+	default:
 		if _, err := SeedRulesMemory(project, h.Rules); err != nil {
 			return routeAttemptInternal{}, err
 		}
 	}
 
+	ghConfigDir, _ := envLookup(childEnv, "GH_CONFIG_DIR")
 	allowPaths := []string{project, h.Dir, stagedDir, dynaBinDir}
+	readOnlyAllowPaths := []string{ghConfigDir}
+	if stagedCodex != nil {
+		allowPaths = append(allowPaths, stagedCodex.CodexHome)
+		if stagedCodex.PluginCache != "" {
+			readOnlyAllowPaths = append(readOnlyAllowPaths, stagedCodex.PluginCache)
+		}
+	}
 	denyPaths := BuildEvalDenyPaths(SandboxDenyOptions{
 		HostEnv:    d.envSlice(),
 		Repos:      []string{t.Repo, clone, gitTopLevel(t.AfterPlugin)},
@@ -304,7 +329,6 @@ func (d Deps) runRouteAttempt(c RouteCase, t resolvedTargets, clone string, opts
 		OutRoot:    opts.Out,
 		AllowPaths: allowPaths,
 	})
-	ghConfigDir, _ := envLookup(childEnv, "GH_CONFIG_DIR")
 	streamPath := filepath.Join(dir, "run.stream.jsonl")
 	maxTurns := RouteMaxTurns
 	if c.MaxTurns != nil && *c.MaxTurns > 0 {
@@ -318,7 +342,7 @@ func (d Deps) runRouteAttempt(c RouteCase, t resolvedTargets, clone string, opts
 	started := time.Now()
 	sum, runErr := d.runHarnessSession(HarnessRunOptions{
 		Harness:            harness,
-		Prompt:             c.Prompt,
+		Prompt:             AdaptPromptForHarness(c.Prompt, harness),
 		Cwd:                project,
 		Env:                attemptEnv,
 		PluginDirs:         pluginDirs,
@@ -331,7 +355,7 @@ func (d Deps) runRouteAttempt(c RouteCase, t resolvedTargets, clone string, opts
 		Timeout:            time.Duration(RouteTimeoutSec) * time.Second,
 		DenyPaths:          denyPaths,
 		AllowPaths:         allowPaths,
-		ReadOnlyAllowPaths: []string{ghConfigDir},
+		ReadOnlyAllowPaths: readOnlyAllowPaths,
 		WarnWriter:         d.out(),
 	})
 	wallS := math.Round(float64(time.Since(started).Milliseconds())/100.0) / 10.0
@@ -390,12 +414,16 @@ func (d Deps) runRouteAttempt(c RouteCase, t resolvedTargets, clone string, opts
 			RunDir:  dir,
 		}, nil
 	}
-	if harness == HarnessAgy {
+	if harness == HarnessAgy || harness == HarnessCodex {
 		if len(initEv.Skills) == 0 {
 			initEv.Skills = PluginSkills(t.AfterPlugin)
 		}
 		if len(initEv.Plugins) == 0 {
-			initEv.Plugins = []RoutePlugin{{Name: pluginNameOf(t.AfterPlugin, ""), Source: agyPluginDir}}
+			sourceDir := agyPluginDir
+			if harness == HarnessCodex && stagedCodex != nil {
+				sourceDir = stagedCodex.PluginCache
+			}
+			initEv.Plugins = []RoutePlugin{{Name: pluginNameOf(t.AfterPlugin, ""), Source: sourceDir}}
 		}
 	}
 
@@ -414,6 +442,12 @@ func (d Deps) runRouteAttempt(c RouteCase, t resolvedTargets, clone string, opts
 		}
 		if agyPluginRel != "" {
 			relDirs = append(relDirs, agyPluginRel)
+		}
+	}
+	if stagedCodex != nil && stagedCodex.PluginCache != "" {
+		roots = append(roots, stagedCodex.PluginCache)
+		if realCache, err := filepath.EvalSymlinks(stagedCodex.PluginCache); err == nil {
+			roots = append(roots, realCache)
 		}
 	}
 	if swapped {
@@ -765,7 +799,7 @@ func (d Deps) runRoute(opts RouteOptions) error {
 	fmt.Fprintf(out, "路由回归：%d 个用例（%s），每个最多 %d 轮、%d 分钟，起 agent 或开浏览器就停。预计花费约 %s（每例按 %s 算；不过的重跑一次，最坏再加 %s）；整轮上限 %s。\n",
 		len(selected), strings.Join(selectedNames, "、"), RouteMaxTurns, RouteTimeoutSec/60,
 		formatUSDVal(est), formatUSDVal(RouteCostPerCase), formatUSDVal(est), formatUSDVal(opts.Budget))
-	if harness == HarnessAgy {
+	if harness != HarnessClaude {
 		fmt.Fprintf(out, "被测：%s\n", HarnessLabel(harness))
 	}
 
@@ -792,6 +826,10 @@ func (d Deps) runRoute(opts RouteOptions) error {
 		}
 		r, err := d.runRouteCase(c, t, clones[c.Name], opts, runDir, childEnv)
 		if err != nil {
+			var exit *nexterr.Exit
+			if errors.As(err, &exit) {
+				return exit
+			}
 			return &nexterr.Exit{Code: ExitFail, Msg: err.Error()}
 		}
 		spent += r.Cost

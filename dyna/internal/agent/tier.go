@@ -232,6 +232,22 @@ func nativeModelFor(provider, tier, model, effort string) (string, bool) {
 			return entry.display, true
 		}
 		return "", false
+	case "codex":
+		if model == "" {
+			return defaultNativeModel(tier, "codex"), true
+		}
+		lower := strings.ToLower(model)
+		if lower == "inherit" {
+			return "inherit", true
+		}
+		if strings.HasPrefix(lower, "gpt-") ||
+			strings.HasPrefix(lower, "o1") ||
+			strings.HasPrefix(lower, "o3") ||
+			strings.HasPrefix(lower, "o4") ||
+			strings.HasPrefix(lower, "codex-") {
+			return model, true
+		}
+		return "", false
 	default:
 		return "", false
 	}
