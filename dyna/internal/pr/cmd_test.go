@@ -506,7 +506,6 @@ func TestLoopArchiveMergesMultiRoundWithFiguresAndLegacyMarkerCompat(t *testing.
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "evidence", "r1-folded.png"), "PNG1")
 	write(t, filepath.Join(dir, "evidence", "r2-expanded.png"), "PNG2")
-	// Pre-populate PR with one legacy single-entry archived comment.
 	s.gh.comments = append(s.gh.comments, pr.ArchiveMarker("pause", 1, "")+"\n> 记录：第 1 次停下")
 
 	file := write(t, filepath.Join(dir, "5.md"), `# PR #5 的 review loop
@@ -558,7 +557,6 @@ func TestLoopArchiveMergesMultiRoundWithFiguresAndLegacyMarkerCompat(t *testing.
 	if code != 0 {
 		t.Fatalf("archive failed: code=%d errs=%q", code, errb.String())
 	}
-	// 1 pre-existing legacy comment + 1 new merged comment.
 	if len(s.gh.comments) != 2 {
 		t.Fatalf("want 2 total comments (1 legacy + 1 merged), got %d", len(s.gh.comments))
 	}
@@ -577,7 +575,6 @@ func TestLoopArchiveMergesMultiRoundWithFiguresAndLegacyMarkerCompat(t *testing.
 	if strings.Contains(merged, "旧条目，已按旧标记归档") {
 		t.Fatalf("legacy archived entry must be skipped:\n%s", merged)
 	}
-	// Re-running is idempotent.
 	out.Reset()
 	code = app.Run([]string{"pr", "loop", "archive", file, "o/r", "5"}, app.IO{
 		Stdout: &out, Stderr: &errb, Env: func(k string) string { return map[string]string{"HOME": s.home}[k] },
@@ -607,7 +604,6 @@ func TestLoopArchiveSplitsOverLimitAndResumesAfterMidChunkFailure(t *testing.T) 
 %s
 `, strings.Repeat("a", 28000), strings.Repeat("b", 28000), strings.Repeat("c", 28000)))
 
-	// Fail on the 2nd comment POST to simulate mid-chunk failure.
 	posts := 0
 	failSecond := true
 	run := s.gh
@@ -632,7 +628,6 @@ func TestLoopArchiveSplitsOverLimitAndResumesAfterMidChunkFailure(t *testing.T) 
 		t.Fatalf("expected 1 prefix chunk posted before failure, got %d", len(s.gh.comments))
 	}
 
-	// Retry without failure: skips chunk 1 and posts remaining chunk(s) with final review in the last comment.
 	failSecond = false
 	out.Reset()
 	errb.Reset()
@@ -651,7 +646,6 @@ func TestLoopArchiveSplitsOverLimitAndResumesAfterMidChunkFailure(t *testing.T) 
 		t.Fatalf("expanded final review must land in the last comment")
 	}
 
-	// Re-run after full archive posts nothing.
 	count := len(s.gh.comments)
 	out.Reset()
 	code = app.Run([]string{"pr", "loop", "archive", file, "o/r", "5"}, app.IO{

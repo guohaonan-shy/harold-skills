@@ -598,9 +598,7 @@ func TestArchiveCommentsMergesMultiRoundIntoSingleTwoLayerCollapsedComment(t *te
 	if !strings.HasPrefix(body, "<!-- idea-loop-archive ") {
 		t.Fatalf("missing archive marker prefix:\n%s", body)
 	}
-	// Overview line counts all 5 entries by non-zero kind.
 	mustMatch(t, `> 记录：.*5 条.*实现 1 · 验证 2 · review 2`, body)
-	// Final review round 2 is expanded directly before the outer collapse block.
 	outerIdx := strings.Index(body, "<details>\n<summary>展开更早记录（4 条：实现 1 · 验证 2 · review 1）</summary>")
 	if outerIdx < 0 {
 		t.Fatalf("missing outer details summary with counts:\n%s", body)
@@ -610,7 +608,6 @@ func TestArchiveCommentsMergesMultiRoundIntoSingleTwoLayerCollapsedComment(t *te
 		t.Fatalf("expected final review round 2 in expanded part:\n%s", expandedPart)
 	}
 	foldedPart := body[outerIdx:]
-	// Inner entries appear in chronological order with expected labels.
 	wantSummaries := []string{
 		"<summary>实现阶段第 1 次汇报（含批示）</summary>",
 		"<summary>全局验证第 1 轮（head abc1234）</summary>",
@@ -625,14 +622,12 @@ func TestArchiveCommentsMergesMultiRoundIntoSingleTwoLayerCollapsedComment(t *te
 		}
 		pos += idx + len(s)
 	}
-	// Every </summary> is followed by a blank line and every </details> is preceded by a blank line.
 	if strings.Count(foldedPart, "</summary>\n\n") != strings.Count(foldedPart, "</summary>") {
 		t.Fatalf("every </summary> must be followed by a blank line:\n%s", foldedPart)
 	}
 	if strings.Count(foldedPart, "\n\n</details>") != strings.Count(foldedPart, "</details>") {
 		t.Fatalf("every </details> must be preceded by a blank line:\n%s", foldedPart)
 	}
-	// Idempotency: ToArchive skips all 5 entries covered by the merged marker.
 	if left := ToArchive(entries, []string{body}); len(left) != 0 {
 		t.Fatalf("merged archive marker must cover all entries, left: %+v", left)
 	}
@@ -657,7 +652,6 @@ func TestArchiveCommentsSingleEntryAndFallbackWithoutReview(t *testing.T) {
 		t.Fatalf("single entry body missing:\n%s", comments[0].Body)
 	}
 
-	// Impl review + verify (no review-round entry): falls back to expanding the last entry (verify).
 	noReviewRound := parseText(t, `<!-- idea-loop-entry {"kind":"review","round":1,"from":"impl"} -->
 ## 来自实现 · 第 1 次
 实现汇报
@@ -712,11 +706,9 @@ func TestArchiveCommentsSplitsOverLimitAndSupportsResumeAndRejectsOversizedSingl
 			t.Fatalf("chunk %d missing marker", i)
 		}
 	}
-	// Earlier chunk is folded with part order label.
 	if !strings.Contains(comments[0].Body, "第 1 部分") || !strings.Contains(comments[0].Body, "<details>") {
 		t.Fatalf("prefix chunk should be folded with part order:\n%s", comments[0].Body[:200])
 	}
-	// Final chunk contains the expanded review round 1.
 	last := comments[len(comments)-1]
 	if last.Primary.Kind != "review" || last.Primary.Round != 1 {
 		t.Fatalf("final chunk primary should be review round 1, got %+v", last.Primary)
@@ -725,7 +717,6 @@ func TestArchiveCommentsSplitsOverLimitAndSupportsResumeAndRejectsOversizedSingl
 		t.Fatalf("final chunk missing expanded review body")
 	}
 
-	// Simulate failure after posting chunk 0: ToArchive skips entries in chunk 0 and leaves the rest.
 	remaining := ToArchive(entries, []string{comments[0].Body})
 	if len(remaining) == 0 || len(remaining) >= len(entries) {
 		t.Fatalf("resume after chunk 0 should leave strict subset, got %d of %d", len(remaining), len(entries))
@@ -742,7 +733,6 @@ func TestArchiveCommentsSplitsOverLimitAndSupportsResumeAndRejectsOversizedSingl
 		t.Fatalf("after resuming remaining chunks all entries must be archived, left: %+v", left)
 	}
 
-	// Single entry exceeding maxComment is rejected.
 	_, err = ArchiveComments([]Entry{{Kind: "review", Round: 1, Source: "review", Body: strings.Repeat("x", 66000)}})
 	wantErr(t, "limit", err)
 	_, err = ArchiveComments([]Entry{
@@ -754,7 +744,6 @@ func TestArchiveCommentsSplitsOverLimitAndSupportsResumeAndRejectsOversizedSingl
 
 func TestToArchiveRecognizesBothLegacySingleAndMergedListMarkers(t *testing.T) {
 	entries := parseText(t, mergedText)
-	// Legacy single marker for pause:1 + merged list marker for review:1
 	legacy := ArchiveMarker("pause", 1, "") + "\n> 记录"
 	merged := `<!-- idea-loop-archive {"entries":[{"kind":"review","round":1}]} -->` + "\n> 记录"
 	left := ToArchive(entries, []string{legacy, merged})
