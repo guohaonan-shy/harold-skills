@@ -99,11 +99,13 @@ test('all 6 references exist, SKILL.md links have no broken refs, and old 3 refe
   for (const f of REMOVED_REFS) {
     assert.equal(existsSync(refPath(f)), false, `old reference should be deleted: references/${f}`);
   }
-  const pointed = [...skill.matchAll(/references\/([\w.-]+\.md)/g)].map((m) => m[1]);
-  assert.ok(pointed.length >= 6, `expected SKILL.md to point at all 6 references, got: ${pointed.join(', ')}`);
-  for (const f of pointed) {
-    assert.ok(existsSync(refPath(f)), `broken reference link in SKILL.md: references/${f}`);
+  const localRefs = [...skill.matchAll(/\]\((references\/[\w.-]+\.md)\)/g)].map((m) => m[1]);
+  assert.ok(localRefs.length >= 6, `expected SKILL.md to point at all 6 references, got: ${localRefs.join(', ')}`);
+  const allLinks = [...skill.matchAll(/\]\(([^)#]+\.md)\)/g)].map((m) => m[1]);
+  for (const rel of allLinks) {
+    assert.ok(existsSync(join(skillDir, rel)), `broken reference link in SKILL.md: ${rel}`);
   }
+  assert.ok(allLinks.includes('../design-overall/references/reference-lookup.md'), 'expected SKILL.md to point at ../design-overall/references/reference-lookup.md');
 });
 
 test('feedback.md covers 1-3 limit, edit-before-append, visual approval 3 elements, and candidate format', () => {

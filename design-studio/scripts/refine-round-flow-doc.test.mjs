@@ -152,6 +152,25 @@ test('reference-lookup puts peers before Mobbin, uses Mobbin tool short names, a
   assert.match(text, /## 接新库/);
 });
 
+test('reference-lookup includes TasteLabs shelves, short tool names, cost boundaries, local download, and fallback', () => {
+  const text = ref('reference-lookup.md');
+  assert.match(text, /Mobbin \+ TasteLabs/);
+  assert.match(text, /## 库：TasteLabs/);
+  const sec = sectionOf(text, '库：TasteLabs');
+  for (const shelf of ['website', 'webapp_flow', 'slides', 'graphic_asset']) {
+    assert.ok(sec.includes(`\`${shelf}\``), `missing shelf ${shelf}`);
+  }
+  for (const tool of ['search', 'get_search_result', 'get_webapp_flow_steps', 'get_deck_slides']) {
+    assert.ok(sec.includes(`\`${tool}\``), `missing tool ${tool}`);
+  }
+  assert.match(sec, /extract_website/);
+  assert.match(sec, /verify_brand_adherence/);
+  assert.match(sec, /taste-director|brand-adherence/);
+  assert.match(sec, /canvas\/assets\/refs\//);
+  assert.match(sec, /没有 TasteLabs 参考图：TasteLabs 没连上/);
+  assert.doesNotMatch(text, /mcp__plugin_|插件自带/);
+});
+
 test('canvas reference defines lightweight Figma reference board and keeps 旧画布 at the end', () => {
   const canvas = ref('canvas.md');
   assert.match(canvas, /轻量 Figma 参考板/);

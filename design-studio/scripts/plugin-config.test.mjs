@@ -67,6 +67,27 @@ test('the reference lookup calls Mobbin\'s tools by their short names and treats
   for (const t of ['search_screens', 'search_flows', 'search_sections']) assert.ok(lookup.includes(`\`${t}\``), t);
 });
 
+test('the reference lookup calls TasteLabs tools by their short names, keeps them out of other skills, and treats TasteLabs as runtime-configured', () => {
+  const lookupRel = join('skills', 'design-overall', 'references', 'reference-lookup.md');
+  const lookup = read(lookupRel);
+  const tasteTools = ['search', 'get_search_result', 'get_webapp_flow_steps', 'get_deck_slides'];
+  assert.match(lookup, /^## 库：TasteLabs$/m);
+  assert.doesNotMatch(lookup, /mcp__plugin_/);
+  assert.doesNotMatch(lookup, /插件自带/);
+  for (const t of tasteTools) assert.ok(lookup.includes(`\`${t}\``), t);
+  assert.match(lookup, /没有 TasteLabs 参考图：TasteLabs 没连上/);
+
+  const leaked = [];
+  for (const file of walkMarkdown(join(pluginRoot, 'skills'))) {
+    if (file === lookupRel) continue;
+    const text = read(file);
+    for (const t of tasteTools) {
+      if (text.includes(`\`${t}\``)) leaked.push(`${file}: \`${t}\``);
+    }
+  }
+  assert.deepEqual(leaked, [], `TasteLabs tool names leaked outside reference-lookup.md:\n${leaked.join('\n')}`);
+});
+
 test('plugin docs carry no design-archive MCP tool names', () => {
   const mcpTool = /\bdesign_(?:page|state|journey|diff|refs|keyword|affected)\b|\bdesign_\*/;
   const hits = [];

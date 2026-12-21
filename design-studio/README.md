@@ -20,6 +20,8 @@ In Codex, add the same repository as a marketplace and install `design-studio` f
 
 **Mobbin** (optional, needs a paid Mobbin plan) is the library references are taken from: configure the `mobbin` HTTP MCP server (`https://api.mobbin.com/mcp`) in your runtime and log in once; without it, reference lookup falls back with no reference images.
 
+**TasteLabs** (optional, starts with 200 free credits) complements Mobbin for product-level aesthetic benchmarks, style-direction exploration, natural-language refinement, and graphic assets (`graphic_asset`): configure the `taste-engine` HTTP MCP server (`https://mcp.tastelabs.com/mcp`) in your runtime and sign in via OAuth or Bearer API key; without it, reference lookup falls back automatically.
+
 ## Skills
 
 | Skill | What it does |

@@ -20,7 +20,7 @@ description: 项目 DESIGN.md 的极简四节规范、准入分层与视觉审�
 | `## Never` | 明确可判定的全局红线，每条附一句「为什么」 | 含糊偏好、只对单页成立的禁令、带日期的先例 |
 | `## 代码与资产真值指针` | 指向代码仓库或项目目录中真实承载数值与配方的文件指针：CSS tokens / theme 文件、共用实现条目（`@<路径>` + 用在 / 可变 / 不许自画 / 检查）、平面资产版式/色板目录 | 重抄色号、字阶表或组件外观配方 |
 
-各节详细写法、正反例与共用实现五项格式见 [references/sections.md](references/sections.md)。
+各节详细写法、正反例与共用实现五项格式见 [references/sections.md](references/sections.md)。确立 2–3 个产品级审美标杆需要找外部参考时，读 [reference-lookup.md](../design-overall/references/reference-lookup.md)。
 
 ## 写法与维护原则
 
