@@ -105,7 +105,8 @@ test('all 6 references exist, SKILL.md links have no broken refs, and old 3 refe
   for (const rel of allLinks) {
     assert.ok(existsSync(join(skillDir, rel)), `broken reference link in SKILL.md: ${rel}`);
   }
-  assert.ok(allLinks.includes('../design-overall/references/reference-lookup.md'), 'expected SKILL.md to point at ../design-overall/references/reference-lookup.md');
+  assert.ok(!allLinks.includes('../design-overall/references/reference-lookup.md'), 'SKILL.md must not directly read another skill\'s private references/reference-lookup.md');
+  assert.match(skill, /调 `design-studio:design-overall`（看「找参考」）/);
 });
 
 test('feedback.md covers 1-3 limit, edit-before-append, visual approval 3 elements, and candidate format', () => {

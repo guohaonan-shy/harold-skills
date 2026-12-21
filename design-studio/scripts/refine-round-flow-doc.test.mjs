@@ -44,9 +44,10 @@ test('design-overall can be called by the model, and its description only routes
 
 test('the body has the Design Harness sections and no retired phase-two/phase-three/freeze sections', () => {
   const titles = [...body.matchAll(/^## (.*)$/gm)].map((m) => m[1]);
-  for (const needed of ['判档与分路', '开工前', '起步', '给人看', '重档：探索与参考板组装', '交接与收尾', '实现后下限检查']) {
+  for (const needed of ['判档与分路', '开工前', '起步', '给人看', '重档：探索与参考板组装', '交接与收尾', '实现后下限检查', '找参考']) {
     assert.ok(titles.includes(needed), `missing section ${needed}; got: ${titles.join(' / ')}`);
   }
+  assert.match(sectionOf(body, '找参考'), /references\/reference-lookup\.md/);
   for (const retired of ['阶段二：自动打磨', '阶段三：多端适配', '签字', '冻结之后']) {
     assert.ok(!titles.includes(retired), `retired section ${retired} is back`);
   }

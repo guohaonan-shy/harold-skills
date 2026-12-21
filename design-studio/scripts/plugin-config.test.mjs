@@ -86,6 +86,14 @@ test('the reference lookup calls TasteLabs tools by their short names, keeps the
     }
   }
   assert.deepEqual(leaked, [], `TasteLabs tool names leaked outside reference-lookup.md:\n${leaked.join('\n')}`);
+
+  const crossSkillRefLinks = [];
+  for (const file of walkMarkdown(join(pluginRoot, 'skills'))) {
+    if (file.startsWith(join('skills', 'design-overall') + '/')) continue;
+    const text = read(file);
+    if (/\.\.\/[^\s)]*reference-lookup\.md/.test(text)) crossSkillRefLinks.push(file);
+  }
+  assert.deepEqual(crossSkillRefLinks, [], `Other skills must invoke design-studio:design-overall instead of reading its private reference-lookup.md directly:\n${crossSkillRefLinks.join('\n')}`);
 });
 
 test('plugin docs carry no design-archive MCP tool names', () => {
