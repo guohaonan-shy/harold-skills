@@ -276,20 +276,13 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 	if c.Size == "large" {
 		sizeWord = "大"
 	}
-	if harness == HarnessAgy {
+	if harness != HarnessClaude {
 		fmt.Fprintf(out, "%s: %s用例，当场跑（被测：%s）。\n", c.Name, sizeWord, HarnessLabel(harness))
 	} else {
 		fmt.Fprintf(out, "%s: %s用例，当场跑。预计花费约 %s–%s（改前、改后各一次 claude -p，加一次判定；空跑一次约 $0.3–0.5，完整跑一个 skill 约 $1.5；评委走 Codex 时判定不占 Claude 额度，估计仍按这个算）\n",
 			c.Name, sizeWord, formatUSDVal(est.Low), formatUSDVal(est.High))
 	}
-	switch judge {
-	case "codex":
-		fmt.Fprintf(out, "评委：Codex（%s）\n", judgeBin)
-	case "agy":
-		fmt.Fprintf(out, "没找到 Codex 或 Claude，评委用 %s\n", FormatJudgeLabel(judge, harness))
-	default:
-		fmt.Fprintln(out, "没找到 Codex，评委用 Claude")
-	}
+	fmt.Fprintln(out, formatInitialJudgeLine(harness, judge, judgeBin))
 
 	runID := d.now().UTC().Format("20060102T150405")
 	runDir := filepath.Join(opts.Out, c.Name, runID)
@@ -364,7 +357,7 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 		}
 		var stagedDir string
 		removeStaged := func() {}
-		if harness != HarnessAgy {
+		if harness == HarnessClaude {
 			var stageErr error
 			stagedDir, removeStaged, stageErr = StagePlugin(tmpBase, s.plugin, afterPlugin)
 			if stageErr != nil {
@@ -442,7 +435,9 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 			}
 			defer removeDyna()
 			var baseSHA string
-			if harness == HarnessAgy {
+			var stagedCodex *StagedCodexHome
+			switch harness {
+			case HarnessAgy:
 				baseSHA, err = SeedAgyRules(project, AgyRulesOptions{
 					PluginDir: agyPluginDir,
 					HomeDir:   h.Dir,
@@ -450,13 +445,38 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 					DynaBin:   sideDyna,
 					Env:       sideEnv,
 				})
-			} else {
+			case HarnessCodex:
+				stagedCodex, err = StageCodexHome(CodexHomeOptions{
+					TmpBase:     tmpBase,
+					SrcPlugin:   s.plugin,
+					AfterPlugin: afterPlugin,
+					Rules:       h.Rules,
+					HostEnv:     env,
+					ExecEnv:     sideEnv,
+				})
+				if err == nil {
+					defer stagedCodex.Remove()
+					sideEnv = setEnvVar(sideEnv, "CODEX_HOME", stagedCodex.CodexHome)
+					var headOut []byte
+					headOut, err = gitCmd(project, "rev-parse", "HEAD")
+					if err == nil {
+						baseSHA = strings.TrimSpace(string(headOut))
+					}
+				}
+			default:
 				baseSHA, err = SeedRulesMemory(project, h.Rules)
 			}
 			if err != nil {
 				return nil, err
 			}
 			allowPaths := []string{project, h.Dir, stagedDir, dynaBinDir}
+			readOnlyAllowPaths := []string{ghConfigDir, caseMCPConfig}
+			if stagedCodex != nil {
+				allowPaths = append(allowPaths, stagedCodex.CodexHome)
+				if stagedCodex.PluginCache != "" {
+					readOnlyAllowPaths = append(readOnlyAllowPaths, stagedCodex.PluginCache)
+				}
+			}
 			denyPaths := BuildEvalDenyPaths(SandboxDenyOptions{
 				HostEnv:    env,
 				Repos:      []string{t.Repo, gitTopLevel(t.AfterPlugin)},
@@ -473,7 +493,7 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 			}
 			sum, err := d.runHarnessSession(HarnessRunOptions{
 				Harness:            harness,
-				Prompt:             BuildWorkerPrompt(c),
+				Prompt:             BuildWorkerPromptForHarness(c, harness),
 				Cwd:                project,
 				Env:                sideEnv,
 				PluginDirs:         pluginDirs,
@@ -488,7 +508,7 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 				Timeout:            timeout,
 				DenyPaths:          denyPaths,
 				AllowPaths:         allowPaths,
-				ReadOnlyAllowPaths: []string{ghConfigDir, caseMCPConfig},
+				ReadOnlyAllowPaths: readOnlyAllowPaths,
 				WarnWriter:         out,
 			})
 			if err != nil {
@@ -595,7 +615,7 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 				},
 			})
 			_ = os.WriteFile(filepath.Join(dir, "artifact.md"), []byte(products[s.side]), 0o644)
-			if harness == HarnessAgy && sum.Digest.Result.Cost == nil {
+			if (harness == HarnessAgy || harness == HarnessCodex) && sum.Digest.Result.Cost == nil {
 				fmt.Fprintln(out, " 完成（不占 Claude 额度）")
 			} else {
 				fmt.Fprintf(out, " 完成，%s\n", formatUSD(sum.Digest.Result.Cost))
@@ -616,6 +636,12 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 				}
 				if agyPluginRel != "" {
 					relDirs = append(relDirs, agyPluginRel)
+				}
+			}
+			if stagedCodex != nil && stagedCodex.PluginCache != "" {
+				roots = append(roots, stagedCodex.PluginCache)
+				if realCache, err := filepath.EvalSymlinks(stagedCodex.PluginCache); err == nil {
+					roots = append(roots, realCache)
 				}
 			}
 			if swapped {
@@ -692,58 +718,67 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 	judgePrompt := BuildJudgePrompt(c, prodA, prodB)
 	judgeText := ""
 
-	if judge == "codex" {
-		promptFile := filepath.Join(judgeDir, "prompt.md")
-		_ = os.WriteFile(promptFile, []byte(judgePrompt), 0o644)
-		outPath := filepath.Join(judgeDir, "codex.stdout.txt")
-		fmt.Fprint(out, "— 判定（Codex）…")
-		text, err := agent.RunCodex(agent.CodexRunOptions{
-			Bin:     judgeBin,
-			Prompt:  judgePrompt,
-			Cwd:     judgeDir,
-			Env:     childEnv,
-			Model:   codexJudgeModel,
-			Effort:  codexJudgeEffort,
-			Sandbox: "read-only",
-			Out:     outPath,
-			Timeout: timeout,
-		})
-		if err != nil {
-			_ = os.WriteFile(outPath+".stderr.log", []byte(err.Error()), 0o644)
-		}
-		if answer, why := codexJudgeText(text, err); why != "" {
-			fb, fbBin, _ := FallbackJudge(harness, "codex", env)
-			fmt.Fprintf(out, " Codex 没给出判定（%s），评委退回 %s\n", why, FormatJudgeLabel(fb, harness))
-			judge = fb
-			judgeBin = fbBin
-		} else {
-			judgeText = answer
-			fmt.Fprintln(out, " 完成（不占 Claude 额度）")
-		}
-	}
-
-	if judge == "claude" {
-		jStream := filepath.Join(judgeDir, "run.stream.jsonl")
-		fmt.Fprint(out, "— 判定 …")
-		j, err := d.runClaude(agent.ClaudeRunOptions{
-			Bin:        judgeBin,
-			Prompt:     judgePrompt,
-			Cwd:        judgeDir,
-			Env:        childEnv,
-			Model:      opts.Model,
-			StreamPath: jStream,
-			Timeout:    timeout,
-		})
-		why := noResultReason(j)
-		if err != nil {
-			why = err.Error()
-		}
-		if why != "" {
-			if fb, fbBin, _ := FallbackJudge(harness, "claude", env); fb != "" {
-				fmt.Fprintf(out, " Claude 没给出判定（%s），评委退回 %s\n", why, FormatJudgeLabel(fb, harness))
-				judge = fb
-				judgeBin = fbBin
+	for attempts := 0; judge != "" && attempts < 4; attempts++ {
+		switch judge {
+		case "codex":
+			promptFile := filepath.Join(judgeDir, "prompt.md")
+			_ = os.WriteFile(promptFile, []byte(judgePrompt), 0o644)
+			outPath := filepath.Join(judgeDir, "codex.stdout.txt")
+			fmt.Fprintf(out, "— 判定（%s）…", FormatJudgeLabel(judge, harness))
+			text, err := agent.RunCodex(agent.CodexRunOptions{
+				Bin:     judgeBin,
+				Prompt:  judgePrompt,
+				Cwd:     judgeDir,
+				Env:     childEnv,
+				Model:   codexJudgeModel,
+				Effort:  codexJudgeEffort,
+				Sandbox: "read-only",
+				Out:     outPath,
+				Timeout: timeout,
+			})
+			if err != nil {
+				_ = os.WriteFile(outPath+".stderr.log", []byte(err.Error()), 0o644)
+			}
+			if answer, why := codexJudgeText(text, err); why != "" {
+				if fb, fbBin, _ := FallbackJudge(harness, "codex", env); fb != "" {
+					fmt.Fprintf(out, " Codex 没给出判定（%s），评委退回 %s\n", why, FormatJudgeLabel(fb, harness))
+					judge = fb
+					judgeBin = fbBin
+					continue
+				}
+				fmt.Fprintf(out, " 没有产出 result（%s），见 %s\n", why, judgeDir)
+				return executeReplayOutcome{
+					Code:    ExitNoResult,
+					RunDir:  runDir,
+					Message: fmt.Sprintf("判定会话没有产出 result（%s），现场在 %s", why, judgeDir),
+				}, nil
 			} else {
+				judgeText = answer
+				fmt.Fprintln(out, " 完成（不占 Claude 额度）")
+			}
+		case "claude":
+			jStream := filepath.Join(judgeDir, "run.stream.jsonl")
+			fmt.Fprint(out, "— 判定 …")
+			j, err := d.runClaude(agent.ClaudeRunOptions{
+				Bin:        judgeBin,
+				Prompt:     judgePrompt,
+				Cwd:        judgeDir,
+				Env:        childEnv,
+				Model:      opts.Model,
+				StreamPath: jStream,
+				Timeout:    timeout,
+			})
+			why := noResultReason(j)
+			if err != nil {
+				why = err.Error()
+			}
+			if why != "" {
+				if fb, fbBin, _ := FallbackJudge(harness, "claude", env); fb != "" {
+					fmt.Fprintf(out, " Claude 没给出判定（%s），评委退回 %s\n", why, FormatJudgeLabel(fb, harness))
+					judge = fb
+					judgeBin = fbBin
+					continue
+				}
 				fmt.Fprintf(out, " 没有产出 result（%s），见 %s\n", why, judgeDir)
 				return executeReplayOutcome{
 					Code:    ExitNoResult,
@@ -751,39 +786,43 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 					Message: fmt.Sprintf("判定会话没有产出 result（%s），现场在 %s", why, judgeDir),
 				}, nil
 			}
-		} else {
 			costs.Judge = j.Digest.Result.Cost
 			fmt.Fprintf(out, " 完成，%s\n", formatUSD(j.Digest.Result.Cost))
 			judgeText = j.Digest.Result.Text
+		case "agy":
+			jStream := filepath.Join(judgeDir, "run.stream.jsonl")
+			fmt.Fprintf(out, "— 判定（%s）…", FormatJudgeLabel(judge, harness))
+			j, err := agent.RunAgy(agent.AgyRunOptions{
+				Bin:        judgeBin,
+				Prompt:     judgePrompt,
+				Cwd:        judgeDir,
+				Env:        childEnv,
+				Model:      opts.Model,
+				StreamPath: jStream,
+				Timeout:    timeout,
+			})
+			why := noResultReason(j)
+			if err != nil {
+				why = err.Error()
+			}
+			if why != "" {
+				if fb, fbBin, _ := FallbackJudge(harness, "agy", env); fb != "" {
+					fmt.Fprintf(out, " Antigravity 没给出判定（%s），评委退回 %s\n", why, FormatJudgeLabel(fb, harness))
+					judge = fb
+					judgeBin = fbBin
+					continue
+				}
+				fmt.Fprintf(out, " 没有产出 result（%s），见 %s\n", why, judgeDir)
+				return executeReplayOutcome{
+					Code:    ExitNoResult,
+					RunDir:  runDir,
+					Message: fmt.Sprintf("判定会话没有产出 result（%s），现场在 %s", why, judgeDir),
+				}, nil
+			}
+			fmt.Fprintln(out, " 完成（不占 Claude 额度）")
+			judgeText = j.Digest.Result.Text
 		}
-	}
-
-	if judge == "agy" {
-		jStream := filepath.Join(judgeDir, "run.stream.jsonl")
-		fmt.Fprintf(out, "— 判定（%s）…", FormatJudgeLabel(judge, harness))
-		j, err := agent.RunAgy(agent.AgyRunOptions{
-			Bin:        judgeBin,
-			Prompt:     judgePrompt,
-			Cwd:        judgeDir,
-			Env:        childEnv,
-			Model:      opts.Model,
-			StreamPath: jStream,
-			Timeout:    timeout,
-		})
-		why := noResultReason(j)
-		if err != nil {
-			why = err.Error()
-		}
-		if why != "" {
-			fmt.Fprintf(out, " 没有产出 result（%s），见 %s\n", why, judgeDir)
-			return executeReplayOutcome{
-				Code:    ExitNoResult,
-				RunDir:  runDir,
-				Message: fmt.Sprintf("判定会话没有产出 result（%s），现场在 %s", why, judgeDir),
-			}, nil
-		}
-		fmt.Fprintln(out, " 完成（不占 Claude 额度）")
-		judgeText = j.Digest.Result.Text
+		break
 	}
 	_ = os.WriteFile(filepath.Join(judgeDir, "result.txt"), []byte(judgeText), 0o644)
 
@@ -875,7 +914,7 @@ func (d Deps) reportReplay(result ReplayResult, runDir, name, casesRoot string) 
 		fmt.Fprintf(out, "  %s\n", eff)
 	}
 	formatSideCost := func(c *float64) string {
-		if c == nil && result.Harness == HarnessAgy {
+		if c == nil && (result.Harness == HarnessAgy || result.Harness == HarnessCodex) {
 			return "不占 Claude 额度"
 		}
 		return formatUSD(c)
@@ -1041,6 +1080,10 @@ func (d Deps) replayOneLarge(opts ReplayOptions, t resolvedTargets, name string,
 	}
 	res, err := d.executeReplay(opts, t, *c, true, mcpCfg)
 	if err != nil {
+		var exit *nexterr.Exit
+		if errors.As(err, &exit) && exit.Code == ExitBadArgs {
+			return ReplayCaseRecord{}, exit
+		}
 		return ReplayCaseRecord{Case: name, Outcome: "no-result", Reason: fmt.Sprintf("跑的时候出错：%v", err)}, nil
 	}
 	if res.Code == ExitBadArgs {

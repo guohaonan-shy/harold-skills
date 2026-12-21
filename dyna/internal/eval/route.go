@@ -1058,6 +1058,9 @@ func InitOf(streamPath string) *StreamInit {
 		if agyEv := claudestream.ParseAgyEvent(line); agyEv != nil && agyEv.Event == "init" {
 			return &StreamInit{Skills: []string{}, Plugins: []RoutePlugin{}}
 		}
+		if codexEv := claudestream.ParseCodexEvent(line); codexEv != nil && codexEv.Type == "thread.started" {
+			return &StreamInit{Skills: []string{}, Plugins: []RoutePlugin{}}
+		}
 	}
 	return nil
 }

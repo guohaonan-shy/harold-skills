@@ -2133,7 +2133,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "被测会话使用的 harness：claude 或 agy（别名 antigravity，默认 claude）"
+          "description": "被测会话使用的 harness：claude、agy（别名 antigravity）或 codex（默认 claude）"
         },
         {
           "name": "home-repo",
@@ -2297,7 +2297,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "被测会话使用的 harness：claude 或 agy（别名 antigravity，默认 claude）"
+          "description": "被测会话使用的 harness：claude、agy（别名 antigravity）或 codex（默认 claude）"
         },
         {
           "name": "home-repo",
@@ -2461,7 +2461,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "被测会话使用的 harness：claude 或 agy（别名 antigravity，默认 claude）"
+          "description": "被测会话使用的 harness：claude、agy（别名 antigravity）或 codex（默认 claude）"
         },
         {
           "name": "home-repo",
