@@ -59,6 +59,7 @@ Orca 里的 Antigravity (`agy`) 会话。继承 `orca.md` 的定时任务、浏�
 - **MCP**：用户级配置在 `~/.gemini/config/mcp_config.json`；Orca 共享 MCP 在 Orca 设置界面添加并用 `orca mcp list --json` 检查。
 - **`@playwright/cli`**：同 `orca`（全局装 `npm i -g @playwright/cli`，查 `playwright-cli --version`）。
 - **Mobbin MCP**：同 `orca`（属 `design-studio`，可选，在 Orca MCP 设置界面配 `mobbin`）。
+- **TasteLabs MCP**：同 `orca`（属 `design-studio`，可选，在 Orca MCP 设置界面配 HTTP 服务 `taste-engine`，地址 `https://mcp.tastelabs.com/mcp`，全 provider 开启并 OAuth 登录或配 Bearer API Key，查 `orca mcp list --json`）。
 - **允许规则**：Antigravity 插件用 `agy plugin install <path>` 安装；命令行权限与批准策略由运行宿主管理，这边只打印规则、不替人改配置。
 - **把目录加成 Orca 的项目**：home 和各项目 clone 跑 `orca repo add --path <目录>`；查 `orca repo list`。
 - **看板状态**：Orca 看板设置（左下角「|ı|」→ 齿轮）把 Todo 改名 Triage，后加 Design 列给 `in-design`，并确认 Blocked 列给 `blocked`；从 `profiles/<profile>/profile-state.db` 的 `workspaceStatuses` 读出列 id，与默认值不同时写入：`in-design` 默认 `status-7`（`dyna env set orca.status.in-design <id>`），`blocked` 默认 `status-6`（`dyna env set orca.status.blocked <id>`）。
