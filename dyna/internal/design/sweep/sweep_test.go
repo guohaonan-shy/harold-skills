@@ -169,51 +169,59 @@ func TestFinishTakesOnlyTheFourResultsAndABaseOnceTheRunGotGoing(t *testing.T) {
 	}
 }
 
-func TestAdviceStaysOpenUntilDecidedAndADeclinedOneIsNotProposedAgain(t *testing.T) {
+func TestLegacySweepRecordWithOpenAdviceAndDeclinedIsIgnoredOnLoadAndOmittedOnSave(t *testing.T) {
 	dir := project(t)
-	run(t, day(7), "start", dir, "--json")
-	for _, k := range []string{"design-md-buttons", "taste-spacing", "design-md-cards"} {
-		if got, code := run(t, day(7), "advice", "add", dir, "--key", k, "--target", "DESIGN.md", "--text", "x", "--json"); code != 0 || got["status"] != "added" {
-			t.Fatalf("add %s: %v %d", k, got, code)
+	legacy := `{
+  "interval": 7,
+  "base": "aaa111",
+  "lastStart": "2026-12-07T03:00:00+08:00",
+  "lastFinish": {"at": "2026-12-07T03:10:00+08:00", "result": "做完了"},
+  "pendingStates": ["home--idle"],
+  "openAdvice": [{"key": "design-md-buttons", "target": "DESIGN.md", "text": "x", "since": "2026-12-07T03:05:00+08:00"}],
+  "declined": ["taste-spacing"]
+}
+`
+	if err := os.WriteFile(recordFile(dir), []byte(legacy), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, code := run(t, day(14), "start", dir, "--json")
+	if code != 0 || got["base"] != "aaa111" || got["scope"] != "增量" {
+		t.Fatalf("start on legacy record: %v %d", got, code)
+	}
+	for _, k := range []string{"openAdvice", "declined"} {
+		if _, ok := got[k]; ok {
+			t.Fatalf("start output still contains %s: %v", k, got)
 		}
 	}
-	run(t, day(7), "finish", dir, "--result", "做完了", "--base", "aaa111", "--json")
-
-	// 没定: still counted at the next start
-	got, _ := run(t, day(14), "start", dir, "--json")
-	if got["openAdvice"] != float64(3) {
-		t.Fatalf("open advice: %v", got["openAdvice"])
+	got, code = run(t, day(14), "finish", dir, "--result", "做完了", "--base", "bbb222", "--json")
+	if code != 0 || got["base"] != "bbb222" {
+		t.Fatalf("finish on legacy record: %v %d", got, code)
 	}
-	// 采纳: gone; 不要: gone and remembered
-	if _, code := run(t, day(14), "advice", "decide", dir, "design-md-buttons", "采纳"); code != 0 {
-		t.Fatalf("adopt exit %d", code)
+	got, code = run(t, day(14), "show", dir, "--json")
+	if code != 0 || got["base"] != "bbb222" {
+		t.Fatalf("show after finish: %v %d", got, code)
 	}
-	if _, code := run(t, day(14), "advice", "decide", dir, "taste-spacing", "不要"); code != 0 {
-		t.Fatalf("decline exit %d", code)
+	raw, err := os.ReadFile(recordFile(dir))
+	if err != nil {
+		t.Fatal(err)
 	}
-	got, _ = run(t, day(14), "advice", "add", dir, "--key", "taste-spacing", "--target", "TASTE.md", "--text", "again", "--json")
-	if got["status"] != "declined" {
-		t.Fatalf("a declined advice came back: %v", got)
-	}
-	got, _ = run(t, day(14), "advice", "add", dir, "--key", "design-md-cards", "--target", "DESIGN.md", "--text", "again", "--json")
-	if got["status"] != "open" {
-		t.Fatalf("an open advice was added twice: %v", got)
-	}
-	run(t, day(14), "finish", dir, "--result", "做完了", "--base", "bbb222", "--json")
-	got, _ = run(t, day(21), "start", dir, "--json")
-	if got["openAdvice"] != float64(1) || strings.Join(list(got["declined"]), ",") != "taste-spacing" {
-		t.Fatalf("after deciding: %v", got)
+	for _, k := range []string{"openAdvice", "declined"} {
+		if _, ok := got[k]; ok {
+			t.Fatalf("show output still contains %s: %v", k, got)
+		}
+		if strings.Contains(string(raw), k) {
+			t.Fatalf("saved sweep.json still contains %s:\n%s", k, string(raw))
+		}
 	}
 }
 
-func TestDecidingAnAdviceThatIsNotOpenOrWithAnUnknownWordIsRefused(t *testing.T) {
+func TestRetiredAdviceAndPRSubcommandsFail(t *testing.T) {
 	dir := project(t)
-	run(t, day(7), "advice", "add", dir, "--key", "k", "--target", "DESIGN.md", "--text", "x", "--json")
-	if _, code := run(t, day(7), "advice", "decide", dir, "nope", "采纳"); code != 2 {
-		t.Fatalf("want 2 for an unknown key, got %d", code)
+	if _, code := run(t, day(7), "advice", "add", dir, "--key", "k", "--target", "DESIGN.md", "--text", "x"); code == 0 {
+		t.Fatalf("retired advice subcommand succeeded")
 	}
-	if _, code := run(t, day(7), "advice", "decide", dir, "k", "maybe"); code != 2 {
-		t.Fatalf("want 2 for an unknown decision, got %d", code)
+	if _, code := run(t, day(7), "pr", "--unavailable", "offline"); code == 0 {
+		t.Fatalf("retired pr subcommand succeeded")
 	}
 }
 
