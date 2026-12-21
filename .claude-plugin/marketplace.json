@@ -22,7 +22,7 @@
         "path": "content-creator",
         "ref": "release"
       },
-      "description": "Content creation toolkit for short-video / social-feed creators (Xiaohongshu, 视频号, YouTube). Currently ships thumbnail-gen — interactive HTML/CSS thumbnail generator with portrait-photo layout math, multi-platform spec presets (3:4 / 4:3 / 9:16 / 16:9), multi-ratio derivation, and Playwright screenshot rendering. Bundled Smiley Sans (得意黑) font. Roadmap: title-writer / post-writer / tag-gen / video-script."
+      "description": "Content creation toolkit for personal writers and short-video / social-feed creators (essays, Newsletter, Xiaohongshu, 视频号, X, YouTube). Ships co-write — general personal content co-writing with interview-first drafting, 7-step Grill rewrite, dyna writer mechanical checks, read-only review, and lightweight medium adaptation — alongside thumbnail-gen (interactive HTML/CSS thumbnail generator with portrait-photo layout math, multi-platform spec presets, multi-ratio derivation, Playwright rendering, and bundled Smiley Sans font)."
     },
     {
       "name": "idea-loop",
