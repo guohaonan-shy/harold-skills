@@ -8,9 +8,11 @@ package pr
 // session he was already in. So every report the loop makes (a Review 汇报: implement's stops and pr-review's
 // rounds are one kind of report) is shown in the session and appended, in the same words, to one file per PR;
 // his rulings and what was done about them are appended under it. The file is the loop's memory: a session that
-// was compacted or reopened reads it and carries on. When Harold says merge, each report is posted to the PR as
-// one plain comment — a record, not a conversation — and the local file is deleted. Layout and wording:
-// skills/engineering/pr-review/references/review-loop.md and review-report.md of the plugin.
+// was compacted or reopened reads it and carries on. When Harold says merge, unarchived entries are merged into
+// one structured PR comment (expanding the final review round, or the last entry if none, and collapsing earlier
+// entries; split into preceding folded comments if over 65,000 characters) — a record, not a conversation — and
+// the local file is deleted. Layout and wording: skills/engineering/pr-review/references/review-loop.md and
+// review-report.md of the plugin.
 //
 // File: <worktree root>/.tmp/review-loop/<PR>.md
 //
