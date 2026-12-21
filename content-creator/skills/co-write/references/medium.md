@@ -1,6 +1,6 @@
 # 轻量媒介适配表（`medium`）
 
-媒介约束与作者明确要求优先于通用风格偏好。输出任意媒介文字版时，仍遵守共享硬护栏：不新增平台中立定稿里没有的一手事实，缺口保留 `[TK: 具体问题]`，正文外附 `Provenance note`。
+输出任意媒介文字版时均遵守 [SKILL.md](../SKILL.md) §3 共享硬护栏（不新增定稿之外的一手事实），媒介约束优先于通用风格偏好。
 
 ## 四类媒介规则
 
@@ -15,6 +15,6 @@
 
 1. 确认目标媒介（单选或多选）以及是否有配套图片/截图/视频内容。
 2. 如存在工作区 `platforms/*.md`（见 [workspace-config.md](workspace-config.md)），将其叠在对应媒介行之上。
-3. 从平台中立定稿提炼对应媒介文字版，跑对应 `--profile=essay` 或 `--profile=social` 的 `dyna writer lint`（有 `dyna` 时），并附正文外 `Provenance note`。
+3. 从平台中立定稿提炼对应媒介文字版，有 `dyna` 时跑对应 `--profile=essay` 或 `--profile=social` 的 `dyna writer lint`，并按 [SKILL.md](../SKILL.md) §3 附正文外 `Provenance note`。
 
 完成条件：输出的媒介文字版满足对应行的 Optimize for / Preserve / Avoid 约束，且未引入定稿之外的虚构事实。
