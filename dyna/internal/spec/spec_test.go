@@ -141,6 +141,25 @@ func TestLightSummaryParsesRequiredFields(t *testing.T) {
 	}
 }
 
+func TestDesignFinalSummaryParsesRequiredFields(t *testing.T) {
+	if s := DesignFinalSummary(base); s.Present || s.Complete() || len(s.Missing) != 0 {
+		t.Fatalf("no design final summary: %+v", s)
+	}
+	full := base + "\n### 设计定稿摘要\n" +
+		"- **档位**：重档（轻量 Figma 参考板）\n" +
+		"- **参考指针**：docs/design/tmp/tag-style/canvas/v2.html\n" +
+		"- **拍板方向与关键决策**：极简胶囊标签；排除渐变背景\n" +
+		"- **状态与数据契约变更**：默认/选中；无\n"
+	if s := DesignFinalSummary(full); !s.Present || !s.Complete() || len(s.Missing) != 0 {
+		t.Fatalf("complete design final summary: %+v", s)
+	}
+	partial := base + "\n### 设计定稿摘要\n- **档位**：轻档\n- **参考指针**：无独立画布\n"
+	s := DesignFinalSummary(partial)
+	if !s.Present || s.Complete() || !reflect.DeepEqual(s.Missing, []string{"拍板方向与关键决策", "状态与数据契约变更"}) {
+		t.Fatalf("partial design final summary: %+v", s)
+	}
+}
+
 func TestForHumanListsWhatWaits(t *testing.T) {
 	if got := ForHuman("> 需要 grill：x\n\n## 实现决策\n\n### 待定：a\n\n### 待定：b\n"); !reflect.DeepEqual(got, []string{"开头标着「需要 grill」", "「实现决策」里还有 2 条「待定」"}) {
 		t.Fatal(got)

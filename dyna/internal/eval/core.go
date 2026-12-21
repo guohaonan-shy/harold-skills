@@ -181,6 +181,7 @@ type EvolveRunCase struct {
 type EvolveRun struct {
 	Date          string          `json:"date"`
 	Model         string          `json:"model"`
+	Harness       string          `json:"harness,omitempty"`
 	PluginVersion string          `json:"pluginVersion"`
 	Cases         []EvolveRunCase `json:"cases"`
 }
@@ -288,6 +289,7 @@ type CoreCaseResult struct {
 // CoreResult is the JSON contract written to `<runDir>/core-result.json`.
 type CoreResult struct {
 	Mode          string             `json:"mode"`
+	Harness       string             `json:"harness,omitempty"`
 	RunID         string             `json:"runId"`
 	RunDir        string             `json:"runDir"`
 	Model         string             `json:"model"`
@@ -318,10 +320,14 @@ func FormatCoreReport(res CoreResult) string {
 		}
 	}
 	count := func(s AblationSideCount) string { return fmt.Sprintf("%d/%d", s.Yes, s.Valid) }
+	metaLine := fmt.Sprintf("- **模型**：%s · **插件**：%s · 每例「带」「不带」各 %d 次", res.Model, res.PluginVersion, res.RunsPerCase)
+	if res.Harness != "" && res.Harness != HarnessClaude {
+		metaLine += " · **被测**：" + HarnessLabel(res.Harness)
+	}
 	lines := []string{
 		"# 换代对照报告",
 		"",
-		fmt.Sprintf("- **模型**：%s · **插件**：%s · 每例「带」「不带」各 %d 次", res.Model, res.PluginVersion, res.RunsPerCase),
+		metaLine,
 		"",
 		"## 已内化、可删",
 		"",

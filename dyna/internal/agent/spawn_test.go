@@ -131,14 +131,29 @@ func TestSpawnPassesTierArgsAndInjectsContractAndRole(t *testing.T) {
 }
 
 func TestSpawnForwardsEffortWithModelAndFindsSiblingPluginRole(t *testing.T) {
-	homeDir, binPath, logDir, repoRoot := setupSpawnTest(t)
+	homeDir, binPath, logDir, _ := setupSpawnTest(t)
+	fakeMarketplace := t.TempDir()
+	for _, dir := range []string{
+		filepath.Join(fakeMarketplace, "idea-loop", "runtime"),
+		filepath.Join(fakeMarketplace, "design-studio", ".claude-plugin"),
+		filepath.Join(fakeMarketplace, "design-studio", "agents"),
+	} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeFile(t, filepath.Join(fakeMarketplace, "idea-loop", "runtime", "worker-contract.md"), "# contract\n")
+	writeFile(t, filepath.Join(fakeMarketplace, "design-studio", ".claude-plugin", "plugin.json"), `{"name":"design-studio"}`)
+	wantRole := writeFile(t, filepath.Join(fakeMarketplace, "design-studio", "agents", "designer-master.md"), "# designer-master\n")
+	t.Setenv("IDEA_LOOP_PLUGIN_ROOT", filepath.Join(fakeMarketplace, "idea-loop"))
+
 	writeEnvJSON(t, homeDir, `{"tier.t4": "codex:gpt-5.4:high"}`)
 	specPath := writeFile(t, filepath.Join(t.TempDir(), "judge.md"), "评审这一版界面。\n")
 
 	code, _, stderr := run("agent", "spawn",
 		"--tier", "t4",
 		"--effort", "xhigh",
-		"--role", "ui-master",
+		"--role", "designer-master",
 		"--worktree", "path:/tmp/wt",
 		"--spec-file", specPath,
 		"--bin", binPath)
@@ -162,7 +177,6 @@ func TestSpawnForwardsEffortWithModelAndFindsSiblingPluginRole(t *testing.T) {
 	}
 
 	specBody, _ := os.ReadFile(filepath.Join(logDir, "spec.md"))
-	wantRole := filepath.Join(repoRoot, "design-studio", "agents", "ui-master.md")
 	if !strings.Contains(string(specBody), wantRole) {
 		t.Errorf("spec missing design-studio role pointer %q:\n%s", wantRole, specBody)
 	}

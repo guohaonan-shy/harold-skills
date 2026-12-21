@@ -65,7 +65,7 @@ scope 和工单照 spec 与 `idea-loop:to-ticket`：编排者不改 scope、不�
 - **机械收尾**（漏勾框、commit 数、缺 `Ticket:`、素材不在证据目录、`skill-edit`、ff 不了）：按「给子代理发后续消息」退回原执行方，说清哪条，第二次还不过按 `failed`。
 - **逻辑或范围补修**（`found` 存量判成本次修、`by_existing_practice` 缺实例）：照 [stop-and-resume.md](references/stop-and-resume.md)「重派」新起执行方。
 
-**轻档打磨**：最后一张轻档 UI 工单比对全绿、落地前读 [light-polish.md](references/light-polish.md) 打磨再落地。
+**实现后下限检查**：碰同一块界面的最后一张 UI 工单交回、落地前读 [light-polish.md](references/light-polish.md) 跑 1–2 轮下限检查再落地。
 
 **落地**：只快进，不产生合并提交。工单在 home 里、commit 只含代码：落地后先照 [landing-branches.md](references/landing-branches.md) 的「勾框」勾工单并 `commit` 到 home，再照「回收」收掉它的 worktree，再分拣它的交回：
 

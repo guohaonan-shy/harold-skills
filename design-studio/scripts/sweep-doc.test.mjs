@@ -41,11 +41,10 @@ test('the archive exception is the sweep\'s, written once in design-archive\'s S
   assert.match(line, /人批过/, 'the rule itself (a person approves first) is gone');
 });
 
-test('design-steward hands advice only: old text, new text, why, a figure; no disposition, no rows to execute', () => {
-  const steward = read('agents', 'design-steward.md');
-  assert.doesNotMatch(steward, /一个处置|rows\.md|别的做法/);
-  for (const w of ['旧文', '新文', '为什么']) assert.match(steward, new RegExp(w));
-  assert.match(steward, /图/);
+test('sweep no longer points at retired design-steward and delegates DESIGN.md reconcile to design-modeling', () => {
+  const skill = read('skills', 'sweep', 'SKILL.md');
+  assert.doesNotMatch(skill, /design-steward/);
+  assert.match(skill, /design-studio:design-modeling[^\n]*「对账」/);
 });
 
 test('the sweep skill exists, routes on its trigger words only, and points at the review references by name', () => {

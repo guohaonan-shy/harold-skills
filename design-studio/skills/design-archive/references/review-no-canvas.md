@@ -1,6 +1,6 @@
 # UI 审查：没有冻结画布的需求
 
-`design-studio:ui-reviewer` 验收（每轮走查或归档）时碰到没有冻结画布的需求时读：`canvas/` 里没有冻结记录（只有实现者记的最小差异 `delta/`；或按旧流程冻结、`delta/` 已经提交）。轻档（只有挑中清单 `picked.json`）不走这份：清单、走一遍、对定稿都照 `design-studio:check-acceptance` 的轻档参考（「没有整页定稿时读」）。下面改的是 `design-studio:check-acceptance` 的拿清单、走一遍、对定稿三步，和它定义里「共用的步骤」的第 5 步（进状态），其余步照旧。
+`design-studio:designer-master` 验收（每轮走查或归档）时碰到没有参考板的需求时读：`canvas/` 里没有参考板或冻结记录（只有实现者记的最小差异 `delta/`；或按旧流程冻结、`delta/` 已经提交）。轻档（只有单屏 Prototype 快照、`intent.md` 或历史 `picked.json`）不走这份：清单、走一遍、核硬红线与拍板方向都照 `design-studio:check-acceptance` 的轻档参考（「没有整页参考板时读」）。下面改的是 `design-studio:check-acceptance` 的拿清单、走一遍、核硬红线与拍板方向三步，和它定义里「共用的步骤」的第 5 步（进状态），其余步照旧。
 
 ## 设计真相与清单（拿清单）
 

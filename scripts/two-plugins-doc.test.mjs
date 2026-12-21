@@ -18,14 +18,11 @@ test('两个插件里指 evidence 形态的地方用现在的名字：「UI 流�
   const files = ['idea-loop/skills', 'design-studio/skills'].flatMap((d) => filesIn(d, /(?<!\.test)\.(md|mjs|json)$/));
   const hits = files.filter((f) => /UI flow|UI 页面标注/.test(readFileSync(f, 'utf8'))).map((f) => relative(repoRoot, f));
   assert.deepEqual(hits, [], `还写着旧形态名：${hits.join(', ')}`);
-  const freeze = read('design-studio', 'skills', 'design-overall', 'references', 'freeze.md');
-  assert.match(freeze, /「UI 流程图」/);
-  assert.match(freeze, /「截图标注」/);
 });
 
 test('no dreaming document names an agent or a skill of design-studio', () => {
   const agents = readdirSync(join(repoRoot, 'design-studio', 'agents')).map((f) => f.replace(/\.md$/, ''));
-  assert.equal(agents.length, 4);
+  assert.equal(agents.length, 1);
   const named = new RegExp(`design-studio|${agents.join('|')}`);
   const hits = filesIn('idea-loop/skills/productivity/dreaming', /\.md$/).flatMap((f) =>
     readFileSync(f, 'utf8').split('\n').flatMap((l, i) => (named.test(l) ? [`${relative(repoRoot, f)}:${i + 1}  ${l.slice(0, 80)}`] : [])));

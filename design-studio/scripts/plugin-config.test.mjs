@@ -57,7 +57,7 @@ test('every agent has a name and a description, and pins no model, effort or too
     assert.doesNotMatch(front, /^(model|effort|tools):/m, f);
     assert.doesNotMatch(doc, /\$\{CLAUDE_PLUGIN_ROOT\}|mcp__plugin_/, f);
   }
-  for (const f of ['design-steward.md', 'ui-reviewer.md']) assert.doesNotMatch(read('agents', f), /Skill 工具|Agent 工具|\bsonnet\b|\bopus\b/, f);
+  for (const f of ['designer-master.md']) assert.doesNotMatch(read('agents', f), /Skill 工具|Agent 工具|\bsonnet\b|\bopus\b/, f);
 });
 
 test('the reference lookup calls Mobbin\'s tools by their short names and treats Mobbin as runtime-configured', () => {

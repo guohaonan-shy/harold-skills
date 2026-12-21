@@ -25,7 +25,7 @@
 | 改动 | 怎么验（`idea-loop:verify` 场景表） |
 |---|---|
 | 代码逻辑、接口、命令行 | 「逻辑、接口、命令行」 |
-| 界面 | 「界面」，用『浏览器』能力走用户路径；冻结画布像素对照仍归 `design-studio:ui-reviewer` |
+| 界面 | 「界面」，用『浏览器』能力走用户路径；硬红线与拍板方向核对、合并前验收仍归 `design-studio:designer-master` |
 | 受影响既有用户路径（设计档案命中） | 按 [verifier-paths-tracking.md](verifier-paths-tracking.md)「受影响用户路径全量回归」执行 |
 | 埋点与遥测 | 「埋点与遥测上报」（严禁使用生产 key；触发与判定见 [verifier-paths-tracking.md](verifier-paths-tracking.md)） |
 | skill、agent 文档 | 照 spec「杠杆诊断」各处「验证：」行跑（回放、目标用例、检查），不改行为的写「行为没变」 |

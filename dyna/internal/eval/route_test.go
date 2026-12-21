@@ -563,6 +563,75 @@ func TestRouteCoverage(t *testing.T) {
 			t.Fatalf("bad cases:\n%s", strings.Join(bad, "\n"))
 		}
 	})
+
+	t.Run("missing local commits reports absent commits, passes existing ones, skips cross-repo cases, and detects shallow clones", func(t *testing.T) {
+		repo := t.TempDir()
+		for _, args := range [][]string{
+			{"init", "-q", "-b", "main"},
+			{"config", "user.email", "test@example.com"},
+			{"config", "user.name", "test"},
+		} {
+			if _, err := gitCmd(repo, args...); err != nil {
+				t.Fatalf("git %v: %v", args, err)
+			}
+		}
+		if err := os.WriteFile(filepath.Join(repo, "a.txt"), []byte("1\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := gitCmd(repo, "add", "a.txt"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := gitCmd(repo, "commit", "-q", "-m", "first"); err != nil {
+			t.Fatal(err)
+		}
+		headBytes, err := gitCmd(repo, "rev-parse", "HEAD")
+		if err != nil {
+			t.Fatal(err)
+		}
+		head := strings.TrimSpace(string(headBytes))
+		absent := "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
+
+		if got := MissingLocalCommits(repo, []*RouteCase{
+			{Name: "real-local", Commit: head},
+			{Name: "cross-repo", Repo: "tofelair", Commit: absent},
+			nil,
+		}); len(got) != 0 {
+			t.Fatalf("expected no missing commits, got %v", got)
+		}
+
+		got := MissingLocalCommits(repo, []*RouteCase{
+			{Name: "real-local", Commit: head},
+			{Name: "bad-local", Commit: absent},
+			{Name: "cross-repo", Repo: "tofelair", Commit: absent},
+		})
+		if len(got) != 1 || !strings.Contains(got[0], "bad-local") || !strings.Contains(got[0], absent) {
+			t.Fatalf("expected bad-local with %s, got %v", absent, got)
+		}
+
+		if IsShallowRepo(repo) {
+			t.Fatal("full local repo reported as shallow")
+		}
+		shallow := filepath.Join(t.TempDir(), "shallow")
+		if _, err := gitCmd(repo, "clone", "-q", "--depth", "1", "file://"+repo, shallow); err != nil {
+			t.Fatalf("shallow clone: %v", err)
+		}
+		if !IsShallowRepo(shallow) {
+			t.Fatal("depth-1 clone not reported as shallow")
+		}
+	})
+
+	t.Run("every local route case references an existing commit in this repository", func(t *testing.T) {
+		repoRoot := gitTopLevel(plugin)
+		if repoRoot == "" {
+			t.Skip("not inside a git repository")
+		}
+		if IsShallowRepo(repoRoot) {
+			t.Skip("shallow clone: skip local route commit existence check")
+		}
+		if missing := MissingLocalCommits(repoRoot, cases); len(missing) != 0 {
+			t.Fatalf("本仓路由用例引用了不存在的提交：\n%s", strings.Join(missing, "\n"))
+		}
+	})
 }
 
 func TestRouteCLIHelp(t *testing.T) {

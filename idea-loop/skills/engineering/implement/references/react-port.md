@@ -1,6 +1,6 @@
-# React 移植清单：从冻结画布到真组件
+# React 移植清单：从参考板到真组件
 
-目标项目是 React / Tailwind 时，在 [`ui-tickets.md`](ui-tickets.md) 之外再读这份。两桶分类、数据契约、token 归因、按状态归属找组件这些通用规则在那份里；这里只补把冻结画布（`docs/design/tmp/<spec-slug>/canvas/*.html`）翻成 React/TSX 时真正会出错的几处。项目的 `DESIGN.md` 照样适用：Tailwind 翻译悄悄偏离了它的 token，就是回归，不是细节。下面例子里的类名、字段名都是举例。
+目标项目是 React / Tailwind 时，在 [`ui-tickets.md`](ui-tickets.md) 之外再读这份。两桶分类、数据契约、token 归因、按状态归属找组件这些通用规则在那份里；这里只补把参考板（`docs/design/tmp/<spec-slug>/canvas/*.html`）翻成 React/TSX 时真正会出错的几处。项目的 `DESIGN.md` 照样适用：Tailwind 翻译悄悄偏离了它的 token，就是回归，不是细节。下面例子里的类名、字段名都是举例。
 
 ## 先查先例，再信一个 utility 存在
 
