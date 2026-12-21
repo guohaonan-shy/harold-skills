@@ -26,7 +26,7 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const FOREIGN_IDEA = ['dreaming', 'issue-session', 'pr-review', 'issue-triager'];
 const FOREIGN_IDEA_SHORT = ['pr', 'setup', 'grill', 'issues', 'verify', 'tdd', 'retro', 'implement', 'evidence'];
-const MODULES = ['seo', 'writer', 'home', 'issues', 'runtime', 'plugin', 'worktree', 'pr', 'test', 'version'];
+const MODULES = ['seo', 'writer', 'research', 'home', 'issues', 'runtime', 'plugin', 'worktree', 'pr', 'test', 'version'];
 const seoRulesOf = (file, text) => seoCoupledLines({ file, text, foreign: FOREIGN_IDEA, shortForeign: FOREIGN_IDEA_SHORT, modules: MODULES }).map((v) => v.rule);
 
 test('rule 1: idea-loop\'s name in any spelling is red inside seo-expert', () => {
@@ -46,11 +46,11 @@ test('rule 2: issue states are red inside seo-expert; ordinary status text is no
   }
 });
 
-test('rule 3: in markdown code and .json, seo-expert allows only dyna seo and dyna writer', () => {
+test('rule 3: in markdown code and .json, seo-expert allows only dyna seo, dyna writer, and dyna research', () => {
   for (const text of ['`dyna home where`', '`dyna issues set x todo`', '`dyna runtime show 浏览器`', '```\ndyna plugin root\n```', '`dyna pr body`']) {
     assert.deepEqual(seoRulesOf('a.md', text), [3], text);
   }
-  for (const text of ['`dyna seo check dist`', '`dyna seo workspace where`', '`dyna writer check a.md`', '`dyna --help`', '`dyna`', '文字里说 dyna home 不算']) {
+  for (const text of ['`dyna seo check dist`', '`dyna seo workspace where`', '`dyna writer check a.md`', '`dyna research youtube search "q"`', '`dyna --help`', '`dyna`', '文字里说 dyna home 不算']) {
     assert.deepEqual(seoRulesOf('a.md', text), [], text);
   }
   for (const text of ['`dyna seo check; dyna home map`', '`dyna seo scope && dyna issues list`']) {
@@ -71,6 +71,7 @@ test('rule 3 in scripts: unauthorized dyna commands are red, launcher self/versi
     ['seo-expert/scripts/dyna-test-bin.mjs', '// `dyna test exec`'],
     ['seo-expert/scripts/a.mjs', "runDyna(['seo', 'check'])"],
     ['seo-expert/scripts/a.mjs', "runDyna(['writer', 'lint'])"],
+    ['seo-expert/scripts/a.mjs', "runDyna(['research', 'youtube', 'search'])"],
   ]) {
     assert.deepEqual(seoRulesOf(file, text), [], `${file}: ${text}`);
   }

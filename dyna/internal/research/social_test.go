@@ -37,8 +37,22 @@ func TestYouTubeSubcommandsAndTranscriptTrim(t *testing.T) {
 		calls = append(calls, body)
 		w.Header().Set("Content-Type", "application/json")
 		switch body.Endpoint {
-		case "/free/youtube/transcript":
-			_, _ = w.Write([]byte(transcriptResp))
+		case "/free/youtube/transcript", "/free/youtube/comments", "/free/youtube/video":
+			for _, forbidden := range []string{"url", "videoId", "lang"} {
+				if _, has := body.Input[forbidden]; has {
+					http.Error(w, `{"code":"INVALID_INPUT","message":"additionalProperties not allowed: `+forbidden+`"}`, http.StatusBadRequest)
+					return
+				}
+			}
+			if _, hasVideo := body.Input["video"]; !hasVideo {
+				http.Error(w, `{"code":"INVALID_INPUT","message":"missing required property: video"}`, http.StatusBadRequest)
+				return
+			}
+			if body.Endpoint == "/free/youtube/transcript" {
+				_, _ = w.Write([]byte(transcriptResp))
+				return
+			}
+			_, _ = w.Write([]byte(`{"runId":"run_yt","status":"COMPLETED","output":{"ok":true}}`))
 		default:
 			_, _ = w.Write([]byte(`{"runId":"run_yt","status":"COMPLETED","output":{"ok":true}}`))
 		}
@@ -73,24 +87,48 @@ func TestYouTubeSubcommandsAndTranscriptTrim(t *testing.T) {
 		io.Research.HTTPClient = srv.Client()
 	}, "research", "youtube", "video", "iR529CoRuZo")
 	if r.code != 0 {
-		t.Fatalf("youtube video failed: code=%d err=%q", r.code, r.err)
+		t.Fatalf("youtube video by id failed: code=%d err=%q", r.code, r.err)
 	}
 	last = calls[len(calls)-1]
-	if last.Provider != "sft" || last.Endpoint != "/free/youtube/video" || last.Input["videoId"] != "iR529CoRuZo" {
-		t.Fatalf("youtube video call = %+v", last)
+	if last.Provider != "sft" || last.Endpoint != "/free/youtube/video" || last.Input["video"] != "iR529CoRuZo" || len(last.Input) != 1 {
+		t.Fatalf("youtube video by id call = %+v", last)
 	}
 
 	ytURL := "https://www.youtube.com/watch?v=iR529CoRuZo"
 	r = runCLI(func(io *app.IO) {
 		io.Env = baseEnv
 		io.Research.HTTPClient = srv.Client()
-	}, "research", "youtube", "comments", ytURL, "--limit", "20")
+	}, "research", "youtube", "video", ytURL)
 	if r.code != 0 {
-		t.Fatalf("youtube comments failed: code=%d err=%q", r.code, r.err)
+		t.Fatalf("youtube video by url failed: code=%d err=%q", r.code, r.err)
 	}
 	last = calls[len(calls)-1]
-	if last.Provider != "sft" || last.Endpoint != "/free/youtube/comments" || last.Input["url"] != ytURL || last.Input["limit"] != float64(20) {
-		t.Fatalf("youtube comments call = %+v", last)
+	if last.Provider != "sft" || last.Endpoint != "/free/youtube/video" || last.Input["video"] != ytURL || len(last.Input) != 1 {
+		t.Fatalf("youtube video by url call = %+v", last)
+	}
+
+	r = runCLI(func(io *app.IO) {
+		io.Env = baseEnv
+		io.Research.HTTPClient = srv.Client()
+	}, "research", "youtube", "comments", ytURL, "--limit", "20")
+	if r.code != 0 {
+		t.Fatalf("youtube comments by url failed: code=%d err=%q", r.code, r.err)
+	}
+	last = calls[len(calls)-1]
+	if last.Provider != "sft" || last.Endpoint != "/free/youtube/comments" || last.Input["video"] != ytURL || last.Input["limit"] != float64(20) || len(last.Input) != 2 {
+		t.Fatalf("youtube comments by url call = %+v", last)
+	}
+
+	r = runCLI(func(io *app.IO) {
+		io.Env = baseEnv
+		io.Research.HTTPClient = srv.Client()
+	}, "research", "youtube", "comments", "iR529CoRuZo", "--limit", "20")
+	if r.code != 0 {
+		t.Fatalf("youtube comments by id failed: code=%d err=%q", r.code, r.err)
+	}
+	last = calls[len(calls)-1]
+	if last.Provider != "sft" || last.Endpoint != "/free/youtube/comments" || last.Input["video"] != "iR529CoRuZo" || last.Input["limit"] != float64(20) || len(last.Input) != 2 {
+		t.Fatalf("youtube comments by id call = %+v", last)
 	}
 
 	r = runCLI(func(io *app.IO) {
@@ -98,11 +136,23 @@ func TestYouTubeSubcommandsAndTranscriptTrim(t *testing.T) {
 		io.Research.HTTPClient = srv.Client()
 	}, "research", "youtube", "transcript", "iR529CoRuZo", "--lang", "en")
 	if r.code != 0 {
-		t.Fatalf("youtube transcript failed: code=%d err=%q", r.code, r.err)
+		t.Fatalf("youtube transcript by id failed: code=%d err=%q", r.code, r.err)
 	}
 	last = calls[len(calls)-1]
-	if last.Provider != "sft" || last.Endpoint != "/free/youtube/transcript" || last.Input["videoId"] != "iR529CoRuZo" || last.Input["lang"] != "en" {
-		t.Fatalf("youtube transcript call = %+v", last)
+	if last.Provider != "sft" || last.Endpoint != "/free/youtube/transcript" || last.Input["video"] != "iR529CoRuZo" || last.Input["language"] != "en" || len(last.Input) != 2 {
+		t.Fatalf("youtube transcript by id call = %+v", last)
+	}
+
+	r = runCLI(func(io *app.IO) {
+		io.Env = baseEnv
+		io.Research.HTTPClient = srv.Client()
+	}, "research", "youtube", "transcript", ytURL, "--lang", "en")
+	if r.code != 0 {
+		t.Fatalf("youtube transcript by url failed: code=%d err=%q", r.code, r.err)
+	}
+	last = calls[len(calls)-1]
+	if last.Provider != "sft" || last.Endpoint != "/free/youtube/transcript" || last.Input["video"] != ytURL || last.Input["language"] != "en" || len(last.Input) != 2 {
+		t.Fatalf("youtube transcript by url call = %+v", last)
 	}
 	var trimmed struct {
 		RunID  string         `json:"runId"`

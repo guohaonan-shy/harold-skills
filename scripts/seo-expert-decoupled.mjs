@@ -2,7 +2,7 @@
  * The rules behind scripts/seo-expert-decoupled.test.mjs: seo-expert and idea-loop are strictly
  * decoupled in BOTH directions.
  *   - seo-expert side (rules 1-5): names nothing of idea-loop, no issue states, no unauthorized
- *     dyna commands (only `seo` and `writer` are allowed, plus launcher/test exceptions), no
+ *     dyna commands (only `seo`, `writer`, and `research` are allowed, plus launcher/test exceptions), no
  *     idea-loop skill/agent names, and no concrete Bot carrier wording.
  *   - idea-loop side (rules 6-9): names nothing of seo-expert, no `type:seo` labels, no
  *     seo-expert skill/agent names, and no `dyna seo` commands.
@@ -53,7 +53,7 @@ const shortSkillInvocation = (names) => {
 
 function isAllowedSeoCommand([module]) {
   if (!/^[a-z]/.test(module ?? '')) return true;
-  return module === 'seo' || module === 'writer';
+  return module === 'seo' || module === 'writer' || module === 'research';
 }
 
 const LAUNCHER = /(?:^|\/)(?:libexec\/dyna|dyna-launcher\.test\.mjs)$/;
@@ -106,7 +106,7 @@ export function foreignSeoShortNames(seoNames, ownNames) {
  * Rules 1 to 5, over one file of seo-expert:
  *   1  idea-loop's name (any case, hyphen or underscore);
  *   2  an issue state: `in-design`, or `status:` with a state name right after it;
- *   3  a dyna command other than `seo …` or `writer …`, in markdown code, .json, or scripts;
+ *   3  a dyna command other than `seo …`, `writer …`, or `research …`, in markdown code, .json, or scripts;
  *   4  the name of one of idea-loop's skills or agents (`foreign` bare, or `shortForeign` in explicit skill invocation context);
  *   5  concrete Bot carrier wording (not search/AI crawlers like Googlebot or GPTBot).
  */
