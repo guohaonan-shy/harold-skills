@@ -1,6 +1,6 @@
 /**
- * Pins that the cover and the share card are made after the revision loop, from the final title and thesis,
- * and that the brief makes no images.
+ * Pins that the brief makes no images, seo-writing step 5 calls no image skill, step 6 hands back
+ * structured 待出图参数 for upstream image generation, and existing briefs with images stay compatible.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,7 +16,6 @@ const body = (md) => md.split(/^---\s*$/m).slice(2).join('---');
 const BRIEF = read('skills', 'seo-writing', 'references', 'brief.md');
 const FIELDS = read('skills', 'seo-writing', 'references', 'article-fields.md');
 const LOOP = read('skills', 'seo-writing', 'references', 'revision-loop.md');
-const OG = body(read('skills', 'og', 'SKILL.md'));
 const WRITING = body(read('skills', 'seo-writing', 'SKILL.md'));
 
 function section(doc, title) {
@@ -25,7 +24,7 @@ function section(doc, title) {
 }
 
 const STEP5 = section(WRITING, '5\\. 改稿循环[^\\n]*');
-const IMAGES = STEP5.split('\n').find((l) => /seo-expert:cover/.test(l)) ?? '';
+const STEP6 = section(WRITING, '6\\. 检查，交回[^\\n]*');
 
 test('brief reference: no step makes images, and the step that writes the brief out follows the title and description step', () => {
   const heads = [...BRIEF.matchAll(/^## (\d+)\. (.+)$/gm)].map((m) => `${m[1]}. ${m[2]}`);
@@ -57,56 +56,49 @@ test('brief reference step 4: a human in the session is given the angle candidat
   assert.doesNotMatch(s, /封面|候选图|`seo-expert:cover`/);
 });
 
-test('seo-writing step 5: once the loop has ended (clean, or three rounds and no premise) it calls cover and og as skills, with the final title and thesis', () => {
-  assert.ok(IMAGES, 'a line of step 5 calls seo-expert:cover');
-  assert.match(IMAGES, /干净，或三轮到顶/);
-  assert.match(IMAGES, /没有 `premise`/);
-  assert.match(IMAGES, /调 `seo-expert:cover`、`seo-expert:og`/);
-  assert.match(IMAGES, /标题和论点用终稿的/);
-  const lines = STEP5.split('\n');
-  assert.ok(lines.indexOf(IMAGES) > lines.findIndex((l) => /`premise`（改它要动论点/.test(l)), 'the images come after the premise paragraph, i.e. after the loop');
+test('seo-writing step 5: does not call any image skill or generate images, and hands off via step 6', () => {
+  assert.match(STEP5, /不调用任何出图技能/);
+  assert.match(STEP5, /不生成新文图片/);
+  assert.match(STEP5, /第 6 步交回待出图参数/);
+  assert.doesNotMatch(STEP5, /seo-expert:cover|seo-expert:og|重出图|出图跟着变/);
+  assert.doesNotMatch(LOOP, /出图跟着变|seo-expert:cover|seo-expert:og|重出图/);
 });
 
-test('seo-writing step 5: the images go straight into the site\'s image directory and the frontmatter, and a human in the session sees the final draft and the images together', () => {
-  assert.match(IMAGES, /图进站点图片目录、写 frontmatter/);
-  assert.match(IMAGES, /人在场[^\n]*终稿和图一起摆给人/);
+test('seo-writing step 6 & article-fields: hands back structured 待出图参数 (article metadata + 6 SEO.md 配图 keys) when按 brief 写 without premise/ask-author or existing brief images', () => {
+  assert.match(STEP6, /无 `premise` \/ `ask-author` 且非存量 brief 已有图时/);
+  assert.match(STEP6, /references\/article-fields\.md`「待出图参数」/);
+  assert.doesNotMatch(STEP6, /`cover` 和 `og`/);
+  const params = section(FIELDS, '待出图参数');
+  assert.ok(params, 'article-fields.md defines 「待出图参数」');
+  for (const item of ['各语言终稿路径', '`title`', '`slug`', '一句话核心论点', '`description`', '语言列表', '文章类型原值', '`writing.typeField`']) {
+    assert.ok(params.includes(item), `待出图参数 names ${item}`);
+  }
+  for (const key of ['dir', 'tool', 'coverField', 'ogField', 'designMd', 'ogAssets']) {
+    assert.ok(params.includes(`\`${key}\``), `待出图参数 includes ${key}`);
+  }
+  assert.match(params, /缺项标空/);
 });
 
-test('seo-writing: an existing brief that already has a 「配图」 section keeps its images (copied by article-fields.md, not drawn again at step 5)', () => {
-  assert.match(IMAGES, /存量 brief 已有图的除外/);
-  const line = section(WRITING, '4\\. 写').split('\n').find((l) => /^- \*\*封面和 OG 的字段\*\*/.test(l));
-  assert.match(line, /存量 brief 的「配图」一节列了图的[^\n]*references\/article-fields\.md[^\n]*图不重出/);
-});
-
-test('seo-writing step 5: the completion condition names the images, and "re-draw when the title changed" is gone from step 5 and from the loop reference', () => {
-  assert.match(STEP5.split('完成条件：')[1] ?? '', /图/);
-  assert.doesNotMatch(STEP5, /出图跟着变/);
-  assert.doesNotMatch(LOOP, /出图跟着变/);
-  assert.doesNotMatch(LOOP, /seo-expert:cover|seo-expert:og|重出图/);
-});
-
-test('article-fields: 「封面和 OG 的字段」 points at step 5 for new articles and keeps the copy for an existing brief with images', () => {
+test('article-fields: 「封面和 OG 的字段」 points at step 6 待出图参数 for new articles and keeps the copy for an existing brief with images', () => {
   const w = section(WRITING, '4\\. 写');
   const line = w.split('\n').find((l) => /^- \*\*封面和 OG 的字段\*\*/.test(l));
   assert.ok(line, 'a 封面和 OG 的字段 bullet in step 4');
   assert.match(line, /references\/article-fields\.md/);
-  assert.match(line, /第 5 步/);
+  assert.match(line, /第 6 步交回待出图参数/);
+  assert.doesNotMatch(line, /新文的图第 5 步出/);
   const field = section(FIELDS, '封面和 OG 的字段');
-  assert.match(field, /第 5 步/);
+  assert.match(field, /第 6 步/);
+  assert.match(field, /待出图参数/);
+  assert.doesNotMatch(field, /`cover`|`og`/);
   assert.match(field, /从存量 brief 指定的配图目录拷进 `SEO\.md`「配图」节的图片目录/);
   assert.match(field, /各语言版本[^\n]*frontmatter/);
   assert.match(field, /`SEO\.md`「配图」节的封面字段、OG 字段/);
-  assert.match(field, /人在场[^\n]*问[^\n]*托管[^\n]*同站已有文章[^\n]*找不到就不写/, 'same fallback as cover / og');
-  assert.doesNotMatch(field, /先出图/, 'an article without a 「配图」 section is not drawn for here: step 5 draws');
+  assert.match(field, /人在场[^\n]*问[^\n]*托管[^\n]*同站已有文章[^\n]*找不到就不写/);
+  assert.doesNotMatch(field, /先出图/);
   const keys = read('skills', 'seo-setup', 'references', 'seo-md.md');
   for (const k of ['封面字段', 'OG 字段']) assert.ok(keys.includes(k), `${k} is a key in the SEO.md format doc`);
 });
 
-test('og no longer reads a headline from a brief section: the title comes from the caller or the article', () => {
-  assert.doesNotMatch(OG, /brief「配图」/);
-  assert.match(OG, /调用方给的标题/);
-});
-
-test('cover and og exist as skills the step can call', () => {
-  for (const s of ['cover', 'og']) assert.ok(existsSync(path('skills', s, 'SKILL.md')), `${s}/SKILL.md exists`);
+test('cover and og are removed from seo-expert', () => {
+  for (const s of ['cover', 'og']) assert.equal(existsSync(path('skills', s)), false, `skills/${s} is removed`);
 });

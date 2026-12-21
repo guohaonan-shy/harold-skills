@@ -72,8 +72,8 @@ test('seo-md.md: the 每节读的人 table has a 配图 row: the keys, the 内�
   assert.match(r, /先相对项目目录找再相对代码仓库根找/);
   assert.match(r, /内容路径以内/);
   assert.match(r, /`dyna seo scope --image-dir`/);
-  assert.match(r, /`cover`/);
-  assert.match(r, /`og`/);
+  assert.match(r, /`seo-writing`（交回待出图参数供上层出图流程）/);
+  assert.doesNotMatch(r, /`cover`|`og`/);
 });
 
 test('seo-md.md: each writing-check and image key is written once in the template', () => {
@@ -101,13 +101,15 @@ test('writing-images.md: a recommendation and a question per key, and the image-
   assert.match(ref, /\| OG 版式目录 \|/);
 });
 
-test('seo-md.md: blog-cover is written in sets by the project\'s own type value, and the OG layout directory has a format', () => {
-  const s = section(FORMAT, '封面按类型分套与 OG 版式目录');
-  assert.ok(s, 'a section for the two');
-  assert.match(s, /`### blog-cover`/);
-  assert.match(s, /`模板`/);
-  assert.match(s, /`生图`/);
+test('seo-md.md & writing-images.md: 配图 config is passed through via 待出图参数, OG layout directory has a format, and no old blog-cover recipe remains', () => {
+  const s = section(FORMAT, '配图配置的使用与 OG 版式目录');
+  assert.ok(s, 'a section for 配图 config pass-through and OG layout directory');
+  assert.match(s, /待出图参数/);
   assert.match(s, /OG 版式目录[^\n]*`_shared\.css`、`_shared\.js`/);
+  assert.doesNotMatch(FORMAT, /blog-cover/);
+  assert.doesNotMatch(s, /`cover`|`og`/);
+  const ref = read('skills', 'seo-setup', 'references', 'writing-images.md');
+  assert.doesNotMatch(ref, /blog-cover/);
 });
 
 test('README: the seo-setup row lists the writing-check keys and the 配图 section', () => {

@@ -67,14 +67,25 @@ test('SKILL.md: a premise is not fixed by the writer, and stops with the writing
   assert.match(p, /原样附上写作评委原话/);
 });
 
-test('SKILL.md: cover and og are called once, after the loop, using seo-expert: namespace', () => {
-  assert.match(STEP, /循环结束（干净，或三轮到顶，且没有 `premise` \/ `ask-author`）后，调 `seo-expert:cover`、`seo-expert:og` 出图/);
-  assert.doesNotMatch(STEP, /重出图|出图跟着变/);
+const FIELDS = readIf(...WRITING_DIR, 'references', 'article-fields.md');
+
+test('SKILL.md: step 5 calls no image skill, and step 6 hands back 待出图参数 with article metadata and SEO.md 配图 keys', () => {
+  assert.match(STEP, /不调用任何出图技能/);
+  assert.doesNotMatch(STEP, /seo-expert:cover|seo-expert:og|重出图|出图跟着变/);
   for (const slug of ['cover', 'og']) {
-    assert.ok(existsSync(path('skills', slug, 'SKILL.md')), `skill ${slug} exists`);
-    assert.match(readIf('skills', slug, 'SKILL.md'), new RegExp(`^name: ${slug}$`, 'm'));
+    assert.equal(existsSync(path('skills', slug, 'SKILL.md')), false, `skill ${slug} is removed from seo-expert`);
   }
   assert.doesNotMatch(LOOP, /出图跟着变|seo-expert:cover|seo-expert:og/);
+  assert.doesNotMatch(HANDBACK, /`cover` 和 `og`/);
+  assert.match(HANDBACK, /references\/article-fields\.md`「待出图参数」/);
+  const params = section(FIELDS, '待出图参数');
+  assert.ok(params, 'article-fields.md defines 「待出图参数」');
+  for (const item of ['各语言终稿路径', '`title`', '`slug`', '一句话核心论点', '`description`', '语言列表', '文章类型原值']) {
+    assert.ok(params.includes(item), `待出图参数 includes ${item}`);
+  }
+  for (const key of ['dir', 'tool', 'coverField', 'ogField', 'designMd', 'ogAssets']) {
+    assert.ok(params.includes(`\`${key}\``), `待出图参数 includes SEO.md images key ${key}`);
+  }
 });
 
 test('SKILL.md: the handback gains lint 结果, 写作评委轮次, 没干净的 (and premise), each defined in the loop reference', () => {

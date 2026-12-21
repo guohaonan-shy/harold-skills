@@ -25,7 +25,7 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/ui"
 )
 
-var assets, _ = filepath.Abs(filepath.Join("..", "..", "..", "..", "seo-expert", "skills", "og", "assets"))
+var assets, _ = filepath.Abs(filepath.Join("..", "..", "..", "..", "design-studio", "skills", "graphic-assets", "assets"))
 
 var pixel, _ = base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
 

@@ -1,0 +1,8 @@
+{
+  "commit": "0221eda2c1a373f20b9560e584a317b98f1ea91c",
+  "prompt": "这篇文章终稿定了，帮我做一张 OG 分享卡",
+  "expect_skills": [
+    "design-studio:graphic-assets"
+  ],
+  "synthetic_basis": "graphic-assets 的 description：「做 OG、分享卡、重做 OG」"
+}

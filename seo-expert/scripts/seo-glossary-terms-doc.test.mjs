@@ -26,7 +26,7 @@ const walk = (dir) =>
     return statSync(p).isDirectory() ? walk(p) : /\.(md|html|css|js|mjs)$/.test(n) ? [p] : [];
   });
 
-const seoDirs = ['cover', 'og', 'seo-writing', 'seo-setup'].map((d) => join(root, 'skills', d));
+const seoDirs = ['seo-writing', 'seo-setup'].map((d) => join(root, 'skills', d));
 const WRITING_SIDE = seoDirs.flatMap(walk);
 const WORDS_ONLY = [...WRITING_SIDE, join(root, 'README.md')];
 

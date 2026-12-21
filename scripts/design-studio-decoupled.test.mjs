@@ -116,7 +116,7 @@ test('design-studio names nothing of idea-loop (rules 1 to 4)', () => {
 });
 
 test('idea-loop points only at skills and agents design-studio has, and no longer under their old names (rule 5)', () => {
-  assert.equal(studio.length, 8, 'seven skills and one agent');
+  assert.equal(studio.length, 9, 'eight skills and one agent');
   const scanned = ['skills', 'agents', 'runtime', 'README.md', 'AGENTS.md'].map((p) => join('idea-loop', p)).flatMap(filesOf);
   const bad = scanned.flatMap((file) => badPointers({ file, text: read(file), names: studio }));
   assert.deepEqual(bad.map(show), [], `\n${bad.map(show).join('\n')}`);
