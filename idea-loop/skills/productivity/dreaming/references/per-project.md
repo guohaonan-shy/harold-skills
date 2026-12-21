@@ -30,6 +30,7 @@ dyna home where --project <名字>
 - **`skill-lint` 机械体检（只读、不开代码 PR、不直接改业务仓库）**：在提议段自己跑一遍，不起 agent。在代码 worktree 中找出所有 `AGENTS.md` 以及插件/项目下的 `skills/**/*.md`（含参考文件）、插件根的 `references/**/*.md`、`agents/*.md`，统一跑一次 `dyna spec skill-lint <文件>...`（检查 `AGENTS.md` 6 KB 告警 / 8 KB 上限、相对路径 Markdown 断链、`SKILL.md` / agent 正文 ≤ 4500 字）：
   - **硬违规（退出码 1：`AGENTS.md` > 8 KB、相对路径断链、`SKILL.md` / agent > 4500 字）**：写入提议表 `文档` 一节，建议处置写 `报警`，证据贴 `dyna spec skill-lint` 原始输出行；执行段对目标仓库查重（按文件路径与规则关键词搜索已开 issue，已有就不重复开），没有则开一条 backlog issue。**无人值守绝不直接修改业务代码仓库的 `AGENTS.md`、`CLAUDE.md` 或代码。**
   - **告警（退出码 0 但输出 `警告:`，如 `AGENTS.md` 在 6–8 KB 之间）**：不自动改文件、不开阻塞单，记入本次 dreaming 汇报的体检摘要，提醒人按需瘦身。
+- **`RULES_MAP.md` 防漂移体检（只读、不开代码 PR、不直接改业务仓库）**：在提议段自己跑一次 `dyna home rules-map check --project-dir <项目目录> --repo <代码 worktree>`（未建 `RULES_MAP.md` 的项目退出码 0 并提示未启用，跳过）。退出码非 0（存在死引用或显式声明 `guard_globs` 的守门检查漏登）时，写入提议表 `文档` 一节，建议处置写 `报警`，证据贴命令原始输出；执行段对目标仓库查重（按文件路径与规则关键词搜索已开 issue，已有就不重复开），没有则开一条 `backlog` issue。**无人值守绝不直接修改业务代码仓库的文件。**
 
 ## 3. 重写项目地图
 

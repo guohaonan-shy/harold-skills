@@ -40,6 +40,7 @@ home 里每一层放什么：
 ## 几层
 
 - 记忆索引：`~/home/projects/<名字>/memory/MEMORY.md`，这个项目自己的记忆。
+- 规则与强制手段对照表（可选）：`~/home/projects/<名字>/RULES_MAP.md`，记录各规则的机械检查与散文位置，校验跑 `dyna home rules-map check`。
 - spec（每个需求的方案与 User Stories）：`~/home/projects/<名字>/docs/spec/`
 - 决策记录（为什么这样定）：`~/home/projects/<名字>/docs/adr/`
 - 设计档案（页面与状态现在长什么样）：`~/home/projects/<名字>/docs/design/prod/`
@@ -51,5 +52,6 @@ home 里每一层放什么：
 - 「为什么这样做」「过去怎么决定的」：先读决策记录和 spec，查不到再 grep 原始记录。
 - 「某个页面现在长什么样」：设计档案。
 - 「这个词指什么」：领域文档。
+- 「某条规则靠哪条检查守着、哪些还是纯散文」：规则与强制手段对照表（若已建）。
 - 「我之前跟你说过什么偏好」：记忆索引。
 ```
