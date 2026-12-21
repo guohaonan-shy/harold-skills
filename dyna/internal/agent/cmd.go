@@ -70,8 +70,8 @@ func Command(d Deps) *cobra.Command {
 	review := registry.Group("review", "跨模型评审：填 prompt 模板、按 provider 只读跑一轮")
 	review.AddCommand(reviewPromptCommand(d), reviewRunCommand(d))
 
-	codex := registry.Group("codex", "Codex（兼容别名）：填 prompt 模板、只读跑一轮、生图")
-	codex.AddCommand(promptCommand(d), codexRunCommand(d), codexImageCommand(d))
+	codex := registry.Group("codex", "Codex（兼容别名）：填 prompt 模板、只读跑一轮、无头跑会话、生图")
+	codex.AddCommand(promptCommand(d), codexRunCommand(d), codexSessionCommand(d), codexImageCommand(d))
 
 	claude := registry.Group("claude", "Claude：无头跑一个会话，读它的事件流")
 	claude.AddCommand(claudeRunCommand(d))
