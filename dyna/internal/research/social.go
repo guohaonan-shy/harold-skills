@@ -124,14 +124,9 @@ func youtubeCommand(d Deps) *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			lang, _ := cmd.Flags().GetString("lang")
 			withSegments, _ := cmd.Flags().GetBool("with-segments")
-			input := map[string]any{}
-			if isHTTPURL(args[0]) {
-				input["url"] = args[0]
-			} else {
-				input["videoId"] = args[0]
-			}
+			input := map[string]any{"video": args[0]}
 			if strings.TrimSpace(lang) != "" {
-				input["lang"] = strings.TrimSpace(lang)
+				input["language"] = strings.TrimSpace(lang)
 			}
 			var transform func([]byte) []byte
 			if !withSegments {
@@ -153,12 +148,7 @@ func youtubeCommand(d Deps) *cobra.Command {
 		Args:          cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			limit, _ := cmd.Flags().GetInt("limit")
-			input := map[string]any{}
-			if isHTTPURL(args[0]) {
-				input["url"] = args[0]
-			} else {
-				input["videoId"] = args[0]
-			}
+			input := map[string]any{"video": args[0]}
 			if limit > 0 {
 				input["limit"] = limit
 			}
@@ -176,12 +166,7 @@ func youtubeCommand(d Deps) *cobra.Command {
 		SilenceErrors: true,
 		Args:          cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			input := map[string]any{}
-			if isHTTPURL(args[0]) {
-				input["url"] = args[0]
-			} else {
-				input["videoId"] = args[0]
-			}
+			input := map[string]any{"video": args[0]}
 			return d.runFreeSocial(cmd, "/free/youtube/video", input, nil)
 		},
 	}
