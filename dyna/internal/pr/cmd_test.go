@@ -420,14 +420,19 @@ func TestLoopArchivePostsVerifyEntryWithRoundLabel(t *testing.T) {
 		t.Fatalf("archive failed: code=%d errs=%q", code, errs)
 	}
 	contains(t, out, `"kind": "verify"`, `"round": 1`)
-	if len(s.gh.comments) != 2 {
-		t.Fatalf("want 2 comments, got %d", len(s.gh.comments))
+	if len(s.gh.comments) != 1 {
+		t.Fatalf("want 1 merged comment, got %d", len(s.gh.comments))
 	}
-	contains(t, s.gh.comments[0], `<!-- idea-loop-archive {"kind":"verify","round":1,"head":"abc1234"} -->`, "全局验证第 1 轮在会话里进行")
-	contains(t, s.gh.comments[1], `<!-- idea-loop-archive {"kind":"verify","round":1,"head":"def5678"} -->`, "全局验证第 1 轮在会话里进行")
+	contains(t, s.gh.comments[0],
+		`<!-- idea-loop-archive {"entries":[{"kind":"verify","round":1,"head":"abc1234"},{"kind":"verify","round":1,"head":"def5678"}]} -->`,
+		"结论：成立",
+		"<summary>展开更早记录（1 条：验证 1）</summary>",
+		"<summary>全局验证第 1 轮（head abc1234）</summary>",
+		"结论：不成立",
+	)
 
 	out, errs, code = s.run("pr", "loop", "archive", file, "o/r", "5")
-	if code != 0 || errs != "" || len(s.gh.comments) != 2 || !strings.Contains(out, `"posted": []`) {
+	if code != 0 || errs != "" || len(s.gh.comments) != 1 || !strings.Contains(out, `"posted": []`) {
 		t.Fatalf("re-archive should be idempotent, got code=%d out=%q errs=%q comments=%d", code, out, errs, len(s.gh.comments))
 	}
 }
@@ -473,8 +478,11 @@ func TestLoopArchivePostsEachEntryOnceAsTheGhLoginWithAFigureUploadedFirst(t *te
 		t.Fatal(s.gh.comments)
 	}
 	c := s.gh.comments[0]
-	contains(t, c, `<!-- idea-loop-archive {"kind":"review","round":1} -->`, "review 第 1 轮在会话里进行",
+	contains(t, c, `<!-- idea-loop-archive {"entries":[{"kind":"review","round":1}]} -->`,
 		"![流程](https://github.com/o/r/blob/idea-loop-evidence-pr-5/r1-s1-flow.png?raw=true)")
+	if strings.Contains(c, "<details>") {
+		t.Fatal("single entry must not render an outer collapse:", c)
+	}
 	if strings.Contains(c, "由 Claude 代发") {
 		t.Fatal("the gh login posts with no signature line:", c)
 	}
@@ -490,6 +498,168 @@ func TestLoopArchivePostsEachEntryOnceAsTheGhLoginWithAFigureUploadedFirst(t *te
 	_, errs, code := s.run("pr", "loop", "archive", filepath.Join(dir, "none.md"), "o/r", "5")
 	if code != 1 || !strings.Contains(errs, "no review-loop file at") {
 		t.Fatal(errs, code)
+	}
+}
+
+func TestLoopArchiveMergesMultiRoundWithFiguresAndLegacyMarkerCompat(t *testing.T) {
+	s := newSession(t)
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "evidence", "r1-folded.png"), "PNG1")
+	write(t, filepath.Join(dir, "evidence", "r2-expanded.png"), "PNG2")
+	// Pre-populate PR with one legacy single-entry archived comment.
+	s.gh.comments = append(s.gh.comments, pr.ArchiveMarker("pause", 1, "")+"\n> 记录：第 1 次停下")
+
+	file := write(t, filepath.Join(dir, "5.md"), `# PR #5 的 review loop
+
+<!-- idea-loop-entry {"kind":"pause","round":1} -->
+## 第 1 次停下
+旧条目，已按旧标记归档。
+
+<!-- idea-loop-entry {"kind":"review","round":1,"from":"impl"} -->
+## 来自实现 · 第 1 次
+![折叠图](evidence/r1-folded.png)
+
+### 你的批示（2026-12-20 10:00）
+> 选 A
+
+### 做了什么
+- 按 A 落地
+
+<!-- idea-loop-entry {"kind":"verify","round":1,"head":"abc1234"} -->
+## 全局验证 第 1 轮
+通过
+
+<!-- idea-loop-entry {"kind":"review","round":1} -->
+## Review 第 1 轮
+![复用图](evidence/r1-folded.png)
+![展开图](evidence/r2-expanded.png)
+
+### 做了什么
+- 没有要修的
+`)
+	s.gh.fail = map[string]string{"api repos/o/r/git/ref/heads/idea-loop-evidence-pr-5": "Not Found"}
+	run := s.gh
+	blobCreates := 0
+	wrapped := func(args []string, stdin string, env []string) (string, error) {
+		if args[0] == "api" && strings.HasPrefix(args[1], "repos/o/r/git/") && args[1] != "repos/o/r/git/ref/heads/idea-loop-evidence-pr-5" {
+			if args[1] == "repos/o/r/git/blobs" {
+				blobCreates++
+			}
+			run.calls = append(run.calls, args)
+			return `{"sha":"abc"}`, nil
+		}
+		return run.run(args, stdin, env)
+	}
+	var out, errb bytes.Buffer
+	code := app.Run([]string{"pr", "loop", "archive", file, "o/r", "5"}, app.IO{
+		Stdout: &out, Stderr: &errb, Env: func(k string) string { return map[string]string{"HOME": s.home}[k] },
+		PR: pr.Deps{GH: wrapped},
+	})
+	if code != 0 {
+		t.Fatalf("archive failed: code=%d errs=%q", code, errb.String())
+	}
+	// 1 pre-existing legacy comment + 1 new merged comment.
+	if len(s.gh.comments) != 2 {
+		t.Fatalf("want 2 total comments (1 legacy + 1 merged), got %d", len(s.gh.comments))
+	}
+	if blobCreates != 2 {
+		t.Fatalf("want 2 deduplicated figure blobs uploaded, got %d", blobCreates)
+	}
+	merged := s.gh.comments[1]
+	contains(t, merged,
+		"![折叠图](https://github.com/o/r/blob/idea-loop-evidence-pr-5/r1-folded.png?raw=true)",
+		"![复用图](https://github.com/o/r/blob/idea-loop-evidence-pr-5/r1-folded.png?raw=true)",
+		"![展开图](https://github.com/o/r/blob/idea-loop-evidence-pr-5/r2-expanded.png?raw=true)",
+		"<summary>展开更早记录（2 条：实现 1 · 验证 1）</summary>",
+		"<summary>实现阶段第 1 次汇报（含批示）</summary>",
+		"<summary>全局验证第 1 轮（head abc1234）</summary>",
+	)
+	if strings.Contains(merged, "旧条目，已按旧标记归档") {
+		t.Fatalf("legacy archived entry must be skipped:\n%s", merged)
+	}
+	// Re-running is idempotent.
+	out.Reset()
+	code = app.Run([]string{"pr", "loop", "archive", file, "o/r", "5"}, app.IO{
+		Stdout: &out, Stderr: &errb, Env: func(k string) string { return map[string]string{"HOME": s.home}[k] },
+		PR: pr.Deps{GH: wrapped},
+	})
+	if code != 0 || len(s.gh.comments) != 2 || !strings.Contains(out.String(), `"posted": []`) {
+		t.Fatalf("re-run should post nothing, code=%d out=%q comments=%d", code, out.String(), len(s.gh.comments))
+	}
+}
+
+func TestLoopArchiveSplitsOverLimitAndResumesAfterMidChunkFailure(t *testing.T) {
+	s := newSession(t)
+	dir := t.TempDir()
+	file := write(t, filepath.Join(dir, "5.md"), fmt.Sprintf(`# PR #5 的 review loop
+
+<!-- idea-loop-entry {"kind":"verify","round":1,"head":"aaa1111"} -->
+## 全局验证 第 1 轮
+%s
+
+<!-- idea-loop-entry {"kind":"verify","round":2,"head":"bbb2222"} -->
+## 全局验证 第 2 轮
+%s
+
+<!-- idea-loop-entry {"kind":"review","round":1} -->
+## Review 第 1 轮
+最终结论
+%s
+`, strings.Repeat("a", 28000), strings.Repeat("b", 28000), strings.Repeat("c", 28000)))
+
+	// Fail on the 2nd comment POST to simulate mid-chunk failure.
+	posts := 0
+	failSecond := true
+	run := s.gh
+	wrapped := func(args []string, stdin string, env []string) (string, error) {
+		if args[0] == "api" && args[1] == "repos/o/r/issues/5/comments" {
+			posts++
+			if failSecond && posts == 2 {
+				return "", fmt.Errorf("simulated network failure on chunk 2")
+			}
+		}
+		return run.run(args, stdin, env)
+	}
+	var out, errb bytes.Buffer
+	code := app.Run([]string{"pr", "loop", "archive", file, "o/r", "5"}, app.IO{
+		Stdout: &out, Stderr: &errb, Env: func(k string) string { return map[string]string{"HOME": s.home}[k] },
+		PR: pr.Deps{GH: wrapped},
+	})
+	if code == 0 {
+		t.Fatal("expected failure on chunk 2")
+	}
+	if len(s.gh.comments) != 1 {
+		t.Fatalf("expected 1 prefix chunk posted before failure, got %d", len(s.gh.comments))
+	}
+
+	// Retry without failure: skips chunk 1 and posts remaining chunk(s) with final review in the last comment.
+	failSecond = false
+	out.Reset()
+	errb.Reset()
+	code = app.Run([]string{"pr", "loop", "archive", file, "o/r", "5"}, app.IO{
+		Stdout: &out, Stderr: &errb, Env: func(k string) string { return map[string]string{"HOME": s.home}[k] },
+		PR: pr.Deps{GH: wrapped},
+	})
+	if code != 0 {
+		t.Fatalf("resume failed: code=%d errs=%q", code, errb.String())
+	}
+	if len(s.gh.comments) < 2 {
+		t.Fatalf("expected remaining chunks posted, total comments=%d", len(s.gh.comments))
+	}
+	last := s.gh.comments[len(s.gh.comments)-1]
+	if !strings.Contains(last, "最终结论") {
+		t.Fatalf("expanded final review must land in the last comment")
+	}
+
+	// Re-run after full archive posts nothing.
+	count := len(s.gh.comments)
+	out.Reset()
+	code = app.Run([]string{"pr", "loop", "archive", file, "o/r", "5"}, app.IO{
+		Stdout: &out, Stderr: &errb, Env: func(k string) string { return map[string]string{"HOME": s.home}[k] },
+		PR: pr.Deps{GH: wrapped},
+	})
+	if code != 0 || len(s.gh.comments) != count || !strings.Contains(out.String(), `"posted": []`) {
+		t.Fatalf("re-run after resume should be idempotent, code=%d out=%q", code, out.String())
 	}
 }
 

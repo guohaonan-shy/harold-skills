@@ -235,7 +235,7 @@ func Command(d Deps) *cobra.Command {
 					Unsettled []Ref `json:"unsettled"`
 				}{rows, Unsettled(entries)})
 			}),
-		leaf("archive <file> <owner/repo> <pr>", "把文件里还没在 PR 上的汇报各发成一条评论（有 GitHub App 就用它的身份），本地图先传到证据分支；已发过的不重发", "",
+		leaf("archive <file> <owner/repo> <pr>", "把文件里还没在 PR 上的汇报合并发成一条折叠评论（展开最终一轮、超长自动分块；有 GitHub App 就用它的身份），本地图先统一传到证据分支；已发过的不重发", "",
 			func(cmd *cobra.Command, args []string) error {
 				file, repo, pr := arg(args, 0), arg(args, 1), arg(args, 2)
 				if file == "" || !repoRe.MatchString(repo) || !numRe.MatchString(pr) {
@@ -527,13 +527,20 @@ func (d Deps) archive(file, repo, pr string) error {
 		URL   string `json:"url,omitempty"`
 	}
 	done := []posted{}
-	for _, e := range ToArchive(entries, existing) {
+	todo := ToArchive(entries, existing)
+	if len(todo) > 0 {
 		var figures []string
-		for _, p := range LocalFigures(e.Body) {
-			if !filepath.IsAbs(p) {
-				p = filepath.Join(filepath.Dir(file), p)
+		seenFig := map[string]bool{}
+		for _, e := range todo {
+			for _, p := range LocalFigures(e.Body) {
+				if !filepath.IsAbs(p) {
+					p = filepath.Join(filepath.Dir(file), p)
+				}
+				if !seenFig[p] {
+					seenFig[p] = true
+					figures = append(figures, p)
+				}
 			}
-			figures = append(figures, p)
 		}
 		urls := map[string]string{}
 		if len(figures) > 0 {
@@ -543,20 +550,24 @@ func (d Deps) archive(file, repo, pr string) error {
 			}
 			urls = u.URLs
 		}
-		e.Body = WithFigureUrls(e.Body, urls)
-		text, err := ArchiveBody(e)
+		for i := range todo {
+			todo[i].Body = WithFigureUrls(todo[i].Body, urls)
+		}
+		comments, err := ArchiveComments(todo)
 		if err != nil {
 			return err
 		}
-		out, err := api.Call("POST", fmt.Sprintf("repos/%s/issues/%s/comments", repo, pr), map[string]string{"body": text})
-		if err != nil {
-			return err
+		for _, cm := range comments {
+			out, err := api.Call("POST", fmt.Sprintf("repos/%s/issues/%s/comments", repo, pr), map[string]string{"body": cm.Body})
+			if err != nil {
+				return err
+			}
+			var c struct {
+				HTMLURL string `json:"html_url"`
+			}
+			_ = json.Unmarshal(out, &c)
+			done = append(done, posted{cm.Primary.Kind, cm.Primary.Round, c.HTMLURL})
 		}
-		var c struct {
-			HTMLURL string `json:"html_url"`
-		}
-		_ = json.Unmarshal(out, &c)
-		done = append(done, posted{e.Kind, e.Round, c.HTMLURL})
 	}
 	return writeJSON(d.out(), struct {
 		Posted   []posted `json:"posted"`
