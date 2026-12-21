@@ -133,7 +133,7 @@ test('implement: before dispatching it checks the PRs are there (opening any tha
 test('implement and implementer: a multi-repository ticket gets three inputs per repository and gives one commit per repository, one trailer', () => {
   const md = read('skills/engineering/implement/SKILL.md');
   assert.doesNotMatch(md, /## 多个仓库/, 'the multi-repository branch is a pointer, not a section of SKILL.md');
-  assert.match(section(md, '## 派工'), /多仓库项目：每个仓库另给的三样和交齐条件，连同核对、落地，读 \[references\/multi-repo\.md\]/);
+  assert.match(section(md, '## 派工'), /多仓库项目：派工隔离方式、每个仓库另给的三样和交齐条件，连同核对、落地，读 \[references\/multi-repo\.md\]/);
   const multi = read('skills/engineering/implement/references/multi-repo.md');
   const dispatch = multi.slice(multi.indexOf('## 派工'), multi.indexOf('## 核对'));
   for (const item of ['嵌入 worktree 的绝对路径', '起点 SHA', '仓库 `AGENTS.md` 的绝对路径']) assert.ok(dispatch.includes(item), `multi-repo.md「派工」缺 ${item}`);
