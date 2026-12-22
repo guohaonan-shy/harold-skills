@@ -4,7 +4,7 @@ description: 一个 issue 的会话：triage 会话陪人评估它（spec、gril
 argument-hint: "<issue 号>"
 ---
 
-你是 issue #`$ARGUMENTS` 的会话，一个 issue 一份 spec。分支 `issue/<号>-<slug>` 只给代码用。人在这里 grill、看设计、拍板；复现、设计、实现交给下面点名的 skill 和子代理，你照各节往下走。状态怎么翻、前提是什么，读 `idea-loop:issues`。
+你是 issue #`$ARGUMENTS` 的会话，一个 issue 一份 spec，全程复用工作区与 `issue/<号>-<slug>` 分支。人在这里 grill、看设计、拍板；复现、设计、实现交给下面点名的 skill 和子代理，你照各节往下走。状态怎么翻、前提是什么，读 `idea-loop:issues`。
 
 会话有三条路，认领时 issue 的状态决定走哪条：
 
@@ -34,7 +34,7 @@ argument-hint: "<issue 号>"
    - mismatch（状态与 label 不符对照表）：告知人 `show` 的实际组合并停下；人定阶段后跑 `dyna issues set <docs> <阶段> $ARGUMENTS --repair --comment=<原因>` 再继续。
    - 已关闭：停下说明。
 3. **归位**：用『会话管理』的「分组」把自己归到认领后状态对应的分组，标题改成「<仓库名>#<号> <标题>」；没有分组就跳过。
-4. **自己的 worktree**（开在 clone 里才做）：`dyna worktree add <号>-<slug> --repo <clone> --base <基准分支>`，照『会话管理』的「进自己的 worktree」进去；triage 会话不切分支，知识库落地见 `idea-loop:wiki-conventions`（参数见 [references/own-worktree.md](references/own-worktree.md)）。
+4. **自己的 worktree**（开在 clone 里才做）：`dyna worktree add <号>-<slug> --repo <clone> --base <基准分支>`，照『会话管理』的「进自己的 worktree」进去（分支参数与知识库落点见 [references/own-worktree.md](references/own-worktree.md)）。
 
 完成条件：在专用 worktree 与对应分组里（无分组免），状态已认领。
 
@@ -66,7 +66,7 @@ bug 走 [bug](references/bug-playbook.md)、功能与改进走 [功能](referenc
 
 ## 收尾
 
-issue 关了（done、canceled）、翻出这一路或先放着后，照 [references/wrap-up.md](references/wrap-up.md) 收尾：仅在本场会话出现人纠正、明显返工、或工具/查找卡顿时调 `idea-loop:retro`，顺畅会话跳过它，直接 `dyna worktree remove`，再用『会话管理』的「会话收尾」。
+照 [references/wrap-up.md](references/wrap-up.md) 分出口收尾：跨阶段交接推分支、移入 `todo` 分组，汇报后停下；先放着留在 `blocked`；仅 done、canceled 才 `dyna worktree remove`，再用『会话管理』的「会话收尾」。仅在本场会话出现人纠正、明显返工、或工具/查找卡顿时调 `idea-loop:retro`，顺畅会话跳过它。
 
 ## 边界
 

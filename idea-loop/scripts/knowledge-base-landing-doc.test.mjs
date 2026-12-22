@@ -49,7 +49,7 @@ test('the places that used to land a stage on its own point at wiki-conventions�
   for (const f of [
     'skills/engineering/to-spec/references/land-on-main.md',
     'skills/engineering/issue-session/references/draft-spec.md',
-    'skills/engineering/issue-session/SKILL.md',
+    'skills/engineering/issue-session/references/own-worktree.md',
     'skills/engineering/issue-session/references/design-session.md',
     'skills/engineering/pr-review/references/design-change.md',
     'skills/engineering/pr-review/SKILL.md',
@@ -101,10 +101,15 @@ test('a multi-repository issue closed by the platform without dyna issues set: m
   assert.match(ref, /解完冲突[^\n]*重跑[^\n]*merge-issue|merge-issue[^\n]*重跑/);
 });
 
-test('an issue session cuts no branch for triage: the spec goes to home, the branch comes with the first code', () => {
-  // 「接分支，开 draft PR」的做法在 issue-session 的参考里，SKILL.md 只留一行指针
+test('an issue session reuses an attached branch from triage and fast-forwards a base-only branch before coding', () => {
   const session = read('skills/engineering/issue-session/SKILL.md') + read('skills/engineering/issue-session/references/branch-and-pr.md');
-  assert.match(session, /triage 会话不切分支/);
+  assert.match(session, /全程复用工作区与 `issue\/<号>-<slug>` 分支/);
+  const own = read('skills/engineering/issue-session/references/own-worktree.md');
+  assert.doesNotMatch(own, /--detach/);
+  assert.match(own, /所有阶段统一加 `--branch <分支>`/);
+  assert.match(session, /git rev-list --count origin\/<基准分支>\.\.HEAD/);
+  assert.match(session, /结果为 0 就 `git merge --ff-only origin\/<基准分支>`/);
+  assert.match(session, /有未合入提交则保持历史/);
   assert.match(session, /branch: null/);
   assert.match(session, /spec 已提交到 home/);
   assert.match(session, /从 `origin\/<基准分支>` 新建[^\n]*`baseBranch`[^\n]*主分支/, 'a branch that exists nowhere is cut from the base branch');

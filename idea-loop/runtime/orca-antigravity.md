@@ -22,11 +22,11 @@ Orca 里的 Antigravity (`agy`) 会话。继承 `orca.md` 的定时任务、浏�
 - **给别的会话发消息**：同 `orca`（`dyna session send` / `wait` / `read`）。
 - **读一个会话的记录**：别的会话用 `dyna session read <会话 id> --json`；本会话转录位于 `~/.gemini/antigravity-cli/brain/<conversation-id>/.system_generated/logs/transcript.jsonl`。
 - **进自己的 worktree**：同 `orca`（`dyna worktree add --path "$PWD" --branch "$(git branch --show-current)"`）。
-- **会话收尾**：retro、汇报、记录做完后执行 `P="$PWD"; cd ~ && dyna session close "$P"`；Antigravity 会话结束后由 Orca 自然回收，不传 `--end-self`、不依赖 `CLAUDE_PID`。
-- **分组**：同 `orca`（`dyna session set --workspace "$PWD" --group <分组> --title "<仓库名>#<号> <标题>" --json`，含 `blocked`；外部等待用 `dyna session block`、`dyna session unblock`、`dyna session blocked`）。
+- **会话收尾**：仅 issue 已关闭（done / canceled）、retro、汇报、记录做完后执行 `P="$PWD"; cd ~ && dyna session close "$P"`；Antigravity 会话结束后由 Orca 自然回收，不传 `--end-self`、不依赖 `CLAUDE_PID`。
+- **分组**：同 `orca`（`dyna session set --workspace "$PWD" --group <分组> --title "<仓库名>#<号> <标题>" --json`，含 `todo` / `blocked`；外部等待用 `dyna session block`、`dyna session unblock`、`dyna session blocked`）。
 - **怎么一轮一轮跑**：同 `orca`。
-- **怎么数开着的会话**：同 `orca`（`in-review`/`blocked`/`done` 与子工作区不占位）。
-- **怎么交出 issue**：同 `orca`。
+- **怎么数开着的会话**：同 `orca`（`todo`/`in-review`/`blocked`/`done` 与子工作区不占位）。
+- **怎么交出 issue**：同 `orca`（按目标阶段同号去重：派 `todo` 只跳过 `in-progress` / `in-review` / `blocked`，派 `in-design` 只跳过 `in-design`，派 `triage` 只跳过 `triage`；统一调用 `dyna session open`，由命令复用工作区或接回分支）。
 
 ## 子代理
 
@@ -62,4 +62,4 @@ Orca 里的 Antigravity (`agy`) 会话。继承 `orca.md` 的定时任务、浏�
 - **TasteLabs MCP**：同 `orca`（属 `design-studio`，可选，在 Orca MCP 设置界面配 HTTP 服务 `taste-engine`，地址 `https://mcp.tastelabs.com/mcp`，全 provider 开启并 OAuth 登录或配 Bearer API Key，查 `orca mcp list --json`）。
 - **允许规则**：Antigravity 插件用 `agy plugin install <path>` 安装；命令行权限与批准策略由运行宿主管理，这边只打印规则、不替人改配置。
 - **把目录加成 Orca 的项目**：home 和各项目 clone 跑 `orca repo add --path <目录>`；查 `orca repo list`。
-- **看板状态**：Orca 看板设置（左下角「|ı|」→ 齿轮）把 Todo 改名 Triage，后加 Design 列给 `in-design`，并确认 Blocked 列给 `blocked`；从 `profiles/<profile>/profile-state.db` 的 `workspaceStatuses` 读出列 id，与默认值不同时写入：`in-design` 默认 `status-7`（`dyna env set orca.status.in-design <id>`），`blocked` 默认 `status-6`（`dyna env set orca.status.blocked <id>`）。
+- **看板状态**：Orca 看板设置（左下角「|ı|」→ 齿轮）把 Todo 改名 Triage，后加 Design 列给 `in-design`，并确认 Blocked 列给 `blocked`；从 `profiles/<profile>/profile-state.db` 的 `workspaceStatuses` 读出列 id，与默认值不同时写入：`in-design` 默认 `status-7`（`dyna env set orca.status.in-design <id>`），`blocked` 默认 `status-6`（`dyna env set orca.status.blocked <id>`）。可选新增 Todo 列供跨阶段交接等待，`dyna env set orca.status.todo <id>` 配置其 id（默认空）；未配置时 `dyna session set --group todo` 保留原列并提示，`dyna session list --group todo` 返回空列表。

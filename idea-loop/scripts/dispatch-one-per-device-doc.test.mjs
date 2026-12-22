@@ -118,7 +118,13 @@ test('issue-dispatch: sessions are counted per state across the device; a same-n
   assert.match(step, /标题是「<仓库名>#<号> …」/);
   assert.match(step, /任何仓库名都算，整台设备一个数/);
   assert.match(step, /按仓库名分开记，\*\*同号只认本项目仓库名\*\*/);
-  assert.match(dispatch, /去掉本项目的同号会话/);
+  assert.match(dispatch, /references\/workspace-handoff.md[^\n]*按目标阶段去重/);
+  const handoff = read(...dir, 'references', 'workspace-handoff.md');
+  assert.match(handoff, /按目标阶段去重本项目同号工作区/);
+  assert.match(handoff, /`todo` 跳过 `in-progress` \/ `in-review` \/ `blocked`/);
+  assert.match(handoff, /`in-design` 跳过 `in-design`，`triage` 跳过 `triage`/);
+  assert.match(handoff, /统一用 `dyna session open`/);
+  assert.match(step, /`todo`、`in-review`、`blocked`、`done` 分组[^\n]*不占位/);
 });
 
 test('issue-dispatch: one report and one push of totals; the morning summary reads the last success of the enabled task that calls issue-dispatch and is split by project', () => {
