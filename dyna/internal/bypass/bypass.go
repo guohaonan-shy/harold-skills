@@ -36,9 +36,10 @@ const (
 var (
 	labelFlag = regexp.MustCompile(`--(?:add|remove)-label(?:\s+|=)["']?([^\s"']+)`)
 	// `dyna git push` is the dyna command, not a hand-written `git push` with something in front of it.
-	dynaGit = regexp.MustCompile(`(?:^|[\s/])dyna\s+git\s`)
-	split   = regexp.MustCompile(`&&|\|\||[;|\n]`)
-	leading = regexp.MustCompile(`^\s*(?:cd\s+` + word + `|[A-Za-z_]\w*=` + word + `)(?:\s+|$)`)
+	dynaGit      = regexp.MustCompile(`(?:^|[\s/])dyna\s+git\s`)
+	gitMergeSkip = regexp.MustCompile(`(?:^|\s)--(?:ff-only|squash|no-commit|abort|continue|quit)(?:\s|$)`)
+	split        = regexp.MustCompile(`&&|\|\||[;|\n]`)
+	leading      = regexp.MustCompile(`^\s*(?:cd\s+` + word + `|[A-Za-z_]\w*=` + word + `)(?:\s+|$)`)
 )
 
 func gh(sub string) func(string) bool {
@@ -49,6 +50,10 @@ func gh(sub string) func(string) bool {
 func git(sub string) func(string) bool {
 	re := regexp.MustCompile(`(?:^|\s)git` + gitOpts + `\s+` + sub + `(?:\s|$)`)
 	return func(seg string) bool { return re.MatchString(seg) && !dynaGit.MatchString(seg) }
+}
+
+func gitMerge(seg string) bool {
+	return git(`merge`)(seg) && !gitMergeSkip.MatchString(seg)
 }
 
 // editsStatusLabel is `gh issue edit` adding or removing a status:* label; any other label goes through.
@@ -85,7 +90,7 @@ var Table = []Row{
 	{Key: "gh pr view", Dyna: []string{"pr view"}, hit: gh(`pr\s+view`)},
 	{Key: "gh pr checks", Dyna: []string{"pr checks"}, hit: gh(`pr\s+checks`)},
 	{Key: "git push", Dyna: []string{"git push"}, hit: git(`push`)},
-	{Key: "git merge", Dyna: []string{"git merge"}, hit: git(`merge`)},
+	{Key: "git merge", Dyna: []string{"git merge"}, hit: gitMerge},
 }
 
 // Segments splits a shell command line into its commands at `&&`, `||`, `;`, `|` and newlines, and takes the leading

@@ -169,6 +169,106 @@ func TestHealthCountsOnlyTheDynaCallsMadeInsideTheWeekEvenOfASessionStillActiveI
 	}
 }
 
+func TestHealthCountsOnlyBypassCallsInsideTheWeekWhileScanKeepsAll(t *testing.T) {
+	h := newScanHome(t)
+	oldTS := ago(10 * day).Format(time.RFC3339)
+	newTS := ago(2 * day).Format(time.RFC3339)
+
+	makeBlocks := func(prefix string, n int) []any {
+		blocks := make([]any, 0, n)
+		for i := 0; i < n; i++ {
+			blocks = append(blocks, bash(fmt.Sprintf("%s-%d", prefix, i), "gh pr view 42"))
+		}
+		return blocks
+	}
+
+	path := h.session("p", "s-main", app(1), ago(day),
+		loadedIdeaLoop("0.2.0-beta.44"),
+		asst("m-old", opus, oldTS, usage(1, 1, 1, 1), makeBlocks("old", 15)...),
+		asst("m-new", opus, newTS, usage(1, 1, 1, 1), makeBlocks("new", 2)...),
+	)
+	subOld := asst("sa-old", opus, oldTS, usage(1, 1, 1, 1), makeBlocks("so", 10)...)
+	subOld["isSidechain"] = true
+	subOld["sessionId"] = "s-main"
+	subNew := asst("sa-new", opus, newTS, usage(1, 1, 1, 1), makeBlocks("sn", 1)...)
+	subNew["isSidechain"] = true
+	subNew["sessionId"] = "s-main"
+	write(t, filepath.Join(strings.TrimSuffix(path, ".jsonl"), "subagents", "agent-a.jsonl"), subOld, subNew)
+
+	// Without idea-loop, even 25 recent bypasses do not count.
+	h.session("p", "s-plain", app(2), ago(day),
+		asst("p-new", opus, newTS, usage(1, 1, 1, 1), makeBlocks("pl", 25)...),
+	)
+
+	got, _ := h.healthJSON()
+	if len(got.BypassAlerts) != 0 {
+		t.Fatalf("bypass_alerts = %+v, want empty (only 3 recent calls in idea-loop session)", got.BypassAlerts)
+	}
+	res := h.scan(ScanOptions{Since: "7d", NoGitHub: true})
+	if res.Bypass["gh pr view"] != 28 {
+		t.Fatalf("scan bypass = %v, want gh pr view=28", res.Bypass)
+	}
+
+	// Subagent calls inside the week combine with main session calls inside the week.
+	subMore := asst("sa-more", opus, newTS, usage(1, 1, 1, 1), makeBlocks("sm", 17)...)
+	subMore["isSidechain"] = true
+	subMore["sessionId"] = "s-main"
+	write(t, filepath.Join(strings.TrimSuffix(path, ".jsonl"), "subagents", "agent-b.jsonl"), subMore)
+
+	got, _ = h.healthJSON()
+	if len(got.BypassAlerts) != 1 || got.BypassAlerts[0].Key != "gh pr view" || got.BypassAlerts[0].Count != 20 {
+		t.Fatalf("bypass_alerts = %+v, want gh pr view at 20 (not 45)", got.BypassAlerts)
+	}
+}
+
+func TestBypassAlertsKeepsZeroTimestampHitsAndFallsBackToSessionBypassSummary(t *testing.T) {
+	since := ago(7 * day)
+	week := []ScanSession{
+		{
+			Session: Session{
+				PluginVersion: ptr("0.2.0-beta.44"),
+				Bypass:        map[string]int{"gh pr view": 25},
+			},
+		},
+		{
+			Session: Session{
+				PluginVersion: ptr("0.2.0-beta.44"),
+				Bypass:        map[string]int{"gh issue view": 20},
+				bypassLog: []bypassHit{
+					{at: time.Time{}, key: "gh issue view"},
+					{at: ago(10 * day), key: "gh issue view"},
+				},
+			},
+		},
+	}
+	got := bypassAlerts(week, since)
+	if len(got) != 1 || got[0].Key != "gh pr view" || got[0].Count != 25 {
+		t.Fatalf("bypassAlerts = %+v, want only gh pr view=25", got)
+	}
+
+	// Zero-timestamp entries inside bypassLog are still counted and can cross the threshold.
+	zeroWeek := []ScanSession{{
+		Session: Session{
+			PluginVersion: ptr("0.2.0-beta.44"),
+			Bypass:        map[string]int{"gh issue view": 25},
+			bypassLog:     make([]bypassHit, 25),
+		},
+	}}
+	for i := range zeroWeek[0].bypassLog {
+		if i < 20 {
+			zeroWeek[0].bypassLog[i] = bypassHit{at: time.Time{}, key: "gh issue view"}
+		} else {
+			zeroWeek[0].bypassLog[i] = bypassHit{at: ago(10 * day), key: "gh issue view"}
+		}
+	}
+	got = bypassAlerts(zeroWeek, since)
+	if len(got) != 1 || got[0].Key != "gh issue view" || got[0].Count != 20 {
+		t.Fatalf("zero-timestamp bypassAlerts = %+v, want gh issue view=20", got)
+	}
+}
+
+func ptr[T any](v T) *T { return &v }
+
 func TestHealthFlagsARegisteredProjectsTrendOnlyWithTenSessionsAndThenPushes(t *testing.T) {
 	h := newScanHome(t)
 	h.registerProjects(

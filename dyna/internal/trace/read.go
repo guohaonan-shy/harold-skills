@@ -108,8 +108,9 @@ type Session struct {
 
 	// Kept for `scan`, not part of the JSON: when each human message (the opener left out, so as many as
 	// HumanMessages) was sent, the zero time for one the log gives no time, and when the session began.
-	humanAt []time.Time
-	started time.Time
+	humanAt   []time.Time
+	started   time.Time
+	bypassLog []bypassHit
 }
 
 // interruptPrefix starts the text Claude Code itself writes when the human interrupts a turn.
@@ -202,6 +203,7 @@ type analysis struct {
 	skillOrder            []string
 	dynaCalls, dynaErrors map[string]int
 	bypass                map[string]int
+	bypassLog             []bypassHit
 }
 
 func parseTime(r retro.Record) (time.Time, bool) {
@@ -321,17 +323,18 @@ func analyze(records []retro.Record, all bool, scope PluginScope, refFiles []str
 			a.clientVer = v
 		}
 		human := isHuman(r)
-		if t, ok := parseTime(r); ok {
+		recTime, ok := parseTime(r)
+		if ok {
 			switch {
 			case !haveTime:
-				earliest, latest, haveTime = t, t, true
-			case t.After(latest):
+				earliest, latest, haveTime = recTime, recTime, true
+			case recTime.After(latest):
 				if !waits[n] {
-					a.agent += t.Sub(latest).Milliseconds()
+					a.agent += recTime.Sub(latest).Milliseconds()
 				}
-				latest = t
-			case t.Before(earliest):
-				earliest = t
+				latest = recTime
+			case recTime.Before(earliest):
+				earliest = recTime
 			}
 		}
 		msg := asMap(r["message"])
@@ -350,7 +353,7 @@ func analyze(records []retro.Record, all bool, scope PluginScope, refFiles []str
 					}
 					toolName[id] = str(m["name"])
 					a.toolCalls[str(m["name"])]++
-					if key := a.note(str(m["name"]), asMap(m["input"])); key != "" {
+					if key := a.note(str(m["name"]), asMap(m["input"]), recTime); key != "" {
 						dynaKey[id] = key
 					}
 				}
@@ -601,10 +604,12 @@ func build(main analysis, subs []analysis, subCount int, versionTexts []string, 
 			v := m[1]
 			s.PluginVersion = &v
 			s.Bypass = main.bypass
+			s.bypassLog = append([]bypassHit(nil), main.bypassLog...)
 			for _, sub := range subs {
 				for k, n := range sub.bypass {
 					s.Bypass[k] += n
 				}
+				s.bypassLog = append(s.bypassLog, sub.bypassLog...)
 			}
 			break
 		}

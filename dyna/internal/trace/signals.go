@@ -26,6 +26,11 @@ type dynaCall struct {
 	failed  bool
 }
 
+type bypassHit struct {
+	at  time.Time
+	key string
+}
+
 // askToolName is the tool the AI asks an option card with; the human's answer comes back as the result of that call.
 const askToolName = "AskUserQuestion"
 
@@ -82,7 +87,7 @@ func (a *analysis) loadSkill(name string) {
 
 // note records what one tool call of the main session shows. It returns the dyna key of the call, "" when it is not
 // a dyna call.
-func (a *analysis) note(name string, input map[string]any) (dynaKey string) {
+func (a *analysis) note(name string, input map[string]any, at time.Time) (dynaKey string) {
 	for _, rel := range a.scope.filesOf(a.matchers, name, input) {
 		a.pluginFiles[rel]++
 	}
@@ -111,6 +116,7 @@ func (a *analysis) note(name string, input map[string]any) (dynaKey string) {
 		}
 		for _, key := range bypass.Hits(bypass.Bare(command)) {
 			a.bypass[key]++
+			a.bypassLog = append(a.bypassLog, bypassHit{at: at, key: key})
 		}
 		if dynaKey = dynaKeyOf(command); dynaKey != "" {
 			a.dynaCalls[dynaKey]++
