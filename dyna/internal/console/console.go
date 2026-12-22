@@ -12,7 +12,7 @@ import (
 )
 
 // Groups are the names the workflows put sessions under, in board order.
-var Groups = []string{"triage", "in-design", "in-progress", "in-review", "blocked", "done"}
+var Groups = []string{"triage", "in-design", "todo", "in-progress", "in-review", "blocked", "done"}
 
 // IsGroup is whether name is one of Groups.
 func IsGroup(name string) bool {

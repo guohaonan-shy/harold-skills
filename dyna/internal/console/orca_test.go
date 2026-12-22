@@ -154,3 +154,10 @@ func mustJSON(t *testing.T, v any) []byte {
 	}
 	return b
 }
+
+func TestGroupsIncludeTodoBetweenDesignAndProgress(t *testing.T) {
+	want := []string{"triage", "in-design", "todo", "in-progress", "in-review", "blocked", "done"}
+	if !reflect.DeepEqual(console.Groups, want) {
+		t.Fatalf("groups: %v", console.Groups)
+	}
+}

@@ -6561,7 +6561,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "分组：triage、in-design、in-progress、in-review、blocked、done"
+          "description": "分组：triage、in-design、todo、in-progress、in-review、blocked、done"
         },
         {
           "name": "issue",
@@ -6687,7 +6687,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "分组：triage、in-design、in-progress、in-review、blocked、done"
+          "description": "分组：triage、in-design、todo、in-progress、in-review、blocked、done"
         },
         {
           "name": "json",
