@@ -50,7 +50,7 @@
 - **五节之外只留 `Refs <owner>/<repo>#<号>`**：每个关联的 issue 一行，开 draft PR 时 `dyna pr open` 写的，让 issue 和 PR 互相点得到，保留，不算超出模板。不加署名行（如「🤖 Generated with Claude Code」）。
 
 
-## 英文 PR 描述
+### 英文 PR 描述
 
 英文沿用上面的五节用途与门禁，标题和结构标签对照如下：
 
