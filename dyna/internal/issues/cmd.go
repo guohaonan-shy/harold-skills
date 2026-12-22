@@ -237,6 +237,7 @@ func linearRef(v, what string) (spec.IssueRef, error) {
 }
 
 const noteUsage = "usage: dyna issues note <docs> <issue 号> (<正文文件> | --comment=<文字>) [--supersede]"
+const noteCommentNext = "dyna issues note <docs> <issue 号> --comment=<文字>"
 
 func noteText(file string, hasFile bool, comment string, hasComment bool) (string, error) {
 	switch {
@@ -251,11 +252,11 @@ func noteText(file string, hasFile bool, comment string, hasComment bool) (strin
 		return "", fmt.Errorf("%s", noteUsage)
 	}
 	if file == "" {
-		return "", fmt.Errorf("没有正文文件「」；直接传短评论请用 --comment（%s）", noteUsage)
+		return "", nexterr.New(noteCommentNext, "没有正文文件「」；直接传短评论请用 --comment（%s）", noteUsage)
 	}
 	b, err := os.ReadFile(file)
 	if err != nil {
-		return "", fmt.Errorf("没有正文文件「%s」；直接传短评论请用 --comment（%s）", file, noteUsage)
+		return "", nexterr.New(noteCommentNext, "没有正文文件「%s」；直接传短评论请用 --comment（%s）", file, noteUsage)
 	}
 	return string(b), nil
 }

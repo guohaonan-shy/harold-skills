@@ -444,7 +444,21 @@ func TestNoteCommentFlagSupportsBothPlatformsAndValidatesInputs(t *testing.T) {
 	refused(t, run(p, f, "note", p.docs, "50", "--comment=   "), `评论是空的.*--comment`)
 	refused(t, runLinear(pl, nil, nil, srv, "note", pl.docs, "FA-50", "--comment="), `评论是空的.*--comment`)
 
-	// Missing file points user to --comment
-	refused(t, run(p, f, "note", p.docs, "50", "这是一段短评论"), `没有正文文件「这是一段短评论」.*--comment`)
-	refused(t, runLinear(pl, nil, nil, srv, "note", pl.docs, "FA-50", "这是一段短评论"), `没有正文文件「这是一段短评论」.*--comment`)
+	// Missing file points user to --comment in both message and next hint
+	wantNext := `下一条：dyna issues note <docs> <issue 号> --comment=<文字>`
+	rMissGH := run(p, f, "note", p.docs, "50", "这是一段短评论")
+	refused(t, rMissGH, `没有正文文件「这是一段短评论」.*--comment`)
+	mustMatch(t, wantNext, rMissGH.err)
+	if strings.Contains(rMissGH.err, "下一条：dyna issues show") {
+		t.Fatalf("unexpected default next hint in %q", rMissGH.err)
+	}
+	rMissLinear := runLinear(pl, nil, nil, srv, "note", pl.docs, "FA-50", "这是一段短评论")
+	refused(t, rMissLinear, `没有正文文件「这是一段短评论」.*--comment`)
+	mustMatch(t, wantNext, rMissLinear.err)
+	if strings.Contains(rMissLinear.err, "下一条：dyna issues show") {
+		t.Fatalf("unexpected default next hint in %q", rMissLinear.err)
+	}
+	rEmptyFile := run(p, f, "note", p.docs, "50", "")
+	refused(t, rEmptyFile, `没有正文文件「」.*--comment`)
+	mustMatch(t, wantNext, rEmptyFile.err)
 }

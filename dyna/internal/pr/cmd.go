@@ -471,8 +471,6 @@ func (d Deps) store(repo string) store {
 	return store{api: d.asLogin(), run: d.gh(), repo: repo}
 }
 
-// withMenu wraps a *StructureError as exit code 2 and appends the evidence skill's view menu when NeedsMenu is true;
-// when the menu cannot be read it says so, and the section is refused all the same.
 func (d Deps) withMenu(err error) error {
 	se, ok := err.(*StructureError)
 	if !ok {
