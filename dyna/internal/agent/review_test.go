@@ -169,7 +169,7 @@ func TestReviewRunAntigravityProviderPassesReadOnlyFlagsModelEffortAndSupportsAl
 	}
 	argsRaw, _ := os.ReadFile(filepath.Join(logDir, "args.txt"))
 	args := strings.Split(strings.TrimSpace(string(argsRaw)), "\n")
-	want := []string{"-p", "--output-format", "text", "--mode", "plan", "--sandbox", "--model", "gemini-4-neon", "--effort", "high", "--", "-leading-dash prompt"}
+	want := []string{"--output-format", "text", "--mode", "plan", "--sandbox", "--model", "gemini-4-neon", "--effort", "high", "-p=-leading-dash prompt"}
 	if strings.Join(args, "\x00") != strings.Join(want, "\x00") {
 		t.Errorf("args = %q, want %q", args, want)
 	}
@@ -180,8 +180,10 @@ func TestReviewRunAntigravityProviderPassesReadOnlyFlagsModelEffortAndSupportsAl
 		t.Fatalf("alias agy failed: exit %d stdout=%q stderr=%q", code, stdout, stderr)
 	}
 	argsRaw, _ = os.ReadFile(filepath.Join(logDir, "args.txt"))
-	if !strings.Contains(string(argsRaw), "accept-edits") || strings.Contains(string(argsRaw), "--sandbox") {
-		t.Errorf("workspace-write args = %q", argsRaw)
+	args = strings.Split(strings.TrimSpace(string(argsRaw)), "\n")
+	wantAlias := []string{"--output-format", "text", "--mode", "accept-edits", "-p", "hi"}
+	if strings.Join(args, "\x00") != strings.Join(wantAlias, "\x00") {
+		t.Errorf("workspace-write args = %q, want %q", args, wantAlias)
 	}
 }
 

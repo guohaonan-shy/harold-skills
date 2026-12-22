@@ -49,6 +49,14 @@ var checkCommands = map[string]bool{
 	"spec skill-lint": true, "dreaming table submit": true, "pr checks": true, "spec check": true, "home memory check": true,
 }
 
+var expectedExitCodes = map[string]map[int]bool{
+	"eval replay":          {1: true, 3: true, 4: true},
+	"eval route":           {1: true},
+	"eval ablate":          {4: true},
+	"pr body set":          {2: true},
+	"pr candidates submit": {2: true},
+}
+
 // The metric names of a trend alert.
 const (
 	MetricCorrection      = "correction_rounds"
@@ -284,7 +292,11 @@ func dynaAlerts(week []ScanSession, since time.Time) []DynaAlert {
 		if s.Dyna.Source == "call_log" {
 			for _, c := range s.Dyna.log {
 				if !c.at.Before(since) {
-					add(c.command, 1, map[bool]int{true: 1}[c.failed])
+					failed := 0
+					if c.exit != 0 && !expectedExitCodes[c.command][c.exit] {
+						failed = 1
+					}
+					add(c.command, 1, failed)
 				}
 			}
 			continue

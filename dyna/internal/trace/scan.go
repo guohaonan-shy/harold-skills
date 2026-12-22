@@ -325,7 +325,7 @@ func readCallLog(userHome string, since, until time.Time) (map[string]*DynaUse, 
 						if c.Exit != 0 {
 							u.Errors[c.Command]++
 						}
-						u.log = append(u.log, dynaCall{at: at, command: c.Command, failed: c.Exit != 0})
+						u.log = append(u.log, dynaCall{at: at, command: c.Command, exit: c.Exit})
 					}
 				}
 			}

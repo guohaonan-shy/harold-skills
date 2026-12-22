@@ -23,7 +23,7 @@ type DynaUse struct {
 type dynaCall struct {
 	at      time.Time
 	command string
-	failed  bool
+	exit    int
 }
 
 type bypassHit struct {

@@ -151,7 +151,7 @@ func TestBodySetRefusesCodeLevelWordsBeforeItWritesAnythingAndSaysWhich(t *testi
 	s.gh.body = "before"
 	file := write(t, filepath.Join(t.TempDir(), "a.md"), "重试时不再调 `retryAnalysis`，见 src/report/retry.ts:42\n\n```text\n一段\n```")
 	_, errs, code := s.run("pr", "body", "set", "o/r", "5", "problem", file)
-	if code != 1 {
+	if code != 2 {
 		t.Fatal(code)
 	}
 	contains(t, errs, "section problem is read by a person; say it in words", "函数名「retryAnalysis」", "文件:行号「src/report/retry.ts:42」")
@@ -178,8 +178,8 @@ func TestBodySetRefusesBareUnverifiedLineAndAllowsCompleteOne(t *testing.T) {
 	bad := "- **之前**：旧写法漏加载。\n  **之后**：新写法加载正常。\n\n```text\n15/15\n```\n\n没验成：旧写法会不会真漏加载"
 	badFile := write(t, filepath.Join(dir, "bad.md"), bad)
 	_, errs, code := s.run("pr", "body", "set", "o/r", "5", "evidence", badFile)
-	if code == 0 {
-		t.Fatal("bare 没验成 must be refused")
+	if code != 2 {
+		t.Fatalf("bare 没验成 must exit 2, got %d (%q)", code, errs)
 	}
 	contains(t, errs, "没验成", "试过", "卡点")
 	if s.gh.body != "Refs o/r#664" {
@@ -203,7 +203,7 @@ func TestBodySetRefusesAProblemWithoutAViewAndPrintsTheEvidenceMenuFromThePlugin
 	s.gh.body = "Refs o/r#3"
 	file := write(t, filepath.Join(t.TempDir(), "a.md"), "分拣员看不出哪些 issue 值得做，每周都要人再看一遍。")
 	out, errs, code := s.run("pr", "body", "set", "o/r", "5", "problem", file)
-	if code == 0 || out != "" {
+	if code != 2 || out != "" {
 		t.Fatal(out, errs, code)
 	}
 	contains(t, errs, "问题节没有视图", "## 视图菜单", "| 一段逻辑 | 伪代码 |")
@@ -219,8 +219,8 @@ func TestBodySetStillRefusesWhenTheMenuCannotBeReadAndSaysSo(t *testing.T) {
 	s := newSession(t) // no plugin directory in the environment
 	file := write(t, filepath.Join(t.TempDir(), "a.md"), "没有视图的问题。")
 	_, errs, code := s.run("pr", "body", "set", "o/r", "5", "problem", file)
-	if code == 0 {
-		t.Fatal("must be refused")
+	if code != 2 {
+		t.Fatalf("must exit 2, got %d (%q)", code, errs)
 	}
 	contains(t, errs, "问题节没有视图", "读不到视图菜单", "IDEA_LOOP_PLUGIN_ROOT")
 	for _, c := range s.gh.calls {
@@ -269,6 +269,11 @@ func TestAGhFailureIsPrintedAsGhSaidIt(t *testing.T) {
 	_, errs, code := s.run("pr", "body", "get", "o/r", "5", "problem")
 	if code != 1 || strings.TrimSpace(errs) != "gh: Not Found (HTTP 404)" {
 		t.Fatalf("%q %d", errs, code)
+	}
+	file := write(t, filepath.Join(t.TempDir(), "ok.md"), "正常内容")
+	_, errs, code = s.run("pr", "body", "set", "o/r", "5", "outline", file)
+	if code != 1 || strings.TrimSpace(errs) != "gh: Not Found (HTTP 404)" {
+		t.Fatalf("body set API failure must exit 1: %q %d", errs, code)
 	}
 }
 
