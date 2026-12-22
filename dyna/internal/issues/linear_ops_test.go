@@ -975,13 +975,15 @@ func TestLinearCandidatesAndQueues(t *testing.T) {
 	eq(t, r.code, 0, r.err)
 	var cands []issues.LinearCandidate
 	must(t, json.Unmarshal([]byte(r.out), &cands))
-	eq(t, len(cands), 4)
+	eq(t, len(cands), 5)
 	eq(t, cands[0].Number, "FA-203")
 	eq(t, *cands[0].Priority, "P0")
 	eq(t, *cands[0].Assignee, "me")
 	eq(t, cands[1].Number, "FA-202")
 	eq(t, cands[2].Number, "FA-201")
 	eq(t, cands[3].Number, "FA-205")
+	eq(t, cands[4].Number, "FA-208")
+	eq(t, cands[4].Assignee, (*string)(nil))
 
 	srvTriage := newFakeLinearServer()
 	t1 := srvTriage.addIssue("FA-301", 301, "未指派P1较新", "Backlog", []string{"triage"})
@@ -992,7 +994,7 @@ func TestLinearCandidatesAndQueues(t *testing.T) {
 	t2.Priority = 2
 	t2.UpdatedAt = "2026-12-09T00:00:00Z"
 
-	t3 := srvTriage.addIssue("FA-303", 303, "未指派P2忽略", "Backlog", []string{"triage"})
+	t3 := srvTriage.addIssue("FA-303", 303, "未指派P2兜底", "Backlog", []string{"triage"})
 	t3.Priority = 3
 
 	t4 := srvTriage.addIssue("FA-304", 304, "未指派无优先级忽略", "Backlog", []string{"triage"})
@@ -1009,10 +1011,11 @@ func TestLinearCandidatesAndQueues(t *testing.T) {
 	eq(t, r.code, 0, r.err)
 	cands = nil
 	must(t, json.Unmarshal([]byte(r.out), &cands))
-	eq(t, len(cands), 3)
+	eq(t, len(cands), 4)
 	eq(t, cands[0].Number, "FA-305")
 	eq(t, cands[1].Number, "FA-302")
 	eq(t, cands[2].Number, "FA-301")
+	eq(t, cands[3].Number, "FA-303")
 	if cands[0].Assignee != nil {
 		t.Fatalf("unassigned candidate should have nil assignee, got %v", *cands[0].Assignee)
 	}

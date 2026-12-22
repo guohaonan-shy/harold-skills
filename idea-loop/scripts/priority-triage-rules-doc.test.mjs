@@ -1,4 +1,3 @@
-// Tripwire: four-tier priority (P0–P3), daytime triage filtering, and narrowed triage / in-design gates.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -36,12 +35,18 @@ test('issue-triager reads 本期焦点, defines P1/P2/P3, outputs P1|P2|P3|null,
 
 test('issue-triage accepts P1/P2/P3 and reflects daytime triage priority filtering', () => {
   assert.match(triage, /P1 \/ P2 \/ P3|P1\|P2\|P3/);
-  assert.match(triage, /指派给本人.*P0.*P1|P0 \/ P1/);
+  assert.match(triage, /P0 \/ P1[^\n]*优先[^\n]*空名额[^\n]*P2[^\n]*补位/);
+  assert.match(triage, /P3[^\n]*留在[^\n]*队列/);
 });
 
-test('issue-dispatch orders P0→P1→P2→P3→none and filters daytime triage to mine or P0/P1 while keeping in-design and todo unfiltered', () => {
+test('issue-dispatch orders P0→P1→P2→P3→none and allows triage P2 fallback after mine and P0/P1 while keeping in-design and todo unfiltered', () => {
   assert.match(dispatch, /P0 → P1 → P2 → P3 → 没有优先级/);
-  assert.match(dispatch, /triage[^\n]*指派给本人[^\n]*P0 \/ P1|triage[^\n]*P0 \/ P1/);
+  assert.match(dispatch, /本人名下[^\n]*未指派[^\n]*紧随其后/);
+  assert.match(dispatch, /空位[^\n]*顺延[^\n]*未指派/);
+  assert.match(dispatch, /triage[^\n]*P2[^\n]*kind[^\n]*bug[^\n]*优先/);
+  assert.match(dispatch, /多项目[^\n]*kind/);
+  assert.match(dispatch, /P3[^\n]*没有优先级[^\n]*不自动派/);
+  assert.doesNotMatch(dispatch, /本人名下没有可派的，才轮到未指派的/);
   assert.match(dispatch, /in-design[^\n]*todo[^\n]*不过滤|不过滤[^\n]*P2 \/ P3/);
 });
 
@@ -49,7 +54,9 @@ test('issues skill and platform references cover four-tier P0/P1/P2/P3, Linear P
   assert.match(issues, /P0 \/ P1 \/ P2 \/ P3/);
   assert.match(issues, /priority:P3|priority:P0`–`P3|priority:P0.*P3/);
   assert.match(githubRef, /priority:P3/);
-  assert.match(githubRef, /triage[^\n]*P0 \/ P1|指派给本人/);
+  assert.match(githubRef, /本人名下[^\n]*未指派[^\n]*紧随其后/);
+  assert.match(githubRef, /P2[^\n]*kind:bug[^\n]*优先/);
+  assert.match(githubRef, /同排序桶[^\n]*至少两条[^\n]*events/);
   assert.match(openIssueRef, /--priority=<P0\|P1\|P2\|P3>/);
   assert.match(linearRef, /\|\s*P3\s*\|\s*4（Low）\s*\|/);
   assert.match(linearRef, /\|\s*没有\s*\|\s*0（No priority）\s*\|/);
@@ -63,7 +70,7 @@ test('setup templates include four-tier priority, triage filter summary, ## 本�
     for (const p of ['**P0**', '**P1**', '**P2**', '**P3**']) {
       assert.ok(text.includes(p), `${name} missing ${p}`);
     }
-    assert.match(text, /triage[^\n]*P0.*P1/, `${name} missing daytime triage filter`);
+
   }
   assert.match(trackerGh, /priority:P3/);
   assert.match(trackerLin, /P3\s*=\s*Low/);
@@ -71,6 +78,14 @@ test('setup templates include four-tier priority, triage filter summary, ## 本�
   assert.match(trackerWrite, /priority:P3/);
   assert.match(setupQuestions, /本期焦点/);
 });
+
+for (const [name, text] of [['issue-tracker.md', trackerGh], ['issue-tracker-linear.md', trackerLin]]) {
+  test(`${name} keeps mine first and allows triage P2 bug fallback`, () => {
+    assert.match(text, /本人名下[^\n]*未指派[^\n]*紧随其后/);
+    assert.match(text, /P0 \/ P1[^\n]*空名额[^\n]*P2[^\n]*kind:bug[^\n]*优先[^\n]*补位/);
+    assert.match(text, /P3[^\n]*无优先级[^\n]*不自动开会话/);
+  });
+}
 
 test('to-spec narrows ### 前端交互 to layout/flow/new-page/DESIGN.md-gap changes (in ui-spec.md reference) and issue-session aligns wording', () => {
   assert.match(toSpec, /references\/ui-spec\.md/);

@@ -3146,7 +3146,7 @@
       "command": "issues candidates",
       "module": "issues",
       "use": "candidates <docs> [limit]",
-      "summary": "JSON：没被挡路的 todo（或 triage、in-design）issue，按「我的优先、再按优先级（P0→P1→P2→P3→无）、再按等得久」排好；triage 只返指派给本人或未指派的 P0 / P1，todo 与 in-design 不过滤；父 issue（有子 issue）只在它 triage 时当 triage 候选取、别的状态不取，子 issue 只在父 issue 是 in-progress 时取；单仓库项目带基准分支 baseBranch（集成分支模式子 issue 为父集成分支，其余为主分支）",
+      "summary": "JSON：没被挡路的 todo（或 triage、in-design）issue，按「我的优先、再按优先级（P0→P1→P2→P3→无）、再按等得久」排好；三态都返回本人名下在前、未指派紧随其后，assignee 逐条为 me 或 null；triage 未指派保留 P0 / P1 / P2，仅 P2 中 kind:bug 优先，P3 与无优先级不派；todo 与 in-design 不过滤；有类型时带小写 kind；父 issue（有子 issue）只在它 triage 时当 triage 候选取、别的状态不取，子 issue 只在父 issue 是 in-progress 时取；单仓库项目带基准分支 baseBranch（集成分支模式子 issue 为父集成分支，其余为主分支）",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [

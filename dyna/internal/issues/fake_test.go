@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/app"
@@ -85,6 +86,7 @@ type fProject struct {
 }
 
 type fake struct {
+	mu       sync.Mutex
 	projects []*fProject
 	// itemPage is how many project items one GraphQL page holds (default 100)
 	itemPage      int
@@ -217,6 +219,8 @@ func (f *fake) sortedIssues() []*fIssue {
 }
 
 func (f *fake) gh(given []string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.raw = append(f.raw, append([]string{}, given...))
 	var args []string
 	for k, a := range given {

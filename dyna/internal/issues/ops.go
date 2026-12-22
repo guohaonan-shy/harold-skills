@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
@@ -699,6 +700,7 @@ var DispatchStates = []string{"todo", "triage", "in-design"}
 
 // Candidate is an issue a dispatch round may hand out.
 type Candidate struct {
+	Kind       string  `json:"kind,omitempty"`
 	Number     int     `json:"number"`
 	Title      string  `json:"title"`
 	Priority   *string `json:"priority"`
@@ -706,17 +708,22 @@ type Candidate struct {
 	BaseBranch string  `json:"baseBranch,omitempty"`
 }
 
-// Candidates are the issues of one state (`todo` by default, or `triage`, `in-design`) a dispatch round may hand out, in the
-// order to take them: none an open issue still blocks, a parent (an issue with sub-issues, a one-off batch) only
-// while it is in triage (its triage session discusses the whole group; once in-progress it is never handed out
-// again), and a sub-issue only while its parent is in-progress (the group is discussed first). Whose it is decides first. Those assigned to me (the login
-// gh runs as) come alone, P0 → P1 → P2 → P3 → none, the lower number first within a priority; someone else's are never
-// handed out. Only when none of mine can go do the unassigned ones, by priority first as well and, within a
-// priority, the longest in the state first (since its `status:<state>` was last added; the creation time when the
-// events never show it), the lower number on a tie. In `triage`, unassigned issues are narrowed to P0 / P1 so
-// unassigned P2 / P3 / unprioritized issues stay in the triage queue; `todo` and `in-design` keep every priority.
-// The login is read only when an issue has an assignee, and
-// the events only for the kept unassigned ones that share a priority with another kept unassigned one.
+func candidateKind(labels []string) string {
+	for _, kind := range Kinds {
+		for _, label := range labels {
+			if strings.EqualFold(label, KindPrefix+kind) {
+				return kind
+			}
+		}
+	}
+	return ""
+}
+
+// Candidates returns eligible issues in one dispatch state: mine by priority and number,
+// followed by unassigned issues by priority and time in state. Unassigned triage includes
+// P0/P1/P2, with bugs first only within P2. Other assignees are excluded.
+// Events are read concurrently (at most eight requests) only for unassigned sorting
+// buckets with multiple issues; parents and sub-issues retain their eligibility rules.
 func Candidates(gh GH, docs, repo string, limit int, state string) ([]Candidate, error) {
 	if !contains(DispatchStates, state) {
 		return nil, fmt.Errorf("--state 只能是 %s，不是「%s」", strings.Join(DispatchStates, " / "), state)
@@ -775,53 +782,64 @@ func Candidates(gh GH, docs, repo string, limit int, state string) ([]Candidate,
 		}
 		return mine[a].Number < mine[b].Number
 	})
-	pick := mine
-	if len(mine) == 0 {
-		var unassigned []Issue
-		for _, i := range free {
-			if len(i.Assignees) != 0 {
-				continue
-			}
-			if state == "triage" {
-				p := PriorityOf(i.Labels)
-				if p != "P0" && p != "P1" {
-					continue
-				}
-			}
-			unassigned = append(unassigned, i)
+	var unassigned []Issue
+	bucket := func(i Issue) int {
+		rank := priorityRank(i.Labels) * 2
+		if state == "triage" && PriorityOf(i.Labels) == "P2" && candidateKind(i.Labels) != "bug" {
+			rank++
 		}
-		since := map[int]string{}
-		for _, i := range unassigned {
-			shares := false
-			for _, o := range unassigned {
-				if o.Number != i.Number && priorityRank(o.Labels) == priorityRank(i.Labels) {
-					shares = true
-				}
-			}
-			if !shares {
-				continue
-			}
-			s, err := inStateSince(gh, i.Number, state)
-			if err != nil {
-				return nil, err
-			}
-			if s == "" && i.CreatedAt != nil {
-				s = *i.CreatedAt
-			}
-			since[i.Number] = s
-		}
-		sort.SliceStable(unassigned, func(a, b int) bool {
-			x, y := unassigned[a], unassigned[b]
-			if rx, ry := priorityRank(x.Labels), priorityRank(y.Labels); rx != ry {
-				return rx < ry
-			}
-			if sx, sy := since[x.Number], since[y.Number]; sx != sy {
-				return sx < sy
-			}
-			return x.Number < y.Number
-		})
-		pick = unassigned
+		return rank
 	}
+	counts := map[int]int{}
+	for _, i := range free {
+		if len(i.Assignees) != 0 || (state == "triage" && priorityRank(i.Labels) > 2) {
+			continue
+		}
+		unassigned = append(unassigned, i)
+		counts[bucket(i)]++
+	}
+	times := make([]string, len(unassigned))
+	errs := make([]error, len(unassigned))
+	jobs := make(chan int)
+	var workers sync.WaitGroup
+	for w := 0; w < min(8, len(unassigned)); w++ {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			for idx := range jobs {
+				i := unassigned[idx]
+				times[idx], errs[idx] = inStateSince(gh, i.Number, state)
+				if times[idx] == "" && i.CreatedAt != nil {
+					times[idx] = *i.CreatedAt
+				}
+			}
+		}()
+	}
+	for idx, i := range unassigned {
+		if counts[bucket(i)] >= 2 {
+			jobs <- idx
+		}
+	}
+	close(jobs)
+	workers.Wait()
+	since := map[int]string{}
+	for idx, i := range unassigned {
+		if errs[idx] != nil {
+			return nil, errs[idx]
+		}
+		since[i.Number] = times[idx]
+	}
+	sort.SliceStable(unassigned, func(a, b int) bool {
+		x, y := unassigned[a], unassigned[b]
+		if rx, ry := bucket(x), bucket(y); rx != ry {
+			return rx < ry
+		}
+		if sx, sy := since[x.Number], since[y.Number]; sx != sy {
+			return sx < sy
+		}
+		return x.Number < y.Number
+	})
+	pick := append(mine, unassigned...)
 	if limit >= 0 && len(pick) > limit {
 		pick = pick[:limit]
 	}
@@ -830,11 +848,11 @@ func Candidates(gh GH, docs, repo string, limit int, state string) ([]Candidate,
 	mainBranch := ""
 	parentCache := map[string]string{}
 	for _, i := range pick {
-		c := Candidate{Number: i.Number, Title: i.Title}
+		c := Candidate{Number: i.Number, Title: i.Title, Kind: candidateKind(i.Labels)}
 		if p := PriorityOf(i.Labels); p != "" {
 			c.Priority = &p
 		}
-		if len(mine) > 0 {
+		if me != "" && contains(i.Assignees, me) {
 			me := "me"
 			c.Assignee = &me
 		}
