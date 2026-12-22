@@ -380,7 +380,6 @@ func TestAddBaseAcceptsOriginPrefixAndGuidesCommitSHA(t *testing.T) {
 		}
 	}
 
-	// A real remote branch whose name happens to be 7-40 hex characters still works normally.
 	sh(t, f.main, "branch", "deadbeef")
 	sh(t, f.main, "push", "-q", "origin", "deadbeef")
 	sh(t, f.main, "branch", "-q", "-D", "deadbeef")

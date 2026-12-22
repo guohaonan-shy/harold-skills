@@ -478,24 +478,19 @@ func TestHealthExemptsExpectedExitCodesInCallLogButAlertsOnRealFailures(t *testi
 	h := newScanHome(t)
 	h.session("p", "s1", app(1), ago(day))
 	var lines []string
-	// eval replay: 1, 3, 4 exempted (10 calls)
 	for _, code := range []int{1, 1, 1, 1, 3, 3, 3, 4, 4, 4} {
 		lines = append(lines, callAt("s1", app(1), "eval replay", code))
 	}
-	// eval route: 1 exempted (10 calls)
 	for i := 0; i < 10; i++ {
 		lines = append(lines, callAt("s1", app(1), "eval route", 1))
 	}
-	// eval ablate: 4 exempted (10 calls)
 	for i := 0; i < 10; i++ {
 		lines = append(lines, callAt("s1", app(1), "eval ablate", 4))
 	}
-	// pr body set: 10× exit 2 (exempted) + 1× exit 1 (real error -> 1/11 = 9% < 20%)
 	for i := 0; i < 10; i++ {
 		lines = append(lines, callAt("s1", app(1), "pr body set", 2))
 	}
 	lines = append(lines, callAt("s1", app(1), "pr body set", 1))
-	// pr candidates submit: 10× exit 2 (exempted)
 	for i := 0; i < 10; i++ {
 		lines = append(lines, callAt("s1", app(1), "pr candidates submit", 2))
 	}
@@ -506,8 +501,6 @@ func TestHealthExemptsExpectedExitCodesInCallLogButAlertsOnRealFailures(t *testi
 		t.Fatalf("expected no alerts when only exempted codes and <20%% real errors, got %+v", got.DynaAlerts)
 	}
 
-	// Add non-exempt failures: pr body set reaches 3/13 (23%), eval replay 3/13 (23%),
-	// eval route 3/13 (23%), eval ablate 3/13 (23%), pr candidates submit 3/13 (23%).
 	lines = append(lines,
 		callAt("s1", app(1), "pr body set", 1),
 		callAt("s1", app(1), "pr body set", 1),
