@@ -14,6 +14,55 @@ const nightMode = read('skills', 'engineering', 'issue-session', 'references', '
 const deliver = read('skills', 'engineering', 'pr-review', 'references', 'deliver.md');
 const merge = read('skills', 'engineering', 'pr-review', 'references', 'merge.md');
 
+test('verification inputs include project REVIEW.md while preserving independent review isolation', () => {
+  for (const doc of [verifier, globalVerify]) {
+    const isolation = doc.split('**输入隔离**：')[1]?.split('\n')[0] ?? '';
+    assert.match(isolation, /<项目目录>\/REVIEW\.md/);
+    assert.match(isolation, /review loop 文件、前几轮.*汇报或评审意见/);
+  }
+});
+
+test('AI eval defaults to bilateral runs unless REVIEW.md explicitly assigns implement report verification', () => {
+  assert.match(verifier, /未声明或说法含糊[\s\S]*?基准分支与 PR head 两边[\s\S]*?证明修好[\s\S]*?证明没退化/);
+  assert.match(verifier, /仅当[\s\S]*?REVIEW\.md[\s\S]*?明文声明[\s\S]*?implement[\s\S]*?准出[\s\S]*?不在 review 阶段重跑离线评测[\s\S]*?仅核验报告/);
+  assert.match(verifier, /不重跑离线模型评测/);
+});
+
+test('report verification checks readable artifacts, report-to-head AI drift, eval standard drift, and project diagnostics', () => {
+  assert.match(verifier, /真实评测报告产物与报告提交号存在且可读/);
+  assert.match(verifier, /报告提交到当前 HEAD[\s\S]*?提示词、AI 配置或相关流水线代码/);
+  assert.match(verifier, /基准分支到当前 HEAD[\s\S]*?既有评测断言、scorer、样本集或判官 rubric[\s\S]*?批准[\s\S]*?新能力/);
+  assert.match(verifier, /逐条执行[\s\S]*?REVIEW\.md[\s\S]*?任务覆盖[\s\S]*?必过[\s\S]*?回归指标[\s\S]*?跳过[\s\S]*?端到端诊断/);
+  assert.match(verifier, /核验命令输出、diff 检查结果与报告摘要落盘/);
+});
+
+test('report verification maps incomplete proof to failure and keeps regression and missing-sample verdicts distinct', () => {
+  const mapping = verifier.split('**报告核验结论**')[1] ?? '';
+  assert.match(mapping, /报告缺失[\s\S]*?报告后又改 AI 代码[\s\S]*?任务覆盖不全[\s\S]*?夹带改既有评测标准[\s\S]*?修好或必过指标未达标[\s\S]*?跳过要件不全[\s\S]*?不成立[\s\S]*?阻断跨模型评审[\s\S]*?implement[\s\S]*?重跑评测并更新报告/);
+  assert.match(mapping, /修好已过[\s\S]*?未获人放行[\s\S]*?显著退步[\s\S]*?阻断评审[\s\S]*?夜间[\s\S]*?停下/);
+  assert.match(mapping, /如实注明缺覆盖路径样本且补不出来[\s\S]*?没退化无证据[\s\S]*?判断不了[\s\S]*?要你决定/);
+  assert.match(mapping, /全部核验项通过[\s\S]*?成立[\s\S]*?报告核验通过/);
+  assert.match(verifier, /报告提交号与实测花费/);
+});
+
+test('orchestrator accepts report verification records without duplicating verifier safeguards', () => {
+  assert.match(globalVerify, /报告核验路径[\s\S]*?报告核验输出、diff 检查结果与端到端诊断原始记录[\s\S]*?不再要求[\s\S]*?两边离线评测跑分原始记录/);
+  const aiRow = globalVerify.split('\n').find((l) => l.startsWith('| AI 行为'));
+  assert.match(aiRow, /双路径/);
+  assert.doesNotMatch(globalVerify, /真实评测报告产物|既有评测断言、scorer|报告缺失、报告后/);
+});
+
+test('AI code fixes require fresh report verification even when classified as small fixes', () => {
+  const reverify = globalVerify.split('## head 变更后的重验分档')[1] ?? '';
+  assert.match(reverify, /提示词、工具行为、发给模型的上下文或请求、AI 流水线配置/);
+  assert.match(reverify, /不可沿用旧轮次[\s\S]*?重新核验最新报告/);
+});
+
+test('review evidence attributes report-based eval conclusions and spend to verified implement reports', () => {
+  assert.match(deliver, /报告核验路径[\s\S]*?经独立验证者核验通过[\s\S]*?implement[\s\S]*?评测报告[\s\S]*?结论与实际花费/);
+  assert.match(deliver, /`implement` 评测报告（经 review 核验通过）/);
+});
+
 test('global-verify.md points AI behaviour to verifier as single source of truth, routes missing-case gaps, and logs spend', () => {
   const aiRow = globalVerify.split('\n').find((l) => l.startsWith('| AI 行为'));
   assert.ok(aiRow, 'global-verify.md has an AI 行为 row');
