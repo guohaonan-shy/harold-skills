@@ -38,19 +38,19 @@ Claude Code 自带 `CronCreate` / `CronList` / `CronDelete`（先 `ToolSearch` �
 
 ## 子代理
 
-默认经 `dyna agent tier resolve <档位> --json` 决定通道：`dispatch` 为 `native` 时走 Claude（原生 `Agent`）工具（同族、不建 Orca 子工作区、不开额外标签页；仅并行改代码加 `isolation: "worktree"`）；`dispatch` 为 `spawn`（跨 provider 或原生工具不支持）时走 `dyna agent spawn` 经 Orca 编排启动（默认 `--worktree current`，跑完自关）。各档模型用 `dyna env set tier.t<1..4> <provider>:<model>[:<effort>]` 配置，未配置时 `t1` 自动回退同族轻量档、`t2`–`t4` 继承主会话。
+默认经 `dyna agent tier resolve <档位> --json` 决定通道：`dispatch` 为 `native` 时走 Claude（原生 `Agent`）工具（同族、不建 Orca 子工作区、不开额外标签页；隔离方式见下方角色表）；`dispatch` 为 `spawn`（跨 provider 或原生工具不支持）时走 `dyna agent spawn` 经 Orca 编排启动（默认 `--worktree current`，跑完自关）。各档模型用 `dyna env set tier.t<1..4> <provider>:<model>[:<effort>]` 配置，未配置时 `t1` 自动回退同族轻量档、`t2`–`t4` 继承主会话。
 
 | 角色（`designer-master` 属 `design-studio`，其余属 `idea-loop`） | 档位 | 隔离 worktree | 原生参数与说明 |
 |---|---|---|---|
 | `explorer` / 其它只读小任务 | `t1` | 否 | 探路与轻量汇总 |
 | `issue-triager` | `t1` | 否（共用批次） | backlog 分拣复现 |
-| `implementer` | `t2` | **是**（非 Orca） | `isolation: "worktree"`，工单实现与验证 |
-| `memory-mechanizer` | `t2` | **是**（非 Orca） | `isolation: "worktree"`（或 `dyna worktree add`），记忆规矩机械化 |
+| `implementer` | `t2` | **是**（非 Orca） | 工单实现与验证：单仓库当前仓加 `isolation: "worktree"`；多仓库嵌入代码仓省略原生隔离，由执行方在各涉及仓库用 `dyna worktree add` 自建独立 worktree |
+| `memory-mechanizer` | `t2` | **是**（非 Orca） | 记忆规矩机械化：从 home 改外部目标代码仓时省略原生隔离，由 worker 在目标代码仓用 `dyna worktree add` 自建独立 worktree |
 | `adr-reconciler` | `t3` | 否 | 知识库 spec 与 ADR 对账 |
 | `verifier` | `t3` | 否 | PR 独立全局验证 |
 | `designer-master` | `t4` | 否 | 跨模型独立设计审查者：下限检查、验收与档案对账（建议配跨 provider 避免共用盲点） |
 
-- **派一个子代理**：先跑 `dyna agent tier resolve <档位> --json`（可加 `--provider`/`--model`/`--effort` 单次覆盖）。`dispatch: "native"` 时用原生 `Agent`：prompt 第一行写「先读 `<插件根目录>/runtime/worker-contract.md`」（操作者底线），按 `nativeModel` 传 `model`（为 `inherit` 时省略继承），需要隔离的加 `isolation: "worktree"`。`dispatch: "spawn"` 时把任务书写入 `.tmp/spec-<角色>.md`（或 stdin 传 `-`），跑 `dyna agent spawn --tier <档位> --role <角色> --spec-file <任务书> --json`（自动在任务书头部注入底线与角色定义指针），等 `worker_done`。
+- **派一个子代理**：先跑 `dyna agent tier resolve <档位> --json`（可加 `--provider`/`--model`/`--effort` 单次覆盖）。`dispatch: "native"` 时用原生 `Agent`：prompt 第一行写「先读 `<插件根目录>/runtime/worker-contract.md`」（操作者底线），按 `nativeModel` 传 `model`（为 `inherit` 时省略继承），隔离方式按上方角色表；需执行方自建时，在派工消息中写明由执行方用 `dyna worktree add` 自建独立 worktree。`dispatch: "spawn"` 时把任务书写入 `.tmp/spec-<角色>.md`（或 stdin 传 `-`），跑 `dyna agent spawn --tier <档位> --role <角色> --spec-file <任务书> --json`（自动在任务书头部注入底线与角色定义指针），等 `worker_done`。
 - **给子代理发后续消息**：`native` 用 `SendMessage` 传子代理 id；`spawn` 走 `orca orchestration send --to dispatch:<id> --subject "<主题>" --body "<任务>"`，回复 `ask` 用 `orca orchestration reply --id <message_id> --body "<答复>"`。
 
 ## 浏览器
