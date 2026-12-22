@@ -6524,7 +6524,7 @@
       "command": "session open",
       "module": "session",
       "use": "open",
-      "summary": "开一个工作区（--repo 的 worktree），给了 --prompt 就在里面开一个 chat 并发出它；再按 --title、--group 归位。打印工作区（路径、分支、标题、分组）和 chat 的会话 id；开了但归位没成也退出 1，报错里有路径和会话 id",
+      "summary": "开一个工作区（--project 与 --issue 会复用同项目同号工作区或接回已有 issue 分支，复用返回 reused: true；--repo 的 worktree），给了 --prompt 就在里面开一个 chat 并发出它；再按 --title、--group 归位。打印工作区（路径、分支、标题、分组）和 chat 的会话 id；开了但归位没成也退出 1，报错里有路径和会话 id",
       "caller": "session",
       "next": "",
       "args": [

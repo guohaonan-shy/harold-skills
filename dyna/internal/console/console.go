@@ -83,6 +83,7 @@ type Session struct {
 
 // Opened is what Open made.
 type Opened struct {
+	Reused    bool      `json:"reused,omitempty"`
 	Workspace Workspace `json:"workspace"`
 	// Session is the chat it opened, nil when no prompt was given.
 	Session *Session `json:"session"`

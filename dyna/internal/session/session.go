@@ -182,7 +182,10 @@ func projectWorkspace(d Deps, o *console.OpenOptions, project string) error {
 		return nil
 	}
 	o.Base = ws.Base
-	return home.Bind(o.Branch, project, d.env())
+	if o.Issue == "" {
+		return home.Bind(o.Branch, project, d.env())
+	}
+	return nil
 }
 
 func describe(w console.Workspace) string {
@@ -232,7 +235,7 @@ func Command(d Deps) *cobra.Command {
 	root := registry.Group("session", "会话管理：开工作区和 chat、发消息、等这一轮结束、读回复、列会话、设分组与标题、收工作区；由当前运行环境的控制台做")
 	root.Long = moduleLong
 
-	open := leaf("open", "开一个工作区（--repo 的 worktree），给了 --prompt 就在里面开一个 chat 并发出它；再按 --title、--group 归位。打印工作区（路径、分支、标题、分组）和 chat 的会话 id；开了但归位没成也退出 1，报错里有路径和会话 id",
+	open := leaf("open", "开一个工作区（--project 与 --issue 会复用同项目同号工作区或接回已有 issue 分支，复用返回 reused: true；--repo 的 worktree），给了 --prompt 就在里面开一个 chat 并发出它；再按 --title、--group 归位。打印工作区（路径、分支、标题、分组）和 chat 的会话 id；开了但归位没成也退出 1，报错里有路径和会话 id",
 		func(c console.Console, cmd *cobra.Command, args []string) error {
 			o := console.OpenOptions{Repo: str(cmd, "repo"), Name: str(cmd, "name"), Branch: str(cmd, "branch"), Base: str(cmd, "base"),
 				Title: str(cmd, "title"), Group: str(cmd, "group"), Issue: str(cmd, "issue"),
@@ -260,10 +263,7 @@ func Command(d Deps) *cobra.Command {
 					o.Effort = pref.Effort
 				}
 			}
-			if err := projectWorkspace(d, &o, str(cmd, "project")); err != nil {
-				return err
-			}
-			res, err := c.Open(o)
+			res, err := openProject(d, c, o, str(cmd, "project"))
 			if err != nil {
 				return err
 			}
