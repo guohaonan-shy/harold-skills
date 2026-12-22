@@ -114,6 +114,29 @@ func repoAndPR(use string, args []string) (repo, pr string, err error) {
 	return repo, pr, nil
 }
 
+func (d Deps) resolveRepoAndPR(use string, args []string) (repo, pr string, err error) {
+	switch len(args) {
+	case 1:
+		pr = args[0]
+		if !numRe.MatchString(pr) {
+			return "", "", usage(use)
+		}
+		remoteURL, err := d.git("remote", "get-url", "origin")
+		if err != nil {
+			return "", "", fmt.Errorf("推不出当前仓库，请显式传入 <owner/repo> <pr>（%v）", err)
+		}
+		repo = parseGitHubRepo(remoteURL)
+		if !repoRe.MatchString(repo) {
+			return "", "", fmt.Errorf("推不出当前仓库，请显式传入 <owner/repo> <pr>（origin：%s）", strings.TrimSpace(remoteURL))
+		}
+		return repo, pr, nil
+	case 2:
+		return repoAndPR(use, args)
+	default:
+		return "", "", usage(use)
+	}
+}
+
 // leaf makes a command of the module and marks who may call it.
 func leaf(use, short, next string, run func(cmd *cobra.Command, args []string) error) *cobra.Command {
 	c := &cobra.Command{Use: use, Short: short, Args: cobra.ArbitraryArgs, SilenceUsage: true, SilenceErrors: true, RunE: run}
@@ -412,9 +435,9 @@ func Command(d Deps) *cobra.Command {
 			return nil
 		})
 
-	view := leaf("view <owner/repo> <pr>", "JSON：PR 的状态、是否 draft、分支、合并提交（--fields 换字段）", "",
+	view := leaf("view [owner/repo] <pr>", "JSON：PR 的状态、是否 draft、分支、合并提交（省略 owner/repo 从 origin 推导；--fields 换字段）", "",
 		func(cmd *cobra.Command, args []string) error {
-			repo, pr, err := repoAndPR("view <owner/repo> <pr> [--fields <字段,字段>]", args)
+			repo, pr, err := d.resolveRepoAndPR("view [owner/repo] <pr> [--fields <字段,字段>]", args)
 			if err != nil {
 				return err
 			}

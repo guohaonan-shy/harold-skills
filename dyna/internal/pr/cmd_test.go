@@ -958,6 +958,68 @@ func TestOpenReadyViewAndMergeCallGhWithTheRepositoryNamedAndPrintWhatTheCallerN
 	}
 }
 
+func TestViewInfersRepoFromOriginAndValidatesArgs(t *testing.T) {
+	s := newSession(t)
+	s.gh.pr["view"] = `{"number":42}` + "\n"
+	s.git = func(args []string) (string, error) {
+		if strings.Join(args, " ") == "remote get-url origin" {
+			return "git@github.com:foo/bar.git\n", nil
+		}
+		return "", fmt.Errorf("unexpected git args: %v", args)
+	}
+
+	out, errs, code := s.run("pr", "view", "42")
+	if code != 0 || out != `{"number":42}`+"\n" {
+		t.Fatalf("out=%q errs=%q code=%d", out, errs, code)
+	}
+	last := strings.Join(s.gh.calls[len(s.gh.calls)-1], " ")
+	if !strings.HasPrefix(last, "pr view 42 --repo foo/bar --json ") {
+		t.Fatalf("unexpected gh call: %s", last)
+	}
+
+	s.git = func(args []string) (string, error) {
+		return "https://github.com/foo/bar.git\n", nil
+	}
+	out, errs, code = s.run("pr", "view", "42", "--fields", "state")
+	if code != 0 || out != `{"number":42}`+"\n" {
+		t.Fatalf("out=%q errs=%q code=%d", out, errs, code)
+	}
+	last = strings.Join(s.gh.calls[len(s.gh.calls)-1], " ")
+	if last != "pr view 42 --repo foo/bar --json state" {
+		t.Fatalf("unexpected gh call: %s", last)
+	}
+
+	callsBefore := len(s.gh.calls)
+	s.git = func(args []string) (string, error) {
+		return "", fmt.Errorf("No such remote 'origin'")
+	}
+	_, errs, code = s.run("pr", "view", "42")
+	if code != 1 || !strings.Contains(errs, "<owner/repo> <pr>") || len(s.gh.calls) != callsBefore {
+		t.Fatalf("expected explicit repo hint without calling gh: code=%d errs=%q calls=%d", code, errs, len(s.gh.calls)-callsBefore)
+	}
+
+	s.git = func(args []string) (string, error) {
+		return "not-a-remote-url\n", nil
+	}
+	_, errs, code = s.run("pr", "view", "42")
+	if code != 1 || !strings.Contains(errs, "<owner/repo> <pr>") || len(s.gh.calls) != callsBefore {
+		t.Fatalf("expected explicit repo hint for bad origin: code=%d errs=%q calls=%d", code, errs, len(s.gh.calls)-callsBefore)
+	}
+
+	for _, bad := range [][]string{
+		{"pr", "view"},
+		{"pr", "view", "foo/bar"},
+		{"pr", "view", "foo/bar", "notnum"},
+		{"pr", "view", "badrepo", "42"},
+		{"pr", "view", "foo/bar", "42", "extra"},
+	} {
+		_, errs, code = s.run(bad...)
+		if code != 1 || !strings.Contains(errs, "usage: dyna pr view") || len(s.gh.calls) != callsBefore {
+			t.Fatalf("args %v: expected usage error, got code=%d errs=%q", bad, code, errs)
+		}
+	}
+}
+
 func TestAFailedMergeSaysWhatGhSaidAndNamesTheNextCommand(t *testing.T) {
 	s := newSession(t)
 	s.gh.fail = map[string]string{"pr merge": "Pull request #5 is still a draft"}
