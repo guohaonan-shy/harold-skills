@@ -639,7 +639,7 @@ func TestCandidatesMineFirstByPriorityThenNumber(t *testing.T) {
 	eq(t, [][]any{{rows[0]["number"], rows[0]["priority"], rows[0]["assignee"]}, {rows[1]["number"], rows[1]["priority"], rows[1]["assignee"]}}, [][]any{{float64(9), "P0", "me"}, {float64(2), "P1", "me"}})
 }
 
-func TestCandidatesMineAloneThenTheUnassignedSomeoneElsesNever(t *testing.T) {
+func TestCandidatesMineThenTheUnassignedSomeoneElsesNever(t *testing.T) {
 	t0 := "status:todo"
 	a := func(i *fIssue, who ...string) *fIssue { i.Assignees = who; return i }
 	f := newFake(open(1, t0, "priority:P0"), a(open(2, t0, "priority:P2"), "me"), a(open(3, t0, "priority:P0"), "other"), a(open(4, t0, "priority:P1"), "other", "me"))
@@ -647,6 +647,8 @@ func TestCandidatesMineAloneThenTheUnassignedSomeoneElsesNever(t *testing.T) {
 	b5.BlockedBy = []int{2}
 	f.issues[5] = b5
 	rows := candidatesOf(t, f)
+	eq(t, nums(rows), []int{4, 2, 1})
+	eq(t, rows[2]["assignee"], nil)
 	eq(t, [][]any{{rows[0]["number"], rows[0]["assignee"]}, {rows[1]["number"], rows[1]["assignee"]}}, [][]any{{float64(4), "me"}, {float64(2), "me"}}, "P1 before P2")
 	b4 := a(open(4, t0), "other")
 	b4.BlockedBy = []int{3}
@@ -708,6 +710,12 @@ func reads(f *fake) []string {
 			out = append(out, strings.SplitN(j, "?", 2)[0])
 		}
 	}
+	sort.Slice(out, func(i, j int) bool {
+		if (out[i] == "api user") != (out[j] == "api user") {
+			return out[i] == "api user"
+		}
+		return out[i] < out[j]
+	})
 	return out
 }
 
@@ -726,7 +734,7 @@ func TestCandidatesReadOnlyWhatTheOrderNeeds(t *testing.T) {
 	eq(t, read(with(open(1, t0, "priority:P0")), with(open(2, t0, "priority:P1")), with(open(3, t0, "priority:P1"))), []string{"api repos/o/r/issues/2/events", "api repos/o/r/issues/3/events"}, "only those that share a priority")
 	m := open(2, t0)
 	m.Assignees = []string{"me"}
-	eq(t, read(with(open(1, t0)), m, with(open(3, t0))), []string{"api user"}, "one of mine")
+	eq(t, read(with(open(1, t0)), m, with(open(3, t0))), []string{"api user", "api repos/o/r/issues/1/events", "api repos/o/r/issues/3/events"}, "mine does not suppress unassigned ordering")
 	x := with(open(1, t0))
 	x.Assignees = []string{"x"}
 	eq(t, read(x), []string{"api user"})
@@ -768,7 +776,7 @@ func TestCandidatesStateTriageAndTheCommandLine(t *testing.T) {
 	for _, r := range rows {
 		got = append(got, []any{r["number"], r["priority"]})
 	}
-	eq(t, got, [][]any{{float64(3), "P0"}, {float64(7), "P1"}}, "unassigned P2, P3 and no-priority triage issues are filtered out")
+	eq(t, got, [][]any{{float64(3), "P0"}, {float64(7), "P1"}, {float64(1), "P2"}}, "P2 follows P0/P1; P3 and no priority are filtered")
 	eq(t, len(reads(f)), 0, "filtered-out triage issues trigger no events API calls")
 	eq(t, nums(candidatesOf(t, f, "1", "--state=triage")), []int{3})
 	eq(t, nums(candidatesOf(t, f)), []int{6}, "no state: todo")
@@ -793,7 +801,7 @@ func TestCandidatesStateTriageMineFirstAndTheUnassignedByTimeInTriage(t *testing
 	for _, r := range rows {
 		got = append(got, []any{r["number"], r["assignee"]})
 	}
-	eq(t, got, [][]any{{float64(2), nil}, {float64(4), nil}, {float64(1), nil}})
+	eq(t, got, [][]any{{float64(2), nil}, {float64(4), nil}, {float64(1), nil}, {float64(5), nil}})
 	eq(t, reads(f), []string{"api user", "api repos/o/r/issues/1/events", "api repos/o/r/issues/2/events", "api repos/o/r/issues/4/events"})
 	m2 := open(2, tr, "priority:P2")
 	m2.Assignees = []string{"me"}
@@ -805,6 +813,8 @@ func TestCandidatesStateTriageMineFirstAndTheUnassignedByTimeInTriage(t *testing
 	o3b.Assignees = []string{"other"}
 	g := newFake(at(open(1, tr, "priority:P1"), "20"), m2, m5, m6, o3b)
 	rows = candidatesOf(t, g, "--state=triage")
+	eq(t, nums(rows), []int{2, 5, 6, 1})
+	eq(t, rows[3]["assignee"], nil)
 	eq(t, [][]any{{rows[0]["number"], rows[0]["assignee"]}, {rows[1]["number"], rows[1]["assignee"]}, {rows[2]["number"], rows[2]["assignee"]}}, [][]any{{float64(2), "me"}, {float64(5), "me"}, {float64(6), "me"}})
 }
 
@@ -1642,7 +1652,7 @@ func TestTheCommandLineRefusesTheCommandsOfTheOldModel(t *testing.T) {
 func TestCandidatesStateFlagOnTheCommandLine(t *testing.T) {
 	p := docsWith(t, nil, nil, "")
 	f := newFake(open(1, "status:todo"), open(2, "status:triage", "priority:P1"), open(3, "status:triage", "priority:P0"), open(4, "status:triage", "priority:P2"), open(5, "status:triage"))
-	eq(t, candidateNumbers(t, run(p, f, "candidates", p.docs, "--state=triage")), []int{3, 2})
+	eq(t, candidateNumbers(t, run(p, f, "candidates", p.docs, "--state=triage")), []int{3, 2, 4})
 	eq(t, candidateNumbers(t, run(p, f, "candidates", p.docs, "1", "--state=triage")), []int{3})
 	eq(t, candidateNumbers(t, run(p, f, "candidates", p.docs)), []int{1})
 	refused(t, run(p, f, "candidates", p.docs, "--state=done"), `state`)

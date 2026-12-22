@@ -415,11 +415,26 @@ func LinearList(lc *LinearClient, docs, state string, f LinearListFilter) ([]Lin
 
 // LinearCandidate is one row of `candidates` on a Linear project.
 type LinearCandidate struct {
+	Kind       string  `json:"kind,omitempty"`
 	Number     string  `json:"number"`
 	Title      string  `json:"title"`
 	Priority   *string `json:"priority"`
 	Assignee   *string `json:"assignee"`
 	BaseBranch string  `json:"baseBranch,omitempty"`
+}
+
+func linearCandidateKind(it LinearIssue, group string) string {
+	for _, kind := range Kinds {
+		if kind == RolloutKind {
+			continue
+		}
+		for _, label := range it.Labels {
+			if !label.IsGroup && (group == "" || lowerEq(label.ParentName, group)) && lowerEq(label.Name, LinearKindLabelName(kind)) {
+				return kind
+			}
+		}
+	}
+	return ""
 }
 
 func linearPriorityRank(p int) int {
@@ -437,7 +452,7 @@ func linearOrderTime(it LinearIssue) string {
 }
 
 // LinearCandidates returns dispatch candidates on Linear using the same eligibility rules as GitHub:
-// assigned-to-me first (others excluded), unassigned triage restricted to P0/P1, blocked issues dropped,
+// assigned-to-me first (others excluded), unassigned triage includes P0/P1/P2 with bugs first within P2, blocked issues dropped,
 // parents only eligible in triage, sub-issues only when their parent is in-progress, ties broken by updatedAt
 // (earliest first) then issue number.
 func LinearCandidates(lc *LinearClient, gh GH, docs, repo string, limit int, state string) ([]LinearCandidate, error) {
@@ -445,6 +460,7 @@ func LinearCandidates(lc *LinearClient, gh GH, docs, repo string, limit int, sta
 		return nil, fmt.Errorf("--state 只能是 %s，不是「%s」", strings.Join(DispatchStates, " / "), state)
 	}
 	tracker := ReadTracker(docs)
+	group := LinearKindGroup(tracker)
 	sm, err := ParseStageMap(tracker)
 	if err != nil {
 		return nil, err
@@ -516,11 +532,17 @@ func LinearCandidates(lc *LinearClient, gh GH, docs, repo string, limit int, sta
 			mine = append(mine, it)
 		}
 	}
-	sortLinear := func(list []LinearIssue) {
+	sortLinear := func(list []LinearIssue, unassigned bool) {
 		sort.SliceStable(list, func(a, b int) bool {
 			x, y := list[a], list[b]
 			if rx, ry := linearPriorityRank(x.Priority), linearPriorityRank(y.Priority); rx != ry {
 				return rx < ry
+			}
+			if unassigned && state == "triage" && x.Priority == 3 {
+				xbug, ybug := linearCandidateKind(x, group) == "bug", linearCandidateKind(y, group) == "bug"
+				if xbug != ybug {
+					return xbug
+				}
 			}
 			if tx, ty := linearOrderTime(x), linearOrderTime(y); tx != ty {
 				return tx < ty
@@ -531,26 +553,17 @@ func LinearCandidates(lc *LinearClient, gh GH, docs, repo string, limit int, sta
 			return x.Identifier < y.Identifier
 		})
 	}
-	sortLinear(mine)
+	sortLinear(mine, false)
 
-	pick := mine
-	if len(mine) == 0 {
-		var unassigned []LinearIssue
-		for _, it := range free {
-			if it.Assignee != nil {
-				continue
-			}
-			if state == "triage" {
-				p := it.PriorityLabel()
-				if p != "P0" && p != "P1" {
-					continue
-				}
-			}
-			unassigned = append(unassigned, it)
+	var unassigned []LinearIssue
+	for _, it := range free {
+		if it.Assignee != nil || (state == "triage" && linearPriorityRank(it.Priority) > 2) {
+			continue
 		}
-		sortLinear(unassigned)
-		pick = unassigned
+		unassigned = append(unassigned, it)
 	}
+	sortLinear(unassigned, true)
+	pick := append(mine, unassigned...)
 	if limit >= 0 && len(pick) > limit {
 		pick = pick[:limit]
 	}
@@ -559,11 +572,11 @@ func LinearCandidates(lc *LinearClient, gh GH, docs, repo string, limit int, sta
 	mainBranch := ""
 	parentCache := map[string]string{}
 	for _, it := range pick {
-		c := LinearCandidate{Number: it.Identifier, Title: it.Title}
+		c := LinearCandidate{Number: it.Identifier, Title: it.Title, Kind: linearCandidateKind(it, group)}
 		if p := it.PriorityLabel(); p != "" {
 			c.Priority = &p
 		}
-		if len(mine) > 0 {
+		if it.Assignee != nil {
 			me := "me"
 			c.Assignee = &me
 		}

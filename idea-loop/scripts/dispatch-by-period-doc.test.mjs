@@ -112,10 +112,10 @@ test('issue-dispatch does one round per call and starts no scheduled task', () =
   assert.match(dispatch, /不建、不改任何定时任务/);
 });
 
-test('the triage row of issue-triage\'s table says the daytime dispatch opens the session itself for mine or P0/P1; issue-session says a triage session is opened by the human or the dispatcher', () => {
+test('the triage row of issue-triage\'s table says the daytime dispatch takes mine and P0/P1 first with P2 fallback; issue-session says a triage session is opened by the human or the dispatcher', () => {
   const row = triage.split('\n').find((l) => /^\s*\|\s*triage \+ P1 \/ P2 \/ P3/.test(l));
   assert.ok(row, 'issue-triage has no 「triage + P1 / P2 / P3」 row');
-  assert.match(row, /白天的调度只为指派给本人或 `P0 \/ P1` 自动开 triage 会话/);
+  assert.match(row, /白天的调度先派指派给本人的[^\n]*P0 \/ P1[^\n]*优先[^\n]*空名额[^\n]*P2[^\n]*补位/);
   assert.match(session, /\|\s*triage 会话\s*\|\s*人或调度\s*\|/);
 });
 

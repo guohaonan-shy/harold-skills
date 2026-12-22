@@ -16,6 +16,6 @@
 
 - **翻状态前提**：`dyna issues set` / `check` 会核：triage / in-progress → in-design 要求 spec 无「> 需要 grill」或「### 待定」、碰 UI 且未冻结；in-design → todo（及碰 UI 的 triage → todo）要有冻结摘要（没装设计插件时带 `--skip-design` 并在汇报写明）；→ done 要求挂着的 PR 全合并（不再自动拼发 PR 评论），或无活着的 PR 且带非空 `--comment`（证据关闭，写出处和提交，加 `--supersede`）。
 - **PR 挂 issue 写 `Refs`，不写 `Closes`**：issue 的 done 由合并步骤翻，不靠 PR 一合并就关。不带仓库的 `Refs #<号>` 只在 issue 自己的仓库里认，别的仓库的 PR（多仓库项目）写全 `Refs <owner>/<repo>#<号>`。
-- **指派人与优先级**：`dyna issues candidates` 按指派人排候选。本人是 `gh api user` 的登录；指派给别人的不派；未指派的先按优先级（`P0 → P1 → P2 → P3 → 无`）排，同一优先级里按在该状态（todo，`--state=triage` 或 `--state=in-design` 时是那个状态）里停留的时间排，时间取 issue events 里最后一次加上该阶段对应 label（见项目 `ISSUE_TRACKER.md` 的状态表）的时刻，没有这条事件就用创建时间，只对与别的未指派 issue 同一优先级的读 events。在 `--state=triage` 下，本人名下的候选不论优先级都保留，未指派的只保留 `P0 / P1`（未指派的 `P2 / P3 / 无优先级` 留在 triage 队列，也不查它们的 events）；`todo` 与 `in-design` 不过滤。
+- **指派人与优先级**：`dyna issues candidates` 在三态都返回本人名下在前、未指派候选紧随其后，按上限截断；本人是登录用户，指派给别人的不派。本人名下按 `P0 → P1 → P2 → P3 → 无`、同级编号小在前；未指派先按优先级，同级按在该状态停留久在前，同时间编号小在前。`triage` 的未指派保留 `P0 / P1 / P2`，仅 P2 中 `kind:bug` 优先，其余同桶；未指派 `P3 / 无优先级` 不自动派，`todo` 与 `in-design` 不过滤。每条候选带可选小写 `kind`，`assignee` 仅本人条目为 `me`，未指派为 `null`。停留时间取最后一次进入状态的事件，缺则创建时间。
 - 列表接口会混进 PR（带 `pull_request` 字段），命令跳过它们。
 - 人在 GitHub 上直接开的 issue 按项目 `ISSUE_TRACKER.md` 的状态表归入 backlog；旧的中文阶段 label 调度认不出，`dyna issues migrate` 换成 `ISSUE_TRACKER.md` 状态表的。
