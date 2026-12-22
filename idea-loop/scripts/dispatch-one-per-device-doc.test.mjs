@@ -120,9 +120,17 @@ test('issue-dispatch: sessions are counted per state across the device; a same-n
   assert.match(step, /按仓库名分开记，\*\*同号只认本项目仓库名\*\*/);
   assert.match(dispatch, /references\/workspace-handoff.md[^\n]*按目标阶段去重/);
   const handoff = read(...dir, 'references', 'workspace-handoff.md');
-  assert.match(handoff, /按目标阶段去重本项目同号工作区/);
-  assert.match(handoff, /`todo` 跳过 `in-progress` \/ `in-review` \/ `blocked`/);
-  assert.match(handoff, /`in-design` 跳过 `in-design`，`triage` 跳过 `triage`/);
+  assert.match(handoff, /按目标阶段去重[^\n]*`dyna runtime show 会话管理`[^\n]*「怎么交出 issue」/);
+  const orca = read('runtime', 'orca.md');
+  assert.match(orca, /派 `todo` 只跳过 `in-progress` \/ `in-review` \/ `blocked`/);
+  assert.match(orca, /派 `in-design` 只跳过 `in-design`，派 `triage` 只跳过 `triage`/);
+  assert.doesNotMatch(handoff, /`(?:todo|in-design|triage)` (?:只)?跳过/);
+  for (const runtime of ['orca-antigravity', 'orca-codex']) {
+    const md = read('runtime', `${runtime}.md`);
+    for (const label of ['怎么数开着的会话', '怎么交出 issue']) {
+      assert.ok(md.split('\n').includes(`- **${label}**：同 \`orca\`。`), `${runtime} inherits ${label}`);
+    }
+  }
   assert.match(handoff, /统一用 `dyna session open`/);
   assert.match(step, /`todo`、`in-review`、`blocked`、`done` 分组[^\n]*不占位/);
 });

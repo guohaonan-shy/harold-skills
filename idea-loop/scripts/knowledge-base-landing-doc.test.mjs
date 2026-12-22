@@ -107,9 +107,10 @@ test('an issue session reuses an attached branch from triage and fast-forwards a
   const own = read('skills/engineering/issue-session/references/own-worktree.md');
   assert.doesNotMatch(own, /--detach/);
   assert.match(own, /所有阶段统一加 `--branch <分支>`/);
-  assert.match(session, /git rev-list --count origin\/<基准分支>\.\.HEAD/);
-  assert.match(session, /结果为 0 就 `git merge --ff-only origin\/<基准分支>`/);
-  assert.match(session, /有未合入提交则保持历史/);
+  assert.match(session, /相对 `origin\/<基准分支>` 无新提交时，只快进对齐到最新基准分支/);
+  assert.match(session, /有未合入提交时不强改历史/);
+  assert.match(session, /避免基于过旧基准实现，也保留已有提交/);
+  assert.doesNotMatch(session, /`git (?:rev-list|merge)\b/);
   assert.match(session, /branch: null/);
   assert.match(session, /spec 已提交到 home/);
   assert.match(session, /从 `origin\/<基准分支>` 新建[^\n]*`baseBranch`[^\n]*主分支/, 'a branch that exists nowhere is cut from the base branch');

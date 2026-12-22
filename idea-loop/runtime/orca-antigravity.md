@@ -25,8 +25,8 @@ Orca 里的 Antigravity (`agy`) 会话。继承 `orca.md` 的定时任务、浏�
 - **会话收尾**：仅 issue 已关闭（done / canceled）、retro、汇报、记录做完后执行 `P="$PWD"; cd ~ && dyna session close "$P"`；Antigravity 会话结束后由 Orca 自然回收，不传 `--end-self`、不依赖 `CLAUDE_PID`。
 - **分组**：同 `orca`（`dyna session set --workspace "$PWD" --group <分组> --title "<仓库名>#<号> <标题>" --json`，含 `todo` / `blocked`；外部等待用 `dyna session block`、`dyna session unblock`、`dyna session blocked`）。
 - **怎么一轮一轮跑**：同 `orca`。
-- **怎么数开着的会话**：同 `orca`（`todo`/`in-review`/`blocked`/`done` 与子工作区不占位）。
-- **怎么交出 issue**：同 `orca`（按目标阶段同号去重：派 `todo` 只跳过 `in-progress` / `in-review` / `blocked`，派 `in-design` 只跳过 `in-design`，派 `triage` 只跳过 `triage`；统一调用 `dyna session open`，由命令复用工作区或接回分支）。
+- **怎么数开着的会话**：同 `orca`。
+- **怎么交出 issue**：同 `orca`。
 
 ## 子代理
 
