@@ -525,3 +525,71 @@ func TestADescriptionInThe458StyleIsRefusedWhereItsProblemHasNoViewAndTheMenuIsA
 		t.Fatal("menu")
 	}
 }
+
+func TestEnglishStructureLabels(t *testing.T) {
+	for _, tc := range []struct{ name, content string }{
+		{"evidence", "Before: charged twice.\nAfter: charged once.\n\n```text\n2 -> 1\n```"},
+		{"evidence", "Not verified: retry; Tried: test; Stuck on: access\n\n```text\nblocked\n```"},
+		{"evidence", "Unverified: retry; Tried: test; Blocked on: access\n\n```text\nblocked\n```"},
+		{"risk", "Gate: two-way\nImpact: retries"},
+		{"risk", "**DOOR**： **one-way door.**\n**Blast radius:** retries"},
+		{"your-todo", "Say \"merge\"."},
+		{"your-todo", "Say ’merge’。"},
+		{"your-todo", "Say merge"},
+	} {
+		t.Run(tc.content, func(t *testing.T) {
+			if ps, _ := StructureProblems(tc.name, tc.content, ""); len(ps) > 0 {
+				t.Fatal(ps)
+			}
+		})
+	}
+}
+
+func TestEnglishAliasesAndMissingElements(t *testing.T) {
+	for _, label := range []string{"Stuck", "Stuck on", "Stuck at", "Blocked on", "Blocker"} {
+		for _, prefix := range []string{"Not verified", "Unverified"} {
+			content := "**" + prefix + "**: retry; **TRIED**: test; **" + label + "**: access\n\n```text\nblocked\n```"
+			if _, err := SetSection("", "evidence", content); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for _, close := range []string{"Say 'merge'", "SAY “merge”.", "Say ‘merge’", "Say \"merge\"。"} {
+		if _, err := SetSection("", "your-todo", "- [ ] Check retries\n\n"+close); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, content := range []string{
+		"**Gate:** two-way door.\n**Impact:** retries",
+		"**Door：one-way door.**\n**Blast radius：retries**",
+	} {
+		if _, err := SetSection("", "risk", content); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct{ name, content, example string }{
+		{"evidence", "之前: twice\nAfter: once\n\n```text\n2 -> 1\n```", "Before"},
+		{"evidence", "Before: twice\n之后: once\n\n```text\n2 -> 1\n```", "After"},
+		{"evidence", "After: once\nBefore: twice\n\n```text\n2 -> 1\n```", "Before"},
+		{"evidence", "Not verified: retry; Stuck: access\n\n```text\nblocked\n```", "Tried"},
+		{"evidence", "Unverified: retry; Tried: test\n\n```text\nblocked\n```", "Stuck"},
+		{"evidence", "Not verified: ; Tried: test; Stuck: access\n\n```text\nblocked\n```", "Not verified"},
+		{"evidence", "Not verified: retry; Tried: ; Stuck: access\n\n```text\nblocked\n```", "Tried"},
+		{"evidence", "Not verified: retry; Tried: test; Stuck: \n\n```text\nblocked\n```", "Stuck"},
+		{"risk", "Gate: reversible\nImpact: retries", "Gate"},
+		{"risk", "Gate: two-wayish\nImpact: retries", "Gate"},
+		{"risk", "Gate: two-way\nImpact: **", "Impact"},
+		{"risk", "Impact: \nGate: two-way", "Impact"},
+		{"your-todo", "- [ ] Check retries", "Say"},
+	} {
+		t.Run(tc.content, func(t *testing.T) {
+			_, err := SetSection("", tc.name, tc.content)
+			if err == nil || !strings.Contains(err.Error(), tc.example) {
+				t.Fatalf("want refusal with %s: %v", tc.example, err)
+			}
+		})
+	}
+	if _, err := SetSection("", "evidence", "Before: twice\nAfter: once\n之前：两次\n之后：一次\n\n```text\n2 -> 1\n```"); err != nil {
+		t.Fatal(err)
+	}
+}

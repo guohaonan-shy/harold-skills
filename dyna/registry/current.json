@@ -4361,6 +4361,13 @@
           "name": "content.md",
           "kind": "positional",
           "required": true
+        },
+        {
+          "name": "lang",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "节标题语言：zh 或 en；留空自动判定，显式指定统一全部节标题"
         }
       ]
     },
