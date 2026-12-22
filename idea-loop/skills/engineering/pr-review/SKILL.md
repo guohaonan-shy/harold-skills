@@ -12,7 +12,7 @@ description: PR review 与合并（含归档与翻状态）：在 open 的 PR �
 ## 前提
 
 - PR 是 **ready**（open、不是 draft；几个 PR 的照 `idea-loop:issues`「一个 issue 几个 PR」，全部 ready）。是 draft，说明工单没落地完或有等决定的事，回 `idea-loop:implement`。
-- **PR 先合入最新目标分支**：`dyna git merge origin/<PR 目标分支>`（当前 PR 指向的目标分支——普通 PR 为 `<项目目录>/DEVELOPMENT.md`「分支」的主分支，集成分支子 PR 为父集成分支），合并而不 rebase；已是最新就什么都不做。有冲突就解决，命令生成的文件（例：spec 索引）重新生成、不手拼；判断不了保留哪边的，照用户规则的「停下问我」摆成一道题。然后推送，等 CI。
+- **PR 先合入最新目标分支**：`dyna git merge origin/<PR 目标分支>`（当前 PR 指向的目标分支——普通 PR 为 `<项目目录>/DEVELOPMENT.md`「分支」的主分支，集成分支子 PR 为父集成分支），合并而不 rebase；已是最新就什么都不做。有冲突就解决，命令生成的文件（例：spec 索引）重新生成、不手拼；判断不了保留哪边的，照用户规则的「停下问我」摆成一道题。然后 `dyna git push` 推送，等 CI。
 - **PR 的 head 上 CI 全绿（或没有检查）**：`dyna pr checks <owner/repo> <PR 号>` 等这个 head 的检查跑完，`green`、`none` 往下；`red`、`timeout` 调 `idea-loop:implement`，看它的「等 CI」，照它处理。
 
 ## 全局验证
@@ -28,7 +28,7 @@ description: PR review 与合并（含归档与翻状态）：在 open 的 PR �
 ## 跑一轮
 
 1. 轮次取 `dyna pr loop next <loop> review`（缺本轮 `verify` 条目时拒绝）；工作目录 `.tmp/pr-review/<PR 号>/round-<N>/`。
-2. 照 [`references/run-a-round.md`](references/run-a-round.md) 跑机械检查、判档（轻档起一个、重档并行起 Spec / Standards 两个跨模型评审进程；人说「走轻档」「走重档」照人的）、核实候选、写汇报（过 `dyna pr candidates submit`；全局验证「判断不了」并入「要你决定」）。有设计产物时照『子代理』多起 `design-studio:designer-master`，先读 [`references/ui-walkthrough.md`](references/ui-walkthrough.md)。
+2. 照 [`references/run-a-round.md`](references/run-a-round.md) 跑机械检查、判档（轻档单进程、重档双进程）、核实候选、写汇报（过 `dyna pr candidates submit`；全局验证「判断不了」并入「要你决定」）。有设计产物时照『子代理』多起 `design-studio:designer-master`，先读 [`references/ui-walkthrough.md`](references/ui-walkthrough.md)。
 3. 汇报原样追加进 `<loop>`。
 4. 处理照规则的条目（「处理条目」），不等人。
 5. 补全「已按规则处理」每行的 `〔链接〕` 并同步 `<loop>`；未落地修复写「已派修，提交随后补上」。第 1 轮另列 implement 期间开的存量问题 issue，照下面的「Review 汇报」。

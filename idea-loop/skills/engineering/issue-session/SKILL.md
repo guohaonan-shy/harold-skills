@@ -4,7 +4,7 @@ description: 一个 issue 的会话：triage 会话陪人评估它（spec、gril
 argument-hint: "<issue 号>"
 ---
 
-你是 issue #`$ARGUMENTS` 的会话，一个 issue 一份 spec，全程复用工作区与 `issue/<号>-<slug>` 分支。人在这里 grill、看设计、拍板；复现、设计、实现交给下面点名的 skill 和子代理，你照各节往下走。状态怎么翻、前提是什么，读 `idea-loop:issues`。
+你是 issue #`$ARGUMENTS` 的会话，一个 issue 一份 spec，全程复用工作区与 `issue/<号>-<slug>` 分支。人在这里 grill、看设计、拍板；复现、设计、实现交下文点名的 skill 与子代理。状态流转读 `idea-loop:issues`。
 
 会话有三条路，认领时 issue 的状态决定走哪条：
 
@@ -34,30 +34,30 @@ argument-hint: "<issue 号>"
    - mismatch（状态与 label 不符对照表）：告知人 `show` 的实际组合并停下；人定阶段后跑 `dyna issues set <docs> <阶段> $ARGUMENTS --repair --comment=<原因>` 再继续。
    - 已关闭：停下说明。
 3. **归位**：用『会话管理』的「分组」把自己归到认领后状态对应的分组，标题改成「<仓库名>#<号> <标题>」；没有分组就跳过。
-4. **自己的 worktree**（开在 clone 里才做）：`dyna worktree add <号>-<slug> --repo <clone> --base <基准分支>`，照『会话管理』的「进自己的 worktree」进去（分支参数与知识库落点见 [references/own-worktree.md](references/own-worktree.md)）。
+4. **自己的 worktree**（开在 clone 里才做）：`dyna worktree add <号>-<slug> --repo <clone> --base <基准分支>`，照『会话管理』的「进自己的 worktree」进去（详见 [own-worktree.md](references/own-worktree.md)）。
 
 完成条件：在专用 worktree 与对应分组里（无分组免），状态已认领。
 
 ## triage 会话
 
-1. **先 grill，再起草**：输入是 issue 全文、评论与私有笔记；bug 走 [bug](references/bug-playbook.md)、功能与改进走 [功能](references/feature-playbook.md) playbook。照 [draft-spec.md](references/draft-spec.md) 的「先跟人谈清」：查清事实，有要人定的调 `idea-loop:grill-with-everything` 谈清，再调 `idea-loop:to-spec` 写 spec、自校验、提交到 home；关掉、先放着也照它。
+1. **先 grill，再起草**：输入是 issue 全文、评论与私有笔记；bug 走 [bug](references/bug-playbook.md)、功能与改进走 [功能](references/feature-playbook.md) playbook。照 [draft-spec.md](references/draft-spec.md) 的「先跟人谈清」：查清事实，有要人定的调 `idea-loop:grill-with-everything` 谈清，再调 `idea-loop:to-spec` 写 spec、自校验、提交到 home（`dyna home commit`）；关掉、先放着也照它。
 2. **设计**：不碰 UI 或已有摘要跳过；有「前端交互」照 [design-session.md](references/design-session.md) 判档：轻档去第 3 步；重档发摘要（注明待定稿）后 `dyna issues set <docs> in-design $ARGUMENTS`，收尾。
 3. **交给调度**：发最终方案摘要（目标、要点与不做项，不写路径和提交号）：`dyna issues note <docs> $ARGUMENTS <摘要文件> --supersede`；再 `dyna issues set <docs> todo $ARGUMENTS`，去「收尾」。被拒时补齐。完成条件：摘要已发、旧评已删、状态已翻。
 
 ## 设计会话
 
-照 [design-session.md](references/design-session.md) 调 `design-studio:design-overall`。完成条件：定稿摘要提交到 home。仅改了方案时 `dyna issues note <docs> $ARGUMENTS <摘要文件> --supersede` 发更新摘要，否则不发评论；`dyna issues set <docs> todo $ARGUMENTS`，收尾。
+照 [design-session.md](references/design-session.md) 调 `design-studio:design-overall`。完成条件：定稿摘要提交到 home（`dyna home commit`）。仅改了方案时 `dyna issues note <docs> $ARGUMENTS <摘要文件> --supersede` 发更新摘要，否则不发评论；`dyna issues set <docs> todo $ARGUMENTS`，收尾。
 
 ## todo 会话
 
-bug 走 [bug](references/bug-playbook.md)、功能与改进走 [功能](references/feature-playbook.md) playbook。home 里已有 spec 就读它；没有就调 `idea-loop:to-spec` 起草，上下文是 issue 全文、公共评论与私有笔记，再照 [references/draft-spec.md](references/draft-spec.md) 做，提交到 home。需交回的（待定或碰 UI 无摘要）照 [hand-back.md](references/hand-back.md) 翻状态，去「收尾」。spec 就绪后去「实现」。
+bug 走 [bug](references/bug-playbook.md)、功能与改进走 [功能](references/feature-playbook.md) playbook。home 里已有 spec 就读它；没有就调 `idea-loop:to-spec` 起草，上下文是 issue 全文、公共评论与私有笔记，再照 [references/draft-spec.md](references/draft-spec.md) 做，提交到 home（`dyna home commit`）。需交回的（待定或碰 UI 无摘要）照 [hand-back.md](references/hand-back.md) 翻状态，去「收尾」。spec 就绪后去「实现」。
 
 ## 实现
 
-顺序是接分支 → 开 draft PR → 切工单 → 做，让 issue 从第一次写代码起就挂着 PR。
+顺序：接分支 → 开 draft PR → 切工单 → 做。
 
 1. **接分支，开 draft PR**：照 [branch-and-pr.md](references/branch-and-pr.md)。完成条件：工作区站在 `issue/<号>-<slug>` 上，draft PR 已开（已有就跳过）。
-2. **切工单**：spec 的 `<docs>/spec/<slug>/tickets/` 下已经有工单就跳过切票；没有就调 `idea-loop:to-ticket` 切。
+2. **切工单**：`<docs>/spec/<slug>/tickets/` 已经有工单就跳过切票；没有就调 `idea-loop:to-ticket`。
 3. **做**：调 `idea-loop:implement` 把工单做完；implement 全部落地后调 `idea-loop:pr-review`。要人拍板的就停下等人。人说合并时由 pr-review 合并；等发版见「先放着」；其余 PR 合并后 issue 应已是 done，不是就 `dyna issues set <docs> done $ARGUMENTS`，去「收尾」。转 ready、进 in-review 在这两个 skill 里。
 
 ## 先放着

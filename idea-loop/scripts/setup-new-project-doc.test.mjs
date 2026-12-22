@@ -116,6 +116,12 @@ test('neither tracker template has a 仓库 section; 分类 label holds the cate
   assert.match(read('references', 'issue-tracker-linear.md'), /Linear: <号>/);
 });
 
+test('the GitHub tracker template reads an issue with `dyna issues read`, not `gh issue view`', () => {
+  const md = read('references', 'issue-tracker.md');
+  assert.doesNotMatch(md, /gh issue view/, 'issue-tracker.md must not instruct reading an issue with gh issue view');
+  assert.match(md, /dyna issues read <docs> <号>/, 'issue-tracker.md must instruct reading an issue with dyna issues read <docs> <号>');
+});
+
 test('`dyna issues labels` reads the categories of a file made from the GitHub template', () => {
   let n = 0;
   const names = ['engineering', 'spec', 'design'];
