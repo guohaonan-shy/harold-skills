@@ -86,14 +86,14 @@ var (
 	listItemRe       = regexp.MustCompile(`^\s*(?:[-*+]|\d+[.、)])\s+\S`)
 	bulletRe         = regexp.MustCompile(`^\s*[-*+]\s+\S`)
 	checkboxRe       = regexp.MustCompile(`^[-*+]\s+\[[ xX]\]\s+\S`)
-	closingRe        = regexp.MustCompile(`^说\s*[「『“"']?\s*合并\s*[」』”"']?\s*即可[。.]?$`)
-	gateRe           = regexp.MustCompile(`(?m)^\s*\**\s*门\s*\**\s*[：:]\s*\**\s*(双向|单向)`)
-	gateAnyRe        = regexp.MustCompile(`(?m)^\s*\**\s*门\s*\**\s*[：:]`)
-	reachRe          = regexp.MustCompile(`(?m)^\s*\**\s*影响面\s*\**\s*[：:]\s*\**\s*\S`)
-	unverifiedLineRe = regexp.MustCompile(`^\s*(?:[-*+]\s+)?\**\s*没验成\s*\**\s*[：:]\s*(.*)$`)
-	triedLabelRe     = regexp.MustCompile(`\**\s*试过\s*\**\s*[：:]\s*\**`)
-	stuckLabelRe     = regexp.MustCompile(`\**\s*(?:卡在|卡点)\s*\**\s*[：:]\s*\**`)
-	markerRe         = regexp.MustCompile(`^\s*(?:[-*+]\s+)?\**\s*(之前|之后)\s*\**\s*[：:]`)
+	closingRe        = regexp.MustCompile(`(?i)^(?:说\s*[「『“"']?\s*合并\s*[」』”"']?\s*即可|say\s+["'“”‘’]?\s*merge\s*["'“”‘’]?)[。.]?$`)
+	gateRe           = regexp.MustCompile(`(?im)^\s*\**\s*(?:门\s*\**\s*[：:]\s*\**\s*(?:双向|单向)|(?:gate|door)\s*\**\s*[：:]\s*\**\s*(?:two-way|one-way)\b(?:\s+door\b)?)`)
+	gateAnyRe        = regexp.MustCompile(`(?im)^\s*\**\s*(?:门|gate|door)\s*\**\s*[：:]`)
+	reachRe          = regexp.MustCompile(`(?im)^[ \t]*\**[ \t]*(?:影响面|impact|blast radius)[ \t]*\**[ \t]*[：:][ \t]*\**[ \t]*([^\s*].*)$`)
+	unverifiedLineRe = regexp.MustCompile(`(?i)^\s*(?:[-*+]\s+)?\**\s*(?:没验成|not verified|unverified)\s*\**\s*[：:]\s*(.*)$`)
+	triedLabelRe     = regexp.MustCompile(`(?i)\**\s*(?:试过|tried)\s*\**\s*[：:]\s*\**`)
+	stuckLabelRe     = regexp.MustCompile(`(?i)\**\s*(?:卡在|卡点|stuck(?: on| at)?|blocked on|blocker)\s*\**\s*[：:]\s*\**`)
+	markerRe         = regexp.MustCompile(`(?i)^\s*(?:[-*+]\s+)?\**\s*(之前|之后|before|after)\s*\**\s*[：:]`)
 )
 
 func isFence(line string) bool { return strings.HasPrefix(strings.TrimSpace(line), "```") }
@@ -251,11 +251,11 @@ func groupsOf(evidence string) (groups int, paired bool) {
 	var seq []string
 	for _, l := range proseLines(evidence) {
 		if m := markerRe.FindStringSubmatch(l); m != nil {
-			seq = append(seq, m[1])
+			seq = append(seq, strings.ToLower(m[1]))
 		}
 	}
 	for i := 0; i < len(seq); i += 2 {
-		if i+1 >= len(seq) || seq[i] != "之前" || seq[i+1] != "之后" {
+		if i+1 >= len(seq) || !(seq[i] == "之前" && seq[i+1] == "之后" || seq[i] == "before" && seq[i+1] == "after") {
 			return len(seq) / 2, false
 		}
 		groups++
@@ -292,10 +292,10 @@ func toDoProblems(text string) []string {
 		last = trim(l)
 	}
 	if len(loose) > 0 {
-		problems = append(problems, fmt.Sprintf("要你做的事只放复选框（- [ ] …）、代码块和末尾那句，不放别的文字：「%s」", loose[0]))
+		problems = append(problems, fmt.Sprintf("要你做的事只放复选框（- [ ] …）、代码块和末尾那句（说「合并」即可 / Say \"merge\".），不放别的文字：「%s」", loose[0]))
 	}
 	if !closingRe.MatchString(last) {
-		problems = append(problems, "要你做的事的末尾要有「说「合并」即可」这一句")
+		problems = append(problems, "要你做的事的末尾要有「说「合并」即可」这一句（或 Say \"merge\".）")
 	}
 	return problems
 }
@@ -304,13 +304,13 @@ func riskProblems(text string) []string {
 	var problems []string
 	if !gateRe.MatchString(text) {
 		if gateAnyRe.MatchString(text) {
-			problems = append(problems, "合并风险的「门」写「双向」或「单向」：门：双向 / 单向。单向的写清退不回的是哪部分")
+			problems = append(problems, "合并风险的「门」写「双向」或「单向」：门：双向 / 单向（Gate: two-way / one-way）。单向的写清退不回的是哪部分")
 		} else {
-			problems = append(problems, "合并风险缺「门」一行：门：双向 / 单向。单向的写清退不回的是哪部分")
+			problems = append(problems, "合并风险缺「门」一行：门：双向 / 单向（Gate: two-way / one-way）。单向的写清退不回的是哪部分")
 		}
 	}
 	if !reachRe.MatchString(text) {
-		problems = append(problems, "合并风险缺「影响面」一行：影响面：一个词，可以再加一句合并后可能的连带后果")
+		problems = append(problems, "合并风险缺「影响面」一行：影响面：一个词（Impact: <非空>），可以再加一句合并后可能的连带后果")
 	}
 	bullets := 0
 	for _, l := range proseLines(text) {
@@ -371,6 +371,9 @@ func unverifiedProblems(content string) (count int, problems []string) {
 			problems = append(problems, fmt.Sprintf("证据里的「没验成」缺少卡点（「%s」）：写清「卡在：<卡在哪一步>」", body))
 		}
 	}
+	for i := range problems {
+		problems[i] += "（或 Not verified: <哪件>; Tried: <方法>; Stuck: <卡点>）"
+	}
 	return count, problems
 }
 
@@ -399,9 +402,9 @@ func StructureProblems(name, content, problem string) (problems []string, needsM
 		unverifiedCount, unverifiedErrs := unverifiedProblems(content)
 		switch {
 		case !paired:
-			problems = append(problems, "证据里的「之前」「之后」要成对：每组先「**之前**：…」再「**之后**：…」，同一个操作在基准分支和本分支各做一遍")
+			problems = append(problems, "证据里的「之前」「之后」要成对：每组先「**之前**：…」再「**之后**：…」（或 Before: … 再 After: …，同组不混语言），同一个操作在基准分支和本分支各做一遍")
 		case groups < items && unverifiedCount == 0:
-			problems = append(problems, fmt.Sprintf("问题有 %d 件，证据只有 %d 组之前 / 之后：没做的那几件在末尾写一行「没验成：<哪件>；试过：<试过的方法>；卡在：<卡在哪一步>」", items, groups))
+			problems = append(problems, fmt.Sprintf("问题有 %d 件，证据只有 %d 组之前 / 之后（Before / After）：没做的那几件在末尾写一行「没验成：<哪件>；试过：<试过的方法>；卡在：<卡在哪一步>」", items, groups))
 		}
 		problems = append(problems, unverifiedErrs...)
 	}
