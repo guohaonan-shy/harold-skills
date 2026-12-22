@@ -76,6 +76,45 @@ func TestBranchDiffRewriteBoundaryBinaryAndNewFiles(t *testing.T) {
 	}
 }
 
+func TestBranchDiffUsesRootRelativePathsFromSubdirectory(t *testing.T) {
+	p := docsWith(t, nil, nil, "")
+	dir := branchDiffRepo(t)
+	subdir := filepath.Join(dir, "dyna")
+	must(t, os.MkdirAll(subdir, 0o755))
+	content, err := os.ReadFile(filepath.Join(dir, "b.go"))
+	must(t, err)
+	must(t, os.WriteFile(filepath.Join(subdir, "[target].go"), content, 0o644))
+	diffCommit(t, dir, "base-files")
+	gitAt(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+	for _, name := range []string{"b.go", "dyna/[target].go"} {
+		must(t, os.WriteFile(filepath.Join(dir, name), []byte(strings.Join(strings.Split(string(content), "\n")[5:], "\n")), 0o644))
+	}
+	diffCommit(t, dir, "issue/10-parent")
+	root := readDiff(t, diffRun(p, newFake(open(10)), dir, "b.go", "dyna/[target].go"))
+	eq(t, len(root.Branches), 1)
+	eq(t, len(root.Branches[0].Files), 2)
+	for _, file := range root.Branches[0].Files {
+		eq(t, file.BaseLines, 10)
+		eq(t, file.Deleted, 5)
+		eq(t, file.Change, "rewritten")
+	}
+	for _, explicitDir := range []bool{true, false} {
+		t.Run(fmt.Sprintf("explicit-dir=%t", explicitDir), func(t *testing.T) {
+			args := []string{"issues", "branch-diff", p.docs, "b.go", "dyna/[target].go"}
+			if explicitDir {
+				args = append(args, "--dir", subdir)
+			} else {
+				t.Chdir(subdir)
+			}
+			r := runIO(p, func(io *app.IO) {
+				io.GH = func(string) issues.GH { return newFake(open(10)).gh }
+				io.Git = func(dir string) issues.GH { return issues.ExecRunner("git", dir) }
+			}, args...)
+			eq(t, readDiff(t, r), root)
+		})
+	}
+}
+
 func TestBranchDiffFailsClosed(t *testing.T) {
 	for _, scenario := range []string{"missing-base", "issues-api"} {
 		t.Run(scenario, func(t *testing.T) {

@@ -259,7 +259,7 @@ func branchDiffFiles(git GH, base, branch string, paths map[string]bool) ([]bran
 		if !paths[path] {
 			continue
 		}
-		tree, err := git([]string{"ls-tree", "-z", base, "--", ":(literal)" + path})
+		tree, err := git([]string{"ls-tree", "-z", base, "--", ":(top,literal)" + path})
 		if err != nil {
 			return nil, err
 		}
