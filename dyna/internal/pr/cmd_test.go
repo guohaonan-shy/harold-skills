@@ -967,7 +967,6 @@ func TestViewInfersRepoFromOriginAndValidatesArgs(t *testing.T) {
 		}
 		return "", fmt.Errorf("unexpected git args: %v", args)
 	}
-
 	out, errs, code := s.run("pr", "view", "42")
 	if code != 0 || out != `{"number":42}`+"\n" {
 		t.Fatalf("out=%q errs=%q code=%d", out, errs, code)
@@ -977,16 +976,30 @@ func TestViewInfersRepoFromOriginAndValidatesArgs(t *testing.T) {
 		t.Fatalf("unexpected gh call: %s", last)
 	}
 
-	s.git = func(args []string) (string, error) {
-		return "https://github.com/foo/bar.git\n", nil
-	}
-	out, errs, code = s.run("pr", "view", "42", "--fields", "state")
-	if code != 0 || out != `{"number":42}`+"\n" {
-		t.Fatalf("out=%q errs=%q code=%d", out, errs, code)
-	}
-	last = strings.Join(s.gh.calls[len(s.gh.calls)-1], " ")
-	if last != "pr view 42 --repo foo/bar --json state" {
-		t.Fatalf("unexpected gh call: %s", last)
+	for _, validOrigin := range []string{
+		"git@github.com:foo/bar.git\n",
+		"git@GitHub.COM:foo/bar\n",
+		"https://github.com/foo/bar.git\n",
+		"https://GitHub.COM/foo/bar/\n",
+		"https://token@github.com/foo/bar.git/\n",
+		"https://github.com:443/foo/bar.git\n",
+		"ssh://git@github.com/foo/bar.git\n",
+		"ssh://git@GitHub.COM:22/foo/bar\n",
+	} {
+		s.git = func(args []string) (string, error) {
+			if strings.Join(args, " ") == "remote get-url origin" {
+				return validOrigin, nil
+			}
+			return "", fmt.Errorf("unexpected git args: %v", args)
+		}
+		out, errs, code := s.run("pr", "view", "42", "--fields", "state")
+		if code != 0 || out != `{"number":42}`+"\n" {
+			t.Fatalf("origin %q: out=%q errs=%q code=%d", validOrigin, out, errs, code)
+		}
+		last := strings.Join(s.gh.calls[len(s.gh.calls)-1], " ")
+		if last != "pr view 42 --repo foo/bar --json state" {
+			t.Fatalf("origin %q: unexpected gh call: %s", validOrigin, last)
+		}
 	}
 
 	callsBefore := len(s.gh.calls)
@@ -998,12 +1011,38 @@ func TestViewInfersRepoFromOriginAndValidatesArgs(t *testing.T) {
 		t.Fatalf("expected explicit repo hint without calling gh: code=%d errs=%q calls=%d", code, errs, len(s.gh.calls)-callsBefore)
 	}
 
-	s.git = func(args []string) (string, error) {
-		return "not-a-remote-url\n", nil
-	}
-	_, errs, code = s.run("pr", "view", "42")
-	if code != 1 || !strings.Contains(errs, "<owner/repo> <pr>") || len(s.gh.calls) != callsBefore {
-		t.Fatalf("expected explicit repo hint for bad origin: code=%d errs=%q calls=%d", code, errs, len(s.gh.calls)-callsBefore)
+	for _, badOrigin := range []string{
+		"not-a-remote-url\n",
+		"https://gitlab.com/guohaonan-shy/harold-skills.git\n",
+		"git@gitlab.com:foo/bar.git\n",
+		"ssh://git@gitlab.com/foo/bar.git\n",
+		"https://github.com.evil.com/foo/bar.git\n",
+		"https://github.com@evil.com/foo/bar.git\n",
+		"evil@gitlab.com@github.com:foo/bar.git\n",
+		"https://github.com/group/sub/repo.git\n",
+		"git@github.com:group/sub/repo.git\n",
+		"ssh://git@github.com/group/sub/repo.git\n",
+		"https://github.com/only-owner\n",
+		"https://github.com/foo/bar/.git\n",
+		"https://github.com/foo/.git\n",
+		"https://github.com/foo/..\n",
+		"https://github.com/./bar\n",
+		"https://github.com/foo/bar?x=1\n",
+		"https://github.com/foo/bar#frag\n",
+		"https://github.com:8443/foo/bar.git\n",
+		"http://github.com/foo/bar.git\n",
+		"file:///Users/me/github.com/foo/bar\n",
+		"/Users/me/github.com/foo/bar\n",
+		"./foo/bar\n",
+		"github.com/foo/bar\n",
+	} {
+		s.git = func(args []string) (string, error) {
+			return badOrigin, nil
+		}
+		_, errs, code = s.run("pr", "view", "42")
+		if code != 1 || !strings.Contains(errs, "<owner/repo> <pr>") || len(s.gh.calls) != callsBefore {
+			t.Fatalf("origin %q: expected explicit repo hint without calling gh: code=%d errs=%q calls=%d", badOrigin, code, errs, len(s.gh.calls)-callsBefore)
+		}
 	}
 
 	for _, bad := range [][]string{

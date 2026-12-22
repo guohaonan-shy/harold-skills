@@ -636,6 +636,9 @@ func TestChecksInfersRepoFromOriginAndRejectsNoWaitWithTimeout(t *testing.T) {
 	}{
 		{"missing origin", func([]string) (string, error) { return "", errors.New("no remote") }},
 		{"unparseable origin", func([]string) (string, error) { return "bad-url", nil }},
+		{"gitlab https origin", func([]string) (string, error) { return "https://gitlab.com/guohaonan-shy/harold-skills.git\n", nil }},
+		{"nested group path", func([]string) (string, error) { return "https://github.com/group/sub/repo.git\n", nil }},
+		{"local path", func([]string) (string, error) { return "/tmp/github.com/foo/bar\n", nil }},
 	} {
 		out.Reset()
 		errb.Reset()

@@ -223,24 +223,63 @@ func (d Deps) readHeadRefSHA(headRepo, headRefName string) (string, error) {
 
 func parseGitHubRepo(remoteURL string) string {
 	s := strings.TrimSpace(remoteURL)
-	s = strings.TrimSuffix(s, "/")
-	s = strings.TrimSuffix(s, ".git")
-	if i := strings.Index(s, "://"); i >= 0 {
-		s = s[i+3:]
-	}
-	if i := strings.Index(s, "@"); i >= 0 {
-		s = s[i+1:]
-	}
-	s = strings.ReplaceAll(s, ":", "/")
-	parts := strings.Split(s, "/")
-	if len(parts) < 2 {
+	if s == "" {
 		return ""
 	}
-	owner, name := parts[len(parts)-2], parts[len(parts)-1]
-	if owner == "" || name == "" {
+	var path string
+	if strings.Contains(s, "://") {
+		u, err := url.Parse(s)
+		if err != nil || u.RawQuery != "" || u.Fragment != "" || u.RawPath != "" {
+			return ""
+		}
+		port := u.Port()
+		switch strings.ToLower(u.Scheme) {
+		case "https":
+			if port != "" && port != "443" {
+				return ""
+			}
+		case "ssh":
+			if port != "" && port != "22" && port != "443" {
+				return ""
+			}
+		default:
+			return ""
+		}
+		if !strings.EqualFold(u.Hostname(), "github.com") {
+			return ""
+		}
+		path = strings.TrimPrefix(u.Path, "/")
+	} else {
+		host, p, ok := strings.Cut(s, ":")
+		if !ok || strings.Contains(host, "/") {
+			return ""
+		}
+		if user, h, hasAt := strings.Cut(host, "@"); hasAt {
+			if user == "" || strings.ContainsAny(h, "@:") {
+				return ""
+			}
+			host = h
+		}
+		if !strings.EqualFold(host, "github.com") {
+			return ""
+		}
+		path = strings.TrimPrefix(p, "/")
+	}
+	path = strings.TrimSuffix(path, "/")
+	path = strings.TrimSuffix(path, ".git")
+	parts := strings.Split(path, "/")
+	if len(parts) != 2 {
 		return ""
 	}
-	return owner + "/" + name
+	owner, name := parts[0], parts[1]
+	if owner == "." || owner == ".." || name == "." || name == ".." {
+		return ""
+	}
+	repo := owner + "/" + name
+	if !repoRe.MatchString(repo) {
+		return ""
+	}
+	return repo
 }
 
 func (d Deps) localRemoteHeadSHA(headRepo, headRefName string) string {
