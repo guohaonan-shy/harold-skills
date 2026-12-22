@@ -12,6 +12,21 @@ const skill = (name) => readFileSync(join(root, 'skills/engineering', name, 'SKI
 const front = (md) => md.match(/^---\n([\s\S]*?)\n---\n/)[1];
 const body = (md) => md.replace(/^---\n[\s\S]*?\n---\n/, '');
 const NAMES = ['issue-dispatch', 'issue-session', 'issue-triage'];
+
+test('issue-triager：在途分支检查在查关系或定位文件后运行，按优先级和分支类型分流', () => {
+  const md = readFileSync(join(root, 'agents/issue-triager.md'), 'utf8');
+  const steps = md.slice(md.indexOf('## 五步'), md.indexOf('## 建议去向'));
+  const first = steps.slice(0, steps.indexOf('\n2. '));
+  assert.match(first, /dyna issues branch-diff <docs> <文件>\.\.\. --exclude-issue <号>/);
+  assert.match(first, /点名文件[\s\S]*第 1 步/);
+  assert.match(first, /第 3\/4 步[\s\S]*定位[\s\S]*立即补跑/);
+  assert.match(first, /`deleted` \/ `renamed` \/ `rewritten`/);
+  assert.match(first, /issue\/<N>-\*[\s\S]*P2 \/ P3[\s\S]*`relations`[\s\S]*`blocked_by`[\s\S]*强制 `triage`/);
+  assert.match(first, /P0 \/ P1[\s\S]*不挡[\s\S]*先修主分支，另开移植 issue/);
+  assert.match(first, /release\/\*[\s\S]*不标 `blocked_by`[\s\S]*P2 \/ P3[\s\S]*`triage`[\s\S]*分支与文件[\s\S]*P0 \/ P1 同上/);
+  assert.match(first, /`modified`[\s\S]*私有笔记[\s\S]*不挡[\s\S]*不改去向/);
+  assert.ok(dynaCommands().has('issues branch-diff'));
+});
 const OLD_STATES = ['待验证', '验证中', '审核中', '待设计', '设计中', '待实现', '实现中', '搁置'];
 
 test('文中写到的 issues 命令都是命令行认得的，已删的命令一条也不写', () => {

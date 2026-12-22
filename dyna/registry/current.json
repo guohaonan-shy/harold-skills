@@ -3143,6 +3143,62 @@
       ]
     },
     {
+      "command": "issues branch-diff",
+      "module": "issues",
+      "use": "branch-diff <docs> <file>...",
+      "summary": "只读检查在途 issue / release 分支对目标文件的删除、重命名、重写与修改，输出 JSON（不拉取远端）",
+      "caller": "session",
+      "next": "dyna issues read <docs> <号>",
+      "args": [
+        {
+          "name": "docs",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "file",
+          "kind": "positional",
+          "required": true,
+          "variadic": true
+        },
+        {
+          "name": "dir",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "git 工作目录，默认当前目录"
+        },
+        {
+          "name": "exclude-issue",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "排除本 issue 自身分支（数字号或 KEY-123）"
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "覆盖目标代码仓库 owner/repo（多仓库时选择对应主分支）"
+        }
+      ]
+    },
+    {
       "command": "issues candidates",
       "module": "issues",
       "use": "candidates <docs> [limit]",
