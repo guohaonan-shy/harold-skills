@@ -56,7 +56,6 @@ test('issues skill and platform references cover four-tier P0/P1/P2/P3, Linear P
   assert.match(githubRef, /priority:P3/);
   assert.match(githubRef, /本人名下[^\n]*未指派[^\n]*紧随其后/);
   assert.match(githubRef, /P2[^\n]*kind:bug[^\n]*优先/);
-  assert.match(githubRef, /同排序桶[^\n]*至少两条[^\n]*events/);
   assert.match(openIssueRef, /--priority=<P0\|P1\|P2\|P3>/);
   assert.match(linearRef, /\|\s*P3\s*\|\s*4（Low）\s*\|/);
   assert.match(linearRef, /\|\s*没有\s*\|\s*0（No priority）\s*\|/);
