@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 // Titles are the headings of the sections.
@@ -35,6 +36,10 @@ var Titles = map[string]string{
 	"evidence":  "证据",
 	"risk":      "合并风险",
 	"your-todo": "要你做的事",
+}
+
+var englishTitles = map[string]string{
+	"problem": "Problem", "outline": "Outline", "evidence": "Evidence", "risk": "Merge risk", "your-todo": "Your to-do",
 }
 
 // Sections are the section keys in the order they appear.
@@ -91,10 +96,54 @@ func parse(body string, names []string) parsed {
 // strip is the section content without the heading this package adds; a writer that included it anyway is forgiven.
 func strip(name, text string) string {
 	t := trim(text)
-	if h := heading(name); strings.HasPrefix(t, h) {
-		return trim(t[len(h):])
+	if headingLanguage(name, t) != "" {
+		_, rest, _ := strings.Cut(t, "\n")
+		return trim(rest)
 	}
 	return t
+}
+
+func headingLanguage(name, text string) string {
+	first, _, _ := strings.Cut(trim(text), "\n")
+	if first == heading(name) {
+		return "zh"
+	}
+	if strings.EqualFold(first, "## "+englishTitles[name]) {
+		return "en"
+	}
+	return ""
+}
+
+func contentLanguage(name, text string) string {
+	if lang := headingLanguage(name, text); lang != "" {
+		return lang
+	}
+	text = commentRe.ReplaceAllString(text, "")
+	text = imageRe.ReplaceAllString(text, "")
+	text = linkRe.ReplaceAllString(text, "]")
+	text = autoLinkRe.ReplaceAllString(text, "")
+	text = urlRe.ReplaceAllString(text, "")
+	text = withoutCode(text)
+	var prose []string
+	for _, line := range strings.Split(text, "\n") {
+		if !tableLineRe.MatchString(line) {
+			prose = append(prose, line)
+		}
+	}
+	text = strings.Join(prose, "\n")
+	english := false
+	for _, r := range text {
+		if unicode.Is(unicode.Han, r) {
+			return "zh"
+		}
+		if r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' {
+			english = true
+		}
+	}
+	if english {
+		return "en"
+	}
+	return ""
 }
 
 func unknownSection(name string) error {
@@ -118,10 +167,37 @@ func GetSection(body, name string) (text string, ok bool, err error) {
 // earlier layout are dropped. Empty content removes the section. A section whose shape is wrong is refused with a
 // *StructureError, before anything is built.
 func SetSection(body, name, content string) (string, error) {
+	return SetSectionWithLang(body, name, content, "")
+}
+
+// SetSectionWithLang accepts zh, en, or an empty language for automatic heading detection.
+// An explicit language applies to every section; automatic writes preserve other sections’ headings.
+func SetSectionWithLang(body, name, content, lang string) (string, error) {
+	if lang != "" && lang != "zh" && lang != "en" {
+		return "", fmt.Errorf("invalid --lang %q; use zh or en", lang)
+	}
 	if !validSection(name) {
 		return "", unknownSection(name)
 	}
 	current := parse(body, Sections)
+	languages := map[string]string{}
+	for _, n := range Sections {
+		languages[n] = headingLanguage(n, current.text[n])
+	}
+	detected := contentLanguage(name, content)
+	if detected == "" {
+		for _, n := range Sections {
+			if n != name && languages[n] != "" {
+				detected = languages[n]
+				break
+			}
+		}
+	}
+	if detected == "" {
+		detected = "zh"
+	}
+	languages[name] = detected
+
 	if s := strip(name, content); s != "" {
 		if problems, needsMenu := StructureProblems(name, s, strip("problem", current.text["problem"])); len(problems) > 0 {
 			return "", &StructureError{Section: name, Problems: problems, NeedsMenu: needsMenu}
@@ -154,7 +230,15 @@ func SetSection(body, name, content string) (string, error) {
 	var out []string
 	for _, n := range Sections {
 		if sections[n] != "" {
-			out = append(out, fmt.Sprintf("%s\n%s\n\n%s\n%s", openMark(n), heading(n), sections[n], closeMark(n)))
+			h := heading(n)
+			chosen := languages[n]
+			if lang != "" {
+				chosen = lang
+			}
+			if chosen == "en" {
+				h = "## " + englishTitles[n]
+			}
+			out = append(out, fmt.Sprintf("%s\n%s\n\n%s\n%s", openMark(n), h, sections[n], closeMark(n)))
 		}
 	}
 	if rest != "" {

@@ -48,3 +48,18 @@
 - **已经定了的事不进描述**：你在 review 里批的事，合并时随 review loop 的归档评论贴在 PR 上（每轮一条，带你的批示原话）；Claude 照规则或夜里按推荐定的事不写。决定本身不写，它改变的东西照常写：方案多做的一块画进概要，合并后会带来的风险写进合并风险。
 - **要你做的事**：只放只有人能做的两类复选框；都没有，这一节就只有「说『合并』即可」。还没批的决定题、术语表缺的词不放（前者在会话里定完，后者在 review 汇报的折叠区）。
 - **五节之外只留 `Refs <owner>/<repo>#<号>`**：每个关联的 issue 一行，开 draft PR 时 `dyna pr open` 写的，让 issue 和 PR 互相点得到，保留，不算超出模板。不加署名行（如「🤖 Generated with Claude Code」）。
+
+
+### 英文 PR 描述
+
+英文沿用上面的五节用途与门禁，标题和结构标签对照如下：
+
+| 节名 | 英文标题 | 规范标签 |
+|---|---|---|
+| problem | `## Problem` | — |
+| outline | `## Outline` | — |
+| evidence | `## Evidence` | `Before: …` / `After: …`；`Not verified: <哪件>; Tried: <方法>; Stuck: <卡点>` |
+| risk | `## Merge risk` | `Gate: two-way` 或 `Gate: one-way`；`Impact: <影响面>` |
+| your-todo | `## Your to-do` | 末尾 `Say "merge".` |
+
+`dyna pr body set` 自动识别标题语言；可用 `--lang en` 或 `--lang zh` 将整份描述的节标题统一为指定语言。未指定时，已有其他节保留原有标题语言。
