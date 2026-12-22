@@ -473,3 +473,98 @@ func TestHealthJSONHasExactlyTheContractedFields(t *testing.T) {
 		}
 	}
 }
+
+func TestHealthExemptsExpectedExitCodesInCallLogButAlertsOnRealFailures(t *testing.T) {
+	h := newScanHome(t)
+	h.session("p", "s1", app(1), ago(day))
+	var lines []string
+	// eval replay: 1, 3, 4 exempted (10 calls)
+	for _, code := range []int{1, 1, 1, 1, 3, 3, 3, 4, 4, 4} {
+		lines = append(lines, callAt("s1", app(1), "eval replay", code))
+	}
+	// eval route: 1 exempted (10 calls)
+	for i := 0; i < 10; i++ {
+		lines = append(lines, callAt("s1", app(1), "eval route", 1))
+	}
+	// eval ablate: 4 exempted (10 calls)
+	for i := 0; i < 10; i++ {
+		lines = append(lines, callAt("s1", app(1), "eval ablate", 4))
+	}
+	// pr body set: 10× exit 2 (exempted) + 1× exit 1 (real error -> 1/11 = 9% < 20%)
+	for i := 0; i < 10; i++ {
+		lines = append(lines, callAt("s1", app(1), "pr body set", 2))
+	}
+	lines = append(lines, callAt("s1", app(1), "pr body set", 1))
+	// pr candidates submit: 10× exit 2 (exempted)
+	for i := 0; i < 10; i++ {
+		lines = append(lines, callAt("s1", app(1), "pr candidates submit", 2))
+	}
+	writeCallLog(t, h, "2026-12", lines...)
+
+	got, _ := h.healthJSON()
+	if len(got.DynaAlerts) != 0 {
+		t.Fatalf("expected no alerts when only exempted codes and <20%% real errors, got %+v", got.DynaAlerts)
+	}
+
+	// Add non-exempt failures: pr body set reaches 3/13 (23%), eval replay 3/13 (23%),
+	// eval route 3/13 (23%), eval ablate 3/13 (23%), pr candidates submit 3/13 (23%).
+	lines = append(lines,
+		callAt("s1", app(1), "pr body set", 1),
+		callAt("s1", app(1), "pr body set", 1),
+		callAt("s1", app(1), "eval replay", 2),
+		callAt("s1", app(1), "eval replay", 5),
+		callAt("s1", app(1), "eval replay", 2),
+		callAt("s1", app(1), "eval route", 2),
+		callAt("s1", app(1), "eval route", 5),
+		callAt("s1", app(1), "eval route", 2),
+		callAt("s1", app(1), "eval ablate", 1),
+		callAt("s1", app(1), "eval ablate", 2),
+		callAt("s1", app(1), "eval ablate", 5),
+		callAt("s1", app(1), "pr candidates submit", 1),
+		callAt("s1", app(1), "pr candidates submit", 1),
+		callAt("s1", app(1), "pr candidates submit", 1),
+	)
+	writeCallLog(t, h, "2026-12", lines...)
+
+	got, _ = h.healthJSON()
+	want := map[string]bool{
+		"pr body set":          true,
+		"eval replay":          true,
+		"eval route":           true,
+		"eval ablate":          true,
+		"pr candidates submit": true,
+	}
+	if len(got.DynaAlerts) != len(want) {
+		t.Fatalf("dyna_alerts = %+v", got.DynaAlerts)
+	}
+	for _, a := range got.DynaAlerts {
+		if !want[a.Command] || a.Calls != 13 || a.Errors != 3 {
+			t.Fatalf("unexpected alert %+v (want calls=13 errors=3)", a)
+		}
+	}
+}
+
+func TestHealthTranscriptFallbackUsesOnlyCheckCommandsWhitelist(t *testing.T) {
+	h := newScanHome(t)
+	var recs []rec
+	for i := 0; i < 10; i++ {
+		id := fmt.Sprintf("b%d", i)
+		recs = append(recs,
+			asst(id, opus, "2026-12-06T10:00:00Z", usage(1, 0, 0, 1), bash(id+"-t", "dyna eval replay --case x")),
+			toolResult("2026-12-06T10:00:01Z", id+"-t", "failed", true),
+		)
+	}
+	for i := 0; i < 10; i++ {
+		id := fmt.Sprintf("c%d", i)
+		recs = append(recs,
+			asst(id, opus, "2026-12-06T10:01:00Z", usage(1, 0, 0, 1), bash(id+"-t", "dyna spec skill-lint --changed origin/main")),
+			toolResult("2026-12-06T10:01:01Z", id+"-t", "lint failed", true),
+		)
+	}
+	h.session("p", "transcript-only", app(1), ago(day), recs...)
+
+	got, _ := h.healthJSON()
+	if len(got.DynaAlerts) != 1 || got.DynaAlerts[0].Command != "eval replay" || got.DynaAlerts[0].Calls != 10 || got.DynaAlerts[0].Errors != 10 {
+		t.Fatalf("transcript fallback dyna_alerts = %+v", got.DynaAlerts)
+	}
+}

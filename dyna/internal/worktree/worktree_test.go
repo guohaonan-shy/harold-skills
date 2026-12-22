@@ -338,6 +338,61 @@ func TestAddANewBranchNeedsABaseAndSaysSo(t *testing.T) {
 	}
 }
 
+func TestAddBaseAcceptsOriginPrefixAndGuidesCommitSHA(t *testing.T) {
+	f := newProject(t)
+
+	out, err := run("add", "26-origin-prefix", "--repo", f.main, "--base", "origin/main")
+	if err != nil {
+		t.Fatalf("--base origin/main failed: %v %s", err, out)
+	}
+	wt := strings.TrimSpace(out)
+	if sh(t, wt, "rev-parse", "HEAD") != sh(t, f.main, "rev-parse", "origin/main") {
+		t.Fatal("worktree should start at origin/main")
+	}
+
+	out, err = run("add", "27-leading-space", "--repo", f.main, "--base", "  origin/main")
+	if err != nil {
+		t.Fatalf("--base with leading space failed: %v %s", err, out)
+	}
+	if sh(t, strings.TrimSpace(out), "rev-parse", "HEAD") != sh(t, f.main, "rev-parse", "origin/main") {
+		t.Fatal("worktree should start at origin/main")
+	}
+
+	_, err = run("add", "28-double-prefix", "--repo", f.main, "--base", "origin/origin/main")
+	if err == nil || !strings.Contains(err.Error(), "origin/origin/main") {
+		t.Fatalf("expected only one origin/ stripped, got: %v", err)
+	}
+
+	for _, empty := range []string{"  ", "origin/"} {
+		_, err = run("add", "29-empty", "--repo", f.main, "--base", empty)
+		var ne *nexterr.Error
+		if !errors.As(err, &ne) || !strings.Contains(ne.Msg, "--base") {
+			t.Fatalf("--base %q should fail as missing base, got %#v", empty, err)
+		}
+	}
+
+	for _, sha := range []string{"2e6a1f14d4724463", "2E6A1F1", "origin/2e6a1f14d4724463"} {
+		_, err = run("add", "30-sha", "--repo", f.main, "--base", sha)
+		var ne *nexterr.Error
+		want := strings.TrimPrefix(sha, "origin/")
+		if !errors.As(err, &ne) || !strings.Contains(ne.Msg, "--detach --at "+want) || !strings.Contains(ne.Next, "--detach --at "+want) {
+			t.Fatalf("--base %q should guide --detach --at %s, got %#v", sha, want, err)
+		}
+	}
+
+	// A real remote branch whose name happens to be 7-40 hex characters still works normally.
+	sh(t, f.main, "branch", "deadbeef")
+	sh(t, f.main, "push", "-q", "origin", "deadbeef")
+	sh(t, f.main, "branch", "-q", "-D", "deadbeef")
+	out, err = run("add", "31-hex-branch", "--repo", f.main, "--base", "deadbeef")
+	if err != nil {
+		t.Fatalf("existing hex remote branch should succeed: %v %s", err, out)
+	}
+	if sh(t, strings.TrimSpace(out), "rev-parse", "HEAD") != sh(t, f.main, "rev-parse", "origin/deadbeef") {
+		t.Fatal("hex branch worktree should start at origin/deadbeef")
+	}
+}
+
 func TestAddFromInsideALinkedWorktreePutsTheNewOneBesideTheMainCheckout(t *testing.T) {
 	f := newProject(t)
 	out, err := run("add", "20-one", "--repo", f.main, "--base", "main")

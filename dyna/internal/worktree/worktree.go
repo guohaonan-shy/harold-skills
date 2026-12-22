@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -157,7 +158,7 @@ func addCommand(d Deps) *cobra.Command {
 		})
 	c.Args = cobra.MaximumNArgs(1)
 	c.Flags().String("repo", "", repoUsage)
-	c.Flags().String("base", "", "基准分支（DEVELOPMENT.md「分支」节写的）；新建分支或游离 worktree 时从 origin/<基准分支> 起，必须给")
+	c.Flags().String("base", "", "基准分支（DEVELOPMENT.md「分支」节写的，带不带 origin/ 前缀均可）；新建分支或游离 worktree 时从 origin/<基准分支> 起，必须给")
 	c.Flags().String("branch", "", "分支名；不给就是 issue/<名字>（issue 已经有分支就写它；省略名字复用已有 worktree 时需给它或 --detach）")
 	c.Flags().String("path", "", "worktree 的路径；不给就是 <主 checkout 的上一级>/<仓库名>-worktrees/<名字>（省略名字复用已有 worktree 时必须给）")
 	c.Flags().Bool("detach", false, "不建分支，游离在 origin/<基准分支> 上（triage 会话用）")
@@ -349,13 +350,20 @@ func resolveCommit(main, rev string) (string, error) {
 	return "", nexterr.New("核对提交号（合并提交看 dyna pr view），再重跑 dyna worktree add", "本地和 origin 都找不到提交 %s，没有建 worktree", rev)
 }
 
+var commitSHARe = regexp.MustCompile(`(?i)^[0-9a-f]{7,40}$`)
+
 // baseRef is origin/<base>, which must exist.
 func baseRef(main, base, next string) (string, error) {
+	base = strings.TrimPrefix(strings.TrimSpace(base), "origin/")
 	if base == "" {
 		return "", nexterr.New(next, "要新建分支（或游离 worktree），--base 要给：从 origin/<基准分支> 起；基准分支看 DEVELOPMENT.md「分支」节")
 	}
 	ref := "origin/" + base
 	if !refExists(main, "refs/remotes/"+ref) {
+		if commitSHARe.MatchString(base) {
+			return "", nexterr.New("dyna worktree add <名字> --repo "+main+" --detach --at "+base,
+				"%s 不存在，%s 看起来是提交号；若要检出某个提交，请改用 --detach --at %s，没有建 worktree", ref, base, base)
+		}
 		return "", nexterr.New("git -C "+main+" fetch origin，再重跑 dyna worktree add", "%s 不存在，没有建 worktree", ref)
 	}
 	return ref, nil

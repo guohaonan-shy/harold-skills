@@ -397,3 +397,54 @@ func TestLocalStageAndCommentIndexCoexist(t *testing.T) {
 		t.Fatalf("expected error on corrupted JSON, got nil")
 	}
 }
+
+func TestNoteCommentFlagSupportsBothPlatformsAndValidatesInputs(t *testing.T) {
+	// GitHub with --comment and --supersede
+	p := docsWith(t, nil, nil, "")
+	i := open(50, "status:triage")
+	i.Comments = []comment{
+		{ID: "IC_human", URL: "https://github.com/o/r/issues/50#issuecomment-501", Body: "同事回复", CreatedAt: "2026-01-01T00:01:00Z"},
+		{ID: "IC_old", URL: "https://github.com/o/r/issues/50#issuecomment-502", Body: "旧草稿", CreatedAt: "2026-01-01T00:02:00Z"},
+	}
+	must(t, issues.RecordComment(p.docs, "50", "502", "2026-01-01T00:02:00Z"))
+	f := newFake(i)
+
+	r := run(p, f, "note", p.docs, "50", "--comment=进度更新", "--supersede")
+	eq(t, r.code, 0, r.err)
+	mustMatch(t, `#50: 已删除 1 条旧 idea-loop 评论`, r.out)
+	eq(t, len(i.Comments), 2)
+	eq(t, i.Comments[0].Body, "同事回复")
+	eq(t, i.Comments[1].Body, "进度更新")
+
+	// Linear with --comment and --supersede
+	pl := docsWith(t, nil, str(linearStageTracker), "")
+	srv := newFakeLinearServer()
+	it := srv.addIssue("FA-50", 50, "内联评论", "Backlog", []string{"triage"})
+	it.Comments = []fakeLinearComment{
+		{ID: "c-human", Body: "同事回复", CreatedAt: "2026-01-01T00:01:00Z"},
+		{ID: "c-old", Body: "旧草稿", CreatedAt: "2026-01-01T00:02:00Z"},
+	}
+	must(t, issues.RecordComment(pl.docs, "FA-50", "c-old", "2026-01-01T00:02:00Z"))
+
+	rl := runLinear(pl, nil, nil, srv, "note", pl.docs, "FA-50", "--comment=进度更新", "--supersede")
+	eq(t, rl.code, 0, rl.err)
+	mustMatch(t, `FA-50: 已删除 1 条旧 idea-loop 评论`, rl.out)
+	eq(t, len(it.Comments), 2)
+	eq(t, it.Comments[0].ID, "c-human")
+	eq(t, it.Comments[1].Body, "进度更新")
+
+	// Mutual exclusion: both file and --comment (including empty --comment)
+	file := fileWith(t, "文件内容")
+	refused(t, run(p, f, "note", p.docs, "50", file, "--comment=内联"), `不能同时传.*二选一`)
+	refused(t, run(p, f, "note", p.docs, "50", file, "--comment="), `不能同时传.*二选一`)
+	refused(t, runLinear(pl, nil, nil, srv, "note", pl.docs, "FA-50", file, "--comment=内联"), `不能同时传.*二选一`)
+
+	// Missing both and blank --comment
+	refused(t, run(p, f, "note", p.docs, "50"), `usage: dyna issues note.*--comment`)
+	refused(t, run(p, f, "note", p.docs, "50", "--comment=   "), `评论是空的.*--comment`)
+	refused(t, runLinear(pl, nil, nil, srv, "note", pl.docs, "FA-50", "--comment="), `评论是空的.*--comment`)
+
+	// Missing file points user to --comment
+	refused(t, run(p, f, "note", p.docs, "50", "这是一段短评论"), `没有正文文件「这是一段短评论」.*--comment`)
+	refused(t, runLinear(pl, nil, nil, srv, "note", pl.docs, "FA-50", "这是一段短评论"), `没有正文文件「这是一段短评论」.*--comment`)
+}

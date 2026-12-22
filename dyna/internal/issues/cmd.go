@@ -236,6 +236,30 @@ func linearRef(v, what string) (spec.IssueRef, error) {
 	return spec.IssueRef{Key: v}, nil
 }
 
+const noteUsage = "usage: dyna issues note <docs> <issue 号> (<正文文件> | --comment=<文字>) [--supersede]"
+
+func noteText(file string, hasFile bool, comment string, hasComment bool) (string, error) {
+	switch {
+	case hasFile && hasComment:
+		return "", fmt.Errorf("<正文文件> 和 --comment 不能同时传，请二选一：%s", noteUsage)
+	case hasComment:
+		if strings.TrimSpace(comment) == "" {
+			return "", fmt.Errorf("评论是空的（--comment 不能为空）：%s", noteUsage)
+		}
+		return comment, nil
+	case !hasFile:
+		return "", fmt.Errorf("%s", noteUsage)
+	}
+	if file == "" {
+		return "", fmt.Errorf("没有正文文件「」；直接传短评论请用 --comment（%s）", noteUsage)
+	}
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return "", fmt.Errorf("没有正文文件「%s」；直接传短评论请用 --comment（%s）", file, noteUsage)
+	}
+	return string(b), nil
+}
+
 func bodyFile(file string) (string, error) {
 	if file == "" {
 		return "", fmt.Errorf("没有正文文件「」")
@@ -844,22 +868,23 @@ func Command(d Deps) *cobra.Command {
 			return nil
 		})
 
-	note := leaf("note <docs> <n> <body-file>", "在 #n 上发干净评论（正文零标记，comment ID 记进 <docs>/raw/issues/<号>.json）；带 --supersede 时发出成功后自动删除此前由 idea-loop 发出的旧评论", sess,
+	note := leaf("note <docs> <n> [body-file]", "在 #n 上发干净评论（正文零标记，comment ID 记进 <docs>/raw/issues/<号>.json）：长评论传 <正文文件>，短评论传 --comment=<文字>（二选一）；带 --supersede 时发出成功后自动删除此前由 idea-loop 发出的旧评论", sess,
 		"dyna issues show <docs> <n>", func(cmd *cobra.Command, args []string) error {
 			s, err := d.open(cmd, "note", arg(args, 0), "")
 			if err != nil {
 				return err
 			}
-			if len(args) < 3 {
-				return fmt.Errorf("usage: dyna issues note <docs> <issue 号> <正文文件> [--supersede]")
+			if len(args) < 2 {
+				return fmt.Errorf("%s", noteUsage)
+			}
+			comment, _ := cmd.Flags().GetString("comment")
+			text, err := noteText(arg(args, 2), len(args) >= 3, comment, cmd.Flags().Changed("comment"))
+			if err != nil {
+				return err
 			}
 			supersede, _ := cmd.Flags().GetBool("supersede")
 			if s.linear {
 				r, err := ref(args[1], "issue")
-				if err != nil {
-					return err
-				}
-				text, err := bodyFile(args[2])
 				if err != nil {
 					return err
 				}
@@ -894,10 +919,6 @@ func Command(d Deps) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			text, err := bodyFile(args[2])
-			if err != nil {
-				return err
-			}
 			rawURL, err := NoteIssue(s.gh, n, text)
 			if err != nil {
 				return err
@@ -922,6 +943,7 @@ func Command(d Deps) *cobra.Command {
 			}
 			return nil
 		})
+	note.Flags().String("comment", "", "短评论文字（与 <正文文件> 二选一）")
 	note.Flags().Bool("supersede", false, "新评论发出成功后，自动删除该 issue 上此前由 idea-loop 发出的旧评论（绝不删除人手写评论）")
 
 	candidates := leaf("candidates <docs> [limit]", "JSON：没被挡路的 todo（或 triage、in-design）issue，按「我的优先、再按优先级（P0→P1→P2→P3→无）、再按等得久」排好；三态都返回本人名下在前、未指派紧随其后，assignee 逐条为 me 或 null；triage 未指派保留 P0 / P1 / P2，仅 P2 中 kind:bug 优先，P3 与无优先级不派；todo 与 in-design 不过滤；有类型时带小写 kind；父 issue（有子 issue）只在它 triage 时当 triage 候选取、别的状态不取，子 issue 只在父 issue 是 in-progress 时取；单仓库项目带基准分支 baseBranch（集成分支模式子 issue 为父集成分支，其余为主分支）", sess,

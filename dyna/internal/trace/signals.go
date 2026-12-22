@@ -23,7 +23,7 @@ type DynaUse struct {
 type dynaCall struct {
 	at      time.Time
 	command string
-	failed  bool
+	exit    int
 }
 
 // askToolName is the tool the AI asks an option card with; the human's answer comes back as the result of that call.
