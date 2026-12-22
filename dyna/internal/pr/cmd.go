@@ -158,6 +158,10 @@ func Command(d Deps) *cobra.Command {
 				if err != nil {
 					return err
 				}
+				lang, _ := cmd.Flags().GetString("lang")
+				if lang != "" && lang != "zh" && lang != "en" {
+					return fmt.Errorf("invalid --lang %q; use zh or en", lang)
+				}
 				name, file := arg(args, 2), arg(args, 3)
 				if !validSection(name) {
 					return usage(use)
@@ -173,7 +177,7 @@ func Command(d Deps) *cobra.Command {
 				if err != nil {
 					return err
 				}
-				next, err := SetSection(current, name, string(content))
+				next, err := SetSectionWithLang(current, name, string(content), lang)
 				if err != nil {
 					return d.withMenu(err)
 				}
@@ -184,6 +188,12 @@ func Command(d Deps) *cobra.Command {
 				return nil
 			}),
 	)
+
+	for _, cmd := range body.Commands() {
+		if cmd.Name() == "set" {
+			cmd.Flags().String("lang", "", "节标题语言：zh 或 en；留空自动判定，显式指定统一全部节标题")
+		}
+	}
 
 	loop := registry.Group("loop", "一个 PR 的 review loop 文件（.tmp/review-loop/<PR>.md）：下一轮号、哪些没处理、合并时存档到 PR")
 	loop.AddCommand(
