@@ -70,7 +70,7 @@ test('issue-dispatch: explicit parameters take precedence, missing parameters fa
   assert.match(step, /`dispatch` 是 `null`（空档，或表里没覆盖的时间[^）]*）就不派，这一轮只做第 3 步的跳过和对账/);
   const candidates = dispatch.split('\n').find((l) => /\*\*取候选\*\*/.test(l));
   assert.match(candidates, /dyna issues candidates <docs> --state=<状态>/);
-  assert.match(candidates, /去掉本项目的同号会话/, 'skip sessions that already exist before taking candidates');
+  assert.match(candidates, /references\/workspace-handoff.md[^\n]*按目标阶段去重/, 'deduplicate workspaces for the target stage before dispatch');
 });
 
 test('issue-dispatch: todo period or explicit night mode writes 夜间模式 into the prompt; a failed hand-over waits for the next round', () => {

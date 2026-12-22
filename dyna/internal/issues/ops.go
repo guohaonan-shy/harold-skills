@@ -1344,6 +1344,9 @@ func checkFlip(gh GH, docs, state string, ref spec.IssueRef, o FlipOpts) (flip, 
 			if rule, ok := sm.Rules[state]; !ok || rule.Unused {
 				return f, fmt.Errorf("%s：项目对照表把阶段「%s」标为不用", ref.Label(), state)
 			}
+			if err := checkHandoff(docs, f.cur, state, repos.IsTable(ReadTracker(docs))); err != nil {
+				return f, err
+			}
 			return f, nil
 		}
 		if !it.Open {
@@ -1386,6 +1389,9 @@ func checkFlip(gh GH, docs, state string, ref spec.IssueRef, o FlipOpts) (flip, 
 	}
 	if why := TransitionError(f.cur, state, t); why != "" {
 		return f, fmt.Errorf("%s：%s", ref.Label(), why)
+	}
+	if err := checkHandoff(docs, f.cur, state, multi); err != nil {
+		return f, err
 	}
 	if state == "done" && t.Parent && t.OpenSubs == 0 && !hasOpenPR(f.prs) {
 		whereRepo := issueRepo

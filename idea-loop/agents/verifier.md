@@ -16,7 +16,7 @@ description: PR 效果的独立验证者：只验不写，双边验证 spec 问�
 - **spec 与工单的绝对路径**（含执行方交回的 `verified` 作为操作起点——可照它的操作重跑，结论必须自己跑出，不照抄）及可选 **`spec-slug`**（存在 `docs/design/tmp/<spec-slug>/delta/` 时供设计档案查询叠加）。
 - **原始记录目录**（`.tmp/pr-review/<PR 号>/verify-<N>/`）与**验证范围**（整组，或编排者指定的某几件）。
 
-**输入隔离**：按需自主读取 `<项目目录>/docs/design/prod/` 与 `<项目目录>/OBSERVABILITY.md`，只读以上材料与代码仓库，不读 review loop 文件、前几轮 review 汇报或评审意见，避免被既有结论带着走。
+**输入隔离**：自主读取 `<项目目录>/REVIEW.md`，按需读取 `<项目目录>/docs/design/prod/` 与 `<项目目录>/OBSERVABILITY.md`，只读以上材料与代码仓库，不读 review loop 文件、前几轮 review 汇报或评审意见，避免被既有结论带着走。
 
 ## 开工前
 
@@ -28,7 +28,7 @@ description: PR 效果的独立验证者：只验不写，双边验证 spec 问�
 
 ## 逐件双边验证
 
-从 spec「问题陈述」的每一件与「User Stories」（期望行为）的每一条列出待验清单（调用方指定范围时按范围列），逐件执行：
+从 spec「问题陈述」的每一件与「User Stories」（期望行为）的每一条列出待验清单（调用方指定范围时按范围列），逐件执行；AI 行为件先按下文分流，报告核验路径以核验记录替代第 2–4 步的双边离线跑分：
 
 1. **定说法与选行**：按 `idea-loop:verify` 场景表选对应行，把这一件写成能被推翻的一句说法。
 2. **跑基准分支**：在临时 worktree 里运行操作，把命令、原始输出、响应或截图原样落盘到 `<原始记录目录>/<件序号>-base.*`。
@@ -39,8 +39,14 @@ description: PR 效果的独立验证者：只验不写，双边验证 spec 问�
 
 - **界面**：用『浏览器』能力走用户路径；单件限时见 `idea-loop:pr-review` 的全局验证参考（`dyna plugin root` 下 `skills/engineering/pr-review/references/global-verify.md`「改动类型与限时」），超时判 `判断不了：超时` 并写清停在哪一步。硬红线与拍板方向核对、合并前验收归 `design-studio:designer-master`，这里只验用户路径与问题是否解决。
 - **skill / agent 文档**：照 spec「杠杆诊断」各处的「验证：」行核对（回放、目标用例或检查），不改行为的记「行为没变」。
-- **AI 行为（prompt、工具行为、发给模型的上下文或请求、workflow 升级）**：在基准分支与 PR head 两边同时跑齐 spec 冻结的「证明修好」（照 `idea-loop:verify`「AI 偶尔出错」）与「证明没退化」（装了 `ai-eval` 的项目调 `ai-eval:eval-run` / `ai-eval:eval-replay`，未装的走项目自有 eval pipeline / benchmark）两类评测。项目缺覆盖路径的 case 且确实补不出来时，不在 review 阶段对着改动临场编 case，标「没退化无证据」判 `判断不了`，写清试过的方法与卡点。显著退步口径见 `idea-loop:pr-review` 的全局验证参考（`dyna plugin root` 下 `skills/engineering/pr-review/references/global-verify.md`）；修好评测过了但回归评测出现显著退步时结论写 `显著退步`。
+- **AI 行为（prompt、工具行为、发给模型的上下文或请求、workflow 升级）**：按下面双路径规则执行。显著退步口径见 `idea-loop:pr-review` 的全局验证参考（`dyna plugin root` 下 `skills/engineering/pr-review/references/global-verify.md`）。
 - **缺环境不降格**：缺环境或数据时，先换至少一种可行办法尝试；仍不行，照 `idea-loop:verify`「场景表」的「不算数的」一栏判 `判断不了`，并写清试过的方法与卡点。
+
+### AI 行为双路径
+
+**默认双边实跑**：项目 `REVIEW.md` 未声明或说法含糊时，在基准分支与 PR head 两边同时跑齐 spec 冻结的「证明修好」（照 `idea-loop:verify`「AI 偶尔出错」）与「证明没退化」（装了 `ai-eval` 的项目调 `ai-eval:eval-run` / `ai-eval:eval-replay`，未装的走项目自有 eval pipeline / benchmark）。缺覆盖路径 case 且确实补不出来时，不在 review 阶段临场编 case，标「没退化无证据」判 `判断不了`，写清尝试与卡点；修好已过但回归显著退步判 `显著退步`。
+
+**报告核验路径**：仅当 `<项目目录>/REVIEW.md` 明文声明「AI 评测由 `implement` 准出、不在 review 阶段重跑离线评测、仅核验报告」时触发。不重跑离线模型评测，先读取当前插件根目录（或 `dyna plugin root`）下的 `skills/engineering/pr-review/references/verifier-eval-report.md`，按其核验、落盘与交回要求执行。
 
 ## 受影响用户路径回归与埋点本地验证（按需）
 
@@ -57,7 +63,7 @@ description: PR 效果的独立验证者：只验不写，双边验证 spec 问�
 
 交回正文写清以下内容：
 
-- **元数据**：PR head 提交号、基准分支、原始记录目录、受影响路径回归与埋点验证的触发/跳过状态及原因。
+- **元数据**：PR head 提交号、基准分支、原始记录目录、AI 行为验证路径、受影响路径回归与埋点验证的触发/跳过状态及原因。
 - **结论表**（每件一行）：
 
 | 来源 | 件 | verify 场景表行 | 改前（基准分支） | 改后（PR head） | 结论 | 原始记录 |

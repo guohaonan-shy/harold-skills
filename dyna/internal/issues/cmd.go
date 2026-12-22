@@ -156,7 +156,7 @@ func (s *session) println(lines ...string) {
 
 func (s *session) json(v any) { s.println(Dump(v)) }
 
-const commandList = "labels|type|show|check|set|new|body|priority|kind|list|backlog|note|clean|candidates|reconcile|queues|migrate|read|repro|block|sub|related|guard"
+const commandList = "labels|type|show|check|set|new|body|priority|kind|list|backlog|note|clean|candidates|reconcile|queues|migrate|read|repro|block|sub|related|guard|branch-diff"
 
 // open resolves <docs> the way every command does: it must exist and be a project directory of home; a project
 // whose issues are on Linear refuses the commands that write GitHub. --github / --linear override the platform
@@ -1046,7 +1046,7 @@ func Command(d Deps) *cobra.Command {
 		})
 
 	root.AddCommand(labels, typ, show, check, set, newCmd, body, priority, kind, list, backlog, note, candidates, reconcile, queues, migrate, login)
-	root.AddCommand(readCommand(d), reproCommand(d), cleanCommand(d), blockCommand(d), subCommand(d), relatedCommand(d), guardCommand(d))
+	root.AddCommand(readCommand(d), reproCommand(d), cleanCommand(d), blockCommand(d), subCommand(d), relatedCommand(d), guardCommand(d), branchDiffCommand(d))
 	return root
 }
 

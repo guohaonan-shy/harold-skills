@@ -72,10 +72,15 @@ var implementations = map[string]func(e home.Env, lookup home.LookupEnvFunc) (co
 		if err != nil {
 			return nil, err
 		}
+		todo, err := env.Resolve(env.KeyOrcaStatusTodo, opts)
+		if err != nil {
+			return nil, err
+		}
 		return console.Orca{
 			Status: map[string]string{
 				"in-design": inDesign.Value,
 				"blocked":   blocked.Value,
+				"todo":      todo.Value,
 			},
 			Env: e,
 		}, nil
@@ -177,7 +182,10 @@ func projectWorkspace(d Deps, o *console.OpenOptions, project string) error {
 		return nil
 	}
 	o.Base = ws.Base
-	return home.Bind(o.Branch, project, d.env())
+	if o.Issue == "" {
+		return home.Bind(o.Branch, project, d.env())
+	}
+	return nil
 }
 
 func describe(w console.Workspace) string {
@@ -218,7 +226,7 @@ const moduleLong = `会话管理：开工作区和 chat、给会话发消息、�
 
 由哪个控制台做，跟着运行环境走（dyna runtime name；说明开头写「基于：<名>」的，往上找到第一个有实现的）。现在有实现的：orca。运行环境没有实现的，每条命令都报错退出 1，会话管理照能力清单的退路做。
 
-分组：triage、in-design、in-progress、in-review、blocked、done。人加的列在 Orca 里对应的看板列 id 读 dyna env 的 orca.status.in-design（默认 status-7）与 orca.status.blocked（默认 status-6），其余四个用控制台默认列。
+分组：triage、in-design、todo、in-progress、in-review、blocked、done。人加的列在 Orca 里对应的看板列 id 读 dyna env 的 orca.status.in-design（默认 status-7）与 orca.status.blocked（默认 status-6）、orca.status.todo（默认空，未配置时保留原列，list 返回空），其余四个用控制台默认列。
 
 每条命令加 --json 打印机器可读的结果。`
 
@@ -227,7 +235,7 @@ func Command(d Deps) *cobra.Command {
 	root := registry.Group("session", "会话管理：开工作区和 chat、发消息、等这一轮结束、读回复、列会话、设分组与标题、收工作区；由当前运行环境的控制台做")
 	root.Long = moduleLong
 
-	open := leaf("open", "开一个工作区（--repo 的 worktree），给了 --prompt 就在里面开一个 chat 并发出它；再按 --title、--group 归位。打印工作区（路径、分支、标题、分组）和 chat 的会话 id；开了但归位没成也退出 1，报错里有路径和会话 id",
+	open := leaf("open", "开一个工作区（--project 与 --issue 会复用同项目同号工作区或接回已有 issue 分支，复用返回 reused: true；--repo 的 worktree），给了 --prompt 就在里面开一个 chat 并发出它；再按 --title、--group 归位。打印工作区（路径、分支、标题、分组）和 chat 的会话 id；开了但归位没成也退出 1，报错里有路径和会话 id",
 		func(c console.Console, cmd *cobra.Command, args []string) error {
 			o := console.OpenOptions{Repo: str(cmd, "repo"), Name: str(cmd, "name"), Branch: str(cmd, "branch"), Base: str(cmd, "base"),
 				Title: str(cmd, "title"), Group: str(cmd, "group"), Issue: str(cmd, "issue"),
@@ -255,10 +263,7 @@ func Command(d Deps) *cobra.Command {
 					o.Effort = pref.Effort
 				}
 			}
-			if err := projectWorkspace(d, &o, str(cmd, "project")); err != nil {
-				return err
-			}
-			res, err := c.Open(o)
+			res, err := openProject(d, c, o, str(cmd, "project"))
 			if err != nil {
 				return err
 			}
@@ -275,7 +280,7 @@ func Command(d Deps) *cobra.Command {
 	open.Flags().String("branch", "", "分支；只有 origin 有时先在本地建出来；不给由控制台定")
 	open.Flags().String("base", "", "新分支从哪个 ref 起，如 origin/main；单仓库项目带 --project 和 --issue 且未传或传入项目主分支时，集成分支子 issue 自动改用 origin/<父集成分支>；其余不给用仓库默认")
 	open.Flags().String("title", "", "标题，如「<仓库名>#<号> <标题>」")
-	open.Flags().String("group", "", "分组：triage、in-design、in-progress、in-review、blocked、done")
+	open.Flags().String("group", "", "分组：triage、in-design、todo、in-progress、in-review、blocked、done")
 	open.Flags().String("issue", "", "关联的 issue：GitHub 的号（12），或 Linear 的号（FA-123）、链接；Linear 的挂成 Linear issue")
 	open.Flags().String("tier", "", "模型档位：t1 / t2 / t3 / t4（读 dyna env 的 tier.<档位>，可被 --agent / --model / --effort 逐字段覆盖；传入时不再读 design.*）")
 	open.Flags().String("agent", "", "chat 用哪个 agent；不给用控制台的默认 agent（in-design 会先读 dyna env 的 design.agent）")
@@ -386,11 +391,14 @@ func Command(d Deps) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if str(cmd, "group") == "todo" && w.Group != "todo" {
+				fmt.Fprintln(cmd.ErrOrStderr(), "提示：orca.status.todo 未配置，已跳过改列，保留工作区原分组")
+			}
 			return emit(d, cmd, w, describe(w))
 		}, d)
 	set.Args = cobra.NoArgs
 	set.Flags().String("workspace", "", "工作区路径（自己的就是 $PWD）")
-	set.Flags().String("group", "", "分组：triage、in-design、in-progress、in-review、blocked、done")
+	set.Flags().String("group", "", "分组：triage、in-design、todo、in-progress、in-review、blocked、done")
 	set.Flags().String("title", "", "标题")
 
 	closeCmd := leaf("close <工作区路径>", "收工作区：照 dyna worktree remove 停掉里面的进程、删 worktree 和分支（有没提交的改动就拒绝，--force 才删）；--end-self 再结束本会话。先 cd 出工作区再跑",

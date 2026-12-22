@@ -3143,6 +3143,62 @@
       ]
     },
     {
+      "command": "issues branch-diff",
+      "module": "issues",
+      "use": "branch-diff <docs> <file>...",
+      "summary": "只读检查在途 issue / release 分支对目标文件的删除、重命名、重写与修改，输出 JSON（不拉取远端）",
+      "caller": "session",
+      "next": "dyna issues read <docs> <号>",
+      "args": [
+        {
+          "name": "docs",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "file",
+          "kind": "positional",
+          "required": true,
+          "variadic": true
+        },
+        {
+          "name": "dir",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "git 工作目录，默认当前目录"
+        },
+        {
+          "name": "exclude-issue",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "排除本 issue 自身分支（数字号或 KEY-123）"
+        },
+        {
+          "name": "github",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 GitHub（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "linear",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "临时覆盖平台为 Linear（忽略 ISSUE_TRACKER.md 标题）"
+        },
+        {
+          "name": "repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "覆盖目标代码仓库 owner/repo（多仓库时选择对应主分支）"
+        }
+      ]
+    },
+    {
       "command": "issues candidates",
       "module": "issues",
       "use": "candidates <docs> [limit]",
@@ -6531,7 +6587,7 @@
       "command": "session open",
       "module": "session",
       "use": "open",
-      "summary": "开一个工作区（--repo 的 worktree），给了 --prompt 就在里面开一个 chat 并发出它；再按 --title、--group 归位。打印工作区（路径、分支、标题、分组）和 chat 的会话 id；开了但归位没成也退出 1，报错里有路径和会话 id",
+      "summary": "开一个工作区（--project 与 --issue 会复用同项目同号工作区或接回已有 issue 分支，复用返回 reused: true；--repo 的 worktree），给了 --prompt 就在里面开一个 chat 并发出它；再按 --title、--group 归位。打印工作区（路径、分支、标题、分组）和 chat 的会话 id；开了但归位没成也退出 1，报错里有路径和会话 id",
       "caller": "session",
       "next": "",
       "args": [
@@ -6568,7 +6624,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "分组：triage、in-design、in-progress、in-review、blocked、done"
+          "description": "分组：triage、in-design、todo、in-progress、in-review、blocked、done"
         },
         {
           "name": "issue",
@@ -6694,7 +6750,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "分组：triage、in-design、in-progress、in-review、blocked、done"
+          "description": "分组：triage、in-design、todo、in-progress、in-review、blocked、done"
         },
         {
           "name": "json",

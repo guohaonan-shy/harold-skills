@@ -1,5 +1,3 @@
-// #450: an issue session makes its own worktree and, before it archives itself, takes back what it made
-// (processes in the worktree, the worktree with its .tmp/, the local branch). The dispatcher only opens sessions.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -15,12 +13,23 @@ const section = (md, title) => {
   return md.slice(start, end < 0 ? undefined : end);
 };
 
-test('issue-session 收尾：先 dyna worktree remove 收回资源，再「会话收尾」归档', () => {
+test('issue-session 收尾：交接保留工作区，关单才收回资源与归档', () => {
   const close = section(read('skills/engineering/issue-session/SKILL.md'), '收尾');
   const remove = close.indexOf('dyna worktree remove');
   const archive = close.indexOf('「会话收尾」');
   assert.ok(remove >= 0, '收尾里要有 dyna worktree remove');
   assert.ok(archive > remove, '归档在收回资源之后');
+  assert.match(close, /仅 done、canceled 才/);
+  const wrap = read('skills/engineering/issue-session/references/wrap-up.md');
+  const handoff = section(wrap, '交接停下');
+  assert.match(handoff, /triage → todo、triage → in-design、in-design → todo/);
+  assert.match(handoff, /交回 triage \/ in-design/);
+  assert.match(handoff, /dyna git push/);
+  assert.match(handoff, /dyna session set --workspace "\$PWD" --group todo --json/);
+  assert.doesNotMatch(handoff, /dyna worktree remove|dyna session close|--end-self/);
+  assert.match(handoff, /工作区、分支与当前进程留给后续阶段复用/);
+  assert.match(section(wrap, '关单清理'), /dyna worktree remove/);
+  assert.match(wrap, /hold.md[^\n]*`blocked`/);
 });
 
 test('issue-session 开场：开在 clone 里就自己建 worktree 并进去', () => {

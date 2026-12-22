@@ -166,6 +166,9 @@ func checkLinearFlip(lc *LinearClient, gh GH, sm *StageMap, docs, targetStage st
 		if rule, ok := sm.Rules[targetStage]; !ok || rule.Unused {
 			return f, fmt.Errorf("%s：项目对照表把阶段「%s」标为不用", r.Label(), targetStage)
 		}
+		if err := checkHandoff(docs, f.cur, targetStage, repos.IsTable(ReadTracker(docs))); err != nil {
+			return f, err
+		}
 		return f, nil
 	}
 
@@ -203,6 +206,9 @@ func checkLinearFlip(lc *LinearClient, gh GH, sm *StageMap, docs, targetStage st
 	}
 	if why := TransitionError(f.cur, targetStage, t); why != "" {
 		return f, fmt.Errorf("%s：%s", r.Label(), why)
+	}
+	if err := checkHandoff(docs, f.cur, targetStage, multi); err != nil {
+		return f, err
 	}
 	if targetStage == "done" && t.Parent && t.OpenSubs == 0 && !hasOpenPR(f.prs) {
 		unmerged, multi, err := unmergedParentBranches(gh, docs, r.Key, o.Repo, nil)

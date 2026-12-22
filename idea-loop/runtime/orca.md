@@ -26,15 +26,15 @@ Claude Code 自带 `CronCreate` / `CronList` / `CronDelete`（先 `ToolSearch` �
 一律用 `dyna session`（加 `--json`，参数见 `dyna session <命令> --help`）。本会话 id 读 `echo $ORCA_AGENT_SESSION_ID`，本工作区为 `$PWD`。
 
 - **列会话**：`dyna session list --json`（`--group <分组>` 筛选），取 `workspaces`（`path`、`branch`、`title`、`group`、`status`、`sessions`），不含已归档。
-- **开一个 issue 会话**：沙箱外跑，分支取 `dyna issues show` 或 `issue/<号>-<slug>`，`--base` 传 `origin/<baseBranch>`（取自 `candidates` / `show` 返回的 `baseBranch`）或省略由命令自动解析（集成分支子 issue 即使传入主分支也会自动切到父集成分支；不传 agent/模型/思考强度，用 Orca 默认配置）：`dyna session open --project <项目名> --name <号>-<slug> --branch <分支> --base origin/<baseBranch> --issue <号> --title "<仓库名>#<号> <标题>" --group <分组> --prompt "<prompt>" --json`；返回 `workspace.path` 与 `session.id`，非 0 本轮不交出（报错含「归位没成」则本轮不再交出别的 issue）；成功后 `dyna runtime record --issue <号> --repo <仓库名> --period <todo|triage|in-design> --session <会话 id>`。
+- **开一个 issue 会话**：沙箱外跑，分支取 `dyna issues show` 或 `issue/<号>-<slug>`，`--base` 传 `origin/<baseBranch>`（取自 `candidates` / `show` 返回的 `baseBranch`）或省略由命令自动解析（集成分支子 issue 即使传入主分支也会自动切到父集成分支；不传 agent/模型/思考强度，用 Orca 默认配置）：`dyna session open --project <项目名> --name <号>-<slug> --branch <分支> --base origin/<baseBranch> --issue <号> --title "<仓库名>#<号> <标题>" --group <分组> --prompt "<prompt>" --json`；同项目同号已有工作区时原地新开 chat 并归位（返回 `reused: true`）；没有工作区时自动接回唯一的本地或远端 issue 分支，否则新建。返回 `workspace.path` 与 `session.id`，非 0 本轮不交出（报错含「归位没成」则本轮不再交出别的 issue）；成功后 `dyna runtime record --issue <号> --repo <仓库名> --period <todo|triage|in-design> --session <会话 id>`。
 - **给别的会话发消息**：`dyna session send <会话 id> "<原文>" --json` 拿 `request`；等结果用 `dyna session wait <request> --limit 30m --json`（`status=done` 且 `outcome=success`；超时退出 2），再 `dyna session read <会话 id> --json`。
 - **读一个会话的记录**：`dyna session read <会话 id> --limit <条数> --json`（自己写 `self`）；原始记录在 `~/.claude/projects/<工作区路径 / 换 ->/` 最新 `.jsonl`。
 - **进自己的 worktree**：会话已在工作区里，开场调 `dyna worktree add --path "$PWD" --branch "$(git branch --show-current)"` 原样返回当前路径（triage 也不用 `--detach`）。
-- **会话收尾**：retro、汇报、记录做完后作为最后一条命令：`P="$PWD"; cd ~ && dyna session close "$P" --end-self`（`cd ~` 不可省；报未提交改动时停下问人，不加 `--force`）。
-- **分组**：`dyna session set --workspace "$PWD" --group <分组> --title "<仓库名>#<号> <标题>" --json`（`triage` / `in-design` / `in-progress` / `in-review` / `blocked`）；外部等待进出与查询用 `dyna session block`、`dyna session unblock`、`dyna session blocked`（参数见 `--help`）。
+- **会话收尾**：仅 issue 已关闭（done / canceled）、retro、汇报、记录做完后作为最后一条命令：`P="$PWD"; cd ~ && dyna session close "$P" --end-self`（`cd ~` 不可省；报未提交改动时停下问人，不加 `--force`）。
+- **分组**：`dyna session set --workspace "$PWD" --group <分组> --title "<仓库名>#<号> <标题>" --json`（`triage` / `in-design` / `todo` / `in-progress` / `in-review` / `blocked`）；外部等待进出与查询用 `dyna session block`、`dyna session unblock`、`dyna session blocked`（参数见 `--help`）。
 - **怎么一轮一轮跑**：由 Orca 定时自动化负责（见「定时任务」），起好后汇报下次运行时间。
-- **怎么数开着的会话**：`dyna home dispatch` 取配额与分组，再 `dyna session list --json` 统计 `group` 为 `triage`/`in-design`/`in-progress` 且标题匹配 `<仓库名>#<号> …` 的工作区（`in-review`/`blocked`/`done` 与子工作区不占位，同号只认本项目仓库名）。
-- **怎么交出 issue**：每轮最多 `perRound` 个，逐个照「开一个 issue 会话」开出并用 `dyna runtime record` 记一笔。
+- **怎么数开着的会话**：`dyna home dispatch` 取配额与分组，再 `dyna session list --json` 统计 `group` 为 `triage`/`in-design`/`in-progress` 且标题匹配 `<仓库名>#<号> …` 的工作区（`todo`/`in-review`/`blocked`/`done` 与子工作区不占位，同号只认本项目仓库名）。
+- **怎么交出 issue**：按目标阶段去重：同项目同号工作区，派 `todo` 只跳过 `in-progress` / `in-review` / `blocked`，派 `in-design` 只跳过 `in-design`，派 `triage` 只跳过 `triage`；`todo` 或前序阶段列等待接手的仍可派。每轮最多 `perRound` 个，逐个统一用 `dyna session open` 照「开一个 issue 会话」交出并用 `dyna runtime record` 记一笔。
 
 ## 子代理
 
@@ -99,4 +99,4 @@ Claude Code 自带 `CronCreate` / `CronList` / `CronDelete`（先 `ToolSearch` �
 - **TasteLabs MCP**：属 `design-studio`（可选，免费 200 credits 起步，不随 `idea-loop` 带）。在 Orca MCP 设置界面加 HTTP 服务 `taste-engine`（`https://mcp.tastelabs.com/mcp`，全 provider 开启并 OAuth 登录或配 Bearer API Key），查 `orca mcp list --json`。
 - **允许规则**：Orca 默认 `--dangerously-skip-permissions` 起 Claude；改逐条批准时规则打印给人加进 `~/.claude/settings.json` 的 `permissions.allow`。SSH 工作区：提醒开启 Settings → SSH → 编辑主机 → Advanced Connection → Allow this host's orca CLI to control Orca。
 - **把目录加成 Orca 的项目**：home 和各项目 clone 跑 `orca repo add --path <目录>`；查 `orca repo list`。
-- **看板状态**：Orca 看板设置（左下角「|ı|」→ 齿轮）把 Todo 改名 Triage，后加 Design 列给 `in-design`，并确认 Blocked 列给 `blocked`；从 `profiles/<profile>/profile-state.db` 的 `workspaceStatuses` 读出列 id，与默认值不同时写入：`in-design` 默认 `status-7`（`dyna env set orca.status.in-design <id>`），`blocked` 默认 `status-6`（`dyna env set orca.status.blocked <id>`）。
+- **看板状态**：Orca 看板设置（左下角「|ı|」→ 齿轮）把 Todo 改名 Triage，后加 Design 列给 `in-design`，并确认 Blocked 列给 `blocked`；从 `profiles/<profile>/profile-state.db` 的 `workspaceStatuses` 读出列 id，与默认值不同时写入：`in-design` 默认 `status-7`（`dyna env set orca.status.in-design <id>`），`blocked` 默认 `status-6`（`dyna env set orca.status.blocked <id>`）。可选新增 Todo 列供跨阶段交接等待，`dyna env set orca.status.todo <id>` 配置其 id（默认空）；未配置时 `dyna session set --group todo` 保留原列并提示，`dyna session list --group todo` 返回空列表。

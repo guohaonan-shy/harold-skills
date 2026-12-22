@@ -32,6 +32,7 @@ func TestEnvVarName(t *testing.T) {
 		"dispatch.skip":            "IDEA_LOOP_DISPATCH_SKIP",
 		"orca.status.blocked":      "IDEA_LOOP_ORCA_STATUS_BLOCKED",
 		"orca.status.in-design":    "IDEA_LOOP_ORCA_STATUS_IN_DESIGN",
+		"orca.status.todo":         "IDEA_LOOP_ORCA_STATUS_TODO",
 		"tier.t1":                  "IDEA_LOOP_TIER_T1",
 		"tier.t2":                  "IDEA_LOOP_TIER_T2",
 		"tier.t3":                  "IDEA_LOOP_TIER_T3",
@@ -592,5 +593,39 @@ func TestResolveTierAndKeyLookup(t *testing.T) {
 	})
 	if err == nil || !strings.Contains(err.Error(), "IDEA_LOOP_TIER_T2") {
 		t.Fatalf("invalid env ResolveTier(t2): want error naming IDEA_LOOP_TIER_T2, got %v", err)
+	}
+}
+
+func TestTodoStatusIsOptionalAndResolvesFromDefault(t *testing.T) {
+	rt := fakeRT(nil, "")
+	for _, good := range []string{"", "status-8", "Todo_2.x"} {
+		v, display, err := env.Validate("orca.status.todo", good, rt)
+		if err != nil || v != good || display != good {
+			t.Fatalf("%q: %v %q %v", good, v, display, err)
+		}
+	}
+	for _, bad := range []string{"-bad", "a/b", "a b"} {
+		if _, _, err := env.Validate("orca.status.todo", bad, rt); err == nil {
+			t.Fatalf("accepted %q", bad)
+		}
+	}
+	res, err := env.Resolve("orca.status.todo", env.ResolveOptions{HomeDir: t.TempDir(), Lookup: func(string) string { return "" }, Runtime: rt})
+	if err != nil || res.Value != "" || res.Source != env.SourceDefault {
+		t.Fatalf("%+v %v", res, err)
+	}
+}
+
+func TestTodoStatusCanBeConfiguredAndCleared(t *testing.T) {
+	dir := t.TempDir()
+	for _, value := range []string{"status-8", ""} {
+		cmd := env.Command(env.Deps{HomeDir: func() string { return dir }, Env: func(string) string { return "" }, Stdout: &strings.Builder{}})
+		cmd.SetArgs([]string{"set", "orca.status.todo", value})
+		if err := cmd.Execute(); err != nil {
+			t.Fatal(err)
+		}
+		result, err := env.Resolve("orca.status.todo", env.ResolveOptions{HomeDir: dir, Lookup: func(string) string { return "" }})
+		if err != nil || result.Value != value || result.Source != env.SourceConfig {
+			t.Fatalf("%+v %v", result, err)
+		}
 	}
 }
