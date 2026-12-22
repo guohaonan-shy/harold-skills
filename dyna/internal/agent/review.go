@@ -378,7 +378,7 @@ func runReviewProvider(d Deps, cfg reviewExecConfig) error {
 			o.Stdin = []byte(cfg.Prompt)
 		}
 	case "antigravity":
-		args = []string{"-p", "--output-format", "text"}
+		args = []string{"--output-format", "text"}
 		if cfg.Sandbox == "read-only" {
 			args = append(args, "--mode", "plan", "--sandbox")
 		} else {
@@ -397,10 +397,12 @@ func runReviewProvider(d Deps, cfg reviewExecConfig) error {
 		o = proctree.Options{Dir: cfg.Cwd, Env: cfg.Env, Stdout: outFile, Stderr: logFile, Timeout: cfg.Timeout}
 		if len(cfg.Prompt) <= maxArgPrompt {
 			if strings.HasPrefix(cfg.Prompt, "-") {
-				args = append(args, "--")
+				args = append(args, "-p="+cfg.Prompt)
+			} else {
+				args = append(args, "-p", cfg.Prompt)
 			}
-			args = append(args, cfg.Prompt)
 		} else {
+			args = append(args, "-p")
 			o.Stdin = []byte(cfg.Prompt)
 		}
 	default:
