@@ -3694,8 +3694,8 @@
     {
       "command": "issues note",
       "module": "issues",
-      "use": "note <docs> <n> <body-file>",
-      "summary": "在 #n 上发干净评论（正文零标记，comment ID 记进 <docs>/raw/issues/<号>.json）；带 --supersede 时发出成功后自动删除此前由 idea-loop 发出的旧评论",
+      "use": "note <docs> <n> [body-file]",
+      "summary": "在 #n 上发干净评论（正文零标记，comment ID 记进 <docs>/raw/issues/<号>.json）：长评论传 <正文文件>，短评论传 --comment=<文字>（二选一）；带 --supersede 时发出成功后自动删除此前由 idea-loop 发出的旧评论",
       "caller": "session",
       "next": "dyna issues show <docs> <n>",
       "args": [
@@ -3712,7 +3712,14 @@
         {
           "name": "body-file",
           "kind": "positional",
-          "required": true
+          "required": false
+        },
+        {
+          "name": "comment",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "短评论文字（与 <正文文件> 二选一）"
         },
         {
           "name": "github",
@@ -4338,7 +4345,7 @@
       "command": "pr body set",
       "module": "pr",
       "use": "set <owner/repo> <pr> <section> <content.md>",
-      "summary": "把文件的内容写成 PR 描述的这一节（空内容删掉这一节）；结构不对就拒写：问题、证据没有视图（同时打印 evidence 的视图菜单）、概要超两个视图、之前之后不成对或组数少于问题的件数、「没验成」缺试过的方法或卡点、合并风险缺门和影响面、要你做的事不是复选框、除概要外写了提交号、函数名、文件路径、接口地址",
+      "summary": "把文件的内容写成 PR 描述的这一节（空内容删掉这一节）；结构不对就拒写（退出 2）：问题、证据没有视图（同时打印 evidence 的视图菜单）、概要超两个视图、之前之后不成对或组数少于问题的件数、「没验成」缺试过的方法或卡点、合并风险缺门和影响面、要你做的事不是复选框、除概要外写了提交号、函数名、文件路径、接口地址",
       "caller": "session",
       "next": "",
       "args": [
@@ -7273,7 +7280,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "基准分支（DEVELOPMENT.md「分支」节写的）；新建分支或游离 worktree 时从 origin/<基准分支> 起，必须给"
+          "description": "基准分支（DEVELOPMENT.md「分支」节写的，带不带 origin/ 前缀均可）；新建分支或游离 worktree 时从 origin/<基准分支> 起，必须给"
         },
         {
           "name": "branch",

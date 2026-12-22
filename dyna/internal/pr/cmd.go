@@ -151,7 +151,7 @@ func Command(d Deps) *cobra.Command {
 				d.println(text)
 				return nil
 			}),
-		leaf("set <owner/repo> <pr> <section> <content.md>", "把文件的内容写成 PR 描述的这一节（空内容删掉这一节）；结构不对就拒写：问题、证据没有视图（同时打印 evidence 的视图菜单）、概要超两个视图、之前之后不成对或组数少于问题的件数、「没验成」缺试过的方法或卡点、合并风险缺门和影响面、要你做的事不是复选框、除概要外写了提交号、函数名、文件路径、接口地址", "",
+		leaf("set <owner/repo> <pr> <section> <content.md>", "把文件的内容写成 PR 描述的这一节（空内容删掉这一节）；结构不对就拒写（退出 2）：问题、证据没有视图（同时打印 evidence 的视图菜单）、概要超两个视图、之前之后不成对或组数少于问题的件数、「没验成」缺试过的方法或卡点、合并风险缺门和影响面、要你做的事不是复选框、除概要外写了提交号、函数名、文件路径、接口地址", "",
 			func(cmd *cobra.Command, args []string) error {
 				use := "body set <owner/repo> <pr> <" + sectionList() + "> <content.md>"
 				repo, pr, err := repoAndPR(use, args)
@@ -471,18 +471,21 @@ func (d Deps) store(repo string) store {
 	return store{api: d.asLogin(), run: d.gh(), repo: repo}
 }
 
-// withMenu adds the evidence skill's view menu to a refusal for a missing view; when the menu cannot be read it
-// says so, and the section is refused all the same.
 func (d Deps) withMenu(err error) error {
 	se, ok := err.(*StructureError)
-	if !ok || !se.NeedsMenu {
+	if !ok {
 		return err
 	}
-	menu, merr := ViewMenu(pluginroot.Resolve(d.env()))
-	if merr != nil {
-		return fmt.Errorf("%s\n\n%v", se.Error(), merr)
+	msg := se.Error()
+	if se.NeedsMenu {
+		menu, merr := ViewMenu(pluginroot.Resolve(d.env()))
+		if merr != nil {
+			msg = fmt.Sprintf("%s\n\n%v", msg, merr)
+		} else {
+			msg = fmt.Sprintf("%s\n\n%s", msg, menu)
+		}
 	}
-	return fmt.Errorf("%s\n\n%s", se.Error(), menu)
+	return &nexterr.Exit{Code: 2, Msg: msg}
 }
 
 // EnvPluginRoot is the plugin's directory, set by the plugin's own `bin/dyna`; the view menu is read from it.
