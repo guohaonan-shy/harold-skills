@@ -74,6 +74,8 @@ const (
 	KeyOrcaStatusInDesign = "orca.status.in-design"
 	// DefaultOrcaStatusInDesign is the default board column id for in-design in Orca.
 	DefaultOrcaStatusInDesign = "status-7"
+	// KeyOrcaStatusTodo is the optional Orca board column id for pending handoffs.
+	KeyOrcaStatusTodo = "orca.status.todo"
 	// KeyTierT1 is the dyna env key for the t1 model tier triple.
 	KeyTierT1 = "tier.t1"
 	// KeyTierT2 is the dyna env key for the t2 model tier triple.
@@ -142,6 +144,7 @@ var (
 		{Name: "dispatch.skip", Kind: KindSkip, EnvVar: EnvVarName("dispatch.skip"), Default: "", HasDefault: true},
 		{Name: KeyOrcaStatusBlocked, Kind: KindStatusID, EnvVar: EnvVarName(KeyOrcaStatusBlocked), Default: DefaultOrcaStatusBlocked, HasDefault: true},
 		{Name: KeyOrcaStatusInDesign, Kind: KindStatusID, EnvVar: EnvVarName(KeyOrcaStatusInDesign), Default: DefaultOrcaStatusInDesign, HasDefault: true},
+		{Name: KeyOrcaStatusTodo, Kind: KindStatusID, EnvVar: EnvVarName(KeyOrcaStatusTodo), Default: "", HasDefault: true},
 		{Name: "runtime", Kind: KindRuntime, EnvVar: EnvVarName("runtime"), HasDefault: false, HasMarker: true},
 		{Name: KeyTierT1, Kind: KindTier, EnvVar: EnvVarName(KeyTierT1), Default: "", HasDefault: true},
 		{Name: KeyTierT2, Kind: KindTier, EnvVar: EnvVarName(KeyTierT2), Default: "", HasDefault: true},
@@ -227,10 +230,10 @@ func Validate(key, raw string, rt RuntimeSource) (any, string, error) {
 		return disp, disp, nil
 	case KindStatusID:
 		s := strings.TrimSpace(raw)
-		if s == "" {
+		if s == "" && key != KeyOrcaStatusTodo {
 			return nil, "", fmt.Errorf("看板状态 id 不能为空")
 		}
-		if !statusIDRe.MatchString(s) {
+		if s != "" && !statusIDRe.MatchString(s) {
 			return nil, "", fmt.Errorf("看板状态 id「%s」不合法：只允许字母、数字和 . _ -，且不能以符号开头", raw)
 		}
 		return s, s, nil

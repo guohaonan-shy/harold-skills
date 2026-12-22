@@ -120,6 +120,9 @@ func (o Orca) status(group string) (string, error) {
 	if id := o.Status[group]; id != "" {
 		return id, nil
 	}
+	if group == "todo" {
+		return "", nil
+	}
 	if id := orcaDefaultStatus[group]; id != "" {
 		return id, nil
 	}
@@ -128,7 +131,7 @@ func (o Orca) status(group string) (string, error) {
 
 func (o Orca) groupOf(status string) string {
 	for _, g := range Groups {
-		if id, err := o.status(g); err == nil && id == status {
+		if id, err := o.status(g); err == nil && id != "" && id == status {
 			return g
 		}
 	}
@@ -433,6 +436,9 @@ func (o Orca) List(group string, limit int) ([]Workspace, error) {
 	if group != "" && !IsGroup(group) {
 		return nil, nexterr.Plain("没有「%s」这个分组；分组：%s", group, strings.Join(Groups, " / "))
 	}
+	if group == "todo" && o.Status[group] == "" {
+		return []Workspace{}, nil
+	}
 	var wl struct {
 		Worktrees []orcaWorktree `json:"worktrees"`
 	}
@@ -479,6 +485,27 @@ func (o Orca) Set(workspace, group, title string) (Workspace, error) {
 	if workspace == "" {
 		return Workspace{}, nexterr.Plain("要 --workspace")
 	}
+	var unchanged Workspace
+	if group == "todo" && o.Status[group] == "" {
+		rows, err := o.List("", 0)
+		if err != nil {
+			return Workspace{}, err
+		}
+		found := false
+		for _, row := range rows {
+			if row.Path == workspace {
+				unchanged, found = row, true
+				break
+			}
+		}
+		if !found {
+			return Workspace{}, nexterr.Plain("没有工作区 %s", workspace)
+		}
+		if title == "" {
+			return unchanged, nil
+		}
+		group = ""
+	}
 	args := []string{"worktree", "set", "--worktree", "path:" + workspace}
 	if title != "" {
 		args = append(args, "--display-name", title)
@@ -502,7 +529,10 @@ func (o Orca) Set(workspace, group, title string) (Workspace, error) {
 		return Workspace{}, err
 	}
 	if r.Worktree.Path == "" {
-		// an older Orca answers without the row: say what was asked
+		if unchanged.Path != "" {
+			unchanged.Title = title
+			return unchanged, nil
+		}
 		return Workspace{Path: workspace, Title: title, Group: group, Status: statusID}, nil
 	}
 	return o.workspace(r.Worktree), nil

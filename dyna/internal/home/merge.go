@@ -15,40 +15,6 @@ import (
 // (the branch of its workspace, a worktree of home). When the issue closes, done or canceled, that branch is merged
 // into home's main branch — the branch home itself has checked out — and pushed. Home has no PRs.
 
-// issueBranchOf is home's branch issue/<n>-<slug> that was opened for project (Bind). A session that cleaned up
-// before the issue closed took the local branch (and its binding) with it; then it is origin's issue/<n>-<slug>
-// whose commits change projects/<project>/. "" when there is none.
-func issueBranchOf(h, project, issue string) (string, error) {
-	prefix := "issue/" + issue + "-"
-	var found []string
-	for _, b := range refsUnder(h, "refs/heads/issue/") {
-		if !strings.HasPrefix(b, prefix) {
-			continue
-		}
-		if name, ok := gitOut(h, "config", "--get", projectKey(b)); ok && name == project {
-			found = append(found, b)
-		}
-	}
-	if len(found) == 0 && git(h, 0, "remote", "get-url", "origin").code == 0 {
-		git(h, time.Minute, "fetch", "-q", "origin")
-		for _, b := range refsUnder(h, "refs/remotes/origin/issue/") {
-			if !strings.HasPrefix(b, "origin/"+prefix) {
-				continue
-			}
-			if touched, ok := gitOut(h, "diff", "--name-only", "HEAD..."+b, "--", "projects/"+project+"/"); ok && touched != "" {
-				found = append(found, b)
-			}
-		}
-	}
-	switch len(found) {
-	case 0:
-		return "", nil
-	case 1:
-		return found[0], nil
-	}
-	return "", fmt.Errorf("home 有几条项目 %s 的 #%s 的 issue 分支（%s），不知道合哪条：留一条再重跑", project, issue, strings.Join(found, "、"))
-}
-
 // issueKeyRe is an issue's key as its branch issue/<key>-<slug> spells it: a GitHub number or a Linear key.
 var issueKeyRe = regexp.MustCompile(`^([0-9]+|[A-Za-z][A-Za-z0-9]*-[0-9]+)$`)
 
@@ -83,7 +49,7 @@ func MergeIssue(project, issue string, env Env) ([]string, error) {
 	if !exists(h) {
 		return nil, nil
 	}
-	branch, err := issueBranchOf(h, project, issue)
+	branch, err := ExistingIssueBranch(h, project, issue, true)
 	if err != nil || branch == "" {
 		return nil, err
 	}

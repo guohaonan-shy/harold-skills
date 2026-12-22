@@ -87,6 +87,7 @@ func formatValueLabel(val string, hasVal bool) string {
 // Command is the `env` module.
 func Command(d Deps) *cobra.Command {
 	root := registry.Group("env", "设备级设置：读写 home 里的 env.json，当场校验并提交，支持环境变量覆盖")
+	root.Long = root.Short + "\n\n可选 orca.status.todo：待调度交接的看板列 id，默认空字符串；dyna env set orca.status.todo \"\" 可清空。未配置时 session set --group todo 保留原列并提示，session list --group todo 返回空列表。"
 
 	getCmd := leaf("get <key>", "打印一个键的生效值和来源（命令行 / 环境变量 / 标记 / 配置 / 默认）；环境变量非法或 env.json 损坏时报错退出 1", func(cmd *cobra.Command, args []string) error {
 		if len(args) != 1 {

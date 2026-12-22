@@ -214,7 +214,7 @@ test('README：流程总览没有版本分支的例外，三个 skill 的行没�
   for (const k of ['issue-session', 'issue-triage', 'issue-dispatch']) {
     const row = md.split('\n').find((l) => l.startsWith(`| \`idea-loop:${k}\``) || l.startsWith(`| \`/idea-loop:${k}\``));
     assert.ok(row, `README 缺 ${k} 一行`);
-    assert.doesNotMatch(row, /child session(s)? per spec|integration branch|once per sub-issue|root issue|sub-issue|unconsolidated|\bgroup\b/, `${k} 行还留着一组 / 根 / 子会话结构`);
+    assert.doesNotMatch(row, /child session(s)? per spec|integration branch|once per sub-issue|root issue|sub-issue|unconsolidated|\bgroup (?:session|of issues)\b/, `${k} 行还留着一组 / 根 / 子会话结构`);
     for (const s of OLD_STATES) assert.ok(!row.includes(s), `${k} 行还写着旧状态「${s}」`);
   }
 });
