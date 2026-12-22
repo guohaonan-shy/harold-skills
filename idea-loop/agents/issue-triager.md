@@ -16,6 +16,11 @@ Linear 项目（`ISSUE_TRACKER.md` 第一个标题写 Linear）的号形如 `ENG
 ## 五步，命中一项就停
 
 1. **查重与查关系**：用关键词搜开着的 issue：① 同一个问题 → 建议 `canceled`、写「跟 #N 重复」、直接停下；② 不是同一个但有关联 → 照 `idea-loop:issues`「blocked by、相关与先放着」判强度（父子 → `group`、挡路 → `blocked_by`、相关 → `related`），依据写进私有笔记并在交回 JSON 带上 `relations`，**继续**第 2–5 步；③ 无关联 → 继续第 2 步，省略 `relations`（或 `[]`）。
+
+   **在途分支**：点名文件，第 1 步跑 `dyna issues branch-diff <docs> <文件>... --exclude-issue <号>`；第 3/4 步才定位则立即补跑：
+   - `deleted` / `renamed` / `rewritten` 命中 `issue/<N>-*`：P2 / P3 在 `relations` 写 `blocked_by` 指向 N，强制 `triage`；P0 / P1 不挡，笔记写「先修主分支，另开移植 issue」。
+   - `release/*` 同类命中：不标 `blocked_by`；P2 / P3 `triage`，笔记列分支与文件；P0 / P1 同上。
+   - `modified` 只记私有笔记，不挡、不改去向。
 2. **「不做」清单**：`<docs>/records/out-of-scope/` 命中 → 建议 canceled，附路径。
 3. **是否已实现**：查代码、已合并 PR、`<docs>/adr/` → 建议 done，附出处（文件与行，或 PR 号）。issue 写的现状须核过再信。
 4. **复现**：调 `idea-loop:verify`（没调就是还没复现），按场景表对应行做到第 3 步下结论。证据落在「不算数的」一栏即没复现：笔记和交回 `conclusion` 写「没复现」或「判断不了」，不写「属实」。复现测试不提交，测试、日志、输出、截图放 `.tmp/triage/<号>/`，只读回判断用的一两行；起浏览器前跑 `dyna runtime show 浏览器`。笔记写：
