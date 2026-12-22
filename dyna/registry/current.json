@@ -4418,20 +4418,27 @@
     {
       "command": "pr checks",
       "module": "pr",
-      "use": "checks <owner/repo> <pr> [--timeout <时长>]",
-      "summary": "等 PR 当前 head 的检查跑完，第一行打印结论：green（全过，skipped 算过，退出 0）、red（第一个失败或取消就返回，列出名字和链接，退出 1）、none（开始 60 秒内一个检查都没有，退出 0）、timeout（默认 30 分钟，退出 124）",
+      "use": "checks [owner/repo] <pr>",
+      "summary": "等 PR 当前 head 的检查跑完，或加 --no-wait 立刻看一次当前快照（省略 owner/repo 从 origin 推导）。第一行打印结论：green（全过，skipped 算过，退出 0）、red（有失败或取消，列出名字和链接，退出 1）、pending（仅 --no-wait：仍有进行中，列出名字和链接，退出 0）、none（无检查，等时需 60 秒内无检查，退出 0）、timeout（默认 30 分钟，退出 124）",
       "caller": "session",
       "next": "dyna pr view <owner/repo> <pr>",
       "args": [
         {
           "name": "owner/repo",
           "kind": "positional",
-          "required": true
+          "required": false
         },
         {
           "name": "pr",
           "kind": "positional",
           "required": true
+        },
+        {
+          "name": "no-wait",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "只拉一次当前检查快照并立刻返回，不等待、不轮询（不能和 --timeout 同时传）"
         },
         {
           "name": "timeout",
@@ -4743,15 +4750,15 @@
     {
       "command": "pr view",
       "module": "pr",
-      "use": "view <owner/repo> <pr>",
-      "summary": "JSON：PR 的状态、是否 draft、分支、合并提交（--fields 换字段）",
+      "use": "view [owner/repo] <pr>",
+      "summary": "JSON：PR 的状态、是否 draft、分支、合并提交（省略 owner/repo 从 origin 推导；--fields 换字段）",
       "caller": "session",
       "next": "",
       "args": [
         {
           "name": "owner/repo",
           "kind": "positional",
-          "required": true
+          "required": false
         },
         {
           "name": "pr",

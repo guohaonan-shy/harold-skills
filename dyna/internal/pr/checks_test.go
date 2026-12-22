@@ -524,3 +524,149 @@ func TestChecksNeedsARepoAndANumber(t *testing.T) {
 		t.Fatalf("%d %q", code, errb.String())
 	}
 }
+
+func TestChecksNoWaitSnapshotsAllVerdictsWithoutWaiting(t *testing.T) {
+	cases := []struct {
+		name     string
+		checks   []rollupItem
+		wantCode int
+		wantHead string
+		wantHas  []string
+		wantNot  []string
+	}{
+		{
+			name: "red with fail and cancel",
+			checks: []rollupItem{
+				checkRunItem("lint", "COMPLETED", "FAILURE", testStart),
+				checkRunItem("build", "COMPLETED", "CANCELLED", testStart),
+				checkRunItem("e2e", "IN_PROGRESS", "", time.Time{}),
+			},
+			wantCode: 1,
+			wantHead: "red",
+			wantHas:  []string{"- lint https://ci.example/lint", "- build https://ci.example/build"},
+			wantNot:  []string{"e2e"},
+		},
+		{
+			name: "pending",
+			checks: []rollupItem{
+				checkRunItem("lint", "IN_PROGRESS", "", time.Time{}),
+				checkRunItem("unit", "COMPLETED", "SUCCESS", testStart),
+			},
+			wantCode: 0,
+			wantHead: "pending",
+			wantHas:  []string{"- lint https://ci.example/lint"},
+			wantNot:  []string{"unit"},
+		},
+		{
+			name: "green with pass and skipped",
+			checks: []rollupItem{
+				checkRunItem("unit", "COMPLETED", "SUCCESS", testStart),
+				checkRunItem("deploy", "COMPLETED", "SKIPPED", testStart),
+				statusCtxItem("ci/ext", "SUCCESS", testStart),
+			},
+			wantCode: 0,
+			wantHead: "green",
+		},
+		{
+			name:     "none",
+			checks:   nil,
+			wantCode: 0,
+			wantHead: "none",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := &harness{
+				views: []viewStep{{headSHA: "sha-old", checks: tc.checks}},
+			}
+			out, code, waited := h.run(t, "--no-wait")
+			lines := strings.Split(strings.TrimSpace(out), "\n")
+			if code != tc.wantCode || lines[0] != tc.wantHead {
+				t.Fatalf("got code=%d out=%q; want code=%d head=%q", code, out, tc.wantCode, tc.wantHead)
+			}
+			if waited != 0 || h.viewCalls != 1 || h.refCalls != 0 || h.suiteCalls != 0 {
+				t.Fatalf("no-wait must make a single snapshot call without waiting: waited=%s view=%d ref=%d suite=%d",
+					waited, h.viewCalls, h.refCalls, h.suiteCalls)
+			}
+			for _, s := range tc.wantHas {
+				if !strings.Contains(out, s) {
+					t.Errorf("expected %q in output %q", s, out)
+				}
+			}
+			for _, s := range tc.wantNot {
+				if strings.Contains(out, s) {
+					t.Errorf("did not expect %q in output %q", s, out)
+				}
+			}
+		})
+	}
+}
+
+func TestChecksInfersRepoFromOriginAndRejectsNoWaitWithTimeout(t *testing.T) {
+	var ghCalls [][]string
+	gh := func(a []string, stdin string, env []string) (string, error) {
+		ghCalls = append(ghCalls, a)
+		return `{"headRefOid":"sha","headRefName":"main","statusCheckRollup":[{"__typename":"CheckRun","name":"ci","status":"COMPLETED","conclusion":"SUCCESS","detailsUrl":"https://ci.example/ci"}]}`, nil
+	}
+	gitOK := func(args []string) (string, error) {
+		if strings.Join(args, " ") == "remote get-url origin" {
+			return "git@github.com:foo/bar.git\n", nil
+		}
+		return "", errors.New("unexpected git args")
+	}
+
+	var out, errb bytes.Buffer
+	code := app.Run([]string{"pr", "checks", "42", "--no-wait"}, app.IO{
+		Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errb,
+		Env: func(string) string { return "" },
+		PR:  pr.Deps{GH: gh, Git: gitOK},
+	})
+	if code != 0 || strings.TrimSpace(out.String()) != "green" {
+		t.Fatalf("code=%d out=%q err=%q", code, out.String(), errb.String())
+	}
+	if len(ghCalls) != 1 || !strings.Contains(strings.Join(ghCalls[0], " "), "pr view 42 --repo foo/bar") {
+		t.Fatalf("unexpected gh calls: %v", ghCalls)
+	}
+
+	callsBefore := len(ghCalls)
+	for _, badOrigin := range []struct {
+		name string
+		git  func(args []string) (string, error)
+	}{
+		{"missing origin", func([]string) (string, error) { return "", errors.New("no remote") }},
+		{"unparseable origin", func([]string) (string, error) { return "bad-url", nil }},
+		{"gitlab https origin", func([]string) (string, error) { return "https://gitlab.com/guohaonan-shy/harold-skills.git\n", nil }},
+		{"nested group path", func([]string) (string, error) { return "https://github.com/group/sub/repo.git\n", nil }},
+		{"local path", func([]string) (string, error) { return "/tmp/github.com/foo/bar\n", nil }},
+	} {
+		out.Reset()
+		errb.Reset()
+		code = app.Run([]string{"pr", "checks", "42", "--no-wait"}, app.IO{
+			Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errb,
+			Env: func(string) string { return "" },
+			PR:  pr.Deps{GH: gh, Git: badOrigin.git},
+		})
+		if code != 1 || !strings.Contains(errb.String(), "<owner/repo> <pr>") || len(ghCalls) != callsBefore {
+			t.Fatalf("%s: code=%d err=%q calls=%d", badOrigin.name, code, errb.String(), len(ghCalls)-callsBefore)
+		}
+	}
+
+	for _, bad := range [][]string{
+		{"pr", "checks"},
+		{"pr", "checks", "foo/bar", "42", "extra"},
+		{"pr", "checks", "foo/bar", "42", "--no-wait", "--timeout", "5m"},
+		{"pr", "checks", "42", "--no-wait", "--timeout", "30m"},
+	} {
+		out.Reset()
+		errb.Reset()
+		code = app.Run(bad, app.IO{
+			Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errb,
+			Env: func(string) string { return "" },
+			PR:  pr.Deps{GH: gh, Git: gitOK},
+		})
+		if code != 1 || len(ghCalls) != callsBefore {
+			t.Fatalf("args %v: expected error without gh call, got code=%d err=%q calls=%d", bad, code, errb.String(), len(ghCalls)-callsBefore)
+		}
+	}
+}

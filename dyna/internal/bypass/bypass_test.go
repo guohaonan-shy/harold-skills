@@ -92,6 +92,41 @@ func TestWhatIsNotAHandWrittenDynaCommandDoesNotHit(t *testing.T) {
 	}
 }
 
+func TestGitMergeNonMergeModesDoNotHitWhileRegularMergesDo(t *testing.T) {
+	for _, cmd := range []string{
+		"git merge --ff-only origin/main",
+		"git merge --ff-only",
+		"git -C repo merge --ff-only origin/main",
+		"git merge --squash feat/x",
+		"git merge origin/main --squash",
+		"git merge --no-commit feat/x",
+		"git merge --no-commit --no-ff feat/x",
+		"git merge --abort",
+		"git merge --continue",
+		"git merge --quit",
+		"dyna git merge origin/main",
+	} {
+		if got := Hits(cmd); len(got) != 0 {
+			t.Errorf("%q should not hit: %v", cmd, got)
+		}
+	}
+	for _, cmd := range []string{
+		"git merge origin/main",
+		"git -C repo merge main",
+		"git --no-pager merge main",
+		"git merge feature--squash",
+		"git merge --ff-only-custom origin/main",
+		"git merge --abort2",
+		"git merge --squash=x feat",
+		"git merge origin/--ff-only",
+		"git merge --ff-only && git merge origin/main",
+	} {
+		if got := Hits(cmd); !reflect.DeepEqual(got, []string{"git merge"}) {
+			t.Errorf("%q: hits %v, want [git merge]", cmd, got)
+		}
+	}
+}
+
 func TestEachSegmentIsCountedAndCdOnlyOrAssignmentOnlySegmentsAreNot(t *testing.T) {
 	got := Hits("cd x && git push && npm test; git push\nFOO=1 | git merge origin/main")
 	if want := []string{"git push", "git push", "git merge"}; !reflect.DeepEqual(got, want) {

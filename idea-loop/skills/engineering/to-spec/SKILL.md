@@ -3,7 +3,7 @@ name: to-spec
 description: 把当前上下文（一场讨论，或一组复现过的 issue）写成一份 spec。讨论收尾要落成 spec 时用。
 ---
 
-把当前上下文和你对代码库的理解综合成一份 spec，交付是写好并提交到 home 的 `docs/spec/<slug>/<slug>.md`。不访谈，只把已知的写下来。综合时发现思考本身有洞，停下，调 `idea-loop:grill-with-everything` 把洞问清，spec 只写问清了的。
+把当前上下文和你对代码库的理解综合成一份 spec，交付是写好并提交到 home（`dyna home commit`）的 `docs/spec/<slug>/<slug>.md`。不访谈，只把已知的写下来。综合时发现思考本身有洞，停下，调 `idea-loop:grill-with-everything` 把洞问清，spec 只写问清了的。
 
 spec 只给下游 agent 读；人读第 5 步写在会话里的那一段。
 

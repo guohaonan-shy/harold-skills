@@ -208,7 +208,7 @@ func RunHealth(opts HealthOptions, d Deps) (Health, error) {
 	rows := home.Projects(d.Env)
 	h.Projects, h.TrendAlerts = projectHealth(week, rows, !opts.NoGitHub)
 	h.DynaAlerts = dynaAlerts(week, since)
-	h.BypassAlerts = bypassAlerts(week)
+	h.BypassAlerts = bypassAlerts(week, since)
 	h.refsAvailable = len(res.References)
 	h.ZeroReadRefs, h.noClone = zeroReadRefs(zeroReads(res.References, refWindow), pluginClone(rows), refsSince)
 	h.EvolveReminder = evolveReminder(week, home.UserHome(d.Env))
@@ -327,9 +327,17 @@ func dynaAlerts(week []ScanSession, since time.Time) []DynaAlert {
 	return out
 }
 
-func bypassAlerts(week []ScanSession) []BypassAlert {
+func bypassAlerts(week []ScanSession, since time.Time) []BypassAlert {
 	count := map[string]int{}
 	for _, s := range week {
+		if len(s.bypassLog) > 0 {
+			for _, h := range s.bypassLog {
+				if h.at.IsZero() || !h.at.Before(since) {
+					count[h.key]++
+				}
+			}
+			continue
+		}
 		for key, n := range s.Bypass {
 			count[key] += n
 		}
