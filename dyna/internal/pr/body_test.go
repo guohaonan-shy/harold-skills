@@ -7,6 +7,74 @@ import (
 	"testing"
 )
 
+func TestHeadingLanguageDetectionAndOverride(t *testing.T) {
+	english := "<!-- idea-loop:section problem -->\n## Problem\n\nA retry fails.\n\n```text\nfail\n```\n<!-- /idea-loop:section problem -->"
+	for _, tc := range []struct{ content, lang, title string }{
+		{"| 字段 | Value |\n| --- | --- |\n| 内容 | retry |", "", "Outline"},
+		{"```go\n中文 English\n```", "", "Outline"},
+		{"`中文 English` ![中文](https://example.com/中文) <!-- 中文 -->", "", "Outline"},
+		{"[retry](https://example.com/中文)", "", "Outline"},
+		{"An English sentence with 中文", "", "概要"},
+		{"## 概要\n\nEnglish sentence", "", "概要"},
+		{"## oUtLiNe\n\n中文引用", "", "Outline"},
+		{"中文引用", "en", "Outline"},
+		{"English sentence", "zh", "概要"},
+	} {
+		t.Run(tc.content+tc.lang, func(t *testing.T) {
+			body, err := SetSectionWithLang(english, "outline", tc.content, tc.lang)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(body, "## "+tc.title+"\n") {
+				t.Fatal(body)
+			}
+			problemTitle := "Problem"
+			if tc.lang == "zh" {
+				problemTitle = "问题"
+			}
+			if !strings.Contains(body, "## "+problemTitle+"\n") {
+				t.Fatal(body)
+			}
+			if strings.Count(body, "## ") != 2 {
+				t.Fatal(body)
+			}
+		})
+	}
+	for _, content := range []string{"| English | 中文 |\n| --- | --- |", "```text\nEnglish\n```", "123"} {
+		body := set(t, "", "outline", content)
+		if !strings.Contains(body, "## 概要\n") {
+			t.Fatal(body)
+		}
+	}
+	if _, err := SetSectionWithLang("", "outline", "text", "fr"); err == nil {
+		t.Fatal("invalid language accepted")
+	}
+}
+
+func TestAllEnglishSectionHeadingsAreStripped(t *testing.T) {
+	for _, tc := range []struct{ name, title, content string }{
+		{"problem", "PROBLEM", "A retry fails.\n\n```text\nfail\n```"},
+		{"outline", "OUTLINE", "Charge once."},
+		{"evidence", "EVIDENCE", "Before: twice\nAfter: once\n\n```text\n2 -> 1\n```"},
+		{"risk", "MERGE RISK", "Gate: two-way\nImpact: retries"},
+		{"your-todo", "YOUR TO-DO", "Say merge."},
+	} {
+		body := set(t, "", tc.name, "## "+tc.title+"\n\n"+tc.content)
+		if strings.Count(body, "## ") != 1 {
+			t.Fatal(body)
+		}
+		text, ok := get(t, body, tc.name)
+		if !ok || text != tc.content {
+			t.Fatalf("%s: %q", tc.name, text)
+		}
+	}
+	body := set(t, "", "outline", "## Outline extra\n\nEnglish")
+	text, _ := get(t, body, "outline")
+	if !strings.HasPrefix(text, "## Outline extra") {
+		t.Fatal(text)
+	}
+}
+
 // These are the assertions of the old pr-body.test.mjs, one test each, over the same inputs.
 
 func set(t *testing.T, body, name, content string) string {
@@ -202,5 +270,23 @@ func TestTheCodeReferenceKindsAreTheOnesTheOldScriptFound(t *testing.T) {
 	}
 	if hits := codeRefs("a1b2c3d4"); len(hits) != 1 || !strings.HasPrefix(hits[0], "提交号") {
 		t.Fatal(hits)
+	}
+}
+
+func TestEnglishHeadingsRoundTrip(t *testing.T) {
+	for _, tc := range []struct{ name, title, content string }{
+		{"problem", "Problem", "Retries are charged twice.\n\n```text\nretry -> charged twice\n```"},
+		{"outline", "Outline", "Charge once."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := set(t, "", tc.name, "## "+tc.title+"\n\n"+tc.content)
+			if strings.Count(body, "## ") != 1 || !strings.Contains(body, "## "+tc.title+"\n") {
+				t.Fatal(body)
+			}
+			got, _ := get(t, body, tc.name)
+			if got != tc.content {
+				t.Fatalf("got %q", got)
+			}
+		})
 	}
 }

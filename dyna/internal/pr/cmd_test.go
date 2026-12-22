@@ -1028,3 +1028,56 @@ func TestTheRegistryHasEveryPrCommandCalledBySessions(t *testing.T) {
 		t.Errorf("%+v", args["owner/repo"])
 	}
 }
+
+func TestEnglishBodyCLI(t *testing.T) {
+	s := newSession(t)
+	s.gh.body = "Refs o/r#3"
+	samples := []struct{ name, title, content string }{
+		{"problem", "Problem", "## pRoBlEm\n\nRetries are charged twice.\n\n```text\nretry -> charged twice\n```"},
+		{"outline", "Outline", "Charge once."},
+		{"evidence", "Evidence", "Before: charged twice.\nAfter: charged once.\n\n```text\n2 -> 1\n```"},
+		{"risk", "Merge risk", "Gate: two-way\nImpact: retries"},
+		{"your-todo", "Your to-do", "Say \"merge\"."},
+	}
+	for _, tc := range samples {
+		file := write(t, filepath.Join(t.TempDir(), "section.md"), tc.content)
+		if _, errs, code := s.run("pr", "body", "set", "o/r", "5", tc.name, file); code != 0 {
+			t.Fatalf("%s: %s", tc.name, errs)
+		}
+		out, errs, code := s.run("pr", "body", "get", "o/r", "5", tc.name)
+		want := tc.content
+		if tc.name == "problem" {
+			want = strings.SplitN(want, "\n\n", 2)[1]
+		}
+		if code != 0 || out != want+"\n" {
+			t.Fatalf("get %s: %q %s", tc.name, out, errs)
+		}
+	}
+	for _, tc := range samples {
+		contains(t, s.gh.body, "## "+tc.title+"\n")
+	}
+	if strings.Count(s.gh.body, "## ") != 5 {
+		t.Fatal(s.gh.body)
+	}
+	contains(t, s.gh.body, "Refs o/r#3")
+	file := write(t, filepath.Join(t.TempDir(), "section.md"), "中文引用")
+	if _, errs, code := s.run("pr", "body", "set", "o/r", "5", "outline", file, "--lang", "en"); code != 0 {
+		t.Fatal(errs)
+	}
+	for _, tc := range samples {
+		contains(t, s.gh.body, "## "+tc.title+"\n")
+	}
+	if _, errs, code := s.run("pr", "body", "set", "o/r", "5", "outline", file, "--lang", "zh"); code != 0 {
+		t.Fatal(errs)
+	}
+	for _, title := range []string{"问题", "概要", "证据", "合并风险", "要你做的事"} {
+		contains(t, s.gh.body, "## "+title+"\n")
+	}
+	calls := len(s.gh.calls)
+	if _, errs, code := s.run("pr", "body", "set", "o/r", "5", "outline", file, "--lang", "fr"); code == 0 || !strings.Contains(errs, "lang") {
+		t.Fatalf("%d %s", code, errs)
+	}
+	if len(s.gh.calls) != calls {
+		t.Fatal("invalid language must fail before GitHub calls")
+	}
+}
