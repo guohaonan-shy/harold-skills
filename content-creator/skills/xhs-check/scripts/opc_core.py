@@ -68,7 +68,7 @@ def _norm_for_url(s: str) -> str:
     out = []
     for ch in s or "":
         nf = unicodedata.normalize("NFKC", ch).lower()
-        if ord(ch) > 127 and len(nf) == 1 and nf in _URL_PATH_PUNCT:
+        if ord(ch) > 127 and nf and all(c in _URL_PATH_PUNCT for c in nf):
             out.append(ch)
         else:
             out.append(nf)
@@ -476,15 +476,18 @@ class Doc:
         return self._persist
 
     def to_corpus(self) -> dict:
-        return {"title": self.title, "desc": self.desc, "tags": self.tags, "duration": self.duration,
+        data = {"title": self.title, "desc": self.desc, "tags": self.tags, "duration": self.duration,
                 "cues": self.cues, "ocr": self.ocr, "cover": self.cover}
+        if self.media_mode == "carousel":
+            data["media_mode"] = "carousel"
+        return data
 
     @classmethod
     def from_corpus(cls, d: dict, **kw):
         cues = d.get("cues") or []
         cues3 = [c if len(c) == 3 else [c[0], (cues[i + 1][0] if i + 1 < len(cues) else c[0] + 2), c[1]] for i, c in enumerate(cues)]
         return cls(d.get("title", ""), d.get("desc", ""), d.get("tags", ""), cues3, d.get("duration", 0),
-                   d.get("ocr"), d.get("cover"), **kw)
+                   d.get("ocr"), d.get("cover"), media_mode=d.get("media_mode", "video"), **kw)
 
 
 # ---------- 规则引擎 ----------
@@ -503,7 +506,6 @@ def _text_scopes(doc: Doc, scopes, window=None) -> list[tuple[str, float | None,
         if s == "title":
             out.append(("title", None, norm(doc.title)))
         elif s == "desc":
-            # 旧规则将标签合入正文，显式声明 tags 时单独定位。
             text = doc.desc if "tags" in scopes else doc.desc + " " + doc.tags
             out.append(("desc", None, norm(text)))
         elif s == "tags":
@@ -683,7 +685,7 @@ def eval_trade(rule, doc, ctx):
             if fr.get("error"):
                 continue
             for text, boxes in adjacent_lines(fr):
-                if carousel and scope == "cover":
+                if carousel:
                     scan(scope, [text], None, boxes=boxes, fr=fr if "image_index" in fr else None)
                 else:
                     scan(scope, [text], fr["t"], boxes=boxes, fr=fr if "image_index" in fr else None)
@@ -1112,7 +1114,7 @@ def _combo_hits(rx: re.Pattern, doc: Doc, scopes) -> list[tuple[str, float | Non
                     clause = re.split(r"[。！？!?；;，,]", flat[:m.start()])[-1]
                     if not affirmative(flat, m.start()) or _COMBO_NEG.search(clause[-4:]):
                         continue
-                    loc_key = fr.get("image_index", fr["t"])
+                    loc_key = fr["image_index"] if "image_index" in fr else fr["t"]
                     key = (loc_key, m.group())
                     if key not in seen_ocr:
                         seen_ocr.add(key)
@@ -1168,7 +1170,7 @@ def eval_screen_product(rule, doc: Doc, ctx) -> dict | None:
     segments = []
     matched_images = []
     previous = None
-    sort_key = (lambda f: f.get("image_index", f["t"])) if carousel else (lambda f: f["t"])
+    sort_key = (lambda f: f["image_index"] if "image_index" in f else f["t"]) if carousel else (lambda f: f["t"])
     for frame in sorted(doc.ocr or [], key=sort_key):
         if frame.get("error"):
             previous = None
@@ -1284,7 +1286,7 @@ def eval_file_source(rule, doc, ctx):
     carousel = is_carousel(doc)
     segments, samples, matched_images = [], [], []
     previous = None
-    sort_key = (lambda f: f.get("image_index", f["t"])) if carousel else (lambda f: f["t"])
+    sort_key = (lambda f: f["image_index"] if "image_index" in f else f["t"]) if carousel else (lambda f: f["t"])
     for frame in sorted(doc.ocr, key=sort_key):
         if frame.get("error"):
             previous = None

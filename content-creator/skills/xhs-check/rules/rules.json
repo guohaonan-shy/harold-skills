@@ -639,7 +639,7 @@
       "trade_signal": true,
       "signal_groups": {
         "domain": [
-          "(?<![a-z0-9_.@-])(?:[a-z0-9][a-z0-9-]{0,62}\\.)+(?:com|org|net|cn|io|ai|co|app|dev|cc|me|so|tech|xyz|site|studio|tools|cloud|test|example)(?![a-z0-9.-])(?:/[a-z0-9._~%!$&'*+=@/?#-]*)?"
+          "(?<![a-z0-9_.@-])(?:[a-z0-9][a-z0-9-]{0,62}\\.)+(?:com|org|net|cn|io|ai|co|app|dev|cc|me|so|tech|xyz|site|studio|tools|cloud|shop|store|online|vip|mall|buy|sale|market|biz|club|pro|top|test|example)(?![a-z0-9.-])(?:/[a-z0-9._~%!$&'*+=@/?#-]*)?"
         ],
         "non_product": [
           "^(?:www\\.)?(?:docs?|news|blog|wiki|help|github|gitlab|localhost)\\.",

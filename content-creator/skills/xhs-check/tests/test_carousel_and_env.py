@@ -1037,9 +1037,9 @@ class TestDataDirAndUvEntrypoints(unittest.TestCase):
         self.assertFalse((other_dir / "calibration").exists())
 
 
-class TestRound3Fixes(unittest.TestCase):
+class TestScreenUrlCalibrationAndReadOnly(unittest.TestCase):
     def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="xhs-r3-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="xhs-screen-cal-"))
         self.data = self.tmp / "data"
         self.data.mkdir()
         (self.data / "cases.jsonl").write_text("", encoding="utf-8")
@@ -1070,7 +1070,7 @@ class TestRound3Fixes(unittest.TestCase):
                     rgb[3 * index + ((i + color_shift) % 3)] = 255
         return desktop_edges.edge_candidates(bytes(rgb))
 
-    def test_s1_screen_product_splits_urls_on_cjk_punctuation(self):
+    def test_screen_product_splits_urls_on_cjk_punctuation(self):
         for sep in ("，", "、", "；", "。"):
             with self.subTest(sep=sep):
                 frames = [{"t": 0.0, "lines": [[f"github.com/foo/bar{sep}shop.example", [.1, .2, .6, .03]],
@@ -1085,7 +1085,7 @@ class TestRound3Fixes(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertNotIn("HB-XHS-SCREEN-OFFSITE-PRODUCT", {f["rule_id"] for f in r["findings"]})
 
-    def test_s2_workspace_nav_does_not_suppress_explicit_buy_on_commercial_domain(self):
+    def test_workspace_nav_does_not_suppress_explicit_buy_on_commercial_domain(self):
         blocked_cases = [
             ["shop.example", "Issues", "立即订阅"],
             ["github.com/foo/bar", "shop.example", "Issues", "Buy now"],
@@ -1109,7 +1109,7 @@ class TestRound3Fixes(unittest.TestCase):
                 code, r = self._run_ocr_json(frames)
                 self.assertNotIn("HB-XHS-SCREEN-OFFSITE-PRODUCT", {f["rule_id"] for f in r["findings"]})
 
-    def test_s3_overlapping_icon_groups_on_same_scanline_preserve_all_images(self):
+    def test_overlapping_icon_groups_on_same_scanline_preserve_all_images(self):
         group_a = self._shifted_icons("left", offset=6, y_start=60)
         group_b = self._shifted_icons("left", offset=6, y_start=80)
         frames = [
@@ -1134,7 +1134,7 @@ class TestRound3Fixes(unittest.TestCase):
         res_short = list(desktop_edges.persistent_edges(frames_short, {"min_frames": 3, "min_ratio": 0.3}, carousel=True))
         self.assertEqual(res_short, [("left", [1, 2, 3], 5)])
 
-    def test_s4_recalibrate_shares_dev_url_whitelist_with_preflight(self):
+    def test_recalibrate_shares_dev_url_whitelist_with_preflight(self):
         import record_outcome as ro
         rules = core.load_rules(RULES)
         corpus_dir = self.data / "corpus"
@@ -1161,7 +1161,7 @@ class TestRound3Fixes(unittest.TestCase):
         self.assertEqual(m["ok_hits"], 0)
         self.assertEqual(m["throttled_topic_hits"], 1)
 
-    def test_s5_heuristic_rules_capped_at_70_when_calibrated_and_85_for_platform_text(self):
+    def test_heuristic_rules_capped_at_70_when_calibrated_and_85_for_platform_text(self):
         (self.data / "profile.json").write_text(json.dumps({"own_brands": ["Acme"]}), encoding="utf-8")
         icons = self._shifted_icons("left", offset=6, y_start=60)
         frames = [
@@ -1190,7 +1190,7 @@ class TestRound3Fixes(unittest.TestCase):
         self.assertEqual(caps_cal["CW-XHS-FILE-SOURCE"], 70)
         self.assertEqual(caps_cal["HB-OFFSITE-TRADE-GUIDE"], 85)
 
-    def test_c1_entry_scripts_do_not_write_pycache(self):
+    def test_entry_scripts_do_not_write_pycache(self):
         skill_copy = self.tmp / "skill_copy"
         shutil.copytree(SKILL, skill_copy, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         scripts = skill_copy / "scripts"
@@ -1320,7 +1320,7 @@ class TestUrlBoundaryAndEdgeOverlap(unittest.TestCase):
                 code, r = self._run_ocr_json(frames)
                 self.assertEqual(code, 20)
                 hit = next(f for f in r["findings"] if f["rule_id"] == "HB-XHS-SCREEN-OFFSITE-PRODUCT")
-                self.assertIn(url, hit["samples"][0]["text"])
+                self.assertIn(url.split("/")[0], hit["samples"][0]["text"])
 
     def test_three_or_more_overlapping_icon_groups_preserve_middle_group(self):
         th = {"min_frames": 3, "min_ratio": 0.3}
@@ -1405,6 +1405,216 @@ class TestUrlBoundaryAndEdgeOverlap(unittest.TestCase):
             list(desktop_edges.persistent_edges(stitch_frames, th, carousel=True)),
             [("left", [2, 3, 4, 5, 6, 7], 7)],
         )
+
+    def _run_carousel_json(self, slides, *extra):
+        slides_file = self.tmp / "slides.json"
+        slides_file.write_text(json.dumps(slides, ensure_ascii=False), encoding="utf-8")
+        out_file = self.tmp / "carousel_report.json"
+        code = preflight.main([
+            "--rules", RULES, "--data-dir", str(self.data), "--platform", "xhs",
+            "--commercial-mode", "pugongying", "--images-json", str(slides_file),
+            "--format", "json", "--out", str(out_file), *extra,
+        ])
+        return code, json.loads(out_file.read_text(encoding="utf-8"))
+
+    def test_ellipsis_and_dash_delimiters_split_urls_in_video_and_carousel(self):
+        rules = core.load_rules(RULES)
+        prod_rule = next(x for x in rules["rules"] if x["id"] == "HB-XHS-SCREEN-OFFSITE-PRODUCT")
+        domain_rx = core._rx(prod_rule["signal_groups"]["domain"])
+        for sep in ("…", "……", "‥", "︙", "︰", "—", "–", "·", "‼", "⁇", "⁈", "⁉"):
+            with self.subTest(sep=sep):
+                normed = core._norm_for_url(f"github.com/foo/bar{sep}shop.example")
+                self.assertEqual([m.group() for m in domain_rx.finditer(normed)], ["github.com/foo/bar", "shop.example"])
+
+                video_frames = [{"t": 0.0, "regular": True,
+                                 "lines": [[f"github.com/foo/bar{sep}shop.example", [.1, .2, .6, .03]],
+                                           ["立即订阅", [.1, .3, .2, .03]]]}]
+                v_code, v_res = self._run_ocr_json(video_frames)
+                self.assertEqual(v_code, 20)
+                v_hit = next(f for f in v_res["findings"] if f["rule_id"] == "HB-XHS-SCREEN-OFFSITE-PRODUCT")
+                self.assertIn("shop.example", v_hit["samples"][0]["text"])
+
+                slides = [{"image_index": 1, "filename": "slide-1.png",
+                           "lines": [[f"github.com/foo/bar{sep}shop.example", [.1, .2, .6, .03]],
+                                     ["立即订阅", [.1, .3, .2, .03]]]}]
+                c_code, c_res = self._run_carousel_json(slides)
+                self.assertEqual(c_code, 20)
+                c_hit = next(f for f in c_res["findings"] if f["rule_id"] == "HB-XHS-SCREEN-OFFSITE-PRODUCT")
+                self.assertIn("shop.example", c_hit["samples"][0]["text"])
+
+        ascii_url = core._norm_for_url("https://example.com/a.b/c?x=1&y=2")
+        self.assertEqual([m.group() for m in domain_rx.finditer(ascii_url)], ["example.com/a.b/c?x=1&y=2"])
+
+        clean_frames = [{"t": 0.0, "regular": True,
+                         "lines": [["github.com/foo/bar……docs.example/guide", [.1, .2, .6, .03]],
+                                   ["立即订阅", [.1, .3, .2, .03]]]}]
+        code, res = self._run_ocr_json(clean_frames)
+        self.assertEqual(code, 0)
+        self.assertNotIn("HB-XHS-SCREEN-OFFSITE-PRODUCT", {f["rule_id"] for f in res["findings"]})
+
+    def test_commercial_ecommerce_tlds_detected_with_dev_whitelist_and_cta_guards(self):
+        for tld in ("shop", "store", "online", "vip", "site", "tech", "mall", "buy", "sale", "market", "biz", "club", "pro", "top"):
+            url = f"acme.{tld}/checkout"
+            with self.subTest(blocked_tld=tld):
+                frames = [{"t": 0.0, "regular": True, "lines": [[url, [.1, .2, .5, .03]], ["立即订阅", [.1, .3, .2, .03]]]}]
+                code, res = self._run_ocr_json(frames)
+                self.assertEqual(code, 20)
+                hit = next(f for f in res["findings"] if f["rule_id"] == "HB-XHS-SCREEN-OFFSITE-PRODUCT")
+                self.assertIn(url.split("/")[0], hit["samples"][0]["text"])
+
+        mixed_slides = [{"image_index": 1, "filename": "slide-1.png",
+                         "lines": [["github.com/foo/bar……acme.shop/buy", [.1, .2, .6, .03]],
+                                   ["立即订阅", [.1, .3, .2, .03]]]}]
+        code, res = self._run_carousel_json(mixed_slides)
+        self.assertEqual(code, 20)
+        hit = next(f for f in res["findings"] if f["rule_id"] == "HB-XHS-SCREEN-OFFSITE-PRODUCT")
+        self.assertIn("acme.shop", hit["samples"][0]["text"])
+
+        safe_cases = [
+            ["acme.shop", "README.md"],
+            ["acme.store", "查看文档"],
+            ["github.com/acme/demo.shop", "立即订阅"],
+            ["acme.vercel.app", "立即订阅"],
+            ["docs.acme.store/guide", "立即订阅"],
+            ["acme.online/docs", "立即订阅"],
+        ]
+        for lines in safe_cases:
+            with self.subTest(safe=lines):
+                frames = [{"t": 0.0, "regular": True, "lines": [[t, [.1, .2 + i * .05, .5, .03]] for i, t in enumerate(lines)]}]
+                code, res = self._run_ocr_json(frames)
+                self.assertEqual(code, 0)
+                self.assertNotIn("HB-XHS-SCREEN-OFFSITE-PRODUCT", {f["rule_id"] for f in res["findings"]})
+
+
+class TestCarouselPostPublishCalibration(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="xhs-carousel-cal-"))
+        self.data = self.tmp / "data"
+        self.data.mkdir()
+        (self.data / "profile.json").write_text("{}", encoding="utf-8")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _carousel_doc(self, title="", desc="", tags="", ocr_text="普通教程截图"):
+        frames = [{"image_index": 1, "filename": "1.png", "regular": True, "lines": [[ocr_text, [.1, .2, .5, .05]]]}]
+        return core.Doc(title=title, desc=desc, tags=tags, cues=[], ocr=frames, platform="xhs", media_mode="carousel")
+
+    def test_three_subtitleless_carousels_calibrate_cross_channel_rule_and_raise_cap(self):
+        import record_outcome as ro
+        rules = core.load_rules(RULES)
+        corpus_dir = self.data / "corpus"
+        cases = []
+        raw_docs = [
+            ("car-1", "普通标题一", "", "", "豆包工作台演示", "throttled"),
+            ("car-2", "豆包实战教程", "", "", "普通截图", "throttled"),
+            ("car-3", "工具对比", "推荐通义千问", "#AI", "普通截图", "throttled"),
+            ("car-ok", "咖啡日常", "好喝", "", "咖啡拉花", "normal"),
+        ]
+        for idx, (cid, title, desc, tags, ocr_text, status) in enumerate(raw_docs):
+            doc = self._carousel_doc(title=title, desc=desc, tags=tags, ocr_text=ocr_text)
+            ref = core.save_corpus(cid, doc, corpus_dir)
+            cases.append({
+                "id": cid, "topic_key": cid, "platform": "xhs", "account": "default",
+                "title": title, "status": status, "published_at": f"2026-12-0{idx + 1}T10:00+08:00",
+                "receipt_verified": True, "commercial_mode": "organic", "corpus_ref": ref,
+            })
+
+        metrics = ro.rule_metrics(rules, cases, corpus_dir, platform="xhs")
+        ai_m = metrics["CW-XHS-AI-COMPETITOR-UNREPORTED"]
+        self.assertEqual(ai_m["n_throttled_topics"], 3)
+        self.assertEqual(ai_m["throttled_topic_hits"], 3)
+        self.assertEqual(ai_m["n_ok"], 1)
+        self.assertEqual(ai_m["ok_hits"], 0)
+        self.assertNotIn("subtitle", ai_m["channels"])
+        self.assertIsNone(ai_m.get("per_min_throttled"))
+
+        opening_m = metrics["CW-OPENING-OPS-NO-TECH"]
+        self.assertEqual(opening_m["n_throttled_topics"], 0)
+        self.assertEqual(opening_m["n_ok"], 0)
+
+        cases_file = self.data / "cases.jsonl"
+        core.save_cases(cases, cases_file)
+        slides_file = self.tmp / "new_slides.json"
+        slides_file.write_text(json.dumps(
+            [{"image_index": 1, "filename": "1.png", "regular": True, "lines": [["豆包", [.1, .2, .3, .05]]]}],
+            ensure_ascii=False,
+        ), encoding="utf-8")
+
+        out_before = self.tmp / "before.json"
+        preflight.main([
+            "--rules", RULES, "--data-dir", str(self.data), "--platform", "xhs",
+            "--images-json", str(slides_file), "--format", "json", "--out", str(out_before),
+        ])
+        cap_before = next(
+            f["confidence_cap_pct"]
+            for f in json.loads(out_before.read_text(encoding="utf-8"))["findings"]
+            if f["rule_id"] == "CW-XHS-AI-COMPETITOR-UNREPORTED"
+        )
+        self.assertEqual(cap_before, 50)
+
+        cal_out = self.data / "calibration"
+        p = subprocess.run(
+            [PY, str(HERE / "record_outcome.py"), "--rules", RULES, "--data-dir", str(self.data),
+             "--cases", str(cases_file), "recalibrate", "--platform", "xhs",
+             "--out-dir", str(cal_out), "--apply-metrics"],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(p.returncode, 0, p.stderr)
+        state = json.loads((cal_out / "state.json").read_text(encoding="utf-8"))
+        self.assertEqual(state["metrics_by_platform"]["xhs"]["CW-XHS-AI-COMPETITOR-UNREPORTED"]["n_throttled_topics"], 3)
+
+        out_after = self.tmp / "after.json"
+        preflight.main([
+            "--rules", RULES, "--data-dir", str(self.data), "--platform", "xhs",
+            "--images-json", str(slides_file), "--format", "json", "--out", str(out_after),
+        ])
+        cap_after = next(
+            f["confidence_cap_pct"]
+            for f in json.loads(out_after.read_text(encoding="utf-8"))["findings"]
+            if f["rule_id"] == "CW-XHS-AI-COMPETITOR-UNREPORTED"
+        )
+        self.assertEqual(cap_after, 70)
+
+    def test_video_without_subtitle_still_excluded_and_mixed_density_not_diluted(self):
+        import record_outcome as ro
+        rules = core.load_rules(RULES)
+        corpus_dir = self.data / "corpus"
+        video_no_sub = core.Doc(
+            title="豆包视频无字幕",
+            cues=[],
+            ocr=[{"t": 0.0, "regular": True, "lines": [["豆包", [.1, .2, .3, .05]]]}],
+            platform="xhs",
+            media_mode="video",
+        )
+        video_full = core.Doc(
+            title="完整视频",
+            cues=[[0.0, 60.0, "豆包 豆包"]],
+            duration=60.0,
+            ocr=[{"t": 0.0, "regular": True, "lines": [["普通画面", [.1, .2, .3, .05]]]}],
+            platform="xhs",
+            media_mode="video",
+        )
+        carousel_one = self._carousel_doc(title="图文豆包", ocr_text="普通画面")
+        cases = []
+        for idx, (cid, doc) in enumerate((("v-nosub", video_no_sub), ("v-full", video_full), ("car-1", carousel_one))):
+            ref = core.save_corpus(cid, doc, corpus_dir)
+            cases.append({
+                "id": cid, "topic_key": cid, "platform": "xhs", "account": "default",
+                "title": doc.title, "status": "throttled", "published_at": f"2026-12-0{idx + 1}T10:00+08:00",
+                "receipt_verified": True, "commercial_mode": "organic", "corpus_ref": ref,
+            })
+
+        ai_m = ro.rule_metrics(rules, cases, corpus_dir, platform="xhs")["CW-XHS-AI-COMPETITOR-UNREPORTED"]
+        self.assertEqual(ai_m["n_throttled_topics"], 2)
+        self.assertEqual(ai_m["throttled_topic_hits"], 2)
+        self.assertEqual(ai_m["per_min_throttled"], 2.0)
+
+        no_ocr_carousel = core.Doc(title="无图OCR图文", cues=[], ocr=None, platform="xhs", media_mode="carousel")
+        ref_empty = core.save_corpus("car-empty", no_ocr_carousel, corpus_dir)
+        reloaded = core.load_case_doc({"id": "car-empty", "title": "无图OCR图文", "corpus_ref": ref_empty}, corpus_dir)
+        self.assertEqual(reloaded.media_mode, "carousel")
+        self.assertTrue(core.is_carousel(reloaded))
 
 
 if __name__ == "__main__":

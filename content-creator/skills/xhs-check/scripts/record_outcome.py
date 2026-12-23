@@ -420,19 +420,37 @@ def channel_sets(rule):
     return groups
 
 
+def _effective_channels(rule, doc, channels):
+    if (channels == ("ocr", "subtitle") and core.is_carousel(doc) and not doc.cues
+            and rule.get("requires") != "subtitle" and not rule.get("thresholds", {}).get("min_per_min")):
+        scopes = rule["scope"]
+        eff = ["ocr"]
+        if "title" in scopes and doc.title:
+            eff.append("title")
+        if ("desc" in scopes or "tags" in scopes) and (doc.desc or doc.tags):
+            eff.append("desc")
+        if "cover" in scopes and core.regular_frames(doc.cover):
+            eff.append("cover")
+        return tuple(eff)
+    return channels
+
+
 def restrict(doc, channels):
-    available = {"cover_sha256": bool(doc.cover_sha256), "subtitle": bool(doc.cues), "title": bool(doc.title), "desc": bool(doc.desc or doc.tags),
+    available = {"cover_sha256": bool(doc.cover_sha256), "subtitle": bool(doc.cues), "title": bool(doc.title),
+                 "desc": bool(doc.desc or doc.tags), "tags": bool(doc.tags),
                  "ocr": bool(core.regular_frames(doc.ocr)), "cover": bool(core.regular_frames(doc.cover)),
                  "ops": bool(core.parse_time(doc.published_at)), "inputs": True}
     if not all(available[ch] for ch in channels):
         return None
     return core.Doc(title=doc.title if "title" in channels else "",
-                    desc=doc.desc if "desc" in channels else "", tags=doc.tags if "desc" in channels else "",
+                    desc=doc.desc if "desc" in channels else "",
+                    tags=doc.tags if ("desc" in channels or "tags" in channels) else "",
                     cues=doc.cues if "subtitle" in channels else [], duration=doc.duration,
                     ocr=doc.ocr if "ocr" in channels else None, cover=doc.cover if "cover" in channels else None,
                     platform=doc.platform, published_at=doc.published_at, account=doc.account,
                     cover_sha256=doc.cover_sha256 if "cover_sha256" in channels else None,
-                    commercial_mode=doc.commercial_mode)
+                    commercial_mode=doc.commercial_mode,
+                    media_mode=doc.media_mode, image_count=doc.image_count, image_files=doc.image_files)
 
 
 def rule_metrics(rules, cases, corpus_dir, platform="xhs", *, sensitivity=False, docs=None):
@@ -449,8 +467,10 @@ def rule_metrics(rules, cases, corpus_dir, platform="xhs", *, sensitivity=False,
         for channels in channel_sets(r):
             one = {"rules": [r], "families": rules["families"]}
             hits = {}
+            used_channels = {}
             for c in first + [pair[1] for pair in pairs]:
-                doc = restrict(docs[c["id"]], channels)
+                eff = _effective_channels(r, docs[c["id"]], channels)
+                doc = restrict(docs[c["id"]], eff)
                 if not doc or not core.rule_applicable(r, doc) or r.get("disabled"):
                     continue
                 if r["detector"] in core.OPS_DETECTORS and not core.parse_time(doc.published_at):
@@ -460,9 +480,15 @@ def rule_metrics(rules, cases, corpus_dir, platform="xhs", *, sensitivity=False,
                 ctx = {"baseline": baseline, "cases": pool, "dev_url_patterns": dev_patterns,
                        "case_text": lambda x: docs[x["id"]].sub_text()}
                 hits[c["id"]] = bool(core.evaluate(one, doc, ctx))
+                used_channels[c["id"]] = eff
             votes = [(c, hits[c["id"]]) for c in first if c["id"] in hits]
             stats = summarize(votes, minimum)
-            stats["channels"] = list(channels)
+            seen_ch = []
+            for cid in used_channels:
+                for ch in used_channels[cid]:
+                    if ch not in seen_ch:
+                        seen_ch.append(ch)
+            stats["channels"] = seen_ch or list(channels)
             stats["paired_versions"] = [
                 {"first": a["id"] if a else None, "version": b["id"],
                  "first_hit": hits.get(a["id"]) if a else None, "version_hit": hits.get(b["id"])}
@@ -470,7 +496,7 @@ def rule_metrics(rules, cases, corpus_dir, platform="xhs", *, sensitivity=False,
             if "subtitle" in channels and r["detector"] == "regex":
                 rx = core._rx(r["patterns"])
                 def density(group):
-                    ds = [docs[c["id"]] for c, _ in votes if core.outcome(c) == group]
+                    ds = [docs[c["id"]] for c, _ in votes if core.outcome(c) == group and docs[c["id"]].cues]
                     return round(sum(len(rx.findall(core.norm(d.sub_text()))) / d.minutes for d in ds)/len(ds), 3) if ds else None
                 stats.update(per_min_ok=density("ok"), per_min_throttled=density("bad"))
             strata["+".join(channels)] = stats
