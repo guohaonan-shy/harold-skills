@@ -639,15 +639,17 @@
       "trade_signal": true,
       "signal_groups": {
         "domain": [
-          "(?<![a-z0-9_.@-])(?:[a-z0-9][a-z0-9-]{0,62}\\.)+(?:com|org|net|cn|io|ai|co|app|dev|cc|me|so|tech|xyz|site|studio|tools|cloud|test|example)(?![a-z0-9.-])(?:/[^\\s]*)?"
+          "(?<![a-z0-9_.@-])(?:[a-z0-9][a-z0-9-]{0,62}\\.)+(?:com|org|net|cn|io|ai|co|app|dev|cc|me|so|tech|xyz|site|studio|tools|cloud|test|example)(?![a-z0-9.-])(?:/[a-z0-9._~%!$&'*+=@/?#-]*)?"
         ],
         "non_product": [
           "^(?:www\\.)?(?:docs?|news|blog|wiki|help|github|gitlab|localhost)\\.",
           "/(?:docs?|wiki|news|blog|help|issues|pull|chat|c|settings|editor|workspace)(?:/|$)"
         ],
-        "offer": [
+        "direct_offer": [
           "one[- ]time\\s+purchase|^\\W*(?:view\\s+pricing|查看定价)\\s*[→➜>]\\s*$",
-          "^\\W*(?:立即购买|马上购买|购买授权|立即订阅|buy now|purchase now|subscribe now)\\W*$",
+          "^\\W*(?:立即购买|马上购买|购买授权|立即订阅|buy now|purchase now|subscribe now)\\W*$"
+        ],
+        "offer": [
           "^(?!upgrade\\b|switch\\b|try\\b|升级)[a-z0-9\\u4e00-\\u9fff][\\w .-]{1,26}\\s+pro\\s*[→➜↗]\\s*$"
         ],
         "price": [

@@ -23,6 +23,7 @@ from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
 
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import opc_core as core  # noqa: E402
 
@@ -442,6 +443,7 @@ def rule_metrics(rules, cases, corpus_dir, platform="xhs", *, sensitivity=False,
     out = {}
     minimum = rules["lifecycle"].get("min_throttled_topics", 3)
     baseline = core.compute_baseline(pool, rules["families"], platform, sensitivity=sensitivity, docs=docs)
+    dev_patterns = core.dev_url_patterns(rules)
     for r in rules["rules"]:
         strata = {}
         for channels in channel_sets(r):
@@ -455,7 +457,8 @@ def rule_metrics(rules, cases, corpus_dir, platform="xhs", *, sensitivity=False,
                     continue
                 if r["detector"] == "family_density" and not baseline[r["family"]]["ok_n"]:
                     continue
-                ctx = {"baseline": baseline, "cases": pool, "case_text": lambda x: docs[x["id"]].sub_text()}
+                ctx = {"baseline": baseline, "cases": pool, "dev_url_patterns": dev_patterns,
+                       "case_text": lambda x: docs[x["id"]].sub_text()}
                 hits[c["id"]] = bool(core.evaluate(one, doc, ctx))
             votes = [(c, hits[c["id"]]) for c in first if c["id"] in hits]
             stats = summarize(votes, minimum)

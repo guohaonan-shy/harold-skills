@@ -1037,5 +1037,176 @@ class TestDataDirAndUvEntrypoints(unittest.TestCase):
         self.assertFalse((other_dir / "calibration").exists())
 
 
+class TestRound3Fixes(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="xhs-r3-"))
+        self.data = self.tmp / "data"
+        self.data.mkdir()
+        (self.data / "cases.jsonl").write_text("", encoding="utf-8")
+        (self.data / "profile.json").write_text("{}", encoding="utf-8")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _run_ocr_json(self, frames, *extra):
+        ocr_file = self.tmp / "ocr.json"
+        ocr_file.write_text(json.dumps(frames, ensure_ascii=False), encoding="utf-8")
+        out_file = self.tmp / "report.json"
+        code = preflight.main([
+            "--rules", RULES, "--data-dir", str(self.data), "--platform", "xhs",
+            "--commercial-mode", "pugongying", "--ocr-json", str(ocr_file),
+            "--format", "json", "--out", str(out_file), *extra,
+        ])
+        return code, json.loads(out_file.read_text(encoding="utf-8"))
+
+    @staticmethod
+    def _shifted_icons(side: str, offset: int, y_start: int, color_shift: int = 0, count: int = 9):
+        size = desktop_edges.SIZE
+        rgb = bytearray(3 * size * size)
+        for i in range(count):
+            for x in range(offset, offset + 8):
+                for y in range(y_start + i * 20, y_start + 10 + i * 20):
+                    index = y * size + x if side == "left" else (size - 1 - x) * size + y
+                    rgb[3 * index + ((i + color_shift) % 3)] = 255
+        return desktop_edges.edge_candidates(bytes(rgb))
+
+    def test_s1_screen_product_splits_urls_on_cjk_punctuation(self):
+        for sep in ("，", "、", "；", "。"):
+            with self.subTest(sep=sep):
+                frames = [{"t": 0.0, "lines": [[f"github.com/foo/bar{sep}shop.example", [.1, .2, .6, .03]],
+                                               ["立即订阅", [.1, .3, .2, .03]]]}]
+                code, r = self._run_ocr_json(frames)
+                self.assertEqual(code, 20)
+                hit = next(f for f in r["findings"] if f["rule_id"] == "HB-XHS-SCREEN-OFFSITE-PRODUCT")
+                self.assertIn("shop.example", hit["samples"][0]["text"])
+        clean_frames = [{"t": 0.0, "lines": [["github.com/foo/bar，docs.example/guide", [.1, .2, .6, .03]],
+                                             ["立即订阅", [.1, .3, .2, .03]]]}]
+        code, r = self._run_ocr_json(clean_frames)
+        self.assertEqual(code, 0)
+        self.assertNotIn("HB-XHS-SCREEN-OFFSITE-PRODUCT", {f["rule_id"] for f in r["findings"]})
+
+    def test_s2_workspace_nav_does_not_suppress_explicit_buy_on_commercial_domain(self):
+        blocked_cases = [
+            ["shop.example", "Issues", "立即订阅"],
+            ["github.com/foo/bar", "shop.example", "Issues", "Buy now"],
+            ["shop.example", "Pull requests", "立即购买"],
+        ]
+        for lines in blocked_cases:
+            with self.subTest(blocked=lines):
+                frames = [{"t": 0.0, "lines": [[t, [.1, .2 + i * .05, .4, .03]] for i, t in enumerate(lines)]}]
+                code, r = self._run_ocr_json(frames)
+                self.assertEqual(code, 20)
+                self.assertIn("HB-XHS-SCREEN-OFFSITE-PRODUCT", {f["rule_id"] for f in r["findings"]})
+        allowed_cases = [
+            ["github.com/foo/bar", "Issues", "立即订阅"],
+            ["github.com/foo/bar", "Issues", "README.md"],
+            ["assistant.example", "ChatGPT Pro →", "New chat"],
+            ["editor.example", "Cursor Pro →", "Source Control"],
+        ]
+        for lines in allowed_cases:
+            with self.subTest(allowed=lines):
+                frames = [{"t": 0.0, "lines": [[t, [.1, .2 + i * .05, .4, .03]] for i, t in enumerate(lines)]}]
+                code, r = self._run_ocr_json(frames)
+                self.assertNotIn("HB-XHS-SCREEN-OFFSITE-PRODUCT", {f["rule_id"] for f in r["findings"]})
+
+    def test_s3_overlapping_icon_groups_on_same_scanline_preserve_all_images(self):
+        group_a = self._shifted_icons("left", offset=6, y_start=60)
+        group_b = self._shifted_icons("left", offset=6, y_start=80)
+        frames = [
+            {"image_index": i, "edge_candidates": group_a if i <= 3 else group_b}
+            for i in range(1, 7)
+        ]
+        res = list(desktop_edges.persistent_edges(frames, {"min_frames": 3, "min_ratio": 0.3}, carousel=True))
+        self.assertEqual(res, [("left", [1, 2, 3, 4, 5, 6], 6)])
+
+        same_color_overlap = self._shifted_icons("left", offset=6, y_start=120)
+        frames_same = [
+            {"image_index": i, "edge_candidates": group_a if i <= 3 else same_color_overlap}
+            for i in range(1, 7)
+        ]
+        res_same = list(desktop_edges.persistent_edges(frames_same, {"min_frames": 3, "min_ratio": 0.3}, carousel=True))
+        self.assertEqual(res_same, [("left", [1, 2, 3, 4, 5, 6], 6)])
+
+        frames_short = [
+            {"image_index": i, "edge_candidates": group_a if i <= 3 else group_b}
+            for i in range(1, 6)
+        ]
+        res_short = list(desktop_edges.persistent_edges(frames_short, {"min_frames": 3, "min_ratio": 0.3}, carousel=True))
+        self.assertEqual(res_short, [("left", [1, 2, 3], 5)])
+
+    def test_s4_recalibrate_shares_dev_url_whitelist_with_preflight(self):
+        import record_outcome as ro
+        rules = core.load_rules(RULES)
+        corpus_dir = self.data / "corpus"
+        samples = [
+            ("c-hf", "huggingface.co/acme/model", "立即订阅", "normal", False),
+            ("c-vercel", "acme.vercel.app", "Buy now", "normal", False),
+            ("c-shop", "shop.example", "立即订阅", "throttled", True),
+        ]
+        cases = []
+        for idx, (cid, url, cta, status, expect_hit) in enumerate(samples):
+            frames = [{"t": 0.0, "regular": True, "lines": [[url, [.1, .2, .5, .03]], [cta, [.1, .3, .2, .03]]]}]
+            code, r = self._run_ocr_json(frames)
+            hit_pre = "HB-XHS-SCREEN-OFFSITE-PRODUCT" in {f["rule_id"] for f in r["findings"]}
+            self.assertEqual(hit_pre, expect_hit, cid)
+            doc = core.Doc(title=cid, platform="xhs", ocr=frames, commercial_mode="pugongying")
+            ref = core.save_corpus(cid, doc, corpus_dir)
+            cases.append({
+                "id": cid, "topic_key": cid, "platform": "xhs", "account": "default",
+                "title": cid, "status": status, "published_at": f"2026-12-0{idx + 1}T10:00+08:00",
+                "receipt_verified": True, "commercial_mode": "pugongying", "corpus_ref": ref,
+            })
+        metrics = ro.rule_metrics(rules, cases, corpus_dir, platform="xhs")
+        m = metrics["HB-XHS-SCREEN-OFFSITE-PRODUCT"]
+        self.assertEqual(m["ok_hits"], 0)
+        self.assertEqual(m["throttled_topic_hits"], 1)
+
+    def test_s5_heuristic_rules_capped_at_70_when_calibrated_and_85_for_platform_text(self):
+        (self.data / "profile.json").write_text(json.dumps({"own_brands": ["Acme"]}), encoding="utf-8")
+        icons = self._shifted_icons("left", offset=6, y_start=60)
+        frames = [
+            {"t": float(i * 3), "regular": True, "edge_candidates": icons,
+             "lines": [["微信文件", [.4, .3, .1, .03]]]}
+            for i in range(4)
+        ]
+        _, r_uncal = self._run_ocr_json(frames, "--title", "邀请支持 Acme 订阅")
+        caps_uncal = {f["rule_id"]: f["confidence_cap_pct"] for f in r_uncal["findings"]}
+        self.assertEqual(caps_uncal["CW-XHS-DESKTOP-EDGE"], 50)
+        self.assertEqual(caps_uncal["CW-XHS-FILE-SOURCE"], 50)
+        self.assertEqual(caps_uncal["HB-OFFSITE-TRADE-GUIDE"], 85)
+
+        cal_dir = self.data / "calibration"
+        cal_dir.mkdir(parents=True, exist_ok=True)
+        (cal_dir / "state.json").write_text(json.dumps({
+            "metrics_by_platform": {"xhs": {
+                "CW-XHS-DESKTOP-EDGE": {"n_throttled_topics": 3},
+                "CW-XHS-FILE-SOURCE": {"n_throttled_topics": 3},
+                "HB-OFFSITE-TRADE-GUIDE": {"n_throttled_topics": 3},
+            }}
+        }), encoding="utf-8")
+        _, r_cal = self._run_ocr_json(frames, "--title", "邀请支持 Acme 订阅")
+        caps_cal = {f["rule_id"]: f["confidence_cap_pct"] for f in r_cal["findings"]}
+        self.assertEqual(caps_cal["CW-XHS-DESKTOP-EDGE"], 70)
+        self.assertEqual(caps_cal["CW-XHS-FILE-SOURCE"], 70)
+        self.assertEqual(caps_cal["HB-OFFSITE-TRADE-GUIDE"], 85)
+
+    def test_c1_entry_scripts_do_not_write_pycache(self):
+        skill_copy = self.tmp / "skill_copy"
+        shutil.copytree(SKILL, skill_copy, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        scripts = skill_copy / "scripts"
+        env = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
+        commands = [
+            [PY, str(scripts / "preflight_check.py"), "--data-dir", str(self.data), "--title", "test", "--format", "json"],
+            [PY, str(scripts / "setup.py"), "--data-dir", str(self.data), "doctor"],
+            [PY, str(scripts / "diagnose_throttle.py"), "--help"],
+            [PY, str(scripts / "record_outcome.py"), "--help"],
+        ]
+        for cmd in commands:
+            p = subprocess.run(cmd, env=env, capture_output=True, text=True)
+            self.assertEqual(p.returncode, 0, f"{cmd}: {p.stderr}")
+        self.assertEqual(list(skill_copy.rglob("__pycache__")), [])
+        self.assertEqual(list(skill_copy.rglob("*.pyc")), [])
+
+
 if __name__ == "__main__":
     unittest.main()

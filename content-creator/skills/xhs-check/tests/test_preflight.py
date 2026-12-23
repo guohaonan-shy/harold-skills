@@ -482,7 +482,7 @@ class TestRepostAssets(Base):
 class TestRecordOutcome(Base):
     def test_add_then_recalibrate_never_writes_engine(self):
         rules_before = Path(RULES).read_bytes()
-        engine_before = sorted(str(x) for x in SKILL.rglob("*") if "__pycache__" not in x.parts)
+        engine_before = sorted(str(x) for x in SKILL.rglob("*"))
         s = srt(["今天讲多 Agent 并发", "怎么写前端组件"], self.tmp / "n.srt")
         base = [PY, str(HERE / "record_outcome.py"), "--rules", RULES, "--data-dir", str(self.cases.parent)]
         p = subprocess.run(base + ["add", "--id", "t-new", "--title", "测试新片", "--views", "3000",
@@ -499,7 +499,7 @@ class TestRecordOutcome(Base):
         self.assertEqual(state["changelog"][-1]["by"], "recalibrate")
         self.assertTrue((self.cases.parent / "calibration" / "latest.md").exists())
         self.assertEqual(Path(RULES).read_bytes(), rules_before)
-        self.assertEqual(sorted(str(x) for x in SKILL.rglob("*") if "__pycache__" not in x.parts), engine_before)
+        self.assertEqual(sorted(str(x) for x in SKILL.rglob("*")), engine_before)
         p = subprocess.run(base + ["recalibrate", "--out-dir", str(SKILL / "rules")], capture_output=True, text=True)
         self.assertEqual(p.returncode, 2)
 
@@ -657,7 +657,7 @@ class TestEvidence(Base):
         self.assertEqual(r["findings"][0]["metrics"]["matches"],1)
 
 
-class TestV021(Base):
+class TestSameOriginMotionAndPartialUpdates(Base):
     """双向同源、流程守卫、只记录的动态测量与无损局部更新。"""
 
     def corpus_case(self, cid, lines, **kw):
@@ -1136,7 +1136,6 @@ class TestPublicEngine(Base):
         self.assertEqual(scopes_in_samples, {"ocr", "subtitle"})
 
     def test_xhs_offsite_acquisition_no_false_positive_on_normal_tutorials(self):
-        # 普通教程常见表述：单说免费体验+直接下载、界面露出送积分、终端 Downloads 路径、否定语境
         s = srt(["版本的话最好是直接下载", "因为这个软件是可以免费体验的", "默认会送 100 积分",
                  "不要填邀请码，不要去活动页注册"], self.tmp / "norm.srt")
         ocr = self.tmp / "norm_ocr.json"

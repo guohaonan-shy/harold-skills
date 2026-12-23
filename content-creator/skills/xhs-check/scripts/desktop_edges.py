@@ -100,25 +100,35 @@ def persistent_edges(frames, thresholds, *, carousel=False):
                 points = {(key, pos + delta, color) for pos, color in runs for delta in (-1, 0, 1)}
                 for point in points:
                     votes.setdefault(point, set()).add(ident)
-        stable = {}
-        for (key, pos, color), stamps in sorted(votes.items()):
-            if len(stamps) < minimum:
-                continue
-            locations = stable.setdefault(key, [])
-            if not locations or pos - locations[-1][0] >= 4:
-                locations.append((pos, color, stamps))
         if carousel:
-            merged = set()
-            for locations in stable.values():
-                if len(locations) < 5 or locations[-1][0] - locations[0][0] < SIZE // 5:
+            by_key = {}
+            for (key, pos, color), stamps in sorted(votes.items()):
+                if len(stamps) < minimum:
                     continue
-                hits = {key_fn(f) for f in sampled
-                        if sum(key_fn(f) in stamps for _, _, stamps in locations) >= 5}
-                if len(hits) >= minimum:
-                    merged.update(hits)
+                frozen = frozenset(stamps)
+                locs = by_key.setdefault(key, {}).setdefault((color, frozen), [])
+                if not locs or pos - locs[-1][0] >= 4:
+                    locs.append((pos, color, frozen))
+            merged = set()
+            for groups in by_key.values():
+                all_locs = [loc for locs in groups.values() for loc in locs]
+                for cand in {stamps for _, _, stamps in all_locs}:
+                    collapsed = []
+                    for pos in sorted({pos for pos, _, stamps in all_locs if cand <= stamps}):
+                        if not collapsed or pos - collapsed[-1] >= 4:
+                            collapsed.append(pos)
+                    if len(collapsed) >= 5 and collapsed[-1] - collapsed[0] >= SIZE // 5:
+                        merged.update(cand)
             if merged:
                 yield side, sorted(merged), total
         else:
+            stable = {}
+            for (key, pos, color), stamps in sorted(votes.items()):
+                if len(stamps) < minimum:
+                    continue
+                locations = stable.setdefault(key, [])
+                if not locations or pos - locations[-1][0] >= 4:
+                    locations.append((pos, color, stamps))
             best = []
             for locations in stable.values():
                 if len(locations) < 5 or locations[-1][0] - locations[0][0] < SIZE // 5:

@@ -1132,6 +1132,11 @@ def eval_signal_combo(rule, doc: Doc, ctx) -> dict | None:
     return {"metrics": {"pairs": len(pairs), **{f"{k}_hits": len(v) for k, v in found.items()}}, "samples": samples}
 
 
+def dev_url_patterns(rules: dict) -> list[str]:
+    wl_dev = next((r for r in rules.get("rules", []) if r["id"] == "WL-DEV-URLS" and not r.get("disabled")), None)
+    return list(wl_dev.get("patterns", [])) if wl_dev else []
+
+
 def _dev_host_rx(patterns) -> re.Pattern | None:
     hosts = [p for p in (patterns or []) if isinstance(p, str) and r"\." in p]
     if not hosts:
@@ -1182,7 +1187,9 @@ def eval_screen_product(rule, doc: Doc, ctx) -> dict | None:
         evidence = None
         for addr in addresses:
             cand = None
-            if "offer" in hits and "workspace" not in hits:
+            if "direct_offer" in hits:
+                cand = hits["direct_offer"]
+            elif "offer" in hits and "workspace" not in hits:
                 cand = hits["offer"]
             elif "bundle" in hits and addr.split("/")[0] in hits["bundle"]:
                 cand = hits["bundle"]
@@ -1332,8 +1339,7 @@ def evaluate(rules: dict, doc: Doc, ctx: dict, include_ops: bool = True) -> list
     ctx = dict(ctx)
     ctx.setdefault("families", rules["families"])
     ctx.setdefault("baseline", rules.get("baseline", {}))
-    wl_dev = next((r for r in rules["rules"] if r["id"] == "WL-DEV-URLS" and not r.get("disabled")), None)
-    ctx.setdefault("dev_url_patterns", wl_dev.get("patterns", []) if wl_dev else [])
+    ctx.setdefault("dev_url_patterns", dev_url_patterns(rules))
     out = []
     for r in rules["rules"]:
         if r.get("disabled") or not rule_applicable(r, doc):
@@ -1343,11 +1349,12 @@ def evaluate(rules: dict, doc: Doc, ctx: dict, include_ops: bool = True) -> list
         res = DETECTORS[r["detector"]](r, doc, ctx)
         if res:
             verified = r.get("verified_platforms") or []
+            rule_cap = r.get("confidence_cap_pct")
             cap = 85 if r.get("provenance") in ("platform_text", "platform_policy") and doc.platform in verified else 50
+            if rule_cap:
+                cap = min(cap, rule_cap)
             if r["id"] in (ctx.get("calibrated_rules") or ()):
                 cap = max(cap, 70)
-            elif r.get("confidence_cap_pct"):  # 规则自带上限，只约束未经用户校准的情况
-                cap = min(cap, r["confidence_cap_pct"])
             out.append({"rule_id": r["id"], "detector": r["detector"], "legacy_ids": r.get("legacy_ids", []), "layer": layer_for(r, doc.platform),
                         "evidence_level": r["evidence_level"], "provenance": r.get("provenance", "author_observation"),
                         "confidence_cap_pct": cap,
