@@ -26,6 +26,25 @@ import desktop_edges
 OPS_DETECTORS = {"derived_from_throttled"}
 SCHEMA_VERSION = "0.3.0"
 SKILL_DIR = Path(__file__).resolve().parent.parent
+
+
+def _find_plugin_root(start: Path) -> Path:
+    for candidate in (start, *start.parents):
+        if (candidate / ".claude-plugin").is_dir():
+            return candidate
+    return start
+
+
+PLUGIN_ROOT = _find_plugin_root(SKILL_DIR)
+
+
+def ensure_writable_path(path: str | Path, label: str = "输出路径") -> Path:
+    resolved = Path(path).expanduser().resolve()
+    if resolved == PLUGIN_ROOT or PLUGIN_ROOT in resolved.parents:
+        raise ValueError(f"{label}不能放在插件目录内，请指到别处：{resolved}")
+    return resolved
+
+
 RULES_PATH = SKILL_DIR / "rules" / "rules.json"
 APP = "xhs-check"
 PLATFORMS = ["xhs", "douyin", "channels", "bilibili", "youtube", "x"]
@@ -89,8 +108,8 @@ def _platform_dir(kind: str) -> Path:
 
 
 def default_data_dir() -> Path:
-    """个人数据空间：--data-dir > XHS_CHECK_HOME > 旧变量 OIL_PUBLISH_CHECK_HOME > ~/.content-creator/xhs-check。永不落在引擎目录。"""
-    env = os.environ.get("XHS_CHECK_HOME") or os.environ.get("OIL_PUBLISH_CHECK_HOME")
+    """个人数据空间：--data-dir > XHS_CHECK_HOME > ~/.content-creator/xhs-check。永不落在插件目录。"""
+    env = os.environ.get("XHS_CHECK_HOME")
     return Path(env) if env else Path.home() / ".content-creator" / "xhs-check"
 
 
@@ -98,31 +117,38 @@ def legacy_data_dir() -> Path:
     return Path.home() / ".xhs-check"
 
 
-def legacy_data_dir_hint(dd: "DataDir") -> str | None:
-    """默认目录尚不存在或为空目录且检测到旧 ~/.xhs-check 时，返回非阻塞的复用/迁移提示。"""
+def legacy_data_dir_hint(dd: "DataDir", explicit_data_dir: bool = False) -> str | None:
+    """未显式指定 --data-dir / XHS_CHECK_HOME 时，提示旧环境变量或旧 ~/.xhs-check 目录。"""
     default_root = (Path.home() / ".content-creator" / "xhs-check").resolve()
+    hints = []
+    if not explicit_data_dir and not os.environ.get("XHS_CHECK_HOME"):
+        legacy_env = os.environ.get("OIL_PUBLISH_CHECK_HOME")
+        if legacy_env:
+            hints.append(
+                f"检测到旧环境变量 OIL_PUBLISH_CHECK_HOME={legacy_env}，已忽略且未覆盖默认目录 {default_root}。"
+                f"如需继续复用旧数据，请显式传入 --data-dir {legacy_env} 或设置 XHS_CHECK_HOME={legacy_env}。"
+            )
     legacy = legacy_data_dir()
-    if dd.root != default_root or not legacy.exists():
-        return None
-    if not dd.root.exists():
-        state = "尚未创建"
-    elif dd.root.is_dir() and not any(dd.root.iterdir()):
-        state = "为空目录"
-    else:
-        return None
-    return (
-        f"检测到旧个人数据目录 {legacy}，而当前默认目录为 {default_root}（{state}）。"
-        f"可将其迁至新目录，或通过 --data-dir {legacy} / XHS_CHECK_HOME={legacy} 直接复用。"
-    )
+    if dd.root == default_root and legacy.exists():
+        if not dd.root.exists():
+            state = "尚未创建"
+        elif dd.root.is_dir() and not any(dd.root.iterdir()):
+            state = "为空目录"
+        else:
+            state = None
+        if state is not None:
+            hints.append(
+                f"检测到旧个人数据目录 {legacy}，而当前默认目录为 {default_root}（{state}）。"
+                f"可将其迁至新目录，或通过 --data-dir {legacy} / XHS_CHECK_HOME={legacy} 直接复用。"
+            )
+    return " ".join(hints) if hints else None
 
 
 class DataDir:
     """用户可写数据：profile.json、cases.jsonl、corpus/、calibration/、baseline_samples.jsonl。"""
 
     def __init__(self, path=None):
-        self.root = (Path(path) if path else default_data_dir()).expanduser().resolve()
-        if self.root == SKILL_DIR or SKILL_DIR in self.root.parents:
-            raise ValueError("数据目录不能放在引擎目录内，请用 --data-dir 指到别处")
+        self.root = ensure_writable_path(Path(path) if path else default_data_dir(), "数据目录")
         self.profile = self.root / "profile.json"
         self.cases = self.root / "cases.jsonl"
         self.corpus = self.root / "corpus"
@@ -512,6 +538,13 @@ def _span(ts):
     return f"{_fmt_t(min(ts))}–{_fmt_t(max(ts))}" if ts else None
 
 
+def _cover_frame(doc: Doc) -> dict | None:
+    if not doc.cover:
+        return None
+    fr = doc.cover[0]
+    return fr if "image_index" in fr else None
+
+
 def eval_regex(rule, doc: Doc, ctx) -> dict | None:
     rx = _rx(rule["patterns"])
     if rule.get("exclude"):
@@ -521,14 +554,16 @@ def eval_regex(rule, doc: Doc, ctx) -> dict | None:
     th = rule.get("thresholds", {})
     window = th.get("window_s")
     carousel = is_carousel(doc)
+    cover_fr = _cover_frame(doc) if carousel else None
     hits, samples, metrics = 0, [], {}
     for scope, t, text in _text_scopes(doc, [s for s in rule["scope"] if s != "ocr"], window):
         for m in rx.finditer(text):
             if ex and ex.search(text):
                 continue
             hits += 1
-            if len(samples) < 6:
-                samples.append({"scope": scope, "t": _fmt_t(t), "time_s": t, "text": text[max(0, m.start() - 12):m.end() + 12]})
+            if carousel or len(samples) < 6:
+                fr = cover_fr if scope == "cover" else None
+                samples.append({**_sample_loc(scope, t, fr), "text": text[max(0, m.start() - 12):m.end() + 12]})
     text_ok = hits >= th.get("min_hits", 1)
     if "subtitle" in rule["scope"] and th.get("min_per_min"):
         dens = sum(len(rx.findall(norm(c[2]))) for c in doc.cues) / doc.minutes
@@ -548,7 +583,7 @@ def eval_regex(rule, doc: Doc, ctx) -> dict | None:
             metrics["match_images"] = [frame_label(fr) for fr, _ in fr_hits]
             # 静态多图不套用视频时长占比阈值。
             ocr_ok = len(fr_hits) >= th.get("min_frames", 1)
-            for fr, txt in fr_hits[:6]:
+            for fr, txt in fr_hits:
                 samples.append({**_sample_loc("ocr", fr=fr), "text": txt})
         else:
             ts = [fr["t"] for fr, _ in fr_hits]
@@ -591,6 +626,7 @@ def adjacent_lines(fr):
 
 def eval_trade(rule, doc, ctx):
     rx = _rx(rule["patterns"])
+    carousel = is_carousel(doc)
     samples = []
     counts = set()
 
@@ -607,7 +643,7 @@ def eval_trade(rule, doc, ctx):
             if key in counts:
                 continue
             counts.add(key)
-            if len(samples) < 8:
+            if carousel or len(samples) < 8:
                 snippet = " / ".join(parts)
                 if len(snippet) > 240:
                     snippet = full[max(0,m.start()-50):m.end()+50]
@@ -632,7 +668,10 @@ def eval_trade(rule, doc, ctx):
             if fr.get("error"):
                 continue
             for text, boxes in adjacent_lines(fr):
-                scan(scope, [text], fr["t"], boxes=boxes, fr=fr if "image_index" in fr else None)
+                if carousel and scope == "cover":
+                    scan(scope, [text], None, boxes=boxes, fr=fr if "image_index" in fr else None)
+                else:
+                    scan(scope, [text], fr["t"], boxes=boxes, fr=fr if "image_index" in fr else None)
     if counts:
         return {"samples": samples, "metrics": {"distinct_hits": len(counts)}}
 
@@ -643,11 +682,12 @@ def eval_concept_groups(rule, doc: Doc, ctx) -> dict | None:
     carousel = is_carousel(doc)
     patterns = [(name, _rx(pats)) for name, pats in rule["groups"].items()]
     events = []
+    cover_fr = _cover_frame(doc) if carousel else None
     for scope, t, text in _text_scopes(doc, rule["scope"]):
         for name, rx in patterns:
             m = next((m for m in rx.finditer(text) if affirmative(text, m.start())), None)
             if m:
-                events.append((t, name, scope, text[max(0, m.start()-16):m.end()+16], None))
+                events.append((t, name, scope, text[max(0, m.start()-16):m.end()+16], cover_fr if scope == "cover" else None))
     if "ocr" in rule["scope"]:
         for fr in regular_frames(doc.ocr):
             for name, rx in patterns:
@@ -997,13 +1037,14 @@ def _combo_hits(rx: re.Pattern, doc: Doc, scopes) -> list[tuple[str, float | Non
     hits = []
     carousel = is_carousel(doc)
     text_scopes = [s for s in scopes if s not in ("ocr", "subtitle")]
+    cover_fr = _cover_frame(doc) if carousel else None
     for scope, t, text in _text_scopes(doc, text_scopes):
         flat = re.sub(r"\s+", "", text)
         for m in rx.finditer(flat):
             clause = re.split(r"[。！？!?；;，,]", flat[:m.start()])[-1]
             if not affirmative(flat, m.start()) or _COMBO_NEG.search(clause[-4:]):
                 continue
-            hits.append((scope, t, flat[max(0, m.start() - 12):m.end() + 12], None))
+            hits.append((scope, t, flat[max(0, m.start() - 12):m.end() + 12], cover_fr if scope == "cover" else None))
             break
     if "subtitle" in scopes and doc.cues:
         seen_sub = set()
@@ -1064,13 +1105,14 @@ def eval_signal_combo(rule, doc: Doc, ctx) -> dict | None:
              if window is None or x[1] is None or y[1] is None or abs(x[1] - y[1]) <= window]
     if not pairs:
         return None
+    carousel = is_carousel(doc)
     samples = []
     for a, b in pairs:
         for x in (a, b):
             item = {**_sample_loc(x[0], x[1], x[3]), "text": x[2]}
-            if item not in samples and len(samples) < 6:
+            if item not in samples and (carousel or len(samples) < 6):
                 samples.append(item)
-        if len(samples) >= 6:
+        if not carousel and len(samples) >= 6:
             break
     return {"metrics": {"pairs": len(pairs), **{f"{k}_hits": len(v) for k, v in found.items()}}, "samples": samples}
 
@@ -1089,8 +1131,17 @@ def eval_screen_product(rule, doc: Doc, ctx) -> dict | None:
             previous = None
             continue
         lines = [norm(text).strip() for text, _ in frame["lines"]]
-        address = next((m.group() for line in lines for m in rx["domain"].finditer(line)), None)
-        if not address or rx["non_product"].search(address):
+        addresses = []
+        seen_addr = set()
+        for line in lines:
+            for m in rx["domain"].finditer(line):
+                addr = m.group()
+                if rx["non_product"].search(addr):
+                    continue
+                if addr not in seen_addr:
+                    seen_addr.add(addr)
+                    addresses.append(addr)
+        if not addresses:
             previous = None
             continue
         # 只认短按钮或明确购买文案，排除文章段落、解释或否定句。
@@ -1103,17 +1154,24 @@ def eval_screen_product(rule, doc: Doc, ctx) -> dict | None:
                     continue
                 if pattern.search(line):
                     hits[name] = line
+        address = None
         evidence = None
-        if "offer" in hits and "workspace" not in hits:
-            evidence = hits["offer"]
-        elif "bundle" in hits and address.split("/")[0] in hits["bundle"]:
-            evidence = hits["bundle"]
-        elif "price" in hits and ("pricing" in hits or "download" in hits):
-            evidence = hits["price"] + " · " + (hits.get("pricing") or hits["download"])
-        elif "trial" in hits and "download" in hits:
-            evidence = hits["trial"] + " · " + hits["download"]
-        elif "member" in hits and "badge" in hits:
-            evidence = hits["member"] + " · " + hits["badge"]
+        for addr in addresses:
+            cand = None
+            if "offer" in hits and "workspace" not in hits:
+                cand = hits["offer"]
+            elif "bundle" in hits and addr.split("/")[0] in hits["bundle"]:
+                cand = hits["bundle"]
+            elif "price" in hits and ("pricing" in hits or "download" in hits):
+                cand = hits["price"] + " · " + (hits.get("pricing") or hits["download"])
+            elif "trial" in hits and "download" in hits:
+                cand = hits["trial"] + " · " + hits["download"]
+            elif "member" in hits and "badge" in hits:
+                cand = hits["member"] + " · " + hits["badge"]
+            if cand:
+                address = addr
+                evidence = cand
+                break
         if not evidence:
             previous = None
             continue
@@ -1140,11 +1198,14 @@ def eval_screen_product(rule, doc: Doc, ctx) -> dict | None:
 def eval_desktop_edges(rule, doc, ctx):
     samples, metrics = [], {}
     carousel = is_carousel(doc)
-    by_t = {f["t"]: f for f in doc.ocr or []} if carousel else {}
-    for side, times, total in desktop_edges.persistent_edges(doc.ocr, rule["thresholds"]):
-        label = "左侧" if side == "left" else "底部"
-        if carousel:
-            matched_frames = [by_t[t] for t in times if t in by_t]
+    if carousel:
+        by_idx = {}
+        for f in doc.ocr or []:
+            if "image_index" in f:
+                by_idx.setdefault(f["image_index"], f)
+        for side, indices, total in desktop_edges.persistent_edges(doc.ocr, rule["thresholds"], carousel=True):
+            label = "左侧" if side == "left" else "底部"
+            matched_frames = sorted((by_idx[i] for i in indices if i in by_idx), key=lambda f: f["image_index"])
             img_labels = [frame_label(f) for f in matched_frames]
             metrics[side] = {"images": img_labels, "total": total}
             samples.append({
@@ -1155,7 +1216,9 @@ def eval_desktop_edges(rule, doc, ctx):
                 "label": "、".join(img_labels),
                 "text": f"{label}疑似常驻图标，{len(img_labels)}/{total} 张图片。请人工确认 App。",
             })
-        else:
+    else:
+        for side, times, total in desktop_edges.persistent_edges(doc.ocr, rule["thresholds"]):
+            label = "左侧" if side == "left" else "底部"
             metrics[side] = {"times_s": times, "total": total}
             samples.append({"scope": "ocr", "t": _span(times), "time_s": times[0],
                             "text": f"{label}疑似常驻图标，{len(times)}/{total} 个采样点。首末之间可能有间断，请人工确认 App。"})

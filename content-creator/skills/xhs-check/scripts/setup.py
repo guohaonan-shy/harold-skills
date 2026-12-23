@@ -38,7 +38,7 @@ def cmd_doctor(a) -> int:
     else:
         tiers.append("画面文字：用 --images-json / --ocr-json / --cover-json 导入外部 OCR 结果（内置 OCR 仅 macOS + swiftc）")
     samples = core.load_samples(dd)
-    legacy_hint = core.legacy_data_dir_hint(dd)
+    legacy_hint = core.legacy_data_dir_hint(dd, explicit_data_dir=bool(a.data_dir))
     report = {"python": sys.version.split()[0], "python_ok": ok_py, "os": sys.platform, "tools": tools,
               "data_dir": str(dd.root), "data_dir_writable": writable, "profile": dd.profile.exists(),
               "baseline_samples": len(samples), "available": tiers}

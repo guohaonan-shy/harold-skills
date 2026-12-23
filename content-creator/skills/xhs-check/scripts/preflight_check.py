@@ -102,11 +102,11 @@ def run(a) -> dict:
     history = list(core.history_before(cases, doc, require_result=True))
     rules["baseline"], baseline_source, baseline_n = core.resolve_baseline(rules, history, dd, a.platform)
     if a.save_images_ocr and doc.ocr is not None:
-        Path(a.save_images_ocr).write_text(json.dumps(doc.ocr, ensure_ascii=False), encoding="utf-8")
+        core.ensure_writable_path(a.save_images_ocr, "多图 OCR 导出路径").write_text(json.dumps(doc.ocr, ensure_ascii=False), encoding="utf-8")
     if a.save_cover_ocr and doc.cover is not None:
-        Path(a.save_cover_ocr).write_text(json.dumps(doc.cover, ensure_ascii=False), encoding="utf-8")
+        core.ensure_writable_path(a.save_cover_ocr, "封面 OCR 导出路径").write_text(json.dumps(doc.cover, ensure_ascii=False), encoding="utf-8")
     if a.save_ocr and doc.ocr is not None:
-        Path(a.save_ocr).write_text(json.dumps(doc.ocr, ensure_ascii=False), encoding="utf-8")
+        core.ensure_writable_path(a.save_ocr, "OCR 导出路径").write_text(json.dumps(doc.ocr, ensure_ascii=False), encoding="utf-8")
     corpus_dir = cases_path.parent / "corpus"
     case_doc = core.case_doc_loader(corpus_dir)
     ctx = {"cases": cases, "case_text": core.case_text_loader(corpus_dir, case_doc), "case_doc": case_doc,
@@ -185,7 +185,7 @@ def run(a) -> dict:
     feats["content_type"] = a.content_type
     review_required = verdict == "WARN" or bool(by["high_risk_empirical"] or conflicts)
     if a.export_review_pack:
-        dest = Path(a.export_review_pack)
+        dest = core.ensure_writable_path(a.export_review_pack, "复核包导出路径")
         dest.mkdir(parents=True, exist_ok=True)
         anchors = sorted({sample["time_s"] for f in findings if f["layer"] != "falsified_whitelist"
                           for sample in f["samples"] if sample.get("time_s") is not None})
@@ -218,7 +218,7 @@ def run(a) -> dict:
     }
     if carousel:
         inputs["images"] = doc.image_files
-    legacy_notice = core.legacy_data_dir_hint(dd)
+    legacy_notice = core.legacy_data_dir_hint(dd, explicit_data_dir=bool(a.data_dir or a.cases))
     mode = "carousel" if carousel else ("deep" if core.regular_frames(doc.ocr) else ("partial" if a.cover or a.cover_json or a.ocr_json or a.video else "fast"))
     timings["total_s"] = total()
     return {
@@ -325,7 +325,7 @@ def to_md(r: dict) -> str:
             else:
                 lines.append(f"- {channel[key+'_ocr']}常规有效帧 {meta['regular_valid']}，文字识别平均置信度 {score}。")
             for err in meta["errors"]:
-                where = err.get("label") or core._fmt_t(err["t"]) or ""
+                where = err.get("label") or (channel.get(key + "_ocr", "封面") if carousel else (core._fmt_t(err["t"]) or ""))
                 lines.append(f"- {where} 识别失败，{err['error']}")
     if r["conflicts"]:
         lines.append("普通展示与付款提示同时出现，应先核对去向，暂不豁免。")
@@ -354,11 +354,32 @@ def to_md(r: dict) -> str:
             if "per_min" in m and "threshold" in m:
                 lines.append(f"- 每分钟 {m['per_min']} 次，同平台对照 P90 为 {m['threshold']}。")
             sample_list = f["samples"] if ("ocr_segments_s" in m or carousel) else f["samples"][:4]
-            for sample in sample_list:
-                where = sample.get("label") or ("" if carousel else (sample.get("t") or ""))
-                if not carousel and sample.get("cue_ranges"):
-                    where = core._span([sample["cue_ranges"][0][0], sample["cue_ranges"][-1][1]])
-                lines.append(f"- {scope.get(sample['scope'], '')} {where}　{sample['text']}")
+            if carousel:
+                merged = []
+                by_key = {}
+                for sample in sample_list:
+                    label = sample.get("label")
+                    if label:
+                        key = (sample["scope"], sample["text"])
+                        if key in by_key:
+                            if label not in by_key[key]["labels"]:
+                                by_key[key]["labels"].append(label)
+                            continue
+                        entry = {"scope": sample["scope"], "labels": [label], "text": sample["text"]}
+                        by_key[key] = entry
+                        merged.append(entry)
+                    else:
+                        merged.append({"scope": sample["scope"], "labels": [], "text": sample["text"]})
+                for entry in merged:
+                    where = "、".join(entry["labels"])
+                    loc = f" {where}" if where else ""
+                    lines.append(f"- {scope.get(entry['scope'], '')}{loc}　{entry['text']}")
+            else:
+                for sample in sample_list:
+                    where = sample.get("label") or sample.get("t") or ""
+                    if sample.get("cue_ranges"):
+                        where = core._span([sample["cue_ranges"][0][0], sample["cue_ranges"][-1][1]])
+                    lines.append(f"- {scope.get(sample['scope'], '')} {where}　{sample['text']}")
             if f["counterexamples"]:
                 lines.append(f"- 反例　{f['counterexamples'][0]}")
             if layer != "hypothesis":
@@ -435,6 +456,15 @@ def main(argv=None) -> int:
         return 2
     try:
         dd = core.DataDir(a.data_dir or (Path(a.cases).parent if a.cases else None))
+        for raw, label in (
+            (a.out, "报告输出路径"),
+            (a.save_ocr, "OCR 导出路径"),
+            (a.save_images_ocr, "多图 OCR 导出路径"),
+            (a.save_cover_ocr, "封面 OCR 导出路径"),
+            (a.export_review_pack, "复核包导出路径"),
+        ):
+            if raw:
+                core.ensure_writable_path(raw, label)
     except ValueError as e:
         print(e, file=sys.stderr)
         return 2
@@ -448,9 +478,11 @@ def main(argv=None) -> int:
         return 3
     text = json.dumps(r, ensure_ascii=False, indent=2) if a.format == "json" else to_md(r)
     if a.export_review_pack:
-        (Path(a.export_review_pack)/"evidence.json").write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
+        (core.ensure_writable_path(a.export_review_pack, "复核包导出路径") / "evidence.json").write_text(
+            json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
     if a.out:
-        Path(a.out).write_text(text, encoding="utf-8")
+        core.ensure_writable_path(a.out, "报告输出路径").write_text(text, encoding="utf-8")
         print(f"{r['verdict']} → {a.out}")
     else:
         print(text)

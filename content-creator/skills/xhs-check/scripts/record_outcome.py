@@ -541,7 +541,6 @@ def mine(cases, corpus_dir, rules, top=25, platform="xhs"):
         cands.append({"gram": g, "throttled_topics": n, "ok_cases": ok_df[g], "ok_rate": round(okr, 3),
                       "throttled_count": sum(per_topic), "lift": lift,
                       "score": round(lift * math.log1p(sum(per_topic)), 1), "covered_by_rule": bool(covered.search(g))})
-    # 去掉被更长候选完全包含的短 gram
     cands.sort(key=lambda x: (-x["score"], -len(x["gram"]), x["gram"]))
     kept = []
     for c in cands:
@@ -630,7 +629,7 @@ def cmd_recalibrate(a) -> int:
           "候选 " + ("、".join(x["gram"] for x in mined["candidates"]) or "无") + "。",
           "组合 " + ("、".join(" + ".join(x["pair"]) for x in mined["cooccur"]) or "无") + "。",
           "各通道分表、留一题范围和派生命中明细见同目录 latest.json。"]
-    out_dir = Path(a.out_dir)
+    out_dir = core.ensure_writable_path(a.out_dir, "校准报告输出目录")
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir/"latest.json").write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
     (out_dir/"latest.md").write_text("\n".join(md)+"\n", encoding="utf-8")
@@ -721,9 +720,7 @@ def cmd_propose(a) -> int:
         for x in problems:
             print(f"- {x}", file=sys.stderr)
         return 2
-    out = Path(a.out_dir or Path(a.cases).parent / "proposals")
-    if out.resolve() == core.SKILL_DIR or core.SKILL_DIR in out.resolve().parents:
-        raise ValueError("提案不能写进引擎目录")
+    out = core.ensure_writable_path(a.out_dir or Path(a.cases).parent / "proposals", "提案输出目录")
     out.mkdir(parents=True, exist_ok=True)
     core.atomic_write_json(out / f"{a.rule_id}.json", proposal)
     md = [f"# 规则提案：{a.rule_id} {a.title}", "",
@@ -808,15 +805,11 @@ def main(argv=None) -> int:
         a.profile_data = core.load_profile(a.profile or dd.profile)
         STATUS_THRESHOLDS = a.profile_data.get("status_thresholds") or {}
         a.cases = a.cases or str(dd.cases)
-        cp = Path(a.cases).resolve()
-        if core.SKILL_DIR in cp.parents:
-            raise ValueError("案例库不能放在引擎目录内")
+        core.ensure_writable_path(a.cases, "案例库路径")
         a.state_path = dd.state
         if a.cmd in ("recalibrate", "propose-rule"):
             a.out_dir = a.out_dir or str(Path(a.state_path).parent if a.cmd == "recalibrate" else Path(a.cases).parent / "proposals")
-            out = Path(a.out_dir).resolve()
-            if out == core.SKILL_DIR or core.SKILL_DIR in out.parents:
-                raise ValueError("校准报告不能写进引擎目录")
+            core.ensure_writable_path(a.out_dir, "输出目录")
         Path(a.cases).parent.mkdir(parents=True, exist_ok=True)
         return {"add": cmd_add, "import-snapshot": cmd_import, "recalibrate": cmd_recalibrate,
                 "propose-rule": cmd_propose}[a.cmd](a)

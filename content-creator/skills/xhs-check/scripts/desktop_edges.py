@@ -78,20 +78,28 @@ def annotate_images(files, frames):
             frame["edge_candidates"] = edge_candidates(p.stdout)
 
 
-def persistent_edges(frames, thresholds):
+def persistent_edges(frames, thresholds, *, carousel=False):
     """要求同一边缘、同一位置的色块在多帧重复，允许少量压缩抖动。"""
     sampled = [f for f in frames if "edge_candidates" in f]
-    minimum = max(thresholds["min_frames"], thresholds["min_ratio"] * len(sampled))
+    if carousel:
+        minimum = thresholds["min_frames"]
+        key_fn = lambda f: f["image_index"]
+        total = len({key_fn(f) for f in sampled})
+    else:
+        minimum = max(thresholds["min_frames"], thresholds["min_ratio"] * len(sampled))
+        key_fn = lambda f: f["t"]
+        total = len(sampled)
     for side in ("left", "bottom"):
         votes = {}
         for frame in sampled:
+            ident = key_fn(frame)
             for key, runs in frame["edge_candidates"].items():
                 if not key.startswith(side + "-"):
                     continue
                 # 同帧相邻色块不能重复投票。
                 points = {(key, pos + delta, color) for pos, color in runs for delta in (-1, 0, 1)}
                 for point in points:
-                    votes.setdefault(point, set()).add(frame["t"])
+                    votes.setdefault(point, set()).add(ident)
         stable = {}
         for (key, pos, color), stamps in sorted(votes.items()):
             if len(stamps) < minimum:
@@ -103,9 +111,11 @@ def persistent_edges(frames, thresholds):
         for locations in stable.values():
             if len(locations) < 5 or locations[-1][0] - locations[0][0] < SIZE // 5:
                 continue
-            times = [f["t"] for f in sampled
-                     if sum(f["t"] in stamps for _, _, stamps in locations) >= 5]
-            if len(times) >= minimum and len(times) > len(best):
-                best = times
+            hits = [key_fn(f) for f in sampled
+                    if sum(key_fn(f) in stamps for _, _, stamps in locations) >= 5]
+            if carousel:
+                hits = list(dict.fromkeys(hits))
+            if len(hits) >= minimum and len(hits) > len(best):
+                best = hits
         if best:
-            yield side, best, len(sampled)
+            yield side, best, total

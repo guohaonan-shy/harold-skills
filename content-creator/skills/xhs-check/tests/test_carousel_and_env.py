@@ -322,6 +322,188 @@ class TestCarousel(unittest.TestCase):
         self.assertEqual(set(self.imgs.iterdir()), before)
         self.assertIn("edge_candidates", frames[0])
 
+    def test_screen_product_multiple_domains_skips_dev_url(self):
+        slides = [
+            {
+                "image_index": 1,
+                "filename": "multi-hit.png",
+                "lines": [
+                    ["github.com/acme/demo", [0.1, 0.1, 0.4, 0.03]],
+                    ["https://shop.example/buy", [0.1, 0.2, 0.4, 0.03]],
+                    ["立即订阅", [0.1, 0.3, 0.2, 0.03]],
+                ],
+            },
+            {
+                "image_index": 2,
+                "filename": "multi-bundle.png",
+                "lines": [
+                    ["github.com/acme/repo", [0.1, 0.1, 0.4, 0.03]],
+                    ["other.example", [0.1, 0.2, 0.3, 0.03]],
+                    ["shop.example", [0.1, 0.3, 0.3, 0.03]],
+                    ["shop.example pro 配套工具", [0.1, 0.4, 0.5, 0.03]],
+                ],
+            },
+            {
+                "image_index": 3,
+                "filename": "multi-non-product.png",
+                "lines": [
+                    ["github.com/acme/demo", [0.1, 0.1, 0.4, 0.03]],
+                    ["docs.example.com", [0.1, 0.2, 0.3, 0.03]],
+                    ["立即订阅", [0.1, 0.3, 0.2, 0.03]],
+                ],
+            },
+            {
+                "image_index": 4,
+                "filename": "multi-no-offer.png",
+                "lines": [
+                    ["github.com/acme/demo", [0.1, 0.1, 0.4, 0.03]],
+                    ["shop.example", [0.1, 0.2, 0.3, 0.03]],
+                ],
+            },
+        ]
+        sj = self.tmp / "multi_domain.json"
+        sj.write_text(json.dumps(slides, ensure_ascii=False), encoding="utf-8")
+        p = self.run_cli("--images-json", str(sj), "--format", "json")
+        self.assertEqual(p.returncode, 20, p.stderr)
+        r = json.loads(p.stdout)
+        prod = next(f for f in r["findings"] if f["rule_id"] == "HB-XHS-SCREEN-OFFSITE-PRODUCT")
+        self.assertEqual([s["label"] for s in prod["samples"]], ["图 1（multi-hit.png）", "图 2（multi-bundle.png）"])
+        self.assertTrue(prod["samples"][0]["text"].startswith("shop.example"))
+        self.assertTrue(prod["samples"][1]["text"].startswith("shop.example"))
+
+        video_frames = [
+            {
+                "t": 0.0,
+                "regular": True,
+                "lines": [
+                    ["github.com/acme/demo", [0.1, 0.1, 0.4, 0.03]],
+                    ["https://shop.example/buy", [0.1, 0.2, 0.4, 0.03]],
+                    ["立即订阅", [0.1, 0.3, 0.2, 0.03]],
+                ],
+            },
+        ]
+        oj = self.tmp / "video_multi.json"
+        oj.write_text(json.dumps(video_frames, ensure_ascii=False), encoding="utf-8")
+        pv = self.run_cli("--ocr-json", str(oj), "--format", "json")
+        self.assertEqual(pv.returncode, 20, pv.stderr)
+        rv = json.loads(pv.stdout)
+        vprod = next(f for f in rv["findings"] if f["rule_id"] == "HB-XHS-SCREEN-OFFSITE-PRODUCT")
+        self.assertTrue(vprod["samples"][0]["text"].startswith("shop.example"))
+
+    def test_carousel_desktop_edges_dedup_by_index_and_no_ratio_threshold(self):
+        icons = make_icons("left")
+        slides = [
+            {
+                "image_index": i,
+                "filename": f"s-{i}.png",
+                "t": 0.0,
+                "edge_candidates": icons if i <= 3 else {},
+                "lines": [["普通内容", [0.1, 0.2, 0.3, 0.05]]],
+            }
+            for i in range(1, 12)
+        ]
+        sj = self.tmp / "eleven.json"
+        sj.write_text(json.dumps(slides, ensure_ascii=False), encoding="utf-8")
+        p = self.run_cli("--images-json", str(sj), "--format", "json")
+        self.assertEqual(p.returncode, 10, p.stderr)
+        r = json.loads(p.stdout)
+        edge = next(f for f in r["findings"] if f["rule_id"] == "CW-XHS-DESKTOP-EDGE")
+        expected_labels = ["图 1（s-1.png）", "图 2（s-2.png）", "图 3（s-3.png）"]
+        self.assertEqual(edge["metrics"]["left"]["images"], expected_labels)
+        self.assertEqual(edge["metrics"]["left"]["total"], 11)
+        self.assertEqual(edge["samples"][0]["images"], expected_labels)
+        md = preflight.to_md(r)
+        for lbl in expected_labels:
+            self.assertIn(lbl, md)
+
+        slides_two = [
+            {
+                "image_index": i,
+                "filename": f"s-{i}.png",
+                "t": 0.0,
+                "edge_candidates": icons if i <= 2 else {},
+                "lines": [["普通内容", [0.1, 0.2, 0.3, 0.05]]],
+            }
+            for i in range(1, 12)
+        ]
+        sj2 = self.tmp / "eleven_two.json"
+        sj2.write_text(json.dumps(slides_two, ensure_ascii=False), encoding="utf-8")
+        p2 = self.run_cli("--images-json", str(sj2), "--format", "json")
+        self.assertEqual(p2.returncode, 0, p2.stderr)
+        r2 = json.loads(p2.stdout)
+        self.assertNotIn("CW-XHS-DESKTOP-EDGE", {f["rule_id"] for f in r2["findings"]})
+
+    def test_carousel_cover_location_explicit_and_reused_slide_1(self):
+        slides = [
+            {"image_index": 1, "filename": "slide-1.png", "lines": [["跑出 10 万播放复盘", [0.1, 0.2, 0.5, 0.05]]]},
+            {"image_index": 2, "filename": "slide-2.png", "lines": [["正常内页", [0.1, 0.2, 0.5, 0.05]]]},
+        ]
+        sj = self.tmp / "reused_cover.json"
+        sj.write_text(json.dumps(slides, ensure_ascii=False), encoding="utf-8")
+        p = self.run_cli("--images-json", str(sj), "--format", "json")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        r = json.loads(p.stdout)
+        cov = next(f for f in r["findings"] if f["rule_id"] == "HY-COVER-PERFORMANCE")
+        self.assertEqual(cov["samples"][0]["scope"], "cover")
+        self.assertEqual(cov["samples"][0]["image_index"], 1)
+        self.assertEqual(cov["samples"][0]["filename"], "slide-1.png")
+        self.assertEqual(cov["samples"][0]["label"], "图 1（slide-1.png）")
+        self.assertIsNone(cov["samples"][0]["t"])
+        self.assertIsNone(cov["samples"][0]["time_s"])
+        md = preflight.to_md(r)
+        self.assertIn("封面 图 1（slide-1.png）", md)
+        self.assertNotRegex(md, r"\b00:\d{2}\b")
+
+        plain_slides = [
+            {"image_index": 1, "filename": "s1.png", "lines": [["普通封面", [0.1, 0.2, 0.5, 0.05]]]},
+        ]
+        explicit_cover = [{"t": 0.0, "lines": [["加我微信领取完整源码", [0.1, 0.2, 0.5, 0.05]]]}]
+        psj = self.tmp / "plain.json"
+        ecj = self.tmp / "explicit_cover.json"
+        psj.write_text(json.dumps(plain_slides, ensure_ascii=False), encoding="utf-8")
+        ecj.write_text(json.dumps(explicit_cover, ensure_ascii=False), encoding="utf-8")
+        pe = self.run_cli("--images-json", str(psj), "--cover-json", str(ecj), "--format", "json")
+        self.assertEqual(pe.returncode, 20, pe.stderr)
+        re_ = json.loads(pe.stdout)
+        trade = next(f for f in re_["findings"] if f["rule_id"] == "HB-OFFSITE-TRADE-GUIDE")
+        cov_sample = next(s for s in trade["samples"] if s["scope"] == "cover")
+        self.assertIsNone(cov_sample["t"])
+        self.assertIsNone(cov_sample["time_s"])
+        md_e = preflight.to_md(re_)
+        self.assertIn("封面", md_e)
+        self.assertNotRegex(md_e, r"\b00:\d{2}\b")
+
+    def test_carousel_retains_all_hit_images_without_truncation(self):
+        slides = [
+            {"image_index": 1, "filename": "s1.png", "lines": [["普通封面", [0.1, 0.2, 0.4, 0.05]]]},
+            *[
+                {
+                    "image_index": i,
+                    "filename": f"s{i}.png",
+                    "lines": [
+                        ["加我微信领取", [0.1, 0.2, 0.4, 0.05]],
+                        ["付费文章", [0.1, 0.3, 0.4, 0.05]],
+                        ["限时免费", [0.1, 0.4, 0.4, 0.05]],
+                    ],
+                }
+                for i in range(2, 11)
+            ],
+        ]
+        sj = self.tmp / "ten.json"
+        sj.write_text(json.dumps(slides, ensure_ascii=False), encoding="utf-8")
+        p = self.run_cli("--images-json", str(sj), "--desc", "评论区领教程", "--format", "json")
+        self.assertEqual(p.returncode, 20, p.stderr)
+        r = json.loads(p.stdout)
+        expected = [f"图 {i}（s{i}.png）" for i in range(2, 11)]
+        for rid in ("HB-OFFSITE-TRADE-GUIDE", "HY-PAYWALL-SCREEN", "CW-XHS-HARD-AD-COMBO"):
+            f = next(x for x in r["findings"] if x["rule_id"] == rid)
+            labels = [s["label"] for s in f["samples"] if s.get("label")]
+            for lbl in expected:
+                self.assertIn(lbl, labels, f"{rid} 缺少 {lbl}")
+        md = preflight.to_md(r)
+        self.assertIn("图 10（s10.png）", md)
+        self.assertIn("、".join(expected), md)
+
 
 class TestDataDirAndUvEntrypoints(unittest.TestCase):
     def setUp(self):
@@ -467,6 +649,112 @@ class TestDataDirAndUvEntrypoints(unittest.TestCase):
         )
         self.assertEqual(p_rec.returncode, 0, p_rec.stderr)
         self.assertTrue((fake_home / ".content-creator" / "xhs-check" / "cases.jsonl").exists())
+
+    def test_legacy_env_ignored_with_non_blocking_hint(self):
+        fake_home = self.tmp / "home_env"
+        old_dir = self.tmp / "old_env_data"
+        old_dir.mkdir(parents=True)
+        (old_dir / "profile.json").write_text("{}", encoding="utf-8")
+        default_dir = fake_home / ".content-creator" / "xhs-check"
+        default_dir.mkdir(parents=True)
+        (default_dir / "profile.json").write_text("{}", encoding="utf-8")
+
+        env = {k: v for k, v in os.environ.items() if k not in ("XHS_CHECK_HOME", "OIL_PUBLISH_CHECK_HOME")}
+        env["HOME"] = str(fake_home)
+        env["OIL_PUBLISH_CHECK_HOME"] = str(old_dir)
+
+        doc = subprocess.run([PY, str(HERE / "setup.py"), "doctor"], env=env, capture_output=True, text=True)
+        self.assertEqual(doc.returncode, 0, doc.stderr)
+        report = json.loads(doc.stdout)
+        self.assertEqual(report["data_dir"], str(default_dir.resolve()))
+        self.assertIn("OIL_PUBLISH_CHECK_HOME", report.get("legacy_data_dir_notice", ""))
+
+        pre = subprocess.run(
+            [PY, str(HERE / "preflight_check.py"), "--title", "Claude Code 入门", "--format", "json"],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(pre.returncode, 0, pre.stderr)
+        r = json.loads(pre.stdout)
+        self.assertEqual(r["data_dir"], str(default_dir.resolve()))
+        self.assertIn("OIL_PUBLISH_CHECK_HOME", r.get("legacy_data_dir_notice", ""))
+        self.assertIn("OIL_PUBLISH_CHECK_HOME", preflight.to_md(r))
+
+        env_new = dict(env, XHS_CHECK_HOME=str(self.tmp / "new_home"))
+        pre_new = subprocess.run(
+            [PY, str(HERE / "preflight_check.py"), "--title", "Claude Code 入门", "--format", "json"],
+            env=env_new,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(pre_new.returncode, 0, pre_new.stderr)
+        r_new = json.loads(pre_new.stdout)
+        self.assertEqual(r_new["data_dir"], str((self.tmp / "new_home").resolve()))
+        self.assertIsNone(r_new.get("legacy_data_dir_notice"))
+
+        pre_flag = subprocess.run(
+            [PY, str(HERE / "preflight_check.py"), "--data-dir", str(old_dir), "--title", "Claude Code 入门", "--format", "json"],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(pre_flag.returncode, 0, pre_flag.stderr)
+        r_flag = json.loads(pre_flag.stdout)
+        self.assertEqual(r_flag["data_dir"], str(old_dir.resolve()))
+        self.assertIsNone(r_flag.get("legacy_data_dir_notice"))
+
+    def test_plugin_root_is_read_only_for_all_outputs(self):
+        plugin_root = SKILL.parent.parent
+        self.assertEqual(core.PLUGIN_ROOT, plugin_root)
+        self.assertTrue((core.PLUGIN_ROOT / ".claude-plugin").is_dir())
+
+        plugin_target = plugin_root / "__xhs_check_ro_test_output__"
+        plugin_data = plugin_root / "__xhs_check_ro_test_data__"
+        self.assertFalse(plugin_target.exists())
+        self.assertFalse(plugin_data.exists())
+
+        with self.assertRaises(ValueError):
+            core.DataDir(plugin_data)
+
+        safe_data = self.tmp / "safe_data"
+        safe_data.mkdir()
+        (safe_data / "cases.jsonl").write_text("", encoding="utf-8")
+        slides = self.tmp / "s.json"
+        slides.write_text(json.dumps([{"image_index": 1, "filename": "1.png", "lines": []}]), encoding="utf-8")
+        cover = self.tmp / "c.json"
+        cover.write_text(json.dumps([{"t": 0.0, "lines": []}]), encoding="utf-8")
+
+        for args in (
+            ("--data-dir", str(plugin_data), "--title", "x"),
+            ("--data-dir", str(safe_data), "--title", "x", "--out", str(plugin_target / "r.md")),
+            ("--data-dir", str(safe_data), "--ocr-json", str(slides), "--save-ocr", str(plugin_target / "ocr.json")),
+            ("--data-dir", str(safe_data), "--images-json", str(slides), "--save-images-ocr", str(plugin_target / "imgs.json")),
+            ("--data-dir", str(safe_data), "--cover-json", str(cover), "--save-cover-ocr", str(plugin_target / "cov.json")),
+            ("--data-dir", str(safe_data), "--title", "x", "--export-review-pack", str(plugin_target / "pack")),
+        ):
+            with self.subTest(preflight_args=args):
+                p = subprocess.run([PY, str(HERE / "preflight_check.py"), *args], capture_output=True, text=True)
+                self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+                self.assertFalse(plugin_target.exists())
+                self.assertFalse(plugin_data.exists())
+
+        for args in (
+            ("--cases", str(plugin_data / "cases.jsonl"), "add", "--id", "c1", "--title", "x"),
+            ("--data-dir", str(safe_data), "recalibrate", "--out-dir", str(plugin_target / "cal")),
+            (
+                "--data-dir", str(safe_data), "propose-rule",
+                "--rule-id", "HY-RO-TEST", "--title", "只读拦截测试",
+                "--platforms", "xhs", "--scope", "title", "--pattern", "测试词",
+                "--observation", "合成单测观察", "--throttled-topics", "2", "--ok-topics", "5",
+                "--out-dir", str(plugin_target / "prop"),
+            ),
+        ):
+            with self.subTest(record_args=args):
+                p = subprocess.run([PY, str(HERE / "record_outcome.py"), *args], capture_output=True, text=True)
+                self.assertEqual(p.returncode, 2, p.stdout + p.stderr)
+                self.assertFalse(plugin_target.exists())
+                self.assertFalse(plugin_data.exists())
 
 
 if __name__ == "__main__":

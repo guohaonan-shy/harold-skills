@@ -317,12 +317,13 @@ class TestScreenProduct(Base):
 
 
 class TestPreflight(Base):
-    def test_data_home_env_prefers_new_name_and_keeps_legacy(self):
+    def test_data_home_env_ignores_legacy_and_uses_new_name(self):
         keep = {k: os.environ.pop(k, None) for k in ("XHS_CHECK_HOME", "OIL_PUBLISH_CHECK_HOME")}
         try:
-            self.assertEqual(core.default_data_dir(), Path.home() / ".content-creator" / "xhs-check")
+            default = Path.home() / ".content-creator" / "xhs-check"
+            self.assertEqual(core.default_data_dir(), default)
             os.environ["OIL_PUBLISH_CHECK_HOME"] = str(self.tmp / "old")
-            self.assertEqual(core.default_data_dir(), self.tmp / "old")
+            self.assertEqual(core.default_data_dir(), default)
             os.environ["XHS_CHECK_HOME"] = str(self.tmp / "new")
             self.assertEqual(core.default_data_dir(), self.tmp / "new")
         finally:
@@ -655,7 +656,7 @@ class TestEvidence(Base):
 
 
 class TestV021(Base):
-    """v0.2.1：双向同源、流程守卫、只记录的动态测量与无损局部更新。"""
+    """双向同源、流程守卫、只记录的动态测量与无损局部更新。"""
 
     def corpus_case(self, cid, lines, **kw):
         cues = [[i * 3.0, i * 3.0 + 3, t] for i, t in enumerate(lines)]
@@ -665,16 +666,14 @@ class TestV021(Base):
     def test_bidirectional_overlap_separates_trimmed_and_kept(self):
         body = [f"第{i}段讲自媒体选题、复盘和商单取舍的具体做法编号{i}" for i in range(40)]
         parent = core.Doc(cues=[[i * 3.0, i * 3.0 + 3, t] for i, t in enumerate(body)])
-        # 删掉一半并换开场（从原素材下一句起讲）
         trimmed = core.Doc(cues=[[i * 3.0, i * 3.0 + 3, t] for i, t in enumerate(body[3:23])])
-        # 同开场，只剪掉中段两句
         kept_lines = body[:30] + body[32:]
         kept = core.Doc(cues=[[i * 3.0, i * 3.0 + 3, t] for i, t in enumerate(kept_lines)])
         o_t, ob = core.source_overlap(trimmed, parent), core.source_overlap(kept, parent)
         self.assertGreaterEqual(o_t["child_in_parent"], .95)
-        self.assertGreaterEqual(ob["child_in_parent"], .95)       # 旧指标分不出
+        self.assertGreaterEqual(ob["child_in_parent"], .95)
         self.assertLess(o_t["parent_coverage"], .6)
-        self.assertGreater(ob["parent_coverage"], .9)              # 新指标分得出
+        self.assertGreater(ob["parent_coverage"], .9)
         self.assertEqual(o_t["opening_same_s"], 0)
         self.assertAlmostEqual(ob["opening_same_s"], 90.0, delta=1)
         self.assertIn("jaccard", ob)
@@ -967,7 +966,7 @@ class TestCalibration(Base):
 
 
 class TestPublicEngine(Base):
-    """公开版新增：冷启动、init、profile 动态规则、平台差异、提案脱敏。"""
+    """冷启动、init、profile 动态规则、平台差异与提案脱敏。"""
 
     def setup_cmd(self, *args, data=None):
         return subprocess.run([PY, str(HERE / "setup.py"), "--data-dir", str(data or self.cases.parent), *args],
