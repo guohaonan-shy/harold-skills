@@ -323,7 +323,9 @@ func PrepareAblatedPlugin(o PrepareAblatedPluginOptions) (PreparedAblatedPlugin,
 	}, nil
 }
 
-// ReadAudit holds per-run read counts of ablated target files from trace.Session.PluginFiles.
+// ReadAudit holds per-run read counts of ablated target files: direct file reads (including Bash
+// lexical path extraction, where any named path counts as a read), plus main-session and sub-agent
+// Skill tool loads and opening "/<plugin>:<skill>" slash commands when mapped by skillFiles.
 type ReadAudit struct {
 	TotalReads int            `json:"totalReads"`
 	ByFile     map[string]int `json:"byFile"`
@@ -386,8 +388,9 @@ func AuditTranscriptReads(tr *trace.Session, targetFiles []string) ReadAudit {
 	return AuditTranscriptReadsWithSkills(tr, targetFiles, nil, "")
 }
 
-// AuditTranscriptReadsWithSkills counts target file reads from tr.PluginFiles together with Skill
-// tool loads (main session and sub-agents) and an opening slash command mapped via skillFiles.
+// AuditTranscriptReadsWithSkills counts target file reads from tr.PluginFiles (including Bash lexical
+// path extraction, where any named path counts as a read) together with Skill tool loads (main
+// session and sub-agents) and an opening "/<plugin>:<skill>" slash command mapped via skillFiles.
 func AuditTranscriptReadsWithSkills(tr *trace.Session, targetFiles []string, skillFiles map[string]string, prompt string) ReadAudit {
 	list := uniqueStrings(targetFiles)
 	sort.Strings(list)

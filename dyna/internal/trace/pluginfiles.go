@@ -24,8 +24,10 @@ type PluginScope struct {
 	// matched by Roots.
 	RelDirs []string
 	// files is what is under the roots (paths inside the plugin, `.git` left out), listed when the scope is made: a
-	// Bash path with a wildcard counts the files of it that the wildcard points at.
-	files []string
+	// Bash path with a wildcard counts the files of it that the wildcard points at, and fileSet lets extensionless
+	// plugin files count as files rather than being dropped as directories.
+	files   []string
+	fileSet map[string]bool
 }
 
 func (p PluginScope) empty() bool { return len(p.Roots) == 0 }
@@ -59,6 +61,12 @@ func NewPluginScope(roots, relDirs []string) (PluginScope, error) {
 		add(&p.RelDirs, clean)
 	}
 	p.files = filesUnder(p.Roots)
+	if len(p.files) > 0 {
+		p.fileSet = make(map[string]bool, len(p.files))
+		for _, f := range p.files {
+			p.fileSet[f] = true
+		}
+	}
 	return p, nil
 }
 
@@ -112,17 +120,22 @@ func (p PluginScope) matchers() []*regexp.Regexp {
 	return out
 }
 
-// tidyPath is a path as the command wrote it, without the punctuation a sentence puts after it; "" when what is left is
-// not a file (a command naming a directory, or a glob that stops at its `*`: globsIn counts a glob).
-func tidyPath(p string) string {
-	p = strings.TrimRight(p, ".,:")
-	if p == "" || strings.HasSuffix(p, "/") {
+// tidyPath is a plugin-relative path without trailing sentence punctuation; "" when what is left is not a file
+// (a directory or a glob that stops at its `*`: globsIn counts a glob). Extensionless files listed in p.fileSet
+// are kept; when the root is absent (so p.fileSet is empty), only names with an extension are kept to avoid
+// counting directory names as files.
+func (p PluginScope) tidyPath(rel string) string {
+	rel = strings.TrimRight(rel, ".,:")
+	if rel == "" || strings.HasSuffix(rel, "/") {
 		return ""
 	}
-	if !strings.Contains(filepath.Base(p), ".") {
+	if p.fileSet[rel] {
+		return rel
+	}
+	if !strings.Contains(filepath.Base(rel), ".") {
 		return ""
 	}
-	return p
+	return rel
 }
 
 // filesOf gives a file once per call: a command that names one file twice read it once.
@@ -154,7 +167,7 @@ func (p PluginScope) filesOf(matchers []*regexp.Regexp, name string, input map[s
 		command := str(input["command"])
 		for _, re := range matchers {
 			for _, m := range re.FindAllStringSubmatch(command, -1) {
-				add(tidyPath(m[1]))
+				add(p.tidyPath(m[1]))
 			}
 		}
 		// A wildcard path reads what the shell expands it to: the files under a root, or under a project-relative
@@ -234,7 +247,11 @@ func (p PluginScope) bashResolvedFiles(command string, dirs []string) []string {
 				}
 				continue
 			}
-			if rel := p.matchResolvedPath(tidyPath(resolved)); rel != "" {
+			trimmed := strings.TrimRight(resolved, ".,:")
+			if trimmed == "" || strings.HasSuffix(trimmed, "/") {
+				continue
+			}
+			if rel := p.tidyPath(p.matchResolvedPath(trimmed)); rel != "" {
 				out = append(out, rel)
 			}
 		}

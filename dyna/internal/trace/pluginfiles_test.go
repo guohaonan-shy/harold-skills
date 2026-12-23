@@ -378,3 +378,80 @@ func TestABashCommandWithCdOrVariableAndWildcardCountsMatchingPluginFiles(t *tes
 		})
 	}
 }
+
+func TestExtensionlessPluginFilesAreCountedOnlyWhenListedInThePluginScope(t *testing.T) {
+	dir := t.TempDir()
+	for _, f := range []string{"dyna-version", "bin/dyna", rootSkil} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, f)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, f), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	scope := scopeOf(t, []string{dir}, []string{"idea-loop"})
+	cases := []struct {
+		name  string
+		scope PluginScope
+		cmd   string
+		want  map[string]int
+	}{
+		{
+			name:  "variable path to extensionless file",
+			scope: scope,
+			cmd:   "P=" + dir + "; cat $P/dyna-version",
+			want:  map[string]int{"dyna-version": 1},
+		},
+		{
+			name:  "cd into plugin root then read extensionless files",
+			scope: scope,
+			cmd:   "cd " + dir + " && cat dyna-version bin/dyna",
+			want:  map[string]int{"dyna-version": 1, "bin/dyna": 1},
+		},
+		{
+			name:  "direct absolute path to extensionless file",
+			scope: scope,
+			cmd:   "cat " + dir + "/dyna-version",
+			want:  map[string]int{"dyna-version": 1},
+		},
+		{
+			name:  "project-relative variable path to extensionless file",
+			scope: scope,
+			cmd:   "P=idea-loop; cat $P/dyna-version",
+			want:  map[string]int{"dyna-version": 1},
+		},
+		{
+			name:  "trailing punctuation stripped for extensionless file",
+			scope: scope,
+			cmd:   "P=" + dir + "; cat $P/dyna-version.",
+			want:  map[string]int{"dyna-version": 1},
+		},
+		{
+			name:  "trailing slash prevents matching extensionless file",
+			scope: scope,
+			cmd:   "P=" + dir + "; cat $P/dyna-version/",
+			want:  map[string]int{},
+		},
+		{
+			name:  "existing extensionless directory is not counted via direct or variable path",
+			scope: scope,
+			cmd:   "P=" + dir + "; ls " + dir + "/skills/engineering/demo $P/skills/engineering/demo",
+			want:  map[string]int{},
+		},
+		{
+			name:  "missing root in historical log does not count unknown extensionless names",
+			scope: scopeOf(t, []string{root}, []string{"idea-loop"}),
+			cmd:   "P=" + root + "; cat $P/dyna-version; ls $P/skills/engineering/demo",
+			want:  map[string]int{},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			steps := []step{asStep(amsg("m1", opus, usage(1, 1, 1, 1), bash("b1", tc.cmd)), "")}
+			got := readWith(t, streamOf(steps, nil), tc.scope).PluginFiles
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("got %v\nwant %v", got, tc.want)
+			}
+		})
+	}
+}

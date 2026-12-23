@@ -60,7 +60,7 @@ func ablateCommand(d Deps) *cobra.Command {
   带全是、不带部分是 → 不定，保留（不列可删）
   带不全是 → 退化候选
 
-另通过 trace 数「带」那边对目标文件的实际读取次数，0 次的标为死文档信号。写 ablation-result.json 与 ablation-report.md。
+另数「带」那边对目标文件的读取次数，合并文件读取（含 Bash 词法路径提取，命令行点名即计）、主会话与子代理 Skill 工具调用，以及以 /<插件>:<skill> 开场的入口斜杠命令加载，0 次的标为死文档信号。写 ablation-result.json 与 ablation-report.md。
 
 用例可写 guards（这个用例守的规则：插件内文件路径，或 {"path","section"}，数组）和 core（true 表示进换代代表集）；形状不对算格式错。
 
