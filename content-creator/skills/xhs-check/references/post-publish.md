@@ -75,7 +75,7 @@ uv run --script ${SKILL_DIR}/scripts/record_outcome.py recalibrate \
 ```
 
 校准纪律：
-- **独立选题门槛**：同一选题的多个版本、拆条、重发只算 1 个独立证据。置信度上限按独立异常选题数校准：达到 **≥ 3** 个时本地上限放宽到 **70%**，不足 3 题维持 **50%**；不足 3 题或缺乏正常对照时冻结的是**规则升级建议**（`证据不足 / 保持`）。
+- **独立选题门槛**：同一选题的多个版本、拆条、重发只算 1 个独立证据。置信度上限仍按独立异常选题数校准，权威标尺与证据分级见 [principles.md](principles.md) 第 1 节与 [semantic-review-rubric.md](semantic-review-rubric.md) 第 4 节；独立异常选题不足 3 题或缺乏正常对照时冻结的是**规则升级建议**（`证据不足 / 保持`）。
 - **单向保护**：`hard_block` 与带 `lock=true` 的规则只回写统计，不自动改状态。
 - **只写个人数据目录**：`recalibrate` 结果保存在 `<data-dir>/calibration/`，不会改动插件内置 `rules/rules.json`。
 
