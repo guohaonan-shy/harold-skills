@@ -586,3 +586,202 @@ func TestCommitGoesThroughASlugHeadAlreadyHasTwice(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 }
+
+// ---- explicitly listed design/tmp final artifacts and intent.md slug exemption ----
+
+func TestCommitAllowsListedDesignTmpFinalArtifactsAndExemptsIntentSlug(t *testing.T) {
+	w := moved(t, opts{})
+	write(t, w.home, ".gitignore", docsRel+"/design/tmp/\n")
+	write(t, w.home, docsRel+"/design/tmp/prep-type-tags/intent.md", "# prev intent\n")
+	gitIn(t, w.home, "add", ".gitignore")
+	gitIn(t, w.home, "add", "-f", docsRel+"/design/tmp/prep-type-tags/intent.md")
+	gitIn(t, w.home, "commit", "-q", "-m", "ignore design tmp and keep prev intent")
+
+	base := docsRel + "/design/tmp/free-tier-lifetime-quota"
+	write(t, w.home, base+"/intent.md", "# intent\n\n见 [[index]]。\n")
+	write(t, w.home, base+"/canvas/v1.html", "<h1>v1</h1>\n")
+	write(t, w.home, base+"/canvas/v3.html", "<h1>v3</h1>\n")
+	write(t, w.home, base+"/canvas/assets/used.png", "used")
+	write(t, w.home, base+"/canvas/assets/unused.png", "unused")
+	write(t, w.home, docsRel+"/spec/free-tier-lifetime-quota/free-tier-lifetime-quota.md", "---\nsummary: 新需求\n---\n\n正文。\n")
+
+	r := w.run(w.home, "home", "commit", "design(free-tier-lifetime-quota): 设计定稿",
+		docsRel+"/spec/free-tier-lifetime-quota",
+		base+"/intent.md",
+		base+"/canvas/v3.html",
+		base+"/canvas/assets/used.png",
+	)
+	r.ok(t)
+
+	got := filesOf(t, w.home, "HEAD")
+	want := map[string]bool{
+		docsRel + "/spec/free-tier-lifetime-quota/free-tier-lifetime-quota.md": true,
+		base + "/intent.md":              true,
+		base + "/canvas/v3.html":         true,
+		base + "/canvas/assets/used.png": true,
+	}
+	if len(got) != len(want) {
+		t.Fatalf("unexpected committed files: %v", got)
+	}
+	for _, f := range got {
+		if !want[f] {
+			t.Fatalf("unexpected file committed: %s (all: %v)", f, got)
+		}
+	}
+	for _, excluded := range []string{base + "/canvas/v1.html", base + "/canvas/assets/unused.png"} {
+		if gitIn(t, w.home, "ls-files", excluded) != "" {
+			t.Fatalf("excluded file was tracked: %s", excluded)
+		}
+	}
+}
+
+func TestCommitKeepsIgnoreRulesForDirectoriesAndFilesOutsideDesignTmp(t *testing.T) {
+	w := moved(t, opts{})
+	write(t, w.home, ".gitignore", docsRel+"/design/tmp/\n"+docsRel+"/raw/ignored.md\n")
+	gitIn(t, w.home, "add", ".gitignore")
+	gitIn(t, w.home, "commit", "-q", "-m", "gitignore")
+
+	write(t, w.home, docsRel+"/design/tmp/a/intent.md", "# intent\n")
+	write(t, w.home, docsRel+"/design/tmp/a/canvas/v1.html", "<h1>v1</h1>\n")
+	write(t, w.home, docsRel+"/raw/ignored.md", "ignored\n")
+	write(t, w.home, docsRel+"/raw/normal.md", "normal\n")
+	before := commitCount(t, w.home)
+
+	// Passing the parent docs directory must keep respecting .gitignore and skip ignored design/tmp files.
+	r := w.run(w.home, "home", "commit", "docs dir", docsRel).ok(t)
+	if got := filesOf(t, w.home, "HEAD"); len(got) != 1 || got[0] != docsRel+"/raw/normal.md" {
+		t.Fatalf("directory commit dragged ignored design/tmp files: %v (out: %s)", got, r.out)
+	}
+
+	// Passing design/tmp/<design> directory directly must also respect .gitignore (refused by git add).
+	before = commitCount(t, w.home)
+	r = w.run(w.home, "home", "commit", "dir inside tmp", docsRel+"/design/tmp/a")
+	if r.code == 0 {
+		t.Fatalf("expected refusal for ignored directory under design/tmp, got: %+v", r)
+	}
+	if commitCount(t, w.home) != before || gitIn(t, w.home, "diff", "--cached", "--name-only") != "" {
+		t.Fatal("a commit or a staged file came out of a refusal")
+	}
+
+	// Passing an ignored file outside design/tmp/ must be refused by git add.
+	before = commitCount(t, w.home)
+	r = w.run(w.home, "home", "commit", "ignored raw", docsRel+"/raw/ignored.md")
+	if r.code == 0 {
+		t.Fatalf("expected refusal for ignored file outside design/tmp, got: %+v", r)
+	}
+	if commitCount(t, w.home) != before || gitIn(t, w.home, "diff", "--cached", "--name-only") != "" {
+		t.Fatal("a commit or a staged file came out of a refusal")
+	}
+
+	// Passing a missing (never tracked) file path under design/tmp/ must not force-stage anything.
+	r = w.run(w.home, "home", "commit", "missing tmp file", docsRel+"/design/tmp/a/nope.md")
+	if r.code == 0 {
+		t.Fatalf("expected refusal for missing ignored file under design/tmp, got: %+v", r)
+	}
+	if commitCount(t, w.home) != before || gitIn(t, w.home, "diff", "--cached", "--name-only") != "" {
+		t.Fatal("a commit or a staged file came out of a refusal")
+	}
+}
+
+func TestCommitStillChecksDeadLinksAndNonExemptDuplicatesInIgnoredDesignTmp(t *testing.T) {
+	t.Run("dead link in listed ignored intent.md is refused", func(t *testing.T) {
+		w := moved(t, opts{})
+		write(t, w.home, ".gitignore", docsRel+"/design/tmp/\n")
+		gitIn(t, w.home, "add", ".gitignore")
+		gitIn(t, w.home, "commit", "-q", "-m", "gitignore")
+		intent := docsRel + "/design/tmp/a/intent.md"
+		canvas := docsRel + "/design/tmp/a/canvas/v1.html"
+		write(t, w.home, intent, "# intent\n\n见 [[missing]]。\n")
+		write(t, w.home, canvas, "<h1>v1</h1>\n")
+		before := commitCount(t, w.home)
+		r := w.run(w.home, "home", "commit", "bad link", intent, canvas)
+		if r.code != 1 || !strings.Contains(r.err, intent+":3  [[missing]]") {
+			t.Fatalf("%+v", r)
+		}
+		if commitCount(t, w.home) != before || gitIn(t, w.home, "diff", "--cached", "--name-only") != "" {
+			t.Fatal("a commit or a staged file came out of a refusal")
+		}
+	})
+
+	t.Run("duplicate non-intent md in ignored design/tmp is refused", func(t *testing.T) {
+		w := moved(t, opts{})
+		write(t, w.home, ".gitignore", docsRel+"/design/tmp/\n")
+		gitIn(t, w.home, "add", ".gitignore")
+		gitIn(t, w.home, "commit", "-q", "-m", "gitignore")
+		write(t, w.home, docsRel+"/design/tmp/a/notes.md", "a\n")
+		gitIn(t, w.home, "add", "-f", docsRel+"/design/tmp/a/notes.md")
+		gitIn(t, w.home, "commit", "-q", "-m", "first notes")
+		write(t, w.home, docsRel+"/design/tmp/b/notes.md", "b\n")
+		before := commitCount(t, w.home)
+		r := w.run(w.home, "home", "commit", "dup notes", docsRel+"/design/tmp/b/notes.md")
+		if r.code != 1 || !strings.Contains(r.err, "slug 重名") || !strings.Contains(r.err, "design/tmp/<设计名>/intent.md") {
+			t.Fatalf("%+v", r)
+		}
+		if commitCount(t, w.home) != before || gitIn(t, w.home, "diff", "--cached", "--name-only") != "" {
+			t.Fatal("a commit or a staged file came out of a refusal")
+		}
+	})
+
+	t.Run("duplicate nested intent.md deeper than top level is refused", func(t *testing.T) {
+		w := moved(t, opts{})
+		write(t, w.home, ".gitignore", docsRel+"/design/tmp/\n")
+		gitIn(t, w.home, "add", ".gitignore")
+		gitIn(t, w.home, "commit", "-q", "-m", "gitignore")
+		first := docsRel + "/design/tmp/a/sub/intent.md"
+		second := docsRel + "/design/tmp/b/sub/intent.md"
+		write(t, w.home, first, "a\n")
+		gitIn(t, w.home, "add", "-f", first)
+		gitIn(t, w.home, "commit", "-q", "-m", "first nested intent")
+		write(t, w.home, second, "b\n")
+		before := commitCount(t, w.home)
+		r := w.run(w.home, "home", "commit", "dup nested intent", second)
+		if r.code != 1 || !strings.Contains(r.err, "slug 重名") || !strings.Contains(r.err, first) || !strings.Contains(r.err, second) {
+			t.Fatalf("%+v", r)
+		}
+		if commitCount(t, w.home) != before || gitIn(t, w.home, "diff", "--cached", "--name-only") != "" {
+			t.Fatal("a commit or a staged file came out of a refusal")
+		}
+	})
+
+	t.Run("duplicate intent.md outside design/tmp is refused", func(t *testing.T) {
+		w := moved(t, opts{})
+		write(t, w.home, docsRel+"/adr/intent.md", "a\n")
+		gitIn(t, w.home, "add", docsRel+"/adr/intent.md")
+		gitIn(t, w.home, "commit", "-q", "-m", "adr intent")
+		write(t, w.home, docsRel+"/raw/intent.md", "b\n")
+		before := commitCount(t, w.home)
+		r := w.run(w.home, "home", "commit", "dup outside intent", docsRel+"/raw/intent.md")
+		if r.code != 1 || !strings.Contains(r.err, "slug 重名") || !strings.Contains(r.err, docsRel+"/adr/intent.md") || !strings.Contains(r.err, docsRel+"/raw/intent.md") {
+			t.Fatalf("%+v", r)
+		}
+		if commitCount(t, w.home) != before || gitIn(t, w.home, "diff", "--cached", "--name-only") != "" {
+			t.Fatal("a commit or a staged file came out of a refusal")
+		}
+	})
+}
+
+func TestCommitAllowsCaseInsensitiveIntentFileAndDeletedTrackedDesignTmpFile(t *testing.T) {
+	w := moved(t, opts{})
+	write(t, w.home, ".gitignore", docsRel+"/design/tmp/\n")
+	write(t, w.home, docsRel+"/design/tmp/a/intent.md", "# a\n")
+	gitIn(t, w.home, "add", ".gitignore")
+	gitIn(t, w.home, "add", "-f", docsRel+"/design/tmp/a/intent.md")
+	gitIn(t, w.home, "commit", "-q", "-m", "first intent")
+
+	write(t, w.home, docsRel+"/design/tmp/b/INTENT.md", "# b\n")
+	w.run(w.home, "home", "commit", "second INTENT", docsRel+"/design/tmp/b/INTENT.md").ok(t)
+
+	// A deleted file path under ignored design/tmp/ still goes through normal git add and keeps respecting .gitignore.
+	if err := os.Remove(filepath.Join(w.home, docsRel, "design/tmp/a/intent.md")); err != nil {
+		t.Fatal(err)
+	}
+	before := commitCount(t, w.home)
+	r := w.run(w.home, "home", "commit", "rm old intent", docsRel+"/design/tmp/a/intent.md")
+	if r.code == 0 || !strings.Contains(r.err, "ignored") {
+		t.Fatalf("expected deleted ignored design/tmp path to respect .gitignore, got: %+v", r)
+	}
+	if commitCount(t, w.home) != before {
+		t.Fatal("a commit came out of a refusal")
+	}
+	// git add exits 1 with "ignored" after staging the deletion of a tracked file in an ignored dir.
+}

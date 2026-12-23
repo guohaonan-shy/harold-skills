@@ -136,8 +136,23 @@ func Commit(message string, files []string, cwd string, env Env) (CommitResult, 
 		return CommitResult{}, err
 	}
 
-	if _, err := must(gitRetry(realHome, append([]string{"add", "--"}, paths...)...), "git add "); err != nil {
-		return CommitResult{}, err
+	var normalPaths, forcedPaths []string
+	for _, rel := range paths {
+		if isListedDesignTmpFile(realHome, rel) {
+			forcedPaths = append(forcedPaths, rel)
+		} else {
+			normalPaths = append(normalPaths, rel)
+		}
+	}
+	if len(normalPaths) > 0 {
+		if _, err := must(gitRetry(realHome, append([]string{"add", "--"}, normalPaths...)...), "git add "); err != nil {
+			return CommitResult{}, err
+		}
+	}
+	if len(forcedPaths) > 0 {
+		if _, err := must(gitRetry(realHome, append([]string{"add", "-f", "--"}, forcedPaths...)...), "git add -f "); err != nil {
+			return CommitResult{}, err
+		}
 	}
 	sha := ""
 	status, err := must(git(realHome, 0, append([]string{"status", "--porcelain", "--"}, paths...)...), "git status ")
@@ -205,12 +220,17 @@ func guardDocs(realHome string, rels []string) ([]string, error) {
 	// the pathspecs each project's docs/ is taken in by, in the order the projects first come up
 	var names []string
 	specs := map[string][]string{}
+	forced := map[string][]string{}
 	for _, rel := range rels {
 		for _, name := range projectsWhoseDocsAreTakenIn(realHome, rel) {
 			if _, ok := specs[name]; !ok {
 				names = append(names, name)
 			}
-			specs[name] = append(specs[name], listedPathspec(name, rel))
+			ps := listedPathspec(name, rel)
+			specs[name] = append(specs[name], ps)
+			if isListedDesignTmpFile(realHome, rel) {
+				forced[name] = append(forced[name], ps)
+			}
 		}
 	}
 	type rewrite struct{ file, text string }
@@ -221,7 +241,7 @@ func guardDocs(realHome string, rels []string) ([]string, error) {
 		if !isDir(docs) {
 			continue
 		}
-		scope, head, err := docsScope(realHome, name, specs[name])
+		scope, head, err := docsScope(realHome, name, specs[name], forced[name])
 		if err != nil {
 			return nil, err
 		}
@@ -359,16 +379,28 @@ func listedPathspec(project, rel string) string {
 	return docs
 }
 
+// isListedDesignTmpFile tells an existing non-directory file under projects/<name>/docs/design/tmp/.
+func isListedDesignTmpFile(realHome, rel string) bool {
+	parts := strings.Split(filepath.ToSlash(filepath.Clean(rel)), "/")
+	if len(parts) < 6 || parts[0] != "projects" || parts[2] != "docs" || parts[3] != "design" || parts[4] != "tmp" {
+		return false
+	}
+	info, err := os.Stat(filepath.Join(realHome, filepath.FromSlash(rel)))
+	return err == nil && !info.IsDir()
+}
+
 // docsScope is the files (relative to the project's docs/) that docs/ holds once a commit of the pathspecs is
 // made, each with where its text is read from:
 //   - under a pathspec: what `git add` of it would put in the commit (tracked, or untracked and not ignored) and
 //     the disk still has, read from the work tree. A listed file the disk no longer has is gone: the commit
 //     deletes it.
+//   - in forced: explicitly listed existing files under docs/design/tmp/, read from the work tree even when
+//     git ignores that directory.
 //   - not under any pathspec: what HEAD holds. `git commit -- <paths>` leaves such a file as HEAD has it, whatever
 //     another session did to it in the work tree since (edited, deleted, staged), so that is the text that counts.
 //
 // head is the files docs/ holds in HEAD, each read as HEAD holds it; nil when there is no commit yet.
-func docsScope(realHome, project string, pathspecs []string) (scope, head map[string]DocText, err error) {
+func docsScope(realHome, project string, pathspecs, forced []string) (scope, head map[string]DocText, err error) {
 	docsRel := "projects/" + project + "/docs"
 	scope = map[string]DocText{}
 	listed := func(f string) bool { return underAny(f, pathspecs) }
@@ -392,6 +424,15 @@ func docsScope(realHome, project string, pathspecs []string) (scope, head map[st
 	for _, f := range inCommit {
 		if _, err := os.Lstat(filepath.Join(realHome, filepath.FromSlash(f))); err != nil {
 			continue // in the index but gone from the disk: this commit deletes it
+		}
+		scope[strings.TrimPrefix(f, docsRel+"/")] = nil // nil: read from the work tree
+	}
+	for _, f := range forced {
+		if !strings.HasPrefix(f, docsRel+"/") {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(realHome, filepath.FromSlash(f))); err != nil {
+			continue
 		}
 		scope[strings.TrimPrefix(f, docsRel+"/")] = nil // nil: read from the work tree
 	}

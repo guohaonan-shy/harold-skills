@@ -49,8 +49,14 @@ func isTicket(rel string) bool {
 	return len(parts) >= 4 && parts[0] == "spec" && parts[2] == "tickets"
 }
 
-// CheckDocs checks a docs directory. A slug is a file name without `.md`; tickets and index.md files are
-// exempt from being unique (they are named by path, and every layer has an index.md). A `[[…]]` inside inline code
+// isDesignIntent tells docs/design/tmp/<design>/intent.md (file name case-insensitive): each design keeps its own intent file.
+func isDesignIntent(rel string) bool {
+	parts := strings.Split(filepath.ToSlash(rel), "/")
+	return len(parts) == 4 && parts[0] == "design" && parts[1] == "tmp" && strings.EqualFold(parts[3], "intent.md")
+}
+
+// CheckDocs checks a docs directory. A slug is a file name without `.md`; tickets, index.md, and
+// design/tmp/<design>/intent.md files are exempt from being unique (they are named by path). A `[[…]]` inside inline code
 // or a code block is not a link. Hidden directories are not part of docs/.
 //
 // scope is the set of files (paths relative to docs, slash-separated) that count: they are the only ones that can
@@ -111,7 +117,7 @@ func CheckDocs(docs string, scope map[string]DocText) (DocsReport, error) {
 		base := filepath.Base(f.rel)
 		slug := strings.ToLower(strings.TrimSuffix(base, ".md"))
 		slugs[slug] = true
-		if base == "index.md" || isTicket(f.rel) {
+		if base == "index.md" || isTicket(f.rel) || isDesignIntent(f.rel) {
 			continue
 		}
 		bySlug[slug] = append(bySlug[slug], filepath.ToSlash(f.rel))
@@ -291,7 +297,7 @@ func (r DocsReport) Without(other DocsReport) (fresh, had DocsReport) {
 func (r DocsReport) Describe(prefix string) string {
 	var sb strings.Builder
 	if len(r.Duplicates) > 0 {
-		fmt.Fprintf(&sb, "docs 里有 %d 个 slug 重名（slug 全局唯一；工单和 index.md 不在此列）：\n", len(r.Duplicates))
+		fmt.Fprintf(&sb, "docs 里有 %d 个 slug 重名（slug 全局唯一；工单、index.md 和 design/tmp/<设计名>/intent.md 不在此列）：\n", len(r.Duplicates))
 		for _, d := range r.Duplicates {
 			fmt.Fprintf(&sb, "  %s：%s\n", d.Slug, strings.Join(prefixAll(prefix, d.Files), "、"))
 		}
