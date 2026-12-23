@@ -262,7 +262,6 @@ func TestOpus56AndHaiku55TieredPerReplyPricing(t *testing.T) {
 	}
 	// Sub low:  (100+1000+690+2500+2000)/1e6 = 0.00629
 	// Sub high: (500+5000+3450+12500+10001)/1e6 = 0.031451
-	// Total sub: 0.037741
 	if s.Subagents.CostUSD == nil || *s.Subagents.CostUSD != 0.037741 {
 		t.Fatalf("subagent cost = %v, want 0.037741", s.Subagents.CostUSD)
 	}

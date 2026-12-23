@@ -120,8 +120,6 @@ func (u usageSum) cost(p Price) float64 {
 		float64(w5m)*p.CacheWrite5m + float64(w1h)*p.CacheWrite1h) / 1e6
 }
 
-// costOf prices every reply individually; ok is false when any reply uses a model with no price (the unpriced model
-// names are returned deduplicated and sorted).
 func costOf(replies []*reply) (cost float64, unpriced []string, ok bool) {
 	seen := map[string]bool{}
 	for _, r := range replies {
