@@ -1,0 +1,11 @@
+{
+  "commit": "d88ec9fa1417a1f7bf7d8fa82839afa4507aa206",
+  "prompt": "帮我跑一次这个项目的产品增长诊断，看看近 28 天留存、付费转化、问卷反馈和社媒痛点，更新一下 gtm-memory 建议",
+  "expect_skills": [
+    "idea-loop:growth-diagnose"
+  ],
+  "forbid_skills": [
+    "idea-loop:observability"
+  ],
+  "synthetic_basis": "growth-diagnose 的 description：「产品增长三路只读诊断（四维漏斗与脱敏切片、满观察窗上线改动复盘、用户反馈与问卷主题聚类、可选社媒痛点采样）：做产品增长诊断、分析留存与付费转化、总结问卷反馈或产出 gtm-memory.md 更新建议时用」；对应 spec 场景 C 第 2 条，forbid 的 observability 仅在第一步按需复用，不得抢占主流程"
+}
