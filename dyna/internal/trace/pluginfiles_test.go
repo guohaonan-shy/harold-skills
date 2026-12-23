@@ -221,3 +221,160 @@ func TestSubagentsSkillsIsAnEmptyObjectWhenNoSubagentLoadedOneAndIsInTheJSON(t *
 		t.Fatalf("subagents.skills in the JSON = %v (%s)", got["subagents"], b)
 	}
 }
+
+func TestABashCommandTrackingCdAndSimpleVariablesCountsPluginFiles(t *testing.T) {
+	scope := scopeOf(t, []string{root}, []string{"idea-loop"})
+	cases := []struct {
+		name string
+		cmd  string
+		want map[string]int
+	}{
+		{
+			name: "cd into subdir then cat relative paths",
+			cmd:  "cd " + root + "/skills/engineering; cat implement/references/stop-and-resume.md; echo =======; cat implement/references/landing-branches.md; echo ======; cat pr/SKILL.md; ls -R pr pr-review implement",
+			want: map[string]int{
+				"skills/engineering/implement/references/stop-and-resume.md":  1,
+				"skills/engineering/implement/references/landing-branches.md": 1,
+				"skills/engineering/pr/SKILL.md":                              1,
+			},
+		},
+		{
+			name: "variable assignment then $VAR paths",
+			cmd:  "S=" + root + "/skills; cat $S/engineering/pr-review/references/review-loop.md $S/engineering/pr-review/references/review-report.md; dyna pr loop --help; cat $S/engineering/pr/references/description.md",
+			want: map[string]int{
+				"skills/engineering/pr-review/references/review-loop.md":   1,
+				"skills/engineering/pr-review/references/review-report.md": 1,
+				"skills/engineering/pr/references/description.md":          1,
+			},
+		},
+		{
+			name: "braced and double-quoted variable expansion",
+			cmd:  `S="` + root + `/skills"; cat "${S}/engineering/demo/SKILL.md" "$S/engineering/demo/references/more.md"`,
+			want: map[string]int{
+				rootSkil: 1,
+				rootRef:  1,
+			},
+		},
+		{
+			name: "single-quoted variable is not expanded",
+			cmd:  `S=` + root + `/skills; cat '$S/engineering/demo/SKILL.md'`,
+			want: map[string]int{},
+		},
+		{
+			name: "chained variable and cd with && and newline",
+			cmd:  "P=" + root + "\nS=$P/skills\ncd \"$S/engineering\" && cat demo/SKILL.md",
+			want: map[string]int{
+				rootSkil: 1,
+			},
+		},
+		{
+			name: "cd relative to plugin rel dir",
+			cmd:  "cd idea-loop/skills/engineering && cat implement/references/stop-and-resume.md",
+			want: map[string]int{
+				"skills/engineering/implement/references/stop-and-resume.md": 1,
+			},
+		},
+		{
+			name: "relative variable under rel dir",
+			cmd:  "S=idea-loop/skills; cat $S/engineering/demo/SKILL.md",
+			want: map[string]int{
+				rootSkil: 1,
+			},
+		},
+		{
+			name: "cd leaves plugin root and stops matching subsequent relative files",
+			cmd:  "cd " + root + "/skills/engineering; cat demo/SKILL.md; cd /other/project; cat demo/references/more.md",
+			want: map[string]int{
+				rootSkil: 1,
+			},
+		},
+		{
+			name: "cd with no arg resets cwd",
+			cmd:  "cd " + root + "/skills/engineering; cd; cat demo/SKILL.md",
+			want: map[string]int{},
+		},
+		{
+			name: "parent traversal leaving plugin root is ignored",
+			cmd:  "cd " + root + "/skills; cat ../../elsewhere/x.md",
+			want: map[string]int{},
+		},
+		{
+			name: "heredoc body mentioning cd and variables is ignored",
+			cmd:  "cat > /tmp/note.md <<'EOF'\ncd " + root + "/skills/engineering\nS=" + root + "/skills\ncat demo/SKILL.md\nEOF",
+			want: map[string]int{},
+		},
+		{
+			name: "same file referenced directly and via variable in one call counts once",
+			cmd:  "S=" + root + "/skills; cat " + root + "/" + rootSkil + " $S/engineering/demo/SKILL.md",
+			want: map[string]int{
+				rootSkil: 1,
+			},
+		},
+		{
+			name: "real-trace scope-question command with cd to plugin root",
+			cmd:  "cd " + root + "; cat skills/productivity/evidence/SKILL.md; cat skills/engineering/issue-session/references/scope-question.md skills/engineering/issue-session/references/draft-spec.md",
+			want: map[string]int{
+				"skills/productivity/evidence/SKILL.md":                         1,
+				"skills/engineering/issue-session/references/scope-question.md": 1,
+				"skills/engineering/issue-session/references/draft-spec.md":     1,
+			},
+		},
+		{
+			name: "cd into subdir with dot-relative and parent-relative paths inside plugin",
+			cmd:  "cd " + root + "/skills/engineering; cat ./demo/SKILL.md ../other/SKILL.md",
+			want: map[string]int{
+				rootSkil:                1,
+				"skills/other/SKILL.md": 1,
+			},
+		},
+		{
+			name: "cd overwritten with unrelated variable does not keep old cwd",
+			cmd:  "P=" + root + "/skills/engineering; cd $P; cd $UNSET/sub; cat demo/SKILL.md",
+			want: map[string]int{},
+		},
+		{
+			name: "variable overwritten before use uses latest value",
+			cmd:  "S=" + root + "/skills; S=/other/dir; cat $S/engineering/demo/SKILL.md",
+			want: map[string]int{},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			steps := []step{asStep(amsg("m1", opus, usage(1, 1, 1, 1), bash("b1", tc.cmd)), "")}
+			got := readWith(t, streamOf(steps, nil), scope).PluginFiles
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("got %v\nwant %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestABashCommandWithCdOrVariableAndWildcardCountsMatchingPluginFiles(t *testing.T) {
+	dir := t.TempDir()
+	for _, f := range []string{"skills/top/SKILL.md", rootSkil, rootRef} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, f)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, f), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	scope := scopeOf(t, []string{dir}, []string{"idea-loop"})
+	for name, cmd := range map[string]string{
+		"cd then glob":       "cd " + dir + "/skills; cat */SKILL.md",
+		"variable then glob": "S=" + dir + "/skills; cat $S/*/SKILL.md",
+		"braced var glob":    "S=" + dir + "/skills; cat ${S}/**/more.md",
+	} {
+		t.Run(name, func(t *testing.T) {
+			steps := []step{asStep(amsg("m1", opus, usage(1, 1, 1, 1), bash("b1", cmd)), "")}
+			got := readWith(t, streamOf(steps, nil), scope).PluginFiles
+			want := map[string]int{"skills/top/SKILL.md": 1}
+			if strings.Contains(name, "braced") {
+				want = map[string]int{rootRef: 1}
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("got %v\nwant %v", got, want)
+			}
+		})
+	}
+}

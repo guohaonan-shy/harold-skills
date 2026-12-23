@@ -598,7 +598,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 			}
 			if s.side == "baseline" {
 				traces.Baseline = &session
-				ra := AuditTranscriptReads(traces.Baseline, p.Ablated.TargetFiles)
+				ra := AuditTranscriptReadsWithSkills(traces.Baseline, p.Ablated.TargetFiles, BuildSkillFileMap(s.plugin), c.Prompt)
 				baselineReads = &ra
 				_ = writeJSONFile(filepath.Join(dir, "read-audit.json"), baselineReads)
 				if (harness == HarnessAgy || harness == HarnessCodex) && sum.Digest.Result.Cost == nil {
