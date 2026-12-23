@@ -28,6 +28,6 @@
    - `opc_core.default_data_dir()` 默认路径由 `~/.xhs-check` 改为 `~/.content-creator/xhs-check`，严格采用三层优先级 `--data-dir` > `XHS_CHECK_HOME` > `~/.content-creator/xhs-check`（旧环境变量 `OIL_PUBLISH_CHECK_HOME` 不再静默覆盖默认路径），继续禁止写入引擎目录。
    - 未显式指定 `--data-dir` / `XHS_CHECK_HOME` 时，若检测到旧环境变量 `OIL_PUBLISH_CHECK_HOME`，或默认目录尚不存在/为空目录且检测到旧 `~/.xhs-check`，`setup.py doctor` 与 `preflight_check.py`（JSON 与 Markdown）输出非阻塞的迁移/复用提示（`legacy_data_dir_notice`）。
 4. **既有单测适配**（`tests/test_preflight.py`）：
-   - 更新 `test_data_home_env_prefers_new_name_and_keeps_legacy` 期望新默认目录 `~/.content-creator/xhs-check`。
-   - 对依赖 `SKILL.md` / `references/` 文档文件的 3 处断言增加存在性判断，待文档工单补齐后自动生效。
+   - 更新 `test_data_home_env_ignores_legacy_and_uses_new_name` 期望新默认目录 `~/.content-creator/xhs-check`，并校验旧环境变量 `OIL_PUBLISH_CHECK_HOME` 不再覆盖默认目录。
+   - 依赖 `SKILL.md` / `references/` 文档文件的断言已随文档补齐生效运行（不再跳过）。
    - 新增 `tests/test_carousel_and_env.py` 覆盖多图批检、互斥校验、跨通道规则、桌面边缘非侵入标注、非 macOS 降级、默认数据目录提示及 4 个入口的 `uv run --script` 运行。
