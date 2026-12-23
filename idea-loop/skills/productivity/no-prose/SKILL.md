@@ -14,7 +14,7 @@ disable-model-invocation: true
 ## 1. 盘点与机械预检
 
 - 列出范围内每份文件及其字节数与总字节数。
-- 适用时先跑已有只读机械检查（`dyna home rules-map check`、`dyna spec skill-lint`），把已有检查清单作为事实来源，不重复定义已有检查规则。
+- 适用时先跑已有只读机械检查（`dyna home rules-map check`、`dyna spec skill-lint`），把已有检查清单作为事实来源。
 - 按**单条主张**（而非整份文件）把散文归入三类：
   1. **死散文 / 重复散文 / 过期缓存**：复述代码、类型、包脚本或已被 `RULES_MAP.md`、现有 lint、测试或钩子覆盖的条文。
   2. **可升格为新机械检查**：尚未被检查覆盖，但代码判得出、可转为类型、lint（报错点名替代物）、钩子或测试的规则。

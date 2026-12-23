@@ -66,14 +66,26 @@ test('no-prose defines claim-level 3-class inventory, approval gate, red-then-gr
   assert.match(body, /可升格为新机械检查/);
   assert.match(body, /不可简化判断/);
   assert.match(body, /空操作/);
-  assert.match(body, /主分支/);
+  assert.match(body, /主分支.*提醒.*确认.*切.*分支.*开 issue/, '主分支改动前须先提醒人确认切分支或改开 issue');
   assert.match(body, /`idea-loop:issues`/);
+  assert.match(
+    body,
+    /RULES_MAP\.md.*同步更新.*`dyna home rules-map check`.*验绿/,
+    '清理后若项目已启用 RULES_MAP.md 须同步更新并跑 dyna home rules-map check 验绿',
+  );
 
+  assert.match(
+    body,
+    /独立小检查.*经人同意.*当前会话写出/,
+    '独立小检查须经人同意才在当前会话写出',
+  );
   assert.match(
     body,
     /先在真实违规上验证失败（红）.*再验证通过（绿）.*最后才彻底删除旧散文/,
     '小检查须约束「先验红 → 再验绿 → 最后才彻底删除旧散文」的顺序',
   );
+  assert.match(body, /把已有检查清单作为事实来源/);
+  assert.doesNotMatch(body, /不重复定义已有检查规则/, '机械预检用正向表达，不写非硬护栏否定句');
 
   assert.match(body, /早停/);
   assert.match(body, /无待消融.*幸存散文/, '早停须覆盖「无待消融幸存散文」条件');
@@ -101,11 +113,16 @@ test('no-prose offloads step 4 ablation to references/ablation.md with budget co
   assert.doesNotMatch(body, /`dyna eval ablate`/, '按需消融步骤应外置到 references/ablation.md，不内联在主文件');
 
   const ref = readAblationRef();
-  assert.match(ref, /用例数/);
-  assert.match(ref, /预计花费/);
-  assert.match(ref, /上限/);
-  assert.match(ref, /经人同意/);
-  assert.match(ref, /`dyna eval ablate`/);
+  assert.match(
+    ref,
+    /^# .+\n\n按审计目标所在位置选择分支：/,
+    '消融参考文件开头不重复主文件进入条件句，直接从选择分支开始',
+  );
+  assert.match(
+    ref,
+    /先.*用例数.*预计花费.*上限.*经人同意.*`dyna eval ablate`/,
+    '消融须先报预算（用例数、预计花费与上限）并经人同意后才运行 dyna eval ablate',
+  );
   assert.match(ref, /0 次读取|死文档信号/);
   assert.match(ref, /`idea-loop:writing-for-agents`/);
   assert.doesNotMatch(ref, /idea-loop:evolve/, '不得跨调仅人调用的 idea-loop:evolve');
