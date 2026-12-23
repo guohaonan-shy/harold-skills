@@ -99,15 +99,21 @@ def legacy_data_dir() -> Path:
 
 
 def legacy_data_dir_hint(dd: "DataDir") -> str | None:
-    """默认目录尚不存在且检测到旧 ~/.xhs-check 时，返回非阻塞的复用/迁移提示。"""
+    """默认目录尚不存在或为空目录且检测到旧 ~/.xhs-check 时，返回非阻塞的复用/迁移提示。"""
     default_root = (Path.home() / ".content-creator" / "xhs-check").resolve()
     legacy = legacy_data_dir()
-    if dd.root == default_root and not dd.root.exists() and legacy.exists():
-        return (
-            f"检测到旧个人数据目录 {legacy}，而当前默认目录为 {default_root}（尚未创建）。"
-            f"可将其迁至新目录，或通过 --data-dir {legacy} / XHS_CHECK_HOME={legacy} 直接复用。"
-        )
-    return None
+    if dd.root != default_root or not legacy.exists():
+        return None
+    if not dd.root.exists():
+        state = "尚未创建"
+    elif dd.root.is_dir() and not any(dd.root.iterdir()):
+        state = "为空目录"
+    else:
+        return None
+    return (
+        f"检测到旧个人数据目录 {legacy}，而当前默认目录为 {default_root}（{state}）。"
+        f"可将其迁至新目录，或通过 --data-dir {legacy} / XHS_CHECK_HOME={legacy} 直接复用。"
+    )
 
 
 class DataDir:

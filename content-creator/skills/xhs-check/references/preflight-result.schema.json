@@ -40,7 +40,7 @@
     "mode": { "type": "string", "enum": ["carousel", "deep", "partial", "fast"] },
     "missing_channels": {
       "type": "array",
-      "items": { "type": "string", "enum": ["video_ocr", "images_ocr", "cover_ocr"] }
+      "items": { "type": "string", "enum": ["video_ocr", "images_ocr", "cover_ocr", "desktop_edges"] }
     },
     "ocr_metadata": {
       "type": "object",

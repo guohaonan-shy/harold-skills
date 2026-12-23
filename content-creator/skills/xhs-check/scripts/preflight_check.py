@@ -123,8 +123,19 @@ def run(a) -> dict:
                  for r in rules["rules"] if r.get("disabled_reason") and (a.platform in r.get("platforms", []) or "all" in r.get("platforms", []) or not r.get("platforms"))]
     carousel = doc.media_mode == "carousel"
     check_screen = a.platform in ("xhs", "all")
-    if check_screen and not core.NEEDS["edges"](doc):
-        reason = "图文图片数不足（少于 3 张），请人工复查 Dock 栏和任务栏" if carousel else "边缘采样不足，请人工复查 Dock 栏和任务栏"
+    edge_sampled = sum("edge_candidates" in f for f in doc.ocr or [])
+    image_total = doc.image_count if doc.image_count is not None else len(doc.ocr or [])
+    edges_missing = check_screen and not core.NEEDS["edges"](doc)
+    if edges_missing:
+        if carousel:
+            if image_total < 3:
+                reason = "图文图片数不足（少于 3 张），请人工复查 Dock 栏和任务栏"
+            elif edge_sampled == 0:
+                reason = "缺少边缘采样数据，请人工复查 Dock 栏和任务栏"
+            else:
+                reason = "边缘采样不足（少于 3 张），请人工复查 Dock 栏和任务栏"
+        else:
+            reason = "边缘采样不足，请人工复查 Dock 栏和任务栏"
         unchecked.append({"rule_id": "CW-XHS-DESKTOP-EDGE", "title": "桌面边缘", "reason": reason})
     if rules["baseline"].get("ops", {}).get("ok_p90") is None:
         unchecked.append({"rule_id": "CW-OPS-FAMILY-DENSITY", "title": "运营词族密度", "reason": "无个人基线，参考基线也缺失"})
@@ -140,6 +151,8 @@ def run(a) -> dict:
     if carousel:
         missing = [name for name, frames in [("images_ocr", doc.ocr), ("cover_ocr", doc.cover)]
                    if not core.regular_frames(frames)]
+        if edges_missing and image_total >= 3:
+            missing.append("desktop_edges")
         images_meta = core.ocr_summary(doc.ocr)
         metadata = {"video": core.ocr_summary(None), "images": images_meta, "cover": core.ocr_summary(doc.cover)}
         errors = sum(len(m["errors"]) for m in (images_meta, metadata["cover"]))
@@ -267,7 +280,7 @@ BASELINE_TEXT = {
 def to_md(r: dict) -> str:
     c = r["coverage"]
     carousel = r.get("mode") == "carousel"
-    channel = {"video_ocr": "视频画面", "images_ocr": "图文图片", "cover_ocr": "封面"}
+    channel = {"video_ocr": "视频画面", "images_ocr": "图文图片", "cover_ocr": "封面", "desktop_edges": "桌面边缘"}
     scope = {"ocr": "画面", "cover": "封面", "subtitle": "字幕", "title": "标题", "desc": "正文", "tags": "标签", "ops": "发布记录", "inputs": "发布声明"}
     missing = "、".join(channel[k] for k in r["missing_channels"]) or "无"
     media_summary = (

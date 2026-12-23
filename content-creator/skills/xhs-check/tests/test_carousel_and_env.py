@@ -108,7 +108,10 @@ class TestCarousel(unittest.TestCase):
         self.assertTrue(r["coverage"]["cover_ocr"])
         self.assertEqual(r["inputs"]["cover"], "slide-1.png")
         self.assertEqual(r["inputs"]["cover_source"], "slide_1")
-        self.assertEqual(r["missing_channels"], [])
+        self.assertEqual(r["missing_channels"], ["desktop_edges"])
+        edge_unchecked = next(u for u in r["unchecked"] if u["rule_id"] == "CW-XHS-DESKTOP-EDGE")
+        self.assertIn("缺少边缘采样数据", edge_unchecked["reason"])
+        self.assertNotIn("图片数不足", edge_unchecked["reason"])
         ids = {f["rule_id"] for f in r["findings"]}
         wl = {f["rule_id"] for f in r["whitelisted"]}
         self.assertIn("HB-OFFSITE-TRADE-GUIDE", ids)
@@ -123,6 +126,10 @@ class TestCarousel(unittest.TestCase):
 
         md = preflight.to_md(r)
         self.assertIn("图片 3 张", md)
+        self.assertIn("未查通道 桌面边缘", md)
+        self.assertNotIn("未查通道 无", md)
+        self.assertIn("缺少边缘采样数据", md)
+        self.assertNotIn("图片数不足", md)
         self.assertIn("图 3（slide-3.png）", md)
         self.assertNotIn("视频抽帧", md)
         self.assertNotRegex(md, r"\b00:\d{2}\b")
@@ -215,7 +222,70 @@ class TestCarousel(unittest.TestCase):
         r = json.loads(out.read_text(encoding="utf-8"))
         self.assertEqual(r["mode"], "carousel")
         self.assertIn("images_ocr", r["missing_channels"])
+        self.assertNotIn("desktop_edges", r["missing_channels"])
+        edge_one = next(u for u in r["unchecked"] if u["rule_id"] == "CW-XHS-DESKTOP-EDGE")
+        self.assertIn("图片数不足", edge_one["reason"])
         self.assertIn("--images-json", r["timings"]["images_ocr_skipped"])
+
+        for name in ("2.png", "3.png"):
+            (self.imgs / name).write_bytes(b"synthetic")
+        out3 = self.tmp / "out3.json"
+        with mock.patch.object(core, "ocr_available", return_value=False):
+            code3 = preflight.main(
+                ["--images", str(self.imgs), "--data-dir", str(self.data), "--format", "json", "--out", str(out3)]
+            )
+        self.assertEqual(code3, 10)
+        r3 = json.loads(out3.read_text(encoding="utf-8"))
+        self.assertEqual(r3["mode"], "carousel")
+        self.assertIn("images_ocr", r3["missing_channels"])
+        self.assertIn("desktop_edges", r3["missing_channels"])
+        edge_three = next(u for u in r3["unchecked"] if u["rule_id"] == "CW-XHS-DESKTOP-EDGE")
+        self.assertIn("缺少边缘采样数据", edge_three["reason"])
+        self.assertNotIn("图片数不足", edge_three["reason"])
+        md3 = preflight.to_md(r3)
+        self.assertIn("桌面边缘", md3)
+        self.assertIn("缺少边缘采样数据", md3)
+        self.assertNotIn("图片数不足", md3)
+
+    def test_carousel_edge_sampling_states(self):
+        two = [
+            {"image_index": 1, "filename": "1.png", "lines": [["普通内容", [0.1, 0.2, 0.3, 0.05]]]},
+            {"image_index": 2, "filename": "2.png", "lines": [["普通内容", [0.1, 0.2, 0.3, 0.05]]]},
+        ]
+        f_two = self.tmp / "two.json"
+        f_two.write_text(json.dumps(two, ensure_ascii=False), encoding="utf-8")
+        r_two = json.loads(self.run_cli("--images-json", str(f_two), "--format", "json").stdout)
+        self.assertEqual(r_two["missing_channels"], [])
+        u_two = next(u for u in r_two["unchecked"] if u["rule_id"] == "CW-XHS-DESKTOP-EDGE")
+        self.assertIn("图文图片数不足（少于 3 张）", u_two["reason"])
+
+        partial = [
+            {"image_index": 1, "filename": "1.png", "edge_candidates": {}, "lines": [["普通内容", [0.1, 0.2, 0.3, 0.05]]]},
+            {"image_index": 2, "filename": "2.png", "edge_candidates": {}, "lines": [["普通内容", [0.1, 0.2, 0.3, 0.05]]]},
+            {"image_index": 3, "filename": "3.png", "lines": [["普通内容", [0.1, 0.2, 0.3, 0.05]]]},
+        ]
+        f_partial = self.tmp / "partial.json"
+        f_partial.write_text(json.dumps(partial, ensure_ascii=False), encoding="utf-8")
+        r_partial = json.loads(self.run_cli("--images-json", str(f_partial), "--format", "json").stdout)
+        self.assertEqual(r_partial["missing_channels"], ["desktop_edges"])
+        u_partial = next(u for u in r_partial["unchecked"] if u["rule_id"] == "CW-XHS-DESKTOP-EDGE")
+        self.assertIn("边缘采样不足（少于 3 张）", u_partial["reason"])
+        self.assertNotIn("图片数不足", u_partial["reason"])
+        md_partial = preflight.to_md(r_partial)
+        self.assertIn("未查通道 桌面边缘", md_partial)
+        self.assertNotIn("未查通道 无", md_partial)
+
+        full = [
+            {"image_index": 1, "filename": "1.png", "edge_candidates": {}, "lines": [["普通内容", [0.1, 0.2, 0.3, 0.05]]]},
+            {"image_index": 2, "filename": "2.png", "edge_candidates": {}, "lines": [["普通内容", [0.1, 0.2, 0.3, 0.05]]]},
+            {"image_index": 3, "filename": "3.png", "edge_candidates": {}, "lines": [["普通内容", [0.1, 0.2, 0.3, 0.05]]]},
+        ]
+        f_full = self.tmp / "full.json"
+        f_full.write_text(json.dumps(full, ensure_ascii=False), encoding="utf-8")
+        r_full = json.loads(self.run_cli("--images-json", str(f_full), "--format", "json").stdout)
+        self.assertEqual(r_full["missing_channels"], [])
+        self.assertFalse(any(u["rule_id"] == "CW-XHS-DESKTOP-EDGE" for u in r_full["unchecked"]))
+        self.assertIn("未查通道 无", preflight.to_md(r_full))
 
     def test_carousel_save_images_ocr_roundtrip(self):
         p1 = self.imgs / "slide-1.png"
@@ -298,6 +368,50 @@ class TestDataDirAndUvEntrypoints(unittest.TestCase):
         r_override = json.loads(pre_override.stdout)
         self.assertEqual(r_override["data_dir"], str(legacy.resolve()))
         self.assertIsNone(r_override.get("legacy_data_dir_notice"))
+
+    def test_empty_default_data_dir_shows_legacy_hint_until_populated(self):
+        fake_home = self.tmp / "home_empty"
+        legacy = fake_home / ".xhs-check"
+        legacy.mkdir(parents=True)
+        (legacy / "profile.json").write_text("{}", encoding="utf-8")
+        default_dir = fake_home / ".content-creator" / "xhs-check"
+        default_dir.mkdir(parents=True)
+        env = {k: v for k, v in os.environ.items() if k not in ("XHS_CHECK_HOME", "OIL_PUBLISH_CHECK_HOME")}
+        env["HOME"] = str(fake_home)
+
+        doc = subprocess.run([PY, str(HERE / "setup.py"), "doctor"], env=env, capture_output=True, text=True)
+        self.assertEqual(doc.returncode, 0, doc.stderr)
+        report = json.loads(doc.stdout)
+        self.assertIn(".xhs-check", report.get("legacy_data_dir_notice", ""))
+        self.assertIn("为空目录", report.get("legacy_data_dir_notice", ""))
+
+        pre = subprocess.run(
+            [PY, str(HERE / "preflight_check.py"), "--title", "Claude Code 入门", "--format", "json"],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(pre.returncode, 0, pre.stderr)
+        r = json.loads(pre.stdout)
+        self.assertIn(".xhs-check", r.get("legacy_data_dir_notice", ""))
+        self.assertIn("为空目录", r.get("legacy_data_dir_notice", ""))
+        self.assertIn(".xhs-check", preflight.to_md(r))
+
+        (default_dir / "profile.json").write_text("{}", encoding="utf-8")
+        doc_filled = subprocess.run([PY, str(HERE / "setup.py"), "doctor"], env=env, capture_output=True, text=True)
+        self.assertEqual(doc_filled.returncode, 0, doc_filled.stderr)
+        self.assertNotIn("legacy_data_dir_notice", json.loads(doc_filled.stdout))
+
+        pre_filled = subprocess.run(
+            [PY, str(HERE / "preflight_check.py"), "--title", "Claude Code 入门", "--format", "json"],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(pre_filled.returncode, 0, pre_filled.stderr)
+        r_filled = json.loads(pre_filled.stdout)
+        self.assertIsNone(r_filled.get("legacy_data_dir_notice"))
+        self.assertNotIn(".xhs-check", preflight.to_md(r_filled))
 
     @unittest.skipUnless(shutil.which("uv"), "需要 uv")
     def test_uv_run_script_all_four_entrypoints_from_other_cwd(self):
