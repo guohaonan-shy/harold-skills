@@ -23,8 +23,9 @@ type healthOut struct {
 	Window7d  Window `json:"window_7d"`
 	Window30d Window `json:"window_30d"`
 	Projects  []struct {
-		Project string `json:"project"`
-		N       int    `json:"n"`
+		Project         string `json:"project"`
+		N               int    `json:"n"`
+		CompactionShare Rate   `json:"compaction_share"`
 	} `json:"projects"`
 	ZeroReadRefs []struct {
 		Path       string  `json:"path"`
@@ -104,9 +105,7 @@ func mustPassSubmit(t *testing.T, rows []string) {
 // cost costUSD (input tokens of claude-opus-4-6, $5 a million).
 func (h scanHome) ideaLoopSession(id, cwd string, mod time.Time, agentMin int, costUSD float64) {
 	h.t.Helper()
-	end := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC).Add(time.Duration(agentMin) * time.Minute)
-	h.session("p", id, cwd, mod, loadedIdeaLoop("0.2.0-beta.15"),
-		asst(id+"-m", "claude-opus-4-6", end.Format(time.RFC3339), usage(int(costUSD*200_000), 0, 0, 1)))
+	h.ideaLoopSessionWithStart(id, cwd, mod.Add(-time.Duration(agentMin)*time.Minute), mod, agentMin, costUSD, 0)
 }
 
 func callAt(session, cwd, command string, exit int) string {
@@ -634,6 +633,90 @@ func TestHealthExemptsExpectedExitCodesInCallLogButAlertsOnRealFailures(t *testi
 		if !want[a.Command] || a.Calls != 13 || a.Errors != 3 {
 			t.Fatalf("unexpected alert %+v (want calls=13 errors=3)", a)
 		}
+	}
+}
+
+func (h scanHome) ideaLoopSessionWithStart(id, cwd string, start, mod time.Time, agentMin int, costUSD float64, compactions int) {
+	h.t.Helper()
+	end := start.Add(time.Duration(agentMin) * time.Minute)
+	recs := []rec{
+		said(start.Format(time.RFC3339), "opening prompt"),
+		func() rec {
+			r := said(start.Add(time.Second).Format(time.RFC3339), "Base directory for this skill: /h/.claude/plugins/cache/harold-skills/idea-loop/0.2.0-beta.15/skills/engineering/implement")
+			r["isMeta"] = true
+			return r
+		}(),
+		asst(id+"-m", "claude-opus-4-6", end.Format(time.RFC3339), usage(int(costUSD*200_000), 0, 0, 1)),
+	}
+	for i := 0; i < compactions; i++ {
+		recs = append(recs, base(rec{"type": "system", "subtype": "compact_boundary", "timestamp": end.Add(time.Duration(i+1) * time.Second).Format(time.RFC3339), "content": "Conversation compacted"}))
+	}
+	for _, r := range recs {
+		r["sessionId"] = id
+		r["cwd"] = cwd
+	}
+	path := filepath.Join(h.root, ".claude", "projects", "p", id+".jsonl")
+	write(h.t, path, recs...)
+	if err := os.Chtimes(path, mod, mod); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+func TestHealthExcludesCrossWeekSessionsFromProjectTrendsWhileKeepingTheirDynaErrors(t *testing.T) {
+	h := newScanHome(t)
+	h.registerProjects("proj-a（应用）: ~/projects/proj-a. Clone from https://github.com/o/proj-a.git if missing.")
+	for i := 0; i < 10; i++ {
+		h.ideaLoopSessionWithStart(fmt.Sprintf("new-%d", i), fmt.Sprintf("/Users/h/orca/workspaces/proj-a/%d-new", i+1), ago(2*day), ago(day), 10, 2, 0)
+	}
+	for i := 0; i < 5; i++ {
+		h.ideaLoopSessionWithStart(fmt.Sprintf("old-%d", i), fmt.Sprintf("/Users/h/orca/workspaces/proj-a/%d-old", 100+i), ago(14*day), ago(day), 120, 25, 1)
+	}
+	var lines []string
+	for i := 0; i < 12; i++ {
+		lines = append(lines, callAt("old-0", "/Users/h/orca/workspaces/proj-a/100-old", "issues set", map[bool]int{true: 1}[i < 4]))
+	}
+	writeCallLog(t, h, "2026-12", lines...)
+
+	got, _ := h.healthJSON()
+	if len(got.Projects) != 1 || got.Projects[0].Project != "proj-a" || got.Projects[0].N != 10 {
+		t.Fatalf("projects = %+v, want proj-a with n=10", got.Projects)
+	}
+	if got.Projects[0].CompactionShare.Value == nil || *got.Projects[0].CompactionShare.Value != 0 {
+		t.Fatalf("compaction_share = %+v, want 0", got.Projects[0].CompactionShare)
+	}
+	if len(got.TrendAlerts) != 0 {
+		t.Fatalf("trend_alerts = %+v, want empty", got.TrendAlerts)
+	}
+	if len(got.DynaAlerts) != 1 || got.DynaAlerts[0].Command != "issues set" || got.DynaAlerts[0].Calls != 12 || got.DynaAlerts[0].Errors != 4 {
+		t.Fatalf("dyna_alerts = %+v, want issues set calls=12 errors=4", got.DynaAlerts)
+	}
+}
+
+func TestHealthIncludesSessionWithZeroStartTimeWhenModTimeIsInWindow(t *testing.T) {
+	h := newScanHome(t)
+	h.registerProjects("proj-a（应用）: ~/projects/proj-a. Clone from https://github.com/o/proj-a.git if missing.")
+	load := rec{
+		"type":      "user",
+		"isMeta":    true,
+		"sessionId": "no-ts",
+		"cwd":       "/Users/h/orca/workspaces/proj-a/1-nots",
+		"message":   rec{"role": "user", "content": "Base directory for this skill: /h/.claude/plugins/cache/harold-skills/idea-loop/0.2.0-beta.15/skills/engineering/implement"},
+	}
+	reply := rec{
+		"type":      "assistant",
+		"sessionId": "no-ts",
+		"cwd":       "/Users/h/orca/workspaces/proj-a/1-nots",
+		"message":   rec{"id": "m1", "role": "assistant", "model": opus, "usage": usage(10, 0, 0, 1), "content": []any{rec{"type": "text", "text": "ok"}}},
+	}
+	path := filepath.Join(h.root, ".claude", "projects", "p", "no-ts.jsonl")
+	write(t, path, load, reply)
+	if err := os.Chtimes(path, ago(day), ago(day)); err != nil {
+		t.Fatal(err)
+	}
+
+	got, _ := h.healthJSON()
+	if len(got.Projects) != 1 || got.Projects[0].Project != "proj-a" || got.Projects[0].N != 1 {
+		t.Fatalf("projects = %+v, want proj-a with n=1", got.Projects)
 	}
 }
 

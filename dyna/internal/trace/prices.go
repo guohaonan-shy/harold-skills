@@ -25,10 +25,13 @@ type Price struct {
 // Opus 5 / 4.x, Sonnet 5 / 4.6, Haiku 4.5, and the write prices of Fable 5.1 / 5) is the stated multiplier applied
 // to that model's input price.
 //
-// Not in the table on purpose: Claude Haiku 5.5, which is priced per request by the size of the prompt
-// ($0.10 / $0.50 up to 100K tokens, $0.50 / $2.50 above), and every model the skill does not list. A session that
-// used one has no cost: cost_usd is null and the model is named in unpriced_models, nothing is estimated.
-// Fast mode (`usage.speed` "fast") is charged at a higher rate the table does not carry.
+// Checked and added on 2026-12-23: Claude Opus 5.6 (same fixed rates as Opus 5.5) and Claude Haiku 5.5 (tiered per
+// reply by prompt tokens = input + cache read + cache write, using the whole reply at that tier's rates:
+// <= 100,000 tokens at $0.10 / $0.50 / $0.01 / $0.125 / $0.20; > 100,000 tokens at $0.50 / $2.50 / $0.05 /
+// $0.625 / $1.00).
+//
+// Any model not listed here has no cost: cost_usd is null and the model is named in unpriced_models, nothing is
+// estimated. Fast mode (`usage.speed` "fast") is charged at a higher rate the table does not carry.
 var prices = map[string]Price{
 	"claude-fable-5-2":  {8, 40, 0.20, 10, 16},
 	"claude-mythos-5-2": {8, 40, 0.20, 10, 16},
@@ -36,6 +39,7 @@ var prices = map[string]Price{
 	"claude-mythos-5-1": {10, 50, 0.25, 12.5, 20},
 	"claude-fable-5":    {10, 50, 1.00, 12.5, 20},
 	"claude-mythos-5":   {10, 50, 1.00, 12.5, 20},
+	"claude-opus-5-6":   {4, 20, 0.20, 5, 8},
 	"claude-opus-5-5":   {4, 20, 0.20, 5, 8},
 	"claude-opus-5":     {5, 25, 0.50, 6.25, 10},
 	"claude-opus-4-8":   {5, 25, 0.50, 6.25, 10},
@@ -47,19 +51,47 @@ var prices = map[string]Price{
 	"claude-haiku-4-5":  {1, 5, 0.10, 1.25, 2},
 }
 
+type tieredPrice struct {
+	limit int64
+	low   Price
+	high  Price
+}
+
+var tieredPrices = map[string]tieredPrice{
+	"claude-haiku-5-5": {
+		limit: 100_000,
+		low:   Price{0.10, 0.50, 0.01, 0.125, 0.20},
+		high:  Price{0.50, 2.50, 0.05, 0.625, 1.00},
+	},
+}
+
 var (
 	datedSuffix  = regexp.MustCompile(`-\d{8}$`)
 	bracketTrail = regexp.MustCompile(`\[[^\]]*\]$`)
 )
 
-// priceOf is the price of a model id; Claude Code may write the id with a context-window tag (`[1m]`) or a date.
-func priceOf(model string) (Price, bool) {
+// priceOf is the price of a model id for one reply's prompt token count; Claude Code may write the id with a
+// context-window tag (`[1m]`) or a date suffix.
+func priceOf(model string, promptTokens int64) (Price, bool) {
 	id := bracketTrail.ReplaceAllString(model, "")
+	base := datedSuffix.ReplaceAllString(id, "")
 	if p, ok := prices[id]; ok {
 		return p, true
 	}
-	p, ok := prices[datedSuffix.ReplaceAllString(id, "")]
-	return p, ok
+	if p, ok := prices[base]; ok {
+		return p, true
+	}
+	t, ok := tieredPrices[id]
+	if !ok {
+		t, ok = tieredPrices[base]
+	}
+	if ok {
+		if promptTokens > t.limit {
+			return t.high, true
+		}
+		return t.low, true
+	}
+	return Price{}, false
 }
 
 // usageSum is the tokens one model produced, over a set of replies.
@@ -88,15 +120,18 @@ func (u usageSum) cost(p Price) float64 {
 		float64(w5m)*p.CacheWrite5m + float64(w1h)*p.CacheWrite1h) / 1e6
 }
 
-// costOf prices the tokens of every model; ok is false when a model has no price (the models are returned, sorted).
-func costOf(byModel map[string]*usageSum) (cost float64, unpriced []string, ok bool) {
-	for m, u := range byModel {
-		p, found := priceOf(m)
+func costOf(replies []*reply) (cost float64, unpriced []string, ok bool) {
+	seen := map[string]bool{}
+	for _, r := range replies {
+		p, found := priceOf(r.model, r.context())
 		if !found {
-			unpriced = append(unpriced, m)
+			if !seen[r.model] {
+				seen[r.model] = true
+				unpriced = append(unpriced, r.model)
+			}
 			continue
 		}
-		cost += u.cost(p)
+		cost += r.u.cost(p)
 	}
 	sort.Strings(unpriced)
 	return cost, unpriced, len(unpriced) == 0
