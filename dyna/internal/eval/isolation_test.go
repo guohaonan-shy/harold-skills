@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"runtime"
@@ -11,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/agent"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 )
 
 func TestStageDynaBin(t *testing.T) {
@@ -662,6 +664,7 @@ func TestEvalEntrypointsPassDenyPathsToWorkersAndNotJudges(t *testing.T) {
 		}
 
 		var calls []agent.ClaudeRunOptions
+		var sawGhShim bool
 		var stdout, stderr bytes.Buffer
 		childEnv := append(os.Environ(),
 			"RETRO_CLAUDE_BIN="+fakeClaude,
@@ -674,6 +677,9 @@ func TestEvalEntrypointsPassDenyPathsToWorkersAndNotJudges(t *testing.T) {
 			Cwd:    repo,
 			RunClaude: func(o agent.ClaudeRunOptions) (agent.ClaudeSummary, error) {
 				calls = append(calls, o)
+				if b, _ := envLookup(o.Env, "IDEA_LOOP_DYNA_BIN"); b != "" {
+					sawGhShim = fileExists(filepath.Join(filepath.Dir(b), "gh"))
+				}
 				return agent.RunClaude(o)
 			},
 		}
@@ -698,6 +704,173 @@ func TestEvalEntrypointsPassDenyPathsToWorkersAndNotJudges(t *testing.T) {
 		wantPrefix := filepath.Dir(gotBin) + string(os.PathListSeparator)
 		if !strings.HasPrefix(gotPath, wantPrefix) {
 			t.Errorf("expected PATH to start with %q, got %q", wantPrefix, gotPath)
+		}
+		if !sawGhShim {
+			t.Errorf("expected staged gh shim next to staged dyna in %q while worker ran", filepath.Dir(gotBin))
+		}
+		if fileExists(filepath.Dir(gotBin)) {
+			t.Errorf("expected staged bin dir %q to be removed after route run", filepath.Dir(gotBin))
+		}
+	})
+}
+
+func TestConnectFrozenOrigin(t *testing.T) {
+	root := t.TempDir()
+	hostRepo := filepath.Join(root, "host")
+	if err := os.MkdirAll(hostRepo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(hostRepo, "init", "-q", "-b", "main"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hostRepo, "state.txt"), []byte("commit-a\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(hostRepo, "add", "-A"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(hostRepo, "commit", "-q", "-m", "commit A"); err != nil {
+		t.Fatal(err)
+	}
+	commitAOut, err := gitCmd(hostRepo, "rev-parse", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	commitA := strings.TrimSpace(string(commitAOut))
+
+	if err := os.WriteFile(filepath.Join(hostRepo, "state.txt"), []byte("commit-b-future\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(hostRepo, "add", "-A"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(hostRepo, "commit", "-q", "-m", "commit B"); err != nil {
+		t.Fatal(err)
+	}
+	commitBOut, err := gitCmd(hostRepo, "rev-parse", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	commitB := strings.TrimSpace(string(commitBOut))
+
+	project := filepath.Join(root, "project")
+	if err := PrepareProject(hostRepo, commitA, project, nil); err != nil {
+		t.Fatalf("PrepareProject: %v", err)
+	}
+	remote := "https://github.com/acme/demo.git"
+	tmpBase := filepath.Join(root, "tmp")
+	bareDir, removeOrigin, err := ConnectFrozenOrigin(project, remote, tmpBase)
+	if err != nil {
+		t.Fatalf("ConnectFrozenOrigin: %v", err)
+	}
+
+	if _, err := gitCmd(project, "fetch", "origin"); err != nil {
+		t.Fatalf("git fetch origin failed: %v", err)
+	}
+	headOut, err := gitCmd(project, "rev-parse", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	originMainOut, err := gitCmd(project, "rev-parse", "origin/main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(string(originMainOut)) != strings.TrimSpace(string(headOut)) {
+		t.Fatalf("origin/main = %q, want sandbox HEAD %q", strings.TrimSpace(string(originMainOut)), strings.TrimSpace(string(headOut)))
+	}
+	stateOut, err := gitCmd(project, "show", "origin/main:state.txt")
+	if err != nil || strings.TrimSpace(string(stateOut)) != "commit-a" {
+		t.Fatalf("origin/main state.txt = %q (err=%v), want commit-a", strings.TrimSpace(string(stateOut)), err)
+	}
+	if _, err := gitCmd(project, "cat-file", "-e", commitB); err == nil {
+		t.Fatalf("future commit B %s leaked into sandbox", commitB)
+	}
+	if _, err := gitCmd(bareDir, "cat-file", "-e", commitB); err == nil {
+		t.Fatalf("future commit B %s leaked into bare origin", commitB)
+	}
+	if _, err := gitCmd(project, "push", "origin", "HEAD:main"); err == nil {
+		t.Fatal("expected push to origin to fail")
+	}
+
+	homeDir := filepath.Join(root, "home")
+	if err := os.MkdirAll(filepath.Join(homeDir, "projects", "demo", "docs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(homeDir, "AGENTS.md"), []byte(HomeAgentsMd(home.Entry{
+		Name:   "demo",
+		Path:   project,
+		Remote: remote,
+	})), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	found := home.Locate(project, envFuncOf([]string{HomeEnv + "=" + homeDir}), "")
+	if !found.OK || found.Project != "demo" {
+		t.Fatalf("home.Locate failed with frozen origin: %+v", found)
+	}
+
+	removeOrigin()
+	if fileExists(bareDir) {
+		t.Fatalf("expected temporary bare repo %q to be removed after cleanup", bareDir)
+	}
+}
+
+func TestInstallGhShim(t *testing.T) {
+	t.Run("reuses existing binDir without modifying PATH and blocks gh", func(t *testing.T) {
+		base := t.TempDir()
+		binDir := filepath.Join(base, "bin")
+		if err := os.MkdirAll(binDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		origEnv := []string{"PATH=" + binDir + string(os.PathListSeparator) + "/usr/bin:/bin"}
+		nextEnv, outDir, remove, err := InstallGhShim(origEnv, binDir, filepath.Join(base, "tmp"))
+		if err != nil {
+			t.Fatalf("InstallGhShim: %v", err)
+		}
+		defer remove()
+		if outDir != binDir {
+			t.Fatalf("outDir = %q, want %q", outDir, binDir)
+		}
+		if gotPath, _ := envLookup(nextEnv, "PATH"); gotPath != binDir+string(os.PathListSeparator)+"/usr/bin:/bin" {
+			t.Fatalf("PATH changed unexpectedly: %q", gotPath)
+		}
+		cmd := exec.Command("sh", "-c", "gh issue view 1")
+		cmd.Env = nextEnv
+		out, err := cmd.CombinedOutput()
+		if err == nil {
+			t.Fatalf("expected gh shim to fail, stdout/stderr=%q", string(out))
+		}
+		if !strings.Contains(string(out), "评测沙箱已禁用远端 GitHub 查询") {
+			t.Fatalf("unexpected gh shim output: %q", string(out))
+		}
+		if !fileExists(filepath.Join(binDir, "gh")) {
+			t.Fatal("expected gh shim file to exist")
+		}
+	})
+
+	t.Run("creates temp binDir when existingBinDir is empty and cleans up", func(t *testing.T) {
+		base := t.TempDir()
+		origEnv := []string{"PATH=/usr/bin:/bin"}
+		snapshot := append([]string(nil), origEnv...)
+		nextEnv, outDir, remove, err := InstallGhShim(origEnv, "", filepath.Join(base, "tmp"))
+		if err != nil {
+			t.Fatalf("InstallGhShim: %v", err)
+		}
+		if !reflect.DeepEqual(origEnv, snapshot) {
+			t.Fatalf("input env was mutated: %v", origEnv)
+		}
+		gotPath, _ := envLookup(nextEnv, "PATH")
+		if !strings.HasPrefix(gotPath, outDir+string(os.PathListSeparator)) {
+			t.Fatalf("PATH = %q, want prefix %q", gotPath, outDir+string(os.PathListSeparator))
+		}
+		cmd := exec.Command("sh", "-c", "gh issue view 1")
+		cmd.Env = nextEnv
+		out, err := cmd.CombinedOutput()
+		if err == nil || !strings.Contains(string(out), "评测沙箱已禁用远端 GitHub 查询") {
+			t.Fatalf("unexpected gh result: err=%v out=%q", err, string(out))
+		}
+		remove()
+		if fileExists(outDir) {
+			t.Fatalf("expected temp binDir %q to be removed", outDir)
 		}
 	})
 }

@@ -345,9 +345,11 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 			if err != nil {
 				return nil, err
 			}
-			if err := ConnectOrigin(project, HomeRemote(OriginOf(t.Repo), projName)); err != nil {
+			originBareDir, removeOrigin, err := ConnectFrozenOrigin(project, HomeRemote(OriginOf(t.Repo), projName), tmpBase)
+			if err != nil {
 				return nil, err
 			}
+			defer removeOrigin()
 			sideDyna := opts.AfterDyna
 			h, err := PrepareHome(PrepareHomeOptions{
 				Case:      c,
@@ -371,6 +373,14 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 				return nil, err
 			}
 			defer removeDyna()
+			sideEnv, ghBinDir, removeGh, err := InstallGhShim(sideEnv, dynaBinDir, tmpBase)
+			if err != nil {
+				return nil, err
+			}
+			defer removeGh()
+			if dynaBinDir == "" {
+				dynaBinDir = ghBinDir
+			}
 			var baseSHA string
 			var stagedCodex *StagedCodexHome
 			switch harness {
@@ -408,7 +418,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 			}
 			ghConfigDir, _ := envLookup(p.ChildEnv, "GH_CONFIG_DIR")
 			allowPaths := []string{project, h.Dir, stagedDir, dynaBinDir}
-			readOnlyAllowPaths := []string{ghConfigDir, p.MCPConfig}
+			readOnlyAllowPaths := []string{ghConfigDir, p.MCPConfig, originBareDir}
 			if stagedCodex != nil {
 				allowPaths = append(allowPaths, stagedCodex.CodexHome)
 				if stagedCodex.PluginCache != "" {

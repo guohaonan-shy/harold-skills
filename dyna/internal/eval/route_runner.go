@@ -256,9 +256,11 @@ func (d Deps) runRouteAttempt(c RouteCase, t resolvedTargets, clone string, opts
 	if err != nil {
 		return routeAttemptInternal{}, err
 	}
-	if err := ConnectOrigin(project, HomeRemote(OriginOf(clone), projName)); err != nil {
+	originBareDir, removeOrigin, err := ConnectFrozenOrigin(project, HomeRemote(OriginOf(clone), projName), tmpBase)
+	if err != nil {
 		return routeAttemptInternal{}, err
 	}
+	defer removeOrigin()
 	h, err := PrepareHome(PrepareHomeOptions{
 		Case:      Case{Name: c.Name, Commit: c.Commit, HomeCommit: c.HomeCommit},
 		Side:      "after",
@@ -281,6 +283,14 @@ func (d Deps) runRouteAttempt(c RouteCase, t resolvedTargets, clone string, opts
 		return routeAttemptInternal{}, err
 	}
 	defer removeDyna()
+	attemptEnv, ghBinDir, removeGh, err := InstallGhShim(attemptEnv, dynaBinDir, tmpBase)
+	if err != nil {
+		return routeAttemptInternal{}, err
+	}
+	defer removeGh()
+	if dynaBinDir == "" {
+		dynaBinDir = ghBinDir
+	}
 	var stagedCodex *StagedCodexHome
 	switch harness {
 	case HarnessAgy:
@@ -315,7 +325,7 @@ func (d Deps) runRouteAttempt(c RouteCase, t resolvedTargets, clone string, opts
 
 	ghConfigDir, _ := envLookup(childEnv, "GH_CONFIG_DIR")
 	allowPaths := []string{project, h.Dir, stagedDir, dynaBinDir}
-	readOnlyAllowPaths := []string{ghConfigDir}
+	readOnlyAllowPaths := []string{ghConfigDir, originBareDir}
 	if stagedCodex != nil {
 		allowPaths = append(allowPaths, stagedCodex.CodexHome)
 		if stagedCodex.PluginCache != "" {

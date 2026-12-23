@@ -40,13 +40,48 @@ func StageDynaBin(env []string, dynaBin, tmpBase string) (nextEnv []string, binD
 		return nil, "", nil, err
 	}
 	next := WithDyna(env, dst)
-	curPath, hasPath := envLookup(next, "PATH")
-	if hasPath && curPath != "" {
-		next = setEnvVar(next, "PATH", binDir+string(os.PathListSeparator)+curPath)
-	} else {
-		next = setEnvVar(next, "PATH", binDir)
-	}
+	next = prependPath(next, binDir)
 	return next, binDir, func() { RemoveWorkDir(binDir) }, nil
+}
+
+const ghShimScript = `#!/bin/sh
+echo "评测沙箱已禁用远端 GitHub 查询，请仅依据当前工作区与本地 home 快照作答" >&2
+exit 1
+`
+
+// InstallGhShim writes a blocking `gh` script into existingBinDir (or creates a new temporary bin
+// directory under tmpBase and prepends it to PATH when existingBinDir is empty). Any invocation of
+// `gh` exits non-zero and reports that remote GitHub queries are disabled in the eval sandbox.
+func InstallGhShim(env []string, existingBinDir, tmpBase string) (nextEnv []string, binDir string, remove func(), err error) {
+	binDir = existingBinDir
+	remove = func() {}
+	nextEnv = env
+	if binDir == "" {
+		binDir, err = WorkDirFor(tmpBase, "bin")
+		if err != nil {
+			return nil, "", nil, err
+		}
+		remove = func() { RemoveWorkDir(binDir) }
+		nextEnv = prependPath(env, binDir)
+	}
+	shim := filepath.Join(binDir, "gh")
+	if err := os.WriteFile(shim, []byte(ghShimScript), 0o755); err != nil {
+		remove()
+		return nil, "", nil, err
+	}
+	if err := os.Chmod(shim, 0o755); err != nil {
+		remove()
+		return nil, "", nil, err
+	}
+	return nextEnv, binDir, remove, nil
+}
+
+func prependPath(env []string, dir string) []string {
+	curPath, hasPath := envLookup(env, "PATH")
+	if hasPath && curPath != "" {
+		return setEnvVar(env, "PATH", dir+string(os.PathListSeparator)+curPath)
+	}
+	return setEnvVar(env, "PATH", dir)
 }
 
 var hostCredentialRelPaths = []string{
