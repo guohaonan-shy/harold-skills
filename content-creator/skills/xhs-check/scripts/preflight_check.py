@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -90,7 +91,7 @@ def build_doc(a) -> tuple[core.Doc, dict]:
 
 def run(a) -> dict:
     total = core.timer()
-    dd = core.DataDir(a.data_dir or (Path(a.cases).parent if a.cases else None))
+    dd = core.DataDir(a.data_dir)
     profile = core.load_profile(a.profile or dd.profile)
     state = core.load_state(dd.state)
     rules = core.load_rules(a.rules, profile, state)
@@ -218,7 +219,7 @@ def run(a) -> dict:
     }
     if carousel:
         inputs["images"] = doc.image_files
-    legacy_notice = core.legacy_data_dir_hint(dd, explicit_data_dir=bool(a.data_dir or a.cases))
+    legacy_notice = core.legacy_data_dir_hint(dd, explicit_data_dir=bool(a.data_dir))
     mode = "carousel" if carousel else ("deep" if core.regular_frames(doc.ocr) else ("partial" if a.cover or a.cover_json or a.ocr_json or a.video else "fast"))
     timings["total_s"] = total()
     return {
@@ -455,7 +456,9 @@ def main(argv=None) -> int:
         print("至少提供 --title/--desc/--srt/--images/--video/--cover 之一", file=sys.stderr)
         return 2
     try:
-        dd = core.DataDir(a.data_dir or (Path(a.cases).parent if a.cases else None))
+        dd = core.DataDir(a.data_dir)
+        if os.environ.get("OPC_CACHE_DIR"):
+            core.ensure_writable_path(os.environ["OPC_CACHE_DIR"], "OCR 缓存目录")
         for raw, label in (
             (a.out, "报告输出路径"),
             (a.save_ocr, "OCR 导出路径"),

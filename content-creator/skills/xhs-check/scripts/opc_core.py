@@ -158,7 +158,7 @@ class DataDir:
 
 
 def _cache_dir() -> Path:
-    base = Path(os.environ.get("OPC_CACHE_DIR") or _platform_dir("cache"))
+    base = ensure_writable_path(os.environ.get("OPC_CACHE_DIR") or _platform_dir("cache"), "OCR 缓存目录")
     base.mkdir(parents=True, exist_ok=True)
     return base
 
@@ -696,6 +696,24 @@ def eval_concept_groups(rule, doc: Doc, ctx) -> dict | None:
                     if any(affirmative(text, m.start()) for m in rx.finditer(text)):
                         events.append((None if carousel else fr["t"], name, "ocr", text[:80], fr if carousel else None))
                         break
+    if carousel:
+        groups_hit = []
+        samples = []
+        seen_samples = set()
+        for t, name, scope, text, fr in events:
+            if name not in groups_hit:
+                groups_hit.append(name)
+            loc = _sample_loc(scope, t, fr)
+            key = (scope, loc.get("image_index"), name, text)
+            if key not in seen_samples:
+                seen_samples.add(key)
+                samples.append({**loc, "group": name, "text": text})
+        if len(groups_hit) >= th.get("min_groups", 2):
+            return {
+                "metrics": {"groups_hit": groups_hit, "n_groups": len(groups_hit)},
+                "samples": samples,
+            }
+        return None
     best = []
     # 标题和简介只能在自身语境内成组，不把全局文字复制进每个窗口。
     for start in sorted({e[0] for e in events}, key=lambda t: -1 if t is None else t):
@@ -703,7 +721,7 @@ def eval_concept_groups(rule, doc: Doc, ctx) -> dict | None:
         for t, name, scope, text, fr in events:
             if start is None and t is not None or start is not None and (t is None or not start <= t <= start + window):
                 continue
-            if scope == "ocr" and not carousel:
+            if scope == "ocr":
                 times.setdefault(name, set()).add(t)
                 if len(times[name]) < th.get("min_ocr_frames_per_group", 1):
                     continue
@@ -711,10 +729,7 @@ def eval_concept_groups(rule, doc: Doc, ctx) -> dict | None:
         if len(found) > len(best):
             best = list(found.values())
     if len(best) >= th.get("min_groups", 2):
-        metrics = {"groups_hit": [s["group"] for s in best], "n_groups": len(best)}
-        if not carousel:
-            metrics["window_s"] = window
-        return {"metrics": metrics, "samples": best}
+        return {"metrics": {"groups_hit": [s["group"] for s in best], "n_groups": len(best), "window_s": window}, "samples": best}
 
 
 def eval_family_density(rule, doc: Doc, ctx) -> dict | None:
@@ -1117,9 +1132,17 @@ def eval_signal_combo(rule, doc: Doc, ctx) -> dict | None:
     return {"metrics": {"pairs": len(pairs), **{f"{k}_hits": len(v) for k, v in found.items()}}, "samples": samples}
 
 
+def _dev_host_rx(patterns) -> re.Pattern | None:
+    hosts = [p for p in (patterns or []) if isinstance(p, str) and r"\." in p]
+    if not hosts:
+        return None
+    return re.compile(r"(?:^|\.)(?:" + "|".join(f"(?:{p})" for p in hosts) + r")$", re.I)
+
+
 def eval_screen_product(rule, doc: Doc, ctx) -> dict | None:
     """只组合单帧证据。不同页面的地址、价格、按钮不可相互补足。"""
     rx = {name: _rx(patterns) for name, patterns in rule["signal_groups"].items()}
+    dev_host_rx = _dev_host_rx(ctx.get("dev_url_patterns"))
     carousel = is_carousel(doc)
     samples = []
     segments = []
@@ -1136,7 +1159,8 @@ def eval_screen_product(rule, doc: Doc, ctx) -> dict | None:
         for line in lines:
             for m in rx["domain"].finditer(line):
                 addr = m.group()
-                if rx["non_product"].search(addr):
+                host = addr.split("/")[0]
+                if rx["non_product"].search(addr) or (dev_host_rx and dev_host_rx.search(host)):
                     continue
                 if addr not in seen_addr:
                     seen_addr.add(addr)
@@ -1205,7 +1229,8 @@ def eval_desktop_edges(rule, doc, ctx):
                 by_idx.setdefault(f["image_index"], f)
         for side, indices, total in desktop_edges.persistent_edges(doc.ocr, rule["thresholds"], carousel=True):
             label = "左侧" if side == "left" else "底部"
-            matched_frames = sorted((by_idx[i] for i in indices if i in by_idx), key=lambda f: f["image_index"])
+            unique_indices = dict.fromkeys(indices)
+            matched_frames = sorted((by_idx[i] for i in unique_indices if i in by_idx), key=lambda f: f["image_index"])
             img_labels = [frame_label(f) for f in matched_frames]
             metrics[side] = {"images": img_labels, "total": total}
             samples.append({
@@ -1307,6 +1332,8 @@ def evaluate(rules: dict, doc: Doc, ctx: dict, include_ops: bool = True) -> list
     ctx = dict(ctx)
     ctx.setdefault("families", rules["families"])
     ctx.setdefault("baseline", rules.get("baseline", {}))
+    wl_dev = next((r for r in rules["rules"] if r["id"] == "WL-DEV-URLS" and not r.get("disabled")), None)
+    ctx.setdefault("dev_url_patterns", wl_dev.get("patterns", []) if wl_dev else [])
     out = []
     for r in rules["rules"]:
         if r.get("disabled") or not rule_applicable(r, doc):

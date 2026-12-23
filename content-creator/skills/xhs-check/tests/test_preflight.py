@@ -23,7 +23,6 @@ import preflight_check as preflight
 import opc_core as core  # noqa: E402
 
 CST = core.CST
-# 合成的博主 profile：品牌 Acme Notes、域名 acme-notes.dev，声明 B 站禁止提及自家品牌。
 PROFILE = {"own_brands": ["acme ?n[o0]tes"], "own_domains": ["acme-notes\\.dev"],
            "paid_tiers": ["pro ?会员", "开通 ?pro", "\\+ ?pro"], "brand_blocked_platforms": ["bilibili"],
            "status_thresholds": {"viral": 10000, "normal": 2000}}
@@ -49,7 +48,9 @@ class Base(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def check(self, *args, cases=None):
-        p = subprocess.run([PY, str(HERE / "preflight_check.py"), "--rules", RULES, "--cases", str(cases or self.cases),
+        cases_path = cases or self.cases
+        p = subprocess.run([PY, str(HERE / "preflight_check.py"), "--rules", RULES,
+                            "--data-dir", str(cases_path.parent), "--cases", str(cases_path),
                             "--format", "json", *args], capture_output=True, text=True)
         r = json.loads(p.stdout) if p.stdout.strip().startswith("{") else None
         return p.returncode, r
@@ -311,7 +312,8 @@ class TestScreenProduct(Base):
         out = self.tmp / "report.json"
         with mock.patch.object(core, "ocr_available", return_value=False):
             code = preflight.main(["--video", str(path), "--no-motion", "--platform", "xhs",
-                                   "--cases", str(self.cases), "--out", str(out), "--format", "json"])
+                                   "--data-dir", str(self.cases.parent), "--cases", str(self.cases),
+                                   "--out", str(out), "--format", "json"])
         self.assertEqual(code, 10)
         self.assertIn("video_ocr", json.loads(out.read_text())["missing_channels"])
 
@@ -447,7 +449,7 @@ class TestRepostAssets(Base):
         from unittest.mock import patch
         image = self.tmp / "private.png"
         image.write_bytes(b"synthetic cover")
-        args = ["--cases", str(self.cases), "--rules", RULES]
+        args = ["--data-dir", str(self.cases.parent), "--cases", str(self.cases), "--rules", RULES]
         def check_cover(at):
             out = io.StringIO()
             with redirect_stdout(out):
@@ -612,7 +614,7 @@ class TestEvidence(Base):
         buf = io.StringIO()
         with patch.object(core,"ocr_image",return_value=data), redirect_stdout(buf):
             code = preflight.main(["--cover",str(image),"--platform","bilibili","--rules",RULES,
-                                   "--format","json","--cases",str(self.cases)])
+                                   "--format","json","--data-dir",str(self.cases.parent),"--cases",str(self.cases)])
         r = json.loads(buf.getvalue())
         self.assertEqual((code,r["mode"],r["missing_channels"]), (10,"partial",["video_ocr"]))
         self.assertIn("CW-OWN-BRAND-BLOCKED-PLATFORM-SCREEN",self.ids(r))
@@ -689,7 +691,8 @@ class TestV021(Base):
         self.assertIn("--no-ops", r["ops_skipped_warning"])
         self.assertEqual(r["features"]["source_overlap"]["parent_id"], "mother")
         self.assertEqual(r["features"]["source_overlap"]["opening_same_s"], 30.0)
-        md = subprocess.run([PY, str(HERE / "preflight_check.py"), "--rules", RULES, "--cases", str(self.cases),
+        md = subprocess.run([PY, str(HERE / "preflight_check.py"), "--rules", RULES,
+                             "--data-dir", str(self.cases.parent), "--cases", str(self.cases),
                              "--srt", str(s), "--derived-from", "mother", "--no-ops"], capture_output=True, text=True).stdout
         self.assertIn("ops_skipped_for_derived=true", md.split("\n## ")[0])
         # 历史自动识别异常母片同样触发守卫；无母片时不触发
@@ -744,7 +747,8 @@ class TestV021(Base):
             return fake
         out = self.tmp / "pre.json"
         with mock.patch.object(core, "ocr_video", ocr):
-            code = preflight.main(["--rules", RULES, "--cases", str(self.cases), "--video", str(still),
+            code = preflight.main(["--rules", RULES, "--data-dir", str(self.cases.parent), "--cases", str(self.cases),
+                                   "--video", str(still),
                                    "--title", "前端组件实测", "--content-type", "ai_demo", "--format", "json", "--out", str(out)])
         r = json.loads(out.read_text())
         self.assertEqual((code, r["verdict"]), (0, "PASS"))
@@ -757,8 +761,9 @@ class TestV021(Base):
 
     def test_partial_updates_are_lossless(self):
         s = srt(["测试字幕原文保留"], self.tmp / "a.srt")
-        rec = lambda *x: subprocess.run([PY, str(HERE / "record_outcome.py"), "--cases", str(self.cases), "--rules", RULES,
-                                          "add", "--id", "e", *x], capture_output=True, text=True)
+        rec = lambda *x: subprocess.run([PY, str(HERE / "record_outcome.py"),
+                                          "--data-dir", str(self.cases.parent), "--cases", str(self.cases),
+                                          "--rules", RULES, "add", "--id", "e", *x], capture_output=True, text=True)
         self.assertEqual(rec("--title", "原标题", "--srt", str(s), "--published-at", "2026-12-13T16:26+08:00",
                              "--distribution", "unknown", "--views", "100").returncode, 0)
         pre = self.tmp / "pre.json"
@@ -814,7 +819,7 @@ class TestV021(Base):
 
 class TestCalibration(Base):
     def record(self, *args):
-        p = subprocess.run([PY,str(HERE/"record_outcome.py"),"--cases",str(self.cases),"--rules",RULES,*args],
+        p = subprocess.run([PY,str(HERE/"record_outcome.py"),"--data-dir",str(self.cases.parent),"--cases",str(self.cases),"--rules",RULES,*args],
                            capture_output=True,text=True)
         self.assertEqual(p.returncode,0,p.stderr)
         return p.stdout
@@ -955,7 +960,7 @@ class TestCalibration(Base):
 
     def test_invalid_inputs_no_write_and_unverified_sensitivity(self):
         before=self.cases.read_bytes()
-        p=subprocess.run([PY,str(HERE/"record_outcome.py"),"--cases",str(self.cases),"add","--id","bad",
+        p=subprocess.run([PY,str(HERE/"record_outcome.py"),"--data-dir",str(self.cases.parent),"--cases",str(self.cases),"add","--id","bad",
                           "--non-follower-ratio","1.6"],capture_output=True)
         self.assertEqual(p.returncode,2)
         self.assertEqual(self.cases.read_bytes(),before)

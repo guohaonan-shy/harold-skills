@@ -801,7 +801,7 @@ def main(argv=None) -> int:
     a = p.parse_args(argv)
     global STATUS_THRESHOLDS
     try:
-        dd = core.DataDir(a.data_dir or (Path(a.cases).parent if a.cases else None))
+        dd = core.DataDir(a.data_dir)
         a.profile_data = core.load_profile(a.profile or dd.profile)
         STATUS_THRESHOLDS = a.profile_data.get("status_thresholds") or {}
         a.cases = a.cases or str(dd.cases)

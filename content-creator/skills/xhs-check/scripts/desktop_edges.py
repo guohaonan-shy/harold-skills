@@ -107,15 +107,25 @@ def persistent_edges(frames, thresholds, *, carousel=False):
             locations = stable.setdefault(key, [])
             if not locations or pos - locations[-1][0] >= 4:
                 locations.append((pos, color, stamps))
-        best = []
-        for locations in stable.values():
-            if len(locations) < 5 or locations[-1][0] - locations[0][0] < SIZE // 5:
-                continue
-            hits = [key_fn(f) for f in sampled
-                    if sum(key_fn(f) in stamps for _, _, stamps in locations) >= 5]
-            if carousel:
-                hits = list(dict.fromkeys(hits))
-            if len(hits) >= minimum and len(hits) > len(best):
-                best = hits
-        if best:
-            yield side, best, total
+        if carousel:
+            merged = set()
+            for locations in stable.values():
+                if len(locations) < 5 or locations[-1][0] - locations[0][0] < SIZE // 5:
+                    continue
+                hits = {key_fn(f) for f in sampled
+                        if sum(key_fn(f) in stamps for _, _, stamps in locations) >= 5}
+                if len(hits) >= minimum:
+                    merged.update(hits)
+            if merged:
+                yield side, sorted(merged), total
+        else:
+            best = []
+            for locations in stable.values():
+                if len(locations) < 5 or locations[-1][0] - locations[0][0] < SIZE // 5:
+                    continue
+                hits = [key_fn(f) for f in sampled
+                        if sum(key_fn(f) in stamps for _, _, stamps in locations) >= 5]
+                if len(hits) >= minimum and len(hits) > len(best):
+                    best = hits
+            if best:
+                yield side, best, total
