@@ -33,6 +33,6 @@
    - 新增 `tests/test_carousel_and_env.py` 覆盖多图批检、互斥校验、跨通道规则、桌面边缘非侵入标注、非 macOS 降级、默认数据目录提示及 4 个入口的 `uv run --script` 运行。
 5. **规则包匹配与白名单微调**（`rules/rules.json`、`scripts/opc_core.py`）：
    - 保持 29 条规则结构与 6 条反过度敏感白名单不变。
-   - 调整 `HB-XHS-SCREEN-OFFSITE-PRODUCT` 的 `domain` 路径匹配为 `(?:/[a-z0-9._~%!$&'*+=@/?#-]*)?`，以在中文标点及非 URL 字符处正确切分网址。
+   - 调整 `HB-XHS-SCREEN-OFFSITE-PRODUCT` 的 `domain`：扩充常见电商后缀（`.shop`、`.store`、`.online`、`.vip`、`.mall`、`.buy`、`.sale`、`.market`、`.biz`、`.club`、`.pro`、`.top`），并将路径匹配收紧为 `(?:/[a-z0-9._~%!$&'*+=@/?#-]*)?`，以在中文标点及非 URL 字符处正确切分网址。
    - 从 `HB-XHS-SCREEN-OFFSITE-PRODUCT.signal_groups.offer` 拆分出 `direct_offer`（`one-time purchase`、`view pricing`、`查看定价`、立即购买/马上购买/购买授权/立即订阅/`buy now`/`purchase now`/`subscribe now`），并在 `opc_core.eval_screen_product` 中使其不受 `workspace` 上下文豁免。
    - 在 `WL-DEV-URLS` 白名单补齐 `npmjs.com` 与 `npmjs.org` 官方域名。

@@ -81,7 +81,7 @@ uv run --script ${SKILL_DIR}/scripts/preflight_check.py \
 | 退出码 | 判定 | 含义 |
 |---|---|---|
 | `0` | `PASS` | 脚本未检出硬拦截或待复核项 |
-| `10` | `WARN` | 有需人工复核的线索、缺通道或 `ops_skipped_for_derived=true` |
+| `10` | `WARN` | 有待复核线索、OCR 出错、主 OCR 缺失（`images_ocr` 或传 `--video` 时的 `video_ocr`）、已传通道全帧无效或 `ops_skipped_for_derived=true`（未传封面或仅缺桌面边缘采样不单独升为 `WARN`） |
 | `20` | `BLOCK` | 命中硬拦截（如交易导流、站外产品官网、未报备商单） |
 | `2` | 参数错误 | 检查路径、互斥参数（如 `--images` 与 `--video`）或必填输入 |
 | `3` | 运行失败 | 查看 stderr 错误详情 |
