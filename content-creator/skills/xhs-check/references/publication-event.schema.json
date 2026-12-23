@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "xhs-check publication event",
+  "type": "object",
+  "required": ["schema_version", "id", "event_id", "topic_key", "platform", "account"],
+  "properties": {
+    "schema_version": { "type": "string", "enum": ["0.3.0"] },
+    "id": { "type": "string" },
+    "event_id": { "type": "string" },
+    "topic_key": { "type": "string" },
+    "topic": { "type": "string" },
+    "asset_id": { "type": "string" },
+    "note_id": { "type": ["string", "null"] },
+    "platform": { "type": "string", "enum": ["xhs", "douyin", "channels", "bilibili", "youtube", "x"] },
+    "account": { "type": "string" },
+    "title": { "type": "string" },
+    "published_at": { "type": ["string", "null"] },
+    "recorded_at": { "type": ["string", "null"] },
+    "outcome_at": { "type": ["string", "null"] },
+    "publish_method": { "type": ["string", "null"], "enum": ["auto", "manual", null] },
+    "derived_from": { "type": ["string", "null"] },
+    "corpus_ref": { "type": ["string", "null"] },
+    "cover_sha256": { "type": ["string", "null"] },
+    "status": { "type": "string", "enum": ["viral", "normal", "low", "throttled", "unknown", "unpublished"] },
+    "views": { "type": ["integer", "null"], "minimum": 0 },
+    "legacy_proxy": { "type": "boolean" },
+    "receipt_verified": { "type": "boolean" },
+    "evidence_tier": { "type": "string", "enum": ["verified_receipt", "unverified_receipt"] },
+    "note": { "type": ["string", "null"] },
+    "source": { "type": ["string", "null"] },
+    "review_axis": {
+      "type": "object",
+      "properties": {
+        "audit_status": { "type": ["string", "integer", "null"] },
+        "review_notice": { "type": ["string", "null"] },
+        "visibility": { "type": ["string", "null"] },
+        "receipt_verified": { "type": "boolean" }
+      }
+    },
+    "distribution_axis": {
+      "type": "object",
+      "properties": {
+        "status": { "type": "string", "enum": ["normal", "followers_only", "low_exposure", "unknown"] },
+        "impressions_2h": { "type": ["integer", "null"], "minimum": 0 },
+        "impressions_24h": { "type": ["integer", "null"], "minimum": 0 },
+        "impressions_total": { "type": ["integer", "null"], "minimum": 0 },
+        "non_follower_ratio": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "non_follower_ratio_impressions": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "non_follower_ratio_views": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "home_feed_impressions": { "type": ["integer", "null"], "minimum": 0 },
+        "baseline_ratio": { "type": ["number", "null"], "minimum": 0 },
+        "creator_observed_throttled": { "type": ["boolean", "null"] },
+        "traffic_sources": {
+          "type": "object",
+          "properties": {
+            "recommend": { "type": "number", "minimum": 0, "maximum": 1 },
+            "search": { "type": "number", "minimum": 0, "maximum": 1 },
+            "following": { "type": "number", "minimum": 0, "maximum": 1 },
+            "profile": { "type": "number", "minimum": 0, "maximum": 1 },
+            "nearby": { "type": "number", "minimum": 0, "maximum": 1 },
+            "other": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "metric_snapshots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["at"],
+            "properties": {
+              "at": { "type": "string" },
+              "age_h": { "type": ["number", "null"] },
+              "views": { "type": ["integer", "null"], "minimum": 0 },
+              "non_follower_ratio_views": { "type": ["number", "null"], "minimum": 0, "maximum": 1 }
+            }
+          }
+        }
+      }
+    },
+    "content_axis": {
+      "type": "object",
+      "properties": {
+        "views": { "type": ["integer", "null"], "minimum": 0 },
+        "ctr": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "retention_5s": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "avg_watch_sec": { "type": ["number", "null"], "minimum": 0 },
+        "likes": { "type": ["integer", "null"], "minimum": 0 },
+        "collects": { "type": ["integer", "null"], "minimum": 0 },
+        "comments": { "type": ["integer", "null"], "minimum": 0 },
+        "retention_curve": {
+          "type": "object",
+          "properties": {
+            "points": { "type": "array" },
+            "peer_retention_5s": { "type": ["number", "null"], "minimum": 0, "maximum": 1 }
+          }
+        }
+      }
+    },
+    "features": {
+      "type": "object",
+      "properties": {
+        "content_type": { "type": ["string", "null"], "enum": ["ai_demo", "personal_review", "tool_tutorial", "other", null] },
+        "visual_motion": { "type": ["object", "null"] },
+        "source_overlap": { "type": ["object", "null"] },
+        "ops_per_min": { "type": ["number", "null"] }
+      }
+    },
+    "operations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": { "type": "string", "enum": ["rename_title", "edit_cover", "edit_desc", "delete", "set_private", "republish", "other"] },
+          "at": { "type": ["string", "null"] },
+          "from": { "type": ["string", "null"] },
+          "to": { "type": ["string", "null"] },
+          "detail": { "type": ["string", "null"] },
+          "evidence": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "history": { "type": "array", "items": { "type": "object" } }
+  }
+}

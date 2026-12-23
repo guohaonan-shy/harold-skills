@@ -1,7 +1,7 @@
 /**
  * Guard — content-creator stays decoupled from other plugins and external private repos,
- * restricts dyna invocations to `dyna writer`, and keeps the co-write skill and its five
- * reference documents structurally complete.
+ * restricts dyna invocations to `dyna writer`, and keeps the co-write and xhs-check skills
+ * and their reference documents structurally complete.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -229,4 +229,104 @@ test('references/medium.md covers all four mediums and references/workspace-conf
   assert.match(config, /样本/);
   assert.match(config, /零配置|降级/);
   assert.match(config, /审稿脚本|覆盖/);
+});
+
+// ---------- xhs-check skill and reference contract ----------
+
+const XHS_CHECK_DIR = 'content-creator/skills/xhs-check';
+const XHS_REFS = [
+  'references/principles.md',
+  'references/semantic-review-rubric.md',
+  'references/report-template.md',
+  'references/post-publish.md',
+  'references/preflight-result.schema.json',
+  'references/publication-event.schema.json',
+];
+const UPSTREAM_PR_GUIDANCE = /脱敏提\s*PR|提\s*PR\s*给|向原仓.*PR|给原仓.*PR|提交\s*PR\s*到|gh\s+pr\s+create/i;
+
+test('xhs-check SKILL.md covers carousel and video preflight, uv execution, data dir isolation, boundaries, and links all references', () => {
+  const skillPath = join(repoRoot, XHS_CHECK_DIR, 'SKILL.md');
+  assert.ok(existsSync(skillPath), `missing ${XHS_CHECK_DIR}/SKILL.md`);
+  const text = readFileSync(skillPath, 'utf8');
+
+  for (const token of [
+    '--images',
+    '--video',
+    'uv run --script',
+    '--commercial-mode',
+    'organic',
+    'pugongying',
+    'unreported',
+    '~/.content-creator/xhs-check',
+    'XHS_CHECK_HOME',
+    'ops_skipped_for_derived',
+    'followers_only',
+    'low_exposure',
+    '成片原声',
+  ]) {
+    assert.ok(text.includes(token), `xhs-check SKILL.md must mention ${token}`);
+  }
+  assert.match(text, /不做.*写稿/);
+  assert.match(text, /剪片|剪辑/);
+  assert.match(text, /封面/);
+  assert.match(text, /发布/);
+  assert.doesNotMatch(text, /\bpython3\s+(?:\$\{?SKILL_DIR\}?|<SKILL_DIR>|scripts\/)/);
+  assert.doesNotMatch(text, UPSTREAM_PR_GUIDANCE);
+
+  for (const ref of XHS_REFS) {
+    assert.ok(existsSync(join(repoRoot, XHS_CHECK_DIR, ref)), `missing ${XHS_CHECK_DIR}/${ref}`);
+    assert.ok(text.includes(ref), `xhs-check SKILL.md must link to ${ref}`);
+  }
+});
+
+test('xhs-check principles and semantic rubric enforce anti-oversensitivity, commercial modes, and confidence caps', () => {
+  const principles = read(`${XHS_CHECK_DIR}/references/principles.md`);
+  const rubric = read(`${XHS_CHECK_DIR}/references/semantic-review-rubric.md`);
+
+  for (const doc of [principles, rubric]) {
+    for (const token of ['85%', '50%']) {
+      assert.ok(doc.includes(token), `principles/rubric must specify confidence cap ${token}`);
+    }
+    assert.match(doc, /反过度敏感|过度敏感/);
+    assert.match(doc, /白名单|falsified_whitelist/);
+  }
+  for (const mode of ['organic', 'pugongying', 'unreported']) {
+    assert.ok(rubric.includes(mode), `semantic-review-rubric.md must cover commercial mode ${mode}`);
+  }
+  for (const token of ['followers_only', 'low_exposure', 'WL-MODEL-NAMES', 'WL-DEV-URLS']) {
+    assert.ok(rubric.includes(token), `semantic-review-rubric.md must mention ${token}`);
+  }
+  assert.match(rubric, /三轴/);
+  assert.match(rubric, /AI 竞品|CW-XHS-AI-COMPETITOR-UNREPORTED/);
+  assert.match(rubric, /第三方 AI|CW-XHS-SCREEN-AI-VENDOR-UNREPORTED/);
+});
+
+test('xhs-check report template covers carousel and video locations and post-publish omits upstream PR prompts', () => {
+  const template = read(`${XHS_CHECK_DIR}/references/report-template.md`);
+  assert.match(template, /图\s*\d+|图\s*N/);
+  assert.match(template, /时间码|MM:SS|00:/);
+  assert.match(template, /85%/);
+  assert.match(template, /50%/);
+
+  const postPublish = read(`${XHS_CHECK_DIR}/references/post-publish.md`);
+  for (const token of ['diagnose_throttle.py', 'record_outcome.py', 'uv run --script', 'recalibrate']) {
+    assert.ok(postPublish.includes(token), `post-publish.md must include ${token}`);
+  }
+  assert.match(postPublish, /静默限流/);
+  assert.match(postPublish, /3.*独立|独立.*3/);
+  assert.doesNotMatch(postPublish, /\bpython3\s+(?:\$\{?SKILL_DIR\}?|<SKILL_DIR>|scripts\/)/);
+  assert.doesNotMatch(postPublish, UPSTREAM_PR_GUIDANCE);
+});
+
+test('xhs-check JSON schemas are valid and match rules.json evidence levels', () => {
+  const rules = JSON.parse(read(`${XHS_CHECK_DIR}/rules/rules.json`));
+  const preflightSchema = JSON.parse(read(`${XHS_CHECK_DIR}/references/preflight-result.schema.json`));
+  const eventSchema = JSON.parse(read(`${XHS_CHECK_DIR}/references/publication-event.schema.json`));
+
+  assert.ok(preflightSchema.properties.schema_version.enum.includes('0.3.0'));
+  assert.ok(eventSchema.properties.schema_version.enum.includes('0.3.0'));
+  const schemaLevels = new Set(preflightSchema.$defs.finding.properties.evidence_level.enum);
+  for (const level of Object.keys(rules.evidence_levels)) {
+    assert.ok(schemaLevels.has(level), `preflight-result.schema.json missing evidence_level: ${level}`);
+  }
 });
