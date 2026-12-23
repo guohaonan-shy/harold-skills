@@ -1208,5 +1208,204 @@ class TestRound3Fixes(unittest.TestCase):
         self.assertEqual(list(skill_copy.rglob("*.pyc")), [])
 
 
+class TestUrlBoundaryAndEdgeOverlap(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="xhs-url-edge-"))
+        self.data = self.tmp / "data"
+        self.data.mkdir()
+        (self.data / "cases.jsonl").write_text("", encoding="utf-8")
+        (self.data / "profile.json").write_text("{}", encoding="utf-8")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _run_ocr_json(self, frames, *extra):
+        ocr_file = self.tmp / "ocr.json"
+        ocr_file.write_text(json.dumps(frames, ensure_ascii=False), encoding="utf-8")
+        out_file = self.tmp / "report.json"
+        code = preflight.main([
+            "--rules", RULES, "--data-dir", str(self.data), "--platform", "xhs",
+            "--commercial-mode", "pugongying", "--ocr-json", str(ocr_file),
+            "--format", "json", "--out", str(out_file), *extra,
+        ])
+        return code, json.loads(out_file.read_text(encoding="utf-8"))
+
+    @staticmethod
+    def _shifted_icons(side: str, offset: int, y_start: int, color_shift: int = 0, count: int = 9):
+        size = desktop_edges.SIZE
+        rgb = bytearray(3 * size * size)
+        for i in range(count):
+            for x in range(offset, offset + 8):
+                for y in range(y_start + i * 20, y_start + 10 + i * 20):
+                    index = y * size + x if side == "left" else (size - 1 - x) * size + y
+                    rgb[3 * index + ((i + color_shift) % 3)] = 255
+        return desktop_edges.edge_candidates(bytes(rgb))
+
+    def test_fullwidth_url_delimiters_split_urls_and_keep_ascii_queries(self):
+        for sep in ("？", "！", "﹖", "﹗", "／", "＆", "＝", "＃"):
+            with self.subTest(sep=sep):
+                frames = [{"t": 0.0, "lines": [[f"github.com/foo/bar{sep}shop.example", [.1, .2, .6, .03]],
+                                               ["立即订阅", [.1, .3, .2, .03]]]}]
+                code, r = self._run_ocr_json(frames)
+                self.assertEqual(code, 20)
+                hit = next(f for f in r["findings"] if f["rule_id"] == "HB-XHS-SCREEN-OFFSITE-PRODUCT")
+                self.assertIn("shop.example", hit["samples"][0]["text"])
+
+        mixed_frames = [
+            {"t": 0.0, "lines": [["https://github.com/foo/bar?tab=readme？https://shop.example/a?x=1", [.1, .2, .6, .03]],
+                                 ["立即订阅", [.1, .3, .2, .03]]]},
+        ]
+        code, r = self._run_ocr_json(mixed_frames)
+        self.assertEqual(code, 20)
+        hit = next(f for f in r["findings"] if f["rule_id"] == "HB-XHS-SCREEN-OFFSITE-PRODUCT")
+        self.assertIn("shop.example", hit["samples"][0]["text"])
+
+        rules = core.load_rules(RULES)
+        prod_rule = next(x for x in rules["rules"] if x["id"] == "HB-XHS-SCREEN-OFFSITE-PRODUCT")
+        domain_rx = core._rx(prod_rule["signal_groups"]["domain"])
+        ascii_url = core._norm_for_url("https://example.com/a?x=1")
+        self.assertEqual([m.group() for m in domain_rx.finditer(ascii_url)], ["example.com/a?x=1"])
+        split_url = core._norm_for_url("https://github.com/foo/bar？https://example.com/a?x=1")
+        self.assertEqual(
+            [m.group() for m in domain_rx.finditer(split_url)],
+            ["github.com/foo/bar", "example.com/a?x=1"],
+        )
+
+        allowed_frames = [
+            {"t": 0.0, "lines": [["https://github.com/foo/bar?x=1", [.1, .2, .5, .03]],
+                                 ["立即订阅", [.1, .3, .2, .03]]]},
+            {"t": 3.0, "lines": [["github.com/foo/bar？docs.example/guide", [.1, .2, .5, .03]],
+                                 ["立即订阅", [.1, .3, .2, .03]]]},
+        ]
+        code, r = self._run_ocr_json(allowed_frames)
+        self.assertEqual(code, 0)
+        self.assertNotIn("HB-XHS-SCREEN-OFFSITE-PRODUCT", {f["rule_id"] for f in r["findings"]})
+
+    def test_official_npm_domains_exempted_while_lookalikes_blocked(self):
+        exempt_urls = [
+            "www.npmjs.com/package/react",
+            "npmjs.com/package/typescript",
+            "registry.npmjs.org",
+            "https://registry.npmjs.org/react/-/react-18.2.0.tgz",
+        ]
+        for url in exempt_urls:
+            with self.subTest(exempt=url):
+                frames = [{"t": 0.0, "lines": [[url, [.1, .2, .5, .03]], ["立即订阅", [.1, .3, .2, .03]]]}]
+                code, r = self._run_ocr_json(frames)
+                self.assertEqual(code, 0)
+                self.assertNotIn("HB-XHS-SCREEN-OFFSITE-PRODUCT", {f["rule_id"] for f in r["findings"]})
+
+        mixed_cases = [
+            ["www.npmjs.com/package/react", "https://shop.example/buy", "立即订阅"],
+            ["registry.npmjs.org", "https://shop.example/buy", "立即订阅"],
+        ]
+        for lines in mixed_cases:
+            with self.subTest(mixed=lines):
+                frames = [{"t": 0.0, "lines": [[t, [.1, .2 + i * .05, .5, .03]] for i, t in enumerate(lines)]}]
+                code, r = self._run_ocr_json(frames)
+                self.assertEqual(code, 20)
+                hit = next(f for f in r["findings"] if f["rule_id"] == "HB-XHS-SCREEN-OFFSITE-PRODUCT")
+                self.assertIn("shop.example", hit["samples"][0]["text"])
+
+        blocked_urls = [
+            "npm-store.example",
+            "fake-npmjs.com",
+            "evilnpmjs.com",
+            "npmjs.com.shop.example",
+            "my-npmjs.org",
+        ]
+        for url in blocked_urls:
+            with self.subTest(blocked=url):
+                frames = [{"t": 0.0, "lines": [[url, [.1, .2, .5, .03]], ["立即订阅", [.1, .3, .2, .03]]]}]
+                code, r = self._run_ocr_json(frames)
+                self.assertEqual(code, 20)
+                hit = next(f for f in r["findings"] if f["rule_id"] == "HB-XHS-SCREEN-OFFSITE-PRODUCT")
+                self.assertIn(url, hit["samples"][0]["text"])
+
+    def test_three_or_more_overlapping_icon_groups_preserve_middle_group(self):
+        th = {"min_frames": 3, "min_ratio": 0.3}
+        group_a = self._shifted_icons("left", offset=6, y_start=20, color_shift=0, count=7)
+        group_b = self._shifted_icons("left", offset=6, y_start=80, color_shift=0, count=8)
+        group_c = self._shifted_icons("left", offset=6, y_start=160, color_shift=1, count=7)
+
+        mid_three_frames = [
+            {"image_index": 1, "edge_candidates": group_a},
+            {"image_index": 2, "edge_candidates": group_b},
+            {"image_index": 3, "edge_candidates": group_b},
+            {"image_index": 4, "edge_candidates": group_b},
+            {"image_index": 5, "edge_candidates": group_c},
+        ]
+        self.assertEqual(
+            list(desktop_edges.persistent_edges(mid_three_frames, th, carousel=True)),
+            [("left", [2, 3, 4], 5)],
+        )
+
+        all_nine_frames = [
+            {"image_index": i, "edge_candidates": group_a if i <= 3 else (group_b if i <= 6 else group_c)}
+            for i in range(1, 10)
+        ]
+        self.assertEqual(
+            list(desktop_edges.persistent_edges(all_nine_frames, th, carousel=True)),
+            [("left", [1, 2, 3, 4, 5, 6, 7, 8, 9], 9)],
+        )
+
+        g20 = self._shifted_icons("left", offset=6, y_start=20)
+        g80 = self._shifted_icons("left", offset=6, y_start=80)
+        g140 = self._shifted_icons("left", offset=6, y_start=140)
+        frames_20_80_140_mid = [
+            {"image_index": 1, "edge_candidates": g20},
+            {"image_index": 2, "edge_candidates": g80},
+            {"image_index": 3, "edge_candidates": g80},
+            {"image_index": 4, "edge_candidates": g80},
+            {"image_index": 5, "edge_candidates": g140},
+        ]
+        res_mid = list(desktop_edges.persistent_edges(frames_20_80_140_mid, th, carousel=True))
+        self.assertEqual(len(res_mid), 1)
+        self.assertTrue({2, 3, 4}.issubset(set(res_mid[0][1])))
+
+        frames_20_80_140_all = [
+            {"image_index": i, "edge_candidates": g20 if i <= 3 else (g80 if i <= 6 else g140)}
+            for i in range(1, 10)
+        ]
+        self.assertEqual(
+            list(desktop_edges.persistent_edges(frames_20_80_140_all, th, carousel=True)),
+            [("left", [1, 2, 3, 4, 5, 6, 7, 8, 9], 9)],
+        )
+
+        mid_six = {"left-6": [(60 + i * 20, i % 3) for i in range(6)]}
+        top_two = {"left-6": mid_six["left-6"][:2] + [(20, 1), (40, 2)]}
+        left_two = {"left-6": mid_six["left-6"][2:4] + [(200, 1), (220, 2)]}
+        bot_two = {"left-6": mid_six["left-6"][4:6] + [(260, 1), (280, 2)]}
+        four_group_frames = [
+            {"image_index": 1, "edge_candidates": top_two},
+            {"image_index": 2, "edge_candidates": mid_six},
+            {"image_index": 3, "edge_candidates": mid_six},
+            {"image_index": 4, "edge_candidates": mid_six},
+            {"image_index": 5, "edge_candidates": left_two},
+            {"image_index": 6, "edge_candidates": bot_two},
+        ]
+        self.assertEqual(
+            list(desktop_edges.persistent_edges(four_group_frames, th, carousel=True)),
+            [("left", [2, 3, 4], 6)],
+        )
+
+        grp_x = {"left-6": [(20 + i * 20, i % 3) for i in range(6)]}
+        grp_y = {"left-6": [(160 + i * 20, i % 3) for i in range(6)]}
+        stitch = {"left-6": grp_x["left-6"][:3] + grp_y["left-6"][:3]}
+        stitch_frames = [
+            {"image_index": 1, "edge_candidates": stitch},
+            {"image_index": 2, "edge_candidates": grp_x},
+            {"image_index": 3, "edge_candidates": grp_x},
+            {"image_index": 4, "edge_candidates": grp_x},
+            {"image_index": 5, "edge_candidates": grp_y},
+            {"image_index": 6, "edge_candidates": grp_y},
+            {"image_index": 7, "edge_candidates": grp_y},
+        ]
+        self.assertEqual(
+            list(desktop_edges.persistent_edges(stitch_frames, th, carousel=True)),
+            [("left", [2, 3, 4, 5, 6, 7], 7)],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

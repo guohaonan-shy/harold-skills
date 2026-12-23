@@ -112,13 +112,25 @@ def persistent_edges(frames, thresholds, *, carousel=False):
             merged = set()
             for groups in by_key.values():
                 all_locs = [loc for locs in groups.values() for loc in locs]
-                for cand in {stamps for _, _, stamps in all_locs}:
+                stamp_sets = {stamps for _, _, stamps in all_locs}
+                seen = set(stamp_sets)
+                queue = list(stamp_sets)
+                while queue:
+                    cand = queue.pop()
+                    if cand <= merged:
+                        continue
                     collapsed = []
                     for pos in sorted({pos for pos, _, stamps in all_locs if cand <= stamps}):
                         if not collapsed or pos - collapsed[-1] >= 4:
                             collapsed.append(pos)
                     if len(collapsed) >= 5 and collapsed[-1] - collapsed[0] >= SIZE // 5:
                         merged.update(cand)
+                        continue
+                    for other in stamp_sets:
+                        inter = cand & other
+                        if len(inter) >= minimum and inter not in seen and not inter <= merged:
+                            seen.add(inter)
+                            queue.append(inter)
             if merged:
                 yield side, sorted(merged), total
         else:

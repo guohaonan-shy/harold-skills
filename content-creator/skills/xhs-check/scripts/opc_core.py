@@ -56,8 +56,23 @@ LABELED = ("viral", "normal", "low", "throttled")
 
 # ---------- 文本 ----------
 
+_URL_PATH_PUNCT = frozenset("._~%!$&'*+=@/?#-")
+
+
 def norm(s: str) -> str:
     return unicodedata.normalize("NFKC", s or "").lower()
+
+
+def _norm_for_url(s: str) -> str:
+    """保留非 ASCII 全角标点边界，避免 NFKC 将其折成 ASCII URL 路径字符导致相邻网址粘连。"""
+    out = []
+    for ch in s or "":
+        nf = unicodedata.normalize("NFKC", ch).lower()
+        if ord(ch) > 127 and len(nf) == 1 and nf in _URL_PATH_PUNCT:
+            out.append(ch)
+        else:
+            out.append(nf)
+    return "".join(out)
 
 
 def compact(s: str) -> str:
@@ -1159,9 +1174,10 @@ def eval_screen_product(rule, doc: Doc, ctx) -> dict | None:
             previous = None
             continue
         lines = [norm(text).strip() for text, _ in frame["lines"]]
+        url_lines = [_norm_for_url(text).strip() for text, _ in frame["lines"]]
         addresses = []
         seen_addr = set()
-        for line in lines:
+        for line in url_lines:
             for m in rx["domain"].finditer(line):
                 addr = m.group()
                 host = addr.split("/")[0]

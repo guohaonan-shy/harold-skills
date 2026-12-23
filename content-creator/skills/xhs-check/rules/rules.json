@@ -1087,6 +1087,8 @@
         "github",
         "huggingface\\.co",
         "vercel\\.app",
+        "npmjs\\.com",
+        "npmjs\\.org",
         "npm(?:js)?",
         "pip install"
       ],
