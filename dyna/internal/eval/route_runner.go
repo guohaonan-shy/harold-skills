@@ -256,7 +256,8 @@ func (d Deps) runRouteAttempt(c RouteCase, t resolvedTargets, clone string, opts
 	if err != nil {
 		return routeAttemptInternal{}, err
 	}
-	originBareDir, removeOrigin, err := ConnectFrozenOrigin(project, HomeRemote(OriginOf(clone), projName), tmpBase)
+	originRemote := HomeRemote(OriginOf(clone), projName)
+	originBareDir, removeOrigin, err := ConnectFrozenOrigin(project, originRemote, tmpBase)
 	if err != nil {
 		return routeAttemptInternal{}, err
 	}
@@ -290,6 +291,14 @@ func (d Deps) runRouteAttempt(c RouteCase, t resolvedTargets, clone string, opts
 	defer removeGh()
 	if dynaBinDir == "" {
 		dynaBinDir = ghBinDir
+	}
+	attemptEnv, gitBinDir, removeGit, err := InstallGitOriginShim(attemptEnv, dynaBinDir, tmpBase, originBareDir, originRemote)
+	if err != nil {
+		return routeAttemptInternal{}, err
+	}
+	defer removeGit()
+	if dynaBinDir == "" {
+		dynaBinDir = gitBinDir
 	}
 	var stagedCodex *StagedCodexHome
 	switch harness {

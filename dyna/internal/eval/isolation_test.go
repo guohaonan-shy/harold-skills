@@ -874,3 +874,118 @@ func TestInstallGhShim(t *testing.T) {
 		}
 	})
 }
+
+func TestConnectFrozenOriginWithOldDynaLookup(t *testing.T) {
+	root := t.TempDir()
+	hostRepo := filepath.Join(root, "host")
+	if err := os.MkdirAll(hostRepo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(hostRepo, "init", "-q", "-b", "main"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hostRepo, "state.txt"), []byte("commit-a\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(hostRepo, "add", "-A"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(hostRepo, "commit", "-q", "-m", "commit A"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hostRepo, "state.txt"), []byte("commit-b-future\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(hostRepo, "add", "-A"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(hostRepo, "commit", "-q", "-m", "commit B"); err != nil {
+		t.Fatal(err)
+	}
+	commitAOut, err := gitCmd(hostRepo, "rev-parse", "HEAD~1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	commitA := strings.TrimSpace(string(commitAOut))
+	commitBOut, err := gitCmd(hostRepo, "rev-parse", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	commitB := strings.TrimSpace(string(commitBOut))
+
+	project := filepath.Join(root, "project")
+	if err := PrepareProject(hostRepo, commitA, project, nil); err != nil {
+		t.Fatalf("PrepareProject: %v", err)
+	}
+	remote := "https://github.com/acme/demo.git"
+	tmpBase := filepath.Join(root, "tmp")
+	bareDir, removeOrigin, err := ConnectFrozenOrigin(project, remote, tmpBase)
+	if err != nil {
+		t.Fatalf("ConnectFrozenOrigin: %v", err)
+	}
+	defer removeOrigin()
+
+	origEnv := []string{"PATH=" + os.Getenv("PATH")}
+	nextEnv, binDir, removeGit, err := InstallGitOriginShim(origEnv, "", tmpBase, bareDir, remote)
+	if err != nil {
+		t.Fatalf("InstallGitOriginShim: %v", err)
+	}
+	runGit := func(cwd string, env []string, args ...string) (string, error) {
+		// Go resolves exec.Command("git") against the parent PATH, so shell out to honor env's PATH.
+		shArgs := append([]string{"-c", `exec git "$@"`, "--"}, args...)
+		cmd := exec.Command("sh", shArgs...)
+		cmd.Dir = cwd
+		cmd.Env = env
+		out, err := cmd.Output()
+		return strings.TrimSpace(string(out)), err
+	}
+
+	gotOrigin, err := runGit(project, nextEnv, "remote", "get-url", "origin")
+	if err != nil || gotOrigin != remote {
+		t.Fatalf("git remote get-url origin = %q (err=%v), want %q", gotOrigin, err, remote)
+	}
+	entries := home.ParseProjects(HomeAgentsMd(home.Entry{Name: "demo", Path: project, Remote: remote}))
+	if entry := home.FindProject(entries, gotOrigin); entry == nil || entry.Name != "demo" {
+		t.Fatalf("FindProject(%q) = %+v, want demo", gotOrigin, entry)
+	}
+	gotWithDashC, err := runGit(root, nextEnv, "-C", project, "remote", "get-url", "origin")
+	if err != nil || gotWithDashC != remote {
+		t.Fatalf("git -C remote get-url origin = %q (err=%v), want %q", gotWithDashC, err, remote)
+	}
+	gotPush, err := runGit(project, nextEnv, "remote", "get-url", "--push", "origin")
+	if err != nil || gotPush != noPushURL {
+		t.Fatalf("git remote get-url --push origin = %q (err=%v), want %q", gotPush, err, noPushURL)
+	}
+	if _, err := runGit(project, nextEnv, "remote", "get-url", "missing"); err == nil {
+		t.Fatal("expected missing remote to exit non-zero")
+	}
+	if _, err := runGit(project, nextEnv, "fetch", "origin"); err != nil {
+		t.Fatalf("sandbox git fetch origin failed: %v", err)
+	}
+	headSHA, err := runGit(project, nextEnv, "rev-parse", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	originMainSHA, err := runGit(project, nextEnv, "rev-parse", "origin/main")
+	if err != nil || originMainSHA != headSHA {
+		t.Fatalf("origin/main = %q (err=%v), want %q", originMainSHA, err, headSHA)
+	}
+	if _, err := runGit(project, nextEnv, "cat-file", "-e", commitB); err == nil {
+		t.Fatalf("future commit B %s leaked into sandbox", commitB)
+	}
+	if _, err := runGit(project, nextEnv, "push", "origin", "HEAD:main"); err == nil {
+		t.Fatal("expected push to origin to fail")
+	}
+	// Bypassing the shim must still fetch only from the frozen bare repo.
+	if _, err := runGit(project, origEnv, "fetch", "origin"); err != nil {
+		t.Fatalf("raw git fetch origin failed: %v", err)
+	}
+	if _, err := runGit(project, origEnv, "cat-file", "-e", commitB); err == nil {
+		t.Fatalf("future commit B %s leaked on raw git fetch", commitB)
+	}
+
+	removeGit()
+	if fileExists(binDir) {
+		t.Fatalf("expected temp binDir %q to be removed", binDir)
+	}
+}

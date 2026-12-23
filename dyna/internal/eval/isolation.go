@@ -1,7 +1,9 @@
 package eval
 
 import (
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -74,6 +76,137 @@ func InstallGhShim(env []string, existingBinDir, tmpBase string) (nextEnv []stri
 		return nil, "", nil, err
 	}
 	return nextEnv, binDir, remove, nil
+}
+
+// InstallGitOriginShim writes a `git` wrapper into existingBinDir (or creates a new temporary bin
+// directory under tmpBase and prepends it to PATH when existingBinDir is empty). All commands are
+// forwarded to the real git binary, except that `remote get-url` (without --push) prints origRemote
+// when git resolves the URL to bareDir's file:// URL, keeping older `dyna` project lookup working
+// while `.git/config`'s `url.<bare>.insteadOf` keeps fetches pinned to the frozen bare repo.
+func InstallGitOriginShim(env []string, existingBinDir, tmpBase, bareDir, origRemote string) (nextEnv []string, binDir string, remove func(), err error) {
+	if bareDir == "" || origRemote == "" {
+		return env, existingBinDir, func() {}, nil
+	}
+	realGit, err := findRealGit(env, existingBinDir)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	binDir = existingBinDir
+	remove = func() {}
+	nextEnv = env
+	if binDir == "" {
+		binDir, err = WorkDirFor(tmpBase, "bin")
+		if err != nil {
+			return nil, "", nil, err
+		}
+		remove = func() { RemoveWorkDir(binDir) }
+		nextEnv = prependPath(env, binDir)
+	}
+	frozenURL := bareRepoURL(bareDir)
+	script := fmt.Sprintf(`#!/bin/sh
+REAL_GIT=%s
+FROZEN_URL=%s
+ORIG_REMOTE=%s
+
+check_remote_get_url() {
+  is_push=0
+  seen_remote=0
+  seen_get_url=0
+  while [ "$#" -gt 0 ]; do
+    arg="$1"
+    shift
+    if [ "$seen_remote" -eq 0 ]; then
+      case "$arg" in
+        --) return 1 ;;
+        -C|-c|--git-dir|--work-tree|--namespace|--super-prefix|--config-env|--attr-source)
+          [ "$#" -gt 0 ] && shift
+          ;;
+        -*)
+          ;;
+        remote)
+          seen_remote=1
+          ;;
+        *)
+          return 1
+          ;;
+      esac
+    elif [ "$seen_get_url" -eq 0 ]; then
+      case "$arg" in
+        get-url) seen_get_url=1 ;;
+        *) return 1 ;;
+      esac
+    else
+      case "$arg" in
+        --push|--push=true) is_push=1 ;;
+      esac
+    fi
+  done
+  [ "$seen_get_url" -eq 1 ] && [ "$is_push" -eq 0 ]
+}
+
+if check_remote_get_url "$@"; then
+  out=$("$REAL_GIT" "$@")
+  status=$?
+  if [ "$status" -eq 0 ] && [ "$out" = "$FROZEN_URL" ]; then
+    printf '%%s\n' "$ORIG_REMOTE"
+    exit 0
+  fi
+  if [ -n "$out" ]; then
+    printf '%%s\n' "$out"
+  fi
+  exit "$status"
+fi
+
+exec "$REAL_GIT" "$@"
+`, shellQuote(realGit), shellQuote(frozenURL), shellQuote(origRemote))
+	shim := filepath.Join(binDir, "git")
+	if err := os.WriteFile(shim, []byte(script), 0o755); err != nil {
+		remove()
+		return nil, "", nil, err
+	}
+	if err := os.Chmod(shim, 0o755); err != nil {
+		remove()
+		return nil, "", nil, err
+	}
+	return nextEnv, binDir, remove, nil
+}
+
+func findRealGit(env []string, excludeDir string) (string, error) {
+	excluded := ""
+	if excludeDir != "" {
+		excluded = evalSymlinksOrClean(excludeDir)
+	}
+	tryPath := func(pathVal string) string {
+		for _, dir := range filepath.SplitList(pathVal) {
+			if dir == "" {
+				continue
+			}
+			if excluded != "" && evalSymlinksOrClean(dir) == excluded {
+				continue
+			}
+			candidate := filepath.Join(dir, "git")
+			if st, err := os.Stat(candidate); err == nil && !st.IsDir() && st.Mode()&0o111 != 0 {
+				if abs, err := filepath.Abs(candidate); err == nil {
+					return abs
+				}
+				return candidate
+			}
+		}
+		return ""
+	}
+	if pathVal, ok := envLookup(env, "PATH"); ok {
+		if found := tryPath(pathVal); found != "" {
+			return found, nil
+		}
+	}
+	if found := tryPath(os.Getenv("PATH")); found != "" {
+		return found, nil
+	}
+	return exec.LookPath("git")
+}
+
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 func prependPath(env []string, dir string) []string {

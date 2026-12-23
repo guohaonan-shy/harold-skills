@@ -89,8 +89,8 @@ dyna eval ablate skills/uiux-design/references/design/slop.md \
 4. **Model-upgrade run over the representative set** (every case with `"core": true`; "without" drops each case's own `guards`, so no path or `--case`):
 
 ```bash
-dyna eval ablate --core --model <new model> --worktree "$PWD"   # --budget <USD> caps the run, default 150
-dyna eval ablate --last-run                                      # model and date of the previous run
+dyna eval ablate --core --model <new model> --worktree "$PWD" --home-repo ~/home   # --home-repo is required for cases with home_commit; --budget <USD> defaults to 150
+dyna eval ablate --last-run                                                          # model and date of the previous run
 ```
 
 ### Flags & Exit Codes

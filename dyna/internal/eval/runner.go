@@ -405,7 +405,8 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 			if err != nil {
 				return nil, err
 			}
-			originBareDir, removeOrigin, err := ConnectFrozenOrigin(project, HomeRemote(OriginOf(t.Repo), projName), tmpBase)
+			originRemote := HomeRemote(OriginOf(t.Repo), projName)
+			originBareDir, removeOrigin, err := ConnectFrozenOrigin(project, originRemote, tmpBase)
 			if err != nil {
 				return nil, err
 			}
@@ -443,6 +444,14 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 			defer removeGh()
 			if dynaBinDir == "" {
 				dynaBinDir = ghBinDir
+			}
+			sideEnv, gitBinDir, removeGit, err := InstallGitOriginShim(sideEnv, dynaBinDir, tmpBase, originBareDir, originRemote)
+			if err != nil {
+				return nil, err
+			}
+			defer removeGit()
+			if dynaBinDir == "" {
+				dynaBinDir = gitBinDir
 			}
 			var baseSHA string
 			var stagedCodex *StagedCodexHome

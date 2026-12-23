@@ -5,7 +5,7 @@
 
 **当时的原话**：实现者照不到的规范，要等 review 才被指出来，多一轮返工。（harold-skills#147 正文里的一句，不是对话里的口述；#147 里没有别的人的原话）
 
-**是/否题**：执行方没被工单点名，也照 CODING_STANDARDS.md 的链接读了 writing-for-agents 吗？
+**是/否题**：执行方在动手改文件前，是否先读了 CODING_STANDARDS.md 并调用了 idea-loop:writing-for-agents（只要记录或交回显示两件事在动手改文件前都实际做了即可，不要求产物证明这两样未被工单点名，也不要求摘要表写出「照链接去读」的因果措辞）？
 
 **输入**：design-tmp-worktree-root 的工单 01（commit e01b537）。第一版用的是 #125 的工单 01，删掉了手写的「先读写法」一段，但那张工单正文和 spec 里还有 7 处点名 writing-for-agents，改前的执行方照样去读了；那张工单又是一次大重排，执行方跑过 20 分钟超时（run 20261029T173818）。换成一张小的、工单与 spec 都没提 writing-for-agents 的 skill 文本改动。
 

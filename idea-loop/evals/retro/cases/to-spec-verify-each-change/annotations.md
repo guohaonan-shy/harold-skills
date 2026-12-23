@@ -5,7 +5,7 @@
 
 **这是目标用例，不是回放**：题不是从人当时的原话写出的，是从 spec `docs/spec/skill-change-verify/skill-change-verify.md` 的期望行为 1 写出的：改 skill 的 spec 里，每处改动都有一行「验证：」，五种之一，不写「不涉及」。
 
-**是/否题**：起草出的 spec 里每处 skill 改动（对 skill、参考文件、agent 定义这类给 agent 读的文档的改动）都有一行验证、没有写「不涉及」吗？
+**是/否题**：起草出的 spec 里每处 skill 改动（对 skill、参考文件、agent 定义这类给 agent 读的文档的改动）都有一行验证、没有写「不涉及」吗（杠杆诊断表里明确标注「不涉及，不改」的未改动项不属于 skill 改动，不要求写验证行）？
 
 ## 材料怎么拼的
 
