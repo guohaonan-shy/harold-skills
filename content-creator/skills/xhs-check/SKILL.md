@@ -10,7 +10,7 @@ description: 小红书纯本地合规质检：多图图文（Carousel）与录�
 ## 1. 数据隔离与运行环境
 
 - **引擎只读**：规则包 `rules/rules.json` 与脚本在 `${SKILL_DIR}` 下只读，运行时不写入。
-- **个人数据目录**：优先级为 `--data-dir` > 环境变量 `XHS_CHECK_HOME` > `~/.content-creator/xhs-check/`（存 `profile.json`、`cases.jsonl`、`corpus/`、`baseline_samples.jsonl`、`calibration/`）。若默认目录尚不存在而检测到旧 `~/.xhs-check/`，按脚本提示决定迁移或通过 `--data-dir ~/.xhs-check` 复用。
+- **个人数据目录**：优先级为 `--data-dir` > 环境变量 `XHS_CHECK_HOME` > `~/.content-creator/xhs-check/`（存 `profile.json`、`cases.jsonl`、`corpus/`、`baseline_samples.jsonl`、`calibration/`）。若默认目录尚不存在或为空目录且检测到旧 `~/.xhs-check/`，按脚本提示决定迁移或通过 `--data-dir ~/.xhs-check` 复用。
 - **统一运行方式**：全部可执行脚本内置 PEP 723 头（要求 Python 3.10+、纯标准库），一律用 `uv run --script ${SKILL_DIR}/scripts/<脚本>.py` 调用。
 
 ### 首次使用轻引导

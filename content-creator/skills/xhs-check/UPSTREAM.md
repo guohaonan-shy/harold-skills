@@ -26,7 +26,7 @@
    - 为 `diagnose_throttle.py` 补齐 `sys.path.insert(0, str(Path(__file__).resolve().parent))`，确保通过 `uv run --script` 从任意工作目录启动时可正确导入同目录模块。
 3. **个人数据目录默认路径与旧目录提示**（`scripts/opc_core.py`、`scripts/setup.py`、`scripts/preflight_check.py`、`scripts/record_outcome.py`）：
    - `opc_core.default_data_dir()` 默认路径由 `~/.xhs-check` 改为 `~/.content-creator/xhs-check`（优先级保持 `--data-dir` > `XHS_CHECK_HOME` > `OIL_PUBLISH_CHECK_HOME` > `~/.content-creator/xhs-check`），继续禁止写入引擎目录。
-   - 当默认目录尚不存在且检测到旧 `~/.xhs-check` 时，`setup.py doctor` 与 `preflight_check.py`（JSON 与 Markdown）输出非阻塞的迁移/复用提示（`legacy_data_dir_notice`）。
+   - 当默认目录尚不存在或为空目录且检测到旧 `~/.xhs-check` 时，`setup.py doctor` 与 `preflight_check.py`（JSON 与 Markdown）输出非阻塞的迁移/复用提示（`legacy_data_dir_notice`）。
 4. **既有单测适配**（`tests/test_preflight.py`）：
    - 更新 `test_data_home_env_prefers_new_name_and_keeps_legacy` 期望新默认目录 `~/.content-creator/xhs-check`。
    - 对依赖 `SKILL.md` / `references/` 文档文件的 3 处断言增加存在性判断，待文档工单补齐后自动生效。
