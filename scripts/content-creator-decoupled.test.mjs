@@ -16,11 +16,11 @@ const FOREIGN_PLUGIN_NAMES = /\b(?:idea[-_]loop|seo[-_]expert|design[-_]studio)\
 const PRIVATE_REPO_REFS = /~\/projects\/content-creation|content-creation\/|\bcodex\s+exec\b|~\/home(?:\/|(?![\w-]))/i;
 const LAUNCHER = /(?:^|\/)(?:libexec\/dyna|dyna-launcher\.test\.mjs)$/;
 const TEST_FILE = /(?:\.test|(?:^|\/)dyna-test-bin)\.mjs$/;
-const JS = /\.[cm]?js$/;
+const ARG_LIST = /\.(?:[cm]?js|py|swift)$/;
 const WORDS = String.raw`[ \t]+["']?([a-z][a-z0-9-]*)["']?(?:[ \t]+["']?([a-z][a-z0-9-]*))?`;
 const BY_NAME = new RegExp(String.raw`(?<![\w-])dyna\\?["']?(?=${WORDS})`, 'g');
 const BY_VARIABLE = new RegExp(String.raw`(?:\$\w+|\$\{\w+\}|\$\([^()]*\))["']?(?=${WORDS})`, 'g');
-const ARGUMENT_LIST = /(?<![\w)\]])\[\s*(?:'([a-z][a-z0-9-]*)'|"([a-z][a-z0-9-]*)")(?:\s*,\s*(?:'([a-z][a-z0-9-]*)'|"([a-z][a-z0-9-]*)"))?/g;
+const ARGUMENT_LIST = /(?<![\w)\]])\[\s*(?:(?:'dyna'|"dyna")\s*,\s*)?(?:'([a-z][a-z0-9-]*)'|"([a-z][a-z0-9-]*)")(?:\s*,\s*(?:'([a-z][a-z0-9-]*)'|"([a-z][a-z0-9-]*)"))?/g;
 
 const named = (names) => new RegExp(`(?<![\\w-])(?:${names.join('|')})(?![\\w-])`, 'g');
 
@@ -35,13 +35,13 @@ function isSparedInScript(file, [module, command]) {
 }
 
 function scriptCalls(file, text, modules) {
-  const matches = [BY_NAME, JS.test(file) ? ARGUMENT_LIST : BY_VARIABLE].flatMap((re) => [...text.matchAll(re)]);
+  const matches = [BY_NAME, ARG_LIST.test(file) ? ARGUMENT_LIST : BY_VARIABLE].flatMap((re) => [...text.matchAll(re)]);
   return matches
     .map((m) => ({ line: text.slice(0, m.index).split('\n').length, words: m.slice(1).filter(Boolean) }))
     .filter(({ words: [module] }) => module === 'self' || modules.includes(module));
 }
 
-const SCRIPT_FILE = /\.[cm]?js$|\.sh$|(?:^|\/)libexec\/dyna$/;
+const SCRIPT_FILE = /\.[cm]?js$|\.sh$|\.py$|\.swift$|(?:^|\/)libexec\/dyna$/;
 
 function contentCreatorViolations({ file, text, foreignSkills = [], modules = [] }) {
   const out = [];
@@ -87,9 +87,15 @@ test('coupling rules reject other plugin names, foreign skills, private repo pat
   assert.deepEqual(check('a.md', '`dyna home map`'), ['dyna-whitelist']);
   assert.deepEqual(check('a.md', '`dyna seo check dist`'), ['dyna-whitelist']);
   assert.deepEqual(check('content-creator/libexec/dyna', '"$bin" home map'), ['dyna-whitelist']);
+  assert.deepEqual(check('content-creator/skills/xhs-check/scripts/a.py', "subprocess.run(['dyna', 'home', 'map'])"), ['dyna-whitelist']);
+  assert.deepEqual(check('content-creator/skills/xhs-check/scripts/a.py', "cmd = 'dyna issues show'"), ['dyna-whitelist']);
+  assert.deepEqual(check('content-creator/skills/xhs-check/scripts/a.swift', 'process.arguments = ["dyna", "issues", "show"]'), ['dyna-whitelist']);
+  assert.deepEqual(check('content-creator/skills/xhs-check/scripts/a.swift', 'let cmd = "dyna home map"'), ['dyna-whitelist']);
 
   assert.deepEqual(check('a.md', '`dyna writer lint --profile=essay article.md`'), []);
   assert.deepEqual(check('a.md', '`dyna writer map article.md`'), []);
+  assert.deepEqual(check('content-creator/skills/xhs-check/scripts/a.py', "subprocess.run(['dyna', 'writer', 'lint'])"), []);
+  assert.deepEqual(check('content-creator/skills/xhs-check/scripts/a.swift', 'process.arguments = ["dyna", "writer", "map"]'), []);
   assert.deepEqual(check('content-creator/libexec/dyna', '"$bin" self upgrade'), []);
   assert.deepEqual(check('content-creator/libexec/dyna', '"$1" version'), []);
 });

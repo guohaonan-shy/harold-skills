@@ -76,7 +76,7 @@ For `co-write`, it routes to interview, 7-step rewrite, or read-only review base
 | Personal compliance data (`xhs-check`) | `~/.content-creator/xhs-check/` (`XHS_CHECK_HOME` or `--data-dir` override) |
 | Skill assets (fonts, scripts, `rules/rules.json`, `libexec/dyna`) | plugin install dir, read-only |
 
-Plugin directory is treated as read-only — runtime artifacts always go to `/tmp/` (intermediate) or user cwd (deliverable).
+Plugin directory is treated as read-only — runtime artifacts go to `/tmp/` (intermediate), user cwd (deliverable), or `~/.content-creator/` (cross-session user data).
 
 ---
 

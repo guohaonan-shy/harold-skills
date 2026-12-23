@@ -92,9 +92,9 @@ uv run --script ${SKILL_DIR}/scripts/preflight_check.py \
 
 加载 [references/semantic-review-rubric.md](references/semantic-review-rubric.md) 与 [references/report-template.md](references/report-template.md)，在脚本取证之上完成人能执行的判断：
 
-- **区分事实轴与状态**：审核结果、分发表现（`followers_only` 仅粉丝可见 vs `low_exposure` 低曝光）与内容表现三轴分开表述；脚本命中只是线索，不等于已判限流。
+- **区分事实轴与状态**：审核结果、分发表现（`followers_only` 主要停留在粉丝池、非粉占比极低 vs `low_exposure` 整体曝光本身极低）与内容表现三轴分开表述；脚本命中只是线索，不等于已判限流。
 - **反过度敏感**：白名单命中的 AI 模型名、开发地址、平台名、常规自家顶栏与非引导的付费复盘字样默认放行，不建议删改或缩写。
-- **置信度封顶**：平台明文规则/回执上限 85%；未经过个人 ≥3 独立异常选题校准的作者观察/经验启发上限 50%。
+- **置信度封顶**：一律按脚本返回上限表述，具体来源与校准门槛见 [references/principles.md](references/principles.md) 第 1 节与 [references/semantic-review-rubric.md](references/semantic-review-rubric.md) 第 4 节。
 - **口播与原声提醒**：凡建议改口播句，须明确提醒剪掉或消音**成片原声**，不能只改字幕文字。
 - **全片/全图复查**：画面边缘 Dock 栏/任务栏、文件来源标签（如微信文件）及切屏瞬间须提醒逐张/逐段排查，不局限于被点名的一处。
 
