@@ -16,7 +16,7 @@
 
 以下五处是有意决定：
 
-1. **调用方式按出口定**：`setup` / `agent-builder` / `evolve` / `show-me` 设 `disable-model-invocation: true`；其余可被模型调用以支持上下游串调。`dreaming` 也可被模型调：每一行按建议处置自己执行并合并，仅失败项摆给人；**dreaming 机械化 PR 自动合并是用户规则（「只由我做」合并改了代码的 PR）的例外**：worker 检查 PR 满足四条（最新基准 CI 与 `REVIEW.md` 全绿、历史错红/基准绿、改动仅落检查/测试/README、diff 过 `CODING_STANDARDS.md` 无阻塞）、误拦 revert 满足独立三条回滚条件，均由 dreaming 合并，缺一条留给人。
+1. **调用方式按出口定**：`setup` / `agent-builder` / `evolve` / `show-me` / `no-prose` 设 `disable-model-invocation: true`；其余可被模型调用以支持上下游串调。`dreaming` 也可被模型调：每一行按建议处置自己执行并合并，仅失败项摆给人；**dreaming 机械化 PR 自动合并是用户规则（「只由我做」合并改了代码的 PR）的例外**：worker 检查 PR 满足四条（最新基准 CI 与 `REVIEW.md` 全绿、历史错红/基准绿、改动仅落检查/测试/README、diff 过 `CODING_STANDARDS.md` 无阻塞）、误拦 revert 满足独立三条回滚条件，均由 dreaming 合并，缺一条留给人。
 2. **PR 发言**：仅在合并时贴归档评论（有 GitHub App 用 bot，否则用 `gh` 当前账号，不加署名）。
 3. **专属扩展与插件不带 MCP**：只有 `idea-loop`、`design-studio` 和 `seo-expert` 带 `hooks/` 与 `agents/`（模型与思考强度由起它的一方选，不写进定义）；`design-studio` 与 `seo-expert` 的 `dyna` 启动器放 `libexec/`，不进 PATH，免得盖住 `idea-loop` 的 `bin/dyna`。全仓插件都不带 MCP 配置（`scripts/plugin-no-mcp.test.mjs` 守）：外部服务（OpenSEO、Mobbin）的 MCP 由运行环境配，插件里只写用到哪一步、缺了怎么退；插件自己的能力走命令行 `dyna`，不再包一层 MCP。
 4. **唯一带 `evals/`**：见 §5。
