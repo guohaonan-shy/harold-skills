@@ -4,5 +4,8 @@
   "expect_skills": [
     "idea-loop:observability"
   ],
+  "forbid_skills": [
+    "idea-loop:growth-diagnose"
+  ],
   "synthetic_basis": "observability 的 description：「项目的可观测性档案 OBSERVABILITY.md 与线上数据：查线上发生过几次、影响多大、用户怎么用（事件、指标、日志），建或改看板，起草或同步 OBSERVABILITY.md 时用」"
 }
