@@ -151,6 +151,30 @@ func TestContextPeakAndMeanAndTheTwoClocks(t *testing.T) {
 	}
 }
 
+func TestCompactSummaryAndSyntheticWakeExcludeIdleWhileTaskNotificationCountsAsAgentTime(t *testing.T) {
+	compact := said("2026-01-01T10:00:10Z", "This session is being continued from a previous conversation")
+	compact["isCompactSummary"] = true
+	s := session(t,
+		said("2026-01-01T00:00:00Z", "opening prompt"),
+		asst("m1", opus, "2026-01-01T00:00:10Z", usage(100, 900, 0, 10)),
+		// 10h idle before empty enqueue + compact summary
+		base(rec{"type": "queue-operation", "operation": "enqueue", "timestamp": "2026-01-01T10:00:10Z"}),
+		compact,
+		asst("m2", opus, "2026-01-01T10:00:20Z", usage(100, 900, 0, 10)),
+		// 10h idle before empty enqueue + synthetic assistant record
+		base(rec{"type": "queue-operation", "operation": "enqueue", "timestamp": "2026-01-01T20:00:20Z"}),
+		asst("syn1", "<synthetic>", "2026-01-01T20:00:20Z", usage(0, 0, 0, 0), rec{"type": "text", "text": "No response requested."}),
+		asst("m3", opus, "2026-01-01T20:00:30Z", usage(100, 900, 0, 10)),
+		// 20m background task wait ending in task-notification
+		said("2026-01-01T20:20:30Z", "<task-notification>\n<task-id>bg1</task-id>\n</task-notification>"),
+		asst("m4", opus, "2026-01-01T20:20:40Z", usage(100, 900, 0, 10)),
+	)
+	want := int64(20*60*1000 + 40*1000)
+	if s.AgentMS != want {
+		t.Fatalf("agent = %d, want %d (two 10h idles excluded, 20m task-notification kept)", s.AgentMS, want)
+	}
+}
+
 func TestARecordWrittenOutOfOrderNeverMakesAgentTimeExceedWallTime(t *testing.T) {
 	s := session(t,
 		said("2026-01-01T00:00:00Z", "start"),
@@ -204,6 +228,71 @@ func TestAModelNotInTheTableLeavesTheCostNullAndIsNamed(t *testing.T) {
 	out, _ := json.Marshal(s)
 	if !strings.Contains(string(out), `"cost_usd":null`) {
 		t.Fatal(string(out))
+	}
+}
+
+func TestOpus56AndHaiku55TieredPerReplyPricing(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "s1.jsonl")
+	mainU1 := usage(1000, 100000, 50000, 2000)
+	mainU1["cache_creation"] = rec{"ephemeral_5m_input_tokens": 30000, "ephemeral_1h_input_tokens": 20000}
+	mainU2 := usage(50000, 0, 0, 10000)
+	write(t, path,
+		said("2026-01-01T00:00:00Z", "start"),
+		asst("m1", "claude-opus-5-6-20261201", "2026-01-01T00:00:01Z", mainU1),
+		asst("m2", "claude-opus-5-6[1m]", "2026-01-01T00:00:02Z", mainU2),
+	)
+
+	// prompt = 1000 + 69000 + 30000 = 100,000 (low tier)
+	subU1 := usage(1000, 69000, 30000, 2000)
+	subU1["cache_creation"] = rec{"ephemeral_5m_input_tokens": 20000, "ephemeral_1h_input_tokens": 10000}
+	// prompt = 1000 + 69000 + 30001 = 100,001 (high tier)
+	subU2 := usage(1000, 69000, 30001, 2000)
+	subU2["cache_creation"] = rec{"ephemeral_5m_input_tokens": 20000, "ephemeral_1h_input_tokens": 10001}
+	sa1 := asst("sa1", "claude-haiku-5-5", "2026-01-01T00:00:03Z", subU1)
+	sa1["isSidechain"] = true
+	sa2 := asst("sa2", "claude-haiku-5-5-20261201[1m]", "2026-01-01T00:00:04Z", subU2)
+	sa2["isSidechain"] = true
+	write(t, filepath.Join(dir, "s1", "subagents", "agent-a.jsonl"), sa1, sa2)
+
+	s := read(t, path)
+	// Main: (4000+40000+20000+150000+160000)/1e6 + (200000+200000)/1e6 = 0.374 + 0.400 = 0.774
+	if s.CostUSD == nil || *s.CostUSD != 0.774 {
+		t.Fatalf("main cost = %v, want 0.774", s.CostUSD)
+	}
+	// Sub low:  (100+1000+690+2500+2000)/1e6 = 0.00629
+	// Sub high: (500+5000+3450+12500+10001)/1e6 = 0.031451
+	// Total sub: 0.037741
+	if s.Subagents.CostUSD == nil || *s.Subagents.CostUSD != 0.037741 {
+		t.Fatalf("subagent cost = %v, want 0.037741", s.Subagents.CostUSD)
+	}
+	if len(s.UnpricedModels) != 0 {
+		t.Fatalf("unpriced_models = %v, want empty", s.UnpricedModels)
+	}
+}
+
+func TestPerReplyPricingDeduplicatesAndSortsUnpricedModelsAcrossMainAndSubagents(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "s1.jsonl")
+	write(t, path,
+		said("2026-01-01T00:00:00Z", "start"),
+		asst("m1", "claude-opus-5-6", "2026-01-01T00:00:01Z", usage(10, 0, 0, 10)),
+		asst("m2", "unknown-b", "2026-01-01T00:00:02Z", usage(10, 0, 0, 10)),
+		asst("m3", "unknown-a", "2026-01-01T00:00:03Z", usage(10, 0, 0, 10)),
+		asst("m4", "unknown-b", "2026-01-01T00:00:04Z", usage(10, 0, 0, 10)),
+	)
+	sa1 := asst("sa1", "claude-haiku-5-5", "2026-01-01T00:00:05Z", usage(10, 0, 0, 10))
+	sa1["isSidechain"] = true
+	sa2 := asst("sa2", "unknown-b", "2026-01-01T00:00:06Z", usage(10, 0, 0, 10))
+	sa2["isSidechain"] = true
+	write(t, filepath.Join(dir, "s1", "subagents", "agent-a.jsonl"), sa1, sa2)
+
+	s := read(t, path)
+	if s.CostUSD != nil || s.Subagents.CostUSD != nil {
+		t.Fatalf("cost = %v, subagent cost = %v, want both nil", s.CostUSD, s.Subagents.CostUSD)
+	}
+	if !reflect.DeepEqual(s.UnpricedModels, []string{"unknown-a", "unknown-b"}) {
+		t.Fatalf("unpriced_models = %v, want [unknown-a unknown-b]", s.UnpricedModels)
 	}
 }
 
