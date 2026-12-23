@@ -9,7 +9,7 @@
 
 ## 完整保留的上游资产
 
-- `rules/rules.json`：原样保留 v0.12.0 的 29 条规则（含 4 条 `hard_block`、2 条 `high_risk_empirical`、13 条 `context_warn`、4 条 `hypothesis`、6 条 `falsified_whitelist` 反过度敏感白名单）。
+- `rules/rules.json`：保留 v0.12.0 的 29 条规则结构（含 4 条 `hard_block`、2 条 `high_risk_empirical`、13 条 `context_warn`、4 条 `hypothesis`、6 条 `falsified_whitelist` 反过度敏感白名单），规则匹配与白名单有本地增强（见下方第 5 项）。
 - `scripts/vision_ocr.swift`：原样保留 macOS Vision 本地并发 OCR 源码。
 - `tests/test_diagnose.py` 与 `tests/test_preflight.py`：保留全部既有回归测试。
 
@@ -31,3 +31,8 @@
    - 更新 `test_data_home_env_ignores_legacy_and_uses_new_name` 期望新默认目录 `~/.content-creator/xhs-check`，并校验旧环境变量 `OIL_PUBLISH_CHECK_HOME` 不再覆盖默认目录。
    - 依赖 `SKILL.md` / `references/` 文档文件的断言已随文档补齐生效运行（不再跳过）。
    - 新增 `tests/test_carousel_and_env.py` 覆盖多图批检、互斥校验、跨通道规则、桌面边缘非侵入标注、非 macOS 降级、默认数据目录提示及 4 个入口的 `uv run --script` 运行。
+5. **规则包匹配与白名单微调**（`rules/rules.json`、`scripts/opc_core.py`）：
+   - 保持 29 条规则结构与 6 条反过度敏感白名单不变。
+   - 调整 `HB-XHS-SCREEN-OFFSITE-PRODUCT` 的 `domain` 路径匹配为 `(?:/[a-z0-9._~%!$&'*+=@/?#-]*)?`，以在中文标点及非 URL 字符处正确切分网址。
+   - 从 `HB-XHS-SCREEN-OFFSITE-PRODUCT.signal_groups.offer` 拆分出 `direct_offer`（`one-time purchase`、`view pricing`、`查看定价`、立即购买/马上购买/购买授权/立即订阅/`buy now`/`purchase now`/`subscribe now`），并在 `opc_core.eval_screen_product` 中使其不受 `workspace` 上下文豁免。
+   - 在 `WL-DEV-URLS` 白名单补齐 `npmjs.com` 与 `npmjs.org` 官方域名。
