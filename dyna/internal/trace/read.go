@@ -268,10 +268,10 @@ func askedCards(records []retro.Record, all bool) map[string]bool {
 }
 
 // endsWait says, per record, whether the time up to it was spent waiting for the human: the record is a human
-// message, or the answer to an option card (the human was being waited for from the card to the answer), or a message
-// the human typed while the AI was busy, or it is not a message at all (a queue-operation, an
-// attachment, a hook summary: Claude Code writes those a moment before the user record they belong to) and the next
-// message is a human one.
+// message, the answer to an option card (the human was being waited for from the card to the answer), a compact
+// summary continuation, a synthetic assistant wake record, a message the human typed while the AI was busy, or a
+// non-message record (a queue-operation, an attachment, a hook summary: Claude Code writes those a moment before the
+// record they belong to) whose following message ends a wait.
 func endsWait(records []retro.Record, all bool) []bool {
 	out := make([]bool, len(records))
 	asked := askedCards(records, all)
@@ -282,8 +282,11 @@ func endsWait(records []retro.Record, all bool) []bool {
 			continue
 		}
 		switch r["type"] {
-		case "user", "assistant":
-			nextHuman = isHuman(r) || answersCard(r, asked)
+		case "user":
+			nextHuman = isHuman(r) || answersCard(r, asked) || isTrue(r["isCompactSummary"])
+			out[i] = nextHuman
+		case "assistant":
+			nextHuman = str(asMap(r["message"])["model"]) == "<synthetic>"
 			out[i] = nextHuman
 		default:
 			out[i] = nextHuman || humanQueued(r)
@@ -552,7 +555,7 @@ func build(main analysis, subs []analysis, subCount int, versionTexts []string, 
 	if len(s.Models) > 0 {
 		s.Model = s.Models[0]
 	}
-	cost, unpriced, ok := costOf(byModel)
+	cost, unpriced, ok := costOf(main.replies)
 	if ok {
 		c := round6(cost)
 		s.CostUSD = &c
@@ -561,7 +564,7 @@ func build(main analysis, subs []analysis, subCount int, versionTexts []string, 
 
 	// Subagents: their own tokens and cost, never mixed into the main fields.
 	subTotal := Tokens{}
-	subByModel := map[string]*usageSum{}
+	var subReplies []*reply
 	s.Subagents.Skills = map[string]int{}
 	for _, sub := range subs {
 		for k, n := range sub.skills {
@@ -574,22 +577,17 @@ func build(main analysis, subs []analysis, subCount int, versionTexts []string, 
 		for k, n := range sub.agents {
 			s.Agents[k] += n
 		}
-		t, by := tally(sub.replies)
+		t, _ := tally(sub.replies)
 		subTotal.Input += t.Input
 		subTotal.CacheRead += t.CacheRead
 		subTotal.CacheWrite += t.CacheWrite
 		subTotal.Output += t.Output
-		for m, u := range by {
-			if subByModel[m] == nil {
-				subByModel[m] = &usageSum{}
-			}
-			subByModel[m].add(*u)
-		}
+		subReplies = append(subReplies, sub.replies...)
 	}
 	s.Subagents.Count = subCount
 	subOutput := subTotal.Output
 	s.Subagents.Tokens = SubagentTokens{Input: subTotal.Input, CacheRead: subTotal.CacheRead, CacheWrite: subTotal.CacheWrite, Output: &subOutput}
-	subCost, subUnpriced, subOK := costOf(subByModel)
+	subCost, subUnpriced, subOK := costOf(subReplies)
 	if subOK {
 		c := round6(subCost)
 		s.Subagents.CostUSD = &c
