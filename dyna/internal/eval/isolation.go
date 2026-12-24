@@ -209,6 +209,65 @@ func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
+// InstallShellPathShim writes shell startup files into a temporary directory under tmpBase so child
+// shell sessions keep binDir at the front of PATH after startup initialization (for example macOS
+// /etc/zprofile running path_helper). It sets ZDOTDIR (with .zshenv, .zprofile, and .zshrc) for zsh,
+// sets BASH_ENV for non-login bash, and exports single-line bash functions for any staged gh, git,
+// or dyna binaries present in binDir so login bash cannot bypass them via /etc/profile. The input
+// env slice is not mutated, and the returned remove callback deletes the temporary directory.
+func InstallShellPathShim(env []string, binDir, tmpBase string) (nextEnv []string, shellDir string, remove func(), err error) {
+	if binDir == "" {
+		return env, "", func() {}, nil
+	}
+	absBinDir := binDir
+	if abs, absErr := filepath.Abs(binDir); absErr == nil {
+		absBinDir = abs
+	}
+	shellDir, err = WorkDirFor(tmpBase, "shell")
+	if err != nil {
+		return nil, "", nil, err
+	}
+	cleanup := func() { RemoveWorkDir(shellDir) }
+	pathInit := fmt.Sprintf(`_idea_loop_eval_bin=%s
+case "${PATH-}:" in
+  "$_idea_loop_eval_bin:"*) ;;
+  *) PATH="$_idea_loop_eval_bin${PATH:+:$PATH}"; export PATH ;;
+esac
+unset _idea_loop_eval_bin
+`, shellQuote(absBinDir))
+	for _, name := range []string{".zshenv", ".zprofile", ".zshrc", "bash_env.sh"} {
+		if err := os.WriteFile(filepath.Join(shellDir, name), []byte(pathInit), 0o644); err != nil {
+			cleanup()
+			return nil, "", nil, err
+		}
+	}
+	nextEnv = setEnvVar(env, "ZDOTDIR", shellDir)
+	nextEnv = setEnvVar(nextEnv, "BASH_ENV", filepath.Join(shellDir, "bash_env.sh"))
+	for _, name := range []string{"gh", "git", "dyna"} {
+		target := filepath.Join(absBinDir, name)
+		if !isExecutableFile(target) {
+			continue
+		}
+		var body string
+		if name == "dyna" {
+			body = fmt.Sprintf(`() { case "${PATH-}:" in %s*) %s "$@" ;; *) PATH=%s"${PATH:+:$PATH}" %s "$@" ;; esac; }`,
+				shellQuote(absBinDir+string(os.PathListSeparator)),
+				shellQuote(target),
+				shellQuote(absBinDir),
+				shellQuote(target))
+		} else {
+			body = fmt.Sprintf(`() { %s "$@"; }`, shellQuote(target))
+		}
+		nextEnv = setEnvVar(nextEnv, "BASH_FUNC_"+name+"%%", body)
+	}
+	return nextEnv, shellDir, cleanup, nil
+}
+
+func isExecutableFile(path string) bool {
+	st, err := os.Stat(path)
+	return err == nil && !st.IsDir() && st.Mode()&0o111 != 0
+}
+
 func prependPath(env []string, dir string) []string {
 	curPath, hasPath := envLookup(env, "PATH")
 	if hasPath && curPath != "" {

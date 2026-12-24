@@ -300,6 +300,11 @@ func (d Deps) runRouteAttempt(c RouteCase, t resolvedTargets, clone string, opts
 	if dynaBinDir == "" {
 		dynaBinDir = gitBinDir
 	}
+	attemptEnv, shellDir, removeShell, err := InstallShellPathShim(attemptEnv, dynaBinDir, tmpBase)
+	if err != nil {
+		return routeAttemptInternal{}, err
+	}
+	defer removeShell()
 	var stagedCodex *StagedCodexHome
 	switch harness {
 	case HarnessAgy:
@@ -334,7 +339,7 @@ func (d Deps) runRouteAttempt(c RouteCase, t resolvedTargets, clone string, opts
 
 	ghConfigDir, _ := envLookup(childEnv, "GH_CONFIG_DIR")
 	allowPaths := []string{project, h.Dir, stagedDir, dynaBinDir}
-	readOnlyAllowPaths := []string{ghConfigDir, originBareDir}
+	readOnlyAllowPaths := []string{ghConfigDir, originBareDir, shellDir}
 	if stagedCodex != nil {
 		allowPaths = append(allowPaths, stagedCodex.CodexHome)
 		if stagedCodex.PluginCache != "" {

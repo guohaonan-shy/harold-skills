@@ -453,6 +453,11 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 			if dynaBinDir == "" {
 				dynaBinDir = gitBinDir
 			}
+			sideEnv, shellDir, removeShell, err := InstallShellPathShim(sideEnv, dynaBinDir, tmpBase)
+			if err != nil {
+				return nil, err
+			}
+			defer removeShell()
 			var baseSHA string
 			var stagedCodex *StagedCodexHome
 			switch harness {
@@ -489,7 +494,7 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 				return nil, err
 			}
 			allowPaths := []string{project, h.Dir, stagedDir, dynaBinDir}
-			readOnlyAllowPaths := []string{ghConfigDir, caseMCPConfig, originBareDir}
+			readOnlyAllowPaths := []string{ghConfigDir, caseMCPConfig, originBareDir, shellDir}
 			if stagedCodex != nil {
 				allowPaths = append(allowPaths, stagedCodex.CodexHome)
 				if stagedCodex.PluginCache != "" {

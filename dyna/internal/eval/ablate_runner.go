@@ -390,6 +390,11 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 			if dynaBinDir == "" {
 				dynaBinDir = gitBinDir
 			}
+			sideEnv, shellDir, removeShell, err := InstallShellPathShim(sideEnv, dynaBinDir, tmpBase)
+			if err != nil {
+				return nil, err
+			}
+			defer removeShell()
 			var baseSHA string
 			var stagedCodex *StagedCodexHome
 			switch harness {
@@ -427,7 +432,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 			}
 			ghConfigDir, _ := envLookup(p.ChildEnv, "GH_CONFIG_DIR")
 			allowPaths := []string{project, h.Dir, stagedDir, dynaBinDir}
-			readOnlyAllowPaths := []string{ghConfigDir, p.MCPConfig, originBareDir}
+			readOnlyAllowPaths := []string{ghConfigDir, p.MCPConfig, originBareDir, shellDir}
 			if stagedCodex != nil {
 				allowPaths = append(allowPaths, stagedCodex.CodexHome)
 				if stagedCodex.PluginCache != "" {

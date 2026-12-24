@@ -516,9 +516,23 @@ func TestEvalEntrypointsPassDenyPathsToWorkersAndNotJudges(t *testing.T) {
 			if !hasPath(calls[i].DenyPaths, hostHome) || !hasPath(calls[i].DenyPaths, env.repo) || !hasPath(calls[i].DenyPaths, outDir) {
 				t.Errorf("%s worker missing expected DenyPaths: %v", name, calls[i].DenyPaths)
 			}
+			zdot, _ := envLookup(calls[i].Env, "ZDOTDIR")
+			if zdot == "" || !hasPath(calls[i].ReadOnlyAllowPaths, zdot) {
+				t.Errorf("%s worker expected ZDOTDIR in ReadOnlyAllowPaths, got ZDOTDIR=%q ReadOnlyAllowPaths=%v", name, zdot, calls[i].ReadOnlyAllowPaths)
+			}
 		}
 		if len(calls[2].DenyPaths) != 0 {
 			t.Errorf("judge should not receive DenyPaths, got %v", calls[2].DenyPaths)
+		}
+		judgeZdot, _ := envLookup(calls[2].Env, "ZDOTDIR")
+		for i, name := range []string{"before", "after"} {
+			workerZdot, _ := envLookup(calls[i].Env, "ZDOTDIR")
+			if judgeZdot != "" && judgeZdot == workerZdot {
+				t.Errorf("judge inherited %s worker ZDOTDIR %q", name, workerZdot)
+			}
+			if fileExists(workerZdot) {
+				t.Errorf("expected %s worker shell dir %q to be removed after replay", name, workerZdot)
+			}
 		}
 	})
 
@@ -589,9 +603,23 @@ func TestEvalEntrypointsPassDenyPathsToWorkersAndNotJudges(t *testing.T) {
 					if !hasPath(calls[i].DenyPaths, hostHome) || !hasPath(calls[i].DenyPaths, env.repo) || !hasPath(calls[i].DenyPaths, outDir) {
 						t.Errorf("%s %s worker missing expected DenyPaths: %v", mode, name, calls[i].DenyPaths)
 					}
+					zdot, _ := envLookup(calls[i].Env, "ZDOTDIR")
+					if zdot == "" || !hasPath(calls[i].ReadOnlyAllowPaths, zdot) {
+						t.Errorf("%s %s worker expected ZDOTDIR in ReadOnlyAllowPaths, got ZDOTDIR=%q ReadOnlyAllowPaths=%v", mode, name, zdot, calls[i].ReadOnlyAllowPaths)
+					}
 				}
 				if len(calls[2].DenyPaths) != 0 {
 					t.Errorf("%s judge should not receive DenyPaths, got %v", mode, calls[2].DenyPaths)
+				}
+				judgeZdot, _ := envLookup(calls[2].Env, "ZDOTDIR")
+				for i, name := range []string{"baseline", "ablated"} {
+					workerZdot, _ := envLookup(calls[i].Env, "ZDOTDIR")
+					if judgeZdot != "" && judgeZdot == workerZdot {
+						t.Errorf("%s judge inherited %s worker ZDOTDIR %q", mode, name, workerZdot)
+					}
+					if fileExists(workerZdot) {
+						t.Errorf("%s expected %s worker shell dir %q to be removed after run", mode, name, workerZdot)
+					}
 				}
 			})
 		}
@@ -710,6 +738,13 @@ func TestEvalEntrypointsPassDenyPathsToWorkersAndNotJudges(t *testing.T) {
 		}
 		if fileExists(filepath.Dir(gotBin)) {
 			t.Errorf("expected staged bin dir %q to be removed after route run", filepath.Dir(gotBin))
+		}
+		routeZdot, _ := envLookup(calls[0].Env, "ZDOTDIR")
+		if routeZdot == "" || !hasPath(calls[0].ReadOnlyAllowPaths, routeZdot) {
+			t.Errorf("route worker expected ZDOTDIR in ReadOnlyAllowPaths, got ZDOTDIR=%q ReadOnlyAllowPaths=%v", routeZdot, calls[0].ReadOnlyAllowPaths)
+		}
+		if fileExists(routeZdot) {
+			t.Errorf("expected route shell dir %q to be removed after route run", routeZdot)
 		}
 	})
 }
@@ -987,5 +1022,181 @@ func TestConnectFrozenOriginWithOldDynaLookup(t *testing.T) {
 	removeGit()
 	if fileExists(binDir) {
 		t.Fatalf("expected temp binDir %q to be removed", binDir)
+	}
+}
+
+func TestConnectFrozenOriginAndGhLoginShell(t *testing.T) {
+	root := t.TempDir()
+	hostRepo := filepath.Join(root, "host")
+	if err := os.MkdirAll(hostRepo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(hostRepo, "init", "-q", "-b", "main"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hostRepo, "state.txt"), []byte("commit-a\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(hostRepo, "add", "-A"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(hostRepo, "commit", "-q", "-m", "commit A"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hostRepo, "state.txt"), []byte("commit-b-future\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(hostRepo, "add", "-A"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(hostRepo, "commit", "-q", "-m", "commit B"); err != nil {
+		t.Fatal(err)
+	}
+	commitAOut, err := gitCmd(hostRepo, "rev-parse", "HEAD~1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	commitA := strings.TrimSpace(string(commitAOut))
+	commitBOut, err := gitCmd(hostRepo, "rev-parse", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	commitB := strings.TrimSpace(string(commitBOut))
+
+	project := filepath.Join(root, "project")
+	if err := PrepareProject(hostRepo, commitA, project, nil); err != nil {
+		t.Fatalf("PrepareProject: %v", err)
+	}
+	remote := "https://github.com/acme/demo.git"
+	tmpBase := filepath.Join(root, "tmp")
+	bareDir, removeOrigin, err := ConnectFrozenOrigin(project, remote, tmpBase)
+	if err != nil {
+		t.Fatalf("ConnectFrozenOrigin: %v", err)
+	}
+	defer removeOrigin()
+
+	fakeOldDyna := filepath.Join(root, "old-dyna")
+	if err := os.WriteFile(fakeOldDyna, []byte("#!/bin/sh\ngit remote get-url origin\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	origEnv := []string{
+		"HOME=" + filepath.Join(root, "empty-home"),
+		"PATH=" + os.Getenv("PATH"),
+	}
+	origSnapshot := append([]string(nil), origEnv...)
+	nextEnv, binDir, removeDyna, err := StageDynaBin(origEnv, fakeOldDyna, tmpBase)
+	if err != nil {
+		t.Fatalf("StageDynaBin: %v", err)
+	}
+	defer removeDyna()
+	nextEnv, _, removeGh, err := InstallGhShim(nextEnv, binDir, tmpBase)
+	if err != nil {
+		t.Fatalf("InstallGhShim: %v", err)
+	}
+	defer removeGh()
+	nextEnv, _, removeGit, err := InstallGitOriginShim(nextEnv, binDir, tmpBase, bareDir, remote)
+	if err != nil {
+		t.Fatalf("InstallGitOriginShim: %v", err)
+	}
+	defer removeGit()
+	nextEnv, shellDir, removeShell, err := InstallShellPathShim(nextEnv, binDir, tmpBase)
+	if err != nil {
+		t.Fatalf("InstallShellPathShim: %v", err)
+	}
+	if !reflect.DeepEqual(origEnv, origSnapshot) {
+		t.Fatalf("input env was mutated: got %v, want %v", origEnv, origSnapshot)
+	}
+	entries := home.ParseProjects(HomeAgentsMd(home.Entry{Name: "demo", Path: project, Remote: remote}))
+	runInShell := func(shell string, args ...string) (string, error) {
+		cmd := exec.Command(shell, args...)
+		cmd.Dir = project
+		cmd.Env = nextEnv
+		out, err := cmd.CombinedOutput()
+		return strings.TrimSpace(string(out)), err
+	}
+
+	if fileExists("/bin/zsh") {
+		t.Run("zsh login shell keeps sandbox shims first after /etc/zprofile", func(t *testing.T) {
+			pathOut, err := runInShell("/bin/zsh", "-lc", `printf '%s' "$PATH"`)
+			if err != nil {
+				t.Fatalf("zsh -lc PATH failed: %v (%s)", err, pathOut)
+			}
+			wantPrefix := evalSymlinksOrClean(binDir) + string(os.PathListSeparator)
+			firstDir, _, _ := strings.Cut(pathOut, string(os.PathListSeparator))
+			if evalSymlinksOrClean(firstDir) != evalSymlinksOrClean(binDir) {
+				t.Fatalf("zsh -lc PATH first dir = %q, want %q (full PATH=%q)", firstDir, wantPrefix, pathOut)
+			}
+			whichGh, err := runInShell("/bin/zsh", "-lc", `command -v gh`)
+			if err != nil || evalSymlinksOrClean(whichGh) != evalSymlinksOrClean(filepath.Join(binDir, "gh")) {
+				t.Fatalf("zsh -lc command -v gh = %q (err=%v), want %q", whichGh, err, filepath.Join(binDir, "gh"))
+			}
+			whichGit, err := runInShell("/bin/zsh", "-lc", `command -v git`)
+			if err != nil || evalSymlinksOrClean(whichGit) != evalSymlinksOrClean(filepath.Join(binDir, "git")) {
+				t.Fatalf("zsh -lc command -v git = %q (err=%v), want %q", whichGit, err, filepath.Join(binDir, "git"))
+			}
+			ghOut, err := runInShell("/bin/zsh", "-lc", `gh issue view 1`)
+			if err == nil || !strings.Contains(ghOut, "评测沙箱已禁用远端 GitHub 查询") {
+				t.Fatalf("zsh -lc gh issue view 1 = %q (err=%v), want blocked non-zero exit", ghOut, err)
+			}
+			originOut, err := runInShell("/bin/zsh", "-lc", `git remote get-url origin`)
+			if err != nil || originOut != remote {
+				t.Fatalf("zsh -lc git remote get-url origin = %q (err=%v), want %q", originOut, err, remote)
+			}
+			if entry := home.FindProject(entries, originOut); entry == nil || entry.Name != "demo" {
+				t.Fatalf("FindProject(%q) = %+v, want demo", originOut, entry)
+			}
+			dynaOut, err := runInShell("/bin/zsh", "-lc", `dyna`)
+			if err != nil || dynaOut != remote {
+				t.Fatalf("zsh -lc old dyna lookup = %q (err=%v), want %q", dynaOut, err, remote)
+			}
+			if out, err := runInShell("/bin/zsh", "-lc", `git fetch origin`); err != nil {
+				t.Fatalf("zsh -lc git fetch origin failed: %v (%s)", err, out)
+			}
+			if _, err := runInShell("/bin/zsh", "-lc", "git cat-file -e "+commitB); err == nil {
+				t.Fatalf("zsh -lc future commit B %s leaked into sandbox", commitB)
+			}
+			if _, err := runInShell("/bin/zsh", "-lc", `git push origin HEAD:main`); err == nil {
+				t.Fatal("zsh -lc git push origin HEAD:main succeeded unexpectedly")
+			}
+			origCmd := exec.Command("/bin/zsh", "-lc", `command -v gh || true`)
+			origCmd.Dir = project
+			origCmd.Env = origEnv
+			origGhOut, _ := origCmd.Output()
+			if evalSymlinksOrClean(strings.TrimSpace(string(origGhOut))) == evalSymlinksOrClean(filepath.Join(binDir, "gh")) {
+				t.Fatalf("host env resolved sandbox gh shim %q", strings.TrimSpace(string(origGhOut)))
+			}
+		})
+	}
+
+	if fileExists("/bin/bash") {
+		t.Run("bash non-login and login shells keep sandbox shims active", func(t *testing.T) {
+			pathOut, err := runInShell("/bin/bash", "-c", `printf '%s' "$PATH"`)
+			if err != nil {
+				t.Fatalf("bash -c PATH failed: %v (%s)", err, pathOut)
+			}
+			firstDir, _, _ := strings.Cut(pathOut, string(os.PathListSeparator))
+			if evalSymlinksOrClean(firstDir) != evalSymlinksOrClean(binDir) {
+				t.Fatalf("bash -c PATH first dir = %q, want %q (full PATH=%q)", firstDir, binDir, pathOut)
+			}
+			for _, flag := range []string{"-c", "-lc"} {
+				ghOut, err := runInShell("/bin/bash", flag, `gh issue view 1`)
+				if err == nil || !strings.Contains(ghOut, "评测沙箱已禁用远端 GitHub 查询") {
+					t.Fatalf("bash %s gh issue view 1 = %q (err=%v), want blocked non-zero exit", flag, ghOut, err)
+				}
+				originOut, err := runInShell("/bin/bash", flag, `git remote get-url origin`)
+				if err != nil || originOut != remote {
+					t.Fatalf("bash %s git remote get-url origin = %q (err=%v), want %q", flag, originOut, err, remote)
+				}
+				dynaOut, err := runInShell("/bin/bash", flag, `dyna`)
+				if err != nil || dynaOut != remote {
+					t.Fatalf("bash %s old dyna lookup = %q (err=%v), want %q", flag, dynaOut, err, remote)
+				}
+			}
+		})
+	}
+
+	removeShell()
+	if fileExists(shellDir) {
+		t.Fatalf("expected temp shellDir %q to be removed", shellDir)
 	}
 }
