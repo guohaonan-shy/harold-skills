@@ -405,9 +405,12 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 			if err != nil {
 				return nil, err
 			}
-			if err := ConnectOrigin(project, HomeRemote(OriginOf(t.Repo), projName)); err != nil {
+			originRemote := HomeRemote(OriginOf(t.Repo), projName)
+			originBareDir, removeOrigin, err := ConnectFrozenOrigin(project, originRemote, tmpBase)
+			if err != nil {
 				return nil, err
 			}
+			defer removeOrigin()
 			sideDyna := opts.AfterDyna
 			if s.side == "before" {
 				sideDyna = opts.BeforeDyna
@@ -434,6 +437,27 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 				return nil, err
 			}
 			defer removeDyna()
+			sideEnv, ghBinDir, removeGh, err := InstallGhShim(sideEnv, dynaBinDir, tmpBase)
+			if err != nil {
+				return nil, err
+			}
+			defer removeGh()
+			if dynaBinDir == "" {
+				dynaBinDir = ghBinDir
+			}
+			sideEnv, gitBinDir, removeGit, err := InstallGitOriginShim(sideEnv, dynaBinDir, tmpBase, originBareDir, originRemote)
+			if err != nil {
+				return nil, err
+			}
+			defer removeGit()
+			if dynaBinDir == "" {
+				dynaBinDir = gitBinDir
+			}
+			sideEnv, shellDir, removeShell, err := InstallShellPathShim(sideEnv, dynaBinDir, tmpBase)
+			if err != nil {
+				return nil, err
+			}
+			defer removeShell()
 			var baseSHA string
 			var stagedCodex *StagedCodexHome
 			switch harness {
@@ -470,7 +494,7 @@ func (d Deps) executeReplay(opts ReplayOptions, t resolvedTargets, c Case, runLa
 				return nil, err
 			}
 			allowPaths := []string{project, h.Dir, stagedDir, dynaBinDir}
-			readOnlyAllowPaths := []string{ghConfigDir, caseMCPConfig}
+			readOnlyAllowPaths := []string{ghConfigDir, caseMCPConfig, originBareDir, shellDir}
 			if stagedCodex != nil {
 				allowPaths = append(allowPaths, stagedCodex.CodexHome)
 				if stagedCodex.PluginCache != "" {

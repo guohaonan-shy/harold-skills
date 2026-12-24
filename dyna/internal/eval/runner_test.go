@@ -69,7 +69,7 @@ const where = () => {
   if (!process.env.IDEA_LOOP_DYNA_BIN || !hd) return {};
   const w = sp(process.env.IDEA_LOOP_DYNA_BIN, ['home', 'where']);
   const o = (a) => { const r = sp('git', a); return r.status === 0 ? r.stdout.trim() : null; };
-  return { where: { status: w.status, stdout: w.stdout, stderr: w.stderr }, origin: { fetch: o(['remote', 'get-url', 'origin']), push: o(['remote', 'get-url', '--push', 'origin']) } };
+  return { where: { status: w.status, stdout: w.stdout, stderr: w.stderr }, origin: { fetch: o(['remote', 'get-url', 'origin']), raw: o(['config', '--get', 'remote.origin.url']), push: o(['remote', 'get-url', '--push', 'origin']), insteadOf: o(['config', '--local', '--get-regexp', '^url\\..*\\.insteadof$']) } };
 };
 const probe = { GH_TOKEN: process.env.GH_TOKEN ?? null, GITHUB_TOKEN: process.env.GITHUB_TOKEN ?? null, GH_CONFIG_DIR: dirIn ?? null, ghDirEntries: dirIn && fs.existsSync(dirIn) ? fs.readdirSync(dirIn) : null, UNRELATED: process.env.UNRELATED_VAR ?? null, home, memory: fs.existsSync('.claude/CLAUDE.md') ? fs.readFileSync('.claude/CLAUDE.md', 'utf8') : null, dynaBin: process.env.IDEA_LOOP_DYNA_BIN ?? null, ...where() };
 fs.appendFileSync(process.env.FAKE_LOG + '.json', JSON.stringify({ kind: pd ? 'worker' : 'judge', prompt, cwd: process.cwd(), pluginDir: pd, probe }) + '\n');
@@ -1109,8 +1109,11 @@ func TestRetroReplayE2E(t *testing.T) {
 		afterHome := ws[1].Probe["home"].(map[string]any)
 		afterOrigin := ws[1].Probe["origin"].(map[string]any)
 		dir := extractRunDir(t, r.stdout)
-		if r.code != 0 || len(beforeHome["files"].([]any)) != 0 || ws[0].Probe["where"].(map[string]any)["status"].(float64) != 1 || ws[1].Probe["where"].(map[string]any)["status"].(float64) != 0 || afterOrigin["fetch"] != "git@github.com:acme/Demo.git" || afterOrigin["push"] == afterOrigin["fetch"] || fileExists(afterHome["dir"].(string)) || !fileExists(filepath.Join(dir, "after", "home", "projects", "demo", "docs", "index.md")) {
-			t.Fatalf("old case probe mismatch")
+		insteadOf, _ := afterOrigin["insteadOf"].(string)
+		bareURL := strings.TrimSuffix(strings.TrimPrefix(strings.Fields(insteadOf)[0], "url."), ".insteadof")
+		barePath := strings.TrimPrefix(bareURL, "file://")
+		if r.code != 0 || len(beforeHome["files"].([]any)) != 0 || ws[0].Probe["where"].(map[string]any)["status"].(float64) != 1 || ws[1].Probe["where"].(map[string]any)["status"].(float64) != 0 || afterOrigin["fetch"] != "git@github.com:acme/Demo.git" || afterOrigin["raw"] != "git@github.com:acme/Demo.git" || !strings.HasPrefix(bareURL, "file://") || afterOrigin["push"] != noPushURL || fileExists(barePath) || fileExists(afterHome["dir"].(string)) || !fileExists(filepath.Join(dir, "after", "home", "projects", "demo", "docs", "index.md")) {
+			t.Fatalf("old case probe mismatch: code=%d origin=%+v where0=%+v where1=%+v", r.code, afterOrigin, ws[0].Probe["where"], ws[1].Probe["where"])
 		}
 	})
 

@@ -85,6 +85,14 @@ func (a *analysis) loadSkill(name string) {
 	a.skillOrder = append(a.skillOrder, name)
 }
 
+func (a *analysis) loadInferredSkill(name string) {
+	a.loadSkill(name)
+	if a.inferredSkills == nil {
+		a.inferredSkills = map[string]int{}
+	}
+	a.inferredSkills[name]++
+}
+
 // note records what one tool call of the main session shows. It returns the dyna key of the call, "" when it is not
 // a dyna call.
 func (a *analysis) note(name string, input map[string]any, at time.Time) (dynaKey string) {

@@ -531,6 +531,230 @@ func TestRetroAblationUnit(t *testing.T) {
 		}
 	})
 
+	t.Run("BuildSkillFileMap maps plugin skills from nested and flat layouts and skips deeper nested SKILL.md files", func(t *testing.T) {
+		tmp := t.TempDir()
+		pluginDir := filepath.Join(tmp, "idea-loop")
+		write := func(rel, body string) {
+			full := filepath.Join(pluginDir, filepath.FromSlash(rel))
+			if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		write(".claude-plugin/plugin.json", `{"name":"idea-loop"}`)
+		write("skills/engineering/to-ticket/SKILL.md", "# to-ticket")
+		write("skills/engineering/issues/SKILL.md", "# issues")
+		write("skills/productivity/evidence/SKILL.md", "# evidence")
+		write("skills/flat-skill/SKILL.md", "# flat")
+		write("skills/engineering/to-ticket/references/example/SKILL.md", "# ignored")
+
+		got := BuildSkillFileMap(pluginDir)
+		want := map[string]string{
+			"idea-loop:to-ticket":  "skills/engineering/to-ticket/SKILL.md",
+			"idea-loop:issues":     "skills/engineering/issues/SKILL.md",
+			"idea-loop:evidence":   "skills/productivity/evidence/SKILL.md",
+			"idea-loop:flat-skill": "skills/flat-skill/SKILL.md",
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("BuildSkillFileMap = %v\nwant %v", got, want)
+		}
+	})
+
+	t.Run("AuditTranscriptReadsWithSkills merges cd, variable expansion, Skill tool calls, and entry slash command while keeping unread targets at 0 and JSON compatible", func(t *testing.T) {
+		skillFiles := map[string]string{
+			"idea-loop:to-ticket": "skills/engineering/to-ticket/SKILL.md",
+			"idea-loop:issues":    "skills/engineering/issues/SKILL.md",
+			"idea-loop:implement": "skills/engineering/implement/SKILL.md",
+			"idea-loop:pr-review": "skills/engineering/pr-review/SKILL.md",
+			"idea-loop:evidence":  "skills/productivity/evidence/SKILL.md",
+		}
+		targets := []string{
+			"skills/engineering/implement/references/stop-and-resume.md",
+			"skills/engineering/issue-session/references/scope-question.md",
+			"skills/engineering/issues/SKILL.md",
+			"skills/engineering/to-ticket/SKILL.md",
+			"skills/productivity/evidence/SKILL.md",
+		}
+		seq := 0
+		events := []map[string]any{
+			ablateToolEvent(&seq, "Bash", map[string]any{"command": "cd /tmp/rand1/idea-loop/skills/engineering; cat implement/references/stop-and-resume.md"}, nil),
+			ablateToolEvent(&seq, "Bash", map[string]any{"command": "S=/tmp/rand1/idea-loop/skills/engineering/issue-session; cat ${S}/references/scope-question.md"}, nil),
+			ablateToolEvent(&seq, "Skill", map[string]any{"skill": "idea-loop:issues"}, nil),
+			ablateToolEvent(&seq, "Skill", map[string]any{"skill": "idea-loop:implement"}, "sub1"),
+		}
+		tr := traceOfEvents(t, events, ablateRoots, []string{"idea-loop"})
+		audit := AuditTranscriptReadsWithSkills(tr, targets, skillFiles, "  /idea-loop:to-ticket spec-slug 切票")
+
+		wantByFile := map[string]int{
+			"skills/engineering/implement/references/stop-and-resume.md":    1,
+			"skills/engineering/issue-session/references/scope-question.md": 1,
+			"skills/engineering/issues/SKILL.md":                            1,
+			"skills/engineering/to-ticket/SKILL.md":                         1,
+			"skills/productivity/evidence/SKILL.md":                         0,
+		}
+		if !reflect.DeepEqual(audit.ByFile, wantByFile) || audit.TotalReads != 4 {
+			t.Fatalf("unexpected audit: %+v", audit)
+		}
+		wantHits := []string{
+			"skills/engineering/implement/references/stop-and-resume.md",
+			"skills/engineering/issue-session/references/scope-question.md",
+			"skills/engineering/issues/SKILL.md",
+			"skills/engineering/to-ticket/SKILL.md",
+		}
+		if !reflect.DeepEqual(audit.HitFiles, wantHits) {
+			t.Fatalf("hitFiles = %v, want %v", audit.HitFiles, wantHits)
+		}
+
+		subAudit := AuditTranscriptReadsWithSkills(tr, []string{"skills/engineering/implement/SKILL.md"}, skillFiles, "自然语言")
+		if subAudit.TotalReads != 1 || subAudit.ByFile["skills/engineering/implement/SKILL.md"] != 1 {
+			t.Fatalf("expected subagent Skill call to count, got %+v", subAudit)
+		}
+
+		evAudit := AuditTranscriptReadsWithSkills(traceOfEvents(t, nil, ablateRoots, []string{"idea-loop"}), []string{"skills/productivity/evidence/SKILL.md"}, skillFiles, "/idea-loop:pr-review PR #397")
+		if evAudit.TotalReads != 0 || evAudit.ByFile["skills/productivity/evidence/SKILL.md"] != 0 {
+			t.Fatalf("expected evidence/SKILL.md to remain 0, got %+v", evAudit)
+		}
+
+		raw, err := json.Marshal(audit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var keys map[string]any
+		if err := json.Unmarshal(raw, &keys); err != nil {
+			t.Fatal(err)
+		}
+		if len(keys) != 3 || keys["totalReads"] == nil || keys["byFile"] == nil || keys["hitFiles"] == nil {
+			t.Fatalf("unexpected ReadAudit JSON keys: %s", raw)
+		}
+	})
+
+	t.Run("AuditTranscriptReadsWithSkills counts Codex direct SKILL.md read once while keeping explicit Skill calls and entry slash commands", func(t *testing.T) {
+		tmp := t.TempDir()
+		pluginRoot := filepath.Join(tmp, "idea-loop")
+		skillRel := "skills/engineering/implement/SKILL.md"
+		refRel := "skills/engineering/implement/references/stop-and-resume.md"
+		for _, rel := range []string{skillRel, refRel} {
+			full := filepath.Join(pluginRoot, filepath.FromSlash(rel))
+			if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(full, []byte("content"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		scope, err := trace.NewPluginScope([]string{pluginRoot}, []string{"idea-loop"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		skillFiles := map[string]string{
+			"idea-loop:implement": skillRel,
+			"idea-loop:evidence":  "skills/productivity/evidence/SKILL.md",
+		}
+		readCodex := func(cmds ...string) *trace.Session {
+			t.Helper()
+			var buf bytes.Buffer
+			writeEv := func(ev map[string]any) {
+				b, err := json.Marshal(ev)
+				if err != nil {
+					t.Fatal(err)
+				}
+				buf.Write(b)
+				buf.WriteByte('\n')
+			}
+			writeEv(map[string]any{"type": "thread.started", "thread_id": "codex-s2"})
+			writeEv(map[string]any{"type": "turn.started"})
+			for i, cmd := range cmds {
+				writeEv(map[string]any{
+					"type": "item.completed",
+					"item": map[string]any{
+						"id":        fmt.Sprintf("item_%d", i+1),
+						"type":      "command_execution",
+						"command":   cmd,
+						"exit_code": 0,
+						"status":    "completed",
+					},
+				})
+			}
+			writeEv(map[string]any{"type": "turn.completed", "usage": map[string]any{"input_tokens": 10, "output_tokens": 5}})
+			p := filepath.Join(t.TempDir(), "codex.stream.jsonl")
+			if err := os.WriteFile(p, buf.Bytes(), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			sess, err := trace.ReadSessionWith(p, trace.Deps{GitTop: gitTopBase}, scope)
+			if err != nil {
+				t.Fatalf("ReadSessionWith: %v", err)
+			}
+			return &sess
+		}
+
+		codexSingle := readCodex(
+			"/bin/bash -c 'S="+pluginRoot+"/skills/engineering; cat $S/implement/SKILL.md'",
+			"/bin/zsh -lc 'cd "+pluginRoot+"/skills/engineering && cat implement/references/stop-and-resume.md'",
+		)
+		targets := []string{skillRel, refRel, "skills/productivity/evidence/SKILL.md"}
+		singleAudit := AuditTranscriptReadsWithSkills(codexSingle, targets, skillFiles, "实现工单")
+		wantSingle := map[string]int{skillRel: 1, refRel: 1, "skills/productivity/evidence/SKILL.md": 0}
+		if singleAudit.TotalReads != 2 || !reflect.DeepEqual(singleAudit.ByFile, wantSingle) {
+			t.Fatalf("codex single read audit = %+v, want total=2 byFile=%v", singleAudit, wantSingle)
+		}
+
+		codexTwice := readCodex(
+			"/bin/zsh -lc 'cat "+filepath.Join(pluginRoot, filepath.FromSlash(skillRel))+"'",
+			"/bin/zsh -lc 'cd "+pluginRoot+"/skills/engineering && cat implement/SKILL.md'",
+		)
+		twiceAudit := AuditTranscriptReadsWithSkills(codexTwice, []string{skillRel}, skillFiles, "实现工单")
+		if twiceAudit.TotalReads != 2 || twiceAudit.ByFile[skillRel] != 2 {
+			t.Fatalf("codex double read audit = %+v, want 2", twiceAudit)
+		}
+
+		slashAudit := AuditTranscriptReadsWithSkills(codexSingle, []string{skillRel}, skillFiles, "/idea-loop:implement 02")
+		if slashAudit.TotalReads != 2 || slashAudit.ByFile[skillRel] != 2 {
+			t.Fatalf("codex read + entry slash audit = %+v, want 2", slashAudit)
+		}
+
+		seq := 0
+		claudeSkillOnly := traceOfEvents(t, []map[string]any{
+			ablateToolEvent(&seq, "Skill", map[string]any{"skill": "idea-loop:implement"}, nil),
+		}, []string{pluginRoot}, []string{"idea-loop"})
+		if got := AuditTranscriptReadsWithSkills(claudeSkillOnly, []string{skillRel}, skillFiles, "实现工单"); got.TotalReads != 1 || got.ByFile[skillRel] != 1 {
+			t.Fatalf("claude Skill-only audit = %+v, want 1", got)
+		}
+
+		claudeBoth := traceOfEvents(t, []map[string]any{
+			ablateToolEvent(&seq, "Skill", map[string]any{"skill": "idea-loop:implement"}, nil),
+			ablateToolEvent(&seq, "Read", map[string]any{"file_path": filepath.Join(pluginRoot, filepath.FromSlash(skillRel))}, nil),
+		}, []string{pluginRoot}, []string{"idea-loop"})
+		if got := AuditTranscriptReadsWithSkills(claudeBoth, []string{skillRel}, skillFiles, "实现工单"); got.TotalReads != 2 || got.ByFile[skillRel] != 2 {
+			t.Fatalf("claude Skill + Read audit = %+v, want 2", got)
+		}
+
+		mixed := &trace.Session{
+			PluginFiles:    map[string]int{skillRel: 1},
+			Skills:         map[string]int{"idea-loop:implement": 2},
+			InferredSkills: map[string]int{"idea-loop:implement": 1},
+		}
+		if got := AuditTranscriptReadsWithSkills(mixed, []string{skillRel}, skillFiles, "实现工单"); got.TotalReads != 2 || got.ByFile[skillRel] != 2 {
+			t.Fatalf("mixed explicit + inferred audit = %+v, want 2", got)
+		}
+	})
+
+	t.Run("EntrySlashSkill extracts leading slash skill name and ignores non-slash or path prompts", func(t *testing.T) {
+		for prompt, want := range map[string]string{
+			"/idea-loop:to-ticket spec-slug":  "idea-loop:to-ticket",
+			"  \n/idea-loop:pr-review\n详情":    "idea-loop:pr-review",
+			"/idea-loop:retro":                "idea-loop:retro",
+			"用 idea-loop:issue-session 接 #50": "",
+			"/usr/bin/env bash":               "",
+			"先看 /idea-loop:to-ticket":         "",
+		} {
+			if got := EntrySlashSkill(prompt); got != want {
+				t.Errorf("EntrySlashSkill(%q) = %q, want %q", prompt, got, want)
+			}
+		}
+	})
+
 	t.Run("the judge is the replay judge: anonymous A/B, one yes/no answer and a citation per product, no score", func(t *testing.T) {
 		c := ablateSampleCase()
 		p := BuildJudgePrompt(c, "PRODUCT-ONE", "PRODUCT-TWO")

@@ -478,6 +478,9 @@ func TestHealthRemindsOfAnEvolveRunWhenTheMainModelChangedAndPushes(t *testing.T
 	if rows := rowsWith(got.ProposalRows, "提醒换代"); len(rows) != 1 {
 		t.Fatalf("rows = %q", got.ProposalRows)
 	}
+	if s, err := h.health("--no-github"); err != nil || !strings.Contains(s, "新模型平替选型走 /idea-loop:model-bench，主力底线模型整体换代走 /idea-loop:evolve") {
+		t.Fatalf("summary = %q, err = %v", s, err)
+	}
 	mustPassSubmit(t, got.ProposalRows)
 
 	h.evolveRuns(`{"date":"2026-12-01","model":"claude-opus-4-6","pluginVersion":"0.2.0-beta.9","cases":[]}`)
@@ -497,6 +500,9 @@ func TestHealthRemindsWhenEvolveNeverRanButNotWhenThereIsNoMainModel(t *testing.
 	got, _ = h.healthJSON()
 	if !got.EvolveReminder.Needed || got.EvolveReminder.LastModel != nil || !got.ShouldPush {
 		t.Fatalf("never ran: %+v", got.EvolveReminder)
+	}
+	if s, err := h.health("--no-github"); err != nil || !strings.Contains(s, "新模型平替选型走 /idea-loop:model-bench，主力底线模型整体换代走 /idea-loop:evolve") {
+		t.Fatalf("summary = %q, err = %v", s, err)
 	}
 }
 

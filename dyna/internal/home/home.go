@@ -300,6 +300,11 @@ func Locate(cwd string, env Env, name string) Found {
 		return fail("in-home", InHome, nil)
 	}
 	origin, _ := gitOut(cwd, "remote", "get-url", "origin")
+	if NormalizeRemote(origin) == "" {
+		if raw, ok := gitOut(cwd, "config", "--get", "remote.origin.url"); ok {
+			origin = raw
+		}
+	}
 	var entry *Entry
 	if origin != "" {
 		entry = FindProject(list, origin)
