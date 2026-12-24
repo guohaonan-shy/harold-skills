@@ -1,7 +1,7 @@
 {
   "name": "content-creator",
   "description": "Content creation toolkit for personal writers and short-video / social-feed creators (essays, Newsletter, Xiaohongshu, 视频号, X, YouTube). Ships co-write (general personal content co-writing with interview-first drafting, 7-step Grill rewrite, dyna writer lint/map, read-only review, and lightweight medium adaptation), thumbnail-gen (interactive HTML/CSS thumbnail generator with portrait photo layout math, multi-platform spec presets, and Playwright screenshot rendering), and xhs-check (local-only Xiaohongshu compliance preflight for multi-image carousels and screen-recorded videos, with personal data in ~/.content-creator/xhs-check/ and optional post-publish throttle diagnosis).",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "author": {
     "name": "Harold"
   }
