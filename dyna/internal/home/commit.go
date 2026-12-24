@@ -379,7 +379,6 @@ func listedPathspec(project, rel string) string {
 	return docs
 }
 
-// isListedDesignTmpFile tells an existing non-directory file under projects/<name>/docs/design/tmp/.
 func isListedDesignTmpFile(realHome, rel string) bool {
 	parts := strings.Split(filepath.ToSlash(filepath.Clean(rel)), "/")
 	if len(parts) < 6 || parts[0] != "projects" || parts[2] != "docs" || parts[3] != "design" || parts[4] != "tmp" {
@@ -434,7 +433,7 @@ func docsScope(realHome, project string, pathspecs, forced []string) (scope, hea
 		if _, err := os.Stat(filepath.Join(realHome, filepath.FromSlash(f))); err != nil {
 			continue
 		}
-		scope[strings.TrimPrefix(f, docsRel+"/")] = nil // nil: read from the work tree
+		scope[strings.TrimPrefix(f, docsRel+"/")] = nil
 	}
 
 	if git(realHome, 0, "rev-parse", "--verify", "-q", "HEAD").code != 0 {

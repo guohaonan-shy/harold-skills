@@ -587,8 +587,6 @@ func TestCommitGoesThroughASlugHeadAlreadyHasTwice(t *testing.T) {
 	}
 }
 
-// ---- explicitly listed design/tmp final artifacts and intent.md slug exemption ----
-
 func TestCommitAllowsListedDesignTmpFinalArtifactsAndExemptsIntentSlug(t *testing.T) {
 	w := moved(t, opts{})
 	write(t, w.home, ".gitignore", docsRel+"/design/tmp/\n")
@@ -647,13 +645,11 @@ func TestCommitKeepsIgnoreRulesForDirectoriesAndFilesOutsideDesignTmp(t *testing
 	write(t, w.home, docsRel+"/raw/normal.md", "normal\n")
 	before := commitCount(t, w.home)
 
-	// Passing the parent docs directory must keep respecting .gitignore and skip ignored design/tmp files.
 	r := w.run(w.home, "home", "commit", "docs dir", docsRel).ok(t)
 	if got := filesOf(t, w.home, "HEAD"); len(got) != 1 || got[0] != docsRel+"/raw/normal.md" {
 		t.Fatalf("directory commit dragged ignored design/tmp files: %v (out: %s)", got, r.out)
 	}
 
-	// Passing design/tmp/<design> directory directly must also respect .gitignore (refused by git add).
 	before = commitCount(t, w.home)
 	r = w.run(w.home, "home", "commit", "dir inside tmp", docsRel+"/design/tmp/a")
 	if r.code == 0 {
@@ -663,7 +659,6 @@ func TestCommitKeepsIgnoreRulesForDirectoriesAndFilesOutsideDesignTmp(t *testing
 		t.Fatal("a commit or a staged file came out of a refusal")
 	}
 
-	// Passing an ignored file outside design/tmp/ must be refused by git add.
 	before = commitCount(t, w.home)
 	r = w.run(w.home, "home", "commit", "ignored raw", docsRel+"/raw/ignored.md")
 	if r.code == 0 {
@@ -673,7 +668,6 @@ func TestCommitKeepsIgnoreRulesForDirectoriesAndFilesOutsideDesignTmp(t *testing
 		t.Fatal("a commit or a staged file came out of a refusal")
 	}
 
-	// Passing a missing (never tracked) file path under design/tmp/ must not force-stage anything.
 	r = w.run(w.home, "home", "commit", "missing tmp file", docsRel+"/design/tmp/a/nope.md")
 	if r.code == 0 {
 		t.Fatalf("expected refusal for missing ignored file under design/tmp, got: %+v", r)
@@ -771,7 +765,6 @@ func TestCommitAllowsCaseInsensitiveIntentFileAndDeletedTrackedDesignTmpFile(t *
 	write(t, w.home, docsRel+"/design/tmp/b/INTENT.md", "# b\n")
 	w.run(w.home, "home", "commit", "second INTENT", docsRel+"/design/tmp/b/INTENT.md").ok(t)
 
-	// A deleted file path under ignored design/tmp/ still goes through normal git add and keeps respecting .gitignore.
 	if err := os.Remove(filepath.Join(w.home, docsRel, "design/tmp/a/intent.md")); err != nil {
 		t.Fatal(err)
 	}

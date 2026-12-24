@@ -60,7 +60,6 @@ func trimMD(name string) string {
 	return name
 }
 
-// isDesignIntent tells docs/design/tmp/<design>/intent.md (file name case-insensitive): each design keeps its own intent file.
 func isDesignIntent(rel string) bool {
 	parts := strings.Split(filepath.ToSlash(rel), "/")
 	return len(parts) == 4 && parts[0] == "design" && parts[1] == "tmp" && strings.EqualFold(parts[3], "intent.md")
