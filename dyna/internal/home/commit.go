@@ -208,7 +208,7 @@ func Commit(message string, files []string, cwd string, env Env) (CommitResult, 
 // itself, a file under it, or a directory above it (projects/<name>, projects). Only the files docs/ would hold
 // then count (docsScope): the ones this commit would add or change, read from the work tree, and the tracked ones
 // it leaves alone, read as HEAD holds them. A listed file the disk no longer has counts as gone; a draft nobody
-// listed, or a file git ignores, is not there.
+// listed, or a file git ignores (other than an explicitly listed existing file under docs/design/tmp/), is not there.
 //
 // What docs/ already has wrong in HEAD (a dead link of the same file to the same slug, a slug the same files share)
 // is not this commit's doing: it does not refuse the commit, it is only told in the lines returned.
