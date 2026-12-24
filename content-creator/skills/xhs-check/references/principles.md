@@ -16,7 +16,7 @@
 | `heuristic`（经验启发） | 合理推断或待校准线索 | **50%** |
 
 - 仅当作者本地 `recalibrate` 累计**独立异常选题（`topic_key`）≥ 3** 时，对应规则的置信度上限才可由 **50%** 放宽至 **70%**；未校准前严格封顶 **50%**。
-- `high_risk_empirical` 带有 `provisional=true` 时，表述为「暂定高风险（样本不足 3 题）」，不表述为已证实平台红线。
+- `high_risk_empirical` 带有 `provisional=true` 时，以实际校准统计为准（若脚本固定提示文案与 `confidence_cap_pct` 不一致，以 `confidence_cap_pct` 为准）：未满 3 个独立异常选题（默认上限 `50%`）时表述为「暂定高风险（样本不足 3 题）」；满 3 题完成本地校准（`confidence_cap_pct: 70`）后表述为「暂定高风险（已按个人案例校准，仍非平台明文红线）」。
 
 ## 2. 反过度敏感原则（克制边界）
 

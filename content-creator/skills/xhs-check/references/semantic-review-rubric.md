@@ -37,7 +37,7 @@
    - AI 竞品提醒（`CW-XHS-AI-COMPETITOR-UNREPORTED`）：标题、正文、标签、字幕、画面 OCR 中出现指定国内大厂 AI 竞品时提醒复核，注意普通英文称呼（如 `my buddy`、`hey buddy`）及白名单模型（Claude、GPT、Gemini）不算命中。
    - 第三方 AI 厂商画面提醒（`CW-XHS-SCREEN-AI-VENDOR-UNREPORTED`）：仅扫画面 OCR，核对音频卡片、参数表、定价页是否裸露第三方 AI 云/模型品牌、型号或美元定价行（以及片尾是否残留站外引导）。仅在标题/口播提及不触发；成语（如「千锤百炼」）与常规自家顶栏 Pro 徽章不触发。
 4. **运营/自动化语义与开场失衡**：
-   - `HR-AI-UNATTENDED-PIPELINE`、`HR-OCR-VIRAL-OPS-SCREEN`、`CW-OPENING-OPS-NO-TECH`、`CW-OPS-FAMILY-DENSITY`（均为作者单账号观察；以脚本返回上限为准，见第 4 节）：区分「教人无人值守批量起号」与「讲自己工程工作流/反例反思」；无个人基线时只作观察。
+   - `HR-AI-UNATTENDED-PIPELINE`、`HR-OCR-VIRAL-OPS-SCREEN`、`CW-OPENING-OPS-NO-TECH`、`CW-OPS-FAMILY-DENSITY`（均为作者单账号观察；以脚本返回上限为准，见第 4 节）：区分「教人无人值守批量起号」与「讲自己工程工作流/反例反思」。仅「运营词密度」（`CW-OPS-FAMILY-DENSITY`）依赖个人基线，无个人基线（使用参考基线）时由脚本降级为观察（`hypothesis`）；其余三项沿用脚本分级并结合语境复核。
 5. **反过度敏感自查（产出报告前必做）**：
    - 检查每条即将写出的警告是否误伤 `WL-MODEL-NAMES`、`WL-DEV-URLS`、`WL-PLATFORM-NAMES-SCREEN`、`WL-OWN-SITE-TOPBAR`、`WL-SELF-MEDIA-TOPIC` 或 `WL-PAID-PRO-INCOME-SCREEN`。属于正常展示且无交易冲突（`conflict` 非真）的项，移至「白名单放行」，不给删改建议。
 
