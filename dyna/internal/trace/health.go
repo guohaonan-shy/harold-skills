@@ -206,7 +206,7 @@ func RunHealth(opts HealthOptions, d Deps) (Health, error) {
 	}
 
 	rows := home.Projects(d.Env)
-	h.Projects, h.TrendAlerts = projectHealth(week, rows, !opts.NoGitHub)
+	h.Projects, h.TrendAlerts = projectHealth(week, rows, !opts.NoGitHub, since)
 	h.DynaAlerts = dynaAlerts(week, since)
 	h.BypassAlerts = bypassAlerts(week, since)
 	h.refsAvailable = len(res.References)
@@ -217,12 +217,16 @@ func RunHealth(opts HealthOptions, d Deps) (Health, error) {
 	return h, nil
 }
 
-// projectHealth is the numbers of each registered project over its sessions that loaded idea-loop, and the lines
-// they cross; a project with fewer than trendMinSessions sessions is listed but never flagged.
-func projectHealth(week []ScanSession, rows []home.ProjectRow, github bool) ([]HealthProject, []TrendAlert) {
+// projectHealth is the numbers of each registered project over its sessions that started in the window (falling back
+// to file mtime when a log has no timestamps) and loaded idea-loop, and the lines they cross; a project with fewer
+// than trendMinSessions sessions is listed but never flagged.
+func projectHealth(week []ScanSession, rows []home.ProjectRow, github bool, since time.Time) ([]HealthProject, []TrendAlert) {
 	by := map[string][]ScanSession{}
 	for _, s := range week {
 		if s.PluginVersion == nil {
+			continue
+		}
+		if !s.started.IsZero() && s.started.Before(since) {
 			continue
 		}
 		if row := matchProject(rows, s.Project); row != nil {
