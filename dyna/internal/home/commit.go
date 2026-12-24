@@ -136,18 +136,33 @@ func Commit(message string, files []string, cwd string, env Env) (CommitResult, 
 		return CommitResult{}, err
 	}
 
-	if _, err := must(gitRetry(realHome, append([]string{"add", "--"}, paths...)...), "git add "); err != nil {
-		return CommitResult{}, err
+	var normalPaths, forcedPaths []string
+	for _, rel := range paths {
+		if isListedDesignTmpFile(realHome, rel) {
+			forcedPaths = append(forcedPaths, rel)
+		} else {
+			normalPaths = append(normalPaths, rel)
+		}
+	}
+	if len(normalPaths) > 0 {
+		if _, err := must(gitRetry(realHome, append([]string{"--literal-pathspecs", "add", "--"}, normalPaths...)...), "git add "); err != nil {
+			return CommitResult{}, err
+		}
+	}
+	if len(forcedPaths) > 0 {
+		if _, err := must(gitRetry(realHome, append([]string{"--literal-pathspecs", "add", "-f", "--"}, forcedPaths...)...), "git add -f "); err != nil {
+			return CommitResult{}, err
+		}
 	}
 	sha := ""
-	status, err := must(git(realHome, 0, append([]string{"status", "--porcelain", "--"}, paths...)...), "git status ")
+	status, err := must(git(realHome, 0, append([]string{"--literal-pathspecs", "status", "--porcelain", "--"}, paths...)...), "git status ")
 	if err != nil {
 		return CommitResult{}, err
 	}
 	if status == "" {
 		lines = append(lines, "列出的文件没有改动，没提交")
 	} else {
-		if _, err := must(gitRetry(realHome, append([]string{"commit", "-q", "-m", message, "--"}, paths...)...), "git commit "); err != nil {
+		if _, err := must(gitRetry(realHome, append([]string{"--literal-pathspecs", "commit", "-q", "-m", message, "--"}, paths...)...), "git commit "); err != nil {
 			return CommitResult{}, err
 		}
 		if sha, err = must(git(realHome, 0, "rev-parse", "HEAD"), "git rev-parse "); err != nil {
@@ -193,7 +208,7 @@ func Commit(message string, files []string, cwd string, env Env) (CommitResult, 
 // itself, a file under it, or a directory above it (projects/<name>, projects). Only the files docs/ would hold
 // then count (docsScope): the ones this commit would add or change, read from the work tree, and the tracked ones
 // it leaves alone, read as HEAD holds them. A listed file the disk no longer has counts as gone; a draft nobody
-// listed, or a file git ignores, is not there.
+// listed, or a file git ignores (other than an explicitly listed existing file under docs/design/tmp/), is not there.
 //
 // What docs/ already has wrong in HEAD (a dead link of the same file to the same slug, a slug the same files share)
 // is not this commit's doing: it does not refuse the commit, it is only told in the lines returned.
@@ -205,12 +220,17 @@ func guardDocs(realHome string, rels []string) ([]string, error) {
 	// the pathspecs each project's docs/ is taken in by, in the order the projects first come up
 	var names []string
 	specs := map[string][]string{}
+	forced := map[string][]string{}
 	for _, rel := range rels {
 		for _, name := range projectsWhoseDocsAreTakenIn(realHome, rel) {
 			if _, ok := specs[name]; !ok {
 				names = append(names, name)
 			}
-			specs[name] = append(specs[name], listedPathspec(name, rel))
+			ps := listedPathspec(name, rel)
+			specs[name] = append(specs[name], ps)
+			if isListedDesignTmpFile(realHome, rel) {
+				forced[name] = append(forced[name], ps)
+			}
 		}
 	}
 	type rewrite struct{ file, text string }
@@ -221,7 +241,7 @@ func guardDocs(realHome string, rels []string) ([]string, error) {
 		if !isDir(docs) {
 			continue
 		}
-		scope, head, err := docsScope(realHome, name, specs[name])
+		scope, head, err := docsScope(realHome, name, specs[name], forced[name])
 		if err != nil {
 			return nil, err
 		}
@@ -359,16 +379,27 @@ func listedPathspec(project, rel string) string {
 	return docs
 }
 
+func isListedDesignTmpFile(realHome, rel string) bool {
+	parts := strings.Split(filepath.ToSlash(filepath.Clean(rel)), "/")
+	if len(parts) < 6 || parts[0] != "projects" || parts[2] != "docs" || parts[3] != "design" || parts[4] != "tmp" {
+		return false
+	}
+	info, err := os.Stat(filepath.Join(realHome, filepath.FromSlash(rel)))
+	return err == nil && !info.IsDir()
+}
+
 // docsScope is the files (relative to the project's docs/) that docs/ holds once a commit of the pathspecs is
 // made, each with where its text is read from:
 //   - under a pathspec: what `git add` of it would put in the commit (tracked, or untracked and not ignored) and
 //     the disk still has, read from the work tree. A listed file the disk no longer has is gone: the commit
 //     deletes it.
+//   - in forced: explicitly listed existing files under docs/design/tmp/, read from the work tree even when
+//     git ignores that directory.
 //   - not under any pathspec: what HEAD holds. `git commit -- <paths>` leaves such a file as HEAD has it, whatever
 //     another session did to it in the work tree since (edited, deleted, staged), so that is the text that counts.
 //
 // head is the files docs/ holds in HEAD, each read as HEAD holds it; nil when there is no commit yet.
-func docsScope(realHome, project string, pathspecs []string) (scope, head map[string]DocText, err error) {
+func docsScope(realHome, project string, pathspecs, forced []string) (scope, head map[string]DocText, err error) {
 	docsRel := "projects/" + project + "/docs"
 	scope = map[string]DocText{}
 	listed := func(f string) bool { return underAny(f, pathspecs) }
@@ -394,6 +425,15 @@ func docsScope(realHome, project string, pathspecs []string) (scope, head map[st
 			continue // in the index but gone from the disk: this commit deletes it
 		}
 		scope[strings.TrimPrefix(f, docsRel+"/")] = nil // nil: read from the work tree
+	}
+	for _, f := range forced {
+		if !strings.HasPrefix(f, docsRel+"/") {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(realHome, filepath.FromSlash(f))); err != nil {
+			continue
+		}
+		scope[strings.TrimPrefix(f, docsRel+"/")] = nil
 	}
 
 	if git(realHome, 0, "rev-parse", "--verify", "-q", "HEAD").code != 0 {
@@ -426,7 +466,7 @@ func docsScope(realHome, project string, pathspecs []string) (scope, head map[st
 func headTexts(realHome string, paths []string) (map[string]string, error) {
 	var want []string
 	for _, p := range paths {
-		if strings.HasSuffix(p, ".md") {
+		if isMarkdown(p) {
 			want = append(want, p)
 		}
 	}

@@ -40,7 +40,7 @@
    ```
 2. 「前端交互」的文字留着，去掉「待补图」标记；若重档生成了 `flows/` 静态路径图，可按场景贴进「前端交互」。spec 里还留着「设计方向」小节的，删掉，免得有两份真值。
 3. 核对：四项齐，参考指针（如有文件）打得开，`dyna spec check <docs>` 没有报这份 spec。
-4. 照 `idea-loop:wiki-conventions` 的「知识库落地」一次 `commit` 到 home：spec 目录，加交回的 `files`（参考板/Prototype 快照、`intent.md`、素材及人点头改动个人 `TASTE.md` 后写入的那一项）。消息 `design(<spec-slug>): 设计定稿`。设计过程产物不进代码分支。
+4. 照 `idea-loop:wiki-conventions` 的「知识库落地」一次 `commit` 到 home：spec 目录，加 `design-studio:design-overall` 交回的最终版具体文件清单 `files`（加人点头改动个人 `TASTE.md` 后写入的那一项；不传 `design/tmp/<设计名>/` 或 `canvas/` 整目录，也不带旧版画布与未用素材）。消息 `design(<spec-slug>): 设计定稿`。设计过程产物不进代码分支。
 
 ### 重档判档与改档
 
