@@ -6425,6 +6425,13 @@
           "description": "等待类型（必填）：release / external / other"
         },
         {
+          "name": "wait-repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "等待发版的仓库短名、owner/repo 或 git URL（--wait-for release 时必填）"
+        },
+        {
           "name": "workspace",
           "kind": "flag",
           "required": false,
@@ -6437,7 +6444,7 @@
       "command": "session blocked",
       "module": "session",
       "use": "blocked",
-      "summary": "列出 ~/.idea-loop/blocked.json 中被挡的工作区（按登记时间升序，可按 --wait-for 过滤）",
+      "summary": "列出 ~/.idea-loop/blocked.json 中被挡的工作区（按登记时间升序，可按 --wait-for / --wait-repo 过滤）",
       "caller": "session",
       "next": "",
       "args": [
@@ -6454,6 +6461,13 @@
           "required": false,
           "value": "string",
           "description": "按等待类型过滤：release / external / other"
+        },
+        {
+          "name": "wait-repo",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "按等待发版的仓库过滤（短名、owner/repo 或 git URL；严格排除无 waitRepo 的记录）"
         }
       ]
     },

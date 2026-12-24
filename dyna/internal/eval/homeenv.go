@@ -615,6 +615,49 @@ func ConnectOrigin(project, remote string) error {
 	return err
 }
 
+func bareRepoURL(bareDir string) string {
+	slashed := filepath.ToSlash(bareDir)
+	if !strings.HasPrefix(slashed, "/") {
+		return "file:///" + slashed
+	}
+	return "file://" + slashed
+}
+
+// ConnectFrozenOrigin creates a temporary bare repository containing only project's current HEAD
+// commit (as `main`), points `origin` fetches at it via local `url.<bare>.insteadOf` while keeping
+// `remote.origin.url` as remote and `pushurl` as noPushURL, and fetches `origin` once so
+// `refs/remotes/origin/main` exists immediately. Callers that run older `dyna` binaries in the
+// sandbox should also install InstallGitOriginShim so `git remote get-url origin` prints remote.
+func ConnectFrozenOrigin(project, remote, tmpBase string) (bareDir string, remove func(), err error) {
+	bareDir, err = WorkDirFor(tmpBase, "origin.git")
+	if err != nil {
+		return "", nil, err
+	}
+	cleanup := func() { RemoveWorkDir(bareDir) }
+	if _, err := gitCmd(bareDir, "init", "-q", "--bare", "-b", "main"); err != nil {
+		cleanup()
+		return "", nil, err
+	}
+	if _, err := gitCmd(project, "push", "-q", bareDir, "HEAD:refs/heads/main"); err != nil {
+		cleanup()
+		return "", nil, err
+	}
+	if err := ConnectOrigin(project, remote); err != nil {
+		cleanup()
+		return "", nil, err
+	}
+	bareURL := bareRepoURL(bareDir)
+	if _, err := gitCmd(project, "config", "--local", "url."+bareURL+".insteadOf", remote); err != nil {
+		cleanup()
+		return "", nil, err
+	}
+	if _, err := gitCmd(project, "fetch", "-q", "origin"); err != nil {
+		cleanup()
+		return "", nil, err
+	}
+	return bareDir, cleanup, nil
+}
+
 // PreparedHome describes the temporary home built for one side of a run.
 type PreparedHome struct {
 	Dir    string

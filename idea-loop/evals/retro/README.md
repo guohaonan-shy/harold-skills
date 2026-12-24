@@ -43,7 +43,7 @@ Only the plugin under test's files are swapped into the project copy and checked
 How it works:
 1. Copies the plugin into an isolated temporary directory and removes only the targeted file, directory, or markdown section to create the **"without" (不带)** side, while keeping the full plugin as the **"with" (带)** side. The working tree is never modified.
 2. Runs `--runs N` (default `3`) independent paired trials per case, each in its own isolated temp working directory and staged plugin directory.
-3. Reads each side's health via `dyna`'s `trace` package (stored on every trial as `trace.baseline` / `trace.ablated`) and audits the "with" side's reads of the ablated target file(s) from `plugin_files` (main session + sub-agents), flagging **0-read dead docs**.
+3. Reads each side's health via `dyna`'s `trace` package (stored on every trial as `trace.baseline` / `trace.ablated`) and audits the "with" side's reads of the ablated target file(s) across file reads (`plugin_files`, main session + sub-agents, including Bash lexical path extraction where any named path counts as a read), `Skill` tool calls (main session + sub-agents), and opening `/<plugin>:<skill>` slash commands, flagging **0-read dead docs**.
 4. Sends anonymous products A and B in a random order to the replay judge (Codex by default, falling back to Claude when Codex prints nothing or nothing a yes/no can be read from), which answers only the case's own yes/no question with a citation — no score. A run the judge gave no parsable yes/no for is left out; the result records how many runs counted.
 5. Counts, per case, how many times each side answered "yes" and sorts the case into one of four kinds (read as proportions when the count is not 3):
 
@@ -89,8 +89,8 @@ dyna eval ablate skills/uiux-design/references/design/slop.md \
 4. **Model-upgrade run over the representative set** (every case with `"core": true`; "without" drops each case's own `guards`, so no path or `--case`):
 
 ```bash
-dyna eval ablate --core --model <new model> --worktree "$PWD"   # --budget <USD> caps the run, default 150
-dyna eval ablate --last-run                                      # model and date of the previous run
+dyna eval ablate --core --model <new model> --worktree "$PWD" --home-repo ~/home   # --home-repo is required for cases with home_commit; --budget <USD> defaults to 150
+dyna eval ablate --last-run                                                          # model and date of the previous run
 ```
 
 ### Flags & Exit Codes

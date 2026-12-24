@@ -138,9 +138,9 @@ func (h Health) Summary() string {
 	case r.Model == "":
 		b.WriteString("  窗口里没有加载 idea-loop 的会话，不判\n")
 	case r.LastModel == nil:
-		fmt.Fprintf(&b, "  主力模型 %s；还没跑过换代对照：提醒手跑 /idea-loop:evolve\n", r.Model)
+		fmt.Fprintf(&b, "  主力模型 %s；还没跑过换代对照：新模型平替选型走 /idea-loop:model-bench，主力底线模型整体换代走 /idea-loop:evolve\n", r.Model)
 	case r.Needed:
-		fmt.Fprintf(&b, "  主力模型 %s，上次换代对照（%s）是 %s：提醒手跑 /idea-loop:evolve\n", r.Model, *r.LastDate, *r.LastModel)
+		fmt.Fprintf(&b, "  主力模型 %s，上次换代对照（%s）是 %s：新模型平替选型走 /idea-loop:model-bench，主力底线模型整体换代走 /idea-loop:evolve\n", r.Model, *r.LastDate, *r.LastModel)
 	default:
 		fmt.Fprintf(&b, "  主力模型 %s，和上次换代对照（%s）相同，不用提醒\n", r.Model, *r.LastDate)
 	}

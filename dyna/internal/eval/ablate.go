@@ -2,6 +2,7 @@ package eval
 
 import (
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -17,10 +18,11 @@ import (
 const DefaultAblationRuns = 3
 
 var (
-	winDriveRe      = regexp.MustCompile(`^[A-Za-z]:`)
-	leadingDotSlRe  = regexp.MustCompile(`^(?:\./)+`)
-	atxHeadingRe    = regexp.MustCompile(`^(#{1,6})\s+(.*?)\s*$`)
-	headingPrefixRe = regexp.MustCompile(`^#{1,6}\s+`)
+	winDriveRe        = regexp.MustCompile(`^[A-Za-z]:`)
+	leadingDotSlRe    = regexp.MustCompile(`^(?:\./)+`)
+	atxHeadingRe      = regexp.MustCompile(`^(#{1,6})\s+(.*?)\s*$`)
+	headingPrefixRe   = regexp.MustCompile(`^#{1,6}\s+`)
+	entrySlashSkillRe = regexp.MustCompile(`^\s*/([A-Za-z0-9._-]+:[A-Za-z0-9._-]+)(?:\s|$)`)
 )
 
 func fmtFloat(n float64) string {
@@ -321,31 +323,117 @@ func PrepareAblatedPlugin(o PrepareAblatedPluginOptions) (PreparedAblatedPlugin,
 	}, nil
 }
 
-// ReadAudit holds per-run read counts of ablated target files from trace.Session.PluginFiles.
+// ReadAudit holds per-run read counts of ablated target files: direct file reads (including Bash
+// lexical path extraction, where any named path counts as a read), plus main-session and sub-agent
+// Skill tool loads and opening "/<plugin>:<skill>" slash commands when mapped by skillFiles.
 type ReadAudit struct {
 	TotalReads int            `json:"totalReads"`
 	ByFile     map[string]int `json:"byFile"`
 	HitFiles   []string       `json:"hitFiles"`
 }
 
+// BuildSkillFileMap scans pluginDir/skills for SKILL.md files (skills/<skill>/SKILL.md and
+// skills/<category>/<skill>/SKILL.md) and maps "<plugin>:<skill>" to the plugin-relative path.
+func BuildSkillFileMap(pluginDir string) map[string]string {
+	out := map[string]string{}
+	if pluginDir == "" {
+		return out
+	}
+	pluginName := manifestNameOf(pluginDir)
+	if pluginName == "" {
+		pluginName = filepath.Base(filepath.Clean(pluginDir))
+	}
+	skillsRoot := filepath.Join(pluginDir, "skills")
+	_ = filepath.WalkDir(skillsRoot, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			if d.Name() == ".git" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.Name() != "SKILL.md" {
+			return nil
+		}
+		rel, err := filepath.Rel(pluginDir, p)
+		if err != nil {
+			return nil
+		}
+		rel = filepath.ToSlash(rel)
+		parts := strings.Split(rel, "/")
+		if (len(parts) != 3 && len(parts) != 4) || parts[0] != "skills" {
+			return nil
+		}
+		skillName := parts[len(parts)-2]
+		out[pluginName+":"+skillName] = rel
+		return nil
+	})
+	return out
+}
+
+// EntrySlashSkill returns the qualified skill name when prompt opens with "/<plugin>:<skill>".
+func EntrySlashSkill(prompt string) string {
+	m := entrySlashSkillRe.FindStringSubmatch(prompt)
+	if m == nil {
+		return ""
+	}
+	return m[1]
+}
+
 // AuditTranscriptReads counts how many times each ablated target file was read in tr.PluginFiles
 // (main session and sub-agents combined).
 func AuditTranscriptReads(tr *trace.Session, targetFiles []string) ReadAudit {
+	return AuditTranscriptReadsWithSkills(tr, targetFiles, nil, "")
+}
+
+// AuditTranscriptReadsWithSkills counts target file reads from tr.PluginFiles (including Bash lexical
+// path extraction, where any named path counts as a read) together with Skill tool loads (main
+// session and sub-agents, excluding loads in tr.InferredSkills that are already counted via
+// tr.PluginFiles) and an opening "/<plugin>:<skill>" slash command mapped via skillFiles.
+func AuditTranscriptReadsWithSkills(tr *trace.Session, targetFiles []string, skillFiles map[string]string, prompt string) ReadAudit {
 	list := uniqueStrings(targetFiles)
 	sort.Strings(list)
-	var pluginFiles map[string]int
-	if tr != nil {
-		pluginFiles = tr.PluginFiles
-	}
 	byFile := make(map[string]int, len(list))
+	if tr != nil {
+		for _, f := range list {
+			byFile[f] += tr.PluginFiles[f]
+		}
+		if len(skillFiles) > 0 {
+			for skill, n := range tr.Skills {
+				explicit := n - tr.InferredSkills[skill]
+				if explicit <= 0 {
+					continue
+				}
+				if rel, ok := skillFiles[skill]; ok {
+					if _, want := byFile[rel]; want {
+						byFile[rel] += explicit
+					}
+				}
+			}
+			for skill, n := range tr.Subagents.Skills {
+				if rel, ok := skillFiles[skill]; ok {
+					if _, want := byFile[rel]; want {
+						byFile[rel] += n
+					}
+				}
+			}
+		}
+	}
+	if len(skillFiles) > 0 {
+		if entry := EntrySlashSkill(prompt); entry != "" {
+			if rel, ok := skillFiles[entry]; ok {
+				if _, want := byFile[rel]; want {
+					byFile[rel]++
+				}
+			}
+		}
+	}
 	hitFiles := []string{}
 	totalReads := 0
 	for _, f := range list {
-		n := 0
-		if pluginFiles != nil {
-			n = pluginFiles[f]
-		}
-		byFile[f] = n
+		n := byFile[f]
 		totalReads += n
 		if n > 0 {
 			hitFiles = append(hitFiles, f)

@@ -10,7 +10,7 @@
 |---|---|
 | `开 issue：健康度` | 按类开，每类一条：这一节里同类的行并成一个 issue，标题照下面的表。照 `idea-loop:issues` 的「开一个 issue」跑 `dyna issues new <projectDir>/docs <这一类的标题> <正文文件> --repo=guohaonan-shy/harold-skills`（它按标题查重）：正文逐行写这一类每一行的对象、发现、证据，和这是 `dyna trace health` 周常巡检出的。它报已有同标题的 open issue #N，就把同样的内容用 `dyna issues note <projectDir>/docs <N> <正文文件>` 评论在 #N 上，不另开 |
 | `提名消融` | 把「证据」里的文件逐个记进本次汇报的「减法消融候选」，每个附 `dyna eval ablate <路径>` 手跑提示；再照上一行的开法汇总开一条 issue，标题 `健康度：30 天零读取的 reference`，列全部路径和命令，不逐个文件开。不删文件，不跑消融 |
-| `提醒换代` | 本次汇报单列「换代对照提醒」：当前主力模型、上次换代对照的模型和日期（或还没跑过），提示人手跑 `/idea-loop:evolve`。不开 issue，不跑对照 |
+| `提醒换代` | 本次汇报单列「换代对照提醒」：当前主力模型、上次换代对照的模型和日期（或还没跑过），明确区分入口——新模型平替选型走 `/idea-loop:model-bench`，主力底线模型整体换代再走 `/idea-loop:evolve`。不开 issue，不跑对照 |
 | `仅记录` | 数字已在快照里；本次汇报的健康度摘要带一句，不开 issue |
 
 `开 issue：健康度` 的行按「对象」的开头分类：

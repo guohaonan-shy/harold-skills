@@ -60,7 +60,7 @@ func ablateCommand(d Deps) *cobra.Command {
   带全是、不带部分是 → 不定，保留（不列可删）
   带不全是 → 退化候选
 
-另通过 trace 数「带」那边对目标文件的实际读取次数，0 次的标为死文档信号。写 ablation-result.json 与 ablation-report.md。
+另数「带」那边对目标文件的读取次数，合并文件读取（含 Bash 词法路径提取，命令行点名即计）、主会话与子代理 Skill 工具调用，以及以 /<插件>:<skill> 开场的入口斜杠命令加载，0 次的标为死文档信号。写 ablation-result.json 与 ablation-report.md。
 
 用例可写 guards（这个用例守的规则：插件内文件路径，或 {"path","section"}，数组）和 core（true 表示进换代代表集）；形状不对算格式错。
 
@@ -345,9 +345,12 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 			if err != nil {
 				return nil, err
 			}
-			if err := ConnectOrigin(project, HomeRemote(OriginOf(t.Repo), projName)); err != nil {
+			originRemote := HomeRemote(OriginOf(t.Repo), projName)
+			originBareDir, removeOrigin, err := ConnectFrozenOrigin(project, originRemote, tmpBase)
+			if err != nil {
 				return nil, err
 			}
+			defer removeOrigin()
 			sideDyna := opts.AfterDyna
 			h, err := PrepareHome(PrepareHomeOptions{
 				Case:      c,
@@ -371,6 +374,27 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 				return nil, err
 			}
 			defer removeDyna()
+			sideEnv, ghBinDir, removeGh, err := InstallGhShim(sideEnv, dynaBinDir, tmpBase)
+			if err != nil {
+				return nil, err
+			}
+			defer removeGh()
+			if dynaBinDir == "" {
+				dynaBinDir = ghBinDir
+			}
+			sideEnv, gitBinDir, removeGit, err := InstallGitOriginShim(sideEnv, dynaBinDir, tmpBase, originBareDir, originRemote)
+			if err != nil {
+				return nil, err
+			}
+			defer removeGit()
+			if dynaBinDir == "" {
+				dynaBinDir = gitBinDir
+			}
+			sideEnv, shellDir, removeShell, err := InstallShellPathShim(sideEnv, dynaBinDir, tmpBase)
+			if err != nil {
+				return nil, err
+			}
+			defer removeShell()
 			var baseSHA string
 			var stagedCodex *StagedCodexHome
 			switch harness {
@@ -408,7 +432,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 			}
 			ghConfigDir, _ := envLookup(p.ChildEnv, "GH_CONFIG_DIR")
 			allowPaths := []string{project, h.Dir, stagedDir, dynaBinDir}
-			readOnlyAllowPaths := []string{ghConfigDir, p.MCPConfig}
+			readOnlyAllowPaths := []string{ghConfigDir, p.MCPConfig, originBareDir, shellDir}
 			if stagedCodex != nil {
 				allowPaths = append(allowPaths, stagedCodex.CodexHome)
 				if stagedCodex.PluginCache != "" {
@@ -588,7 +612,7 @@ func (d Deps) executeAblationTrial(opts AblateOptions, t resolvedTargets, c Case
 			}
 			if s.side == "baseline" {
 				traces.Baseline = &session
-				ra := AuditTranscriptReads(traces.Baseline, p.Ablated.TargetFiles)
+				ra := AuditTranscriptReadsWithSkills(traces.Baseline, p.Ablated.TargetFiles, BuildSkillFileMap(s.plugin), c.Prompt)
 				baselineReads = &ra
 				_ = writeJSONFile(filepath.Join(dir, "read-audit.json"), baselineReads)
 				if (harness == HarnessAgy || harness == HarnessCodex) && sum.Digest.Result.Cost == nil {
