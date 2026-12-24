@@ -607,19 +607,16 @@ func TestRetroAblationUnit(t *testing.T) {
 			t.Fatalf("hitFiles = %v, want %v", audit.HitFiles, wantHits)
 		}
 
-		// Subagent Skill call maps to its SKILL.md target when audited.
 		subAudit := AuditTranscriptReadsWithSkills(tr, []string{"skills/engineering/implement/SKILL.md"}, skillFiles, "自然语言")
 		if subAudit.TotalReads != 1 || subAudit.ByFile["skills/engineering/implement/SKILL.md"] != 1 {
 			t.Fatalf("expected subagent Skill call to count, got %+v", subAudit)
 		}
 
-		// Opening /idea-loop:pr-review does not mark unread evidence/SKILL.md as read.
 		evAudit := AuditTranscriptReadsWithSkills(traceOfEvents(t, nil, ablateRoots, []string{"idea-loop"}), []string{"skills/productivity/evidence/SKILL.md"}, skillFiles, "/idea-loop:pr-review PR #397")
 		if evAudit.TotalReads != 0 || evAudit.ByFile["skills/productivity/evidence/SKILL.md"] != 0 {
 			t.Fatalf("expected evidence/SKILL.md to remain 0, got %+v", evAudit)
 		}
 
-		// ReadAudit JSON shape stays backward-compatible.
 		raw, err := json.Marshal(audit)
 		if err != nil {
 			t.Fatal(err)
