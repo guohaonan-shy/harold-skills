@@ -63,6 +63,7 @@ test('交互浏览器: the table row is the browser the agent shares with the hu
   assert.ok(row, 'no 交互浏览器 row');
   assert.match(row, /人面前/);
   assert.match(row, /登录态/);
+  assert.match(row, /用完关闭自用页/);
   assert.match(row, /\| 退路[^|]*\|$/);
 });
 
@@ -122,6 +123,14 @@ test('bundled Orca descriptions pass `dyna runtime check`, resolve in an empty h
     assert.notEqual(red.status, 0);
     assert.match(red.stdout + red.stderr, /子代理/);
 
+    const noClose = read('orca.md').replace(/^- \*\*关页面\*\*.*\n/m, '');
+    const noClosePath = join(root, 'no-close-orca.md');
+    writeFileSync(noClosePath, noClose);
+    const redNoClose = runDyna(['runtime', 'check', noClosePath], { env: baseEnv, cwd: work });
+    assert.notEqual(redNoClose.status, 0);
+    assert.match(redNoClose.stdout + redNoClose.stderr, /交互浏览器/);
+    assert.match(redNoClose.stdout + redNoClose.stderr, /关页面/);
+
     for (const file of ['orca.md', 'orca-antigravity.md', 'orca-codex.md']) {
       const ok = runDyna(['runtime', 'check', join(dir, file)], { env: baseEnv, cwd: work });
       assert.equal(ok.status, 0, `${file}: ${ok.stdout}${ok.stderr}`);
@@ -178,6 +187,17 @@ test('bundled Orca descriptions pass `dyna runtime check`, resolve in an empty h
     assert.equal(codexInject.status, 0, codexInject.stderr);
     assert.ok(codexInject.stdout.length > 0 && codexInject.stdout.length < HOOK_OUTPUT_LIMIT, `orca-codex inject length ${codexInject.stdout.length}`);
     assert.ok(!codexInject.stdout.includes('${CLAUDE_PLUGIN_ROOT}'), 'plugin root placeholder must be expanded');
+    for (const [label, injected] of [['orca', orcaInject.stdout], ['orca-antigravity', agyInject.stdout], ['orca-codex', codexInject.stdout]]) {
+      assert.match(injected, /orca goto --url <地址> --page <id>/, `${label}: inject reference missing orca goto reuse`);
+      assert.match(injected, /orca wait --text "<文字>" --page <id> --json/, `${label}: inject reference missing orca wait --page <id>`);
+      assert.match(injected, /orca full-screenshot --page <id>/, `${label}: inject reference missing orca full-screenshot --page <id>`);
+      assert.match(injected, /orca tab close --page <id>/, `${label}: inject reference missing orca tab close`);
+      assert.match(injected, /browserPageId/, `${label}: inject reference missing browserPageId`);
+      assert.match(injected, /展示页/, `${label}: inject reference missing 展示页 distinction`);
+      assert.match(injected, /自用页/, `${label}: inject reference missing 自用页 distinction`);
+      assert.match(injected, /留给人自己关/, `${label}: inject reference missing keep-for-human rule`);
+      assert.match(injected, /不按 `--index`/, `${label}: inject reference missing --index ban`);
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -201,6 +221,17 @@ test('the example item of the spec is in the template: 会话管理 → 开一�
   const line = capabilitiesMd.split('\n').find((l) => l.startsWith('- **开一个 issue 会话**'));
   assert.ok(line, 'no 开一个 issue 会话 item');
   for (const word of ['worktree', '标题「<仓库名>#<号> <标题>」', '分组名', 'prompt', '会话 id', '例外一']) assert.ok(line.includes(word), word);
+});
+
+test('capability template 交互浏览器 distinguishes display vs self-use tabs, reuses by root domain, and requires 关页面', () => {
+  const start = capabilitiesMd.indexOf('\n### 交互浏览器\n');
+  assert.ok(start >= 0, 'no ### 交互浏览器 section');
+  const rest = capabilitiesMd.slice(start + 1);
+  const end = rest.search(/\n### /);
+  const section = rest.slice(0, end < 0 ? undefined : end);
+  assert.match(section, /- \*\*把一页摆给人看\*\*[^\n]*单独新开[^\n]*不与自用页混用[^\n]*留给人自己关/);
+  assert.match(section, /- \*\*开页面\*\*[^\n]*按根域名[^\n]*原地跳转复用[^\n]*不动人已有的标签页/);
+  assert.match(section, /- \*\*关页面\*\*[^\n]*传入：[^\n]*顺序查多站看完一站即关[^\n]*不动人自己开的页签与摆给人看的页签/);
 });
 
 /** A description made only of the template's own shape: a marker line and every capability answered 「没有」. */
@@ -249,7 +280,12 @@ test('every bundled description\'s 「浏览器」 points at runtime/playwright-
       assert.doesNotMatch(browser.stdout, /mcp__playwright/, `${name}: 「浏览器」 still names a Playwright MCP tool`);
       const shared = runDyna(['runtime', 'show', '交互浏览器'], { env: { ...env, ...extra }, cwd: root });
       assert.equal(shared.status, 0, `${name}: ${shared.stderr}`);
-      assert.match(shared.stdout, /把一页摆给人看[^\n]*orca tab create/, `${name}: 「交互浏览器」 lacks showing a page with orca tab create`);
+      assert.match(shared.stdout, /把一页摆给人看[^\n]*单独新开[^\n]*orca tab create/, `${name}: 「交互浏览器」 lacks showing a page with orca tab create`);
+      assert.match(shared.stdout, /开页面[^\n]*按根域名[^\n]*orca goto --url <地址> --page <id>/, `${name}: 「交互浏览器」 lacks root-domain reuse with orca goto`);
+      assert.match(shared.stdout, /读页面[^\n]*orca wait --text "<文字>" --page <id> --json/, `${name}: 「交互浏览器」 lacks orca wait --page <id>`);
+      assert.match(shared.stdout, /截图[^\n]*orca full-screenshot --page <id>/, `${name}: 「交互浏览器」 lacks orca full-screenshot --page <id>`);
+      assert.match(shared.stdout, /关页面[^\n]*orca tab close --page <id>/, `${name}: 「交互浏览器」 lacks closing with orca tab close --page`);
+      assert.match(shared.stdout, /留给人自己关/, `${name}: 「交互浏览器」 lacks keeping display/human tabs open`);
     }
   } finally {
     rmSync(root, { recursive: true, force: true });

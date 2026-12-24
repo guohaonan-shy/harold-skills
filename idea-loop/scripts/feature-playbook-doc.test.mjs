@@ -56,6 +56,14 @@ test('feature playbook covers recognition rules, five steps with step-1 done con
   assert.match(stepsBlock, /覆盖 issue 原文[^\n]*核心功能分叉/);
   assert.match(stepsBlock, /不要在调研前[^\n]*砍掉[^\n]*跳过[^\n]*调研/);
   assert.match(stepsBlock, /发第一轮题前必须先实际调用『交互浏览器』或『浏览器』/);
+  const hardGate2 = stepsBlock.split('\n').find((l) => l.trimStart().startsWith('- **硬门禁 2')) ?? '';
+  assert.ok(hardGate2, 'has 「硬门禁 2」 clause');
+  assert.match(hardGate2, /用『交互浏览器』实访时照它的「开页面」复用自用页签，看完按「关页面」关掉（需人接手登录的页面除外）/);
+  assert.doesNotMatch(
+    hardGate2,
+    /按根域名|每站最多开\s*1\s*个/,
+    'hard gate 2 points to interactive browser 「开页面」 instead of duplicating the per-root-domain tab limit',
+  );
   assert.match(stepsBlock, /延迟加载/);
   assert.match(stepsBlock, /仅靠网页搜索[^\n]*不算完成第 1 步/);
   assert.match(stepsBlock, /实访记录[^\n]*<docs>\/raw\//);

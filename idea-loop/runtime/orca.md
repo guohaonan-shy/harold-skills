@@ -59,15 +59,16 @@ Claude Code 自带 `CronCreate` / `CronList` / `CronDelete`（先 `ToolSearch` �
 
 ## 交互浏览器
 
-用 Orca 内置浏览器（带 Orca 里的登录态，可从 Chrome/Edge 导入 cookie；Google 登录需在 Orca 直登）。SSH 工作区的前提与 `desktop_browser_bridge_unavailable` 排障见「把一页摆给人看」下两条。
+用 Orca 内置浏览器（带 Orca 里的登录态，可从 Chrome/Edge 导入 cookie；Google 登录需在 Orca 直登）。分展示页（摆给人看/等人接手，留给人关）与自用页（agent 借登录态自查，用完关闭）。SSH 工作区的前提与 `desktop_browser_bridge_unavailable` 排障见「把一页摆给人看」下两条。
 
-- **把一页摆给人看**：本地文件先 `dyna serve` 或 `python3 -m http.server <port>`，再用 Orca 内置浏览器打开：`orca tab create --url <地址> --worktree path:<会话自己的 worktree> --json`（切前景加 `orca tab switch`）；打不开则截图经「发文件给人」发出并说明看不到交互。
+- **把一页摆给人看**：单独新开、不与自用页混用，留给人自己关。本地文件先 `dyna serve` 或 `python3 -m http.server <port>`，再用 `orca tab create --url <地址> --worktree path:<会话自己的 worktree> --json` 打开（切前景加 `orca tab switch`）；打不开则截图经「发文件给人」发出并说明看不到交互。
   - SSH 工作区：访问远端 `localhost` 需开启 Settings → Browser → Browse through SSH workspace hosts（不行用 Ports 转发），且已开 SSH CLI 控制权限。
   - SSH 工作区：报 `desktop_browser_bridge_unavailable` 先比版本——远端看 `orca status --json` 的 `runtime.appVersion`（或 `~/.orca-remote/orcad-active.json` 的 `activeAppVersion`），桌面端看 Orca → About；不一致则在桌面端终端跑 `orca environment update --environment <主机名> --force --yes --json`（会重启远端 orcad，静态服务需重启）。升级报「couldn't confirm the current server exited」时，查 `~/.orca-remote/orcad-<activeVersion>/.orcad-pid` 是否缺失，缺失则把 `orca status` 的 `app.pid`（`~/.orca/orcad.lock` 的 `pid`）写入该文件（`echo <pid> > .orcad-pid`）后重试。
-- **开页面**：`orca tab create --url <地址> --worktree path:<会话自己的 worktree> --json`（指定登录态加 `--profile <profile>`，`orca tab profile list --json` 列出）。
-- **读页面**：`orca snapshot --worktree path:<会话自己的 worktree> --json`（或 `--page <id>`，得 `@e…` 引用）；等文字用 `orca wait --text "<文字>" --json`。
-- **填表**：`orca fill --element <@e…> --value "<值>" --json`、`orca click --element <@e…> --json`，每步后重 `snapshot`（防跳页加 `--expect-url <绝对地址>`）；登录页、验证码、支付页停下交给人。
-- **截图**：`orca screenshot --worktree path:<会话自己的 worktree> --json`（整页 `orca full-screenshot`）；SSH 工作区若本机读不到返回路径则走退路。
+- **开页面**：自用页按根域名每站最多开 1 个：`orca tab create --url <地址> --worktree path:<会话自己的 worktree> --json`（指定登录态加 `--profile <profile>`，`orca tab profile list --json` 列出），记住返回的 `browserPageId`；同根域名再查其他地址原地复用：`orca goto --url <地址> --page <id> --json`。
+- **读页面**：`orca snapshot --page <id> --json`（无自用页签标识时改用 `--worktree path:<会话自己的 worktree>`，得 `@e…` 引用）；等文字用 `orca wait --text "<文字>" --page <id> --json`。
+- **填表**：`orca fill --element <@e…> --value "<值>" --page <id> --json`、`orca click --element <@e…> --page <id> --json`，每步后重 `snapshot`（防跳页加 `--expect-url <绝对地址>`）；登录页、验证码、支付页留给人接手与自己关。
+- **截图**：`orca screenshot --page <id> --json`（整页 `orca full-screenshot --page <id>`）；SSH 工作区若本机读不到返回路径则走退路。
+- **关页面**：自用页查完/截完即关（顺序查多站看完一站就关，需对照时用完逐个关）：`orca tab close --page <id> --json`。只传自己新建拿到的 `browserPageId`；不按 `--index` 或遍历关页签；展示页、登录/验证码/支付页与人开的页留给人自己关。
 - **被目标站拦住时**：目标站拦住 Orca 内置浏览器（如部分 Google 登录），改用 Claude in Chrome（`mcp__claude-in-chrome__*`，先 `ToolSearch` 加载）。
 
 ## 向人提问
