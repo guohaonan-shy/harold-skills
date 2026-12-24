@@ -23,16 +23,18 @@ const (
 
 // Event is the normalized fields read from one hook invocation's stdin.
 type Event struct {
-	Protocol  Protocol
-	Raw       []byte
-	EventName string
-	Cwd       string
-	ToolName  string
-	ToolID    string
-	Command   string
-	FilePath  string
-	MCPServer string
-	MCPTool   string
+	Protocol       Protocol
+	Raw            []byte
+	EventName      string
+	SessionID      string
+	TranscriptPath string
+	Cwd            string
+	ToolName       string
+	ToolID         string
+	Command        string
+	FilePath       string
+	MCPServer      string
+	MCPTool        string
 }
 
 var camelKeys = []string{
@@ -81,6 +83,8 @@ func ParseBytes(raw []byte) (Event, bool) {
 	}
 
 	ev.EventName = firstString(obj, "hookEventName", "hook_event_name")
+	ev.SessionID = firstString(obj, "conversationId", "session_id")
+	ev.TranscriptPath = firstString(obj, "transcriptPath", "transcript_path")
 	ev.Cwd = firstString(obj, "cwd")
 	if ev.Cwd == "" {
 		if arr, ok := obj["workspacePaths"].([]any); ok {

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"strings"
 	"time"
 
@@ -115,6 +116,7 @@ func Command(d Deps) *cobra.Command {
 		hook, _ := cmd.Flags().GetBool("hook")
 		var ev hookio.Event
 		cwd := d.cwd()
+		env, lookup := d.env(), d.lookupEnv()
 		if hook {
 			in := d.Stdin
 			if in == nil {
@@ -124,8 +126,9 @@ func Command(d Deps) *cobra.Command {
 			if d.Cwd == "" && ev.Cwd != "" {
 				cwd = ev.Cwd
 			}
+			env, lookup = withCodexHookEnv(env, lookup, ev)
 		}
-		text, err := InjectWithLookup(args[0], d.env(), d.lookupEnv(), cwd)
+		text, err := InjectWithLookup(args[0], env, lookup, cwd)
 		if err != nil {
 			return err
 		}
@@ -218,4 +221,79 @@ func Command(d Deps) *cobra.Command {
 
 	root.AddCommand(name, inject, show, check, recordCmd)
 	return root
+}
+
+const (
+	envCodexThreadID        = "CODEX_THREAD_ID"
+	envCodexHome            = "CODEX_HOME"
+	codexHookThreadFallback = "codex-hook"
+)
+
+func withCodexHookEnv(e home.Env, lookup home.LookupEnvFunc, ev hookio.Event) (home.Env, home.LookupEnvFunc) {
+	if ev.Protocol != hookio.ProtocolSnake {
+		return e, lookup
+	}
+	if strings.TrimSpace(e(envCodexThreadID)) != "" {
+		return e, lookup
+	}
+	if !isCodexHook(ev, e) {
+		return e, lookup
+	}
+	threadID := strings.TrimSpace(ev.SessionID)
+	if threadID == "" {
+		threadID = codexHookThreadFallback
+	}
+	wrappedEnv := func(k string) string {
+		if k == envCodexThreadID {
+			return threadID
+		}
+		return e(k)
+	}
+	wrappedLookup := func(k string) (string, bool) {
+		if k == envCodexThreadID {
+			return threadID, true
+		}
+		return lookup(k)
+	}
+	return wrappedEnv, wrappedLookup
+}
+
+func isCodexHook(ev hookio.Event, e home.Env) bool {
+	if isCodexTranscriptPath(ev.TranscriptPath) {
+		return true
+	}
+	codexPluginsPrefix := ""
+	if codexHome := normalizeSlashPath(e(envCodexHome)); codexHome != "" {
+		codexPluginsPrefix = strings.TrimRight(codexHome, "/") + "/plugins/"
+	}
+	for _, key := range []string{EnvPluginRoot, "CLAUDE_PLUGIN_ROOT", "PLUGIN_ROOT"} {
+		p := normalizeSlashPath(e(key))
+		if p == "" {
+			continue
+		}
+		if strings.Contains(p, "/.codex/plugins/") {
+			return true
+		}
+		if codexPluginsPrefix != "" && strings.HasPrefix(p, codexPluginsPrefix) {
+			return true
+		}
+	}
+	return false
+}
+
+func isCodexTranscriptPath(raw string) bool {
+	p := normalizeSlashPath(raw)
+	if p == "" {
+		return false
+	}
+	base := path.Base(p)
+	return strings.Contains(p, "/sessions/") && strings.HasPrefix(base, "rollout-") && strings.HasSuffix(base, ".jsonl")
+}
+
+func normalizeSlashPath(raw string) string {
+	p := strings.TrimSpace(raw)
+	if p == "" {
+		return ""
+	}
+	return path.Clean(strings.ReplaceAll(p, `\`, "/"))
 }
