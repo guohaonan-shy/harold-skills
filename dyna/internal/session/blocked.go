@@ -222,7 +222,7 @@ func blockCommand(d Deps) *cobra.Command {
 				if cmd.Flags().Changed("wait-repo") && strings.TrimSpace(rawWaitRepo) != "" {
 					return nexterr.Plain("--wait-repo 无效（规范化后为空），请传仓库短名、owner/repo 或 git URL")
 				}
-				return nexterr.Plain("--wait-for release 要 --wait-repo 指定等待发版的仓库（如 harold-skills）")
+				return nexterr.Plain("--wait-for release 要 --wait-repo 指定等待发版的仓库（如 my-repo）")
 			}
 			if cmd.Flags().Changed("wait-repo") && waitRepo == "" {
 				return nexterr.Plain("--wait-repo 无效（规范化后为空），请传仓库短名、owner/repo 或 git URL")
