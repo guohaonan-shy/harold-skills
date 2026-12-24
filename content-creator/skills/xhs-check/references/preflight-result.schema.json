@@ -1,0 +1,185 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "xhs-check preflight result",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "rules_version",
+    "verdict",
+    "exit_code",
+    "platform",
+    "mode",
+    "missing_channels",
+    "findings",
+    "whitelisted"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "enum": ["0.3.0"] },
+    "rules_version": { "type": ["string", "null"] },
+    "data_dir": { "type": "string" },
+    "legacy_data_dir_notice": { "type": ["string", "null"] },
+    "profile_loaded": { "type": "boolean" },
+    "baseline_source": { "type": "string", "enum": ["personal_history", "personal_init", "reference"] },
+    "baseline_samples": { "type": "integer", "minimum": 0 },
+    "unchecked": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["rule_id", "title", "reason"],
+        "properties": {
+          "rule_id": { "type": "string" },
+          "title": { "type": "string" },
+          "reason": { "type": "string" }
+        }
+      }
+    },
+    "screen_review": { "type": ["string", "null"] },
+    "verdict": { "type": "string", "enum": ["PASS", "WARN", "BLOCK"] },
+    "exit_code": { "type": "integer", "enum": [0, 10, 20] },
+    "platform": { "type": "string", "enum": ["xhs", "douyin", "channels", "bilibili", "youtube", "x", "all"] },
+    "mode": { "type": "string", "enum": ["carousel", "deep", "partial", "fast"] },
+    "missing_channels": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["video_ocr", "images_ocr", "cover_ocr", "desktop_edges"] }
+    },
+    "ocr_metadata": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/ocrMeta" }
+    },
+    "strict": { "type": "boolean" },
+    "conflicts": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
+    "review_required": { "type": "boolean" },
+    "stage": { "type": "string", "const": "script_evidence" },
+    "ops_skipped_for_derived": { "type": "boolean" },
+    "ops_skipped_warning": { "type": ["string", "null"] },
+    "inputs": {
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "account": { "type": "string" },
+        "publish_at": { "type": ["string", "null"] },
+        "srt": { "type": ["string", "null"] },
+        "video": { "type": ["string", "null"] },
+        "images": { "type": "array", "items": { "type": "string" } },
+        "cover": { "type": ["string", "null"] },
+        "cover_source": { "type": ["string", "null"], "enum": ["explicit", "slide_1", null] },
+        "derived_from": { "type": ["string", "null"] },
+        "no_ops": { "type": "boolean" },
+        "commercial_mode": { "type": "string", "enum": ["organic", "pugongying", "unreported"] },
+        "ocr_interval_s": { "type": ["number", "null"] }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "missing_channels": { "type": "array", "items": { "type": "string" } },
+        "ocr_errors": { "type": "integer", "minimum": 0 },
+        "subtitle_cues": { "type": "integer", "minimum": 0 },
+        "duration_s": { "type": "number" },
+        "ocr_frames": { "type": ["integer", "null"] },
+        "image_count": { "type": "integer", "minimum": 0 },
+        "images_ocr": { "type": "boolean" },
+        "cover_ocr": { "type": "boolean" },
+        "history_cases": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "features": { "type": "object" },
+    "baseline_ops_per_min": {
+      "type": "object",
+      "properties": {
+        "this": { "type": ["number", "null"] },
+        "ok_median": { "type": ["number", "null"] },
+        "ok_p90": { "type": ["number", "null"] },
+        "throttled_median": { "type": ["number", "null"] }
+      }
+    },
+    "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
+    "whitelisted": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
+    "timings": { "type": "object" }
+  },
+  "$defs": {
+    "ocrMeta": {
+      "type": "object",
+      "properties": {
+        "sampled": { "type": "integer", "minimum": 0 },
+        "regular_valid": { "type": "integer", "minimum": 0 },
+        "confidence_mean": { "type": ["number", "null"] },
+        "confidence_min": { "type": ["number", "null"] },
+        "errors": { "type": "array", "items": { "type": "object" } }
+      }
+    },
+    "sample": {
+      "type": "object",
+      "required": ["scope", "text"],
+      "properties": {
+        "scope": { "type": "string", "enum": ["title", "desc", "tags", "subtitle", "ocr", "cover", "ops", "inputs"] },
+        "text": { "type": "string" },
+        "t": { "type": ["string", "null"] },
+        "time_s": { "type": ["number", "null"] },
+        "image_index": { "type": ["integer", "null"], "minimum": 1 },
+        "filename": { "type": ["string", "null"] },
+        "label": { "type": ["string", "null"] },
+        "boxes": { "type": "array" },
+        "cue_ranges": { "type": "array" }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "required": [
+        "rule_id",
+        "layer",
+        "evidence_level",
+        "provenance",
+        "confidence_cap_pct",
+        "title",
+        "samples"
+      ],
+      "properties": {
+        "rule_id": { "type": "string" },
+        "detector": { "type": "string" },
+        "legacy_ids": { "type": "array", "items": { "type": "string" } },
+        "layer": {
+          "type": "string",
+          "enum": ["hard_block", "high_risk_empirical", "context_warn", "hypothesis", "falsified_whitelist"]
+        },
+        "evidence_level": {
+          "type": "string",
+          "enum": [
+            "平台明文规则",
+            "作者单账号观察",
+            "用户声明的平台禁令",
+            "待验证假设",
+            "平台审核回执",
+            "作者声明的提醒策略"
+          ]
+        },
+        "provenance": {
+          "type": "string",
+          "enum": [
+            "platform_text",
+            "author_observation",
+            "user_declared",
+            "internal_convention",
+            "heuristic",
+            "platform_policy"
+          ]
+        },
+        "confidence_cap_pct": { "type": "integer", "enum": [50, 70, 85] },
+        "scope": { "type": "array", "items": { "type": "string" } },
+        "title": { "type": "string" },
+        "action_hint": { "type": "string" },
+        "rationale": { "type": "string" },
+        "counterexamples": { "type": "array", "items": { "type": "string" } },
+        "provisional": { "type": "boolean" },
+        "review_reason": { "type": ["string", "null"] },
+        "baseline_note": { "type": ["string", "null"] },
+        "source": { "type": ["string", "null"] },
+        "trade_signal": { "type": "boolean" },
+        "yield_to_trade": { "type": "boolean" },
+        "conflict": { "type": "boolean" },
+        "metrics": { "type": "object" },
+        "samples": { "type": "array", "items": { "$ref": "#/$defs/sample" } }
+      }
+    }
+  }
+}
