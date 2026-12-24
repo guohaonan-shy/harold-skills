@@ -833,13 +833,13 @@ def main(argv=None) -> int:
         dd = core.DataDir(a.data_dir)
         a.profile_data = core.load_profile(a.profile or dd.profile)
         STATUS_THRESHOLDS = a.profile_data.get("status_thresholds") or {}
-        a.cases = a.cases or str(dd.cases)
-        core.ensure_writable_path(a.cases, "案例库路径")
+        cases_path = core.ensure_writable_path(a.cases or dd.cases, "案例库路径")
+        a.cases = str(cases_path)
         a.state_path = dd.state
         if a.cmd in ("recalibrate", "propose-rule"):
-            a.out_dir = a.out_dir or str(Path(a.state_path).parent if a.cmd == "recalibrate" else Path(a.cases).parent / "proposals")
-            core.ensure_writable_path(a.out_dir, "输出目录")
-        Path(a.cases).parent.mkdir(parents=True, exist_ok=True)
+            raw_out = a.out_dir or (Path(a.state_path).parent if a.cmd == "recalibrate" else cases_path.parent / "proposals")
+            a.out_dir = str(core.ensure_writable_path(raw_out, "输出目录"))
+        cases_path.parent.mkdir(parents=True, exist_ok=True)
         return {"add": cmd_add, "import-snapshot": cmd_import, "recalibrate": cmd_recalibrate,
                 "propose-rule": cmd_propose}[a.cmd](a)
     except (ValueError, OSError, KeyError) as exc:

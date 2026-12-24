@@ -498,23 +498,23 @@ def _rx(patterns) -> re.Pattern:
     return re.compile("|".join(f"(?:{p})" for p in patterns), re.I)
 
 
-def _text_scopes(doc: Doc, scopes, window=None) -> list[tuple[str, float | None, str]]:
+def _text_scopes(doc: Doc, scopes, window=None, norm_fn=norm) -> list[tuple[str, float | None, str]]:
     """返回 [(scope, 时间码, 文本)]。"""
     out = []
     t0, t1 = (window or [None, None])
     for s in scopes:
         if s == "title":
-            out.append(("title", None, norm(doc.title)))
+            out.append(("title", None, norm_fn(doc.title)))
         elif s == "desc":
             text = doc.desc if "tags" in scopes else doc.desc + " " + doc.tags
-            out.append(("desc", None, norm(text)))
+            out.append(("desc", None, norm_fn(text)))
         elif s == "tags":
-            out.append(("tags", None, norm(doc.tags)))
+            out.append(("tags", None, norm_fn(doc.tags)))
         elif s == "subtitle":
-            out += [("subtitle", c[0], norm(c[2])) for c in doc.cues
+            out += [("subtitle", c[0], norm_fn(c[2])) for c in doc.cues
                     if (t0 is None or c[0] >= t0) and (t1 is None or c[0] < t1)]
         elif s == "cover" and doc.cover:
-            out.append(("cover", None, norm(" ".join(l[0] for fr in doc.cover for l in fr["lines"]))))
+            out.append(("cover", None, norm_fn(" ".join(l[0] for fr in doc.cover for l in fr["lines"]))))
     return out
 
 
@@ -535,7 +535,15 @@ def _sample_loc(scope: str, t=None, fr: dict | None = None) -> dict:
     return {"scope": scope, "t": _fmt_t(t), "time_s": t}
 
 
-def _ocr_hits(doc: Doc, rx: re.Pattern, regions=None, window=None, join_lines=False):
+def _line_matches(text: str, rx: re.Pattern, norm_fn=norm, match_filter=None) -> bool:
+    nt = norm_fn(text)
+    if match_filter:
+        return any(match_filter(nt, m) for m in rx.finditer(nt))
+    return bool(rx.search(nt))
+
+
+def _ocr_hits(doc: Doc, rx: re.Pattern, regions=None, window=None, join_lines=False,
+              match_filter=None, norm_fn=norm):
     frames = []
     t0, t1 = (window or [None, None])
     carousel = is_carousel(doc)
@@ -543,9 +551,9 @@ def _ocr_hits(doc: Doc, rx: re.Pattern, regions=None, window=None, join_lines=Fa
         if not carousel and ((t0 is not None and fr["t"] < t0) or (t1 is not None and fr["t"] >= t1)):
             continue
         texts = [l[0] for l in fr["lines"] if not regions or region_of(l[1]) in regions]
-        m = [t for t in texts if rx.search(norm(t))]
+        m = [t for t in texts if _line_matches(t, rx, norm_fn, match_filter)]
         if not m and not regions and join_lines:
-            m = [t for t, boxes in adjacent_lines(fr) if len(boxes) > 1 and rx.search(norm(t))]
+            m = [t for t, boxes in adjacent_lines(fr) if len(boxes) > 1 and _line_matches(t, rx, norm_fn, match_filter)]
         if m:
             frames.append((fr, m[0][:60]))
     return frames
@@ -562,20 +570,43 @@ def _cover_frame(doc: Doc) -> dict | None:
     return fr if "image_index" in fr else None
 
 
+def _valid_dev_url_match(text: str, m: re.Match, host_rx: re.Pattern | None) -> bool:
+    matched = m.group()
+    if " " in matched:
+        return True
+    s, e = m.start(), m.end()
+    while s > 0 and text[s - 1].isascii() and (text[s - 1].isalnum() or text[s - 1] in ".-_"):
+        s -= 1
+    while e < len(text) and text[e].isascii() and (text[e].isalnum() or text[e] in ".-_"):
+        e += 1
+    if s > 0 and text[s - 1] == "/" and s >= 2 and text[s - 2].isascii() and text[s - 2] not in ":/ \t\n":
+        return False
+    token = text[s:e].rstrip(".")
+    if "." in token:
+        return bool(host_rx and host_rx.search(token))
+    return token.lower() == matched.lower()
+
+
 def eval_regex(rule, doc: Doc, ctx) -> dict | None:
     rx = _rx(rule["patterns"])
     if rule.get("exclude"):
         ex = _rx(rule["exclude"])
     else:
         ex = None
+    is_dev_urls = rule["id"] == "WL-DEV-URLS"
+    norm_fn = _norm_for_url if is_dev_urls else norm
+    dev_host_rx = _dev_host_rx(rule["patterns"]) if is_dev_urls else None
+    match_filter = (lambda t, m: _valid_dev_url_match(t, m, dev_host_rx)) if is_dev_urls else None
     th = rule.get("thresholds", {})
     window = th.get("window_s")
     carousel = is_carousel(doc)
     cover_fr = _cover_frame(doc) if carousel else None
     hits, samples, metrics = 0, [], {}
-    for scope, t, text in _text_scopes(doc, [s for s in rule["scope"] if s != "ocr"], window):
+    for scope, t, text in _text_scopes(doc, [s for s in rule["scope"] if s != "ocr"], window, norm_fn=norm_fn):
         for m in rx.finditer(text):
             if ex and ex.search(text):
+                continue
+            if match_filter and not match_filter(text, m):
                 continue
             hits += 1
             if carousel or len(samples) < 6:
@@ -588,7 +619,8 @@ def eval_regex(rule, doc: Doc, ctx) -> dict | None:
         text_ok = text_ok and dens >= th["min_per_min"]
     ocr_ok = False
     if "ocr" in rule["scope"] and doc.ocr:
-        fr_hits = _ocr_hits(doc, rx, th.get("regions"), window, th.get("join_lines", False))
+        fr_hits = _ocr_hits(doc, rx, th.get("regions"), window, th.get("join_lines", False),
+                            match_filter=match_filter, norm_fn=norm_fn)
         if ex:
             fr_hits = [x for x in fr_hits if not ex.search(norm(x[1]))]
         total_reg = max(len(regular_frames(doc.ocr)), 1)
@@ -622,9 +654,10 @@ _NEGATIVE = re.compile(r"不要|禁止|严禁|不应|不能|不允许|不建议|
 _DONT = re.compile(r"(?<![特区级类个分辨识告差性派鉴])别(?:再|去|来|随便|轻易)?$")
 
 _STAT_BEFORE = re.compile(r"(?:\d+(?:\.\d+)?[万千百十]?|[一二两三四五六七八九十百千万几多]+)[位名个人]$")
+_STAT_COUNT = r"(?:\d+(?:\.\d+)?[万千百十]?|[一二两三四五六七八九十百千万几多]+)[位名人个]"
 _STAT_AFTER = re.compile(
     r"^(?:人数|数量|总数|数|占比|收入|贡献|留存|复盘|增长|明细|构成|分布|规模|统计|变化|走势|"
-    r"(?:\d+(?:\.\d+)?[万千百十]?|[一二两三四五六七八九十百千万几多]+)[位名人个])"
+    r"(?:共|共计|合计|共有|累计|新增|已有|约|达|突破|超过|超|近|为|有|破|已)?" + _STAT_COUNT + r")"
 )
 _TRADE_CTA_BEFORE = re.compile(
     r"立即|马上|赶紧|赶快|快来|欢迎|邀请|请|点击|戳|前往|扫码|私信|下单|购买|付费|领取|解锁|开通|加入|加我|加微|支持|"
@@ -640,7 +673,7 @@ def _is_neutral_member_stat(full: str, m: re.Match) -> bool:
     if m.group() != "订阅会员":
         return False
     clause_before = re.split(r"[。！？!?；;，,\n]|:(?!//)", full[:m.start()])[-1]
-    clause_after = re.split(r"[。！？!?；;，,\n]|:(?!//)", full[m.end():])[0]
+    clause_after = re.split(r"[。！？!?；;，,\n]|:(?!//)", full[m.end():].removeprefix(":"))[0]
     if _TRADE_CTA_BEFORE.search(clause_before):
         return False
     sent_before = re.split(r"[。！？!?；;，,\n]", full[:m.start()])[-1]
@@ -1185,7 +1218,7 @@ def dev_url_patterns(rules: dict) -> list[str]:
 
 
 def _dev_host_rx(patterns) -> re.Pattern | None:
-    hosts = [p for p in (patterns or []) if isinstance(p, str) and r"\." in p]
+    hosts = [p for p in (patterns or []) if isinstance(p, str) and (r"\." in p or p.lower() == "localhost")]
     if not hosts:
         return None
     return re.compile(r"(?:^|\.)(?:" + "|".join(f"(?:{p})" for p in hosts) + r")$", re.I)

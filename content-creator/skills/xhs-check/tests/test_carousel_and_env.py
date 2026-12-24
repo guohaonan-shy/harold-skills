@@ -1685,6 +1685,16 @@ class TestDirectOfferDomainBoundaryStatsAndImport(unittest.TestCase):
             "立即订阅 ¥9.9每月",
             "立即订阅：9.9元/月",
             "立即购买（¥99/年）",
+            "$19 Buy now",
+            "$19.99/mo · Buy now",
+            "19 USD Purchase now",
+            "9.9元/月 立即订阅",
+            "¥99/年 立即购买",
+            "￥199/年 马上购买",
+            "199元起 购买授权",
+            "($19) Buy now",
+            "¥99/年：立即购买",
+            "9.9元/月立即订阅",
         ]
         for cta in blocked_ctas:
             with self.subTest(blocked=cta):
@@ -1698,13 +1708,18 @@ class TestDirectOfferDomainBoundaryStatsAndImport(unittest.TestCase):
 
         safe_lines = [
             "不要立即订阅 9.9元/月",
+            "不要 9.9元/月 立即订阅",
+            "9.9元/月 不要立即订阅",
             "请勿点击 Buy now $19",
+            "请勿点击 $19 Buy now",
             "系统不支持立即购买 ¥99/年",
             "这里不点 Buy now $19，仅做演示",
             "这篇教程介绍了如何配置 Buy now $19 按钮和回调逻辑",
+            "这篇教程介绍了如何配置 $19 Buy now 按钮样式和回调逻辑",
             "点击立即订阅 9.9元/月 后会跳转到支付页，本文仅做界面说明",
             "Buy now $19 to unlock all pro features and cloud sync",
             "立即订阅 9.9元/月 可以解锁更多功能，大家按需了解",
+            "9.9元/月 立即订阅 可以解锁更多功能，大家按需了解",
             "Buy now 按钮文案演示",
             "立即订阅 2",
             "Do not buy now $19",
@@ -1714,6 +1729,10 @@ class TestDirectOfferDomainBoundaryStatsAndImport(unittest.TestCase):
                 v_code, v_res = self._run_video([{"t": 0.0, "regular": True, "lines": [["acme.shop", [.1, .2, .4, .03]], [text, [.1, .3, .6, .03]]]}])
                 self.assertEqual(v_code, 0)
                 self.assertNotIn("HB-XHS-SCREEN-OFFSITE-PRODUCT", {f["rule_id"] for f in v_res["findings"]})
+
+                c_code, c_res = self._run_carousel([{"image_index": 1, "filename": "s1.png", "lines": [["acme.shop", [.1, .2, .4, .03]], [text, [.1, .3, .6, .03]]]}])
+                self.assertEqual(c_code, 0)
+                self.assertNotIn("HB-XHS-SCREEN-OFFSITE-PRODUCT", {f["rule_id"] for f in c_res["findings"]})
 
     def test_dev_host_exemptions_require_exact_domain_or_real_subdomain(self):
         disguised_domains = [
@@ -1821,6 +1840,15 @@ class TestDirectOfferDomainBoundaryStatsAndImport(unittest.TestCase):
             "2026年收入复盘：订阅会员 120 人",
             "今年订阅会员收入占总收入一半",
             "去年累计十位订阅会员",
+            "2026年收入复盘：订阅会员：100人",
+            "2026年收入复盘:订阅会员:100人",
+            "2026年收入复盘：订阅会员共100人",
+            "订阅会员累计 100 位",
+            "订阅会员：共 100 位",
+            "订阅会员共计50名",
+            "订阅会员已有 100 人",
+            "订阅会员突破 500 人",
+            "订阅会员约 30 位",
         ]
         for text in neutral_texts:
             with self.subTest(neutral=text):
@@ -1829,30 +1857,47 @@ class TestDirectOfferDomainBoundaryStatsAndImport(unittest.TestCase):
                 self.assertNotIn("HB-OFFSITE-TRADE-GUIDE", {f["rule_id"] for f in res["findings"]})
                 self.assertEqual(res["conflicts"], [])
 
-        for runner, frame in (
-            (self._run_video, [{"t": 0.0, "regular": True, "lines": [["2026年收入复盘：共 100 位订阅会员", [.1, .2, .6, .03]]]}]),
-            (self._run_carousel, [{"image_index": 1, "filename": "review.png", "lines": [["2026年收入复盘：共 100 位订阅会员", [.1, .2, .6, .03]]]}]),
+        for sample_text, expect_income_wl in (
+            ("2026年收入复盘：共 100 位订阅会员", True),
+            ("2026年收入复盘：订阅会员：100人", True),
+            ("2026年收入复盘：订阅会员共100人", True),
+            ("订阅会员累计 100 位", False),
         ):
-            code, res = runner(frame)
-            self.assertEqual(code, 0)
-            self.assertNotIn("HB-OFFSITE-TRADE-GUIDE", {f["rule_id"] for f in res["findings"]})
-            self.assertEqual(res["conflicts"], [])
-            wl_ids = {f["rule_id"] for f in res["whitelisted"]}
-            self.assertIn("WL-PAID-PRO-INCOME-SCREEN", wl_ids)
+            for runner, frame in (
+                (self._run_video, [{"t": 0.0, "regular": True, "lines": [[sample_text, [.1, .2, .6, .03]]]}]),
+                (self._run_carousel, [{"image_index": 1, "filename": "review.png", "lines": [[sample_text, [.1, .2, .6, .03]]]}]),
+            ):
+                with self.subTest(screen=sample_text, runner=runner.__name__):
+                    code, res = runner(frame)
+                    self.assertEqual(code, 0)
+                    self.assertNotIn("HB-OFFSITE-TRADE-GUIDE", {f["rule_id"] for f in res["findings"]})
+                    self.assertEqual(res["conflicts"], [])
+                    if expect_income_wl:
+                        wl_ids = {f["rule_id"] for f in res["whitelisted"]}
+                        self.assertIn("WL-PAID-PRO-INCOME-SCREEN", wl_ids)
 
         cta_texts = [
             "立即订阅会员",
+            "立即订阅会员：100人",
             "点击订阅会员",
             "欢迎订阅会员",
             "请订阅会员",
             "扫码订阅会员",
             "订阅会员即可解锁全部功能",
             "订阅会员 99 元/月",
+            "订阅会员：99元/月",
+            "订阅会员共99元/月",
+            "订阅会员仅 100 位",
+            "订阅会员满100人抽周边",
             "订阅会员",
             "已有 100 位订阅会员，点击订阅会员",
             "2026年收入复盘：共 100 位订阅会员，立即订阅会员",
+            "订阅会员：100人，立即订阅会员",
+            "订阅会员：100人：点击订阅会员",
             "已有 100 位订阅会员 acme.shop",
             "2026年收入复盘：已有 100 位订阅会员：https://acme.shop",
+            "2026年收入复盘：订阅会员：100人 acme.shop",
+            "2026年收入复盘：订阅会员：100人：https://acme.shop",
             "欢迎订阅本站会员",
             "已有 100 位订阅会员，但是立即订阅本站",
         ]
@@ -1888,6 +1933,135 @@ class TestDirectOfferDomainBoundaryStatsAndImport(unittest.TestCase):
         self.assertIn("WL-DEV-URLS", {f["rule_id"] for f in res["whitelisted"]})
         self.assertIn("CW-XHS-AI-COMPETITOR-UNREPORTED", {f["rule_id"] for f in res["findings"]})
         self.assertNotIn("images_ocr", res["missing_channels"])
+
+    def test_dev_urls_whitelist_enforces_domain_boundaries_and_keeps_real_dev_refs(self):
+        disguised = [
+            "github.com.acme.shop",
+            "api.github.com.acme.shop",
+            "github.acme.shop",
+            "www.github.acme.shop",
+            "github.io.acme.shop",
+            "my-github.com",
+            "localhost.acme.shop",
+            "www.localhost.acme.shop",
+            "127.0.0.1.acme.shop",
+            "huggingface.co.acme.shop",
+            "fake-huggingface.co",
+            "acme.vercel.app.shop",
+            "evilvercel.app",
+            "npmjs.com.acme.shop",
+            "npmjs.org.acme.shop",
+            "npm.acme.shop",
+            "npm-store.example",
+            "acme.shop/github.com",
+        ]
+        for text in disguised:
+            with self.subTest(disguised=text):
+                _, v_res = self._run_video([{"t": 0.0, "regular": True, "lines": [[text, [.1, .2, .5, .03]]]}])
+                self.assertNotIn("WL-DEV-URLS", {f["rule_id"] for f in v_res["whitelisted"]})
+
+                _, c_res = self._run_carousel([{"image_index": 1, "filename": "s1.png", "lines": [[text, [.1, .2, .5, .03]]]}])
+                self.assertNotIn("WL-DEV-URLS", {f["rule_id"] for f in c_res["whitelisted"]})
+
+                srt = self.tmp / "sub_disguised.srt"
+                srt.write_text(f"1\n00:00:00,000 --> 00:00:03,000\n{text}\n", encoding="utf-8")
+                out_file = self.tmp / "sub_disguised.json"
+                preflight.main([
+                    "--rules", RULES, "--data-dir", str(self.data), "--platform", "xhs",
+                    "--srt", str(srt), "--format", "json", "--out", str(out_file),
+                ])
+                s_res = json.loads(out_file.read_text(encoding="utf-8"))
+                self.assertNotIn("WL-DEV-URLS", {f["rule_id"] for f in s_res["whitelisted"]})
+
+        allowed = [
+            "github.com",
+            "api.github.com",
+            "user.github.io",
+            "www.npmjs.com",
+            "npmjs.org",
+            "huggingface.co",
+            "acme.vercel.app",
+            "localhost:3000",
+            "app.localhost",
+            "127.0.0.1:8000",
+            "pip install requests",
+            "打开 GitHub 看源码",
+            "npm run dev",
+            "github.com.",
+            "git@github.com:org/repo.git",
+            "github.com……acme.shop",
+        ]
+        for text in allowed:
+            with self.subTest(allowed=text):
+                _, v_res = self._run_video([{"t": 0.0, "regular": True, "lines": [[text, [.1, .2, .5, .03]]]}])
+                self.assertIn("WL-DEV-URLS", {f["rule_id"] for f in v_res["whitelisted"]})
+
+                _, c_res = self._run_carousel([{"image_index": 1, "filename": "s1.png", "lines": [[text, [.1, .2, .5, .03]]]}])
+                self.assertIn("WL-DEV-URLS", {f["rule_id"] for f in c_res["whitelisted"]})
+
+        mixed_code, mixed_res = self._run_carousel([
+            {"image_index": 1, "filename": "mixed.png", "lines": [["github.com，github.com.acme.shop", [.1, .2, .6, .03]], ["立即订阅", [.1, .3, .2, .03]]]}
+        ])
+        self.assertEqual(mixed_code, 20)
+        self.assertIn("WL-DEV-URLS", {f["rule_id"] for f in mixed_res["whitelisted"]})
+        mixed_hit = next(f for f in mixed_res["findings"] if f["rule_id"] == "HB-XHS-SCREEN-OFFSITE-PRODUCT")
+        self.assertIn("github.com.acme.shop", mixed_hit["samples"][0]["text"])
+
+    def test_record_outcome_expands_tilde_paths_outside_plugin_dir(self):
+        fake_home = self.tmp / "fake-home"
+        fake_home.mkdir()
+        env = dict(os.environ, HOME=str(fake_home), PYTHONDONTWRITEBYTECODE="1")
+        plugin_root = core.PLUGIN_ROOT
+        tilde_in_plugin = plugin_root / "~"
+        self.assertFalse(tilde_in_plugin.exists())
+
+        script = str(Path(HERE) / "record_outcome.py")
+        data_dir = self.tmp / "ro-data"
+        add_proc = subprocess.run(
+            [
+                sys.executable, script,
+                "--rules", RULES,
+                "--data-dir", str(data_dir),
+                "--cases", "~/custom/cases.jsonl",
+                "add", "--id", "tilde-case-1", "--title", "测试标题",
+            ],
+            cwd=str(plugin_root),
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(add_proc.returncode, 0, add_proc.stderr)
+        self.assertFalse(tilde_in_plugin.exists(), "不得在插件目录内创建字面 ~ 目录")
+        expanded_cases = fake_home / "custom" / "cases.jsonl"
+        self.assertTrue(expanded_cases.exists())
+        rows = [json.loads(line) for line in expanded_cases.read_text(encoding="utf-8").splitlines() if line.strip()]
+        self.assertEqual([r["id"] for r in rows], ["tilde-case-1"])
+
+        propose_proc = subprocess.run(
+            [
+                sys.executable, script,
+                "--rules", RULES,
+                "--data-dir", str(data_dir),
+                "--cases", "~/custom/cases.jsonl",
+                "propose-rule",
+                "--rule-id", "HY-TEST-TILDE",
+                "--title", "测试提案",
+                "--platforms", "xhs",
+                "--scope", "desc",
+                "--pattern", "测试结构",
+                "--observation", "脱敏观察描述",
+                "--throttled-topics", "1",
+                "--ok-topics", "2",
+                "--out-dir", "~/custom-out",
+            ],
+            cwd=str(plugin_root),
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(propose_proc.returncode, 0, propose_proc.stderr)
+        self.assertFalse(tilde_in_plugin.exists(), "不得在插件目录内创建字面 ~ 目录")
+        self.assertTrue((fake_home / "custom-out" / "HY-TEST-TILDE.json").exists())
 
 
 if __name__ == "__main__":
