@@ -56,6 +56,7 @@ test('feature playbook covers recognition rules, five steps with step-1 done con
   assert.match(stepsBlock, /覆盖 issue 原文[^\n]*核心功能分叉/);
   assert.match(stepsBlock, /不要在调研前[^\n]*砍掉[^\n]*跳过[^\n]*调研/);
   assert.match(stepsBlock, /发第一轮题前必须先实际调用『交互浏览器』或『浏览器』/);
+  assert.match(stepsBlock, /用『交互浏览器』实访时按根域名每站最多开 1 个自用页签（同站切页复用），看完即按『交互浏览器』的「关页面」关掉（需人接手登录的页面除外）/);
   assert.match(stepsBlock, /延迟加载/);
   assert.match(stepsBlock, /仅靠网页搜索[^\n]*不算完成第 1 步/);
   assert.match(stepsBlock, /实访记录[^\n]*<docs>\/raw\//);
