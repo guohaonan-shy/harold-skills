@@ -80,6 +80,7 @@ func TestSessionBlockMovesToBlockedAndWritesRegistryAtomically(t *testing.T) {
 	r := w.dyna(noCwd, "session", "block",
 		"--workspace", "/ws/811",
 		"--wait-for", "release",
+		"--wait-repo", "harold-skills",
 		"--reason", "等发版后验证",
 		"--host-action", "dyna setup",
 		"--on-resume", "验证新版本并标完成",
@@ -100,6 +101,7 @@ func TestSessionBlockMovesToBlockedAndWritesRegistryAtomically(t *testing.T) {
 		Issue      string `json:"issue"`
 		FromGroup  string `json:"fromGroup"`
 		WaitFor    string `json:"waitFor"`
+		WaitRepo   string `json:"waitRepo"`
 		Reason     string `json:"reason"`
 		HostAction string `json:"hostAction"`
 		OnResume   string `json:"onResume"`
@@ -107,8 +109,8 @@ func TestSessionBlockMovesToBlockedAndWritesRegistryAtomically(t *testing.T) {
 	}
 	decode(t, r, &got)
 	if got.Workspace != "/ws/811" || got.SessionID != "sess-811" || got.Issue != "811" ||
-		got.FromGroup != "in-progress" || got.WaitFor != "release" || got.Reason != "等发版后验证" ||
-		got.HostAction != "dyna setup" || got.OnResume != "验证新版本并标完成" {
+		got.FromGroup != "in-progress" || got.WaitFor != "release" || got.WaitRepo != "harold-skills" ||
+		got.Reason != "等发版后验证" || got.HostAction != "dyna setup" || got.OnResume != "验证新版本并标完成" {
 		t.Fatalf("unexpected block output: %+v", got)
 	}
 	if _, err := time.Parse(time.RFC3339, got.BlockedAt); err != nil {
@@ -126,7 +128,7 @@ func TestSessionBlockMovesToBlockedAndWritesRegistryAtomically(t *testing.T) {
 	if err := json.Unmarshal(raw, &stored); err != nil {
 		t.Fatalf("unmarshal blocked.json: %v", err)
 	}
-	if len(stored.Entries) != 1 || stored.Entries[0]["fromGroup"] != "in-progress" || stored.Entries[0]["workspace"] != "/ws/811" {
+	if len(stored.Entries) != 1 || stored.Entries[0]["fromGroup"] != "in-progress" || stored.Entries[0]["workspace"] != "/ws/811" || stored.Entries[0]["waitRepo"] != "harold-skills" {
 		t.Fatalf("unexpected stored entries: %+v", stored.Entries)
 	}
 
@@ -218,6 +220,7 @@ func TestSessionBlockIdempotentUpdateRefusesCorruptAndRollbacksOnConsoleError(t 
 	r = w2.dyna(noCwd, "session", "block",
 		"--workspace", "/ws/2",
 		"--wait-for", "release",
+		"--wait-repo", "harold-skills",
 		"--reason", "wait",
 		"--on-resume", "resume",
 		"--json")
@@ -238,6 +241,7 @@ func TestSessionBlockIdempotentUpdateRefusesCorruptAndRollbacksOnConsoleError(t 
 	r = w3.dyna(noCwd, "session", "block",
 		"--workspace", "/ws/3",
 		"--wait-for", "release",
+		"--wait-repo", "harold-skills",
 		"--reason", "wait",
 		"--on-resume", "resume",
 		"--json")
@@ -251,9 +255,9 @@ func TestSessionBlockIdempotentUpdateRefusesCorruptAndRollbacksOnConsoleError(t 
 	w4 := orcaWorld(t, "HOME", t.TempDir())
 	for _, args := range [][]string{
 		{"session", "block", "--workspace", "/ws/4", "--wait-for", "bogus", "--reason", "r", "--on-resume", "x"},
-		{"session", "block", "--workspace", "/ws/4", "--wait-for", "release", "--on-resume", "x"},
-		{"session", "block", "--workspace", "/ws/4", "--wait-for", "release", "--reason", "r"},
-		{"session", "block", "--workspace", "/ws/4", "--from", "blocked", "--wait-for", "release", "--reason", "r", "--on-resume", "x"},
+		{"session", "block", "--workspace", "/ws/4", "--wait-for", "release", "--wait-repo", "harold-skills", "--on-resume", "x"},
+		{"session", "block", "--workspace", "/ws/4", "--wait-for", "release", "--wait-repo", "harold-skills", "--reason", "r"},
+		{"session", "block", "--workspace", "/ws/4", "--from", "blocked", "--wait-for", "release", "--wait-repo", "harold-skills", "--reason", "r", "--on-resume", "x"},
 	} {
 		r = w4.dyna(noCwd, args...)
 		if r.code == 0 || len(w4.calls()) != 0 {
@@ -485,6 +489,7 @@ func TestSessionBlockAndUnblockConcurrentProcessesPreserveEntries(t *testing.T) 
 				"--from", "in-progress",
 				"--issue", fmt.Sprintf("%d", 100+i),
 				"--wait-for", "release",
+				"--wait-repo", "harold-skills",
 				"--reason", fmt.Sprintf("wait-%02d", i),
 				"--on-resume", fmt.Sprintf("resume-%02d", i),
 				"--json",
@@ -592,5 +597,282 @@ func TestSessionBlockAndUnblockConcurrentProcessesPreserveEntries(t *testing.T) 
 		if strings.HasSuffix(de.Name(), ".tmp") {
 			t.Fatalf("leftover temp file after concurrent writes: %s", de.Name())
 		}
+	}
+}
+
+func TestSessionBlockRequiresAndNormalizesWaitRepo(t *testing.T) {
+	userHome := t.TempDir()
+	w := orcaWorld(t, "HOME", userHome)
+	regPath := filepath.Join(userHome, ".idea-loop", "blocked.json")
+
+	for _, args := range [][]string{
+		{"session", "block", "--workspace", "/ws/a", "--wait-for", "release", "--reason", "等发版", "--on-resume", "继续", "--json"},
+		{"session", "block", "--workspace", "/ws/a", "--wait-for", "release", "--wait-repo", "", "--reason", "等发版", "--on-resume", "继续", "--json"},
+		{"session", "block", "--workspace", "/ws/a", "--wait-for", "release", "--wait-repo", "   ", "--reason", "等发版", "--on-resume", "继续", "--json"},
+		{"session", "block", "--workspace", "/ws/a", "--wait-for", "release", "--wait-repo", "/", "--reason", "等发版", "--on-resume", "继续", "--json"},
+		{"session", "block", "--workspace", "/ws/a", "--wait-for", "release", "--wait-repo", ".git", "--reason", "等发版", "--on-resume", "继续", "--json"},
+		{"session", "block", "--workspace", "/ws/a", "--wait-for", "release", "--wait-repo", "owner/.git", "--reason", "等发版", "--on-resume", "继续", "--json"},
+		{"session", "block", "--workspace", "/ws/a", "--wait-for", "release", "--wait-repo", "owner/.git/", "--reason", "等发版", "--on-resume", "继续", "--json"},
+		{"session", "block", "--workspace", "/ws/a", "--wait-for", "release", "--wait-repo", "git@github.com:", "--reason", "等发版", "--on-resume", "继续", "--json"},
+		{"session", "block", "--workspace", "/ws/a", "--wait-for", "external", "--wait-repo", "   ", "--reason", "等回复", "--on-resume", "继续", "--json"},
+		{"session", "block", "--workspace", "/ws/a", "--wait-for", "other", "--wait-repo", ".git", "--reason", "等条件", "--on-resume", "继续", "--json"},
+	} {
+		r := w.dyna(noCwd, args...)
+		if r.code == 0 || !strings.Contains(r.stderr, "--wait-repo") {
+			t.Fatalf("args %v: want non-zero error mentioning --wait-repo, got %+v", args, r)
+		}
+		if len(w.calls()) != 0 {
+			t.Fatalf("args %v: must not call console, got %q", args, w.calls())
+		}
+		if _, err := os.Stat(regPath); !os.IsNotExist(err) {
+			t.Fatalf("args %v: must not write blocked.json", args)
+		}
+	}
+
+	cases := []struct {
+		name string
+		raw  string
+		want string
+	}{
+		{"short", "harold-skills", "harold-skills"},
+		{"trimmed short", "  fish-agent  ", "fish-agent"},
+		{"owner repo", "guohaonan-shy/harold-skills", "harold-skills"},
+		{"owner repo trailing slash", "guohaonan-shy/harold-skills/", "harold-skills"},
+		{"https git", "https://github.com/guohaonan-shy/harold-skills.git", "harold-skills"},
+		{"https git trailing slash", "https://github.com/guohaonan-shy/harold-skills.git/", "harold-skills"},
+		{"ssh git", "git@github.com:guohaonan-shy/harold-skills.git", "harold-skills"},
+		{"ssh url", "ssh://git@github.com:22/guohaonan-shy/harold-skills.git", "harold-skills"},
+	}
+	for i, tc := range cases {
+		homeDir := t.TempDir()
+		wc := orcaWorld(t, "HOME", homeDir)
+		ws := fmt.Sprintf("/ws/norm-%d", i)
+		wc.answer("worktree-set", map[string]any{"worktree": orcaRow(ws, "issue/1", "app#1 A", "status-6")}, 0)
+		r := wc.dyna(noCwd, "session", "block",
+			"--workspace", ws,
+			"--from", "in-progress",
+			"--wait-for", "release",
+			"--wait-repo", tc.raw,
+			"--reason", "等发版",
+			"--on-resume", "继续",
+			"--json")
+		if r.code != 0 {
+			t.Fatalf("case %s (%q) failed: %+v", tc.name, tc.raw, r)
+		}
+		var got struct {
+			WaitRepo string `json:"waitRepo"`
+		}
+		decode(t, r, &got)
+		if got.WaitRepo != tc.want {
+			t.Fatalf("case %s (%q): waitRepo = %q, want %q", tc.name, tc.raw, got.WaitRepo, tc.want)
+		}
+
+		rText := wc.dyna(noCwd, "session", "block",
+			"--workspace", ws,
+			"--from", "in-progress",
+			"--wait-for", "release",
+			"--wait-repo", tc.raw,
+			"--reason", "等发版",
+			"--on-resume", "继续")
+		if rText.code != 0 {
+			t.Fatalf("case %s text output failed: %+v", tc.name, rText)
+		}
+		wantTag := "[release:" + tc.want + "]"
+		if !strings.Contains(rText.stdout, wantTag) {
+			t.Fatalf("case %s text output %q missing %q", tc.name, rText.stdout, wantTag)
+		}
+	}
+}
+
+func TestSessionBlockedFiltersStrictlyByWaitRepoAndDisplaysTag(t *testing.T) {
+	userHome := t.TempDir()
+	w := orcaWorld(t, "HOME", userHome)
+	regPath := filepath.Join(userHome, ".idea-loop", "blocked.json")
+
+	write(t, regPath, `{
+  "entries": [
+    {
+      "workspace": "/ws/legacy",
+      "sessionId": "sess-legacy",
+      "issue": "800",
+      "fromGroup": "in-progress",
+      "waitFor": "release",
+      "reason": "存量旧记录",
+      "onResume": "继续",
+      "blockedAt": "2026-12-20T01:00:00Z"
+    },
+    {
+      "workspace": "/ws/manual-owner-repo",
+      "sessionId": "sess-manual",
+      "issue": "878",
+      "fromGroup": "in-progress",
+      "waitFor": "release",
+      "waitRepo": "guohaonan-shy/harold-skills",
+      "reason": "手写 owner/repo 记录",
+      "onResume": "继续",
+      "blockedAt": "2026-12-21T01:00:00Z"
+    }
+  ]
+}`+"\n")
+
+	w.answer("worktree-set", map[string]any{"worktree": orcaRow("/ws/hs", "issue/877", "app#877", "status-6")}, 0)
+	if r := w.dyna(noCwd, "session", "block",
+		"--workspace", "/ws/hs",
+		"--from", "in-progress",
+		"--wait-for", "release",
+		"--wait-repo", "guohaonan-shy/harold-skills",
+		"--reason", "等 harold-skills 发版",
+		"--on-resume", "继续",
+		"--json"); r.code != 0 {
+		t.Fatalf("block /ws/hs failed: %+v", r)
+	}
+	if r := w.dyna(noCwd, "session", "block",
+		"--workspace", "/ws/fa",
+		"--from", "in-progress",
+		"--wait-for", "release",
+		"--wait-repo", "fish-agent",
+		"--reason", "等 fish-agent 发版",
+		"--on-resume", "继续",
+		"--json"); r.code != 0 {
+		t.Fatalf("block /ws/fa failed: %+v", r)
+	}
+
+	rAll := w.dyna(noCwd, "session", "blocked", "--wait-for", "release", "--json")
+	if rAll.code != 0 {
+		t.Fatalf("blocked all failed: %+v", rAll)
+	}
+	var all struct {
+		Entries []struct {
+			Workspace string `json:"workspace"`
+			WaitRepo  string `json:"waitRepo"`
+		} `json:"entries"`
+	}
+	decode(t, rAll, &all)
+	if len(all.Entries) != 4 {
+		t.Fatalf("expected 4 release entries without --wait-repo, got %+v", all.Entries)
+	}
+
+	for _, args := range [][]string{
+		{"session", "blocked", "--wait-for", "release", "--wait-repo", "harold-skills", "--json"},
+		{"session", "blocked", "--wait-for", "release", "--wait-repo", "guohaonan-shy/harold-skills", "--json"},
+		{"session", "blocked", "--wait-repo", "git@github.com:guohaonan-shy/harold-skills.git", "--json"},
+	} {
+		r := w.dyna(noCwd, args...)
+		if r.code != 0 {
+			t.Fatalf("args %v failed: %+v", args, r)
+		}
+		var got struct {
+			Entries []struct {
+				Workspace string `json:"workspace"`
+				WaitRepo  string `json:"waitRepo"`
+			} `json:"entries"`
+		}
+		decode(t, r, &got)
+		if len(got.Entries) != 2 || got.Entries[0].Workspace != "/ws/manual-owner-repo" || got.Entries[1].Workspace != "/ws/hs" {
+			t.Fatalf("args %v: got %+v, want [/ws/manual-owner-repo, /ws/hs]", args, got.Entries)
+		}
+		if got.Entries[1].WaitRepo != "harold-skills" {
+			t.Fatalf("expected normalized waitRepo harold-skills, got %q", got.Entries[1].WaitRepo)
+		}
+	}
+
+	rText := w.dyna(noCwd, "session", "blocked", "--wait-for", "release")
+	if rText.code != 0 {
+		t.Fatalf("blocked text failed: %+v", rText)
+	}
+	if !strings.Contains(rText.stdout, "[release:harold-skills]") || !strings.Contains(rText.stdout, "[release]") {
+		t.Fatalf("blocked text missing expected wait tags: %q", rText.stdout)
+	}
+
+	for _, bad := range []string{"", "   ", "/", ".git", "owner/.git"} {
+		rBad := w.dyna(noCwd, "session", "blocked", "--wait-repo", bad, "--json")
+		if rBad.code == 0 || !strings.Contains(rBad.stderr, "--wait-repo") {
+			t.Fatalf("blocked --wait-repo %q: want error, got %+v", bad, rBad)
+		}
+	}
+}
+
+func TestSessionBlockExternalOptionalClearsWaitRepoAndUnblockPreservesIt(t *testing.T) {
+	userHome := t.TempDir()
+	w := orcaWorld(t, "HOME", userHome)
+	regPath := filepath.Join(userHome, ".idea-loop", "blocked.json")
+	w.answer("worktree-set", map[string]any{"worktree": orcaRow("/ws/hs", "issue/877", "app#877", "status-6")}, 0)
+
+	if r := w.dyna(noCwd, "session", "block",
+		"--workspace", "/ws/hs",
+		"--from", "in-progress",
+		"--wait-for", "release",
+		"--wait-repo", "harold-skills",
+		"--reason", "等发版",
+		"--on-resume", "继续",
+		"--json"); r.code != 0 {
+		t.Fatalf("initial release block failed: %+v", r)
+	}
+	if r := w.dyna(noCwd, "session", "block",
+		"--workspace", "/ws/keep",
+		"--from", "in-review",
+		"--wait-for", "release",
+		"--wait-repo", "https://github.com/guohaonan-shy/harold-skills.git",
+		"--reason", "等发版",
+		"--on-resume", "继续",
+		"--json"); r.code != 0 {
+		t.Fatalf("second release block failed: %+v", r)
+	}
+
+	rExt := w.dyna(noCwd, "session", "block",
+		"--workspace", "/ws/hs",
+		"--from", "in-progress",
+		"--wait-for", "external",
+		"--reason", "等同事回复",
+		"--on-resume", "继续",
+		"--json")
+	if rExt.code != 0 {
+		t.Fatalf("external re-block failed: %+v", rExt)
+	}
+	if strings.Contains(rExt.stdout, "waitRepo") {
+		t.Fatalf("expected waitRepo omitted from external re-block JSON, got %s", rExt.stdout)
+	}
+	raw, err := os.ReadFile(regPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stored struct {
+		Entries []map[string]any `json:"entries"`
+	}
+	if err := json.Unmarshal(raw, &stored); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range stored.Entries {
+		if e["workspace"] == "/ws/hs" {
+			if _, has := e["waitRepo"]; has {
+				t.Fatalf("expected waitRepo omitted from stored /ws/hs entry, got %+v", e)
+			}
+		}
+	}
+
+	rOther := w.dyna(noCwd, "session", "block",
+		"--workspace", "/ws/other",
+		"--from", "in-progress",
+		"--wait-for", "other",
+		"--reason", "等其他条件",
+		"--on-resume", "继续",
+		"--json")
+	if rOther.code != 0 || strings.Contains(rOther.stdout, "waitRepo") {
+		t.Fatalf("other block failed or leaked waitRepo: %+v", rOther)
+	}
+
+	rUnblock := w.dyna(noCwd, "session", "unblock", "--workspace", "/ws/keep", "--json")
+	if rUnblock.code != 0 {
+		t.Fatalf("unblock /ws/keep failed: %+v", rUnblock)
+	}
+	var unblocked struct {
+		Removed bool `json:"removed"`
+		Entry   struct {
+			WaitRepo string `json:"waitRepo"`
+		} `json:"entry"`
+	}
+	decode(t, rUnblock, &unblocked)
+	if !unblocked.Removed || unblocked.Entry.WaitRepo != "harold-skills" {
+		t.Fatalf("expected unblock to preserve waitRepo=harold-skills, got %+v", unblocked)
 	}
 }
