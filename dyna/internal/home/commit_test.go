@@ -785,3 +785,104 @@ func TestCommitAllowsCaseInsensitiveIntentFileAndDeletedTrackedDesignTmpFile(t *
 	}
 	// git add exits 1 with "ignored" after staging the deletion of a tracked file in an ignored dir.
 }
+
+func TestCommitTreatsWildcardPathspecsLiterally(t *testing.T) {
+	t.Run("forced design/tmp asset with brackets does not pull matching file", func(t *testing.T) {
+		w := moved(t, opts{})
+		write(t, w.home, ".gitignore", docsRel+"/design/tmp/\n")
+		gitIn(t, w.home, "add", ".gitignore")
+		gitIn(t, w.home, "commit", "-q", "-m", "gitignore")
+
+		base := docsRel + "/design/tmp/a"
+		used := base + "/canvas/assets/banner[1].png"
+		unused := base + "/canvas/assets/banner1.png"
+		specFile := docsRel + "/spec/a/a.md"
+		write(t, w.home, used, "used")
+		write(t, w.home, unused, "unused")
+		write(t, w.home, specFile, "---\nsummary: a\n---\n")
+
+		w.run(w.home, "home", "commit", "design brackets", specFile, used).ok(t)
+
+		got := filesOf(t, w.home, "HEAD")
+		if len(got) != 2 || got[0] != used || got[1] != specFile {
+			t.Fatalf("unexpected committed files: %v", got)
+		}
+		if gitIn(t, w.home, "ls-files", "--", unused) != "" {
+			t.Fatalf("unused matching file was tracked: %s", unused)
+		}
+	})
+
+	t.Run("normal path with brackets does not pull matching file", func(t *testing.T) {
+		w := moved(t, opts{})
+		wanted := docsRel + "/raw/note[1].md"
+		other := docsRel + "/raw/note1.md"
+		write(t, w.home, wanted, "wanted\n")
+		write(t, w.home, other, "other\n")
+
+		w.run(w.home, "home", "commit", "normal brackets", wanted).ok(t)
+
+		got := filesOf(t, w.home, "HEAD")
+		if len(got) != 1 || got[0] != wanted {
+			t.Fatalf("unexpected committed files: %v", got)
+		}
+		if gitIn(t, w.home, "ls-files", "--", other) != "" {
+			t.Fatalf("unlisted matching file was tracked: %s", other)
+		}
+	})
+}
+
+func TestCommitChecksUppercaseMarkdownExtension(t *testing.T) {
+	t.Run("dead link in listed ignored INTENT.MD is refused with no staging", func(t *testing.T) {
+		w := moved(t, opts{})
+		write(t, w.home, ".gitignore", docsRel+"/design/tmp/\n")
+		gitIn(t, w.home, "add", ".gitignore")
+		gitIn(t, w.home, "commit", "-q", "-m", "gitignore")
+
+		intent := docsRel + "/design/tmp/a/INTENT.MD"
+		write(t, w.home, intent, "# intent\n\n见 [[missing]]。\n")
+		before := commitCount(t, w.home)
+		r := w.run(w.home, "home", "commit", "bad uppercase intent", intent)
+		if r.code != 1 || !strings.Contains(r.err, intent+":3  [[missing]]") {
+			t.Fatalf("expected dead link refusal for INTENT.MD, got: %+v", r)
+		}
+		if commitCount(t, w.home) != before || gitIn(t, w.home, "diff", "--cached", "--name-only") != "" {
+			t.Fatal("a commit or a staged file came out of a refusal")
+		}
+	})
+
+	t.Run("pre-existing dead link in HEAD INTENT.MD does not block unrelated commit", func(t *testing.T) {
+		w := moved(t, opts{})
+		write(t, w.home, ".gitignore", docsRel+"/design/tmp/\n")
+		intent := docsRel + "/design/tmp/a/INTENT.MD"
+		write(t, w.home, intent, "# intent\n\n见 [[missing]]。\n")
+		gitIn(t, w.home, "add", ".gitignore")
+		gitIn(t, w.home, "add", "-f", intent)
+		gitIn(t, w.home, "commit", "-q", "-m", "seed bad uppercase intent")
+
+		other := docsRel + "/raw/ok.md"
+		write(t, w.home, other, "ok\n")
+		r := w.run(w.home, "home", "commit", "unrelated", other).ok(t)
+		if !strings.Contains(r.out, intent+":3  [[missing]]") {
+			t.Fatalf("expected pre-existing HEAD INTENT.MD dead link to be reported, got: %+v", r)
+		}
+	})
+
+	t.Run("duplicate uppercase .MD files are refused with stripped slug", func(t *testing.T) {
+		w := moved(t, opts{})
+		first := docsRel + "/adr/NOTES.MD"
+		second := docsRel + "/raw/notes.md"
+		write(t, w.home, first, "first\n")
+		gitIn(t, w.home, "add", first)
+		gitIn(t, w.home, "commit", "-q", "-m", "first notes")
+
+		write(t, w.home, second, "second\n")
+		before := commitCount(t, w.home)
+		r := w.run(w.home, "home", "commit", "dup notes", second)
+		if r.code != 1 || !strings.Contains(r.err, "slug 重名") || !strings.Contains(r.err, "NOTES："+first+"、"+second) {
+			t.Fatalf("expected duplicate refusal with stripped slug, got: %+v", r)
+		}
+		if commitCount(t, w.home) != before || gitIn(t, w.home, "diff", "--cached", "--name-only") != "" {
+			t.Fatal("a commit or a staged file came out of a refusal")
+		}
+	})
+}

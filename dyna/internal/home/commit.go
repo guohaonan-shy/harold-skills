@@ -145,24 +145,24 @@ func Commit(message string, files []string, cwd string, env Env) (CommitResult, 
 		}
 	}
 	if len(normalPaths) > 0 {
-		if _, err := must(gitRetry(realHome, append([]string{"add", "--"}, normalPaths...)...), "git add "); err != nil {
+		if _, err := must(gitRetry(realHome, append([]string{"--literal-pathspecs", "add", "--"}, normalPaths...)...), "git add "); err != nil {
 			return CommitResult{}, err
 		}
 	}
 	if len(forcedPaths) > 0 {
-		if _, err := must(gitRetry(realHome, append([]string{"add", "-f", "--"}, forcedPaths...)...), "git add -f "); err != nil {
+		if _, err := must(gitRetry(realHome, append([]string{"--literal-pathspecs", "add", "-f", "--"}, forcedPaths...)...), "git add -f "); err != nil {
 			return CommitResult{}, err
 		}
 	}
 	sha := ""
-	status, err := must(git(realHome, 0, append([]string{"status", "--porcelain", "--"}, paths...)...), "git status ")
+	status, err := must(git(realHome, 0, append([]string{"--literal-pathspecs", "status", "--porcelain", "--"}, paths...)...), "git status ")
 	if err != nil {
 		return CommitResult{}, err
 	}
 	if status == "" {
 		lines = append(lines, "列出的文件没有改动，没提交")
 	} else {
-		if _, err := must(gitRetry(realHome, append([]string{"commit", "-q", "-m", message, "--"}, paths...)...), "git commit "); err != nil {
+		if _, err := must(gitRetry(realHome, append([]string{"--literal-pathspecs", "commit", "-q", "-m", message, "--"}, paths...)...), "git commit "); err != nil {
 			return CommitResult{}, err
 		}
 		if sha, err = must(git(realHome, 0, "rev-parse", "HEAD"), "git rev-parse "); err != nil {
@@ -467,7 +467,7 @@ func docsScope(realHome, project string, pathspecs, forced []string) (scope, hea
 func headTexts(realHome string, paths []string) (map[string]string, error) {
 	var want []string
 	for _, p := range paths {
-		if strings.HasSuffix(p, ".md") {
+		if isMarkdown(p) {
 			want = append(want, p)
 		}
 	}

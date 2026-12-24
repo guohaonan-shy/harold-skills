@@ -49,6 +49,17 @@ func isTicket(rel string) bool {
 	return len(parts) >= 4 && parts[0] == "spec" && parts[2] == "tickets"
 }
 
+func isMarkdown(path string) bool {
+	return len(path) >= 3 && strings.EqualFold(path[len(path)-3:], ".md")
+}
+
+func trimMD(name string) string {
+	if isMarkdown(name) {
+		return name[:len(name)-3]
+	}
+	return name
+}
+
 // isDesignIntent tells docs/design/tmp/<design>/intent.md (file name case-insensitive): each design keeps its own intent file.
 func isDesignIntent(rel string) bool {
 	parts := strings.Split(filepath.ToSlash(rel), "/")
@@ -73,7 +84,7 @@ func CheckDocs(docs string, scope map[string]DocText) (DocsReport, error) {
 	add := func(rel string, text DocText) {
 		base := filepath.Base(rel)
 		names[strings.ToLower(base)] = true
-		if strings.HasSuffix(base, ".md") {
+		if isMarkdown(base) {
 			if text == nil {
 				abs := filepath.Join(docs, rel)
 				text = func() (string, error) {
@@ -115,7 +126,7 @@ func CheckDocs(docs string, scope map[string]DocText) (DocsReport, error) {
 	slugs := map[string]bool{}
 	for _, f := range mds {
 		base := filepath.Base(f.rel)
-		slug := strings.ToLower(strings.TrimSuffix(base, ".md"))
+		slug := strings.ToLower(trimMD(base))
 		slugs[slug] = true
 		if base == "index.md" || isTicket(f.rel) || isDesignIntent(f.rel) {
 			continue
@@ -131,7 +142,7 @@ func CheckDocs(docs string, scope map[string]DocText) (DocsReport, error) {
 	sort.Strings(dupSlugs)
 	for _, s := range dupSlugs {
 		// show the slug as the first file spells it
-		spelled := strings.TrimSuffix(filepath.Base(bySlug[s][0]), ".md")
+		spelled := trimMD(filepath.Base(bySlug[s][0]))
 		rep.Duplicates = append(rep.Duplicates, Duplicate{Slug: spelled, Files: bySlug[s]})
 	}
 
