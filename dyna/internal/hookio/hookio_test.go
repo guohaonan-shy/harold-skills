@@ -30,6 +30,17 @@ func TestParseSnakeCasePayloads(t *testing.T) {
 	if !ok || ev2.Protocol != hookio.ProtocolSnake || ev2.FilePath != "/repo/GLOSSARY.md" {
 		t.Fatalf("unexpected post event: %+v ok=%v", ev2, ok)
 	}
+
+	ss, ok := hookio.Parse(strings.NewReader(`{"hook_event_name":"SessionStart","session_id":"019d-codex-thread","transcript_path":"/Users/u/.codex/sessions/2026/12/24/rollout-2026-12-24.jsonl","cwd":"/repo"}`))
+	if !ok {
+		t.Fatal("expected ok")
+	}
+	if ss.Protocol != hookio.ProtocolSnake {
+		t.Fatalf("got protocol %v, want ProtocolSnake", ss.Protocol)
+	}
+	if ss.SessionID != "019d-codex-thread" || ss.TranscriptPath != "/Users/u/.codex/sessions/2026/12/24/rollout-2026-12-24.jsonl" {
+		t.Fatalf("unexpected snake session fields: %+v", ss)
+	}
 }
 
 func TestParseCamelCasePayloads(t *testing.T) {
@@ -55,6 +66,17 @@ func TestParseCamelCasePayloads(t *testing.T) {
 	}
 	if ev2.IsShellTool() {
 		t.Fatal("write_file must not be shell tool")
+	}
+
+	ss, ok := hookio.Parse(strings.NewReader(`{"conversationId":"conv-42","hookEventName":"SessionStart","transcriptPath":"/Users/u/.gemini/transcript.jsonl","workspacePaths":["/ws2"]}`))
+	if !ok {
+		t.Fatal("expected ok")
+	}
+	if ss.Protocol != hookio.ProtocolCamel {
+		t.Fatalf("got protocol %v, want ProtocolCamel", ss.Protocol)
+	}
+	if ss.SessionID != "conv-42" || ss.TranscriptPath != "/Users/u/.gemini/transcript.jsonl" {
+		t.Fatalf("unexpected camel session fields: %+v", ss)
 	}
 }
 
