@@ -281,3 +281,116 @@ func TestReadCodexStreamWithoutScopeStillDetectsSkillAndNonHookErrors(t *testing
 		t.Errorf("ToolErrors = %v, want %v", s.ToolErrors, want)
 	}
 }
+
+func TestReadCodexStreamUnwrapsShellWrapperForCdAndVarReadsAndMarksInferredSkills(t *testing.T) {
+	root := t.TempDir()
+	pluginRoot := filepath.Join(root, ".codex", "plugins", "cache", "harold-skills", "idea-loop", "0.1.0")
+	skillRel := "skills/engineering/implement/SKILL.md"
+	refRel := "skills/engineering/implement/references/stop-and-resume.md"
+	demoSkillRel := "skills/engineering/demo/SKILL.md"
+	demoRefRel := "skills/engineering/demo/references/b.md"
+	for _, rel := range []string{skillRel, refRel, demoSkillRel, demoRefRel} {
+		full := filepath.Join(pluginRoot, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte("content"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	streamText := codexJSONL(
+		map[string]any{"type": "thread.started", "thread_id": "codex-wrap-1"},
+		map[string]any{"type": "turn.started"},
+		map[string]any{
+			"type": "item.started",
+			"item": map[string]any{
+				"id":      "item_1",
+				"type":    "command_execution",
+				"command": "/bin/zsh -lc 'cd " + pluginRoot + "/skills/engineering && cat implement/references/stop-and-resume.md'",
+				"status":  "in_progress",
+			},
+		},
+		map[string]any{
+			"type": "item.completed",
+			"item": map[string]any{
+				"id":        "item_1",
+				"type":      "command_execution",
+				"command":   "/bin/zsh -lc 'cd " + pluginRoot + "/skills/engineering && cat implement/references/stop-and-resume.md'",
+				"exit_code": 0,
+				"status":    "completed",
+			},
+		},
+		map[string]any{
+			"type": "item.completed",
+			"item": map[string]any{
+				"id":        "item_2",
+				"type":      "command_execution",
+				"command":   "/bin/bash -c 'S=" + pluginRoot + "/skills/engineering; cat $S/implement/SKILL.md'",
+				"exit_code": 0,
+				"status":    "completed",
+			},
+		},
+		map[string]any{
+			"type": "item.completed",
+			"item": map[string]any{
+				"id":        "item_3",
+				"type":      "command_execution",
+				"command":   "/bin/zsh -lc 'cd " + pluginRoot + "/skills/engineering && cat demo/references/b.md'",
+				"exit_code": 0,
+				"status":    "completed",
+			},
+		},
+		map[string]any{
+			"type": "item.completed",
+			"item": map[string]any{
+				"id":        "item_4",
+				"type":      "command_execution",
+				"command":   "/bin/bash -lc 'S=" + pluginRoot + "/skills; cat ${S}/engineering/demo/SKILL.md'",
+				"exit_code": 0,
+				"status":    "completed",
+			},
+		},
+		map[string]any{
+			"type":  "turn.completed",
+			"usage": map[string]any{"input_tokens": 100, "output_tokens": 20},
+		},
+	)
+
+	path := filepath.Join(t.TempDir(), "codex-wrap.jsonl")
+	if err := os.WriteFile(path, []byte(streamText), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	scope, err := NewPluginScope([]string{pluginRoot}, []string{"idea-loop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := ReadSessionWith(path, Deps{}, scope)
+	if err != nil {
+		t.Fatalf("ReadSessionWith failed: %v", err)
+	}
+
+	wantFiles := map[string]int{
+		skillRel:     1,
+		refRel:       1,
+		demoSkillRel: 1,
+		demoRefRel:   1,
+	}
+	if !reflect.DeepEqual(s.PluginFiles, wantFiles) {
+		t.Errorf("PluginFiles = %v, want %v", s.PluginFiles, wantFiles)
+	}
+	wantSkills := map[string]int{"idea-loop:implement": 1, "idea-loop:demo": 1}
+	if !reflect.DeepEqual(s.Skills, wantSkills) {
+		t.Errorf("Skills = %v, want %v", s.Skills, wantSkills)
+	}
+	if !reflect.DeepEqual(s.InferredSkills, wantSkills) {
+		t.Errorf("InferredSkills = %v, want %v", s.InferredSkills, wantSkills)
+	}
+	raw, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "inferred_skills") || strings.Contains(string(raw), "InferredSkills") {
+		t.Errorf("Session JSON leaked InferredSkills: %s", raw)
+	}
+}

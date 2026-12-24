@@ -3,6 +3,7 @@ package trace
 import (
 	"fmt"
 	"io/fs"
+	"maps"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -195,10 +196,15 @@ var (
 	bashHeredocRe = regexp.MustCompile(`^<<-?\s*(?:'([^']+)'|"([^"]+)"|([A-Za-z_]\w*))`)
 )
 
+const maxBashShellDepth = 4
+
 func (p PluginScope) bashResolvedFiles(command string, dirs []string) []string {
 	var out []string
-	var cwd string
-	vars := map[string]string{}
+	p.walkBashResolvedFiles(command, dirs, "", map[string]string{}, 0, &out)
+	return out
+}
+
+func (p PluginScope) walkBashResolvedFiles(command string, dirs []string, cwd string, vars map[string]string, depth int, out *[]string) {
 	for _, seg := range splitBashSegments(command) {
 		tokens := tokenizeBashSegment(seg, vars)
 		if len(tokens) == 0 {
@@ -210,6 +216,12 @@ func (p PluginScope) bashResolvedFiles(command string, dirs []string) []string {
 		if tokens[0] == "cd" {
 			cwd = nextBashCwd(tokens[1:], cwd)
 			continue
+		}
+		if depth < maxBashShellDepth {
+			if inner, ok := shellWrapperCommand(tokens); ok {
+				p.walkBashResolvedFiles(inner, dirs, cwd, maps.Clone(vars), depth+1, out)
+				continue
+			}
 		}
 		for _, tok := range tokens {
 			if tok == "" || strings.HasPrefix(tok, "-") || strings.Contains(tok, "://") {
@@ -240,7 +252,7 @@ func (p PluginScope) bashResolvedFiles(command string, dirs []string) []string {
 				for _, f := range p.files {
 					for _, d := range dirs {
 						if re.MatchString(d + "/" + f) {
-							out = append(out, f)
+							*out = append(*out, f)
 							break
 						}
 					}
@@ -252,11 +264,68 @@ func (p PluginScope) bashResolvedFiles(command string, dirs []string) []string {
 				continue
 			}
 			if rel := p.tidyPath(p.matchResolvedPath(trimmed)); rel != "" {
-				out = append(out, rel)
+				*out = append(*out, rel)
 			}
 		}
 	}
-	return out
+}
+
+func shellWrapperCommand(tokens []string) (string, bool) {
+	if len(tokens) < 3 {
+		return "", false
+	}
+	base := filepath.Base(tokens[0])
+	if base != "sh" && base != "bash" && base != "zsh" {
+		return "", false
+	}
+	for i := 1; i < len(tokens); i++ {
+		tok := tokens[i]
+		if tok == "--" {
+			return "", false
+		}
+		if tok == "-o" || tok == "+o" || tok == "-O" || tok == "+O" || tok == "--rcfile" || tok == "--init-file" {
+			i++
+			continue
+		}
+		if strings.HasPrefix(tok, "--") {
+			continue
+		}
+		if len(tok) < 2 || (tok[0] != '-' && tok[0] != '+') {
+			return "", false
+		}
+		flags := tok[1:]
+		if !isShortShellFlags(flags) {
+			return "", false
+		}
+		if tok[0] == '-' {
+			for j := 0; j < len(flags); j++ {
+				if flags[j] == 'c' {
+					if i+1 < len(tokens) {
+						return tokens[i+1], true
+					}
+					return "", false
+				}
+				if flags[j] == 'o' || flags[j] == 'O' {
+					if j == len(flags)-1 {
+						i++
+					}
+					break
+				}
+			}
+		} else if flags[len(flags)-1] == 'o' || flags[len(flags)-1] == 'O' {
+			i++
+		}
+	}
+	return "", false
+}
+
+func isShortShellFlags(s string) bool {
+	for _, r := range s {
+		if !((r >= 'A' && r <= 'Z') || (r >= 'a' && r <= 'z')) {
+			return false
+		}
+	}
+	return len(s) > 0
 }
 
 func (p PluginScope) matchResolvedPath(path string) string {

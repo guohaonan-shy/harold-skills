@@ -390,7 +390,8 @@ func AuditTranscriptReads(tr *trace.Session, targetFiles []string) ReadAudit {
 
 // AuditTranscriptReadsWithSkills counts target file reads from tr.PluginFiles (including Bash lexical
 // path extraction, where any named path counts as a read) together with Skill tool loads (main
-// session and sub-agents) and an opening "/<plugin>:<skill>" slash command mapped via skillFiles.
+// session and sub-agents, excluding loads in tr.InferredSkills that are already counted via
+// tr.PluginFiles) and an opening "/<plugin>:<skill>" slash command mapped via skillFiles.
 func AuditTranscriptReadsWithSkills(tr *trace.Session, targetFiles []string, skillFiles map[string]string, prompt string) ReadAudit {
 	list := uniqueStrings(targetFiles)
 	sort.Strings(list)
@@ -401,9 +402,13 @@ func AuditTranscriptReadsWithSkills(tr *trace.Session, targetFiles []string, ski
 		}
 		if len(skillFiles) > 0 {
 			for skill, n := range tr.Skills {
+				explicit := n - tr.InferredSkills[skill]
+				if explicit <= 0 {
+					continue
+				}
 				if rel, ok := skillFiles[skill]; ok {
 					if _, want := byFile[rel]; want {
-						byFile[rel] += n
+						byFile[rel] += explicit
 					}
 				}
 			}

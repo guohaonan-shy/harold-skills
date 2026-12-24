@@ -106,6 +106,12 @@ type Session struct {
 	PluginFiles map[string]int `json:"plugin_files"`
 	Agents      map[string]int `json:"agents"`
 
+	// InferredSkills counts the subset of Skills inferred from direct file reads (such as Codex
+	// command_execution reading SKILL.md) rather than explicit Skill tool calls or slash commands.
+	// It is omitted from JSON to keep the Session JSON contract unchanged while letting callers avoid
+	// double-counting against PluginFiles.
+	InferredSkills map[string]int `json:"-"`
+
 	// Kept for `scan`, not part of the JSON: when each human message (the opener left out, so as many as
 	// HumanMessages) was sent, the zero time for one the log gives no time, and when the session began.
 	humanAt   []time.Time
@@ -195,15 +201,15 @@ type analysis struct {
 	clientVer   string
 	sessionID   string
 
-	pluginFiles, agents   map[string]int
-	scope                 PluginScope
-	matchers              []*regexp.Regexp
-	refFiles              []string
-	skills, references    map[string]int
-	skillOrder            []string
-	dynaCalls, dynaErrors map[string]int
-	bypass                map[string]int
-	bypassLog             []bypassHit
+	pluginFiles, agents                map[string]int
+	scope                              PluginScope
+	matchers                           []*regexp.Regexp
+	refFiles                           []string
+	skills, inferredSkills, references map[string]int
+	skillOrder                         []string
+	dynaCalls, dynaErrors              map[string]int
+	bypass                             map[string]int
+	bypassLog                          []bypassHit
 }
 
 func parseTime(r retro.Record) (time.Time, bool) {
@@ -526,6 +532,7 @@ func build(main analysis, subs []analysis, subCount int, versionTexts []string, 
 		Dyna:             DynaUse{Calls: main.dynaCalls, Errors: main.dynaErrors, Source: "transcript"},
 		Bypass:           map[string]int{},
 		Skills:           main.skills,
+		InferredSkills:   main.inferredSkills,
 		SkillOrder:       append([]string{}, main.skillOrder...),
 		References:       main.references,
 		Models:           []string{},

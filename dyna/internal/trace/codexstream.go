@@ -154,12 +154,12 @@ func readCodexStream(path, text string, events []*claudestream.CodexEvent, d Dep
 				seenSkills := map[string]bool{}
 				for _, sk := range skillsInCommand(cmd) {
 					seenSkills[sk] = true
-					a.loadSkill(sk)
+					a.loadInferredSkill(sk)
 				}
 				for _, rel := range matchedPluginFiles {
 					if sk := skillNameFromScopeRel(rel, a.scope); sk != "" && !seenSkills[sk] {
 						seenSkills[sk] = true
-						a.loadSkill(sk)
+						a.loadInferredSkill(sk)
 					}
 				}
 				seenRefs := map[string]bool{}

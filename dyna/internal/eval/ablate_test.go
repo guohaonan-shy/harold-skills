@@ -633,6 +633,122 @@ func TestRetroAblationUnit(t *testing.T) {
 		}
 	})
 
+	t.Run("AuditTranscriptReadsWithSkills counts Codex direct SKILL.md read once while keeping explicit Skill calls and entry slash commands", func(t *testing.T) {
+		tmp := t.TempDir()
+		pluginRoot := filepath.Join(tmp, "idea-loop")
+		skillRel := "skills/engineering/implement/SKILL.md"
+		refRel := "skills/engineering/implement/references/stop-and-resume.md"
+		for _, rel := range []string{skillRel, refRel} {
+			full := filepath.Join(pluginRoot, filepath.FromSlash(rel))
+			if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(full, []byte("content"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		scope, err := trace.NewPluginScope([]string{pluginRoot}, []string{"idea-loop"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		skillFiles := map[string]string{
+			"idea-loop:implement": skillRel,
+			"idea-loop:evidence":  "skills/productivity/evidence/SKILL.md",
+		}
+		readCodex := func(cmds ...string) *trace.Session {
+			t.Helper()
+			var buf bytes.Buffer
+			writeEv := func(ev map[string]any) {
+				b, err := json.Marshal(ev)
+				if err != nil {
+					t.Fatal(err)
+				}
+				buf.Write(b)
+				buf.WriteByte('\n')
+			}
+			writeEv(map[string]any{"type": "thread.started", "thread_id": "codex-s2"})
+			writeEv(map[string]any{"type": "turn.started"})
+			for i, cmd := range cmds {
+				writeEv(map[string]any{
+					"type": "item.completed",
+					"item": map[string]any{
+						"id":        fmt.Sprintf("item_%d", i+1),
+						"type":      "command_execution",
+						"command":   cmd,
+						"exit_code": 0,
+						"status":    "completed",
+					},
+				})
+			}
+			writeEv(map[string]any{"type": "turn.completed", "usage": map[string]any{"input_tokens": 10, "output_tokens": 5}})
+			p := filepath.Join(t.TempDir(), "codex.stream.jsonl")
+			if err := os.WriteFile(p, buf.Bytes(), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			sess, err := trace.ReadSessionWith(p, trace.Deps{GitTop: gitTopBase}, scope)
+			if err != nil {
+				t.Fatalf("ReadSessionWith: %v", err)
+			}
+			return &sess
+		}
+
+		// Direct Codex SKILL.md read + cd relative ref read: each counts once (not 2 for SKILL.md).
+		codexSingle := readCodex(
+			"/bin/bash -c 'S="+pluginRoot+"/skills/engineering; cat $S/implement/SKILL.md'",
+			"/bin/zsh -lc 'cd "+pluginRoot+"/skills/engineering && cat implement/references/stop-and-resume.md'",
+		)
+		targets := []string{skillRel, refRel, "skills/productivity/evidence/SKILL.md"}
+		singleAudit := AuditTranscriptReadsWithSkills(codexSingle, targets, skillFiles, "实现工单")
+		wantSingle := map[string]int{skillRel: 1, refRel: 1, "skills/productivity/evidence/SKILL.md": 0}
+		if singleAudit.TotalReads != 2 || !reflect.DeepEqual(singleAudit.ByFile, wantSingle) {
+			t.Fatalf("codex single read audit = %+v, want total=2 byFile=%v", singleAudit, wantSingle)
+		}
+
+		// Direct Codex SKILL.md read twice counts twice (not 4).
+		codexTwice := readCodex(
+			"/bin/zsh -lc 'cat "+filepath.Join(pluginRoot, filepath.FromSlash(skillRel))+"'",
+			"/bin/zsh -lc 'cd "+pluginRoot+"/skills/engineering && cat implement/SKILL.md'",
+		)
+		twiceAudit := AuditTranscriptReadsWithSkills(codexTwice, []string{skillRel}, skillFiles, "实现工单")
+		if twiceAudit.TotalReads != 2 || twiceAudit.ByFile[skillRel] != 2 {
+			t.Fatalf("codex double read audit = %+v, want 2", twiceAudit)
+		}
+
+		// Direct Codex SKILL.md read + opening slash command counts 2 (1 file read + 1 entry slash command).
+		slashAudit := AuditTranscriptReadsWithSkills(codexSingle, []string{skillRel}, skillFiles, "/idea-loop:implement 02")
+		if slashAudit.TotalReads != 2 || slashAudit.ByFile[skillRel] != 2 {
+			t.Fatalf("codex read + entry slash audit = %+v, want 2", slashAudit)
+		}
+
+		// Claude explicit Skill call alone counts 1.
+		seq := 0
+		claudeSkillOnly := traceOfEvents(t, []map[string]any{
+			ablateToolEvent(&seq, "Skill", map[string]any{"skill": "idea-loop:implement"}, nil),
+		}, []string{pluginRoot}, []string{"idea-loop"})
+		if got := AuditTranscriptReadsWithSkills(claudeSkillOnly, []string{skillRel}, skillFiles, "实现工单"); got.TotalReads != 1 || got.ByFile[skillRel] != 1 {
+			t.Fatalf("claude Skill-only audit = %+v, want 1", got)
+		}
+
+		// Claude explicit Skill call + direct Read of SKILL.md both count (total 2).
+		claudeBoth := traceOfEvents(t, []map[string]any{
+			ablateToolEvent(&seq, "Skill", map[string]any{"skill": "idea-loop:implement"}, nil),
+			ablateToolEvent(&seq, "Read", map[string]any{"file_path": filepath.Join(pluginRoot, filepath.FromSlash(skillRel))}, nil),
+		}, []string{pluginRoot}, []string{"idea-loop"})
+		if got := AuditTranscriptReadsWithSkills(claudeBoth, []string{skillRel}, skillFiles, "实现工单"); got.TotalReads != 2 || got.ByFile[skillRel] != 2 {
+			t.Fatalf("claude Skill + Read audit = %+v, want 2", got)
+		}
+
+		// Mixed session: 1 explicit Skill load + 1 inferred file read counts 2 (not 3).
+		mixed := &trace.Session{
+			PluginFiles:    map[string]int{skillRel: 1},
+			Skills:         map[string]int{"idea-loop:implement": 2},
+			InferredSkills: map[string]int{"idea-loop:implement": 1},
+		}
+		if got := AuditTranscriptReadsWithSkills(mixed, []string{skillRel}, skillFiles, "实现工单"); got.TotalReads != 2 || got.ByFile[skillRel] != 2 {
+			t.Fatalf("mixed explicit + inferred audit = %+v, want 2", got)
+		}
+	})
+
 	t.Run("EntrySlashSkill extracts leading slash skill name and ignores non-slash or path prompts", func(t *testing.T) {
 		for prompt, want := range map[string]string{
 			"/idea-loop:to-ticket spec-slug":  "idea-loop:to-ticket",

@@ -455,3 +455,115 @@ func TestExtensionlessPluginFilesAreCountedOnlyWhenListedInThePluginScope(t *tes
 		})
 	}
 }
+
+func TestABashCommandUnwrapsOuterShellWrappers(t *testing.T) {
+	scope := scopeOf(t, []string{root}, []string{"idea-loop"})
+	cases := []struct {
+		name string
+		cmd  string
+		want map[string]int
+	}{
+		{
+			name: "zsh -lc with cd and relative file",
+			cmd:  "/bin/zsh -lc 'cd " + root + "/skills/engineering && cat implement/references/stop-and-resume.md'",
+			want: map[string]int{"skills/engineering/implement/references/stop-and-resume.md": 1},
+		},
+		{
+			name: "bash -c with variable assignment and expansion",
+			cmd:  "/bin/bash -c 'S=" + root + "/skills/engineering; cat $S/implement/references/stop-and-resume.md'",
+			want: map[string]int{"skills/engineering/implement/references/stop-and-resume.md": 1},
+		},
+		{
+			name: "bare sh with separate -l -c flags",
+			cmd:  "sh -l -c 'cd " + root + "/skills/engineering && cat demo/SKILL.md'",
+			want: map[string]int{rootSkil: 1},
+		},
+		{
+			name: "double-quoted zsh -lc with escaped dollar var",
+			cmd:  `zsh -lc "S=` + root + `/skills; cat \$S/engineering/demo/SKILL.md"`,
+			want: map[string]int{rootSkil: 1},
+		},
+		{
+			name: "bash -euo pipefail -c with rel dir",
+			cmd:  "/bin/bash -euo pipefail -c 'cd idea-loop/skills/engineering; cat demo/SKILL.md'",
+			want: map[string]int{rootSkil: 1},
+		},
+		{
+			name: "attached -o option containing c does not trigger unwrap early",
+			cmd:  "/bin/bash -onoclobber -c 'cd " + root + "/skills/engineering; cat demo/SKILL.md'",
+			want: map[string]int{rootSkil: 1},
+		},
+		{
+			name: "nested shell wrappers unwrap both levels",
+			cmd:  `/bin/zsh -lc 'bash -c "cd ` + root + `/skills/engineering && cat demo/SKILL.md"'`,
+			want: map[string]int{rootSkil: 1},
+		},
+		{
+			name: "inner cd does not leak back to outer shell",
+			cmd:  "cd " + root + "/skills/engineering && /bin/zsh -lc 'cd /other && cat foo.md' && cat demo/SKILL.md",
+			want: map[string]int{rootSkil: 1},
+		},
+		{
+			name: "non-c script invocation still counts script path",
+			cmd:  "bash " + root + "/skills/engineering/demo/script.sh",
+			want: map[string]int{"skills/engineering/demo/script.sh": 1},
+		},
+		{
+			name: "double dash stops shell option parsing",
+			cmd:  "bash -- -c 'cd " + root + "/skills/engineering && cat demo/SKILL.md'",
+			want: map[string]int{},
+		},
+		{
+			name: "non-shell binary is not unwrapped",
+			cmd:  "mybash -c 'cd " + root + "/skills/engineering && cat demo/SKILL.md'",
+			want: map[string]int{},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			steps := []step{asStep(amsg("m1", opus, usage(1, 1, 1, 1), bash("b1", tc.cmd)), "")}
+			got := readWith(t, streamOf(steps, nil), scope).PluginFiles
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("got %v\nwant %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestABashShellWrapperWithWildcardCountsMatchingPluginFiles(t *testing.T) {
+	dir := t.TempDir()
+	for _, f := range []string{"skills/top/SKILL.md", rootSkil, rootRef} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, f)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, f), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	scope := scopeOf(t, []string{dir}, []string{"idea-loop"})
+	cases := []struct {
+		name string
+		cmd  string
+		want map[string]int
+	}{
+		{
+			name: "zsh -lc cd then glob",
+			cmd:  "/bin/zsh -lc 'cd " + dir + "/skills && cat */SKILL.md'",
+			want: map[string]int{"skills/top/SKILL.md": 1},
+		},
+		{
+			name: "bash -c variable then glob",
+			cmd:  "/bin/bash -c 'S=" + dir + "/skills; cat $S/**/more.md'",
+			want: map[string]int{rootRef: 1},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			steps := []step{asStep(amsg("m1", opus, usage(1, 1, 1, 1), bash("b1", tc.cmd)), "")}
+			got := readWith(t, streamOf(steps, nil), scope).PluginFiles
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("got %v\nwant %v", got, tc.want)
+			}
+		})
+	}
+}
