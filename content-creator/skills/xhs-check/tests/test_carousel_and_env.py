@@ -1617,5 +1617,278 @@ class TestCarouselPostPublishCalibration(unittest.TestCase):
         self.assertTrue(core.is_carousel(reloaded))
 
 
+class TestDirectOfferDomainBoundaryStatsAndImport(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="xhs-edge-cases-"))
+        self.data = self.tmp / "data"
+        self.data.mkdir()
+        (self.data / "cases.jsonl").write_text("", encoding="utf-8")
+        (self.data / "profile.json").write_text("{}", encoding="utf-8")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _run_video(self, frames):
+        ocr_file = self.tmp / "video.json"
+        ocr_file.write_text(json.dumps(frames, ensure_ascii=False), encoding="utf-8")
+        out_file = self.tmp / "video_out.json"
+        code = preflight.main([
+            "--rules", RULES, "--data-dir", str(self.data), "--platform", "xhs",
+            "--commercial-mode", "pugongying", "--ocr-json", str(ocr_file),
+            "--format", "json", "--out", str(out_file),
+        ])
+        return code, json.loads(out_file.read_text(encoding="utf-8"))
+
+    def _run_carousel(self, slides, commercial_mode="pugongying"):
+        slides_file = self.tmp / "slides.json"
+        slides_file.write_text(json.dumps(slides, ensure_ascii=False), encoding="utf-8")
+        out_file = self.tmp / "carousel_out.json"
+        code = preflight.main([
+            "--rules", RULES, "--data-dir", str(self.data), "--platform", "xhs",
+            "--commercial-mode", commercial_mode, "--images-json", str(slides_file),
+            "--format", "json", "--out", str(out_file),
+        ])
+        return code, json.loads(out_file.read_text(encoding="utf-8"))
+
+    def _run_desc(self, desc, profile=None):
+        prof_file = self.data / "profile.json"
+        old = prof_file.read_text(encoding="utf-8")
+        if profile is not None:
+            prof_file.write_text(json.dumps(profile, ensure_ascii=False), encoding="utf-8")
+        try:
+            out_file = self.tmp / "desc_out.json"
+            code = preflight.main([
+                "--rules", RULES, "--data-dir", str(self.data), "--platform", "xhs",
+                "--commercial-mode", "pugongying", "--desc", desc,
+                "--format", "json", "--out", str(out_file),
+            ])
+            return code, json.loads(out_file.read_text(encoding="utf-8"))
+        finally:
+            if profile is not None:
+                prof_file.write_text(old, encoding="utf-8")
+
+    def test_direct_offer_buttons_with_inline_prices_block_while_negations_and_prose_pass(self):
+        blocked_ctas = [
+            "Buy now $19",
+            "Buy now $19.99/mo",
+            "Buy now 19 USD",
+            "Buy now for $19",
+            "Buy now $1,299",
+            "Buy now ($19)",
+            "Purchase now €29/yr",
+            "Subscribe now £9/month",
+            "立即订阅 9.9元/月",
+            "立即购买 ¥99/年",
+            "立即购买￥199/年",
+            "马上购买 199元起",
+            "购买授权 299元终身",
+            "立即订阅 ¥9.9每月",
+            "立即订阅：9.9元/月",
+            "立即购买（¥99/年）",
+        ]
+        for cta in blocked_ctas:
+            with self.subTest(blocked=cta):
+                v_code, v_res = self._run_video([{"t": 0.0, "regular": True, "lines": [["acme.shop", [.1, .2, .4, .03]], [cta, [.1, .3, .4, .03]]]}])
+                self.assertEqual(v_code, 20)
+                self.assertIn("HB-XHS-SCREEN-OFFSITE-PRODUCT", {f["rule_id"] for f in v_res["findings"]})
+
+                c_code, c_res = self._run_carousel([{"image_index": 1, "filename": "s1.png", "lines": [["acme.shop", [.1, .2, .4, .03]], [cta, [.1, .3, .4, .03]]]}])
+                self.assertEqual(c_code, 20)
+                self.assertIn("HB-XHS-SCREEN-OFFSITE-PRODUCT", {f["rule_id"] for f in c_res["findings"]})
+
+        safe_lines = [
+            "不要立即订阅 9.9元/月",
+            "请勿点击 Buy now $19",
+            "系统不支持立即购买 ¥99/年",
+            "这里不点 Buy now $19，仅做演示",
+            "这篇教程介绍了如何配置 Buy now $19 按钮和回调逻辑",
+            "点击立即订阅 9.9元/月 后会跳转到支付页，本文仅做界面说明",
+            "Buy now $19 to unlock all pro features and cloud sync",
+            "立即订阅 9.9元/月 可以解锁更多功能，大家按需了解",
+            "Buy now 按钮文案演示",
+            "立即订阅 2",
+            "Do not buy now $19",
+        ]
+        for text in safe_lines:
+            with self.subTest(safe=text):
+                v_code, v_res = self._run_video([{"t": 0.0, "regular": True, "lines": [["acme.shop", [.1, .2, .4, .03]], [text, [.1, .3, .6, .03]]]}])
+                self.assertEqual(v_code, 0)
+                self.assertNotIn("HB-XHS-SCREEN-OFFSITE-PRODUCT", {f["rule_id"] for f in v_res["findings"]})
+
+    def test_dev_host_exemptions_require_exact_domain_or_real_subdomain(self):
+        disguised_domains = [
+            "github.com.acme.shop",
+            "api.github.com.acme.shop",
+            "github.acme.shop",
+            "www.github.acme.shop",
+            "gitlab.com.acme.shop",
+            "gitlab.acme.shop",
+            "localhost.acme.shop",
+            "www.localhost.acme.shop",
+            "my-github.com",
+            "acme.shop/github.com",
+            "huggingface.co.acme.shop",
+            "acme.vercel.app.shop",
+        ]
+        for url in disguised_domains:
+            with self.subTest(disguised=url):
+                v_code, v_res = self._run_video([{"t": 0.0, "regular": True, "lines": [[url, [.1, .2, .5, .03]], ["立即订阅", [.1, .3, .2, .03]]]}])
+                self.assertEqual(v_code, 20)
+                hit = next(f for f in v_res["findings"] if f["rule_id"] == "HB-XHS-SCREEN-OFFSITE-PRODUCT")
+                self.assertIn(url.split("/")[0], hit["samples"][0]["text"])
+
+                c_code, c_res = self._run_carousel([{"image_index": 1, "filename": "s1.png", "lines": [[url, [.1, .2, .5, .03]], ["立即订阅", [.1, .3, .2, .03]]]}])
+                self.assertEqual(c_code, 20)
+                c_hit = next(f for f in c_res["findings"] if f["rule_id"] == "HB-XHS-SCREEN-OFFSITE-PRODUCT")
+                self.assertIn(url.split("/")[0], c_hit["samples"][0]["text"])
+
+        mixed_code, mixed_res = self._run_carousel([
+            {"image_index": 1, "filename": "mixed.png", "lines": [["github.com，github.com.acme.shop", [.1, .2, .6, .03]], ["立即订阅", [.1, .3, .2, .03]]]}
+        ])
+        self.assertEqual(mixed_code, 20)
+        mixed_hit = next(f for f in mixed_res["findings"] if f["rule_id"] == "HB-XHS-SCREEN-OFFSITE-PRODUCT")
+        self.assertIn("github.com.acme.shop", mixed_hit["samples"][0]["text"])
+
+        real_dev_domains = [
+            "github.com",
+            "api.github.com",
+            "github.com/acme/demo",
+            "user.github.io",
+            "gitlab.com",
+            "docs.gitlab.com",
+            "user.gitlab.io",
+            "app.localhost",
+        ]
+        for url in real_dev_domains:
+            with self.subTest(allowed=url):
+                v_code, v_res = self._run_video([{"t": 0.0, "regular": True, "lines": [[url, [.1, .2, .5, .03]], ["立即订阅", [.1, .3, .2, .03]]]}])
+                self.assertEqual(v_code, 0)
+                self.assertNotIn("HB-XHS-SCREEN-OFFSITE-PRODUCT", {f["rule_id"] for f in v_res["findings"]})
+
+    def test_trailing_sentence_period_separates_from_subdomain_dots(self):
+        rules = core.load_rules(RULES)
+        prod_rule = next(x for x in rules["rules"] if x["id"] == "HB-XHS-SCREEN-OFFSITE-PRODUCT")
+        domain_rx = core._rx(prod_rule["signal_groups"]["domain"])
+
+        cases = [
+            ("github.com，acme.shop.", ["github.com", "acme.shop"]),
+            ("github.com. acme.shop.", ["github.com", "acme.shop"]),
+            ("visit acme.shop. Buy now", ["acme.shop"]),
+            ("acme.shop., next", ["acme.shop"]),
+            ("acme.shop.)", ["acme.shop"]),
+            ("github.com.", ["github.com"]),
+            ("acme.shop.example", ["acme.shop.example"]),
+            ("acme.shop.com.", ["acme.shop.com"]),
+            ("github.com.acme.shop", ["github.com.acme.shop"]),
+            ("acme.shop.local", []),
+            ("acme.shop.co.uk", []),
+            ("github.com.co.uk", []),
+            ("acme.shop-dev", []),
+        ]
+        for text, expected in cases:
+            with self.subTest(text=text):
+                found = [m.group() for m in domain_rx.finditer(core._norm_for_url(text))]
+                self.assertEqual(found, expected)
+
+        v_code, v_res = self._run_video([
+            {"t": 0.0, "regular": True, "lines": [["github.com，acme.shop.", [.1, .2, .5, .03]], ["立即订阅", [.1, .3, .2, .03]]]}
+        ])
+        self.assertEqual(v_code, 20)
+        v_hit = next(f for f in v_res["findings"] if f["rule_id"] == "HB-XHS-SCREEN-OFFSITE-PRODUCT")
+        self.assertIn("acme.shop", v_hit["samples"][0]["text"])
+
+        c_code, c_res = self._run_carousel([
+            {"image_index": 1, "filename": "s1.png", "lines": [["github.com，acme.shop.", [.1, .2, .5, .03]], ["立即订阅", [.1, .3, .2, .03]]]}
+        ])
+        self.assertEqual(c_code, 20)
+        c_hit = next(f for f in c_res["findings"] if f["rule_id"] == "HB-XHS-SCREEN-OFFSITE-PRODUCT")
+        self.assertIn("acme.shop", c_hit["samples"][0]["text"])
+
+        clean_code, clean_res = self._run_carousel([
+            {"image_index": 1, "filename": "dev.png", "lines": [["github.com.", [.1, .2, .5, .03]], ["立即订阅", [.1, .3, .2, .03]]]}
+        ])
+        self.assertEqual(clean_code, 0)
+        self.assertNotIn("HB-XHS-SCREEN-OFFSITE-PRODUCT", {f["rule_id"] for f in clean_res["findings"]})
+
+    def test_trade_guide_allows_member_headcount_stats_and_income_reviews_without_conflict(self):
+        neutral_texts = [
+            "已有 100 位订阅会员",
+            "2026年收入复盘：共 100 位订阅会员",
+            "累计新增 50 名订阅会员",
+            "目前共有 200 个订阅会员",
+            "2026年收入复盘：订阅会员人数突破 500",
+            "订阅会员占比超过 60%",
+            "2026年收入复盘：订阅会员 120 人",
+            "今年订阅会员收入占总收入一半",
+            "去年累计十位订阅会员",
+        ]
+        for text in neutral_texts:
+            with self.subTest(neutral=text):
+                code, res = self._run_desc(text)
+                self.assertEqual(code, 0)
+                self.assertNotIn("HB-OFFSITE-TRADE-GUIDE", {f["rule_id"] for f in res["findings"]})
+                self.assertEqual(res["conflicts"], [])
+
+        for runner, frame in (
+            (self._run_video, [{"t": 0.0, "regular": True, "lines": [["2026年收入复盘：共 100 位订阅会员", [.1, .2, .6, .03]]]}]),
+            (self._run_carousel, [{"image_index": 1, "filename": "review.png", "lines": [["2026年收入复盘：共 100 位订阅会员", [.1, .2, .6, .03]]]}]),
+        ):
+            code, res = runner(frame)
+            self.assertEqual(code, 0)
+            self.assertNotIn("HB-OFFSITE-TRADE-GUIDE", {f["rule_id"] for f in res["findings"]})
+            self.assertEqual(res["conflicts"], [])
+            wl_ids = {f["rule_id"] for f in res["whitelisted"]}
+            self.assertIn("WL-PAID-PRO-INCOME-SCREEN", wl_ids)
+
+        cta_texts = [
+            "立即订阅会员",
+            "点击订阅会员",
+            "欢迎订阅会员",
+            "请订阅会员",
+            "扫码订阅会员",
+            "订阅会员即可解锁全部功能",
+            "订阅会员 99 元/月",
+            "订阅会员",
+            "已有 100 位订阅会员，点击订阅会员",
+            "2026年收入复盘：共 100 位订阅会员，立即订阅会员",
+            "已有 100 位订阅会员 acme.shop",
+            "2026年收入复盘：已有 100 位订阅会员：https://acme.shop",
+            "欢迎订阅本站会员",
+            "已有 100 位订阅会员，但是立即订阅本站",
+        ]
+        for text in cta_texts:
+            with self.subTest(cta=text):
+                code, res = self._run_desc(text)
+                self.assertEqual(code, 20)
+                self.assertIn("HB-OFFSITE-TRADE-GUIDE", {f["rule_id"] for f in res["findings"]})
+
+        brand_code, brand_res = self._run_desc("欢迎订阅 Acme Notes 会员", profile={"own_brands": ["acme ?n[o0]tes"]})
+        self.assertEqual(brand_code, 20)
+        self.assertIn("HB-OFFSITE-TRADE-GUIDE", {f["rule_id"] for f in brand_res["findings"]})
+
+    def test_images_json_normalizes_successful_static_images_as_regular_and_keeps_errors(self):
+        slides = [
+            {"image_index": 1, "filename": "clean.png", "regular": False, "lines": [["github.com/acme/demo", [.1, .2, .4, .03]]]},
+            {"image_index": 2, "filename": "risky.png", "regular": False, "lines": [["豆包工作台", [.1, .2, .4, .03]]]},
+            {"image_index": 3, "filename": "broken.png", "regular": True, "error": "Vision OCR failed", "lines": []},
+        ]
+        normed = core.normalize_image_frames(slides)
+        self.assertTrue(normed[0]["regular"])
+        self.assertTrue(normed[1]["regular"])
+        self.assertFalse(normed[2]["regular"])
+        self.assertEqual(normed[2]["error"], "Vision OCR failed")
+
+        code, res = self._run_carousel(slides, commercial_mode="organic")
+        self.assertEqual(code, 10)
+        img_meta = res["ocr_metadata"]["images"]
+        self.assertEqual(img_meta["sampled"], 3)
+        self.assertEqual(img_meta["regular_valid"], 2)
+        self.assertEqual(len(img_meta["errors"]), 1)
+        self.assertEqual(img_meta["errors"][0]["filename"], "broken.png")
+        self.assertIn("WL-DEV-URLS", {f["rule_id"] for f in res["whitelisted"]})
+        self.assertIn("CW-XHS-AI-COMPETITOR-UNREPORTED", {f["rule_id"] for f in res["findings"]})
+        self.assertNotIn("images_ocr", res["missing_channels"])
+
+
 if __name__ == "__main__":
     unittest.main()

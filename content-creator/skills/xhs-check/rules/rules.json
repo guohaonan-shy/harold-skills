@@ -639,15 +639,16 @@
       "trade_signal": true,
       "signal_groups": {
         "domain": [
-          "(?<![a-z0-9_.@-])(?:[a-z0-9][a-z0-9-]{0,62}\\.)+(?:com|org|net|cn|io|ai|co|app|dev|cc|me|so|tech|xyz|site|studio|tools|cloud|shop|store|online|vip|mall|buy|sale|market|biz|club|pro|top|test|example)(?![a-z0-9.-])(?:/[a-z0-9._~%!$&'*+=@/?#-]*)?"
+          "(?<![a-z0-9_.@-])(?:[a-z0-9][a-z0-9-]{0,62}\\.)+(?:com|org|net|cn|io|ai|co|app|dev|cc|me|so|tech|xyz|site|studio|tools|cloud|shop|store|online|vip|mall|buy|sale|market|biz|club|pro|top|test|example)(?![a-z0-9-]|\\.[a-z0-9])(?:/[a-z0-9._~%!$&'*+=@/?#-]*)?"
         ],
         "non_product": [
-          "^(?:www\\.)?(?:docs?|news|blog|wiki|help|github|gitlab|localhost)\\.",
+          "^(?:www\\.)?(?:docs?|news|blog|wiki|help)\\.",
+          "^(?:[a-z0-9-]+\\.)*(?:github\\.(?:com|io)|gitlab\\.(?:com|io)|localhost)(?:/|$)",
           "/(?:docs?|wiki|news|blog|help|issues|pull|chat|c|settings|editor|workspace)(?:/|$)"
         ],
         "direct_offer": [
           "one[- ]time\\s+purchase|^\\W*(?:view\\s+pricing|查看定价)\\s*[→➜>]\\s*$",
-          "^\\W*(?:立即购买|马上购买|购买授权|立即订阅|buy now|purchase now|subscribe now)\\W*$"
+          "^\\W*(?:立即购买|马上购买|购买授权|立即订阅|buy now|purchase now|subscribe now)(?:(?:[\\s:·—–()/-]+for\\s+|[\\s:·—–()/-]*)(?:[$¥€£]\\s*\\d+(?:,\\d{3})*(?:\\.\\d+)?|\\d+(?:,\\d{3})*(?:\\.\\d+)?\\s*(?:元|usd|eur|gbp|rmb|cny))(?:\\s*/\\s*(?:月|年|季|天|日|周|次|mo|month|yr|year|wk|week|day)|\\s*(?:每[月年季天日周]|起|终身|one[- ]?time))?)?\\W*$"
         ],
         "offer": [
           "^(?!upgrade\\b|switch\\b|try\\b|升级)[a-z0-9\\u4e00-\\u9fff][\\w .-]{1,26}\\s+pro\\s*[→➜↗]\\s*$"

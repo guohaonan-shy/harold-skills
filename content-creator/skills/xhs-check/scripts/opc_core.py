@@ -336,7 +336,7 @@ def normalize_image_frames(frames: list[dict]) -> list[dict]:
         fr["image_index"] = idx
         fr["filename"] = fr.get("filename") or (Path(fr["path"]).name if fr.get("path") else f"image-{idx}.png")
         fr["t"] = float(fr["t"]) if "t" in fr and fr["t"] is not None else float(i)
-        fr.setdefault("regular", True)
+        fr["regular"] = not bool(fr.get("error"))
         fr.setdefault("lines", [])
         out.append(fr)
     return out
@@ -621,6 +621,34 @@ _NEGATIVE = re.compile(r"不要|禁止|严禁|不应|不能|不允许|不建议|
 # 「别加我微信」类祈使否定；排除「特别、区别、级别」等构词。
 _DONT = re.compile(r"(?<![特区级类个分辨识告差性派鉴])别(?:再|去|来|随便|轻易)?$")
 
+_STAT_BEFORE = re.compile(r"(?:\d+(?:\.\d+)?[万千百十]?|[一二两三四五六七八九十百千万几多]+)[位名个人]$")
+_STAT_AFTER = re.compile(
+    r"^(?:人数|数量|总数|数|占比|收入|贡献|留存|复盘|增长|明细|构成|分布|规模|统计|变化|走势|"
+    r"(?:\d+(?:\.\d+)?[万千百十]?|[一二两三四五六七八九十百千万几多]+)[位名人个])"
+)
+_TRADE_CTA_BEFORE = re.compile(
+    r"立即|马上|赶紧|赶快|快来|欢迎|邀请|请|点击|戳|前往|扫码|私信|下单|购买|付费|领取|解锁|开通|加入|加我|加微|支持|"
+    r"去(?:订阅|购买|开通|下单|官网|主页|网站)"
+)
+_TRADE_URL = re.compile(
+    r"https?://|www\.|(?<![a-z0-9_.@-])(?:[a-z0-9-]+\.)+(?:com|org|net|cn|io|ai|co|app|dev|cc|me|so|tech|xyz|site|studio|tools|cloud|shop|store|online|vip|mall|buy|sale|market|biz|club|pro|top|test|example)(?![a-z0-9-]|\.[a-z0-9])",
+    re.I,
+)
+
+
+def _is_neutral_member_stat(full: str, m: re.Match) -> bool:
+    if m.group() != "订阅会员":
+        return False
+    clause_before = re.split(r"[。！？!?；;，,\n]|:(?!//)", full[:m.start()])[-1]
+    clause_after = re.split(r"[。！？!?；;，,\n]|:(?!//)", full[m.end():])[0]
+    if _TRADE_CTA_BEFORE.search(clause_before):
+        return False
+    sent_before = re.split(r"[。！？!?；;，,\n]", full[:m.start()])[-1]
+    sent_after = re.split(r"[。！？!?；;，,\n]", full[m.end():])[0]
+    if _TRADE_URL.search(sent_before + m.group() + sent_after):
+        return False
+    return bool(_STAT_BEFORE.search(clause_before) or _STAT_AFTER.search(clause_after))
+
 
 def affirmative(text, start):
     clause = re.split(r"[。！？!?；;，,\n]|但是|不过|而是|然后", text[:start])[-1]
@@ -652,6 +680,8 @@ def eval_trade(rule, doc, ctx):
         full = "".join(texts)
         for m in rx.finditer(full):
             if not affirmative(full, m.start()) or _NEGATIVE.search(m.group()):
+                continue
+            if _is_neutral_member_stat(full, m):
                 continue
             if len(parts) > 1 and not m.start() < len(texts[0]) < m.end():
                 continue
