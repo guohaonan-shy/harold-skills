@@ -189,6 +189,8 @@ test('bundled Orca descriptions pass `dyna runtime check`, resolve in an empty h
     assert.ok(!codexInject.stdout.includes('${CLAUDE_PLUGIN_ROOT}'), 'plugin root placeholder must be expanded');
     for (const [label, injected] of [['orca', orcaInject.stdout], ['orca-antigravity', agyInject.stdout], ['orca-codex', codexInject.stdout]]) {
       assert.match(injected, /orca goto --url <地址> --page <id>/, `${label}: inject reference missing orca goto reuse`);
+      assert.match(injected, /orca wait --text "<文字>" --page <id> --json/, `${label}: inject reference missing orca wait --page <id>`);
+      assert.match(injected, /orca full-screenshot --page <id>/, `${label}: inject reference missing orca full-screenshot --page <id>`);
       assert.match(injected, /orca tab close --page <id>/, `${label}: inject reference missing orca tab close`);
       assert.match(injected, /browserPageId/, `${label}: inject reference missing browserPageId`);
       assert.match(injected, /展示页/, `${label}: inject reference missing 展示页 distinction`);
@@ -280,6 +282,8 @@ test('every bundled description\'s 「浏览器」 points at runtime/playwright-
       assert.equal(shared.status, 0, `${name}: ${shared.stderr}`);
       assert.match(shared.stdout, /把一页摆给人看[^\n]*单独新开[^\n]*orca tab create/, `${name}: 「交互浏览器」 lacks showing a page with orca tab create`);
       assert.match(shared.stdout, /开页面[^\n]*按根域名[^\n]*orca goto --url <地址> --page <id>/, `${name}: 「交互浏览器」 lacks root-domain reuse with orca goto`);
+      assert.match(shared.stdout, /读页面[^\n]*orca wait --text "<文字>" --page <id> --json/, `${name}: 「交互浏览器」 lacks orca wait --page <id>`);
+      assert.match(shared.stdout, /截图[^\n]*orca full-screenshot --page <id>/, `${name}: 「交互浏览器」 lacks orca full-screenshot --page <id>`);
       assert.match(shared.stdout, /关页面[^\n]*orca tab close --page <id>/, `${name}: 「交互浏览器」 lacks closing with orca tab close --page`);
       assert.match(shared.stdout, /留给人自己关/, `${name}: 「交互浏览器」 lacks keeping display/human tabs open`);
     }
