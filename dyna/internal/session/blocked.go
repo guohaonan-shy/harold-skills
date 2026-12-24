@@ -30,6 +30,7 @@ type BlockedEntry struct {
 	Issue      string `json:"issue"`
 	FromGroup  string `json:"fromGroup"`
 	WaitFor    string `json:"waitFor"`
+	WaitRepo   string `json:"waitRepo,omitempty"`
 	Reason     string `json:"reason"`
 	HostAction string `json:"hostAction,omitempty"`
 	OnResume   string `json:"onResume"`
@@ -52,6 +53,21 @@ func isWaitFor(v string) bool {
 		}
 	}
 	return false
+}
+
+func normalizeWaitRepo(raw string) string {
+	s := strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(raw), "/"), ".git")
+	if i := strings.LastIndexAny(s, "/:"); i >= 0 {
+		s = s[i+1:]
+	}
+	return strings.TrimSpace(s)
+}
+
+func formatWaitTag(waitFor, waitRepo string) string {
+	if r := strings.TrimSpace(waitRepo); r != "" {
+		return waitFor + ":" + r
+	}
+	return waitFor
 }
 
 func blockedFilePath(e home.Env) string {
@@ -200,6 +216,17 @@ func blockCommand(d Deps) *cobra.Command {
 			if !isWaitFor(waitFor) {
 				return nexterr.Plain("--wait-for 要是 %s", strings.Join(WaitForKinds, " / "))
 			}
+			rawWaitRepo := str(cmd, "wait-repo")
+			waitRepo := normalizeWaitRepo(rawWaitRepo)
+			if waitFor == "release" && waitRepo == "" {
+				if cmd.Flags().Changed("wait-repo") && strings.TrimSpace(rawWaitRepo) != "" {
+					return nexterr.Plain("--wait-repo 无效（规范化后为空），请传仓库短名、owner/repo 或 git URL")
+				}
+				return nexterr.Plain("--wait-for release 要 --wait-repo 指定等待发版的仓库（如 harold-skills）")
+			}
+			if cmd.Flags().Changed("wait-repo") && waitRepo == "" {
+				return nexterr.Plain("--wait-repo 无效（规范化后为空），请传仓库短名、owner/repo 或 git URL")
+			}
 			reason := strings.TrimSpace(str(cmd, "reason"))
 			if reason == "" {
 				return nexterr.Plain("要 --reason 说明在等什么")
@@ -297,6 +324,7 @@ func blockCommand(d Deps) *cobra.Command {
 				Issue:      issue,
 				FromGroup:  fromGroup,
 				WaitFor:    waitFor,
+				WaitRepo:   waitRepo,
 				Reason:     reason,
 				HostAction: strings.TrimSpace(str(cmd, "host-action")),
 				OnResume:   onResume,
@@ -313,7 +341,7 @@ func blockCommand(d Deps) *cobra.Command {
 				return err
 			}
 
-			text := fmt.Sprintf("已移入 blocked（原列 %s）：%s [%s] %s", entry.FromGroup, entry.Workspace, entry.WaitFor, entry.Reason)
+			text := fmt.Sprintf("已移入 blocked（原列 %s）：%s [%s] %s", entry.FromGroup, entry.Workspace, formatWaitTag(entry.WaitFor, entry.WaitRepo), entry.Reason)
 			return emit(d, cmd, entry, text)
 		}, d)
 	cmd.Args = cobra.NoArgs
@@ -322,6 +350,7 @@ func blockCommand(d Deps) *cobra.Command {
 	cmd.Flags().String("issue", "", "关联的 issue 号（可选，缺省尝试从工作区元数据或标题解析）")
 	cmd.Flags().String("from", "", "覆盖原列（缺省从看板读取当前分组，不能是 blocked）")
 	cmd.Flags().String("wait-for", "", "等待类型（必填）：release / external / other")
+	cmd.Flags().String("wait-repo", "", "等待发版的仓库短名、owner/repo 或 git URL（--wait-for release 时必填）")
 	cmd.Flags().String("reason", "", "等待原因（必填）")
 	cmd.Flags().String("host-action", "", "发版后由 automation 代跑的机器级动作（可选）")
 	cmd.Flags().String("on-resume", "", "唤醒后本会话要执行的动作（必填）")
@@ -407,7 +436,7 @@ func unblockCommand(d Deps) *cobra.Command {
 func blockedCommand(d Deps) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:           "blocked",
-		Short:         "列出 ~/.idea-loop/blocked.json 中被挡的工作区（按登记时间升序，可按 --wait-for 过滤）",
+		Short:         "列出 ~/.idea-loop/blocked.json 中被挡的工作区（按登记时间升序，可按 --wait-for / --wait-repo 过滤）",
 		Args:          cobra.NoArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -415,6 +444,13 @@ func blockedCommand(d Deps) *cobra.Command {
 			waitFor := strings.TrimSpace(str(cmd, "wait-for"))
 			if waitFor != "" && !isWaitFor(waitFor) {
 				return nexterr.Plain("--wait-for 要是 %s", strings.Join(WaitForKinds, " / "))
+			}
+			waitRepo := ""
+			if cmd.Flags().Changed("wait-repo") {
+				waitRepo = normalizeWaitRepo(str(cmd, "wait-repo"))
+				if waitRepo == "" {
+					return nexterr.Plain("--wait-repo 无效（规范化后为空），请传仓库短名、owner/repo 或 git URL")
+				}
 			}
 
 			entries, err := readBlockedFile(blockedFilePath(d.env()))
@@ -428,17 +464,21 @@ func blockedCommand(d Deps) *cobra.Command {
 				if waitFor != "" && e.WaitFor != waitFor {
 					continue
 				}
+				if waitRepo != "" && normalizeWaitRepo(e.WaitRepo) != waitRepo {
+					continue
+				}
 				filtered = append(filtered, e)
 			}
 
 			lines := make([]string, len(filtered))
 			for i, e := range filtered {
-				lines[i] = fmt.Sprintf("%s  %s  [%s]  from=%s  %s", e.BlockedAt, e.Workspace, e.WaitFor, e.FromGroup, e.Reason)
+				lines[i] = fmt.Sprintf("%s  %s  [%s]  from=%s  %s", e.BlockedAt, e.Workspace, formatWaitTag(e.WaitFor, e.WaitRepo), e.FromGroup, e.Reason)
 			}
 			return emit(d, cmd, blockedFile{Entries: filtered}, strings.Join(lines, "\n"))
 		},
 	}
 	cmd.Flags().String("wait-for", "", "按等待类型过滤：release / external / other")
+	cmd.Flags().String("wait-repo", "", "按等待发版的仓库过滤（短名、owner/repo 或 git URL；严格排除无 waitRepo 的记录）")
 	cmd.Flags().Bool("json", false, "打印 JSON")
 	registry.Mark(cmd, registry.CallerSession, "")
 	return cmd
