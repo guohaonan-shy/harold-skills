@@ -692,7 +692,6 @@ func TestRetroAblationUnit(t *testing.T) {
 			return &sess
 		}
 
-		// Direct Codex SKILL.md read + cd relative ref read: each counts once (not 2 for SKILL.md).
 		codexSingle := readCodex(
 			"/bin/bash -c 'S="+pluginRoot+"/skills/engineering; cat $S/implement/SKILL.md'",
 			"/bin/zsh -lc 'cd "+pluginRoot+"/skills/engineering && cat implement/references/stop-and-resume.md'",
@@ -704,7 +703,6 @@ func TestRetroAblationUnit(t *testing.T) {
 			t.Fatalf("codex single read audit = %+v, want total=2 byFile=%v", singleAudit, wantSingle)
 		}
 
-		// Direct Codex SKILL.md read twice counts twice (not 4).
 		codexTwice := readCodex(
 			"/bin/zsh -lc 'cat "+filepath.Join(pluginRoot, filepath.FromSlash(skillRel))+"'",
 			"/bin/zsh -lc 'cd "+pluginRoot+"/skills/engineering && cat implement/SKILL.md'",
@@ -714,13 +712,11 @@ func TestRetroAblationUnit(t *testing.T) {
 			t.Fatalf("codex double read audit = %+v, want 2", twiceAudit)
 		}
 
-		// Direct Codex SKILL.md read + opening slash command counts 2 (1 file read + 1 entry slash command).
 		slashAudit := AuditTranscriptReadsWithSkills(codexSingle, []string{skillRel}, skillFiles, "/idea-loop:implement 02")
 		if slashAudit.TotalReads != 2 || slashAudit.ByFile[skillRel] != 2 {
 			t.Fatalf("codex read + entry slash audit = %+v, want 2", slashAudit)
 		}
 
-		// Claude explicit Skill call alone counts 1.
 		seq := 0
 		claudeSkillOnly := traceOfEvents(t, []map[string]any{
 			ablateToolEvent(&seq, "Skill", map[string]any{"skill": "idea-loop:implement"}, nil),
@@ -729,7 +725,6 @@ func TestRetroAblationUnit(t *testing.T) {
 			t.Fatalf("claude Skill-only audit = %+v, want 1", got)
 		}
 
-		// Claude explicit Skill call + direct Read of SKILL.md both count (total 2).
 		claudeBoth := traceOfEvents(t, []map[string]any{
 			ablateToolEvent(&seq, "Skill", map[string]any{"skill": "idea-loop:implement"}, nil),
 			ablateToolEvent(&seq, "Read", map[string]any{"file_path": filepath.Join(pluginRoot, filepath.FromSlash(skillRel))}, nil),
@@ -738,7 +733,6 @@ func TestRetroAblationUnit(t *testing.T) {
 			t.Fatalf("claude Skill + Read audit = %+v, want 2", got)
 		}
 
-		// Mixed session: 1 explicit Skill load + 1 inferred file read counts 2 (not 3).
 		mixed := &trace.Session{
 			PluginFiles:    map[string]int{skillRel: 1},
 			Skills:         map[string]int{"idea-loop:implement": 2},
