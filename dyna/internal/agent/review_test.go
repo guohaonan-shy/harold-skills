@@ -7,11 +7,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/agent"
+	rt "github.com/guohaonan-shy/harold-skills/dyna/internal/runtime"
 )
 
 // A fake headless text-output CLI (`claude -p --output-format text` / `agy -p --output-format text`).
@@ -425,4 +427,170 @@ func TestReviewRunEmptyTierFallsBackToAutoProviderSelectionAndKeepsExplicitEffor
 	if !containsPair(args, "-c", `model_reasoning_effort="high"`) {
 		t.Errorf("codex args = %q, want -c model_reasoning_effort=\"high\"", args)
 	}
+}
+
+func TestCodexEntrypointsStripForeignHostMarkers(t *testing.T) {
+	foreign := []string{
+		"ANTIGRAVITY_APP_DATA_DIR",
+		"ANTIGRAVITY_AGENT",
+		"ANTIGRAVITY_CONVERSATION_ID",
+		"CLAUDECODE",
+		"CLAUDE_CODE_ENTRYPOINT",
+		"CLAUDE_CODE_SESSION_ID",
+		"CLAUDE_PID",
+	}
+
+	pluginRoot := filepath.Join(t.TempDir(), "idea-loop")
+	rtDir := filepath.Join(pluginRoot, "runtime")
+	if err := os.MkdirAll(rtDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(rtDir, "orca.md"), "# orca\n\n标记：`ORCA_APP_VERSION`\n\n## 推送\n\n无\n")
+	writeFile(t, filepath.Join(rtDir, "orca-antigravity.md"), "# orca-antigravity\n\n标记：`ORCA_APP_VERSION` + `ANTIGRAVITY_APP_DATA_DIR`\n基于：orca\n\n## 推送\n\n无\n")
+	writeFile(t, filepath.Join(rtDir, "orca-codex.md"), "# orca-codex\n\n标记：`ORCA_APP_VERSION` + `CODEX_THREAD_ID`\n基于：orca\n\n## 推送\n\n无\n")
+
+	setHostEnv := func(t *testing.T) {
+		t.Helper()
+		t.Setenv("ORCA_APP_VERSION", "1.2.3")
+		t.Setenv("ANTIGRAVITY_APP_DATA_DIR", "/tmp/agy")
+		t.Setenv("ANTIGRAVITY_AGENT", "1")
+		t.Setenv("ANTIGRAVITY_CONVERSATION_ID", "conv-1")
+		t.Setenv("CLAUDECODE", "1")
+		t.Setenv("CLAUDE_CODE_ENTRYPOINT", "cli")
+		t.Setenv("CLAUDE_CODE_SESSION_ID", "sess-1")
+		t.Setenv("CLAUDE_PID", "99999")
+	}
+
+	assertSanitized := func(t *testing.T, logDir string) map[string]string {
+		t.Helper()
+		raw, err := os.ReadFile(filepath.Join(logDir, "env.txt"))
+		if err != nil {
+			t.Fatalf("read env.txt: %v", err)
+		}
+		got := parseEnvDump(string(raw))
+		if got["ORCA_APP_VERSION"] != "1.2.3" {
+			t.Fatalf("ORCA_APP_VERSION = %q, want 1.2.3", got["ORCA_APP_VERSION"])
+		}
+		for _, k := range foreign {
+			if v, ok := got[k]; ok {
+				t.Errorf("foreign host marker %s=%q leaked into codex child env", k, v)
+			}
+		}
+		det, err := rt.Detect(func(k string) string {
+			switch k {
+			case "CODEX_THREAD_ID":
+				return "thread-1"
+			case "IDEA_LOOP_PLUGIN_ROOT":
+				return pluginRoot
+			case "IDEA_LOOP_RUNTIME":
+				return ""
+			default:
+				return got[k]
+			}
+		}, t.TempDir())
+		if err != nil {
+			t.Fatalf("rt.Detect: %v", err)
+		}
+		if det.Name != "orca-codex" || len(det.Notes) != 0 {
+			t.Fatalf("rt.Detect = (name=%q, notes=%v), want (orca-codex, nil)", det.Name, det.Notes)
+		}
+		return got
+	}
+
+	t.Run("review run --provider codex", func(t *testing.T) {
+		_, logDir := setupReviewFakes(t, "codex")
+		setHostEnv(t)
+		code, stdout, stderr := run("agent", "review", "run", "--provider", "codex", "--prompt", "check diff")
+		if code != 0 || strings.TrimSpace(stdout) != "FINAL ANSWER" {
+			t.Fatalf("exit %d stdout=%q stderr=%q", code, stdout, stderr)
+		}
+		assertSanitized(t, logDir)
+	})
+
+	t.Run("review run --tier resolving to codex", func(t *testing.T) {
+		_, logDir := setupReviewFakes(t, "codex", "claude")
+		homeDir := t.TempDir()
+		writeFile(t, filepath.Join(homeDir, "env.json"), `{"tier.t3":"codex:gpt-5.4:high"}`+"\n")
+		t.Setenv("IDEA_LOOP_HOME", homeDir)
+		setHostEnv(t)
+		t.Setenv("ANTIGRAVITY_AGENT", "")
+		t.Setenv("ANTIGRAVITY_CONVERSATION_ID", "")
+		code, stdout, stderr := run("agent", "review", "run", "--tier", "t3", "--exclude-provider", "self", "--prompt", "check diff")
+		if code != 0 || strings.TrimSpace(stdout) != "FINAL ANSWER" {
+			t.Fatalf("exit %d stdout=%q stderr=%q", code, stdout, stderr)
+		}
+		assertSanitized(t, logDir)
+	})
+
+	t.Run("codex run", func(t *testing.T) {
+		_, logDir := setupReviewFakes(t, "codex")
+		setHostEnv(t)
+		code, stdout, stderr := run("agent", "codex", "run", "--prompt", "check diff")
+		if code != 0 || strings.TrimSpace(stdout) != "FINAL ANSWER" {
+			t.Fatalf("exit %d stdout=%q stderr=%q", code, stdout, stderr)
+		}
+		assertSanitized(t, logDir)
+	})
+
+	t.Run("RunCodex with nil Env", func(t *testing.T) {
+		_, logDir := setupReviewFakes(t, "codex")
+		setHostEnv(t)
+		got, err := agent.RunCodex(agent.CodexRunOptions{
+			Prompt:  "check env",
+			Cwd:     t.TempDir(),
+			Timeout: 10 * time.Second,
+		})
+		if err != nil || strings.TrimSpace(got) != "FINAL ANSWER" {
+			t.Fatalf("RunCodex nil Env: got=%q err=%v", got, err)
+		}
+		assertSanitized(t, logDir)
+	})
+
+	t.Run("RunCodex with explicit Env does not mutate caller slice", func(t *testing.T) {
+		_, logDir := setupReviewFakes(t, "codex")
+		explicit := []string{
+			"PATH=" + os.Getenv("PATH"),
+			"FAKE_DIR=" + logDir,
+			"CUSTOM_KEEP=yes",
+			"ORCA_APP_VERSION=1.2.3",
+			"ANTIGRAVITY_APP_DATA_DIR=/tmp/agy",
+			"ANTIGRAVITY_AGENT=1",
+			"ANTIGRAVITY_CONVERSATION_ID=conv-1",
+			"CLAUDECODE=1",
+			"CLAUDE_CODE_ENTRYPOINT=cli",
+			"CLAUDE_CODE_SESSION_ID=sess-1",
+			"CLAUDE_PID=99999",
+		}
+		snapshot := slices.Clone(explicit)
+		got, err := agent.RunCodex(agent.CodexRunOptions{
+			Prompt:  "check explicit env",
+			Cwd:     t.TempDir(),
+			Env:     explicit,
+			Timeout: 10 * time.Second,
+		})
+		if err != nil || strings.TrimSpace(got) != "FINAL ANSWER" {
+			t.Fatalf("RunCodex explicit Env: got=%q err=%v", got, err)
+		}
+		if !slices.Equal(explicit, snapshot) {
+			t.Fatalf("caller env slice mutated: got %v, want %v", explicit, snapshot)
+		}
+		childEnv := assertSanitized(t, logDir)
+		if childEnv["CUSTOM_KEEP"] != "yes" {
+			t.Errorf("CUSTOM_KEEP = %q, want yes", childEnv["CUSTOM_KEEP"])
+		}
+	})
+
+	t.Run("codex image", func(t *testing.T) {
+		_, logDir := setupReviewFakes(t, "codex")
+		setHostEnv(t)
+		t.Setenv("FAKE_MODE", "image")
+		t.Setenv("FAKE_SESSION", fakeSession)
+		out := filepath.Join(t.TempDir(), "hero.png")
+		t.Setenv("FAKE_IMAGE_OUT", out)
+		code, stdout, stderr := run("agent", "codex", "image", "--prompt", "draw a cat", "--out", out)
+		if code != 0 || !strings.Contains(stdout, out) {
+			t.Fatalf("exit %d stdout=%q stderr=%q", code, stdout, stderr)
+		}
+		assertSanitized(t, logDir)
+	})
 }

@@ -341,7 +341,7 @@ func runReviewProvider(d Deps, cfg reviewExecConfig) error {
 			args = append(args, "-c", fmt.Sprintf("model_reasoning_effort=%q", cfg.Effort))
 		}
 		args = append(args, "-o", out)
-		o = proctree.Options{Dir: cfg.Cwd, Env: cfg.Env, Stdout: logFile, Stderr: logFile, Timeout: cfg.Timeout}
+		o = proctree.Options{Dir: cfg.Cwd, Env: SanitizeCodexChildEnv(cfg.Env), Stdout: logFile, Stderr: logFile, Timeout: cfg.Timeout}
 		if len(cfg.Prompt) <= maxArgPrompt {
 			if strings.HasPrefix(cfg.Prompt, "-") {
 				args = append(args, "--")

@@ -287,7 +287,7 @@ func codexImage(d Deps, cmd *cobra.Command) error {
 		}
 		args = append(args, ask)
 	}
-	res, err := proctree.Run(bin, args, proctree.Options{Dir: dir, Stdout: logFile, Stderr: logFile, Timeout: timeout})
+	res, err := proctree.Run(bin, args, proctree.Options{Dir: dir, Env: SanitizeCodexChildEnv(nil), Stdout: logFile, Stderr: logFile, Timeout: timeout})
 	if err != nil {
 		keepOld()
 		return fmt.Errorf("起不来 %s：%v", bin, err)
