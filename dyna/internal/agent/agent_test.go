@@ -25,6 +25,7 @@ import (
 const fakeCodex = `#!/bin/sh
 [ "$FAKE_MODE" = warm ] && exit 0
 printf '%s\n' "$@" > "$FAKE_DIR/args.txt"
+env > "$FAKE_DIR/env.txt"
 cat > "$FAKE_DIR/stdin.txt"
 [ -n "$FAKE_SESSION" ] && printf 'OpenAI Codex v0\n--------\nworkdir: /x\nsession id: %s\n--------\n' "$FAKE_SESSION" >&2
 out=""; prev=""
