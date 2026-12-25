@@ -143,7 +143,7 @@ func TestInjectHookBoundaries(t *testing.T) {
 		}
 	})
 
-	t.Run("Antigravity camelCase hook is unaffected", func(t *testing.T) {
+	t.Run("Antigravity camelCase hook fills ANTIGRAVITY_APP_DATA_DIR instead of matching Codex", func(t *testing.T) {
 		codexPlugin := symlinkPluginAt(t, filepath.Join(t.TempDir(), ".codex", "plugins", "cache", "harold-skills", "idea-loop", "0.2.0"))
 		agyStdin := `{"hookEventName":"SessionStart","conversationId":"conv-1","transcriptPath":"/Users/u/.codex/sessions/2026/12/24/rollout-fake.jsonl"}`
 		r := runRuntimeCmd(noCwd, env(rt.EnvPluginRoot, codexPlugin, "ORCA_APP_VERSION", "1.4.314"), agyStdin, "inject", "runtime", "--hook")
@@ -160,13 +160,99 @@ func TestInjectHookBoundaries(t *testing.T) {
 		if err := json.Unmarshal([]byte(r.stdout), &payload); err != nil {
 			t.Fatalf("invalid camelCase JSON %q: %v", r.stdout, err)
 		}
-		if len(payload.InjectSteps) != 1 || firstLine(payload.InjectSteps[0].SystemMessage.SystemMessage) != "当前运行环境：orca" {
+		if len(payload.InjectSteps) != 1 || firstLine(payload.InjectSteps[0].SystemMessage.SystemMessage) != "当前运行环境：orca-antigravity" {
 			t.Fatalf("unexpected camelCase injection: %s", r.stdout)
 		}
 	})
 
 	t.Run("without --hook does not read stdin or fill CODEX_THREAD_ID", func(t *testing.T) {
 		r := runRuntimeCmd(noCwd, env("ORCA_APP_VERSION", "1.4.314"), codexStdin, "inject", "runtime")
+		if r.code != 0 || firstLine(r.stdout) != "当前运行环境：orca" {
+			t.Fatalf("unexpected: %+v", r)
+		}
+	})
+}
+
+func decodeCamelSystemMessage(t *testing.T, raw string) string {
+	t.Helper()
+	var payload struct {
+		InjectSteps []struct {
+			SystemMessage struct {
+				SystemMessage string `json:"systemMessage"`
+			} `json:"systemMessage"`
+		} `json:"injectSteps"`
+	}
+	if err := json.Unmarshal([]byte(raw), &payload); err != nil {
+		t.Fatalf("invalid camelCase JSON %q: %v", raw, err)
+	}
+	if len(payload.InjectSteps) != 1 {
+		t.Fatalf("injectSteps len = %d, want 1: %s", len(payload.InjectSteps), raw)
+	}
+	return payload.InjectSteps[0].SystemMessage.SystemMessage
+}
+
+func TestInjectHookDetectsAntigravityInOrca(t *testing.T) {
+	agyStdin := `{"hookEventName":"SessionStart","conversationId":"conv-agy-1","workspacePaths":["/repo"]}`
+
+	t.Run("missing ANTIGRAVITY_APP_DATA_DIR with ORCA_APP_VERSION resolves orca-antigravity", func(t *testing.T) {
+		r := runRuntimeCmd(noCwd, env("ORCA_APP_VERSION", "1.4.314"), agyStdin, "inject", "runtime", "--hook")
+		if r.code != 0 {
+			t.Fatalf("inject runtime --hook failed: %+v", r)
+		}
+		if got := firstLine(decodeCamelSystemMessage(t, r.stdout)); got != "当前运行环境：orca-antigravity" {
+			t.Errorf("runtime first line = %q, want %q", got, "当前运行环境：orca-antigravity")
+		}
+
+		ref := runRuntimeCmd(noCwd, env("ORCA_APP_VERSION", "1.4.314"), agyStdin, "inject", "reference", "--hook")
+		if ref.code != 0 {
+			t.Fatalf("inject reference --hook failed: %+v", ref)
+		}
+		body := decodeCamelSystemMessage(t, ref.stdout)
+		wantHeader := "以下是运行环境「orca-antigravity」的做法全文，开场注入，不必再取。"
+		if got := firstLine(body); got != wantHeader {
+			t.Errorf("reference first line = %q, want %q", got, wantHeader)
+		}
+		if !strings.Contains(body, `TypeName: "self"`) {
+			t.Errorf("reference body missing orca-antigravity self dispatch rule:\n%s", body)
+		}
+	})
+
+	t.Run("existing ANTIGRAVITY_APP_DATA_DIR passes through", func(t *testing.T) {
+		r := runRuntimeCmd(noCwd, env("ORCA_APP_VERSION", "1.4.314", "ANTIGRAVITY_APP_DATA_DIR", "/custom/agy"), agyStdin, "inject", "runtime", "--hook")
+		if r.code != 0 {
+			t.Fatalf("inject runtime --hook failed: %+v", r)
+		}
+		if got := firstLine(decodeCamelSystemMessage(t, r.stdout)); got != "当前运行环境：orca-antigravity" {
+			t.Errorf("runtime first line = %q, want %q", got, "当前运行环境：orca-antigravity")
+		}
+	})
+
+	t.Run("without ORCA_APP_VERSION does not match orca-antigravity", func(t *testing.T) {
+		r := runRuntimeCmd(noCwd, env(), agyStdin, "inject", "runtime", "--hook")
+		if r.code != 0 {
+			t.Fatalf("unexpected error: %+v", r)
+		}
+		got := firstLine(decodeCamelSystemMessage(t, r.stdout))
+		if strings.Contains(got, "orca-antigravity") {
+			t.Fatalf("must not match orca-antigravity without ORCA_APP_VERSION: %q", got)
+		}
+		if got != "当前运行环境：没有（跑 /idea-loop:setup）" {
+			t.Fatalf("unexpected first line: %q", got)
+		}
+	})
+
+	t.Run("IDEA_LOOP_RUNTIME explicit override wins", func(t *testing.T) {
+		r := runRuntimeCmd(noCwd, env("ORCA_APP_VERSION", "1.4.314", rt.EnvRuntime, "orca"), agyStdin, "inject", "runtime", "--hook")
+		if r.code != 0 {
+			t.Fatalf("unexpected error: %+v", r)
+		}
+		if got := firstLine(decodeCamelSystemMessage(t, r.stdout)); got != "当前运行环境：orca" {
+			t.Fatalf("runtime first line = %q, want %q", got, "当前运行环境：orca")
+		}
+	})
+
+	t.Run("without --hook does not read stdin or fill ANTIGRAVITY_APP_DATA_DIR", func(t *testing.T) {
+		r := runRuntimeCmd(noCwd, env("ORCA_APP_VERSION", "1.4.314"), agyStdin, "inject", "runtime")
 		if r.code != 0 || firstLine(r.stdout) != "当前运行环境：orca" {
 			t.Fatalf("unexpected: %+v", r)
 		}

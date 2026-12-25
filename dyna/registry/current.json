@@ -521,7 +521,7 @@
           "kind": "flag",
           "required": false,
           "value": "string",
-          "description": "模型档位：t1 / t2 / t3 / t4（读 dyna env 的 tier.<档位>，可被 --provider / --model / --effort 逐字段覆盖）"
+          "description": "模型档位：t1 / t2 / t3 / t4（读 dyna env 的 tier.<档位>，可被 --provider / --model / --effort 逐字段覆盖；档位 provider 命中 --exclude-provider 时丢弃档位 model/effort 并自动跨家族回退；显式 --provider 异于档位 provider 时也不沿用档位 model/effort）"
         },
         {
           "name": "timeout",
