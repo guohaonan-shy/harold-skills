@@ -63,6 +63,13 @@ func (d Deps) out() io.Writer {
 	return d.Stdout
 }
 
+func (d Deps) errOut() io.Writer {
+	if d.Stderr == nil {
+		return os.Stderr
+	}
+	return d.Stderr
+}
+
 // Command is the `agent` module.
 func Command(d Deps) *cobra.Command {
 	root := registry.Group("agent", "包装评审与代理命令行（Codex / Claude / Antigravity）：起子进程、关掉 stdin、带超时，退出或超时时连子进程树一起结束")

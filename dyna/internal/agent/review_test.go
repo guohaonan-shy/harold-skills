@@ -383,33 +383,127 @@ func containsPair(args []string, flag, val string) bool {
 	return false
 }
 
-func TestReviewRunTierRejectsExcludedProviderWithoutSpawningProcess(t *testing.T) {
+func TestReviewRunTierExcludedProviderFallsBackCrossFamily(t *testing.T) {
 	_, logDir := setupReviewFakes(t, "codex", "claude", "agy")
 	homeDir := t.TempDir()
-	writeFile(t, filepath.Join(homeDir, "env.json"), `{"tier.t3":"claude:opus:high"}`+"\n")
+	writeFile(t, filepath.Join(homeDir, "env.json"), `{"tier.t2":"antigravity:gemini-helium-high:high","tier.t3":"claude:opus:high"}`+"\n")
 	t.Setenv("IDEA_LOOP_HOME", homeDir)
-	t.Setenv("CLAUDECODE", "1")
 
-	code, stdout, stderr := run("agent", "review", "run", "--tier", "t3", "--exclude-provider", "self", "--prompt", "check diff")
-	if code != 1 {
-		t.Fatalf("expected exit 1, got %d stdout=%q stderr=%q", code, stdout, stderr)
-	}
-	for _, want := range []string{"tier.t3", "claude", "--exclude-provider", "--provider"} {
-		if !strings.Contains(stderr, want) {
-			t.Errorf("stderr = %q, missing %q", stderr, want)
+	t.Run("antigravity tier excluded by self falls back to codex without leaking model or effort", func(t *testing.T) {
+		t.Setenv("ANTIGRAVITY_AGENT", "1")
+		t.Setenv("CLAUDECODE", "")
+		_ = os.Remove(filepath.Join(logDir, "args.txt"))
+		code, stdout, stderr := run("agent", "review", "run", "--tier", "t2", "--exclude-provider", "self", "--prompt", "check diff")
+		if code != 0 || strings.TrimSpace(stdout) != "FINAL ANSWER" {
+			t.Fatalf("exit %d stdout=%q stderr=%q", code, stdout, stderr)
 		}
-	}
-	if _, err := os.Stat(filepath.Join(logDir, "args.txt")); !os.IsNotExist(err) {
-		t.Errorf("external provider process should not have been invoked, but args.txt exists")
-	}
+		for _, want := range []string{"tier.t2", "antigravity", "--exclude-provider=self", "codex"} {
+			if !strings.Contains(stderr, want) {
+				t.Errorf("stderr = %q, missing %q", stderr, want)
+			}
+		}
+		argsRaw, _ := os.ReadFile(filepath.Join(logDir, "args.txt"))
+		args := strings.Split(strings.TrimSpace(string(argsRaw)), "\n")
+		if slices.Contains(args, "-m") || slices.Contains(args, "gemini-helium-high") {
+			t.Errorf("excluded tier model leaked into fallback codex args: %q", args)
+		}
+		if slices.Contains(args, "-c") {
+			t.Errorf("excluded tier effort leaked into fallback codex args: %q", args)
+		}
+	})
 
-	code, _, stderr = run("agent", "review", "run", "--tier", "t9", "--exclude-provider", "self", "--prompt", "check diff")
-	if code != 1 || !strings.Contains(stderr, "t9") {
-		t.Fatalf("unknown tier: exit %d stderr=%q", code, stderr)
-	}
-	if _, err := os.Stat(filepath.Join(logDir, "args.txt")); !os.IsNotExist(err) {
-		t.Errorf("external provider process should not have been invoked on invalid tier")
-	}
+	t.Run("fallback drops tier model and effort while keeping explicit --effort", func(t *testing.T) {
+		t.Setenv("ANTIGRAVITY_AGENT", "")
+		t.Setenv("CLAUDECODE", "1")
+		_ = os.Remove(filepath.Join(logDir, "args.txt"))
+		code, stdout, stderr := run("agent", "review", "run", "--tier", "t3", "--exclude-provider", "self", "--effort", "medium", "--prompt", "check diff")
+		if code != 0 || strings.TrimSpace(stdout) != "FINAL ANSWER" {
+			t.Fatalf("exit %d stdout=%q stderr=%q", code, stdout, stderr)
+		}
+		for _, want := range []string{"tier.t3", "claude", "--exclude-provider=self", "codex"} {
+			if !strings.Contains(stderr, want) {
+				t.Errorf("stderr = %q, missing %q", stderr, want)
+			}
+		}
+		argsRaw, _ := os.ReadFile(filepath.Join(logDir, "args.txt"))
+		args := strings.Split(strings.TrimSpace(string(argsRaw)), "\n")
+		if slices.Contains(args, "-m") || slices.Contains(args, "opus") {
+			t.Errorf("excluded tier model leaked into fallback codex args: %q", args)
+		}
+		if !containsPair(args, "-c", `model_reasoning_effort="medium"`) {
+			t.Errorf("explicit --effort medium missing from codex args: %q", args)
+		}
+	})
+
+	t.Run("explicit cross-provider override does not inherit tier model or effort", func(t *testing.T) {
+		t.Setenv("ANTIGRAVITY_AGENT", "")
+		t.Setenv("CLAUDECODE", "1")
+		_ = os.Remove(filepath.Join(logDir, "args.txt"))
+		code, stdout, stderr := run("agent", "review", "run", "--tier", "t2", "--provider", "codex", "--exclude-provider", "self", "--prompt", "check diff")
+		if code != 0 || strings.TrimSpace(stdout) != "FINAL ANSWER" {
+			t.Fatalf("exit %d stdout=%q stderr=%q", code, stdout, stderr)
+		}
+		if strings.Contains(stderr, "已自动跨家族回退") {
+			t.Errorf("explicit --provider should not print auto-fallback hint: %q", stderr)
+		}
+		argsRaw, _ := os.ReadFile(filepath.Join(logDir, "args.txt"))
+		args := strings.Split(strings.TrimSpace(string(argsRaw)), "\n")
+		if slices.Contains(args, "-m") || slices.Contains(args, "gemini-helium-high") || slices.Contains(args, "-c") {
+			t.Errorf("tier model/effort polluted explicit codex override: %q", args)
+		}
+	})
+
+	t.Run("explicit --provider alias matching tier provider still inherits tier model and effort", func(t *testing.T) {
+		t.Setenv("ANTIGRAVITY_AGENT", "")
+		t.Setenv("CLAUDECODE", "1")
+		_ = os.Remove(filepath.Join(logDir, "args.txt"))
+		code, stdout, stderr := run("agent", "review", "run", "--tier", "t2", "--provider", "agy", "--exclude-provider", "self", "--prompt", "check diff")
+		if code != 0 || strings.TrimSpace(stdout) != "REVIEW RESULT FROM ANTIGRAVITY" {
+			t.Fatalf("exit %d stdout=%q stderr=%q", code, stdout, stderr)
+		}
+		argsRaw, _ := os.ReadFile(filepath.Join(logDir, "args.txt"))
+		args := strings.Split(strings.TrimSpace(string(argsRaw)), "\n")
+		if !containsPair(args, "--model", "gemini-helium-high") || !containsPair(args, "--effort", "high") {
+			t.Errorf("alias agy args = %q, want --model gemini-helium-high and --effort high", args)
+		}
+	})
+
+	t.Run("explicit --provider conflicting with --exclude-provider still exits 1", func(t *testing.T) {
+		t.Setenv("ANTIGRAVITY_AGENT", "1")
+		t.Setenv("CLAUDECODE", "")
+		_ = os.Remove(filepath.Join(logDir, "args.txt"))
+		code, _, stderr := run("agent", "review", "run", "--tier", "t2", "--provider", "antigravity", "--exclude-provider", "self", "--prompt", "check diff")
+		if code != 1 || !strings.Contains(stderr, "被排除的 provider") {
+			t.Fatalf("expected exit 1 conflict, got %d stderr=%q", code, stderr)
+		}
+		if _, err := os.Stat(filepath.Join(logDir, "args.txt")); !os.IsNotExist(err) {
+			t.Errorf("external provider process should not have been invoked")
+		}
+	})
+
+	t.Run("all providers excluded still exits 1", func(t *testing.T) {
+		t.Setenv("ANTIGRAVITY_AGENT", "1")
+		t.Setenv("CLAUDECODE", "")
+		_ = os.Remove(filepath.Join(logDir, "args.txt"))
+		code, _, stderr := run("agent", "review", "run", "--tier", "t2", "--exclude-provider", "codex,claude,antigravity", "--prompt", "check diff")
+		if code != 1 || !strings.Contains(stderr, "排除了") {
+			t.Fatalf("expected exit 1 all excluded, got %d stderr=%q", code, stderr)
+		}
+		if _, err := os.Stat(filepath.Join(logDir, "args.txt")); !os.IsNotExist(err) {
+			t.Errorf("external provider process should not have been invoked")
+		}
+	})
+
+	t.Run("unknown tier exits 1 without spawning process", func(t *testing.T) {
+		_ = os.Remove(filepath.Join(logDir, "args.txt"))
+		code, _, stderr := run("agent", "review", "run", "--tier", "t9", "--exclude-provider", "self", "--prompt", "check diff")
+		if code != 1 || !strings.Contains(stderr, "t9") {
+			t.Fatalf("unknown tier: exit %d stderr=%q", code, stderr)
+		}
+		if _, err := os.Stat(filepath.Join(logDir, "args.txt")); !os.IsNotExist(err) {
+			t.Errorf("external provider process should not have been invoked on invalid tier")
+		}
+	})
 }
 
 func TestReviewRunEmptyTierFallsBackToAutoProviderSelectionAndKeepsExplicitEffort(t *testing.T) {

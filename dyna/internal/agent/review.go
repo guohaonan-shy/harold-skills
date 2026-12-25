@@ -195,7 +195,7 @@ func reviewRunCommand(d Deps) *cobra.Command {
 		cobra.NoArgs,
 		func(cmd *cobra.Command, args []string) error { return reviewRun(d, cmd) })
 	f := c.Flags()
-	f.String("tier", "", "模型档位：t1 / t2 / t3 / t4（读 dyna env 的 tier.<档位>，可被 --provider / --model / --effort 逐字段覆盖）")
+	f.String("tier", "", "模型档位：t1 / t2 / t3 / t4（读 dyna env 的 tier.<档位>，可被 --provider / --model / --effort 逐字段覆盖；档位 provider 命中 --exclude-provider 时丢弃档位 model/effort 并自动跨家族回退；显式 --provider 异于档位 provider 时也不沿用档位 model/effort）")
 	f.String("provider", "", "评审使用的 provider：codex / claude / antigravity（不填时在 PATH 上自动选第一个未被 --exclude-provider 排除的）")
 	f.String("exclude-provider", "", "排除的 provider，逗号分隔（支持 codex / claude / antigravity / self；用于跨模型评审避开作者同家族）")
 	f.String("prompt-file", "", "prompt 所在的文件（与 --prompt 二选一）")
@@ -239,7 +239,7 @@ func reviewRun(d Deps, cmd *cobra.Command) error {
 	model, _ := cmd.Flags().GetString("model")
 
 	var tierKey string
-	var providerFromTier bool
+	var tierFallbackProvider string
 	if strings.TrimSpace(tierFlag) != "" {
 		rt, err := env.ResolveTier(tierFlag, env.ResolveOptions{
 			HomeDir:   home.Dir(d.env()),
@@ -250,39 +250,38 @@ func reviewRun(d Deps, cmd *cobra.Command) error {
 		}
 		tierKey = rt.Key
 		if !rt.Spec.IsEmpty() {
+			useTierSpec := true
 			if strings.TrimSpace(providerFlag) == "" {
-				providerFlag = rt.Spec.Provider
-				providerFromTier = true
+				excluded, err := parseExcludedProviders(excludeFlag, d.env())
+				if err != nil {
+					return err
+				}
+				if excluded[rt.Spec.Provider] {
+					useTierSpec = false
+					tierFallbackProvider = rt.Spec.Provider
+				} else {
+					providerFlag = rt.Spec.Provider
+				}
+			} else if norm, err := normalizeProvider(providerFlag); err == nil && norm != rt.Spec.Provider {
+				useTierSpec = false
 			}
-			if strings.TrimSpace(model) == "" {
-				model = rt.Spec.Model
-			}
-			if strings.TrimSpace(effort) == "" {
-				effort = rt.Spec.Effort
-			}
-		}
-	}
-
-	if providerFromTier {
-		excluded, err := parseExcludedProviders(excludeFlag, d.env())
-		if err != nil {
-			return err
-		}
-		if excluded[providerFlag] {
-			alt := "codex"
-			for _, cand := range ReviewProviders {
-				if !excluded[cand] {
-					alt = cand
-					break
+			if useTierSpec {
+				if strings.TrimSpace(model) == "" {
+					model = rt.Spec.Model
+				}
+				if strings.TrimSpace(effort) == "" {
+					effort = rt.Spec.Effort
 				}
 			}
-			return fmt.Errorf("跨模型评审冲突：档位 %s 解析出的 provider「%s」命中了 --exclude-provider=%s，拒绝静默同家族评审；可临时覆盖，例如追加 --provider %s --model <模型>", tierKey, providerFlag, excludeFlag, alt)
 		}
 	}
 
 	provider, bin, err := SelectReviewProvider(providerFlag, excludeFlag, binFlag, d.env(), exec.LookPath)
 	if err != nil {
 		return err
+	}
+	if tierFallbackProvider != "" {
+		fmt.Fprintf(d.errOut(), "提示：档位 %s 解析出的 provider「%s」命中 --exclude-provider=%s，已自动跨家族回退到 provider「%s」\n", tierKey, tierFallbackProvider, excludeFlag, provider)
 	}
 	out, _ := cmd.Flags().GetString("out")
 	return runReviewProvider(d, reviewExecConfig{

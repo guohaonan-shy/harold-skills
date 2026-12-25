@@ -126,7 +126,7 @@ func Command(d Deps) *cobra.Command {
 			if d.Cwd == "" && ev.Cwd != "" {
 				cwd = ev.Cwd
 			}
-			env, lookup = withCodexHookEnv(env, lookup, ev)
+			env, lookup = withHookRuntimeEnv(env, lookup, ev)
 		}
 		text, err := InjectWithLookup(args[0], env, lookup, cwd)
 		if err != nil {
@@ -224,10 +224,38 @@ func Command(d Deps) *cobra.Command {
 }
 
 const (
-	envCodexThreadID        = "CODEX_THREAD_ID"
-	envCodexHome            = "CODEX_HOME"
-	codexHookThreadFallback = "codex-hook"
+	envCodexThreadID           = "CODEX_THREAD_ID"
+	envCodexHome               = "CODEX_HOME"
+	codexHookThreadFallback    = "codex-hook"
+	envAntigravityAppDataDir   = "ANTIGRAVITY_APP_DATA_DIR"
+	antigravityAppDataFallback = "antigravity-hook"
 )
+
+func withHookRuntimeEnv(e home.Env, lookup home.LookupEnvFunc, ev hookio.Event) (home.Env, home.LookupEnvFunc) {
+	if ev.Protocol == hookio.ProtocolCamel {
+		return withAntigravityHookEnv(e, lookup)
+	}
+	return withCodexHookEnv(e, lookup, ev)
+}
+
+func withAntigravityHookEnv(e home.Env, lookup home.LookupEnvFunc) (home.Env, home.LookupEnvFunc) {
+	if strings.TrimSpace(e(envAntigravityAppDataDir)) != "" {
+		return e, lookup
+	}
+	wrappedEnv := func(k string) string {
+		if k == envAntigravityAppDataDir {
+			return antigravityAppDataFallback
+		}
+		return e(k)
+	}
+	wrappedLookup := func(k string) (string, bool) {
+		if k == envAntigravityAppDataDir {
+			return antigravityAppDataFallback, true
+		}
+		return lookup(k)
+	}
+	return wrappedEnv, wrappedLookup
+}
 
 func withCodexHookEnv(e home.Env, lookup home.LookupEnvFunc, ev hookio.Event) (home.Env, home.LookupEnvFunc) {
 	if ev.Protocol != hookio.ProtocolSnake {
