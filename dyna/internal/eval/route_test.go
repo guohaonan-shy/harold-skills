@@ -666,4 +666,12 @@ func TestRouteCLIHelp(t *testing.T) {
 			t.Errorf("dyna eval route --help missing flag %s:\n%s", flag, help)
 		}
 	}
+	for _, want := range []string{"新增或改动的路由用例", "未命中 skill 与用例改动时零花费退出 0"} {
+		if !strings.Contains(help, want) {
+			t.Errorf("dyna eval route --help missing %q:\n%s", want, help)
+		}
+	}
+	if strings.Contains(help, "没碰 skill 时零花费退出 0") {
+		t.Errorf("dyna eval route --help still says '没碰 skill 时零花费退出 0':\n%s", help)
+	}
 }

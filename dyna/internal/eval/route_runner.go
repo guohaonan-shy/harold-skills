@@ -62,7 +62,7 @@ func absFrom(base, p string) (string, error) {
 func routeCommand(d Deps) *cobra.Command {
 	c := &cobra.Command{
 		Use:   "route",
-		Short: "跑路由回归：对一句人的原话只跑当前插件的前几轮，用代码核对必须加载的 skill 与 reference、不该加载的 skill（仅看第一个期望 skill 之前）；--changed 按 git diff 选用例，没碰 skill 时零花费退出 0；相同插件内容、用例和模型命中缓存不重跑。退出码：0 全过（含 known_fail） · 1 有不过或预算用完 · 2 参数/格式错或环境缺 · 5 会话无产出",
+		Short: "跑路由回归：对一句人的原话只跑当前插件的前几轮，用代码核对必须加载的 skill 与 reference、不该加载的 skill（仅看第一个期望 skill 之前）；--changed 按 git diff 选用例，新增或改动的路由用例也会跑，未命中 skill 与用例改动时零花费退出 0；相同插件内容、用例和模型命中缓存不重跑。退出码：0 全过（含 known_fail） · 1 有不过或预算用完 · 2 参数/格式错或环境缺 · 5 会话无产出",
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 {
 				return &nexterr.Exit{Code: ExitBadArgs, Msg: fmt.Sprintf("unknown argument: %s", args[0])}

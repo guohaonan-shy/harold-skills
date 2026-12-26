@@ -24,7 +24,7 @@
 
 ## 插件布局与运行时产物
 
-- `references/` 按复用范围放 plugin 级、skill 级或两级共存；跨 skill 约定放 plugin 级 `references/conventions.md` 并在 `SKILL.md` 开头引用；长篇内容外置到 `references/`。
+- `references/` 按复用范围放 plugin 级、skill 级或两级共存；跨 skill 共享参考可放 plugin 级 `references/` 并在 `SKILL.md` 按需引用；长篇内容外置到 `references/`。
 - **plugin 目录只读**（升级会换路径），运行时产物分两类：
   - **任务产物（per-project）**：cwd 固定语义文件名（如 `./design-brief.md`、`./cover-<name>.png`），不用 `outputs/<timestamp>/`；中间产物放 `/tmp/`。
   - **跨会话用户数据**：放 `~/.<plugin-name>/`（如 `~/.idea-loop/github-apps.json`）。
@@ -40,11 +40,11 @@ description 常驻每轮上下文，只写触发路由所需信息（细则见 [
 
 ### 2. 必填没拿到不要猜
 
-按 plugin 的 `references/conventions.md` 区分提问方式：单一离散选择（2–4 短选项）用 AskUserQuestion；粘贴/复合/自由描述/路径/选项 > 4 用自然语言模板并保留「自定义」通道。一次最多 3 问。
+单一离散选择（2–4 短选项）用 AskUserQuestion；粘贴/复合/自由描述/路径/选项 > 4 用自然语言模板并保留「自定义」通道。一次最多 3 问。
 
 ### 3. 数据输入与输出语言
 
-支持文件路径、粘贴文本、项目内已有文件三种输入形态；输出语言按各 plugin 的 `conventions.md` 定义一次，顶层不一刀切。
+支持文件路径、粘贴文本、项目内已有文件三种输入形态；输出语言由各 plugin 或 skill 自行约定，顶层不一刀切。
 
 ### 4. allowed-tools 收窄到具体命令模式
 
@@ -54,7 +54,7 @@ description 常驻每轮上下文，只写触发路由所需信息（细则见 [
 
 **改 skill 的每处改动都要写明怎么验**：spec 杠杆诊断每处末尾一行「验证：」（检查 / 回放 / 目标用例 / 不改行为 / 判不了，定义见 [agent-docs.md](idea-loop/skills/engineering/to-spec/references/agent-docs.md)）。回放和目标用例是 skill 改动的验收手段（`dyna eval replay`，用例在 `idea-loop/evals/retro/cases/`，改前「否」改后「是」才算生效），但**冻结重型回放扩张**：不再为每次小文字微调新增重型回放现场，收敛为守护核心路由与底线回归（`core`/`guard`）+ 换代模型时的消融减法（`dyna eval ablate`）；能机械判定的规则直接写检查，不做主观定量 baseline，目标项目的 AI 流水线评测归 `ai-eval`。
 
-**路由用例**：一句原话加必载/禁载 skill（可选 reference），只跑改后插件前几轮、代码判，放 `idea-loop/evals/route/cases/<用例>/case.json`；新加模型可调 skill 须同改动带用例。**路由回归**：`dyna eval route --changed origin/<基准分支>`，退出 1 即挡（改 description 或增删 skill 跑整套，只改正文或 `references/` 跑期望含它的，没碰 skill 零花费退出 0；细则见 `dyna eval route --help`）。
+**路由用例**：一句原话加必载/禁载 skill（可选 reference），只跑改后插件前几轮、代码判，放 `idea-loop/evals/route/cases/<用例>/case.json`；新加模型可调 skill 须同改动带用例。**路由回归**：`dyna eval route --changed origin/<基准分支>`，退出 1 即挡（改 description 或增删 skill 跑整套，只改正文或 `references/` 跑期望含它的，新增或改动的路由用例也会触发路由回归，未命中 skill 与用例改动时零花费退出 0；细则见 `dyna eval route --help`）。
 
 **换代对照与模型选型**：新模型或思考强度平替选型时人敲 `/idea-loop:model-bench`（真实历史工单同条件对照 + `dyna eval route` 上岗门禁）；日常主力阵容的最弱底线模型整体换代时人敲 `/idea-loop:evolve`，跑 `dyna eval ablate --core`，按代表用例「带 / 不带」它守的规则答是/否题，找出已内化可删的规则和退化的用例。回放用例的 `guards` 写它守的规则（插件内文件，可带小节），`core: true` 进代表集、必须有 `guards`；细则见 `dyna eval ablate --help`。
 
