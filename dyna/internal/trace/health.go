@@ -14,6 +14,7 @@ import (
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/gitrun"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/home"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/semver"
 )
 
 // `health` is the weekly health check of the machine: one scan of the longer window (references) with the shorter
@@ -104,9 +105,29 @@ type DynaAlert struct {
 }
 
 type BypassAlert struct {
-	Key   string   `json:"key"`
-	Count int      `json:"count"`
-	Dyna  []string `json:"dyna"`
+	Key            string   `json:"key"`
+	Count          int      `json:"count"`
+	Sessions       int      `json:"sessions"`
+	PluginVersions []string `json:"plugin_versions"`
+	Dyna           []string `json:"dyna"`
+}
+
+func (a BypassAlert) sourceSuffix() string {
+	var parts []string
+	if a.Sessions > 0 {
+		parts = append(parts, fmt.Sprintf("%d 个会话", a.Sessions))
+	}
+	switch len(a.PluginVersions) {
+	case 0:
+	case 1:
+		parts = append(parts, a.PluginVersions[0])
+	default:
+		parts = append(parts, a.PluginVersions[0]+" ~ "+a.PluginVersions[len(a.PluginVersions)-1])
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "（" + strings.Join(parts, "，") + "）"
 }
 
 type TrendAlert struct {
@@ -331,25 +352,87 @@ func dynaAlerts(week []ScanSession, since time.Time) []DynaAlert {
 	return out
 }
 
+func sortVersions(set map[string]bool) []string {
+	out := make([]string, 0, len(set))
+	for v := range set {
+		out = append(out, v)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		ra, ea := semver.ParseRelease(a)
+		rb, eb := semver.ParseRelease(b)
+		switch {
+		case ea == nil && eb == nil:
+			if c := ra.Compare(rb); c != 0 {
+				return c < 0
+			}
+			return a < b
+		case ea == nil:
+			return true
+		case eb == nil:
+			return false
+		default:
+			return a < b
+		}
+	})
+	return out
+}
+
 func bypassAlerts(week []ScanSession, since time.Time) []BypassAlert {
-	count := map[string]int{}
+	type agg struct {
+		count    int
+		sessions int
+		seenID   map[string]bool
+		versions map[string]bool
+	}
+	byKey := map[string]*agg{}
 	for _, s := range week {
+		hits := map[string]int{}
 		if len(s.bypassLog) > 0 {
 			for _, h := range s.bypassLog {
 				if h.at.IsZero() || !h.at.Before(since) {
-					count[h.key]++
+					hits[h.key]++
 				}
 			}
-			continue
+		} else {
+			for key, n := range s.Bypass {
+				if n > 0 {
+					hits[key] += n
+				}
+			}
 		}
-		for key, n := range s.Bypass {
-			count[key] += n
+		for key, n := range hits {
+			a := byKey[key]
+			if a == nil {
+				a = &agg{seenID: map[string]bool{}, versions: map[string]bool{}}
+				byKey[key] = a
+			}
+			a.count += n
+			if s.SessionID != "" {
+				if !a.seenID[s.SessionID] {
+					a.seenID[s.SessionID] = true
+					a.sessions++
+				}
+			} else {
+				a.sessions++
+			}
+			if s.PluginVersion != nil {
+				if v := strings.TrimSpace(*s.PluginVersion); v != "" {
+					a.versions[v] = true
+				}
+			}
 		}
 	}
 	out := []BypassAlert{}
 	for _, row := range bypass.Table {
-		if n := count[row.Key]; n >= bypassMinCount {
-			out = append(out, BypassAlert{Key: row.Key, Count: n, Dyna: row.Dyna})
+		if a := byKey[row.Key]; a != nil && a.count >= bypassMinCount {
+			out = append(out, BypassAlert{
+				Key:            row.Key,
+				Count:          a.count,
+				Sessions:       a.sessions,
+				PluginVersions: sortVersions(a.versions),
+				Dyna:           row.Dyna,
+			})
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Count > out[j].Count })
@@ -488,7 +571,7 @@ func proposalRows(h Health) []string {
 	}
 	for _, a := range h.BypassAlerts {
 		rows = append(rows, tableRow("手写 "+a.Key+"（该用 dyna "+strings.Join(a.Dyna, " / dyna ")+"）",
-			fmt.Sprintf("7 天加载 idea-loop 的会话里 %d 次，到了红线 %d 次", a.Count, bypassMinCount),
+			fmt.Sprintf("7 天加载 idea-loop 的会话里 %d 次%s，到了红线 %d 次", a.Count, a.sourceSuffix(), bypassMinCount),
 			healthSource+"：绕路对照表这一行的次数",
 			dispositionIssue, dispositionRecord))
 	}

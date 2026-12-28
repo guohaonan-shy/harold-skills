@@ -39,6 +39,13 @@ test('the kind of an issue is changed with `dyna issues kind` in triage and in t
   assert.doesNotMatch(row, /gh issue edit/);
 });
 
+test('issue comments are read with `dyna issues read` in the GitHub reference, not with gh', () => {
+  const row = eng('issues', 'references', 'github.md').split('\n').find((l) => /^\| 评论 \|/.test(l));
+  assert.ok(row, 'the GitHub reference has no 评论 row');
+  assert.match(row, /`dyna issues read`/);
+  assert.doesNotMatch(row, /gh issue view/);
+});
+
 test('the dispatcher lists issues that have no session with `dyna issues list --state`', () => {
   const line = eng('issue-dispatch', 'SKILL.md').split('\n').find((l) => l.includes('没有会话的 issue'));
   assert.ok(line, 'issue-dispatch has no 「没有会话的 issue」 step');
