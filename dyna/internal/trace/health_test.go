@@ -260,7 +260,6 @@ func TestHealthBypassAlertsIncludeSessionsAndSortedVersionRange(t *testing.T) {
 		loadedIdeaLoop("0.2.0-beta.57"),
 		asst("m3", opus, newTS, usage(1, 1, 1, 1), makeBlocks("s3", 8)...),
 	)
-	// Session with only out-of-window bypass hits must not affect sessions or plugin_versions.
 	h.session("p", "s-old", app(4), ago(day),
 		loadedIdeaLoop("0.2.0-beta.1"),
 		asst("m4", opus, oldTS, usage(1, 1, 1, 1), makeBlocks("so", 10)...),
@@ -342,7 +341,6 @@ func TestBypassAlertsWithoutVersionsSerializesEmptySliceAndSortsNonSemverLast(t 
 		t.Fatalf("proposal rows = %q", rows)
 	}
 
-	// Duplicate SessionIDs deduplicate to 1 session; non-standard version strings sort lexicographically after semver.
 	mixed := []ScanSession{
 		{Session: Session{SessionID: "dup", PluginVersion: ptr("dev-z"), Bypass: map[string]int{"gh issue view": 5}}},
 		{Session: Session{SessionID: "dup", PluginVersion: ptr("0.2.0-beta.55"), Bypass: map[string]int{"gh issue view": 5}}},
@@ -358,7 +356,6 @@ func TestBypassAlertsWithoutVersionsSerializesEmptySliceAndSortsNonSemverLast(t 
 		t.Fatalf("mixed plugin_versions = %v, want %s", gotMixed[0].PluginVersions, wantMixed)
 	}
 
-	// Defensive omission when attribution summary is empty.
 	emptyAttr := Health{BypassAlerts: []BypassAlert{{Key: "gh pr view", Count: 20, Dyna: []string{"pr view"}}}}
 	if !strings.Contains(emptyAttr.Summary(), "  gh pr view：20 次，该用 dyna pr view\n") {
 		t.Fatalf("empty attribution summary = %q", emptyAttr.Summary())
