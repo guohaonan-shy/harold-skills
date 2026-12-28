@@ -37,8 +37,10 @@ type healthOut struct {
 		Errors  int    `json:"errors"`
 	} `json:"dyna_alerts"`
 	BypassAlerts []struct {
-		Key   string `json:"key"`
-		Count int    `json:"count"`
+		Key            string   `json:"key"`
+		Count          int      `json:"count"`
+		Sessions       int      `json:"sessions"`
+		PluginVersions []string `json:"plugin_versions"`
 	} `json:"bypass_alerts"`
 	TrendAlerts []struct {
 		Project string `json:"project"`
@@ -217,6 +219,149 @@ func TestHealthCountsOnlyBypassCallsInsideTheWeekWhileScanKeepsAll(t *testing.T)
 	got, _ = h.healthJSON()
 	if len(got.BypassAlerts) != 1 || got.BypassAlerts[0].Key != "gh pr view" || got.BypassAlerts[0].Count != 20 {
 		t.Fatalf("bypass_alerts = %+v, want gh pr view at 20 (not 45)", got.BypassAlerts)
+	}
+	if got.BypassAlerts[0].Sessions != 1 || strings.Join(got.BypassAlerts[0].PluginVersions, ",") != "0.2.0-beta.44" {
+		t.Fatalf("bypass_alerts attribution = %+v, want sessions=1 plugin_versions=[0.2.0-beta.44]", got.BypassAlerts[0])
+	}
+	summary, err := h.health("--no-github")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(summary, "  gh pr view：20 次（1 个会话，0.2.0-beta.44），该用 dyna pr view\n") {
+		t.Fatalf("summary single-version bypass line = %q", summary)
+	}
+	rows := rowsWith(got.ProposalRows, "开 issue：健康度")
+	if len(rows) != 1 || !strings.Contains(rows[0], "7 天加载 idea-loop 的会话里 20 次（1 个会话，0.2.0-beta.44），到了红线 20 次") {
+		t.Fatalf("proposal rows = %q", got.ProposalRows)
+	}
+	mustPassSubmit(t, got.ProposalRows)
+}
+
+func TestHealthBypassAlertsIncludeSessionsAndSortedVersionRange(t *testing.T) {
+	h := newScanHome(t)
+	oldTS := ago(10 * day).Format(time.RFC3339)
+	newTS := ago(2 * day).Format(time.RFC3339)
+	makeBlocks := func(prefix string, n int) []any {
+		blocks := make([]any, 0, n)
+		for i := 0; i < n; i++ {
+			blocks = append(blocks, bash(fmt.Sprintf("%s-%d", prefix, i), "gh pr view 42"))
+		}
+		return blocks
+	}
+	h.session("p", "s1", app(1), ago(day),
+		loadedIdeaLoop("0.2.0-beta.55"),
+		asst("m1", opus, newTS, usage(1, 1, 1, 1), makeBlocks("s1", 7)...),
+	)
+	h.session("p", "s2", app(2), ago(day),
+		loadedIdeaLoop("0.2.0-beta.3"),
+		asst("m2", opus, newTS, usage(1, 1, 1, 1), makeBlocks("s2", 5)...),
+	)
+	h.session("p", "s3", app(3), ago(day),
+		loadedIdeaLoop("0.2.0-beta.57"),
+		asst("m3", opus, newTS, usage(1, 1, 1, 1), makeBlocks("s3", 8)...),
+	)
+	h.session("p", "s-old", app(4), ago(day),
+		loadedIdeaLoop("0.2.0-beta.1"),
+		asst("m4", opus, oldTS, usage(1, 1, 1, 1), makeBlocks("so", 10)...),
+	)
+
+	got, _ := h.healthJSON()
+	if len(got.BypassAlerts) != 1 {
+		t.Fatalf("bypass_alerts = %+v, want 1 alert", got.BypassAlerts)
+	}
+	a := got.BypassAlerts[0]
+	if a.Key != "gh pr view" || a.Count != 20 || a.Sessions != 3 {
+		t.Fatalf("bypass alert = %+v, want gh pr view count=20 sessions=3", a)
+	}
+	wantVersions := "0.2.0-beta.3,0.2.0-beta.55,0.2.0-beta.57"
+	if strings.Join(a.PluginVersions, ",") != wantVersions {
+		t.Fatalf("plugin_versions = %v, want %s", a.PluginVersions, wantVersions)
+	}
+	wantSummary := "  gh pr view：20 次（3 个会话，0.2.0-beta.3 ~ 0.2.0-beta.57），该用 dyna "
+	summary, err := h.health("--no-github")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(summary, wantSummary) {
+		t.Fatalf("summary missing %q:\n%s", wantSummary, summary)
+	}
+	wantRow := "7 天加载 idea-loop 的会话里 20 次（3 个会话，0.2.0-beta.3 ~ 0.2.0-beta.57），到了红线 20 次"
+	rows := rowsWith(got.ProposalRows, "开 issue：健康度")
+	if len(rows) != 1 || !strings.Contains(rows[0], wantRow) {
+		t.Fatalf("proposal rows = %q, want %q", got.ProposalRows, wantRow)
+	}
+	mustPassSubmit(t, got.ProposalRows)
+
+	snap := filepath.Join(h.root, "records", "health-weekly.jsonl")
+	h.healthJSON("--snapshot", snap, "--write")
+	b, err := os.ReadFile(snap)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var line struct {
+		Alerts struct {
+			Bypass []string `json:"bypass"`
+		} `json:"alerts"`
+	}
+	if err := json.Unmarshal(bytes.TrimSpace(b), &line); err != nil {
+		t.Fatal(err, string(b))
+	}
+	if strings.Join(line.Alerts.Bypass, ",") != "gh pr view" {
+		t.Fatalf("snapshot alerts.bypass = %v, want [gh pr view]", line.Alerts.Bypass)
+	}
+}
+
+func TestBypassAlertsWithoutVersionsSerializesEmptySliceAndSortsNonSemverLast(t *testing.T) {
+	since := ago(7 * day)
+	week := []ScanSession{
+		{Session: Session{SessionID: "no-ver-1", Bypass: map[string]int{"gh pr view": 10}}},
+		{Session: Session{SessionID: "no-ver-2", Bypass: map[string]int{"gh pr view": 10}}},
+		{Session: Session{SessionID: "old-only", PluginVersion: ptr("0.2.0-beta.1"), bypassLog: []bypassHit{{at: ago(10 * day), key: "gh pr view"}}}},
+	}
+	got := bypassAlerts(week, since)
+	if len(got) != 1 || got[0].Count != 20 || got[0].Sessions != 2 {
+		t.Fatalf("bypassAlerts = %+v, want count=20 sessions=2", got)
+	}
+	if got[0].PluginVersions == nil || len(got[0].PluginVersions) != 0 {
+		t.Fatalf("plugin_versions = %#v, want empty non-nil slice", got[0].PluginVersions)
+	}
+	raw, err := json.Marshal(got[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"plugin_versions":[]`) {
+		t.Fatalf("json = %s, want \"plugin_versions\":[]", raw)
+	}
+	h := Health{BypassAlerts: got}
+	if !strings.Contains(h.Summary(), "  gh pr view：20 次（2 个会话），该用 dyna ") {
+		t.Fatalf("summary = %q", h.Summary())
+	}
+	rows := proposalRows(h)
+	if len(rows) != 1 || !strings.Contains(rows[0], "7 天加载 idea-loop 的会话里 20 次（2 个会话），到了红线 20 次") {
+		t.Fatalf("proposal rows = %q", rows)
+	}
+
+	mixed := []ScanSession{
+		{Session: Session{SessionID: "dup", PluginVersion: ptr("dev-z"), Bypass: map[string]int{"gh issue view": 5}}},
+		{Session: Session{SessionID: "dup", PluginVersion: ptr("0.2.0-beta.55"), Bypass: map[string]int{"gh issue view": 5}}},
+		{Session: Session{SessionID: "s-a", PluginVersion: ptr("dev-a"), Bypass: map[string]int{"gh issue view": 5}}},
+		{Session: Session{SessionID: "s-b", PluginVersion: ptr("0.2.0-beta.9"), Bypass: map[string]int{"gh issue view": 5}}},
+	}
+	gotMixed := bypassAlerts(mixed, since)
+	if len(gotMixed) != 1 || gotMixed[0].Sessions != 3 {
+		t.Fatalf("mixed bypassAlerts = %+v, want sessions=3", gotMixed)
+	}
+	wantMixed := "0.2.0-beta.9,0.2.0-beta.55,dev-a,dev-z"
+	if strings.Join(gotMixed[0].PluginVersions, ",") != wantMixed {
+		t.Fatalf("mixed plugin_versions = %v, want %s", gotMixed[0].PluginVersions, wantMixed)
+	}
+
+	emptyAttr := Health{BypassAlerts: []BypassAlert{{Key: "gh pr view", Count: 20, Dyna: []string{"pr view"}}}}
+	if !strings.Contains(emptyAttr.Summary(), "  gh pr view：20 次，该用 dyna pr view\n") {
+		t.Fatalf("empty attribution summary = %q", emptyAttr.Summary())
+	}
+	if rows := proposalRows(emptyAttr); len(rows) != 1 || !strings.Contains(rows[0], "7 天加载 idea-loop 的会话里 20 次，到了红线 20 次") {
+		t.Fatalf("empty attribution proposal rows = %q", rows)
 	}
 }
 

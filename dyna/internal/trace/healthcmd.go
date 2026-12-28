@@ -115,7 +115,7 @@ func (h Health) Summary() string {
 		b.WriteString("  无\n")
 	}
 	for _, a := range h.BypassAlerts {
-		fmt.Fprintf(&b, "  %s：%d 次，该用 dyna %s\n", a.Key, a.Count, strings.Join(a.Dyna, " / dyna "))
+		fmt.Fprintf(&b, "  %s：%d 次%s，该用 dyna %s\n", a.Key, a.Count, a.sourceSuffix(), strings.Join(a.Dyna, " / dyna "))
 	}
 
 	b.WriteString("\n零读取的 reference\n")
