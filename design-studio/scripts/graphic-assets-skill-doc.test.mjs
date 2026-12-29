@@ -22,6 +22,7 @@ const OG = read('references', 'og.md');
 const LAYOUTS = read('references', 'layouts.md');
 const TEMPLATES = read('references', 'templates.md');
 const COVER = read('references', 'cover.md');
+const MOTION_HERO = read('references', 'motion-hero.md');
 const DEFAULT_RECIPE = read('references', 'default-recipe.md');
 const RENDER = read('references', 'render.md');
 const HEADLINE = read('references', 'headline.md');
@@ -33,10 +34,10 @@ const onDiskLayouts = () =>
     .map((f) => f.slice(0, -5))
     .sort();
 
-test('SKILL.md is model-invocable, routes OG and cover/hero triggers only, and stays under 4500 chars', () => {
+test('SKILL.md is model-invocable, routes OG, cover/hero and motion-hero triggers only, and stays under 4500 chars', () => {
   assert.match(FRONT, /^name: graphic-assets$/m);
   assert.doesNotMatch(FRONT, /disable-model-invocation/);
-  for (const trigger of ['做 OG', '分享卡', '重做 OG', '做封面', '重出封面', '出头图', '顶部大图']) {
+  for (const trigger of ['做 OG', '分享卡', '重做 OG', '做封面', '重出封面', '出头图', '顶部大图', '动态 Hero', '动态循环视频', '营销页背景视频']) {
     assert.ok(DESCRIPTION.includes(trigger), `description lacks 「${trigger}」: ${DESCRIPTION}`);
   }
   assert.match(DESCRIPTION, /时用/);
@@ -47,8 +48,8 @@ test('SKILL.md is model-invocable, routes OG and cover/hero triggers only, and s
   assert.ok([...BODY].length <= 4500, `SKILL.md body exceeded 4500 chars: ${[...BODY].length}`);
 });
 
-test('SKILL.md points at both branch references, invokes design-overall for reference lookup, and every linked reference exists', () => {
-  for (const rel of ['references/og.md', 'references/cover.md']) {
+test('SKILL.md points at all branch references, invokes design-overall for reference lookup, and every linked reference exists', () => {
+  for (const rel of ['references/og.md', 'references/cover.md', 'references/motion-hero.md']) {
     assert.ok(BODY.includes(rel), `SKILL.md missing pointer ${rel}`);
     assert.ok(existsSync(join(skillDir, rel)), `missing ${rel}`);
   }
@@ -59,6 +60,7 @@ test('SKILL.md points at both branch references, invokes design-overall for refe
     ['SKILL.md', BODY, skillDir],
     ['references/og.md', OG, join(skillDir, 'references')],
     ['references/cover.md', COVER, join(skillDir, 'references')],
+    ['references/motion-hero.md', MOTION_HERO, join(skillDir, 'references')],
     ['references/render.md', RENDER, join(skillDir, 'references')],
     ['references/headline.md', HEADLINE, join(skillDir, 'references')],
   ]) {
@@ -90,6 +92,7 @@ test('graphic-assets only invokes dyna design og commands across all skill and r
     ['references/layouts.md', LAYOUTS],
     ['references/templates.md', TEMPLATES],
     ['references/cover.md', COVER],
+    ['references/motion-hero.md', MOTION_HERO],
     ['references/default-recipe.md', DEFAULT_RECIPE],
     ['references/render.md', RENDER],
     ['references/headline.md', HEADLINE],
@@ -172,7 +175,30 @@ test('cover branch preserves 1600x900 safe frame, candidate picking, three-tier 
   assert.match(RENDER, /无头浏览器/);
 });
 
-test('plugin README lists graphic-assets and every numbered step in SKILL.md, og.md and cover.md has a completion condition', () => {
+test('motion-hero branch stays decoupled, checks credits, guards against near-static loops, and specifies delivery and reduced-motion fallbacks', () => {
+  assert.match(MOTION_HERO, /TasteLabs 仅为可选外部参考源/);
+  assert.match(MOTION_HERO, /higgsfield auth token/);
+  assert.match(MOTION_HERO, /higgsfield generate cost/);
+  assert.match(MOTION_HERO, /seedance_2_6_flash/);
+  assert.match(MOTION_HERO, /veo3_1_lite/);
+  assert.match(MOTION_HERO, /kling2_6/);
+  assert.match(MOTION_HERO, /--start-image/);
+  assert.match(MOTION_HERO, /--end-image/);
+  assert.match(MOTION_HERO, /ffmpeg/);
+  assert.match(MOTION_HERO, /0\.6–0\.8s/);
+  assert.match(MOTION_HERO, /crossfade/);
+  assert.match(MOTION_HERO, /1080p/);
+  assert.match(MOTION_HERO, /720p/);
+  assert.match(MOTION_HERO, /<video autoplay muted loop playsinline poster="\.\.\.">/);
+  assert.match(MOTION_HERO, /prefers-reduced-motion/);
+  assert.match(MOTION_HERO, /WebP/);
+  assert.match(MOTION_HERO, /cover\.md/);
+  assert.match(MOTION_HERO, /\/tmp\/motion-hero\//);
+  assert.match(MOTION_HERO, /dyna design og md5/);
+  assert.match(MOTION_HERO, /AI 照推荐定：<风格与理由>/);
+});
+
+test('plugin README lists graphic-assets and every numbered step in SKILL.md, og.md, cover.md and motion-hero.md has a completion condition', () => {
   const readme = readFileSync(join(pluginRoot, 'README.md'), 'utf8');
   assert.match(readme, /\| `graphic-assets` \|/);
 
@@ -180,6 +206,7 @@ test('plugin README lists graphic-assets and every numbered step in SKILL.md, og
     ['SKILL.md', BODY],
     ['references/og.md', OG],
     ['references/cover.md', COVER],
+    ['references/motion-hero.md', MOTION_HERO],
   ]) {
     const steps = doc.split(/^## /m).filter((s) => /^\d\. /.test(s));
     assert.ok(steps.length >= 4, `${label} expected numbered steps, got ${steps.length}`);

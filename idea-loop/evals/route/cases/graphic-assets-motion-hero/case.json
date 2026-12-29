@@ -1,0 +1,8 @@
+{
+  "commit": "107cd2d9",
+  "prompt": "营销页首屏想换一个动态循环 Hero 背景视频，帮我做一套带 poster 的素材",
+  "expect_skills": [
+    "design-studio:graphic-assets"
+  ],
+  "synthetic_basis": "graphic-assets 的 description：「动态 Hero、动态循环视频、营销页背景视频」"
+}
