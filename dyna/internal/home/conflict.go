@@ -25,8 +25,6 @@ func formatConflictHits(hits []conflictHit) string {
 	return strings.Join(lines, "\n")
 }
 
-// guardConflictMarkersInPaths refuses when any existing non-binary file covered by paths in realHome
-// contains unresolved git conflict markers.
 func guardConflictMarkersInPaths(realHome string, paths []string) error {
 	seen := map[string]bool{}
 	var candidates []string

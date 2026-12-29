@@ -77,7 +77,6 @@ func TestAfterAConflictStopThePersonResolvesInHomeAndTheRerunCommitsAndPushes(t 
 	if r := w.run(w.home, "home", "merge-issue", "7", "--project", "example-app"); r.code == 0 || !strings.Contains(r.all(), "冲突还没解完") {
 		t.Fatalf("want a stop on the unresolved file, got %d %s", r.code, r.all())
 	}
-	// staging a file that still has conflict markers is refused too
 	write(t, w.home, "projects/example-app/AGENTS.md", "# 标题\n<<<<<<< HEAD\nmain\n=======\nbranch\n>>>>>>> issue/7-cross\n")
 	gitIn(t, w.home, "add", "projects/example-app/AGENTS.md")
 	if r := w.run(w.home, "home", "merge-issue", "7", "--project", "example-app"); r.code == 0 || !strings.Contains(r.all(), "projects/example-app/AGENTS.md:2、4、6") || !strings.Contains(r.all(), "未解决的冲突标记") {

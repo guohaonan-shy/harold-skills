@@ -25,8 +25,6 @@ func refsUnder(dir, prefix string) []string {
 	return strings.Fields(r.out)
 }
 
-// layerIndexOf reports whether rel (relative to home) is an auto-generated layer index
-// `projects/<project>/docs/<layer>/index.md` for one of Layers.
 func layerIndexOf(rel string) (string, bool) {
 	parts := strings.Split(filepath.ToSlash(rel), "/")
 	if len(parts) != 5 || parts[0] != "projects" || parts[2] != "docs" || parts[4] != "index.md" {
