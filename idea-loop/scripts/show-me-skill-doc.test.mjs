@@ -44,7 +44,10 @@ test('show-me covers locating without asking first, read-only verification, glos
   assert.match(body, /不先反问/);
   assert.match(body, /空白会话/);
   assert.match(body, /只读/);
-  assert.match(body, /不修改/);
+  assert.match(body, /代码仓库[^\n]*不修改|不修改代码仓库/);
+  assert.match(body, /例外/);
+  assert.match(body, /代码仓外/);
+  assert.match(body, /发文件给人/);
   assert.match(body, /`idea-loop:evidence`/);
   assert.match(body, /「视图菜单」/);
   assert.match(body, /GLOSSARY\.md/);
@@ -55,6 +58,6 @@ test('show-me does not duplicate evidence view menu or excalidrawer entry tables
   const body = bodyOf(readSkill());
 
   assert.doesNotMatch(body, /excalidrawer:/, 'show-me 不重复抄写 excalidrawer 入口表');
-  assert.doesNotMatch(body, /references\/chart\.md/, 'show-me 不直接指向 evidence 的内部参考文件');
+  assert.doesNotMatch(body, /references\/[\w.-]+\.md/, 'show-me 不直接指向 evidence 的内部参考文件');
   assert.doesNotMatch(body, /\|\s*要讲清的是什么\s*\|/, 'show-me 不重复抄写 evidence 的视图菜单表');
 });
