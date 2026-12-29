@@ -71,7 +71,7 @@ func Command(d Deps) *cobra.Command {
 	root := registry.Group("spec", "spec 的目录检查与索引，工单落地账本（从提交里的 Ticket 行读）、skill 改动的交回核对和 skill 文件的结构检查")
 
 	root.AddCommand(
-		leaf("index <docs>", "按 docs/spec/ 下的 spec 重写 docs/spec/index.md 的表，表外的字不动", "dyna spec check <docs>",
+		leaf("index <docs>", "按 docs/spec/ 下的 spec 重写 docs/spec/index.md 的表，表外的字不动；已有 index.md 有未解决的冲突标记就拒绝", "dyna spec check <docs>",
 			func(args []string) error {
 				if len(args) < 1 || args[0] == "" {
 					return usage("index <docs>")

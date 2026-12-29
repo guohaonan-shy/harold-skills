@@ -226,6 +226,10 @@ func unquote(s string) string {
 // Reindex rewrites docs/spec/index.md from the specs on disk.
 func Reindex(docs string) error {
 	file := filepath.Join(docs, "spec", "index.md")
-	text, _ := IndexText(docs, readOrEmpty(file))
+	existing := readOrEmpty(file)
+	if bad := ConflictMarkerLines(existing, true); len(bad) > 0 {
+		return fmt.Errorf("%s 第 %s 行有未解决的冲突标记，先解完冲突再重新生成索引", file, FormatConflictLines(bad))
+	}
+	text, _ := IndexText(docs, existing)
 	return os.WriteFile(file, []byte(text), 0o644)
 }

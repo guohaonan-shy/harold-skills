@@ -151,7 +151,7 @@ func Command(d Deps) *cobra.Command {
 		})
 	dispatch.Flags().String("at", "", "按这一刻（HH:MM）算，不给就用本机的钟")
 
-	commit := leaf("commit <message> <file>...", "只提交列出的文件到它们所在的 home checkout 的当前分支再推送（home 本身是主分支，home 的 worktree 是它的 issue 分支）；docs 里有重名 slug 或死链就拒绝", sess,
+	commit := leaf("commit <message> <file>...", "只提交列出的文件到它们所在的 home checkout 的当前分支再推送（home 本身是主分支，home 的 worktree 是它的 issue 分支）；docs 里有重名 slug 或死链、或待提交文件有未解决的冲突标记就拒绝", sess,
 		"", func(cmd *cobra.Command, args []string) error {
 			res, err := Commit(arg(args, 0), nonEmpty(args, 1), d.cwd(), d.env())
 			if err != nil {
@@ -161,7 +161,7 @@ func Command(d Deps) *cobra.Command {
 			return nil
 		})
 
-	mergeIssue := leaf("merge-issue <号>", "多仓库项目的 issue 关闭后，把 home 上它的 issue 分支合进 home 主分支并推送（不经 dyna issues set / reconcile 关闭的，如 Linear 集成、MCP 关的，用它）：能快进就快进，否则合并提交；docs/spec/index.md 冲突就重新生成，别的冲突停下、主分支不动、报出文件；人在 home 里 git merge 那条分支、解完冲突 git add 后重跑它，它提交并推送；已合过、没有分支、单仓库项目什么都不做。<号> 是 GitHub 的号或 Linear 的号（ENG-123）", sess,
+	mergeIssue := leaf("merge-issue <号>", "多仓库项目的 issue 关闭后，把 home 上它的 issue 分支合进 home 主分支并推送（不经 dyna issues set / reconcile 关闭的，如 Linear 集成、MCP 关的，用它）：能快进就快进，否则合并提交；spec、adr、raw、domain、reference、records 六层自动生成的 index.md 冲突就重新生成，别的冲突停下、主分支不动、报出文件；合并前与续合前检查未解决的冲突标记，有就拒绝；人在 home 里 git merge 那条分支、解完冲突 git add 后重跑它，它提交并推送；已合过、没有分支、单仓库项目什么都不做。<号> 是 GitHub 的号或 Linear 的号（ENG-123）", sess,
 		"", func(cmd *cobra.Command, args []string) error {
 			key := strings.TrimPrefix(arg(args, 0), "#")
 			if !issueKeyRe.MatchString(key) {
@@ -209,7 +209,7 @@ func Command(d Deps) *cobra.Command {
 	})
 	mapCmd.Flags().Bool("hook", false, "由 SessionStart hook 调：命令行版本不对或没装时只在 stderr 留一行、退出 0，不拦会话")
 
-	index := leaf("index", "按各份 frontmatter 重新生成 spec、adr、raw、domain、reference、records 六层的 index.md；一份文档也没有、也还没有 index.md 的层跳过", sess, "", func(cmd *cobra.Command, args []string) error {
+	index := leaf("index", "按各份 frontmatter 重新生成 spec、adr、raw、domain、reference、records 六层的 index.md；一份文档也没有、也还没有 index.md 的层跳过；已有 index.md 有未解决的冲突标记就拒绝", sess, "", func(cmd *cobra.Command, args []string) error {
 		found, err := d.project(cmd)
 		if err != nil {
 			return err
