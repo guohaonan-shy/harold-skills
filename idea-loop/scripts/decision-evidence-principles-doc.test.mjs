@@ -140,9 +140,10 @@ test('截图标注、图表、录屏三份做法各自写全该写的，图表�
     assert.match(video, new RegExp(phrase), `video.md 缺：${phrase}`);
   }
   const explainer = ref('explainer-video.md');
-  for (const phrase of ['连续', '分镜', 'HTML/SVG', '底部固定同步字幕条', 'Playwright', 'ffmpeg', '1280×720', 'H\\.264', 'faststart', '-an', '10MB', '抽帧', '不遮挡', '缺', '发文件给人', '<video']) {
+  for (const phrase of ['连续', '分镜', 'HTML/SVG', '底部固定同步字幕条', 'Playwright', 'playwright-cli', 'dyna serve', 'python3 -m http\\.server', 'http://127\\.0\\.0\\.1:<port>/index\\.html', 'ffmpeg', '1280×720', '960:540', '960x540', '超限降级', '总时长', '逐段', 'H\\.264', 'faststart', '-an', '10MB', '抽帧', '不遮挡', '缺', '发文件给人', '<video']) {
     assert.match(explainer, new RegExp(phrase), `explainer-video.md 缺：${phrase}`);
   }
+  assert.doesNotMatch(explainer, /打开 `file:\/\/</, 'explainer-video.md 不得指示直接打开 file:// 地址');
   assert.match(ref('gif.md'), /video\.md/, '动图做法缺「端到端交付用录屏」那句');
 });
 

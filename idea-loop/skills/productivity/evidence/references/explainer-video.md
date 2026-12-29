@@ -11,7 +11,7 @@
 
 渲染前先检查两项工具是否就绪：
 
-- **Playwright**：查 `playwright-cli --version`，或 Node/Python 中可解析到 `playwright`（全局安装 `@playwright/cli` 时常见路径为 `$(npm root -g)/@playwright/cli/node_modules/playwright`）。
+- **`playwright-cli`**：查 `playwright-cli --version`（用法见 `dyna runtime show 浏览器`）。
 - **`ffmpeg` / `ffprobe`**：查 `command -v ffmpeg ffprobe`。
 
 任一缺失时立即停下，明确指出缺哪个工具及安装方法（`ffmpeg` 装法如 `brew install ffmpeg`；`@playwright/cli` 照 `dyna runtime show 装与设置`），不产出损坏文件。
@@ -49,35 +49,35 @@
 - 画布总尺寸固定 1280×720，主舞台占上方 624–640px，底部独立预留固定高度条带（80–96px）放置字幕，确保字幕不遮挡主画面内容。
 - 字幕条使用深色高对比背景与清晰字号（≥22px），左侧显示拍点序号或短标签（如 `2/5`），右侧显示单行或至多两行短字幕，随 `window.__seek(ms)` 同步切换。
 
-完成条件：本地打开临时 HTML 可见 1280×720 完整画布，且在每个分镜中点调用 `window.__seek(ms)` 均呈现准确的动画状态与不遮挡画面的底部字幕。
+完成条件：经本地静态服务器打开临时 HTML 可见 1280×720 完整画布，且在每个分镜中点调用 `window.__seek(ms)` 均呈现准确的动画状态与不遮挡画面的底部字幕。
 
 ## 3. Playwright + `ffmpeg` 渲染出片
 
-优先用**确定性时间步进截帧**（比实时录屏更稳，无掉帧、节奏精确）：
+按 `dyna runtime show 浏览器` 的做法用 `playwright-cli`（命名会话 `-s=<会话名>`）执行**确定性时间步进截帧**（比实时录屏更稳，无掉帧、节奏精确）：
 
-1. 在临时目录写一小段渲染脚本，用 Playwright（或 `playwright-cli` 的 `run-code`）以 `1280×720` viewport 打开 `file://<临时目录>/index.html`。
-2. 按固定帧率（如 15–24 fps；18 秒 × 20 fps = 360 帧）循环调用 `window.__seek(Math.round(i * 1000 / fps))`，截帧保存为 `frames/%04d.png`（若依赖已装在全局 `@playwright/cli`，Node 脚本可用 `NODE_PATH="$(npm root -g)/@playwright/cli/node_modules"` 解析 `playwright`）。
-3. 若动画较简单且实时帧率稳定，也可改用 Playwright `recordVideo`（1280×720）录制后再转码。
+1. 在仓外临时目录起本地静态服务器（`dyna serve` 或 `python3 -m http.server <port>`），再执行 `playwright-cli -s=<会话名> open http://127.0.0.1:<port>/index.html`（不直接打开 `file://`，会被拦）。
+2. 在该临时目录写一段 `async (page) => { … }` 脚本，调用 `playwright-cli -s=<会话名> --raw run-code --filename=<脚本>`：将 viewport 设为 `1280×720`，按固定帧率（如 15–24 fps；18 秒 × 20 fps = 360 帧）循环调用 `window.__seek(Math.round(i * 1000 / fps))`，截帧保存为 `frames/%04d.png`；完成后执行 `playwright-cli -s=<会话名> close` 并停掉静态服务器。
+3. 若动画较简单且实时帧率稳定，也可改用 Playwright `recordVideo`（1280×720）录制同一 `http://127.0.0.1:<port>/index.html` 地址后再转码。
 4. 用 `ffmpeg` 编码为兼容各浏览器与 PR 内嵌的 H.264 `.mp4`（`-movflags +faststart` 支持边下边播，`-pix_fmt yuv420p` 保证全平台兼容，`-an` 去掉音轨）：
 
 ```bash
 ffmpeg -y -framerate <帧率> -i frames/%04d.png -vf "fps=24,scale=1280:720:flags=lanczos" -c:v libx264 -pix_fmt yuv420p -crf 24 -movflags +faststart -an <输出>.mp4
 ```
 
-**控在 10MB 内**：超 10MB 时先把 `-crf` 调到 28–34，或将帧率降到 15–20 fps，必要时缩到 `960:540`；仍超限按 `video.md` 分段。
+**控在 10MB 内**：超 10MB 时先把 `-crf` 调到 28–34，或将帧率降到 15–20 fps，必要时缩到 `960:540`（超限降级分辨率）；仍超限按 `video.md` 分段。
 
-完成条件：代码仓外临时目录生成 `.mp4`，代码仓工作区保持干净。
+完成条件：代码仓外临时目录生成 `.mp4`（或分段 `.mp4`），会话与静态服务器已关闭，代码仓工作区保持干净。
 
 ## 4. 出片前自检（必做）
 
-1. 用 `ffprobe` 检查视频流与元数据：编码 `h264`、像素格式 `yuv420p`、分辨率 `1280x720`、无音轨、时长落在 15–30 秒区间、文件大小 ≤10MB。
-2. 用 `ffmpeg` 抽取 4–5 张关键时间点帧（涵盖每一拍中点及红→绿切换瞬间）：
+1. 用 `ffprobe` 检查视频流与元数据：编码 `h264`、像素格式 `yuv420p`、分辨率与第 3 步一致（正常 `1280x720`，超限降级时允许 `960x540`）、无音轨、总时长落在 15–30 秒区间；若第 3 步已分段，按各段时长之和验收总时长，并逐段检查 ≤10MB。
+2. 用 `ffmpeg` 抽取 4–5 张关键时间点帧（涵盖每一拍中点及红→绿切换瞬间；分段时覆盖各段）：
 
 ```bash
 ffmpeg -y -ss <秒> -i <输出>.mp4 -frames:v 1 check-<拍>.png
 ```
 
-3. 打开抽帧图片逐张核对：缩到聊天窗口宽度时文字依然清晰、连线与节点无重叠错位、高亮状态与字幕一致、底部字幕条独立且不遮挡主画面。发现问题回到第 2 步修正重渲。
+3. 打开抽帧图片逐张核对（分段时逐段检查）：缩到聊天窗口宽度时文字依然清晰、连线与节点无重叠错位、高亮状态与字幕一致、底部字幕条独立且不遮挡主画面。发现问题回到第 2 步修正重渲。
 
 完成条件：元数据达标且抽帧目检全部清晰、无遮挡。
 

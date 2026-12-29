@@ -198,9 +198,9 @@ it worked, but carried one person's words from GitHub back into the session they
   comparisons, reproduction, taken from the thing being judged); `grill`, `to-spec`, the issue session's drafting,
   `issue-triager`, `pr` and `dreaming`'s review page call it. `idea-loop:evidence` takes the fixed "Evidence" section in home as the overall rule and
   writes only how to show an answer that is already there: the overall style (the smallest view that makes
-  the point, overlays declared; unfamiliar names are governed by home's fixed text instead); an overview of the six forms says what each lets the human see (annotated screenshot: one screen's
+  the point, overlays declared; unfamiliar names are governed by home's fixed text instead); an overview of the seven forms says what each lets the human see (annotated screenshot: one screen's
   problem; UI flow: the whole user path; chart; GIF: an interaction while designing or changing it; screen
-  recording: the end-to-end delivery, checked in the PR; table or one-line example), each with its own how-to file, and a recording is an H.264 mp4 under the same 10MB limit
+  recording: the end-to-end delivery or a feature's full interactive flow, checked in the PR or chat; flow-animation explainer video: root cause, cross-module or state flow, and fix in a 15–30s silent H.264 mp4 with a fixed bottom subtitle bar; table or one-line example), each with its own how-to file (except the table or one-line example), and videos are H.264 mp4 under the same 10MB limit
   (split into segments when over); where it goes is up to the caller (`pr`'s
   `references/delivery-evidence.md`). Section 4 of a drafted spec keeps what the
   rules can settle as decisions with their basis; only the choices whose basis does not hold are

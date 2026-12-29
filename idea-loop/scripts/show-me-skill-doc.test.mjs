@@ -33,6 +33,8 @@ test('show-me is human-invoked only on both Claude Code and Codex with a one-lin
   const desc = fm.match(/^description:\s*(.+)$/m)?.[1]?.trim() ?? '';
   assert.ok(desc.length > 0 && desc.length <= 80, `description 应为一行简短摘要，实际：${desc}`);
   assert.doesNotMatch(desc, /时用|触发/, '仅人调用 skill 的 description 不写面向模型的触发词');
+  assert.doesNotMatch(desc, /全程只读/, 'description 不应再把含仓外临时媒体的行为写成「全程只读」');
+  assert.match(desc, /不改代码仓库/, 'description 应明确写「不改代码仓库」');
 
   const yaml = readFileSync(openaiYamlPath, 'utf8');
   assert.match(yaml, /^policy:\s*\n\s+allow_implicit_invocation:\s*false\s*$/m);
@@ -47,6 +49,7 @@ test('show-me covers locating without asking first, read-only verification, glos
   assert.match(body, /代码仓库[^\n]*不修改|不修改代码仓库/);
   assert.match(body, /例外/);
   assert.match(body, /代码仓外/);
+  assert.equal((body.match(/代码仓外/g) ?? []).length, 1, '媒体视图仓外临时写入例外只在一处权威定义');
   assert.match(body, /发文件给人/);
   assert.match(body, /`idea-loop:evidence`/);
   assert.match(body, /「视图菜单」/);
