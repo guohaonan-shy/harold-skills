@@ -4770,7 +4770,7 @@
           "kind": "flag",
           "required": false,
           "value": "int",
-          "description": "最大自动修复轮次（至少 1）"
+          "description": "最大自动修复轮次（1-2）"
         },
         {
           "name": "session",

@@ -45,8 +45,15 @@ type StewardState struct {
 	UpdatedAt    string         `json:"updatedAt"`
 }
 
+func (s StewardState) effectiveMaxRounds() int {
+	if s.MaxRounds > defaultStewardMaxRounds {
+		return defaultStewardMaxRounds
+	}
+	return s.MaxRounds
+}
+
 func (s StewardState) canAutoFix() bool {
-	return s.Status == stewardStatusWatching && s.RoundsUsed < s.MaxRounds
+	return s.Status == stewardStatusWatching && s.RoundsUsed < s.effectiveMaxRounds()
 }
 
 type stewardOutput struct {
@@ -160,11 +167,14 @@ func (d Deps) stewardCommand() *cobra.Command {
 			if sessionID == "" || workspace == "" || maxRounds < 1 {
 				return usage(use)
 			}
+			if maxRounds > defaultStewardMaxRounds {
+				return fmt.Errorf("自动修复轮次上限（--max-rounds）不得超过 %d，收到 %d", defaultStewardMaxRounds, maxRounds)
+			}
 			return d.stewardInit(repo, pr, prNum, sessionID, workspace, maxRounds)
 		})
 	initCmd.Flags().String("session", "", "原 issue 会话 ID（必填）")
 	initCmd.Flags().String("workspace", "", "原工作区路径（必填）")
-	initCmd.Flags().Int("max-rounds", defaultStewardMaxRounds, "最大自动修复轮次（至少 1）")
+	initCmd.Flags().Int("max-rounds", defaultStewardMaxRounds, fmt.Sprintf("最大自动修复轮次（1-%d）", defaultStewardMaxRounds))
 
 	statusCmd := leaf("status <pr>", "打印 PR 看护状态 JSON（含 canAutoFix）；没有记录退出 2", "",
 		func(cmd *cobra.Command, args []string) error {
@@ -347,8 +357,9 @@ func (d Deps) stewardRecordRound(pr, event, summary string) error {
 		if state.Status != stewardStatusWatching {
 			return &nexterr.Exit{Code: 2, Msg: fmt.Sprintf("PR #%s 看护已结束（%s），不能记录修复轮次", pr, state.Status)}
 		}
-		if state.RoundsUsed >= state.MaxRounds {
-			return &nexterr.Exit{Code: 2, Msg: fmt.Sprintf("PR #%s 已达自动修复轮次上限（%d/%d），拒绝继续自动修复", pr, state.RoundsUsed, state.MaxRounds)}
+		effectiveMax := state.effectiveMaxRounds()
+		if state.RoundsUsed >= effectiveMax {
+			return &nexterr.Exit{Code: 2, Msg: fmt.Sprintf("PR #%s 已达自动修复轮次上限（%d/%d），拒绝继续自动修复", pr, state.RoundsUsed, effectiveMax)}
 		}
 		now := d.stewardNow()
 		state.RoundsUsed++

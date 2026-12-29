@@ -242,6 +242,9 @@ func TestStewardStatusAndValidationErrors(t *testing.T) {
 			t.Errorf("%v: expected usage error (code 1), got code=%d errs=%q", args, code, errs)
 		}
 	}
+	if _, errs, code := s.run("pr", "steward", "init", "o/r", "42", "--session", "s", "--workspace", "/ws", "--max-rounds", "3"); code == 0 || !strings.Contains(errs, "不得超过 2") {
+		t.Fatalf("init with --max-rounds 3 must fail with cap message: code=%d errs=%q", code, errs)
+	}
 	if _, err := os.Stat(filepath.Join(tree, ".tmp")); err == nil {
 		t.Error("refused calls must not create .tmp")
 	}
@@ -249,6 +252,65 @@ func TestStewardStatusAndValidationErrors(t *testing.T) {
 	badPath := write(t, filepath.Join(tree, ".tmp", "pr-review", "55", "steward.json"), "{not-json")
 	if _, errs, code := s.run("pr", "steward", "status", "55"); code != 1 || !strings.Contains(errs, "损坏") {
 		t.Fatalf("corrupted %s should fail clearly: code=%d errs=%q", badPath, code, errs)
+	}
+}
+
+func TestStewardTamperedMaxRoundsStillCappedAtTwo(t *testing.T) {
+	s := newSession(t)
+	tree := t.TempDir()
+	worktreeAt(s, tree)
+
+	tampered := `{
+  "repo": "o/r",
+  "pr": 66,
+  "sessionId": "sess-66",
+  "workspace": "/ws/66",
+  "roundsUsed": 1,
+  "maxRounds": 3,
+  "automationId": "watch-66",
+  "status": "watching",
+  "rounds": [
+    {"round": 1, "event": "ci_failed", "summary": "round-1", "at": "2026-12-29T00:00:00Z"}
+  ],
+  "updatedAt": "2026-12-29T00:00:00Z"
+}`
+	write(t, filepath.Join(tree, ".tmp", "pr-review", "66", "steward.json"), tampered)
+
+	out, errs, code := s.run("pr", "steward", "status", "66")
+	if code != 0 {
+		t.Fatalf("status failed: code=%d errs=%q", code, errs)
+	}
+	if v := decodeSteward(t, out); !v.CanAutoFix || v.RoundsUsed != 1 {
+		t.Fatalf("expected canAutoFix=true at 1/2 even with tampered maxRounds=3: %+v", v)
+	}
+
+	out, errs, code = s.run("pr", "steward", "record-round", "66", "--event", "review_comment", "--summary", "round-2")
+	if code != 0 {
+		t.Fatalf("round 2 failed: code=%d errs=%q", code, errs)
+	}
+	if v := decodeSteward(t, out); v.RoundsUsed != 2 || v.CanAutoFix || len(v.Rounds) != 2 {
+		t.Fatalf("expected roundsUsed=2 and canAutoFix=false after round 2: %+v", v)
+	}
+
+	out, errs, code = s.run("pr", "steward", "status", "66")
+	if code != 0 {
+		t.Fatalf("status after round 2 failed: code=%d errs=%q", code, errs)
+	}
+	if v := decodeSteward(t, out); v.CanAutoFix {
+		t.Fatalf("expected canAutoFix=false at 2/2 even with tampered maxRounds=3: %+v", v)
+	}
+
+	_, errs, code = s.run("pr", "steward", "record-round", "66", "--event", "merge_conflict", "--summary", "should-reject")
+	if code != 2 || !strings.Contains(errs, "2/2") {
+		t.Fatalf("round 3 must be refused with exit 2 and 2/2 message: code=%d errs=%q", code, errs)
+	}
+
+	out, errs, code = s.run("pr", "steward", "status", "66")
+	if code != 0 {
+		t.Fatalf("final status failed: code=%d errs=%q", code, errs)
+	}
+	if v := decodeSteward(t, out); v.RoundsUsed != 2 || len(v.Rounds) != 2 || v.CanAutoFix {
+		t.Fatalf("refused round 3 must leave ledger unchanged: %+v", v)
 	}
 }
 
@@ -351,7 +413,8 @@ func TestStewardRecordRoundConcurrentGoroutines(t *testing.T) {
 func TestStewardConcurrentMutationsPreserveAllUpdates(t *testing.T) {
 	home := t.TempDir()
 	tree := t.TempDir()
-	const totalRounds = 12
+	const watchCalls = 12
+	const roundCalls = 6
 
 	var initWG sync.WaitGroup
 	initStart := make(chan struct{})
@@ -360,7 +423,7 @@ func TestStewardConcurrentMutationsPreserveAllUpdates(t *testing.T) {
 		go func(idx int) {
 			defer initWG.Done()
 			<-initStart
-			if _, errs, code := runStewardInTree(home, tree, "pr", "steward", "init", "o/r", "200", "--session", "sess-m", "--workspace", "/ws/m", "--max-rounds", strconv.Itoa(totalRounds)); code != 0 {
+			if _, errs, code := runStewardInTree(home, tree, "pr", "steward", "init", "o/r", "200", "--session", "sess-m", "--workspace", "/ws/m"); code != 0 {
 				t.Errorf("concurrent init %d failed: code=%d errs=%q", idx, code, errs)
 			}
 		}(i)
@@ -368,17 +431,27 @@ func TestStewardConcurrentMutationsPreserveAllUpdates(t *testing.T) {
 	close(initStart)
 	initWG.Wait()
 
+	type roundResult struct {
+		summary string
+		code    int
+		errs    string
+		out     string
+	}
+	roundResults := make([]roundResult, roundCalls)
 	var wg sync.WaitGroup
 	start := make(chan struct{})
-	for i := range totalRounds {
-		wg.Add(2)
+	for i := range roundCalls {
+		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()
+			summary := fmt.Sprintf("fix-%d", idx)
 			<-start
-			if _, errs, code := runStewardInTree(home, tree, "pr", "steward", "record-round", "200", "--event", "ci_failed", "--summary", fmt.Sprintf("fix-%d", idx)); code != 0 {
-				t.Errorf("record-round %d failed: code=%d errs=%q", idx, code, errs)
-			}
+			out, errs, code := runStewardInTree(home, tree, "pr", "steward", "record-round", "200", "--event", "ci_failed", "--summary", summary)
+			roundResults[idx] = roundResult{summary: summary, code: code, errs: errs, out: out}
 		}(i)
+	}
+	for i := range watchCalls {
+		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()
 			<-start
@@ -390,21 +463,40 @@ func TestStewardConcurrentMutationsPreserveAllUpdates(t *testing.T) {
 	close(start)
 	wg.Wait()
 
+	winners := make(map[string]bool, 2)
+	refused := 0
+	for i, res := range roundResults {
+		switch res.code {
+		case 0:
+			winners[res.summary] = true
+		case 2:
+			if !strings.Contains(res.errs, "2/2") {
+				t.Fatalf("record-round %d exit 2 without 2/2 cap message: %q", i, res.errs)
+			}
+			refused++
+		default:
+			t.Fatalf("record-round %d unexpected exit %d: out=%q errs=%q", i, res.code, res.out, res.errs)
+		}
+	}
+	if len(winners) != 2 || refused != roundCalls-2 {
+		t.Fatalf("expected 2 wins and %d exit-2 refusals, got wins=%d refused=%d results=%+v", roundCalls-2, len(winners), refused, roundResults)
+	}
+
 	out, errs, code := runStewardInTree(home, tree, "pr", "steward", "status", "200")
 	if code != 0 {
 		t.Fatalf("status failed: code=%d errs=%q", code, errs)
 	}
 	state := decodeSteward(t, out)
-	if state.RoundsUsed != totalRounds || len(state.Rounds) != totalRounds || state.CanAutoFix || !strings.HasPrefix(state.AutomationID, "watch-") {
+	if state.RoundsUsed != 2 || state.MaxRounds != 2 || len(state.Rounds) != 2 || state.CanAutoFix || !strings.HasPrefix(state.AutomationID, "watch-") {
 		t.Fatalf("lost update or wrong state: %+v", state)
 	}
-	seen := make(map[string]bool, totalRounds)
+	seen := make(map[string]bool, 2)
 	for i, r := range state.Rounds {
 		if r.Round != i+1 {
 			t.Fatalf("expected sequential round %d, got %+v", i+1, state.Rounds)
 		}
-		if seen[r.Summary] {
-			t.Fatalf("duplicate summary %q in %+v", r.Summary, state.Rounds)
+		if !winners[r.Summary] || seen[r.Summary] {
+			t.Fatalf("unexpected round summary %q (winners=%v): %+v", r.Summary, winners, state.Rounds)
 		}
 		seen[r.Summary] = true
 	}
