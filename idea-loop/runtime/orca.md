@@ -106,5 +106,15 @@ Claude Code 自带 `CronCreate` / `CronList` / `CronDelete`（先 `ToolSearch` �
 
 用 Orca `watch-pr` 自动化（需先在设备配好 `orca.watch-pr.bot`，指向已连 GitHub 连接器的 Orca bot；未配置时走能力清单退路）。
 
-- **挂载监听**：先跑 `dyna env get orca.watch-pr.bot --json` 读 `value`（空则未配置，走退路）；再跑 `orca automations watch-pr <owner/repo#n> --bot "<bot 名>" --for 24h --prompt "<prompt>" --json`，取返回的自动化 id。`watch-pr` 是 `--once` 一次性监听：首条匹配事件或到期（默认 `2h`，传 `--for 24h`）触发后自动删掉，需继续盯必须重挂。
+- **挂载监听**：先跑 `dyna env get orca.watch-pr.bot --json` 读 `value`（空则走退路）；再挂监听取 id（单引号 heredoc 防 zsh 展开反引号）：
+
+```sh
+orca automations watch-pr "<owner/repo#n>" --bot "<bot 名>" --for 24h --json --prompt "$(cat <<'EOF'
+<prompt>
+EOF
+)"
+```
+
+`watch-pr` 是 `--once` 一次性监听：首条匹配事件或到期（默认 `2h`，传 `--for 24h`）即删，续盯需重挂。
+
 - **取消监听**：`orca automations remove <id> --json`。

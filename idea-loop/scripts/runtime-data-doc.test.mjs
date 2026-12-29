@@ -15,6 +15,7 @@ import { readFileSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync, rmSyn
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import { runDyna } from './dyna-test-bin.mjs';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -205,6 +206,23 @@ test('bundled Orca descriptions pass `dyna runtime check`, resolve in an empty h
       assert.match(watch.stdout, /挂载监听[\s\S]*orca\.watch-pr\.bot[\s\S]*orca automations watch-pr[\s\S]*--once[\s\S]*24h/, `${label}: 盯 PR missing mount guidance`);
       assert.match(watch.stdout, /取消监听[\s\S]*orca automations remove/, `${label}: 盯 PR missing cancel guidance`);
       assert.doesNotMatch(watch.stdout, /Harold 2nd Brain/, `${label}: 盯 PR must not hardcode personal bot name`);
+      const fence = watch.stdout.match(/```sh\n([\s\S]*?)\n```/);
+      assert.ok(fence, `${label}: 盯 PR missing sh code block for 挂载监听`);
+      const cmd = fence[1];
+      assert.match(cmd, /orca automations watch-pr[\s\S]*--prompt "\$\(cat <<'EOF'\n[\s\S]*\nEOF\n\)"/, `${label}: 盯 PR --prompt must use single-quoted literal heredoc`);
+      assert.doesNotMatch(watch.stdout, /--prompt "<prompt>"/, `${label}: 盯 PR must not wrap prompt in plain double quotes`);
+      let shell = 'zsh';
+      let syntax = spawnSync(shell, ['-n'], { input: cmd, encoding: 'utf8' });
+      if (syntax.error?.code === 'ENOENT') {
+        shell = 'sh';
+        syntax = spawnSync(shell, ['-n'], { input: cmd, encoding: 'utf8' });
+      }
+      assert.equal(syntax.status, 0, `${label}: 盯 PR sh snippet failed ${shell} -n: ${syntax.stderr}`);
+      const literalPrompt = '检查 `echo MUST_NOT_RUN` 与 $(echo MUST_NOT_RUN)';
+      const probeScript = `orca() { printf '%s\\n' "$@"; }\n${cmd.replace('<prompt>', literalPrompt)}`;
+      const probe = spawnSync(shell, [], { input: probeScript, encoding: 'utf8' });
+      assert.equal(probe.status, 0, `${label}: 盯 PR literal heredoc probe failed in ${shell}: ${probe.stderr}`);
+      assert.ok(probe.stdout.includes(literalPrompt), `${label}: 盯 PR heredoc did not preserve backticks literally:\n${probe.stdout}`);
     }
   } finally {
     rmSync(root, { recursive: true, force: true });
