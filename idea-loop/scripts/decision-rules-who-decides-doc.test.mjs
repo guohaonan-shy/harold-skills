@@ -39,9 +39,9 @@ test('nothing in the plugin points at the old 「交给人时」 section or the 
   assert.deepEqual(hits, [], `还指着旧的「交给人时」/ handing-to-human：${hits.join(', ')}`);
 });
 
-test('evidence holds only the five figure references (no handing-to-human) and its description no longer routes on how to write a question', () => {
+test('evidence holds only the six figure references (no handing-to-human) and its description no longer routes on how to write a question', () => {
   const dir = join(pluginRoot, 'skills', 'productivity', 'evidence');
-  assert.deepEqual(readdirSync(join(dir, 'references')).sort(), ['chart.md', 'gif.md', 'screenshot.md', 'ui-flow.md', 'video.md']);
+  assert.deepEqual(readdirSync(join(dir, 'references')).sort(), ['chart.md', 'explainer-video.md', 'gif.md', 'screenshot.md', 'ui-flow.md', 'video.md']);
   const raw = read('skills', 'productivity', 'evidence', 'SKILL.md');
   const description = raw.match(/^description: (.*)$/m)[1];
   assert.doesNotMatch(description, /功课/);

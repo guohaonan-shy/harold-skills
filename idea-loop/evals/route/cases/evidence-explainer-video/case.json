@@ -1,0 +1,11 @@
+{
+  "commit": "c827d341286584211a957389858b6647a7323610",
+  "prompt": "用流程动画讲解这个 PR 的解决方案，把问题根因、跨模块流转和修法串成一段短视频给我看",
+  "expect_skills": [
+    "idea-loop:evidence"
+  ],
+  "expect_references": [
+    "skills/productivity/evidence/references/explainer-video.md"
+  ],
+  "synthetic_basis": "evidence 的 description 新增「用流程动画或讲解视频讲清方案时用」；视图菜单新增「流程动画微讲解」指向 references/explainer-video.md"
+}
