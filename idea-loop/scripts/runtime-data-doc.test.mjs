@@ -22,7 +22,7 @@ const dir = join(pluginRoot, 'runtime');
 const read = (name) => readFileSync(join(dir, name), 'utf8');
 const capabilitiesMd = read('capabilities.md');
 
-const CAPABILITIES = ['定时任务', '会话内循环', '会话管理', '子代理', '浏览器', '交互浏览器', '向人提问', '发布审阅页', '推送', '发文件给人', '调用 MCP', '装与设置'];
+const CAPABILITIES = ['定时任务', '会话内循环', '会话管理', '子代理', '浏览器', '交互浏览器', '向人提问', '发布审阅页', '推送', '发文件给人', '调用 MCP', '装与设置', '盯 PR'];
 
 /** The capability names in the first column of the table under 「能力清单」. */
 export function capabilitiesOf(text) {
@@ -45,7 +45,7 @@ export function diff(capabilities, sections) {
   };
 }
 
-test('the capability list is the closed set of twelve', () => {
+test('the capability list is the closed set of thirteen', () => {
   assert.deepEqual(capabilitiesOf(capabilitiesMd), CAPABILITIES);
 });
 
@@ -197,6 +197,14 @@ test('bundled Orca descriptions pass `dyna runtime check`, resolve in an empty h
       assert.match(injected, /自用页/, `${label}: inject reference missing 自用页 distinction`);
       assert.match(injected, /留给人自己关/, `${label}: inject reference missing keep-for-human rule`);
       assert.match(injected, /不按 `--index`/, `${label}: inject reference missing --index ban`);
+      assert.match(injected, /## 盯 PR[\s\S]*挂载监听[\s\S]*取消监听/, `${label}: inject reference missing 盯 PR`);
+    }
+    for (const [label, extra] of [['orca', {}], ['orca-antigravity', { ANTIGRAVITY_APP_DATA_DIR: join(root, 'agy') }], ['orca-codex', { CODEX_THREAD_ID: 'thr_test' }]]) {
+      const watch = runDyna(['runtime', 'show', '盯 PR'], { env: { ...orcaEnv, ...extra }, cwd: work });
+      assert.equal(watch.status, 0, `${label}: ${watch.stderr}`);
+      assert.match(watch.stdout, /挂载监听[\s\S]*orca\.watch-pr\.bot[\s\S]*orca automations watch-pr[\s\S]*--once[\s\S]*24h/, `${label}: 盯 PR missing mount guidance`);
+      assert.match(watch.stdout, /取消监听[\s\S]*orca automations remove/, `${label}: 盯 PR missing cancel guidance`);
+      assert.doesNotMatch(watch.stdout, /Harold 2nd Brain/, `${label}: 盯 PR must not hardcode personal bot name`);
     }
   } finally {
     rmSync(root, { recursive: true, force: true });

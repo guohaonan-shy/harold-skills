@@ -207,8 +207,8 @@ func capabilities(t *testing.T) []string {
 	return caps
 }
 
-func TestTheCapabilityListIsTheClosedSetOfTwelve(t *testing.T) {
-	want := "定时任务 会话内循环 会话管理 子代理 浏览器 交互浏览器 向人提问 发布审阅页 推送 发文件给人 调用 MCP 装与设置"
+func TestTheCapabilityListIsTheClosedSetOfThirteen(t *testing.T) {
+	want := "定时任务 会话内循环 会话管理 子代理 浏览器 交互浏览器 向人提问 发布审阅页 推送 发文件给人 调用 MCP 装与设置 盯 PR"
 	if got := strings.Join(capabilities(t), " "); got != want {
 		t.Fatal(got)
 	}

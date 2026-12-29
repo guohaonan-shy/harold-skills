@@ -644,3 +644,75 @@ func TestEnvTierSetGetUnsetListAndEnvOverride(t *testing.T) {
 		}
 	}
 }
+
+func TestEnvOrcaWatchPRBotGetSetUnsetAndRejectWhitespace(t *testing.T) {
+	w := newEnvWorld(t, true)
+
+	out, errs, code := w.run(nil, "env", "get", "orca.watch-pr.bot", "--json")
+	if code != 0 {
+		t.Fatalf("get default failed: code=%d err=%q", code, errs)
+	}
+	var got env.Resolved
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Key != "orca.watch-pr.bot" || got.Value != "" || !got.HasValue || got.Source != env.SourceDefault {
+		t.Fatalf("default get orca.watch-pr.bot: %+v", got)
+	}
+
+	out, errs, code = w.run(nil, "env", "set", "orca.watch-pr.bot", "My Bot")
+	if code != 0 {
+		t.Fatalf("set My Bot failed: code=%d out=%q err=%q", code, out, errs)
+	}
+	out, errs, code = w.run(nil, "env", "get", "orca.watch-pr.bot", "--json")
+	if code != 0 {
+		t.Fatalf("get after set failed: code=%d err=%q", code, errs)
+	}
+	got = env.Resolved{}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Value != "My Bot" || got.Source != env.SourceConfig {
+		t.Fatalf("after set orca.watch-pr.bot: %+v", got)
+	}
+
+	envPath := filepath.Join(w.home, env.FileName)
+	beforeBytes, err := os.ReadFile(envPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	beforeHead := gitRun(t, w.home, "rev-parse", "HEAD")
+
+	for _, bad := range []string{"   ", "\t", " \n "} {
+		_, errs, code = w.run(nil, "env", "set", "orca.watch-pr.bot", bad)
+		if code == 0 || errs == "" {
+			t.Errorf("set whitespace %q: want non-zero with error, got code=%d err=%q", bad, code, errs)
+		}
+		afterBytes, err := os.ReadFile(envPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(beforeBytes, afterBytes) {
+			t.Errorf("set whitespace %q modified env.json", bad)
+		}
+		if head := gitRun(t, w.home, "rev-parse", "HEAD"); head != beforeHead {
+			t.Errorf("set whitespace %q created a commit", bad)
+		}
+	}
+
+	out, errs, code = w.run(nil, "env", "unset", "orca.watch-pr.bot")
+	if code != 0 {
+		t.Fatalf("unset failed: code=%d out=%q err=%q", code, out, errs)
+	}
+	out, errs, code = w.run(nil, "env", "get", "orca.watch-pr.bot", "--json")
+	if code != 0 {
+		t.Fatalf("get after unset failed: code=%d err=%q", code, errs)
+	}
+	got = env.Resolved{}
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Value != "" || !got.HasValue || got.Source != env.SourceDefault {
+		t.Fatalf("after unset orca.watch-pr.bot: %+v", got)
+	}
+}

@@ -3,7 +3,7 @@
 标记：`ORCA_APP_VERSION` + `CODEX_THREAD_ID`
 基于：orca
 
-Orca 里的 Codex (`codex`) 会话。继承 `orca.md` 的定时任务、浏览器、交互浏览器、发布审阅页、推送与发文件给人，仅覆写与 Claude Code 不同的能力小节。
+Orca 里的 Codex (`codex`) 会话。继承 `orca.md` 的定时任务、浏览器、交互浏览器、发布审阅页、推送、发文件给人与盯 PR，仅覆写与 Claude Code 不同的能力小节。
 
 ## 会话内循环
 
