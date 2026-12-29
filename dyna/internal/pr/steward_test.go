@@ -1,11 +1,19 @@
 package pr_test
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
+
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/app"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/pr"
 )
 
 type stewardView struct {
@@ -241,5 +249,306 @@ func TestStewardStatusAndValidationErrors(t *testing.T) {
 	badPath := write(t, filepath.Join(tree, ".tmp", "pr-review", "55", "steward.json"), "{not-json")
 	if _, errs, code := s.run("pr", "steward", "status", "55"); code != 1 || !strings.Contains(errs, "损坏") {
 		t.Fatalf("corrupted %s should fail clearly: code=%d errs=%q", badPath, code, errs)
+	}
+}
+
+func runStewardInTree(home, tree string, args ...string) (stdout, stderr string, code int) {
+	var out, errb bytes.Buffer
+	code = app.Run(args, app.IO{
+		Stdin:  strings.NewReader(""),
+		Stdout: &out,
+		Stderr: &errb,
+		Env: func(k string) string {
+			if k == "HOME" {
+				return home
+			}
+			return ""
+		},
+		PR: pr.Deps{
+			Git: func(gargs []string) (string, error) {
+				if len(gargs) == 2 && gargs[0] == "rev-parse" && gargs[1] == "--show-toplevel" {
+					return tree + "\n", nil
+				}
+				return "", nil
+			},
+		},
+	})
+	return out.String(), errb.String(), code
+}
+
+func TestStewardRecordRoundConcurrentGoroutines(t *testing.T) {
+	home := t.TempDir()
+	tree := t.TempDir()
+	const iterations = 20
+	const racers = 4
+
+	for i := 1; i <= iterations; i++ {
+		prStr := strconv.Itoa(100 + i)
+		if _, errs, code := runStewardInTree(home, tree, "pr", "steward", "init", "o/r", prStr, "--session", "sess-c", "--workspace", "/ws/c"); code != 0 {
+			t.Fatalf("iter %d init failed: code=%d errs=%q", i, code, errs)
+		}
+		if _, errs, code := runStewardInTree(home, tree, "pr", "steward", "record-round", prStr, "--event", "ci_failed", "--summary", "round-1"); code != 0 {
+			t.Fatalf("iter %d round 1 failed: code=%d errs=%q", i, code, errs)
+		}
+
+		type result struct {
+			idx     int
+			summary string
+			out     string
+			errs    string
+			code    int
+		}
+		results := make([]result, racers)
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		for r := range racers {
+			wg.Add(1)
+			go func(idx int) {
+				defer wg.Done()
+				summary := fmt.Sprintf("racer-%d", idx)
+				<-start
+				out, errs, code := runStewardInTree(home, tree, "pr", "steward", "record-round", prStr, "--event", "review_comment", "--summary", summary)
+				results[idx] = result{idx: idx, summary: summary, out: out, errs: errs, code: code}
+			}(r)
+		}
+		close(start)
+		wg.Wait()
+
+		wins := 0
+		refused := 0
+		var winnerSummary string
+		for _, res := range results {
+			switch res.code {
+			case 0:
+				wins++
+				winnerSummary = res.summary
+			case 2:
+				if !strings.Contains(res.errs, "2/2") {
+					t.Fatalf("iter %d racer %d exit 2 without 2/2 cap message: %q", i, res.idx, res.errs)
+				}
+				refused++
+			default:
+				t.Fatalf("iter %d racer %d unexpected exit %d: out=%q errs=%q", i, res.idx, res.code, res.out, res.errs)
+			}
+		}
+		if wins != 1 || refused != racers-1 {
+			t.Fatalf("iter %d expected 1 win and %d exit-2 refusals, got wins=%d refused=%d results=%+v", i, racers-1, wins, refused, results)
+		}
+
+		ledgerPath := filepath.Join(tree, ".tmp", "pr-review", prStr, "steward.json")
+		raw, err := os.ReadFile(ledgerPath)
+		if err != nil {
+			t.Fatalf("iter %d read ledger: %v", i, err)
+		}
+		state := decodeSteward(t, string(raw))
+		if state.RoundsUsed != 2 || len(state.Rounds) != 2 || state.Rounds[0].Round != 1 || state.Rounds[1].Round != 2 ||
+			state.Rounds[0].Summary != "round-1" || state.Rounds[1].Summary != winnerSummary {
+			t.Fatalf("iter %d corrupted or inconsistent ledger (winner=%s): %+v", i, winnerSummary, state)
+		}
+	}
+}
+
+func TestStewardConcurrentMutationsPreserveAllUpdates(t *testing.T) {
+	home := t.TempDir()
+	tree := t.TempDir()
+	const totalRounds = 12
+
+	var initWG sync.WaitGroup
+	initStart := make(chan struct{})
+	for i := range 6 {
+		initWG.Add(1)
+		go func(idx int) {
+			defer initWG.Done()
+			<-initStart
+			if _, errs, code := runStewardInTree(home, tree, "pr", "steward", "init", "o/r", "200", "--session", "sess-m", "--workspace", "/ws/m", "--max-rounds", strconv.Itoa(totalRounds)); code != 0 {
+				t.Errorf("concurrent init %d failed: code=%d errs=%q", idx, code, errs)
+			}
+		}(i)
+	}
+	close(initStart)
+	initWG.Wait()
+
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for i := range totalRounds {
+		wg.Add(2)
+		go func(idx int) {
+			defer wg.Done()
+			<-start
+			if _, errs, code := runStewardInTree(home, tree, "pr", "steward", "record-round", "200", "--event", "ci_failed", "--summary", fmt.Sprintf("fix-%d", idx)); code != 0 {
+				t.Errorf("record-round %d failed: code=%d errs=%q", idx, code, errs)
+			}
+		}(i)
+		go func(idx int) {
+			defer wg.Done()
+			<-start
+			if _, errs, code := runStewardInTree(home, tree, "pr", "steward", "set-watch", "200", fmt.Sprintf("watch-%d", idx)); code != 0 {
+				t.Errorf("set-watch %d failed: code=%d errs=%q", idx, code, errs)
+			}
+		}(i)
+	}
+	close(start)
+	wg.Wait()
+
+	out, errs, code := runStewardInTree(home, tree, "pr", "steward", "status", "200")
+	if code != 0 {
+		t.Fatalf("status failed: code=%d errs=%q", code, errs)
+	}
+	state := decodeSteward(t, out)
+	if state.RoundsUsed != totalRounds || len(state.Rounds) != totalRounds || state.CanAutoFix || !strings.HasPrefix(state.AutomationID, "watch-") {
+		t.Fatalf("lost update or wrong state: %+v", state)
+	}
+	seen := make(map[string]bool, totalRounds)
+	for i, r := range state.Rounds {
+		if r.Round != i+1 {
+			t.Fatalf("expected sequential round %d, got %+v", i+1, state.Rounds)
+		}
+		if seen[r.Summary] {
+			t.Fatalf("duplicate summary %q in %+v", r.Summary, state.Rounds)
+		}
+		seen[r.Summary] = true
+	}
+}
+
+func TestStewardSubprocessHelper(t *testing.T) {
+	if os.Getenv("DYNA_STEWARD_TEST_HELPER") != "1" {
+		return
+	}
+	args := os.Args
+	idx := -1
+	for i, a := range args {
+		if a == "--" {
+			idx = i + 1
+			break
+		}
+	}
+	if idx < 0 {
+		os.Exit(99)
+	}
+	// Block until the parent closes stdin so sibling processes enter record-round together.
+	var waitBuf [1]byte
+	_, _ = os.Stdin.Read(waitBuf[:])
+	code := app.Run(args[idx:], app.IO{
+		Stdin:  strings.NewReader(""),
+		Stdout: os.Stdout,
+		Stderr: os.Stderr,
+		Env:    os.Getenv,
+	})
+	os.Exit(code)
+}
+
+func TestStewardRecordRoundConcurrentSubprocesses(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatalf("os.Executable: %v", err)
+	}
+	home := t.TempDir()
+	tree := t.TempDir()
+	gitInit := exec.Command("git", "init", "-q", tree)
+	if out, err := gitInit.CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+
+	const iterations = 10
+	const racers = 2
+
+	for i := 1; i <= iterations; i++ {
+		prStr := strconv.Itoa(300 + i)
+		if _, errs, code := runStewardInTree(home, tree, "pr", "steward", "init", "o/r", prStr, "--session", "sess-p", "--workspace", tree); code != 0 {
+			t.Fatalf("iter %d init failed: code=%d errs=%q", i, code, errs)
+		}
+		if _, errs, code := runStewardInTree(home, tree, "pr", "steward", "record-round", prStr, "--event", "ci_failed", "--summary", "round-1"); code != 0 {
+			t.Fatalf("iter %d round 1 failed: code=%d errs=%q", i, code, errs)
+		}
+
+		type procRes struct {
+			idx     int
+			summary string
+			code    int
+			stdout  string
+			stderr  string
+		}
+		results := make([]procRes, racers)
+		cmds := make([]*exec.Cmd, racers)
+		pipes := make([]*os.File, racers)
+		stdouts := make([]bytes.Buffer, racers)
+		stderrs := make([]bytes.Buffer, racers)
+
+		for r := range racers {
+			summary := fmt.Sprintf("proc-%d", r)
+			prReader, pwWriter, err := os.Pipe()
+			if err != nil {
+				t.Fatalf("iter %d pipe: %v", i, err)
+			}
+			cmd := exec.Command(exe, "-test.run=^TestStewardSubprocessHelper$", "--",
+				"pr", "steward", "record-round", prStr, "--event", "merge_conflict", "--summary", summary)
+			cmd.Dir = tree
+			cmd.Env = append(os.Environ(), "HOME="+home, "DYNA_STEWARD_TEST_HELPER=1")
+			cmd.Stdin = prReader
+			cmd.Stdout = &stdouts[r]
+			cmd.Stderr = &stderrs[r]
+			if err := cmd.Start(); err != nil {
+				_ = prReader.Close()
+				_ = pwWriter.Close()
+				t.Fatalf("iter %d start racer %d: %v", i, r, err)
+			}
+			_ = prReader.Close()
+			cmds[r] = cmd
+			pipes[r] = pwWriter
+		}
+
+		for r := range racers {
+			_ = pipes[r].Close()
+		}
+		for r := range racers {
+			err := cmds[r].Wait()
+			code := 0
+			if err != nil {
+				if ee, ok := err.(*exec.ExitError); ok {
+					code = ee.ExitCode()
+				} else {
+					t.Fatalf("iter %d wait racer %d: %v", i, r, err)
+				}
+			}
+			results[r] = procRes{
+				idx:     r,
+				summary: fmt.Sprintf("proc-%d", r),
+				code:    code,
+				stdout:  stdouts[r].String(),
+				stderr:  stderrs[r].String(),
+			}
+		}
+
+		wins := 0
+		refused := 0
+		var winnerSummary string
+		for _, res := range results {
+			switch res.code {
+			case 0:
+				wins++
+				winnerSummary = res.summary
+			case 2:
+				if !strings.Contains(res.stderr, "2/2") {
+					t.Fatalf("iter %d proc %d exit 2 without 2/2 cap message: %q", i, res.idx, res.stderr)
+				}
+				refused++
+			default:
+				t.Fatalf("iter %d proc %d unexpected exit %d: out=%q errs=%q", i, res.idx, res.code, res.stdout, res.stderr)
+			}
+		}
+		if wins != 1 || refused != racers-1 {
+			t.Fatalf("iter %d expected 1 win and %d exit-2 refusals, got wins=%d refused=%d results=%+v", i, racers-1, wins, refused, results)
+		}
+
+		ledgerPath := filepath.Join(tree, ".tmp", "pr-review", prStr, "steward.json")
+		raw, err := os.ReadFile(ledgerPath)
+		if err != nil {
+			t.Fatalf("iter %d read ledger: %v", i, err)
+		}
+		state := decodeSteward(t, string(raw))
+		if state.RoundsUsed != 2 || len(state.Rounds) != 2 || state.Rounds[0].Round != 1 || state.Rounds[1].Round != 2 ||
+			state.Rounds[0].Summary != "round-1" || state.Rounds[1].Summary != winnerSummary {
+			t.Fatalf("iter %d corrupted or inconsistent ledger (winner=%s): %+v", i, winnerSummary, state)
+		}
 	}
 }

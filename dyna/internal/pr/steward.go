@@ -80,11 +80,15 @@ func (d Deps) stewardNow() string {
 	return d.now().UTC().Format(time.RFC3339)
 }
 
+func missingStewardState(pr string) error {
+	return &nexterr.Exit{Code: 2, Msg: fmt.Sprintf("PR #%s 没有看护状态记录", pr)}
+}
+
 func readStewardState(file, pr string) (StewardState, error) {
 	b, err := os.ReadFile(file)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return StewardState{}, &nexterr.Exit{Code: 2, Msg: fmt.Sprintf("PR #%s 没有看护状态记录", pr)}
+			return StewardState{}, missingStewardState(pr)
 		}
 		return StewardState{}, err
 	}
@@ -236,42 +240,51 @@ func (d Deps) stewardInit(repo, pr string, prNum int, sessionID, workspace strin
 	if err != nil {
 		return err
 	}
-	b, err := os.ReadFile(file)
-	if err == nil {
-		var existing StewardState
-		if err := json.Unmarshal(b, &existing); err != nil {
-			return fmt.Errorf("PR #%s 的看护状态文件损坏：%v", pr, err)
-		}
-		if existing.Repo != repo {
-			return fmt.Errorf("PR #%s 已有其他仓库（%s）的看护状态记录，与 %s 不一致", pr, existing.Repo, repo)
-		}
-		if existing.SessionID != sessionID || existing.Workspace != workspace {
-			existing.SessionID = sessionID
-			existing.Workspace = workspace
-			existing.UpdatedAt = d.stewardNow()
-			if err := writeStewardAtomic(file, existing); err != nil {
-				return err
+	var out stewardOutput
+	err = withStewardFileLock(file, func() error {
+		b, err := os.ReadFile(file)
+		if err == nil {
+			var existing StewardState
+			if err := json.Unmarshal(b, &existing); err != nil {
+				return fmt.Errorf("PR #%s 的看护状态文件损坏：%v", pr, err)
 			}
+			if existing.Repo != repo {
+				return fmt.Errorf("PR #%s 已有其他仓库（%s）的看护状态记录，与 %s 不一致", pr, existing.Repo, repo)
+			}
+			if existing.SessionID != sessionID || existing.Workspace != workspace {
+				existing.SessionID = sessionID
+				existing.Workspace = workspace
+				existing.UpdatedAt = d.stewardNow()
+				if err := writeStewardAtomic(file, existing); err != nil {
+					return err
+				}
+			}
+			out = stewardOutput{StewardState: existing, CanAutoFix: existing.canAutoFix()}
+			return nil
 		}
-		return writeJSON(d.out(), stewardOutput{StewardState: existing, CanAutoFix: existing.canAutoFix()})
-	}
-	if !os.IsNotExist(err) {
+		if !os.IsNotExist(err) {
+			return err
+		}
+		state := StewardState{
+			Repo:       repo,
+			PR:         prNum,
+			SessionID:  sessionID,
+			Workspace:  workspace,
+			RoundsUsed: 0,
+			MaxRounds:  maxRounds,
+			Status:     stewardStatusWatching,
+			UpdatedAt:  d.stewardNow(),
+		}
+		if err := writeStewardAtomic(file, state); err != nil {
+			return err
+		}
+		out = stewardOutput{StewardState: state, CanAutoFix: state.canAutoFix()}
+		return nil
+	})
+	if err != nil {
 		return err
 	}
-	state := StewardState{
-		Repo:       repo,
-		PR:         prNum,
-		SessionID:  sessionID,
-		Workspace:  workspace,
-		RoundsUsed: 0,
-		MaxRounds:  maxRounds,
-		Status:     stewardStatusWatching,
-		UpdatedAt:  d.stewardNow(),
-	}
-	if err := writeStewardAtomic(file, state); err != nil {
-		return err
-	}
-	return writeJSON(d.out(), stewardOutput{StewardState: state, CanAutoFix: state.canAutoFix()})
+	return writeJSON(d.out(), out)
 }
 
 func (d Deps) stewardStatus(pr string) error {
@@ -291,19 +304,30 @@ func (d Deps) stewardSetWatch(pr, automationID string) error {
 	if err != nil {
 		return err
 	}
-	state, err := readStewardState(file, pr)
+	if _, err := os.Stat(file); os.IsNotExist(err) {
+		return missingStewardState(pr)
+	}
+	var out stewardOutput
+	err = withStewardFileLock(file, func() error {
+		state, err := readStewardState(file, pr)
+		if err != nil {
+			return err
+		}
+		if state.Status != stewardStatusWatching {
+			return &nexterr.Exit{Code: 2, Msg: fmt.Sprintf("PR #%s 看护已结束（%s），不能登记新监听", pr, state.Status)}
+		}
+		state.AutomationID = automationID
+		state.UpdatedAt = d.stewardNow()
+		if err := writeStewardAtomic(file, state); err != nil {
+			return err
+		}
+		out = stewardOutput{StewardState: state, CanAutoFix: state.canAutoFix()}
+		return nil
+	})
 	if err != nil {
 		return err
 	}
-	if state.Status != stewardStatusWatching {
-		return &nexterr.Exit{Code: 2, Msg: fmt.Sprintf("PR #%s 看护已结束（%s），不能登记新监听", pr, state.Status)}
-	}
-	state.AutomationID = automationID
-	state.UpdatedAt = d.stewardNow()
-	if err := writeStewardAtomic(file, state); err != nil {
-		return err
-	}
-	return writeJSON(d.out(), stewardOutput{StewardState: state, CanAutoFix: state.canAutoFix()})
+	return writeJSON(d.out(), out)
 }
 
 func (d Deps) stewardRecordRound(pr, event, summary string) error {
@@ -311,29 +335,40 @@ func (d Deps) stewardRecordRound(pr, event, summary string) error {
 	if err != nil {
 		return err
 	}
-	state, err := readStewardState(file, pr)
+	if _, err := os.Stat(file); os.IsNotExist(err) {
+		return missingStewardState(pr)
+	}
+	var out stewardOutput
+	err = withStewardFileLock(file, func() error {
+		state, err := readStewardState(file, pr)
+		if err != nil {
+			return err
+		}
+		if state.Status != stewardStatusWatching {
+			return &nexterr.Exit{Code: 2, Msg: fmt.Sprintf("PR #%s 看护已结束（%s），不能记录修复轮次", pr, state.Status)}
+		}
+		if state.RoundsUsed >= state.MaxRounds {
+			return &nexterr.Exit{Code: 2, Msg: fmt.Sprintf("PR #%s 已达自动修复轮次上限（%d/%d），拒绝继续自动修复", pr, state.RoundsUsed, state.MaxRounds)}
+		}
+		now := d.stewardNow()
+		state.RoundsUsed++
+		state.Rounds = append(state.Rounds, StewardRound{
+			Round:   state.RoundsUsed,
+			Event:   event,
+			Summary: summary,
+			At:      now,
+		})
+		state.UpdatedAt = now
+		if err := writeStewardAtomic(file, state); err != nil {
+			return err
+		}
+		out = stewardOutput{StewardState: state, CanAutoFix: state.canAutoFix()}
+		return nil
+	})
 	if err != nil {
 		return err
 	}
-	if state.Status != stewardStatusWatching {
-		return &nexterr.Exit{Code: 2, Msg: fmt.Sprintf("PR #%s 看护已结束（%s），不能记录修复轮次", pr, state.Status)}
-	}
-	if state.RoundsUsed >= state.MaxRounds {
-		return &nexterr.Exit{Code: 2, Msg: fmt.Sprintf("PR #%s 已达自动修复轮次上限（%d/%d），拒绝继续自动修复", pr, state.RoundsUsed, state.MaxRounds)}
-	}
-	now := d.stewardNow()
-	state.RoundsUsed++
-	state.Rounds = append(state.Rounds, StewardRound{
-		Round:   state.RoundsUsed,
-		Event:   event,
-		Summary: summary,
-		At:      now,
-	})
-	state.UpdatedAt = now
-	if err := writeStewardAtomic(file, state); err != nil {
-		return err
-	}
-	return writeJSON(d.out(), stewardOutput{StewardState: state, CanAutoFix: state.canAutoFix()})
+	return writeJSON(d.out(), out)
 }
 
 func (d Deps) stewardStop(pr, reason string) error {
@@ -341,20 +376,31 @@ func (d Deps) stewardStop(pr, reason string) error {
 	if err != nil {
 		return err
 	}
-	state, err := readStewardState(file, pr)
+	if _, err := os.Stat(file); os.IsNotExist(err) {
+		return missingStewardState(pr)
+	}
+	var out stewardStopOutput
+	err = withStewardFileLock(file, func() error {
+		state, err := readStewardState(file, pr)
+		if err != nil {
+			return err
+		}
+		prev := state.AutomationID
+		state.Status = reason
+		state.AutomationID = ""
+		state.UpdatedAt = d.stewardNow()
+		if err := writeStewardAtomic(file, state); err != nil {
+			return err
+		}
+		out = stewardStopOutput{
+			StewardState:         state,
+			CanAutoFix:           state.canAutoFix(),
+			PreviousAutomationID: prev,
+		}
+		return nil
+	})
 	if err != nil {
 		return err
 	}
-	prev := state.AutomationID
-	state.Status = reason
-	state.AutomationID = ""
-	state.UpdatedAt = d.stewardNow()
-	if err := writeStewardAtomic(file, state); err != nil {
-		return err
-	}
-	return writeJSON(d.out(), stewardStopOutput{
-		StewardState:         state,
-		CanAutoFix:           state.canAutoFix(),
-		PreviousAutomationID: prev,
-	})
+	return writeJSON(d.out(), out)
 }
