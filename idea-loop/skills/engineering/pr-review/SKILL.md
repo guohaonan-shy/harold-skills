@@ -3,7 +3,7 @@ name: pr-review
 description: PR review 与合并（含归档与翻状态）：在 open 的 PR 上跑两轴 review 并处理批示，或把 PR 归档、合并并翻 issue 状态。implement 全部落地后、人说再跑一轮，或人一说「合并」「审核报告看完了」合并 PR 时立刻先调它。
 ---
 
-**一次调用跑一轮**（`prs.md` 里这个 issue 的 PR；多仓库每个改到的仓库一个，一轮一起看）：先全局验证，再两轴评审（标准见 [`references/review-standards.md`](references/review-standards.md)）、交汇报并处理批示；修复归 `idea-loop:implementer`，合并照 [`references/merge.md`](references/merge.md)。
+**一次调用跑一轮**（`prs.md` 里这个 issue 的 PR；多仓库每个改到的仓库一个，一轮一起看）：先全局验证，再两轴评审（标准见 [`references/review-standards.md`](references/review-standards.md)）、交汇报并处理批示；修复归 `idea-loop:implementer`，合并照 [`references/merge.md`](references/merge.md)；看护唤醒先读 [`references/stewarding.md`](references/stewarding.md)。
 
 开工先调 `idea-loop:pr`。照规则与停下边界见 `references/review-standards.md`「依据：只认四种」与 `~/home/AGENTS.md`。往来都在会话里，PR 上不开 thread。改 spec、工单单独提交到 home（`docs(spec): …` / `docs(tickets): …`，照 `idea-loop:wiki-conventions`「知识库落地」）。
 
@@ -72,7 +72,7 @@ description: PR review 与合并（含归档与翻状态）：在 open 的 PR �
 前提成立，三选一：
 
 1. **这一轮有修复**（只数「修」，照规则的和人批的都算）：`dyna pr loop next` 给的下一轮编号不超过 5（人触发的轮次也计入；人要再跑随时可以），先走完「前提」（合入最新目标分支、推送、等 CI 绿），再自动起下一轮：会话里说一句「第 N 轮的修复已落地，自动起第 N+1 轮」，发推送通知，回到「全局验证」（按改动分档重验后再进「跑一轮」，按这轮修复重新判档，轻档连修 2 轮升重档）。编号超过 5 就不自动起：第 5 轮的修复落地后停下，说「已跑满 5 轮，第 5 轮的修复还没审，要再跑或合并请直接说」，等人。
-2. **没有修复，且没有要人定的事 → 不等人，交审核报告**。要人定的事含「要你决定」与未过的设计停点（详见 `references/deliver.md` 与 `references/merge.md`）；合并只由人说。照 [`references/deliver.md`](references/deliver.md) 做，然后停下，人读报告、追问、说合并。
+2. **没有修复，且没有要人定的事 → 不等人，交审核报告**。要人定的事含「要你决定」与未过的设计停点；合并只由人说。照 [`references/deliver.md`](references/deliver.md) 交付并挂载看护后停下，人读报告、追问、说合并。
 3. 其余：停下等人。
 
 ## Review 汇报
