@@ -21,7 +21,7 @@
 
 ## 4. 挂载 PR 看护（默认开启）
 
-停下前对本 issue 的每个 open PR（单仓库 1 个，多仓库按 `prs.md` 逐个）照 [`stewarding.md`](stewarding.md)「挂载」做：先跑 `dyna pr steward init` 初始化或读取账本，再查运行环境『盯 PR』能力与 `dyna env get orca.watch-pr.bot --json`。支持且非空时按 `24h` 窗口挂载一次性监听并用 `dyna pr steward set-watch` 登记 ID；不支持或未配置时走能力退路，跳过挂载，在审核报告（PR 描述与会话输出）末尾注明 `未启用自动看护：<原因>`，不阻塞交付。
+停下前对本 issue 的每个 open PR（单仓库 1 个，多仓库按 `prs.md` 逐个）照 [`stewarding.md`](stewarding.md)「挂载（交审核报告前）」挂载看护（不可用或未配置时走其中的退路并注明原因，不阻塞交付）。
 
 ## 5. 在会话里给人看，停下
 

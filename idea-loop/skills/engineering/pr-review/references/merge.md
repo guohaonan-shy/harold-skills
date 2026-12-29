@@ -45,7 +45,7 @@
 
 合并之后逐项做：这几项加上 review loop 文件里人的批示带出的「合并后」的事：
 
-1. **取消 PR 监听**：若存在 `.tmp/pr-review/<PR 号>/steward.json`（多仓库对 `prs.md` 里每个 PR 逐个执行），照 [`stewarding.md`](stewarding.md)「取消与清理」跑 `dyna pr steward stop <PR 号> --reason merged`，若 `previousAutomationId` 非空则用『盯 PR』能力的「取消监听」删除残留未触发监听。
+1. **取消 PR 监听**：对 `prs.md` 里每个 PR（单仓库 1 个），照 [`stewarding.md`](stewarding.md)「取消与清理（合并时）」执行。
 2. **删素材分支**：`dyna pr evidence cleanup <owner/repo> <PR 号>`。
 3. **收掉还留着的执行方 worktree**（卡住过、没被回收的）：`<项目目录>/DEVELOPMENT.md` 的「清理」写了命令就先跑它；停掉它端口上的服务，`dyna worktree remove <路径> --force`（连它的分支一起删）。
 4. **删临时文件**：`.tmp/review-loop/<PR 号>.md`、`.tmp/implement/<spec-slug>/`、`.tmp/pr-review/<PR 号>/`（含 `steward.json`）。
