@@ -45,7 +45,7 @@ test('the evidence skill is two sections: the view menu, how to lay views out; i
   assert.match(raw, /^---\nname: evidence\n/);
   assert.doesNotMatch(raw, /disable-model-invocation/, 'evidence 要能被别的 skill 和 agent 调到');
   const description = raw.match(/^description: (.+)$/m)[1];
-  for (const word of ['证据', '视图', '截图', '流程图', '图表', '动图', 'spec 的那段话']) assert.ok(description.includes(word), `description 缺触发词：${word}`);
+  for (const word of ['证据', '视图', '截图', '流程图', '图表', '动图', '流程动画', '讲解视频', 'spec 的那段话']) assert.ok(description.includes(word), `description 缺触发词：${word}`);
 });
 
 test('the review standards give the basis as four kinds, with 「目标」, the scope-question recommendation, and no per-case dispositions', () => {
@@ -78,7 +78,7 @@ test('the evidence sections say the style and the figure kinds; they decide no p
   for (const re of [/docs\/raw/, /docs\/design\/tmp/, /\.tmp\//, /idea-loop-evidence-pr-/, /选哪种形态/]) {
     assert.doesNotMatch(all, re, `证据一节或它的参考里还写着放哪 / 按情形选图：${re}`);
   }
-  assert.deepEqual(readdirSync(join(evidenceDir, 'references')).sort(), ['chart.md', 'gif.md', 'screenshot.md', 'ui-flow.md', 'video.md']);
+  assert.deepEqual(readdirSync(join(evidenceDir, 'references')).sort(), ['chart.md', 'explainer-video.md', 'gif.md', 'screenshot.md', 'ui-flow.md', 'video.md']);
 });
 
 test('evidence 正文不重复 home「证据」一节，也没有跟 home「沟通」冲突的「结论在前」', () => {
@@ -94,11 +94,11 @@ test('「视图菜单」按「要讲清的是什么」排：代码形状的视�
   const rows = section.split('\n').filter((l) => l.startsWith('|')).slice(2); // 去掉表头和分隔行
   assert.deepEqual(
     rows.map((r) => r.split('|')[2].trim()),
-    ['伪代码', '调用树', '组件树', '文件树', '时序图', '图表', '在上面几种上画 diff', '整块写出来', '截图标注', 'UI 流程图', '频率', '动图', '录屏', '表或一行例子'],
+    ['伪代码', '调用树', '组件树', '文件树', '时序图', '图表', '在上面几种上画 diff', '整块写出来', '截图标注', 'UI 流程图', '频率', '动图', '录屏', '流程动画微讲解', '表或一行例子'],
   );
   // 做法文件写相对路径：evidence 不在开场注入，读自己 references/ 下的文件照旧写相对路径
   const pointed = rows.flatMap((r) => [...r.matchAll(/`(references\/[\w.-]+\.md)`/g)].map((m) => m[1]));
-  assert.deepEqual(pointed.map((p) => p.split('/').pop()), ['chart.md', 'chart.md', 'screenshot.md', 'ui-flow.md', 'gif.md', 'video.md']);
+  assert.deepEqual(pointed.map((p) => p.split('/').pop()), ['chart.md', 'chart.md', 'screenshot.md', 'ui-flow.md', 'gif.md', 'video.md', 'explainer-video.md']);
   for (const p of pointed) assert.ok(existsSync(join(evidenceDir, p)), `做法文件不存在：${p}`);
   assert.doesNotMatch(section, /mermaid/i);
 });
@@ -136,9 +136,14 @@ test('截图标注、图表、录屏三份做法各自写全该写的，图表�
     assert.doesNotMatch(line, /退路|退回|降级|改用\s*mermaid|fallback/i, `chart.md 不得把 mermaid 当退路：${line}`);
   }
   const video = ref('video.md');
-  for (const phrase of ['端到端', 'PR 里让人验收', '10MB', '动效', 'recordVideo', 'simctl', 'ffmpeg', 'H\\.264', 'faststart', '分段', '开头', '加速', '不带声音', '日志或接口响应', '<video', 'controls', '发文件给人']) {
+  for (const phrase of ['端到端', '完整交互链路', 'PR 里让人验收', '底部固定步骤字幕条', '不遮挡', '10MB', '动效', 'recordVideo', 'simctl', 'ffmpeg', 'H\\.264', 'faststart', '分段', '开头', '加速', '不带声音', '日志或接口响应', '<video', 'controls', '发文件给人']) {
     assert.match(video, new RegExp(phrase), `video.md 缺：${phrase}`);
   }
+  const explainer = ref('explainer-video.md');
+  for (const phrase of ['连续', '分镜', 'HTML/SVG', '底部固定同步字幕条', 'Playwright', 'playwright-cli', 'dyna serve', 'python3 -m http\\.server', 'http://127\\.0\\.0\\.1:<port>/index\\.html', 'ffmpeg', '1280×720', '960:540', '960x540', '超限降级', '总时长', '逐段', 'H\\.264', 'faststart', '-an', '10MB', '抽帧', '不遮挡', '缺', '发文件给人', '<video']) {
+    assert.match(explainer, new RegExp(phrase), `explainer-video.md 缺：${phrase}`);
+  }
+  assert.doesNotMatch(explainer, /打开 `file:\/\/</, 'explainer-video.md 不得指示直接打开 file:// 地址');
   assert.match(ref('gif.md'), /video\.md/, '动图做法缺「端到端交付用录屏」那句');
 });
 
