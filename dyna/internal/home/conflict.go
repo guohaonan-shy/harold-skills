@@ -74,8 +74,6 @@ func guardConflictMarkersInPaths(realHome string, paths []string) error {
 	)
 }
 
-// checkConflictMarkersInGitRef reads each rel from git object `<refPrefix><rel>` (`:` for index, `branch:` for a branch)
-// and returns any unresolved conflict marker hits.
 func checkConflictMarkersInGitRef(dir, refPrefix string, rels []string) ([]conflictHit, error) {
 	var hits []conflictHit
 	for _, rel := range rels {
