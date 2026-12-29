@@ -94,6 +94,19 @@ func MergeIssue(project, issue string, env Env) ([]string, error) {
 		}
 		return pushMain(h, main, hasOrigin, []string{fmt.Sprintf("home：%s 已合进 %s（合并提交，冲突由人解完）", branch, main)}), nil
 	}
+	if git(h, 0, "merge-base", "--is-ancestor", branch, "HEAD").code != 0 {
+		diffRes := git(h, 0, "diff", "-z", "--name-only", "--diff-filter=ACMR", "HEAD..."+branch)
+		if diffRes.code != 0 {
+			return nil, stop("检查分支改动失败：" + diffRes.text())
+		}
+		hits, err := checkConflictMarkersInGitRef(h, branch+":", splitNull(diffRes.out))
+		if err != nil {
+			return nil, stop(err.Error())
+		}
+		if len(hits) > 0 {
+			return nil, stop("分支里有未解决的冲突标记，主分支没动：\n" + formatConflictHits(hits) + "\n在分支上解完冲突并提交后重跑 " + rerun)
+		}
+	}
 	if hasOrigin && git(h, time.Minute, "ls-remote", "--exit-code", "--heads", "origin", main).code == 0 {
 		if r := git(h, time.Minute, "pull", "--rebase", "--autostash", "origin", main); r.code != 0 {
 			git(h, 0, "rebase", "--abort")
@@ -106,17 +119,6 @@ func MergeIssue(project, issue string, env Env) ([]string, error) {
 	if git(h, 0, "merge-base", "--is-ancestor", branch, "HEAD").code == 0 {
 		lines = append(lines, fmt.Sprintf("home：%s 已在 %s 上，不用再合", branch, main))
 		return pushMain(h, main, hasOrigin, lines), nil
-	}
-	diffRes := git(h, 0, "diff", "-z", "--name-only", "--diff-filter=ACMR", "HEAD..."+branch)
-	if diffRes.code != 0 {
-		return nil, stop("检查分支改动失败：" + diffRes.text())
-	}
-	hits, err := checkConflictMarkersInGitRef(h, branch+":", splitNull(diffRes.out))
-	if err != nil {
-		return nil, stop(err.Error())
-	}
-	if len(hits) > 0 {
-		return nil, stop("分支里有未解决的冲突标记，主分支没动：\n" + formatConflictHits(hits) + "\n在分支上解完冲突并提交后重跑 " + rerun)
 	}
 	switch {
 	case gitRetry(h, "merge", "-q", "--ff-only", branch).code == 0:

@@ -70,6 +70,48 @@ func TestConflictMarkerLines(t *testing.T) {
 			text:     "Heading\n=======\n\nBody\n",
 			want:     nil,
 		},
+		{
+			name:     "leading triple-backtick inline code does not open a fence",
+			markdown: true,
+			text:     "```git status``` 显示当前状态。\n\n<<<<<<< HEAD\nleft\n=======\nright\n>>>>>>> main\n",
+			want:     []int{3, 5, 7},
+		},
+		{
+			name:     "backtick line with backtick in info string does not open a fence",
+			markdown: true,
+			text:     "```foo`bar\n<<<<<<< HEAD\n",
+			want:     []int{2},
+		},
+		{
+			name:     "four-space or tab indented ticks are not code fences",
+			markdown: true,
+			text:     "    ```\n<<<<<<< HEAD\n\t~~~\n>>>>>>> main\n",
+			want:     []int{2, 4},
+		},
+		{
+			name:     "three-space indented fence opens and closes properly",
+			markdown: true,
+			text:     "   ```md\n<<<<<<< HEAD\n   ```  \t\n>>>>>>> main\n",
+			want:     []int{4},
+		},
+		{
+			name:     "four-space, tab, and trailing-text lines do not close a fence",
+			markdown: true,
+			text:     "```md\n    ```\n\t```\n```info\n<<<<<<< HEAD\n```\n>>>>>>> main\n",
+			want:     []int{7},
+		},
+		{
+			name:     "four-space indented closing fence leaves fence open",
+			markdown: true,
+			text:     "```md\n    ```\n<<<<<<< HEAD\n```\n>>>>>>> main\n",
+			want:     []int{5},
+		},
+		{
+			name:     "tilde fence allows backticks and tildes in info string",
+			markdown: true,
+			text:     "~~~`info`~~~\n<<<<<<< HEAD\n~~~\n>>>>>>> main\n",
+			want:     []int{4},
+		},
 	}
 
 	for _, tc := range cases {

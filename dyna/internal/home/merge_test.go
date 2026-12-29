@@ -294,6 +294,40 @@ func TestMergeRefusesBranchWithConflictMarkersOnFastForwardAndMergeCommit(t *tes
 			t.Fatal("main moved")
 		}
 	})
+
+	t.Run("origin ahead does not move local main on refusal", func(t *testing.T) {
+		w, wt := homeWorktree(t)
+		bare := withOrigin(t, w)
+		peer := filepath.Join(w.root, "peer-home")
+		gitIn(t, w.root, "clone", "-q", bare, peer)
+		write(t, peer, "peer.md", "from peer\n")
+		gitIn(t, peer, "add", "peer.md")
+		gitIn(t, peer, "commit", "-q", "-m", "peer commit")
+		gitIn(t, peer, "push", "-q", "origin", "main")
+		peerTip := gitIn(t, bare, "rev-parse", "main")
+
+		write(t, wt, specDocs+"/raw/index.md", "# raw\n<<<<<<< HEAD\n=======\n>>>>>>> main\n")
+		gitIn(t, wt, "add", "-A")
+		gitIn(t, wt, "commit", "-q", "-m", "bad raw index")
+		before := gitIn(t, w.home, "rev-parse", "main")
+
+		_, err := home.MergeIssueBranch("example-app", 7, envOf(w))
+		if err == nil || !strings.Contains(err.Error(), specDocs+"/raw/index.md:2、3、4") {
+			t.Fatalf("want conflict marker refusal, got: %v", err)
+		}
+		if got := gitIn(t, w.home, "rev-parse", "main"); got != before {
+			t.Fatalf("local main moved from %s to %s", before, got)
+		}
+		if _, err := os.Stat(filepath.Join(w.home, "peer.md")); err == nil {
+			t.Fatal("peer.md appeared in local home worktree")
+		}
+		if gitIn(t, bare, "rev-parse", "main") != peerTip {
+			t.Fatal("origin main moved")
+		}
+		if st := gitIn(t, w.home, "status", "--porcelain"); st != "" {
+			t.Fatal("home left unclean:", st)
+		}
+	})
 }
 
 func TestMergeAbortsIfMainIndexHasConflictMarkersDuringRegeneration(t *testing.T) {
