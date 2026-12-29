@@ -4748,6 +4748,133 @@
       ]
     },
     {
+      "command": "pr steward init",
+      "module": "pr",
+      "use": "init <owner/repo> <pr>",
+      "summary": "初始化或读取 PR 看护状态（重复初始化保留已有 roundsUsed、automationId 与 status）",
+      "caller": "session",
+      "next": "dyna pr steward status <pr>",
+      "args": [
+        {
+          "name": "owner/repo",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "pr",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "max-rounds",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "最大自动修复轮次（1-2）"
+        },
+        {
+          "name": "session",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "原 issue 会话 ID（必填）"
+        },
+        {
+          "name": "workspace",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "原工作区路径（必填）"
+        }
+      ]
+    },
+    {
+      "command": "pr steward record-round",
+      "module": "pr",
+      "use": "record-round <pr>",
+      "summary": "记录一轮自动修复（roundsUsed + 1）；已达 maxRounds 上限则拒绝并退出 2，不改账本",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "pr",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "event",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "触发事件类型（必填）"
+        },
+        {
+          "name": "summary",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "本轮修复结果摘要（必填）"
+        }
+      ]
+    },
+    {
+      "command": "pr steward set-watch",
+      "module": "pr",
+      "use": "set-watch <pr> <automation-id>",
+      "summary": "登记或替换当前活跃监听 automationId（覆盖旧 ID，不增加 roundsUsed）",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "pr",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "automation-id",
+          "kind": "positional",
+          "required": true
+        }
+      ]
+    },
+    {
+      "command": "pr steward status",
+      "module": "pr",
+      "use": "status <pr>",
+      "summary": "打印 PR 看护状态 JSON（含 canAutoFix）；没有记录退出 2",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "pr",
+          "kind": "positional",
+          "required": true
+        }
+      ]
+    },
+    {
+      "command": "pr steward stop",
+      "module": "pr",
+      "use": "stop <pr>",
+      "summary": "结束 PR 看护、清空活跃 automationId，并在 previousAutomationId 返回原 ID 供取消监听",
+      "caller": "session",
+      "next": "",
+      "args": [
+        {
+          "name": "pr",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "reason",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "结束原因：merged、closed、expired、escalated、stopped（必填）"
+        }
+      ]
+    },
+    {
       "command": "pr view",
       "module": "pr",
       "use": "view [owner/repo] <pr>",

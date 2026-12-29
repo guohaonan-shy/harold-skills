@@ -238,7 +238,7 @@ func TestPluginOrcaCodexRuntimeDetectionInheritanceAndCheck(t *testing.T) {
 	for _, heading := range []string{
 		"## 定时任务", "## 会话内循环", "## 会话管理", "## 子代理",
 		"## 浏览器", "## 交互浏览器", "## 向人提问", "## 发布审阅页",
-		"## 推送", "## 发文件给人", "## 调用 MCP", "## 装与设置",
+		"## 推送", "## 发文件给人", "## 调用 MCP", "## 装与设置", "## 盯 PR",
 	} {
 		if !strings.Contains(full.stdout, heading) {
 			t.Errorf("runtime inject reference missing section %q", heading)
@@ -269,4 +269,53 @@ func TestPluginOrcaCodexRuntimeDetectionInheritanceAndCheck(t *testing.T) {
 	checkSection("向人提问", []string{"编号选项", "orca orchestration ask"}, []string{"AskUserQuestion"})
 	checkSection("调用 MCP", []string{"mcp__"}, []string{"ToolSearch", "~/.claude.json"})
 	checkSection("装与设置", []string{"~/.codex/config.toml", "codex plugin marketplace add", "codex plugin add", "/hooks", "orca mcp list --json"}, []string{"claude mcp add", "~/.claude/settings.json"})
+}
+
+func TestPluginOrcaWatchPRCapabilityCheckAndInheritance(t *testing.T) {
+	p := pluginRoot()
+	base := map[string]string{
+		rt.EnvPluginRoot: p,
+		"IDEA_LOOP_HOME": noHome,
+		"HOME":           noUser,
+	}
+	withEnv := func(kv ...string) map[string]string {
+		m := make(map[string]string, len(base)+len(kv)/2)
+		for k, v := range base {
+			m[k] = v
+		}
+		for i := 0; i < len(kv); i += 2 {
+			m[kv[i]] = kv[i+1]
+		}
+		return m
+	}
+
+	if r := dyna(base, "runtime", "check"); r.code != 0 {
+		t.Fatalf("runtime check failed:\nstdout=%s\nstderr=%s", r.stdout, r.stderr)
+	}
+
+	envs := []struct {
+		name string
+		env  map[string]string
+	}{
+		{"orca", withEnv("ORCA_APP_VERSION", "1.0.0")},
+		{"orca-antigravity", withEnv("ORCA_APP_VERSION", "1.0.0", "ANTIGRAVITY_APP_DATA_DIR", "/tmp/agy")},
+		{"orca-codex", withEnv("ORCA_APP_VERSION", "1.0.0", "CODEX_THREAD_ID", "thread-123")},
+	}
+	for _, tc := range envs {
+		if r := dyna(tc.env, "runtime", "name"); r.code != 0 || strings.TrimSpace(r.stdout) != tc.name {
+			t.Fatalf("%s detection: %+v", tc.name, r)
+		}
+		r := dyna(tc.env, "runtime", "show", "盯 PR")
+		if r.code != 0 {
+			t.Fatalf("%s show 盯 PR: %+v", tc.name, r)
+		}
+		for _, want := range []string{"挂载监听", "取消监听", "orca automations watch-pr", "--once", "24h", "orca.watch-pr.bot", "orca automations remove"} {
+			if !strings.Contains(r.stdout, want) {
+				t.Errorf("%s show 盯 PR missing %q:\n%s", tc.name, want, r.stdout)
+			}
+		}
+		if strings.Contains(r.stdout, "Harold 2nd Brain") {
+			t.Errorf("%s show 盯 PR must not hardcode personal bot name:\n%s", tc.name, r.stdout)
+		}
+	}
 }

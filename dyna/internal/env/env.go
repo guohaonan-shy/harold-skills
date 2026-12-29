@@ -48,13 +48,14 @@ type Period struct {
 type KeyKind string
 
 const (
-	KindRuntime  KeyKind = "runtime"
-	KindCap      KeyKind = "cap"
-	KindPeriods  KeyKind = "periods"
-	KindSkip     KeyKind = "skip"
-	KindStatusID KeyKind = "status-id"
-	KindOptToken KeyKind = "opt-token"
-	KindTier     KeyKind = "tier"
+	KindRuntime   KeyKind = "runtime"
+	KindCap       KeyKind = "cap"
+	KindPeriods   KeyKind = "periods"
+	KindSkip      KeyKind = "skip"
+	KindStatusID  KeyKind = "status-id"
+	KindOptToken  KeyKind = "opt-token"
+	KindOptString KeyKind = "opt-string"
+	KindTier      KeyKind = "tier"
 )
 
 const (
@@ -76,6 +77,8 @@ const (
 	DefaultOrcaStatusInDesign = "status-7"
 	// KeyOrcaStatusTodo is the optional Orca board column id for pending handoffs.
 	KeyOrcaStatusTodo = "orca.status.todo"
+	// KeyOrcaWatchPRBot is the optional Orca bot name used for PR stewarding watches.
+	KeyOrcaWatchPRBot = "orca.watch-pr.bot"
 	// KeyTierT1 is the dyna env key for the t1 model tier triple.
 	KeyTierT1 = "tier.t1"
 	// KeyTierT2 is the dyna env key for the t2 model tier triple.
@@ -145,6 +148,7 @@ var (
 		{Name: KeyOrcaStatusBlocked, Kind: KindStatusID, EnvVar: EnvVarName(KeyOrcaStatusBlocked), Default: DefaultOrcaStatusBlocked, HasDefault: true},
 		{Name: KeyOrcaStatusInDesign, Kind: KindStatusID, EnvVar: EnvVarName(KeyOrcaStatusInDesign), Default: DefaultOrcaStatusInDesign, HasDefault: true},
 		{Name: KeyOrcaStatusTodo, Kind: KindStatusID, EnvVar: EnvVarName(KeyOrcaStatusTodo), Default: "", HasDefault: true},
+		{Name: KeyOrcaWatchPRBot, Kind: KindOptString, EnvVar: EnvVarName(KeyOrcaWatchPRBot), Default: "", HasDefault: true},
 		{Name: "runtime", Kind: KindRuntime, EnvVar: EnvVarName("runtime"), HasDefault: false, HasMarker: true},
 		{Name: KeyTierT1, Kind: KindTier, EnvVar: EnvVarName(KeyTierT1), Default: "", HasDefault: true},
 		{Name: KeyTierT2, Kind: KindTier, EnvVar: EnvVarName(KeyTierT2), Default: "", HasDefault: true},
@@ -241,6 +245,12 @@ func Validate(key, raw string, rt RuntimeSource) (any, string, error) {
 		s := strings.TrimSpace(raw)
 		if strings.ContainsAny(s, " \t\r\n") {
 			return nil, "", fmt.Errorf("「%s」不能包含空白字符", raw)
+		}
+		return s, s, nil
+	case KindOptString:
+		s := strings.TrimSpace(raw)
+		if raw != "" && s == "" {
+			return nil, "", fmt.Errorf("「%s」不能只包含空白字符", raw)
 		}
 		return s, s, nil
 	case KindTier:

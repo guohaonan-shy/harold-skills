@@ -101,3 +101,20 @@ Claude Code 自带 `CronCreate` / `CronList` / `CronDelete`（先 `ToolSearch` �
 - **允许规则**：Orca 默认 `--dangerously-skip-permissions` 起 Claude；改逐条批准时规则打印给人加进 `~/.claude/settings.json` 的 `permissions.allow`。SSH 工作区：提醒开启 Settings → SSH → 编辑主机 → Advanced Connection → Allow this host's orca CLI to control Orca。
 - **把目录加成 Orca 的项目**：home 和各项目 clone 跑 `orca repo add --path <目录>`；查 `orca repo list`。
 - **看板状态**：Orca 看板设置（左下角「|ı|」→ 齿轮）把 Todo 改名 Triage，后加 Design 列给 `in-design`，并确认 Blocked 列给 `blocked`；从 `profiles/<profile>/profile-state.db` 的 `workspaceStatuses` 读出列 id，与默认值不同时写入：`in-design` 默认 `status-7`（`dyna env set orca.status.in-design <id>`），`blocked` 默认 `status-6`（`dyna env set orca.status.blocked <id>`）。可选新增 Todo 列供跨阶段交接等待，`dyna env set orca.status.todo <id>` 配置其 id（默认空）；未配置时 `dyna session set --group todo` 保留原列并提示，`dyna session list --group todo` 返回空列表。
+
+## 盯 PR
+
+用 Orca `watch-pr` 自动化（需先在设备配好 `orca.watch-pr.bot`，指向已连 GitHub 连接器的 Orca bot；未配置时走能力清单退路）。
+
+- **挂载监听**：先跑 `dyna env get orca.watch-pr.bot --json` 读 `value`（空则走退路）；再挂监听取 id（单引号 heredoc 防 zsh 展开反引号）：
+
+```sh
+orca automations watch-pr "<owner/repo#n>" --bot "<bot 名>" --for 24h --json --prompt "$(cat <<'EOF'
+<prompt>
+EOF
+)"
+```
+
+`watch-pr` 是 `--once` 一次性监听：首条匹配事件或到期（默认 `2h`，传 `--for 24h`）即删，续盯需重挂。
+
+- **取消监听**：`orca automations remove <id> --json`。

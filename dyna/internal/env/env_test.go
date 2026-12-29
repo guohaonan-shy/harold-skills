@@ -33,6 +33,7 @@ func TestEnvVarName(t *testing.T) {
 		"orca.status.blocked":      "IDEA_LOOP_ORCA_STATUS_BLOCKED",
 		"orca.status.in-design":    "IDEA_LOOP_ORCA_STATUS_IN_DESIGN",
 		"orca.status.todo":         "IDEA_LOOP_ORCA_STATUS_TODO",
+		"orca.watch-pr.bot":        "IDEA_LOOP_ORCA_WATCH_PR_BOT",
 		"tier.t1":                  "IDEA_LOOP_TIER_T1",
 		"tier.t2":                  "IDEA_LOOP_TIER_T2",
 		"tier.t3":                  "IDEA_LOOP_TIER_T3",
@@ -259,6 +260,8 @@ func TestReadWriteFileAndCorruptionErrorsNameKey(t *testing.T) {
 		{`{"orca.status.blocked": ""}`, "orca.status.blocked"},
 		{`{"orca.status.in-design": 7}`, "orca.status.in-design"},
 		{`{"orca.status.in-design": ""}`, "orca.status.in-design"},
+		{`{"orca.watch-pr.bot": 123}`, "orca.watch-pr.bot"},
+		{`{"orca.watch-pr.bot": "   "}`, "orca.watch-pr.bot"},
 		{`{"tier.t2": 123}`, "tier.t2"},
 		{`{"tier.t2": "badprovider:model"}`, "tier.t2"},
 		{`{"dispatch.foo": 1}`, "dispatch.foo"},
@@ -627,5 +630,64 @@ func TestTodoStatusCanBeConfiguredAndCleared(t *testing.T) {
 		if err != nil || result.Value != value || result.Source != env.SourceConfig {
 			t.Fatalf("%+v %v", result, err)
 		}
+	}
+}
+
+func TestValidateOrcaWatchPRBotAndResolve(t *testing.T) {
+	rt := fakeRT(nil, "")
+	for _, tc := range []struct {
+		in   string
+		want string
+	}{
+		{"", ""},
+		{"My Bot", "My Bot"},
+		{"  My Bot  ", "My Bot"},
+		{"Review-Bot_1.0", "Review-Bot_1.0"},
+	} {
+		v, disp, err := env.Validate("orca.watch-pr.bot", tc.in, rt)
+		if err != nil || v != tc.want || disp != tc.want {
+			t.Errorf("orca.watch-pr.bot=%q: got (%#v, %q, %v), want %q", tc.in, v, disp, err, tc.want)
+		}
+	}
+	for _, bad := range []string{" ", "   ", "\t", "\n", " \t\r\n "} {
+		if _, _, err := env.Validate("orca.watch-pr.bot", bad, rt); err == nil {
+			t.Errorf("orca.watch-pr.bot=%q: want error for whitespace-only value, got nil", bad)
+		}
+	}
+
+	homeDir := t.TempDir()
+	lookupMap := func(m map[string]string) env.LookupEnvFunc {
+		return func(k string) (string, bool) {
+			v, ok := m[k]
+			return v, ok
+		}
+	}
+
+	res, err := env.Resolve("orca.watch-pr.bot", env.ResolveOptions{HomeDir: homeDir, LookupEnv: lookupMap(nil), Runtime: rt})
+	if err != nil || res.Value != "" || !res.HasValue || res.Source != env.SourceDefault {
+		t.Fatalf("default orca.watch-pr.bot: %+v %v", res, err)
+	}
+	if err := env.WriteFile(homeDir, map[string]any{"orca.watch-pr.bot": "My Bot"}); err != nil {
+		t.Fatal(err)
+	}
+	res, err = env.Resolve("orca.watch-pr.bot", env.ResolveOptions{HomeDir: homeDir, LookupEnv: lookupMap(nil), Runtime: rt})
+	if err != nil || res.Value != "My Bot" || res.Source != env.SourceConfig {
+		t.Fatalf("config orca.watch-pr.bot: %+v %v", res, err)
+	}
+	res, err = env.Resolve("orca.watch-pr.bot", env.ResolveOptions{
+		HomeDir:   homeDir,
+		LookupEnv: lookupMap(map[string]string{"IDEA_LOOP_ORCA_WATCH_PR_BOT": ""}),
+		Runtime:   rt,
+	})
+	if err != nil || res.Value != "" || !res.HasValue || res.Source != env.SourceEnv {
+		t.Fatalf("empty env override orca.watch-pr.bot: %+v %v", res, err)
+	}
+	_, err = env.Resolve("orca.watch-pr.bot", env.ResolveOptions{
+		HomeDir:   homeDir,
+		LookupEnv: lookupMap(map[string]string{"IDEA_LOOP_ORCA_WATCH_PR_BOT": "   "}),
+		Runtime:   rt,
+	})
+	if err == nil || !strings.Contains(err.Error(), "IDEA_LOOP_ORCA_WATCH_PR_BOT") {
+		t.Fatalf("whitespace env override should fail naming IDEA_LOOP_ORCA_WATCH_PR_BOT, got %v", err)
 	}
 }

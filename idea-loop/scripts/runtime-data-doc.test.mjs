@@ -15,6 +15,7 @@ import { readFileSync, readdirSync, mkdtempSync, mkdirSync, writeFileSync, rmSyn
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import { runDyna } from './dyna-test-bin.mjs';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -22,7 +23,7 @@ const dir = join(pluginRoot, 'runtime');
 const read = (name) => readFileSync(join(dir, name), 'utf8');
 const capabilitiesMd = read('capabilities.md');
 
-const CAPABILITIES = ['定时任务', '会话内循环', '会话管理', '子代理', '浏览器', '交互浏览器', '向人提问', '发布审阅页', '推送', '发文件给人', '调用 MCP', '装与设置'];
+const CAPABILITIES = ['定时任务', '会话内循环', '会话管理', '子代理', '浏览器', '交互浏览器', '向人提问', '发布审阅页', '推送', '发文件给人', '调用 MCP', '装与设置', '盯 PR'];
 
 /** The capability names in the first column of the table under 「能力清单」. */
 export function capabilitiesOf(text) {
@@ -45,7 +46,7 @@ export function diff(capabilities, sections) {
   };
 }
 
-test('the capability list is the closed set of twelve', () => {
+test('the capability list is the closed set of thirteen', () => {
   assert.deepEqual(capabilitiesOf(capabilitiesMd), CAPABILITIES);
 });
 
@@ -197,6 +198,31 @@ test('bundled Orca descriptions pass `dyna runtime check`, resolve in an empty h
       assert.match(injected, /自用页/, `${label}: inject reference missing 自用页 distinction`);
       assert.match(injected, /留给人自己关/, `${label}: inject reference missing keep-for-human rule`);
       assert.match(injected, /不按 `--index`/, `${label}: inject reference missing --index ban`);
+      assert.match(injected, /## 盯 PR[\s\S]*挂载监听[\s\S]*取消监听/, `${label}: inject reference missing 盯 PR`);
+    }
+    for (const [label, extra] of [['orca', {}], ['orca-antigravity', { ANTIGRAVITY_APP_DATA_DIR: join(root, 'agy') }], ['orca-codex', { CODEX_THREAD_ID: 'thr_test' }]]) {
+      const watch = runDyna(['runtime', 'show', '盯 PR'], { env: { ...orcaEnv, ...extra }, cwd: work });
+      assert.equal(watch.status, 0, `${label}: ${watch.stderr}`);
+      assert.match(watch.stdout, /挂载监听[\s\S]*orca\.watch-pr\.bot[\s\S]*orca automations watch-pr[\s\S]*--once[\s\S]*24h/, `${label}: 盯 PR missing mount guidance`);
+      assert.match(watch.stdout, /取消监听[\s\S]*orca automations remove/, `${label}: 盯 PR missing cancel guidance`);
+      assert.doesNotMatch(watch.stdout, /Harold 2nd Brain/, `${label}: 盯 PR must not hardcode personal bot name`);
+      const fence = watch.stdout.match(/```sh\n([\s\S]*?)\n```/);
+      assert.ok(fence, `${label}: 盯 PR missing sh code block for 挂载监听`);
+      const cmd = fence[1];
+      assert.match(cmd, /orca automations watch-pr[\s\S]*--prompt "\$\(cat <<'EOF'\n[\s\S]*\nEOF\n\)"/, `${label}: 盯 PR --prompt must use single-quoted literal heredoc`);
+      assert.doesNotMatch(watch.stdout, /--prompt "<prompt>"/, `${label}: 盯 PR must not wrap prompt in plain double quotes`);
+      let shell = 'zsh';
+      let syntax = spawnSync(shell, ['-n'], { input: cmd, encoding: 'utf8' });
+      if (syntax.error?.code === 'ENOENT') {
+        shell = 'sh';
+        syntax = spawnSync(shell, ['-n'], { input: cmd, encoding: 'utf8' });
+      }
+      assert.equal(syntax.status, 0, `${label}: 盯 PR sh snippet failed ${shell} -n: ${syntax.stderr}`);
+      const literalPrompt = '检查 `echo MUST_NOT_RUN` 与 $(echo MUST_NOT_RUN)';
+      const probeScript = `orca() { printf '%s\\n' "$@"; }\n${cmd.replace('<prompt>', literalPrompt)}`;
+      const probe = spawnSync(shell, [], { input: probeScript, encoding: 'utf8' });
+      assert.equal(probe.status, 0, `${label}: 盯 PR literal heredoc probe failed in ${shell}: ${probe.stderr}`);
+      assert.ok(probe.stdout.includes(literalPrompt), `${label}: 盯 PR heredoc did not preserve backticks literally:\n${probe.stdout}`);
     }
   } finally {
     rmSync(root, { recursive: true, force: true });
