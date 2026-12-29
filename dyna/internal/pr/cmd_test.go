@@ -1089,7 +1089,8 @@ func TestTheRegistryHasEveryPrCommandCalledBySessions(t *testing.T) {
 		t.Fatal(reg.Version)
 	}
 	want := []string{"body get", "body set", "candidates submit", "checks", "diagnostics filter", "evidence cleanup", "evidence list", "evidence publish",
-		"full-suite record", "full-suite show", "loop archive", "loop check", "loop next", "merge", "open", "ready", "skill-growth", "view"}
+		"full-suite record", "full-suite show", "loop archive", "loop check", "loop next", "merge", "open", "ready", "skill-growth",
+		"steward init", "steward record-round", "steward set-watch", "steward status", "steward stop", "view"}
 	have := map[string]registry.Command{}
 	for _, c := range reg.Commands {
 		if c.Module == "pr" {

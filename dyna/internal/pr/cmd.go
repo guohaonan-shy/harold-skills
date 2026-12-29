@@ -469,7 +469,7 @@ func Command(d Deps) *cobra.Command {
 		})
 	merge.Flags().String("method", "", "合并方式：merge、squash 或 rebase（必填）")
 
-	root.AddCommand(body, loop, evidence, candidates, diagnostics, skillGrowth, fullSuite, open, ready, view, d.checksCommand(), merge)
+	root.AddCommand(body, loop, evidence, candidates, diagnostics, skillGrowth, fullSuite, open, ready, view, d.checksCommand(), merge, d.stewardCommand())
 	return root
 }
 
