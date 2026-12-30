@@ -153,11 +153,9 @@ test('push conditions (failures, pending 待起名/待裁决, health should_push
   assert.match(end, /上一次（<日期>）的提议表还没处理/);
   assert.match(end, /幂等[^\n]*提议表应为空/);
   assert.doesNotMatch(skill, /推送只有三种情况|中间物何时删|git revert/, 'the moved paragraphs are not repeated in SKILL.md');
-  assert.doesNotMatch(weekly, /只有某一行没执行成/);
-  assert.match(weekly, /待起名/);
-  assert.match(weekly, /待裁决/);
-  assert.match(weekly, /健康度告警/);
-  assert.match(weekly, /合并在一条推送里发/);
+  assert.doesNotMatch(weekly, /只有某一行没执行成|待起名|待裁决|健康度告警|合并在一条推送里发/);
+  assert.match(weekly, /什么时候推送见 `idea-loop:dreaming` 的收尾说明/);
+  assert.doesNotMatch(weekly, /dreaming\/references\//);
   assert.doesNotMatch(readme, /Pushes happen in three cases only/);
   assert.doesNotMatch(readme, /no push is sent for an empty table or when every row executed/);
   assert.match(readme, /待起名.*待裁决.*should_push|should_push.*待起名.*待裁决/);

@@ -140,6 +140,9 @@ test('the memory reference enforces anti-silent-forgetting gate, three read-side
   assert.match(judge, /· from: another agent/);
   assert.match(judge, /沉默不等于过期/);
   assert.match(judge, /长期未再提及/);
+  assert.equal([...memory.matchAll(/以较晚提交时间为准/g)].length, 1, 'the same-authority merge recency rule is stated more than once');
+  assert.equal([...memory.matchAll(/不作(?:为)? `?删除`? 理由/g)].length, 1, 'the silence-is-not-staleness rule is stated more than once');
+  assert.equal([...memory.matchAll(/按独立来源去重后的事故次数/g)].length, 1, 'the anti-echo-chain sorting rule is stated more than once');
 
   const exec = section(memory, '3\\. 执行');
   assert.match(exec, /dyna home memory check --proposal ~\/home\/\.tmp\/dreaming\/<日期>\/proposal\.md/);
