@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 // The dispositions a 记忆 row may carry, as `dyna dreaming table submit` accepts them (`RowTypes` in dyna/internal/dreaming/table.go).
-const MEMORY_DISPOSITIONS = ['挪进项目', '合并', '订正', '毕业', '删除', '缩短索引行', '机械化', '待起名'];
+const MEMORY_DISPOSITIONS = ['挪进项目', '合并', '订正', '毕业', '删除', '缩短索引行', '机械化', '待起名', '待裁决'];
 const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 const body = (md) => md.split(/^---\s*$/m).slice(2).join('---');
 const section = (md, title) => {
@@ -119,6 +119,33 @@ test('the proposal-table reference lists the 记忆 row type, executes its own r
   assert.match(ref, /\[memory-tidy\.md\]\(memory-tidy\.md\)/);
   assert.match(ref, /待起名/);
   assert.match(ref, /待你起名的术语/);
+  assert.match(ref, /待裁决/);
+  assert.match(ref, /待你裁决的记忆冲突/);
+});
+
+test('the memory reference enforces anti-silent-forgetting gate, three read-side disciplines, and no stale conflict rule', () => {
+  const judge = section(memory, '2\\. 判每一条');
+  assert.match(judge, /独立会话/);
+  assert.match(judge, /独立任务/);
+  assert.match(judge, /独立 issue/);
+  assert.match(judge, /只计 1 次/);
+  assert.match(judge, /权威度/);
+  assert.match(judge, /待裁决/);
+  assert.match(judge, /· from: another agent/);
+  assert.match(judge, /沉默不等于过期/);
+  assert.match(judge, /长期未再提及/);
+
+  const exec = section(memory, '3\\. 执行');
+  assert.match(exec, /dyna home memory check --proposal ~\/home\/\.tmp\/dreaming\/<日期>\/proposal\.md/);
+  assert.match(exec, /退出码 2/);
+
+  const why = section(memory, '为什么不调 `consolidate-memory`');
+  assert.doesNotMatch(why, /矛盾以较晚的为准/);
+  assert.match(why, /待裁决/);
+
+  assert.match(readme, /`dyna home memory check --proposal/);
+  assert.match(readme, /待裁决/);
+  assert.match(readme, /待你裁决的记忆冲突/);
 });
 
 test('setup 「每周对账」 creates the device-level task dreaming-home, never a per-repository dreaming-<仓库名>', () => {

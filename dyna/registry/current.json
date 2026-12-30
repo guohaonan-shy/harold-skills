@@ -2831,7 +2831,7 @@
       "command": "home memory check",
       "module": "home",
       "use": "check [dir]",
-      "summary": "量记忆根索引与项目记忆索引：根索引不超 140 行和 25,000 字节，根与各项目索引链接都在、条目都进了索引（有问题退出 2）；项目索引超 80 行或 12 KB（或未在根索引登记）输出告警",
+      "summary": "量记忆根索引与项目记忆索引：根索引不超 140 行和 25,000 字节，根与各项目索引链接都在、条目都进了索引（有问题退出 2）；项目索引超 80 行或 12 KB（或未在根索引登记）输出告警；传 --proposal 开启防静默遗忘门禁",
       "caller": "session",
       "next": "",
       "args": [
@@ -2839,6 +2839,13 @@
           "name": "dir",
           "kind": "positional",
           "required": false
+        },
+        {
+          "name": "proposal",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "提议表路径（proposal.md）：对照所在 home 仓库 HEAD 检查未声明的记忆文件删除/移走与索引条目移除"
         }
       ]
     },

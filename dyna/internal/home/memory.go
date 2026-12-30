@@ -4,10 +4,15 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/dreaming"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 )
 
 // The measuring step of dreaming's memory pass. One device has one memory, <home>/memory/, whose root index
@@ -25,11 +30,22 @@ const (
 )
 
 var (
-	projectIndexPath = regexp.MustCompile(`^projects/[^/]+/memory/MEMORY\.md$`)
-	mdLink           = regexp.MustCompile(`\[[^\]]*\]\(\s*([^)\s]+)[^)]*\)`)
-	schemeRe         = regexp.MustCompile(`(?i)^[a-z][a-z0-9+.-]*:`)
-	h2Re             = regexp.MustCompile(`^##\s`)
-	bulletRe         = regexp.MustCompile(`^\s*[-*]\s`)
+	projectIndexPath    = regexp.MustCompile(`^projects/[^/]+/memory/MEMORY\.md$`)
+	rootMemEntryPath    = regexp.MustCompile(`^memory/[^/]+\.md$`)
+	projectMemEntryPath = regexp.MustCompile(`^projects/[^/]+/memory/[^/]+\.md$`)
+	multiPathSplitRe    = regexp.MustCompile(`[,，、+]+`)
+	trailingParenNoteRe = regexp.MustCompile(`\s*[（(][^）)]*[）)]\s*$`)
+	mdLink              = regexp.MustCompile(`\[[^\]]*\]\(\s*([^)\s]+)[^)]*\)`)
+	schemeRe            = regexp.MustCompile(`(?i)^[a-z][a-z0-9+.-]*:`)
+	h2Re                = regexp.MustCompile(`^##\s`)
+	bulletRe            = regexp.MustCompile(`^\s*[-*]\s`)
+
+	removalDispositions = map[string]bool{
+		"删除":   true,
+		"合并":   true,
+		"毕业":   true,
+		"挪进项目": true,
+	}
 )
 
 // MeasureIndex is the lines and bytes of an index text; a final newline does not add a line.
@@ -264,4 +280,176 @@ func CheckMemory(dir string) (MemoryReport, error) {
 		}
 	}
 	return rep, nil
+}
+
+func gitOutNoQuote(cwd string, args ...string) (string, error) {
+	full := append([]string{"-c", "core.quotepath=false"}, args...)
+	cmd := exec.Command("git", full...)
+	cmd.Dir = cwd
+	out, err := cmd.Output()
+	if err != nil {
+		return "", err
+	}
+	return string(out), nil
+}
+
+func normalizeMemoryObject(raw string) string {
+	s := strings.TrimSpace(raw)
+	s = strings.Trim(s, "`")
+	s = strings.TrimSpace(s)
+	if stripped := strings.TrimSpace(trailingParenNoteRe.ReplaceAllString(s, "")); strings.HasSuffix(stripped, ".md") {
+		s = stripped
+	}
+	s = strings.Trim(s, "`")
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	s = path.Clean(filepath.ToSlash(s))
+	s = strings.TrimPrefix(s, "./")
+	if !strings.Contains(s, "/") && strings.HasSuffix(s, ".md") {
+		s = "memory/" + s
+	}
+	return s
+}
+
+func parseRemovalAllowlist(rows []dreaming.MemoryRow) map[string]bool {
+	allow := map[string]bool{}
+	for _, r := range rows {
+		if !removalDispositions[r.Disposition] {
+			continue
+		}
+		for _, raw := range multiPathSplitRe.Split(r.Object, -1) {
+			if tok := normalizeMemoryObject(raw); tok != "" {
+				allow[tok] = true
+			}
+		}
+	}
+	return allow
+}
+
+func indexLinkTargets(homeDir, idxRel, text string) map[string]bool {
+	projectSet := map[string]bool{}
+	if idxRel == "memory/MEMORY.md" {
+		for _, l := range sectionLines(text, projectSection) {
+			if bulletRe.MatchString(l) {
+				projectSet[l] = true
+			}
+		}
+	}
+	out := map[string]bool{}
+	idxDir := path.Dir(idxRel)
+	for _, line := range strings.Split(text, "\n") {
+		if projectSet[line] {
+			continue
+		}
+		for _, t := range LocalLinks(line) {
+			var rel string
+			if filepath.IsAbs(t) {
+				if r, err := filepath.Rel(homeDir, filepath.Clean(t)); err == nil && !strings.HasPrefix(r, "..") {
+					rel = filepath.ToSlash(r)
+				} else {
+					rel = filepath.ToSlash(filepath.Clean(t))
+				}
+			} else {
+				rel = path.Clean(path.Join(idxDir, t))
+			}
+			out[rel] = true
+		}
+	}
+	return out
+}
+
+// CheckMemoryProposal verifies that every root/project memory file removed or moved relative to HEAD
+// and every local link target removed from the root or any project MEMORY.md relative to HEAD is declared
+// in proposalPath's `## 记忆` section with a removal disposition (删除 / 合并 / 毕业 / 挪进项目).
+func CheckMemoryProposal(dir, proposalPath string) ([]string, error) {
+	dir = filepath.Clean(dir)
+	homeDir := filepath.Dir(dir)
+
+	pb, err := os.ReadFile(proposalPath)
+	if err != nil {
+		return nil, nexterr.Plain("memory-check: 无法读取提议表 %s: %v", proposalPath, err)
+	}
+	rows, res := dreaming.ParseMemoryRows(string(pb))
+	if !res.Valid {
+		return []string{dreaming.Report(res, proposalPath)}, nil
+	}
+
+	topRaw, err := gitOutNoQuote(homeDir, "rev-parse", "--show-toplevel")
+	if err != nil {
+		return nil, nexterr.Plain("memory-check: --proposal 需要 %s 是有效的 git 仓库", homeDir)
+	}
+	top := strings.TrimSpace(topRaw)
+	if realish(top) != realish(homeDir) {
+		return nil, nexterr.Plain("memory-check: --proposal 需要 %s 是 git 仓库根目录（当前仓库根为 %s）", homeDir, top)
+	}
+	if _, err := gitOutNoQuote(homeDir, "rev-parse", "--verify", "HEAD"); err != nil {
+		return nil, nexterr.Plain("memory-check: --proposal 需要 %s 已有基准提交（HEAD）", homeDir)
+	}
+
+	allow := parseRemovalAllowlist(rows)
+	treeRaw, err := gitOutNoQuote(homeDir, "ls-tree", "-r", "--name-only", "HEAD", "--", "memory", "projects")
+	if err != nil {
+		return nil, nexterr.Plain("memory-check: 读取 HEAD 记忆文件清单失败: %v", err)
+	}
+
+	var headFiles []string
+	var headIndexes []string
+	for _, raw := range strings.Split(treeRaw, "\n") {
+		p := strings.TrimSpace(raw)
+		if p == "" {
+			continue
+		}
+		if p == "memory/MEMORY.md" || projectIndexPath.MatchString(p) {
+			headIndexes = append(headIndexes, p)
+			continue
+		}
+		if rootMemEntryPath.MatchString(p) || projectMemEntryPath.MatchString(p) {
+			headFiles = append(headFiles, p)
+		}
+	}
+	sort.Strings(headFiles)
+	sort.Strings(headIndexes)
+
+	var problems []string
+	for _, rel := range headFiles {
+		abs := filepath.Join(homeDir, filepath.FromSlash(rel))
+		if !isFile(abs) && !allow[rel] {
+			problems = append(problems, fmt.Sprintf("未声明删除/移走文件：%s（未在提议表「记忆」节的移除白名单中声明）", rel))
+		}
+	}
+
+	for _, idxRel := range headIndexes {
+		headText, err := gitOutNoQuote(homeDir, "show", "HEAD:"+idxRel)
+		if err != nil {
+			return nil, nexterr.Plain("memory-check: 读取 HEAD:%s 失败: %v", idxRel, err)
+		}
+		headLinks := indexLinkTargets(homeDir, idxRel, headText)
+
+		curLinks := map[string]bool{}
+		curPath := filepath.Join(homeDir, filepath.FromSlash(idxRel))
+		if isFile(curPath) {
+			cb, err := os.ReadFile(curPath)
+			if err != nil {
+				return nil, err
+			}
+			curLinks = indexLinkTargets(homeDir, idxRel, string(cb))
+		}
+
+		var dropped []string
+		for target := range headLinks {
+			if !curLinks[target] {
+				dropped = append(dropped, target)
+			}
+		}
+		sort.Strings(dropped)
+		for _, target := range dropped {
+			if !allow[target] {
+				problems = append(problems, fmt.Sprintf("未声明从索引移除条目：%s（原在 %s 中，未在提议表「记忆」节的移除白名单中声明）", target, idxRel))
+			}
+		}
+	}
+
+	return problems, nil
 }
