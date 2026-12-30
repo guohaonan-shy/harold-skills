@@ -638,7 +638,7 @@ func ConnectFrozenOrigin(project, remote, tmpBase string) (bareDir string, remov
 		cleanup()
 		return "", nil, err
 	}
-	if _, err := gitCmd(project, "push", "-q", bareDir, "HEAD:refs/heads/main"); err != nil {
+	if _, err := gitCmd(project, "push", "-q", "--no-verify", bareDir, "HEAD:refs/heads/main"); err != nil {
 		cleanup()
 		return "", nil, err
 	}
