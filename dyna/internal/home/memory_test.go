@@ -272,8 +272,6 @@ func TestMemoryUnregisteredProjectIndexIsStillCheckedAndWarns(t *testing.T) {
 	}
 }
 
-// ---------- --proposal 防静默遗忘门禁与 12 条模拟记忆回归夹具 ----------
-
 func newGitMemFixture(t *testing.T) memHome {
 	t.Helper()
 	m := newMemHome(t)
@@ -353,7 +351,6 @@ func writeProposal(t *testing.T, m memHome, body string) string {
 func TestMemoryProposalBlocksUndeclaredFileAndIndexRemovals(t *testing.T) {
 	m := newGitMemFixture(t)
 
-	// Unstaged deletion of one root memory file and its index link
 	if err := os.Remove(filepath.Join(m.memory, "reply-language.md")); err != nil {
 		t.Fatal(err)
 	}
@@ -361,7 +358,7 @@ func TestMemoryProposalBlocksUndeclaredFileAndIndexRemovals(t *testing.T) {
 	idx = strings.Replace(idx, "- [reply language](reply-language.md) — 中文回复\n", "", 1)
 	write(t, m.memory, "MEMORY.md", idx)
 
-	prop := writeProposal(t, m, proposalDoc()) // empty ## 记忆 section
+	prop := writeProposal(t, m, proposalDoc())
 	r := m.check("--proposal", prop, m.memory)
 	if r.code != 2 {
 		t.Fatalf("expected exit 2 for undeclared removal, got %+v", r)
@@ -377,7 +374,6 @@ func TestMemoryProposalBlocksUndeclaredFileAndIndexRemovals(t *testing.T) {
 func TestMemoryProposalBlocksStagedRemovalAndProjectIndexLinkDrop(t *testing.T) {
 	m := newGitMemFixture(t)
 
-	// Staged git rm on a project memory file + its project index entry
 	projRel := "projects/acme-shop/memory/pricing-tier.md"
 	gitIn(t, m.home, "rm", "-q", projRel)
 	projIdxPath := filepath.Join(m.home, "projects", "acme-shop", "memory", "MEMORY.md")
@@ -385,7 +381,6 @@ func TestMemoryProposalBlocksStagedRemovalAndProjectIndexLinkDrop(t *testing.T) 
 	projIdx = strings.Replace(projIdx, "- [pricing tier](pricing-tier.md) — 定价档位说明\n", "", 1)
 	write(t, filepath.Dir(projIdxPath), "MEMORY.md", projIdx)
 
-	// Proposal mentions a different disposition (订正), not a removal disposition
 	prop := writeProposal(t, m, proposalDoc(
 		"| "+projRel+" | 文案变更 | 第 1 行 | 订正 | 删除 |",
 	))
@@ -402,24 +397,16 @@ func TestMemoryProposalAllowsDeclaredRemovalsTextRewritesNewEntriesAndPendingCon
 	m := newGitMemFixture(t)
 	projMem := filepath.Join(m.home, "projects", "acme-shop", "memory")
 
-	// 1. 毕业: move project entry into graduated/ and drop from project index
 	if err := os.MkdirAll(filepath.Join(projMem, "graduated"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	gitIn(t, m.home, "mv", "projects/acme-shop/memory/old-sprint.md", "projects/acme-shop/memory/graduated/old-sprint.md")
-
-	// 2. 挪进项目: move root entry into projects/acme-shop/memory/ and update both indexes
 	gitIn(t, m.home, "mv", "memory/move-to-project.md", "projects/acme-shop/memory/move-to-project.md")
-
-	// 3. 合并: keep merge-a.md, remove merge-b.md
 	gitIn(t, m.home, "rm", "-q", "memory/merge-b.md")
-
-	// 4. 删除: remove covered-rule.md
 	if err := os.Remove(filepath.Join(m.memory, "covered-rule.md")); err != nil {
 		t.Fatal(err)
 	}
 
-	// 5. 缩短索引行 (keep link target) + add a brand new entry (concurrent session)
 	write(t, m.memory, "MEMORY.md", strings.Join([]string{
 		"# Memory",
 		"- [reply language](reply-language.md) — 中文",
@@ -454,11 +441,9 @@ func TestMemoryProposalAllowsDeclaredRemovalsTextRewritesNewEntriesAndPendingCon
 	)
 	prop := writeProposal(t, m, propBody)
 
-	// First verify dreaming table submit accepts 待裁决
 	if sr := m.run(m.root, "dreaming", "table", "submit", prop); sr.code != 0 {
 		t.Fatalf("dreaming table submit failed: %+v", sr)
 	}
-	// Then verify memory check --proposal passes
 	r := m.check("--proposal", prop, m.memory)
 	if r.code != 0 || !strings.Contains(r.out, "memory-check: green ✓") {
 		t.Fatalf("expected exit 0 for valid declared removals and rewrites, got %+v", r)
@@ -488,7 +473,6 @@ func TestMemoryProposalSupportsCommaAndPlusMultiPaths(t *testing.T) {
 
 func TestMemoryProposalAllowsRewritingRootIndexAndBudgetChecksStillApply(t *testing.T) {
 	m := newGitMemFixture(t)
-	// Project index over 80 lines triggers warning while exit code stays 0
 	projMem := filepath.Join(m.home, "projects", "acme-shop", "memory")
 	projBase := readFile(t, filepath.Join(projMem, "MEMORY.md"))
 	text81, entries81 := indexOf(77, 10)
@@ -502,7 +486,6 @@ func TestMemoryProposalAllowsRewritingRootIndexAndBudgetChecksStillApply(t *test
 		t.Fatalf("expected exit 0 with project budget warning, got %+v", r)
 	}
 
-	// Root index over 140 lines exits 2 even with no removals
 	rootBase := readFile(t, filepath.Join(m.memory, "MEMORY.md"))
 	text145, entries145 := indexOf(135, 10)
 	put(t, m.memory, entries145)
@@ -514,19 +497,16 @@ func TestMemoryProposalAllowsRewritingRootIndexAndBudgetChecksStillApply(t *test
 }
 
 func TestMemoryProposalErrorsExplicitlyOnBadProposalOrNonGitHome(t *testing.T) {
-	// 1. Missing proposal file
 	m := newGitMemFixture(t)
 	if r := m.check("--proposal", filepath.Join(m.home, "does-not-exist.md"), m.memory); r.code == 0 {
 		t.Fatalf("expected non-zero for missing proposal file: %+v", r)
 	}
 
-	// 2. Invalid proposal table format
 	badProp := writeProposal(t, m, "# 提议表 2026-12-30\n\n## 记忆\n\n| 对象 | 发现 | 证据 | 建议处置 | 选项 |\n|---|---|---|---|---|\n| memory/a.md | x | y | 问人 | z |\n")
 	if r := m.check("--proposal", badProp, m.memory); r.code == 0 || !strings.Contains(r.all(), "问人") {
 		t.Fatalf("expected non-zero with validation error for invalid proposal: %+v", r)
 	}
 
-	// 3. Target directory not inside a git repo
 	nonGit := newMemHome(t)
 	write(t, nonGit.memory, "MEMORY.md", "# Memory\n")
 	nonGitProp := writeProposal(t, nonGit, proposalDoc())
@@ -534,7 +514,6 @@ func TestMemoryProposalErrorsExplicitlyOnBadProposalOrNonGitHome(t *testing.T) {
 		t.Fatalf("expected non-zero for non-git home: %+v", r)
 	}
 
-	// 4. Git repo with no HEAD commit
 	emptyGit := newMemHome(t)
 	gitIn(t, emptyGit.home, "init", "-q", "-b", "main")
 	write(t, emptyGit.memory, "MEMORY.md", "# Memory\n")
