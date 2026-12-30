@@ -87,7 +87,12 @@ test('wiki-conventions「知识库落地」: a multi-repository project lands on
   assert.match(md, /\*\*主会话开在 home 的 worktree 里\*\*[^\n]*合进 main[^\n]*\[references\/home-worktree\.md\]/);
   const ref = read('skills/productivity/wiki-conventions/references/home-worktree.md');
   assert.match(ref, /done 或 canceled[^\n]*合进 home 的主分支并推送/);
-  assert.match(ref, /docs\/spec\/index\.md/);
+  assert.match(ref, /各层自动生成的 `index\.md` 冲突由它重新生成/);
+  assert.match(ref, /未解决冲突标记/);
+  assert.match(ref, /dyna home merge-issue --help/);
+  for (const layer of ['spec', 'adr', 'raw', 'domain', 'reference', 'records']) {
+    assert.ok(!ref.includes(`\`${layer}\``), `home-worktree.md should point at dyna home merge-issue --help instead of listing layer ${layer}`);
+  }
   assert.match(ref, /没合进/);
   assert.match(ref, /--keep-branch/);
 });

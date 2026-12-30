@@ -879,3 +879,47 @@ func TestCommitChecksUppercaseMarkdownExtension(t *testing.T) {
 		}
 	})
 }
+
+func TestCommitRefusesConflictMarkersInFilesAndExpandedDirectories(t *testing.T) {
+	t.Run("listed file with conflict markers is refused without staging or committing", func(t *testing.T) {
+		w := moved(t, opts{})
+		bad := docsRel + "/raw/index.md"
+		write(t, w.home, bad, "# raw\n<<<<<<< HEAD\n=======\n>>>>>>> main\n")
+		before := commitCount(t, w.home)
+		r := w.run(w.home, "home", "commit", "bad raw", bad)
+		if r.code != 1 {
+			t.Fatalf("expected exit 1, got %+v", r)
+		}
+		for _, want := range []string{"home commit 拒绝", bad + ":2、3、4", "未解决的冲突标记", "下一条："} {
+			if !strings.Contains(r.err, want) {
+				t.Errorf("stderr lacks %q:\n%s", want, r.err)
+			}
+		}
+		if commitCount(t, w.home) != before || gitIn(t, w.home, "diff", "--cached", "--name-only") != "" {
+			t.Fatal("a commit or a staged file came out of a refusal")
+		}
+	})
+
+	t.Run("directory expansion catches conflict markers inside nested file", func(t *testing.T) {
+		w := moved(t, opts{})
+		bad := docsRel + "/raw/issues/904.md"
+		write(t, w.home, bad, "intro\n<<<<<<< HEAD\nleft\n||||||| base\nbase\n=======\nright\n>>>>>>> main\n")
+		before := commitCount(t, w.home)
+		r := w.run(w.home, "home", "commit", "dir commit", filepath.Join(w.home, docsRel, "raw"))
+		if r.code != 1 || !strings.Contains(r.err, bad+":2、4、6、8") {
+			t.Fatalf("expected directory expansion refusal, got %+v", r)
+		}
+		if commitCount(t, w.home) != before || gitIn(t, w.home, "diff", "--cached", "--name-only") != "" {
+			t.Fatal("a commit or a staged file came out of a refusal")
+		}
+	})
+
+	t.Run("markdown fenced examples, setext headings, and binary files are allowed", func(t *testing.T) {
+		w := moved(t, opts{})
+		md := docsRel + "/raw/example.md"
+		bin := docsRel + "/design/shot.png"
+		write(t, w.home, md, "Title\n=======\n\n```text\n<<<<<<< HEAD\n=======\n>>>>>>> main\n```\n")
+		write(t, w.home, bin, "\x89PNG\r\n\x1a\n\x00\n<<<<<<< HEAD\n=======\n>>>>>>> main\n")
+		w.run(w.home, "home", "commit", "safe examples and binary", md, bin).ok(t)
+	})
+}

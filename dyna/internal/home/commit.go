@@ -131,6 +131,9 @@ func Commit(message string, files []string, cwd string, env Env) (CommitResult, 
 	if git(realHome, 0, "rev-parse", "--git-dir").code != 0 {
 		return CommitResult{}, fmt.Errorf("%s 不是 git 仓库", h)
 	}
+	if err := guardConflictMarkersInPaths(realHome, paths); err != nil {
+		return CommitResult{}, err
+	}
 	lines, err := guardDocs(realHome, paths)
 	if err != nil {
 		return CommitResult{}, err

@@ -213,3 +213,23 @@ func TestIndexTakesEachNewLayerAloneAndNamesAllSixWhenALayerIsUnknown(t *testing
 		t.Fatal(help.out)
 	}
 }
+
+func TestIndexRefusesConflictMarkersInExistingIndex(t *testing.T) {
+	w := moved(t, opts{})
+	write(t, w.home, docsRel+"/raw/sample.md", "---\ntype: raw\nsource_type: note\ncaptured: 2026-12-30\nsummary: sample\n---\n")
+	rawIdx := docsRel + "/raw/index.md"
+	content := "# raw\n> 契约\n\n| 文件 | source_type | captured | summary |\n|---|---|---|---|\n| [[sample]] | note | 2026-12-30 | sample |\n<<<<<<< HEAD\n=======\n>>>>>>> main\n"
+	write(t, w.home, rawIdx, content)
+	r := w.run(w.home, "home", "index", "--project", "example-app", "--layer", "raw")
+	if r.code == 0 {
+		t.Fatalf("expected non-zero exit, got: %+v", r)
+	}
+	for _, want := range []string{filepath.Join(w.home, rawIdx), "7、8、9", "冲突标记"} {
+		if !strings.Contains(r.err, want) {
+			t.Errorf("stderr lacks %q:\n%s", want, r.err)
+		}
+	}
+	if got := readFile(t, filepath.Join(w.home, rawIdx)); got != content {
+		t.Fatalf("index modified on refusal:\n%s", got)
+	}
+}

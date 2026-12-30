@@ -7,8 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/guohaonan-shy/harold-skills/dyna/internal/spec"
 )
 
 // A multi-repository project's issue commits its spec, design, tickets and decision records on home's issue branch
@@ -27,16 +25,24 @@ func refsUnder(dir, prefix string) []string {
 	return strings.Fields(r.out)
 }
 
-// isSpecIndex: a path, relative to home, that is some project's docs/spec/index.md.
-func isSpecIndex(rel string) bool {
+func layerIndexOf(rel string) (string, bool) {
 	parts := strings.Split(filepath.ToSlash(rel), "/")
-	return len(parts) == 5 && parts[0] == "projects" && parts[2] == "docs" && parts[3] == "spec" && parts[4] == "index.md"
+	if len(parts) != 5 || parts[0] != "projects" || parts[2] != "docs" || parts[4] != "index.md" {
+		return "", false
+	}
+	for _, l := range Layers {
+		if parts[3] == l {
+			return l, true
+		}
+	}
+	return "", false
 }
 
 // MergeIssueBranch merges home's issue branch of project's issue #n into home's main branch and pushes it when home
-// has an origin: fast-forward when it can, a merge commit otherwise. A conflict in docs/spec/index.md only is
-// settled by writing the index again from the specs the merge holds; any other conflict stops the merge with main
-// where it was, naming the files. No issue branch of the project: nothing to do, no lines.
+// has an origin: fast-forward when it can, a merge commit otherwise. Unresolved conflict markers are refused before
+// merging or finishing a manual merge. A conflict limited to the six auto-generated layer indexes (Layers) is
+// settled by taking main's text around the table and regenerating each index from the merge; any other conflict
+// stops the merge with main where it was, naming the files. No issue branch of the project: nothing to do, no lines.
 func MergeIssueBranch(project string, n int, env Env) ([]string, error) {
 	return MergeIssue(project, strconv.Itoa(n), env)
 }
@@ -70,10 +76,34 @@ func MergeIssue(project, issue string, env Env) ([]string, error) {
 		if left := strings.Fields(git(h, 0, "diff", "--name-only", "--diff-filter=U").out); len(left) > 0 {
 			return nil, stop("冲突还没解完：" + strings.Join(left, "、") + "，解完 git add 后重跑 " + rerun)
 		}
+		stagedRes := git(h, 0, "diff", "--cached", "-z", "--name-only", "--diff-filter=ACMR")
+		if stagedRes.code != 0 {
+			return nil, stop("检查暂存区改动失败：" + stagedRes.text())
+		}
+		hits, err := checkConflictMarkersInGitRef(h, ":", splitNull(stagedRes.out))
+		if err != nil {
+			return nil, stop(err.Error())
+		}
+		if len(hits) > 0 {
+			return nil, stop("以下文件还有未解决的冲突标记：\n" + formatConflictHits(hits) + "\n解完冲突并 git add 后重跑 " + rerun)
+		}
 		if _, err := must(gitRetry(h, "commit", "-q", "--no-edit"), "git commit "); err != nil {
 			return nil, stop(err.Error())
 		}
 		return pushMain(h, main, hasOrigin, []string{fmt.Sprintf("home：%s 已合进 %s（合并提交，冲突由人解完）", branch, main)}), nil
+	}
+	if git(h, 0, "merge-base", "--is-ancestor", branch, "HEAD").code != 0 {
+		diffRes := git(h, 0, "diff", "-z", "--name-only", "--diff-filter=ACMR", "HEAD..."+branch)
+		if diffRes.code != 0 {
+			return nil, stop("检查分支改动失败：" + diffRes.text())
+		}
+		hits, err := checkConflictMarkersInGitRef(h, branch+":", splitNull(diffRes.out))
+		if err != nil {
+			return nil, stop(err.Error())
+		}
+		if len(hits) > 0 {
+			return nil, stop("分支里有未解决的冲突标记，主分支没动：\n" + formatConflictHits(hits) + "\n在分支上解完冲突并提交后重跑 " + rerun)
+		}
 	}
 	if hasOrigin && git(h, time.Minute, "ls-remote", "--exit-code", "--heads", "origin", main).code == 0 {
 		if r := git(h, time.Minute, "pull", "--rebase", "--autostash", "origin", main); r.code != 0 {
@@ -84,9 +114,11 @@ func MergeIssue(project, issue string, env Env) ([]string, error) {
 
 	var lines []string
 	msg := "合并 issue 分支 " + branch
-	switch {
-	case git(h, 0, "merge-base", "--is-ancestor", branch, "HEAD").code == 0:
+	if git(h, 0, "merge-base", "--is-ancestor", branch, "HEAD").code == 0 {
 		lines = append(lines, fmt.Sprintf("home：%s 已在 %s 上，不用再合", branch, main))
+		return pushMain(h, main, hasOrigin, lines), nil
+	}
+	switch {
 	case gitRetry(h, "merge", "-q", "--ff-only", branch).code == 0:
 		lines = append(lines, fmt.Sprintf("home：%s 已快进合进 %s", branch, main))
 	default:
@@ -104,7 +136,7 @@ func MergeIssue(project, issue string, env Env) ([]string, error) {
 		}
 		var others []string
 		for _, f := range conflicted {
-			if !isSpecIndex(f) {
+			if _, ok := layerIndexOf(f); !ok {
 				others = append(others, f)
 			}
 		}
@@ -113,12 +145,13 @@ func MergeIssue(project, issue string, env Env) ([]string, error) {
 			return nil, stop(fmt.Sprintf("冲突在 %s，主分支没动：在 home 里 git merge %s、解决冲突并 git add，再跑 %s", strings.Join(others, "、"), branch, rerun))
 		}
 		for _, f := range conflicted {
-			// the index is the specs listed: take main's text around the table, list the specs the merge holds
+			layer, _ := layerIndexOf(f)
 			if _, err := must(git(h, 0, "checkout", "--ours", "--", f), "git checkout "); err != nil {
 				git(h, 0, "merge", "--abort")
 				return nil, stop(err.Error())
 			}
-			if err := spec.Reindex(filepath.Join(h, filepath.Dir(filepath.Dir(f)))); err != nil {
+			docs := filepath.Join(h, filepath.Dir(filepath.Dir(f)))
+			if _, err := WriteIndexes(docs, []string{layer}); err != nil {
 				git(h, 0, "merge", "--abort")
 				return nil, stop("重新生成 " + f + " 失败：" + err.Error())
 			}
@@ -131,7 +164,7 @@ func MergeIssue(project, issue string, env Env) ([]string, error) {
 			git(h, 0, "merge", "--abort")
 			return nil, stop(err.Error())
 		}
-		lines = append(lines, fmt.Sprintf("home：%s 已合进 %s（合并提交；%s 冲突，已从 spec 重新生成）", branch, main, strings.Join(conflicted, "、")))
+		lines = append(lines, fmt.Sprintf("home：%s 已合进 %s（合并提交；%s 冲突，已重新生成）", branch, main, strings.Join(conflicted, "、")))
 	}
 
 	return pushMain(h, main, hasOrigin, lines), nil

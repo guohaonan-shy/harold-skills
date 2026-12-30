@@ -200,6 +200,9 @@ func WriteIndexes(docs string, layers []string) ([]string, error) {
 		}
 		file := filepath.Join(docs, layer, "index.md")
 		old, _ := os.ReadFile(file)
+		if bad := spec.ConflictMarkerLines(string(old), true); len(bad) > 0 {
+			return lines, fmt.Errorf("%s 第 %s 行有未解决的冲突标记，先解完冲突再重跑 dyna home index", file, spec.FormatConflictLines(bad))
+		}
 		var text string
 		var n int
 		if layer == "spec" {

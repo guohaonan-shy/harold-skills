@@ -93,6 +93,26 @@ func TestIndexOfADocsWithoutASpecDirectoryFails(t *testing.T) {
 	}
 }
 
+func TestReindexRefusesConflictMarkersAndListsLineNumbers(t *testing.T) {
+	docs := project(t, doc(opts{}))
+	idx := filepath.Join(docs, "spec", "index.md")
+	content := "# spec\n> 契约：x\n\n| 文件 | summary |\n|---|---|\n<<<<<<< HEAD\n=======\n>>>>>>> main\n"
+	write(t, idx, content)
+	err := Reindex(docs)
+	if err == nil {
+		t.Fatal("expected Reindex to refuse conflict markers")
+	}
+	for _, want := range []string{idx, "6、7、8", "冲突标记"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q lacks %q", err.Error(), want)
+		}
+	}
+	b, _ := os.ReadFile(idx)
+	if string(b) != content {
+		t.Fatalf("index modified on refusal:\n%s", b)
+	}
+}
+
 func TestCheckReportsAStatusLineLeftOverFromTheOldStateMachine(t *testing.T) {
 	r := Check(project(t, doc(opts{Status: "实现中", Issues: "[3]"})))
 	if len(r.Specs) != 1 || r.Specs[0].Slug != "practice-retry" || !reflect.DeepEqual(r.Specs[0].Issues, []any{3}) {
