@@ -133,19 +133,32 @@ test('the executed rows are committed to home on generic checks, with no project
   assert.doesNotMatch(merge, /node --test/);
 });
 
-test('three push cases, rollback, when the tmp directory goes and idempotence are written down once, in the proposal reference\'s 收尾; SKILL.md points there', () => {
+test('push conditions (failures, pending 待起名/待裁决, health should_push merged into one push), rollback, when the tmp directory goes and idempotence are written down once, in the proposal reference\'s 收尾; SKILL.md points there', () => {
   assert.match(skill, /\[references\/proposal-table\.md\]\(references\/proposal-table\.md\) 的「收尾」/);
   const end = proposal.split('\n## 收尾')[1];
   assert.ok(end, 'proposal-table.md has no 收尾 section');
-  assert.match(end, /推送只有三种情况[^\n]*有行没执行成[^\n]*没提交成[^\n]*没跑成/);
+  assert.match(end, /何时推送[^\n]*合并在一条推送里发/);
+  assert.match(end, /有行没执行成[^\n]*没提交成[^\n]*没跑成/);
+  assert.match(end, /存在 `待起名` 行或 `待裁决` 行（其余整理全部成功提交也照发）/);
+  assert.match(end, /内容同执行段第 5 步/);
+  assert.match(end, /should_push/);
+  assert.doesNotMatch(end, /推送只有三种情况/);
+  assert.doesNotMatch(end, /上面三种都没有就只推这一句/);
+  assert.doesNotMatch(end, /不开 issue、不改 `GLOSSARY\.md`/, '待起名 field list should live only in execution step 5');
   assert.doesNotMatch(end, /有问人的行/);
-  assert.match(end, /这次无事[^\n]*也不发/);
+  assert.match(end, /以上都没有就不推送[^\n]*这次无事[^\n]*也不发/);
   // the rollback is a result constraint (revert by a new commit, no history rewrite), not a pinned command
   assert.match(end, /\*\*回滚\*\*[^\n]*还原[^\n]*不改写历史/);
   assert.match(end, /中间物何时删[^\n]*提交[^\n]*有行没执行成的留着/);
   assert.match(end, /上一次（<日期>）的提议表还没处理/);
   assert.match(end, /幂等[^\n]*提议表应为空/);
   assert.doesNotMatch(skill, /推送只有三种情况|中间物何时删|git revert/, 'the moved paragraphs are not repeated in SKILL.md');
+  assert.doesNotMatch(weekly, /只有某一行没执行成|待起名|待裁决|健康度告警|合并在一条推送里发/);
+  assert.match(weekly, /什么时候推送见 `idea-loop:dreaming` 的收尾说明/);
+  assert.doesNotMatch(weekly, /dreaming\/references\//);
+  assert.doesNotMatch(readme, /Pushes happen in three cases only/);
+  assert.doesNotMatch(readme, /no push is sent for an empty table or when every row executed/);
+  assert.match(readme, /待起名.*待裁决.*should_push|should_push.*待起名.*待裁决/);
 });
 
 test('the commit report says how many rows each project committed and the commit id', () => {
@@ -179,8 +192,8 @@ test('the cases without a unique recommendation have a default each', () => {
   assert.match(docsReconcile, /报警[^\n]*开[^\n]*issue|开[^\n]*issue[^\n]*报警/);
   assert.match(docsReconcile, /`canceled`[^\n]*写 ADR 未采纳删 spec/);
   assert.match(docsReconcile, /拿不准的不出行/);
-  // memory: two opposite rules are merged, the later-written one wins
-  assert.match(memory, /合并[^\n]*较晚写下/);
+  // memory: opposite rules check source authority before recency; unresolvable conflicts go to 待裁决, and only same-authority explicit supersession merges by later commit time
+  assert.match(memory, /冲突先核出处权威度再看时间[^\n]*待裁决[^\n]*合并[^\n]*较晚提交时间/);
   assert.doesNotMatch(memory, /## 4\. 问人/);
 });
 

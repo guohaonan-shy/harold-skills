@@ -401,7 +401,7 @@ func Command(d Deps) *cobra.Command {
 	config.AddCommand(plan, apply)
 
 	memory := registry.Group("memory", "设备记忆的检查")
-	memCheck := leaf("check [dir]", "量记忆根索引与项目记忆索引：根索引不超 140 行和 25,000 字节，根与各项目索引链接都在、条目都进了索引（有问题退出 2）；项目索引超 80 行或 12 KB（或未在根索引登记）输出告警", sess,
+	memCheck := leaf("check [dir]", "量记忆根索引与项目记忆索引：根索引不超 140 行和 25,000 字节，根与各项目索引链接都在、条目都进了索引（有问题退出 2）；项目索引超 80 行或 12 KB（或未在根索引登记）输出告警；传 --proposal 开启防静默遗忘门禁", sess,
 		"", func(cmd *cobra.Command, args []string) error {
 			dir := filepath.Join(Dir(d.env()), "memory")
 			if a := arg(args, 0); a != "" {
@@ -413,6 +413,14 @@ func Command(d Deps) *cobra.Command {
 			rep, err := CheckMemory(dir)
 			if err != nil {
 				return err
+			}
+			if cmd.Flags().Changed("proposal") {
+				proposal, _ := cmd.Flags().GetString("proposal")
+				guardProblems, err := CheckMemoryProposal(dir, proposal)
+				if err != nil {
+					return err
+				}
+				rep.Problems = append(rep.Problems, guardProblems...)
 			}
 			if rep.OK() {
 				if len(rep.Warnings) == 0 {
@@ -436,6 +444,7 @@ func Command(d Deps) *cobra.Command {
 			d.println(strings.Join(out, "\n"))
 			return &nexterr.Exit{Code: 2}
 		})
+	memCheck.Flags().String("proposal", "", "提议表路径（proposal.md）：对照所在 home 仓库 HEAD 检查未声明的记忆文件删除/移走与索引条目移除")
 	memFeedback := leaf("feedback [home]", "递归列出未处置的 feedback 记忆（兼容顶层与 metadata.type: feedback，跳过 graduated/、MEMORY.md 及已标「机械化：」/「不可机械化：」的条目）", sess,
 		"", func(cmd *cobra.Command, args []string) error {
 			homeDir := Dir(d.env())

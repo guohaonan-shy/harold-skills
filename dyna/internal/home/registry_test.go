@@ -60,7 +60,7 @@ func TestRegistryJSONHasEveryHomeCommandWithItsCallerAndItsArguments(t *testing.
 		"home config apply":    "only:flag,plan:flag,project:flag",
 		"home glossary check":  "file:positional,hook:flag,json:flag",
 		"home index":           "layer:flag,project:flag",
-		"home memory check":    "dir:positional",
+		"home memory check":    "dir:positional,proposal:flag",
 		"home memory feedback": "home:positional,json:flag",
 		"home rules-map check": "json:flag,project:flag,project-dir:flag,repo:flag",
 		"home where":           "project:flag",

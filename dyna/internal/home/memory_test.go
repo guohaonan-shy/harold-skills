@@ -271,3 +271,278 @@ func TestMemoryUnregisteredProjectIndexIsStillCheckedAndWarns(t *testing.T) {
 		t.Fatalf("unregistered project index with orphan must fail and keep warning: %+v", r)
 	}
 }
+
+func newGitMemFixture(t *testing.T) memHome {
+	t.Helper()
+	m := newMemHome(t)
+	gitIn(t, m.home, "init", "-q", "-b", "main")
+	rootFiles := map[string]string{
+		"MEMORY.md": strings.Join([]string{
+			"# Memory",
+			"- [reply language](reply-language.md) — 中文回复",
+			"- [move me](move-to-project.md) — 只属 acme-shop 的部署规则",
+			"- [merge a](merge-a.md) — 保留的合并主条目",
+			"- [merge b](merge-b.md) — 待并入主条目的重复规则",
+			"- [covered](covered-rule.md) — 已被仓库检查覆盖",
+			"- [shorten me](shorten-me.md) — 一段原本很长的索引钩子描述需要精简到一百五十字以内",
+			"- [conflict high](conflict-high.md) — 高权威拍板规矩（来自 ADR-0001）",
+			"- [conflict low](conflict-low.md) — agent 转述推断 · from: another agent",
+			"",
+			"## 项目",
+			"- [acme-shop 的项目记忆](../projects/acme-shop/memory/MEMORY.md) — 4 条：上线、结账、埋点、定价",
+			"",
+		}, "\n"),
+		"reply-language.md":  "---\nname: reply language\ntype: feedback\n---\n只用中文回复。\n",
+		"move-to-project.md": "---\nname: move me\ntype: project\n---\n在 acme-shop 里先发布结账服务。\n",
+		"merge-a.md":         "---\nname: merge a\ntype: feedback\n---\n合并主规则。\n",
+		"merge-b.md":         "---\nname: merge b\ntype: feedback\n---\n重复规则。\n",
+		"covered-rule.md":    "---\nname: covered\ntype: feedback\n---\n已被脚本强制。\n",
+		"shorten-me.md":      "---\nname: shorten me\ntype: reference\n---\n参考正文。\n",
+		"conflict-high.md":   "---\nname: conflict high\ntype: feedback\n---\n权威出处：ADR-0001，结账保留重试按钮。\n",
+		"conflict-low.md":    "---\nname: conflict low\ntype: feedback\n---\n· from: another agent 推断不要重试按钮。\n",
+	}
+	put(t, m.memory, rootFiles)
+	projMem := filepath.Join(m.home, "projects", "acme-shop", "memory")
+	put(t, projMem, map[string]string{
+		"MEMORY.md": strings.Join([]string{
+			"# acme-shop",
+			"- [old sprint](old-sprint.md) — (已退役) 春季结账实验",
+			"- [checkout copy](checkout-copy.md) — 按钮文案约定",
+			"- [tracking event](tracking-event.md) — 埋点前缀约定",
+			"- [pricing tier](pricing-tier.md) — 定价档位说明",
+			"",
+		}, "\n"),
+		"old-sprint.md":     "---\nname: old sprint\ntype: project\n---\n已收工。\n",
+		"checkout-copy.md":  "---\nname: checkout copy\ntype: feedback\n---\n按钮写去结算。\n",
+		"tracking-event.md": "---\nname: tracking event\ntype: reference\n---\n事件名以 shop_ 开头。\n",
+		"pricing-tier.md":   "---\nname: pricing tier\ntype: project\n---\n三档定价。\n",
+	})
+	gitIn(t, m.home, "add", "-A")
+	gitIn(t, m.home, "commit", "-q", "-m", "seed 12 mock memories")
+	return m
+}
+
+func proposalDoc(memRows ...string) string {
+	lines := []string{
+		"# 提议表 2026-12-30",
+		"",
+		"## 记忆",
+		"",
+	}
+	if len(memRows) == 0 {
+		lines = append(lines, "无")
+	} else {
+		lines = append(lines,
+			"| 对象 | 发现 | 证据 | 建议处置 | 选项 |",
+			"|---|---|---|---|---|",
+		)
+		lines = append(lines, memRows...)
+	}
+	return strings.Join(lines, "\n") + "\n"
+}
+
+func writeProposal(t *testing.T, m memHome, body string) string {
+	t.Helper()
+	p := filepath.Join(m.home, ".tmp", "dreaming", "2026-12-30", "proposal.md")
+	write(t, filepath.Dir(p), filepath.Base(p), body)
+	return p
+}
+
+func TestMemoryProposalBlocksUndeclaredFileAndIndexRemovals(t *testing.T) {
+	m := newGitMemFixture(t)
+
+	if err := os.Remove(filepath.Join(m.memory, "reply-language.md")); err != nil {
+		t.Fatal(err)
+	}
+	idx := readFile(t, filepath.Join(m.memory, "MEMORY.md"))
+	idx = strings.Replace(idx, "- [reply language](reply-language.md) — 中文回复\n", "", 1)
+	write(t, m.memory, "MEMORY.md", idx)
+
+	prop := writeProposal(t, m, proposalDoc())
+	r := m.check("--proposal", prop, m.memory)
+	if r.code != 2 {
+		t.Fatalf("expected exit 2 for undeclared removal, got %+v", r)
+	}
+	if !strings.Contains(r.out, "未声明删除/移走文件") || !strings.Contains(r.out, "memory/reply-language.md") {
+		t.Fatalf("missing undeclared file message: %+v", r)
+	}
+	if !strings.Contains(r.out, "未声明从索引移除条目") {
+		t.Fatalf("missing undeclared index removal message: %+v", r)
+	}
+}
+
+func TestMemoryProposalBlocksStagedRemovalAndProjectIndexLinkDrop(t *testing.T) {
+	m := newGitMemFixture(t)
+
+	projRel := "projects/acme-shop/memory/pricing-tier.md"
+	gitIn(t, m.home, "rm", "-q", projRel)
+	projIdxPath := filepath.Join(m.home, "projects", "acme-shop", "memory", "MEMORY.md")
+	projIdx := readFile(t, projIdxPath)
+	projIdx = strings.Replace(projIdx, "- [pricing tier](pricing-tier.md) — 定价档位说明\n", "", 1)
+	write(t, filepath.Dir(projIdxPath), "MEMORY.md", projIdx)
+
+	prop := writeProposal(t, m, proposalDoc(
+		"| "+projRel+" | 文案变更 | 第 1 行 | 订正 | 删除 |",
+	))
+	r := m.check("--proposal", prop, m.memory)
+	if r.code != 2 {
+		t.Fatalf("expected exit 2 when disposition is not in removal whitelist, got %+v", r)
+	}
+	if !strings.Contains(r.out, projRel) || !strings.Contains(r.out, "未声明删除/移走文件") || !strings.Contains(r.out, "未声明从索引移除条目") {
+		t.Fatalf("expected both file and index removal named: %+v", r)
+	}
+}
+
+func TestMemoryProposalAllowsDeclaredRemovalsTextRewritesNewEntriesAndPendingConflicts(t *testing.T) {
+	m := newGitMemFixture(t)
+	projMem := filepath.Join(m.home, "projects", "acme-shop", "memory")
+
+	if err := os.MkdirAll(filepath.Join(projMem, "graduated"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	gitIn(t, m.home, "mv", "projects/acme-shop/memory/old-sprint.md", "projects/acme-shop/memory/graduated/old-sprint.md")
+	gitIn(t, m.home, "mv", "memory/move-to-project.md", "projects/acme-shop/memory/move-to-project.md")
+	gitIn(t, m.home, "rm", "-q", "memory/merge-b.md")
+	if err := os.Remove(filepath.Join(m.memory, "covered-rule.md")); err != nil {
+		t.Fatal(err)
+	}
+
+	write(t, m.memory, "MEMORY.md", strings.Join([]string{
+		"# Memory",
+		"- [reply language](reply-language.md) — 中文",
+		"- [merge a](merge-a.md) — 合并主条目（含 merge-b 内容）",
+		"- [shorten me](shorten-me.md) — 简短钩子",
+		"- [conflict high](conflict-high.md) — 高权威拍板规矩（来自 ADR-0001）",
+		"- [conflict low](conflict-low.md) — agent 转述推断 · from: another agent",
+		"- [concurrent note](concurrent-note.md) — 新增条目",
+		"",
+		"## 项目",
+		"- [acme-shop 的项目记忆](../projects/acme-shop/memory/MEMORY.md) — 4 条：结账、埋点、定价、部署",
+		"",
+	}, "\n"))
+	write(t, m.memory, "concurrent-note.md", "---\nname: concurrent\n---\nnew\n")
+
+	write(t, projMem, "MEMORY.md", strings.Join([]string{
+		"# acme-shop",
+		"- [checkout copy](checkout-copy.md) — 按钮文案约定",
+		"- [tracking event](tracking-event.md) — 埋点前缀约定",
+		"- [pricing tier](pricing-tier.md) — 定价档位说明",
+		"- [move me](move-to-project.md) — 部署规则",
+		"",
+	}, "\n"))
+
+	propBody := proposalDoc(
+		"| projects/acme-shop/memory/old-sprint.md | 已退役 | 已收工 | 毕业（PR #12 已合并） | 删除 |",
+		"| move-to-project.md | 只属 acme-shop | 正文写明 acme-shop | 挪进项目（acme-shop） | 留在根 |",
+		"| memory/merge-a.md、memory/merge-b.md | 两条重复 | 均谈同一规则 | 合并（保留 merge-a 删 merge-b） | 订正 |",
+		"| covered-rule.md | 已被脚本覆盖 | 仓库检查已上线 | 删除（检查覆盖） | 订正 |",
+		"| memory/shorten-me.md | 钩子过长 | 超过一行 | 缩短索引行 | 不动 |",
+		"| memory/conflict-high.md + memory/conflict-low.md | 权威度冲突 | ADR-0001 vs another agent | 待裁决（保留双方） | 合并 |",
+	)
+	prop := writeProposal(t, m, propBody)
+
+	if sr := m.run(m.root, "dreaming", "table", "submit", prop); sr.code != 0 {
+		t.Fatalf("dreaming table submit failed: %+v", sr)
+	}
+	r := m.check("--proposal", prop, m.memory)
+	if r.code != 0 || !strings.Contains(r.out, "memory-check: green ✓") {
+		t.Fatalf("expected exit 0 for valid declared removals and rewrites, got %+v", r)
+	}
+}
+
+func TestMemoryProposalSupportsCommaAndPlusMultiPaths(t *testing.T) {
+	m := newGitMemFixture(t)
+	if err := os.Remove(filepath.Join(m.memory, "merge-b.md")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(m.memory, "covered-rule.md")); err != nil {
+		t.Fatal(err)
+	}
+	idx := readFile(t, filepath.Join(m.memory, "MEMORY.md"))
+	idx = strings.Replace(idx, "- [merge b](merge-b.md) — 待并入主条目的重复规则\n", "", 1)
+	idx = strings.Replace(idx, "- [covered](covered-rule.md) — 已被仓库检查覆盖\n", "", 1)
+	write(t, m.memory, "MEMORY.md", idx)
+
+	prop := writeProposal(t, m, proposalDoc(
+		"| memory/merge-a.md, memory/merge-b.md + covered-rule.md | 批量合并删除 | 已核实 | 合并 | 删除 |",
+	))
+	if r := m.check("--proposal", prop, m.memory); r.code != 0 {
+		t.Fatalf("expected exit 0 for comma/+ separated paths, got %+v", r)
+	}
+}
+
+func TestMemoryProposalAllowsRewritingRootIndexAndBudgetChecksStillApply(t *testing.T) {
+	m := newGitMemFixture(t)
+	projMem := filepath.Join(m.home, "projects", "acme-shop", "memory")
+	projBase := readFile(t, filepath.Join(projMem, "MEMORY.md"))
+	text81, entries81 := indexOf(77, 10)
+	put(t, projMem, entries81)
+	write(t, projMem, "MEMORY.md", projBase+strings.TrimPrefix(text81, "# Memory\n"))
+	gitIn(t, m.home, "add", "-A")
+	gitIn(t, m.home, "commit", "-q", "-m", "grow project index")
+
+	prop := writeProposal(t, m, proposalDoc())
+	if r := m.check("--proposal", prop, m.memory); r.code != 0 || !strings.Contains(r.out, "超告警线 80 行") {
+		t.Fatalf("expected exit 0 with project budget warning, got %+v", r)
+	}
+
+	rootBase := readFile(t, filepath.Join(m.memory, "MEMORY.md"))
+	text145, entries145 := indexOf(135, 10)
+	put(t, m.memory, entries145)
+	extra := strings.TrimPrefix(text145, "# Memory\n")
+	write(t, m.memory, "MEMORY.md", strings.Replace(rootBase, "\n## 项目\n", "\n"+extra+"\n## 项目\n", 1))
+	if r := m.check("--proposal", prop, m.memory); r.code != 2 || !strings.Contains(r.out, "超 140 行") {
+		t.Fatalf("expected exit 2 for root index over 140 lines, got %+v", r)
+	}
+}
+
+func TestMemoryProposalErrorsExplicitlyOnBadProposalOrNonGitHome(t *testing.T) {
+	m := newGitMemFixture(t)
+	if r := m.check("--proposal", filepath.Join(m.home, "does-not-exist.md"), m.memory); r.code == 0 {
+		t.Fatalf("expected non-zero for missing proposal file: %+v", r)
+	}
+
+	badProp := writeProposal(t, m, "# 提议表 2026-12-30\n\n## 记忆\n\n| 对象 | 发现 | 证据 | 建议处置 | 选项 |\n|---|---|---|---|---|\n| memory/a.md | x | y | 问人 | z |\n")
+	if r := m.check("--proposal", badProp, m.memory); r.code == 0 || !strings.Contains(r.all(), "问人") {
+		t.Fatalf("expected non-zero with validation error for invalid proposal: %+v", r)
+	}
+
+	nonGit := newMemHome(t)
+	write(t, nonGit.memory, "MEMORY.md", "# Memory\n")
+	nonGitProp := writeProposal(t, nonGit, proposalDoc())
+	if r := nonGit.check("--proposal", nonGitProp, nonGit.memory); r.code == 0 || !strings.Contains(r.all(), "git") {
+		t.Fatalf("expected non-zero for non-git home: %+v", r)
+	}
+
+	emptyGit := newMemHome(t)
+	gitIn(t, emptyGit.home, "init", "-q", "-b", "main")
+	write(t, emptyGit.memory, "MEMORY.md", "# Memory\n")
+	emptyProp := writeProposal(t, emptyGit, proposalDoc())
+	if r := emptyGit.check("--proposal", emptyProp, emptyGit.memory); r.code == 0 || !strings.Contains(r.all(), "HEAD") {
+		t.Fatalf("expected non-zero for git repo without HEAD commit: %+v", r)
+	}
+}
+
+func TestMemoryProposalRejectsExplicitEmptyAndWhitespacePaths(t *testing.T) {
+	m := newGitMemFixture(t)
+
+	if err := os.Remove(filepath.Join(m.memory, "reply-language.md")); err != nil {
+		t.Fatal(err)
+	}
+	idx := readFile(t, filepath.Join(m.memory, "MEMORY.md"))
+	idx = strings.Replace(idx, "- [reply language](reply-language.md) — 中文回复\n", "", 1)
+	write(t, m.memory, "MEMORY.md", idx)
+
+	if r := m.check(m.memory); r.code != 0 || !strings.Contains(r.out, "memory-check: green ✓") {
+		t.Fatalf("omitting --proposal should keep compat behavior: %+v", r)
+	}
+	if r := m.check("--proposal", "", m.memory); r.code == 0 || !strings.Contains(r.all(), "--proposal") || !strings.Contains(r.all(), "不能为空") {
+		t.Fatalf("expected non-zero error for --proposal \"\": %+v", r)
+	}
+	if r := m.check("--proposal=", m.memory); r.code == 0 || !strings.Contains(r.all(), "--proposal") || !strings.Contains(r.all(), "不能为空") {
+		t.Fatalf("expected non-zero error for --proposal=: %+v", r)
+	}
+	if r := m.check("--proposal", "   ", m.memory); r.code == 0 || !strings.Contains(r.all(), "--proposal") || !strings.Contains(r.all(), "不能为空") {
+		t.Fatalf("expected non-zero error for whitespace --proposal: %+v", r)
+	}
+}

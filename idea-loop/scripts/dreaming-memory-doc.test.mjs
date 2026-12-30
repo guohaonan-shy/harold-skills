@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 // The dispositions a 记忆 row may carry, as `dyna dreaming table submit` accepts them (`RowTypes` in dyna/internal/dreaming/table.go).
-const MEMORY_DISPOSITIONS = ['挪进项目', '合并', '订正', '毕业', '删除', '缩短索引行', '机械化', '待起名'];
+const MEMORY_DISPOSITIONS = ['挪进项目', '合并', '订正', '毕业', '删除', '缩短索引行', '机械化', '待起名', '待裁决'];
 const read = (...p) => readFileSync(join(pluginRoot, ...p), 'utf8');
 const body = (md) => md.split(/^---\s*$/m).slice(2).join('---');
 const section = (md, title) => {
@@ -69,6 +69,12 @@ test('judging reads a body only to merge, to correct, to place an entry with a p
   assert.match(judge, /是不是已被项目知识库或已上线检查覆盖/);
   assert.match(judge, /没有项目出处的条目不为判归属读正文，留在根里/);
   assert.match(judge, /完成条件：`dyna home memory feedback` 列出的每条未处置 `feedback` 记忆都已落盘二选一结果/);
+  assert.match(judge, /超出单次 2 条上限的待机械化项与落入 `待裁决` 的冲突双方除外/);
+  const conflictIdx = judge.indexOf('**先判冲突（冲突先核出处权威度再看时间）**');
+  const mechIdx = judge.indexOf('**判能不能机械化**');
+  assert.ok(conflictIdx >= 0 && mechIdx > conflictIdx, 'conflict check must come before mechanizability judgment');
+  assert.match(judge, /落入 `待裁决` 的冲突双方保留原样、不删改正文，不进入下面的机械化二选一/);
+  assert.match(judge, /已落入 `待裁决` 的冲突双方跳过本步，不删改正文/);
   assert.match(judge, /fetch`? 后读 `origin\/<基准分支>`/);
   assert.match(judge, /知识库不往记忆沉淀/);
 });
@@ -119,6 +125,36 @@ test('the proposal-table reference lists the 记忆 row type, executes its own r
   assert.match(ref, /\[memory-tidy\.md\]\(memory-tidy\.md\)/);
   assert.match(ref, /待起名/);
   assert.match(ref, /待你起名的术语/);
+  assert.match(ref, /待裁决/);
+  assert.match(ref, /待你裁决的记忆冲突/);
+});
+
+test('the memory reference enforces anti-silent-forgetting gate, three read-side disciplines, and no stale conflict rule', () => {
+  const judge = section(memory, '2\\. 判每一条');
+  assert.match(judge, /独立会话/);
+  assert.match(judge, /独立任务/);
+  assert.match(judge, /独立 issue/);
+  assert.match(judge, /只计 1 次/);
+  assert.match(judge, /权威度/);
+  assert.match(judge, /待裁决/);
+  assert.match(judge, /· from: another agent/);
+  assert.match(judge, /沉默不等于过期/);
+  assert.match(judge, /长期未再提及/);
+  assert.equal([...memory.matchAll(/以较晚提交时间为准/g)].length, 1, 'the same-authority merge recency rule is stated more than once');
+  assert.equal([...memory.matchAll(/不作(?:为)? `?删除`? 理由/g)].length, 1, 'the silence-is-not-staleness rule is stated more than once');
+  assert.equal([...memory.matchAll(/按独立来源去重后的事故次数/g)].length, 1, 'the anti-echo-chain sorting rule is stated more than once');
+
+  const exec = section(memory, '3\\. 执行');
+  assert.match(exec, /dyna home memory check --proposal ~\/home\/\.tmp\/dreaming\/<日期>\/proposal\.md/);
+  assert.match(exec, /退出码 2/);
+
+  const why = section(memory, '为什么不调 `consolidate-memory`');
+  assert.doesNotMatch(why, /矛盾以较晚的为准/);
+  assert.match(why, /待裁决/);
+
+  assert.match(readme, /`dyna home memory check --proposal/);
+  assert.match(readme, /待裁决/);
+  assert.match(readme, /待你裁决的记忆冲突/);
 });
 
 test('setup 「每周对账」 creates the device-level task dreaming-home, never a per-repository dreaming-<仓库名>', () => {
