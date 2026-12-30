@@ -179,8 +179,8 @@ test('the cases without a unique recommendation have a default each', () => {
   assert.match(docsReconcile, /报警[^\n]*开[^\n]*issue|开[^\n]*issue[^\n]*报警/);
   assert.match(docsReconcile, /`canceled`[^\n]*写 ADR 未采纳删 spec/);
   assert.match(docsReconcile, /拿不准的不出行/);
-  // memory: two opposite rules are merged, the later-written one wins
-  assert.match(memory, /合并[^\n]*较晚写下/);
+  // memory: opposite rules check source authority before recency; unresolvable conflicts go to 待裁决, and only same-authority explicit supersession merges by later commit time
+  assert.match(memory, /冲突先核出处权威度再看时间[^\n]*待裁决[^\n]*合并[^\n]*较晚提交时间/);
   assert.doesNotMatch(memory, /## 4\. 问人/);
 });
 
