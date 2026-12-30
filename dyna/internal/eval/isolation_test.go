@@ -849,6 +849,80 @@ func TestConnectFrozenOrigin(t *testing.T) {
 	}
 }
 
+func TestConnectFrozenOriginSkipsPrePushHook(t *testing.T) {
+	root := t.TempDir()
+	hostRepo := filepath.Join(root, "host")
+	if err := os.MkdirAll(hostRepo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(hostRepo, "init", "-q", "-b", "main"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hostRepo, "state.txt"), []byte("commit-a\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(hostRepo, "add", "-A"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(hostRepo, "commit", "-q", "-m", "commit A"); err != nil {
+		t.Fatal(err)
+	}
+	commitAOut, err := gitCmd(hostRepo, "rev-parse", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	commitA := strings.TrimSpace(string(commitAOut))
+
+	project := filepath.Join(root, "project")
+	if err := PrepareProject(hostRepo, commitA, project, nil); err != nil {
+		t.Fatalf("PrepareProject: %v", err)
+	}
+	hooksDir := filepath.Join(project, ".git", "hooks")
+	if err := os.MkdirAll(hooksDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	hookPath := filepath.Join(hooksDir, "pre-push")
+	if err := os.WriteFile(hookPath, []byte("#!/bin/sh\necho 'pre-push hook must be skipped' >&2\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gitCmd(project, "config", "--local", "core.hooksPath", hooksDir); err != nil {
+		t.Fatal(err)
+	}
+
+	remote := "https://github.com/acme/demo.git"
+	tmpBase := filepath.Join(root, "tmp")
+	bareDir, removeOrigin, err := ConnectFrozenOrigin(project, remote, tmpBase)
+	if err != nil {
+		t.Fatalf("ConnectFrozenOrigin failed with pre-push hook: %v", err)
+	}
+	defer removeOrigin()
+
+	headOut, err := gitCmd(project, "rev-parse", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	originMainOut, err := gitCmd(project, "rev-parse", "origin/main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(string(originMainOut)) != strings.TrimSpace(string(headOut)) {
+		t.Fatalf("origin/main = %q, want sandbox HEAD %q", strings.TrimSpace(string(originMainOut)), strings.TrimSpace(string(headOut)))
+	}
+	if _, err := gitCmd(project, "push", "--no-verify", "origin", "HEAD:main"); err == nil {
+		t.Fatal("expected push to origin to fail even with --no-verify")
+	}
+	if _, err := gitCmd(project, "push", "origin", "HEAD:main"); err == nil {
+		t.Fatal("expected push to origin to fail")
+	}
+	gotPushURL, err := gitCmd(project, "remote", "get-url", "--push", "origin")
+	if err != nil || strings.TrimSpace(string(gotPushURL)) != noPushURL {
+		t.Fatalf("origin push url = %q (err=%v), want %q", strings.TrimSpace(string(gotPushURL)), err, noPushURL)
+	}
+	if !fileExists(bareDir) {
+		t.Fatalf("expected temporary bare repo %q to exist before cleanup", bareDir)
+	}
+}
+
 func TestInstallGhShim(t *testing.T) {
 	t.Run("reuses existing binDir without modifying PATH and blocks gh", func(t *testing.T) {
 		base := t.TempDir()
