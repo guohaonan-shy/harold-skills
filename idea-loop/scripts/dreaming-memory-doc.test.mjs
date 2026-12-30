@@ -69,6 +69,12 @@ test('judging reads a body only to merge, to correct, to place an entry with a p
   assert.match(judge, /是不是已被项目知识库或已上线检查覆盖/);
   assert.match(judge, /没有项目出处的条目不为判归属读正文，留在根里/);
   assert.match(judge, /完成条件：`dyna home memory feedback` 列出的每条未处置 `feedback` 记忆都已落盘二选一结果/);
+  assert.match(judge, /超出单次 2 条上限的待机械化项与落入 `待裁决` 的冲突双方除外/);
+  const conflictIdx = judge.indexOf('**先判冲突（冲突先核出处权威度再看时间）**');
+  const mechIdx = judge.indexOf('**判能不能机械化**');
+  assert.ok(conflictIdx >= 0 && mechIdx > conflictIdx, 'conflict check must come before mechanizability judgment');
+  assert.match(judge, /落入 `待裁决` 的冲突双方保留原样、不删改正文，不进入下面的机械化二选一/);
+  assert.match(judge, /已落入 `待裁决` 的冲突双方跳过本步，不删改正文/);
   assert.match(judge, /fetch`? 后读 `origin\/<基准分支>`/);
   assert.match(judge, /知识库不往记忆沉淀/);
 });
