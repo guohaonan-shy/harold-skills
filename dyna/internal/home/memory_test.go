@@ -543,3 +543,27 @@ func TestMemoryProposalErrorsExplicitlyOnBadProposalOrNonGitHome(t *testing.T) {
 		t.Fatalf("expected non-zero for git repo without HEAD commit: %+v", r)
 	}
 }
+
+func TestMemoryProposalRejectsExplicitEmptyAndWhitespacePaths(t *testing.T) {
+	m := newGitMemFixture(t)
+
+	if err := os.Remove(filepath.Join(m.memory, "reply-language.md")); err != nil {
+		t.Fatal(err)
+	}
+	idx := readFile(t, filepath.Join(m.memory, "MEMORY.md"))
+	idx = strings.Replace(idx, "- [reply language](reply-language.md) — 中文回复\n", "", 1)
+	write(t, m.memory, "MEMORY.md", idx)
+
+	if r := m.check(m.memory); r.code != 0 || !strings.Contains(r.out, "memory-check: green ✓") {
+		t.Fatalf("omitting --proposal should keep compat behavior: %+v", r)
+	}
+	if r := m.check("--proposal", "", m.memory); r.code == 0 || !strings.Contains(r.all(), "--proposal") || !strings.Contains(r.all(), "不能为空") {
+		t.Fatalf("expected non-zero error for --proposal \"\": %+v", r)
+	}
+	if r := m.check("--proposal=", m.memory); r.code == 0 || !strings.Contains(r.all(), "--proposal") || !strings.Contains(r.all(), "不能为空") {
+		t.Fatalf("expected non-zero error for --proposal=: %+v", r)
+	}
+	if r := m.check("--proposal", "   ", m.memory); r.code == 0 || !strings.Contains(r.all(), "--proposal") || !strings.Contains(r.all(), "不能为空") {
+		t.Fatalf("expected non-zero error for whitespace --proposal: %+v", r)
+	}
+}

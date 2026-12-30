@@ -364,6 +364,9 @@ func indexLinkTargets(homeDir, idxRel, text string) map[string]bool {
 // and every local link target removed from the root or any project MEMORY.md relative to HEAD is declared
 // in proposalPath's `## 记忆` section with a removal disposition (删除 / 合并 / 毕业 / 挪进项目).
 func CheckMemoryProposal(dir, proposalPath string) ([]string, error) {
+	if strings.TrimSpace(proposalPath) == "" {
+		return nil, nexterr.Plain("memory-check: --proposal 不能为空")
+	}
 	dir = filepath.Clean(dir)
 	homeDir := filepath.Dir(dir)
 

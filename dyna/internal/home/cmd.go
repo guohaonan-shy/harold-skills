@@ -414,7 +414,8 @@ func Command(d Deps) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if proposal, _ := cmd.Flags().GetString("proposal"); proposal != "" {
+			if cmd.Flags().Changed("proposal") {
+				proposal, _ := cmd.Flags().GetString("proposal")
 				guardProblems, err := CheckMemoryProposal(dir, proposal)
 				if err != nil {
 					return err
