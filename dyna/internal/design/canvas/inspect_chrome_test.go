@@ -264,3 +264,189 @@ func TestInspectOrdinaryHTMLPrototypeInRealChrome(t *testing.T) {
 	}
 	assertValidPNG(t, filepath.Join(outDir, "clean.png"))
 }
+
+func TestInspectUnicodeRangeMainAndShadowInRealChrome(t *testing.T) {
+	requireChrome(t)
+	dir := t.TempDir()
+
+	// 1. Ordinary HTML: @font-face with unicode-range not hit by visible text must not report font-fallback.
+	htmlMiss := writeFile(t, dir, "ur-miss.html", `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+@font-face {
+  font-family: "DigitsOnly";
+  src: url("file:///definitely-missing-digits-907.woff2") format("woff2");
+  unicode-range: U+0030-0039;
+}
+@font-face {
+  font-family: "CJKOnly";
+  src: url("file:///definitely-missing-cjk-907.woff2") format("woff2");
+  unicode-range: U+4E00-9FFF;
+}
+body { margin: 0; padding: 16px; font-size: 16px; }
+.digits { font-family: "DigitsOnly", sans-serif; }
+.cjk { font-family: "CJKOnly", sans-serif; }
+.mixed { font-family: "DigitsOnly", sans-serif; }
+.mixed .num { font-family: sans-serif; }
+</style>
+</head>
+<body>
+  <p class="digits">Orders</p>
+  <p class="cjk">Summary Report</p>
+  <p class="mixed">Orders <span class="num">42</span></p>
+</body>
+</html>`)
+	outDir := filepath.Join(t.TempDir(), "ur-shots")
+	out, errs, code := run("inspect", htmlMiss, "--width", "390", "--height", "300", "--out", outDir, "--json")
+	if code != 0 {
+		t.Fatalf("ordinary html unicode-range miss: code=%d want 0; errs=%s\nout=%s", code, errs, out)
+	}
+	var resMiss InspectResult
+	if err := json.Unmarshal([]byte(out), &resMiss); err != nil {
+		t.Fatal(err)
+	}
+	if resMiss.ErrorCount != 0 {
+		t.Fatalf("ordinary html unicode-range miss should have 0 errors, got %+v", resMiss.Targets[0].Findings)
+	}
+
+	// 2. Ordinary HTML: visible text intersects unicode-range and font fails to load -> error, exit 2.
+	htmlHit := writeFile(t, dir, "ur-hit.html", `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+@font-face {
+  font-family: "DigitsOnly";
+  src: url("file:///definitely-missing-digits-907.woff2") format("woff2");
+  unicode-range: U+0030-0039;
+}
+body { margin: 0; padding: 16px; font-family: "DigitsOnly", sans-serif; font-size: 16px; }
+</style>
+</head>
+<body><p>Orders 42</p></body>
+</html>`)
+	out, errs, code = run("inspect", htmlHit, "--width", "390", "--height", "300", "--out", outDir, "--json")
+	if code != 2 {
+		t.Fatalf("ordinary html unicode-range hit: code=%d want 2; errs=%s\nout=%s", code, errs, out)
+	}
+	var resHit InspectResult
+	if err := json.Unmarshal([]byte(out), &resHit); err != nil {
+		t.Fatal(err)
+	}
+	hasFontErr := func(findings []InspectFinding) bool {
+		for _, f := range findings {
+			if f.Rule == RuleFontFallback && f.Severity == SeverityError {
+				return true
+			}
+		}
+		return false
+	}
+	if !hasFontErr(resHit.Targets[0].Findings) {
+		t.Fatalf("ordinary html unicode-range hit expected font-fallback error, got %+v", resHit.Targets[0].Findings)
+	}
+
+	// 3. Canvas: both <head> and Shadow DOM @font-face with unicode-range (including wildcard syntax).
+	canvasDir := filepath.Join(t.TempDir(), "canvas")
+	if _, errs, code := run("init", canvasDir); code != 0 {
+		t.Fatal(errs)
+	}
+	canvasHTML := `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+@font-face {
+  font-family: "HeadDigits";
+  src: url("file:///definitely-missing-head-digits-907.woff2") format("woff2");
+  unicode-range: U+0030-0039;
+}
+@font-face {
+  font-family: "HeadCJK";
+  src: url("file:///definitely-missing-head-cjk-907.woff2") format("woff2");
+  unicode-range: U+4E00-9FFF;
+}
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<template id="head-miss" data-name="head miss" data-page="p" data-device="mobile" data-state="head-miss" data-w="390" data-h="200">
+  <style>:host{display:block;height:100%;background:#fff} p{font-family:"HeadDigits",sans-serif;margin:16px} .c{font-family:"HeadCJK",sans-serif}</style>
+  <p>Orders</p>
+  <p class="c">Orders</p>
+</template>
+<template id="head-hit" data-name="head hit" data-page="p" data-device="mobile" data-state="head-hit" data-w="390" data-h="200">
+  <style>:host{display:block;height:100%;background:#fff} p{font-family:"HeadCJK",sans-serif;margin:16px}</style>
+  <p>订单</p>
+</template>
+<template id="shadow-miss" data-name="shadow miss" data-page="p" data-device="mobile" data-state="shadow-miss" data-w="390" data-h="200">
+  <style>
+    :host{display:block;height:100%;background:#fff}
+    @font-face {
+      font-family: "ShadowDigits";
+      src: url("file:///definitely-missing-shadow-digits-907.woff2") format("woff2");
+      unicode-range: U+0030-0039;
+    }
+    @font-face {
+      font-family: "ShadowWild";
+      src: url("file:///definitely-missing-shadow-wild-907.woff2") format("woff2");
+      unicode-range: U+4E??;
+    }
+    p{font-family:"ShadowDigits",sans-serif;margin:16px}
+    .w{font-family:"ShadowWild",sans-serif}
+  </style>
+  <p>Orders</p>
+  <p class="w">Hello</p>
+</template>
+<template id="shadow-hit" data-name="shadow hit" data-page="p" data-device="mobile" data-state="shadow-hit" data-w="390" data-h="200">
+  <style>
+    :host{display:block;height:100%;background:#fff}
+    @font-face {
+      font-family: "ShadowDigits";
+      src: url("file:///definitely-missing-shadow-digits-907.woff2") format("woff2");
+      unicode-range: U+0030-0039;
+    }
+    p{font-family:"ShadowDigits",sans-serif;margin:16px}
+  </style>
+  <p>Total 7</p>
+</template>
+<template id="shadow-wild-hit" data-name="shadow wild hit" data-page="p" data-device="mobile" data-state="shadow-wild-hit" data-w="390" data-h="200">
+  <style>
+    :host{display:block;height:100%;background:#fff}
+    @font-face {
+      font-family: "ShadowWild";
+      src: url("file:///definitely-missing-shadow-wild-907.woff2") format("woff2");
+      unicode-range: U+4E??;
+    }
+    p{font-family:"ShadowWild",sans-serif;margin:16px}
+  </style>
+  <p>&#x4E00;</p>
+</template>
+</body>
+</html>`
+	canvasFile := writeFile(t, canvasDir, "v1.html", canvasHTML)
+
+	for _, blk := range []string{"head-miss", "shadow-miss"} {
+		out, errs, code := run("inspect", canvasFile, "--block", blk, "--out", outDir, "--json")
+		if code != 0 {
+			t.Errorf("block %s: code=%d want 0; errs=%s\nout=%s", blk, code, errs, out)
+		}
+	}
+
+	for _, blk := range []string{"head-hit", "shadow-hit", "shadow-wild-hit"} {
+		out, errs, code := run("inspect", canvasFile, "--block", blk, "--out", outDir, "--json")
+		if code != 2 {
+			t.Errorf("block %s: code=%d want 2; errs=%s\nout=%s", blk, code, errs, out)
+			continue
+		}
+		var res InspectResult
+		if err := json.Unmarshal([]byte(out), &res); err != nil {
+			t.Errorf("block %s invalid json: %v", blk, err)
+			continue
+		}
+		if len(res.Targets) != 1 || !hasFontErr(res.Targets[0].Findings) {
+			t.Errorf("block %s expected font-fallback error, got %+v", blk, res.Targets)
+		}
+	}
+}

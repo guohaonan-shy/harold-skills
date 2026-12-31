@@ -527,6 +527,52 @@ func inspectScript(mode string) string {
     return false;
   };
 
+  const directText = (el) => {
+    let s = '';
+    for (const n of el.childNodes) {
+      if (n.nodeType === Node.TEXT_NODE && n.nodeValue) s += n.nodeValue;
+    }
+    return s;
+  };
+
+  const parseUnicodeRanges = (raw) => {
+    const s = String(raw || '').trim();
+    if (!s) return [[0, 0x10FFFF]];
+    const ranges = [];
+    for (const part of s.split(',')) {
+      const tok = part.trim();
+      if (!tok) continue;
+      const m = /^u\+([0-9a-f?]{1,6})(?:-([0-9a-f]{1,6}))?$/i.exec(tok);
+      if (!m) continue;
+      const a = m[1];
+      const b = m[2];
+      let start;
+      let end;
+      if (a.includes('?')) {
+        if (b || !/^[0-9a-f]*\?+$/i.test(a)) continue;
+        start = parseInt(a.replace(/\?/g, '0'), 16);
+        end = parseInt(a.replace(/\?/g, 'f'), 16);
+      } else if (b) {
+        start = parseInt(a, 16);
+        end = parseInt(b, 16);
+      } else {
+        start = parseInt(a, 16);
+        end = start;
+      }
+      if (start <= end && start <= 0x10FFFF) {
+        ranges.push([start, Math.min(end, 0x10FFFF)]);
+      }
+    }
+    return ranges.length > 0 ? ranges : [[0, 0x10FFFF]];
+  };
+
+  const inRanges = (cp, ranges) => {
+    for (const [lo, hi] of ranges) {
+      if (cp >= lo && cp <= hi) return true;
+    }
+    return false;
+  };
+
   const hasVisibleText = (el) => {
     if (hasDirectText(el)) return true;
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -598,19 +644,36 @@ func inspectScript(mode string) string {
     }
   }
 
-  const declaredFamilies = new Set();
+  const declaredFaces = new Map();
+  const addRangeEntry = (map, fam, rawRange) => {
+    if (!fam) return;
+    let list = map.get(fam);
+    if (!list) {
+      list = [];
+      map.set(fam, list);
+    }
+    list.push(parseUnicodeRanges(rawRange));
+  };
   const collectFontFaces = (sheets) => {
     if (!sheets) return;
+    const walkRules = (rules) => {
+      if (!rules) return;
+      for (const r of rules) {
+        if (r.type === 5 && r.style) {
+          addRangeEntry(
+            declaredFaces,
+            normFamily(r.style.getPropertyValue('font-family')),
+            r.style.getPropertyValue('unicode-range'),
+          );
+        } else if (r.cssRules) {
+          walkRules(r.cssRules);
+        }
+      }
+    };
     for (const sheet of sheets) {
       let rules;
       try { rules = sheet.cssRules; } catch { continue; }
-      if (!rules) continue;
-      for (const r of rules) {
-        if (r.type === 5 && r.style) {
-          const fam = normFamily(r.style.getPropertyValue('font-family'));
-          if (fam) declaredFamilies.add(fam);
-        }
-      }
+      walkRules(rules);
     }
   };
   collectFontFaces(document.styleSheets);
@@ -622,12 +685,12 @@ func inspectScript(mode string) string {
   });
 
   const fontSet = document.fonts ? [...document.fonts] : [];
-  if (fontSet.length > 0 || declaredFamilies.size > 0 || remoteFontLinks.length > 0) {
-    const loadedFamilies = new Set();
+  if (fontSet.length > 0 || declaredFaces.size > 0 || remoteFontLinks.length > 0) {
+    const loadedRanges = new Map();
     const reportedFonts = new Set();
     for (const f of fontSet) {
       const fam = normFamily(f.family);
-      if (f.status === 'loaded') loadedFamilies.add(fam);
+      if (f.status === 'loaded') addRangeEntry(loadedRanges, fam, f.unicodeRange);
     }
     for (const f of fontSet) {
       const fam = normFamily(f.family);
@@ -642,26 +705,40 @@ func inspectScript(mode string) string {
         });
       }
     }
-    // Check declared @font-face families actually referenced by visible elements (covers Shadow DOM @font-face
-    // ignored by document.fonts while avoiding false positives on unused unicode-range subsets).
-    if (declaredFamilies.size > 0) {
+    // Check declared @font-face rules against each visible element's code points: Shadow DOM @font-face may be
+    // absent from document.fonts, while browsers legitimately keep unmatched unicode-range subsets unloaded.
+    if (declaredFaces.size > 0) {
       for (const el of elements) {
         if (!hasDirectText(el) || !isVisibleChain(el, false)) continue;
-        const primary = normFamily((getComputedStyle(el).fontFamily || '').split(',')[0]);
-        if (primary && declaredFamilies.has(primary) && !loadedFamilies.has(primary) && !reportedFonts.has(primary)) {
+        const cs = getComputedStyle(el);
+        const primary = normFamily((cs.fontFamily || '').split(',')[0]);
+        if (!primary || !declaredFaces.has(primary) || reportedFonts.has(primary)) continue;
+        const faceRanges = declaredFaces.get(primary);
+        const loaded = loadedRanges.get(primary) || [];
+        let hitCp = -1;
+        for (const ch of directText(el)) {
+          if (/\s/.test(ch)) continue;
+          const cp = ch.codePointAt(0);
+          if (loaded.some((rs) => inRanges(cp, rs))) continue;
+          if (faceRanges.some((rs) => inRanges(cp, rs))) {
+            hitCp = cp;
+            break;
+          }
+        }
+        if (hitCp >= 0) {
           reportedFonts.add(primary);
           findings.push({
             rule: 'font-fallback',
             severity: 'error',
             selector: describe(el),
             message: '元素使用的自定义字体未加载并发生回退: ' + primary,
-            detail: 'font-family=' + getComputedStyle(el).fontFamily,
+            detail: 'font-family=' + cs.fontFamily + ' char=U+' + hitCp.toString(16).toUpperCase().padStart(4, '0'),
           });
         }
       }
     }
     for (const l of remoteFontLinks) {
-      if (!l.sheet && loadedFamilies.size === 0 && !reportedFonts.has(l.href)) {
+      if (!l.sheet && loadedRanges.size === 0 && !reportedFonts.has(l.href)) {
         reportedFonts.add(l.href);
         findings.push({
           rule: 'font-fallback',
