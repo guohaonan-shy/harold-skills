@@ -13,7 +13,6 @@ import (
 
 const inlineAssetFoldThreshold = 256
 
-// reDataURL matches data: URLs in double quotes, single quotes, or unquoted CSS url(...).
 var (
 	reDataURL     = regexp.MustCompile(`"(data:[^"]+)"|'(data:[^']+)'|url\(\s*(data:[^\s)'"]+)\s*\)`)
 	reAssetHandle = regexp.MustCompile(`asset:[^\s"'();,]+;sha256=[0-9a-f]{24};bytes=[0-9]+`)
