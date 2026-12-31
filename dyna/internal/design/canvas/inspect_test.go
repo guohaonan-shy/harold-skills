@@ -161,7 +161,6 @@ func TestInspectCLIErrorContract(t *testing.T) {
 		t.Fatalf("unknown block: code=%d, want 1", code)
 	}
 
-	// Missing browser must return exit code 3 (wrapping ui.ErrNoBrowser), distinct from layout exit 2.
 	t.Setenv(ui.EnvChrome, filepath.Join(dir, "no-such-chrome"))
 	_, errs, code := run("inspect", proto)
 	if code != 3 {
