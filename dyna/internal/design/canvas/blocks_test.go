@@ -456,3 +456,204 @@ func TestWriteRunsStaticLintUnlessNoLint(t *testing.T) {
 		t.Fatalf("unexpected write json: %+v", got)
 	}
 }
+
+func TestNestedTemplateBlocksListReadWriteAndLint(t *testing.T) {
+	dir := t.TempDir()
+	dataURL, _ := longPNGDataURL(320)
+	outer := strings.Join([]string{
+		`<template id="list--desktop" data-name="列表 · 桌面 1440 · 默认" data-page="list" data-device="desktop" data-state="default" data-w="1440">`,
+		`  <ul class="rows"></ul>`,
+		`  <template id="row-tpl"><li><template><span class="cell">Row</span></template></li></template>`,
+		`  <footer class="after-row"><img src="` + dataURL + `" alt="tail">After</footer>`,
+		`</template>`,
+	}, "\n")
+	sibling := `<template id="empty--mobile" data-name="空态 · 手机 390 · 无数据" data-page="list" data-device="mobile" data-state="empty" data-w="390"><p>Empty</p></template>`
+	html := "<!doctype html>\n<html><head><script src=\"canvas.js\"></script></head><body>\n" + outer + "\n" + sibling + "\n</body></html>\n"
+	v1 := writeFile(t, dir, "v1.html", html)
+
+	listOut, errs, code := run("list", v1, "--json")
+	if code != 0 {
+		t.Fatalf("list code=%d errs=%s", code, errs)
+	}
+	var gotList struct {
+		Blocks []BlockSummary `json:"blocks"`
+	}
+	if err := json.Unmarshal([]byte(listOut), &gotList); err != nil {
+		t.Fatalf("invalid list json: %v\n%s", err, listOut)
+	}
+	if len(gotList.Blocks) != 2 {
+		t.Fatalf("want 2 blocks, got %d: %+v", len(gotList.Blocks), gotList.Blocks)
+	}
+	b0 := gotList.Blocks[0]
+	if b0.ID != "list--desktop" || b0.StartLine != 3 || b0.EndLine != 7 || b0.Bytes != len(outer) || b0.InlineAssets != 1 {
+		t.Fatalf("unexpected nested block summary: %+v (want L3-L7, %dB, 1 asset)", b0, len(outer))
+	}
+
+	readOut, errs, code := run("read", v1, "--block", "list--desktop")
+	if code != 0 {
+		t.Fatalf("read code=%d errs=%s", code, errs)
+	}
+	if !strings.Contains(readOut, `<footer class="after-row">`) || !strings.Contains(readOut, "asset:image/png;") || !strings.Contains(readOut, `<template id="row-tpl">`) {
+		t.Fatalf("read truncated nested block:\n%s", readOut)
+	}
+
+	// Replace outer block (keeping a nested <template>) and verify no trailing HTML from the old outer block remains.
+	v2 := filepath.Join(dir, "v2.html")
+	replacement := strings.Replace(readOut, "After", "ReplacedTail", 1)
+	replacement = strings.Replace(replacement, `<span class="cell">Row</span>`, `<span class="cell">NewRow</span>`, 1)
+	if out, errs, code := runWithInput(replacement, "write", v1, "--block", "list--desktop", "--from", "-", "--out", v2); code != 0 {
+		t.Fatalf("replace code=%d out=%s errs=%s", code, out, errs)
+	}
+	v2Raw, err := os.ReadFile(v2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v2HTML := string(v2Raw)
+	if !strings.Contains(v2HTML, "ReplacedTail") || !strings.Contains(v2HTML, "NewRow") {
+		t.Fatalf("replacement missing expected content:\n%s", v2HTML)
+	}
+	if strings.Contains(v2HTML, "After</footer>") || strings.Count(v2HTML, "after-row") != 1 || strings.Count(v2HTML, dataURL) != 1 {
+		t.Fatalf("old outer block HTML leaked or asset not restored:\n%s", v2HTML)
+	}
+	if !strings.Contains(v2HTML, sibling) {
+		t.Fatalf("sibling block changed:\n%s", v2HTML)
+	}
+
+	// P0 violation after inner </template> must still trigger lint exit 2.
+	vBad := filepath.Join(dir, "vbad.html")
+	badFrag := strings.Replace(readOut, "After", `<span style="height:100vh">Bad</span>`, 1)
+	out, _, code := runWithInput(badFrag, "write", v1, "--block", "list--desktop", "--from", "-", "--out", vBad)
+	if code != 2 || !strings.Contains(out, "canvas-viewport-unit") {
+		t.Fatalf("want exit 2 with canvas-viewport-unit after inner template, got code=%d out=%s", code, out)
+	}
+
+	// Delete removes the entire nested outer block without leaving trailing lines.
+	vDel := filepath.Join(dir, "vdel.html")
+	if out, errs, code := run("write", v1, "--block", "list--desktop", "--delete", "--out", vDel); code != 0 {
+		t.Fatalf("delete code=%d out=%s errs=%s", code, out, errs)
+	}
+	delRaw, _ := os.ReadFile(vDel)
+	wantDel := "<!doctype html>\n<html><head><script src=\"canvas.js\"></script></head><body>\n\n" + sibling + "\n</body></html>\n"
+	if string(delRaw) != wantDel {
+		t.Fatalf("delete leftover mismatch:\nwant: %q\ngot:  %q", wantDel, string(delRaw))
+	}
+
+	badFrags := map[string]string{
+		"unclosed outer with closed inner": `<template id="list--desktop"><template id="row-tpl"><li>x</li></template>`,
+		"trailing unclosed template":       `<template id="list--desktop"><p>ok</p></template><template id="extra">`,
+		"leading stray close":              `</template><template id="list--desktop"><p>ok</p></template>`,
+		"trailing stray close":             `<template id="list--desktop"><p>ok</p></template></template>`,
+	}
+	for name, frag := range badFrags {
+		t.Run(name, func(t *testing.T) {
+			if _, errs, code := runWithInput(frag, "write", v1, "--block", "list--desktop", "--from", "-", "--out", filepath.Join(dir, "never.html")); code != 1 || errs == "" {
+				t.Fatalf("%s: want exit 1, got code=%d errs=%q", name, code, errs)
+			}
+		})
+	}
+}
+
+func TestReadRawReturnsExactBlockBytesWithoutTrailingLF(t *testing.T) {
+	dir := t.TempDir()
+	html, _, _ := threeBlockCanvas(t)
+	file := writeFile(t, dir, "v1.html", html)
+
+	for _, id := range []string{"home--mobile", "detail--mobile", "empty--desktop"} {
+		start := strings.Index(html, `<template id="`+id+`"`)
+		endRel := strings.Index(html[start:], `</template>`)
+		want := html[start : start+endRel+len(`</template>`)]
+
+		rawOut, errs, code := run("read", file, "--block", id, "--raw")
+		if code != 0 {
+			t.Fatalf("%s: code=%d errs=%s", id, code, errs)
+		}
+		if rawOut != want {
+			t.Fatalf("%s: raw output mismatch:\nwant: %q\ngot:  %q", id, want, rawOut)
+		}
+	}
+}
+
+func TestWriteDeleteRemovesOnlyBlockByteRange(t *testing.T) {
+	for name, eol := range map[string]string{"LF": "\n", "CRLF": "\r\n"} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			blk := `<template id="empty--desktop" data-name="Empty" data-page="list" data-device="desktop" data-state="empty" data-w="1440"><p>x</p></template>`
+			html := "<!doctype html>" + eol + "<html><head><script src=\"canvas.js\"></script></head><body>" + eol + blk + eol + "</body></html>" + eol
+			src := writeFile(t, dir, "v1.html", html)
+			out := filepath.Join(dir, "v2.html")
+
+			if _, errs, code := run("write", src, "--block", "empty--desktop", "--delete", "--out", out); code != 0 {
+				t.Fatalf("delete code=%d errs=%s", code, errs)
+			}
+			got, err := os.ReadFile(out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			start := strings.Index(html, blk)
+			want := html[:start] + html[start+len(blk):]
+			if string(got) != want {
+				t.Fatalf("delete altered outside bytes:\nwant: %q\ngot:  %q", want, string(got))
+			}
+		})
+	}
+}
+
+func TestWriteRejectsOutPointingToSameFile(t *testing.T) {
+	dir := t.TempDir()
+	html, _, _ := threeBlockCanvas(t)
+	src := writeFile(t, dir, "alias.html", html)
+	sym := filepath.Join(dir, "sym.html")
+	if err := os.Symlink(src, sym); err != nil {
+		t.Fatal(err)
+	}
+	hard := filepath.Join(dir, "hard.html")
+	if err := os.Link(src, hard); err != nil {
+		t.Fatal(err)
+	}
+	frag := `<template id="empty--desktop" data-name="空态 · 桌面 1440 · 无数据" data-page="list" data-device="desktop" data-state="empty" data-w="1440"><main><p>Changed</p></main></template>`
+
+	origWD, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chdir(origWD) })
+
+	cases := []struct {
+		name string
+		in   string
+		out  string
+		del  bool
+	}{
+		{"same literal", "alias.html", "alias.html", false},
+		{"dot-slash alias", "alias.html", "./alias.html", false},
+		{"parent traversal alias", "alias.html", filepath.Join("..", filepath.Base(dir), "alias.html"), false},
+		{"absolute alias", "alias.html", src, false},
+		{"symlink alias", "alias.html", sym, false},
+		{"hardlink alias", "alias.html", hard, false},
+		{"delete dot-slash alias", "alias.html", "./alias.html", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var errs string
+			var code int
+			if tc.del {
+				_, errs, code = run("write", tc.in, "--block", "empty--desktop", "--delete", "--out", tc.out)
+			} else {
+				_, errs, code = runWithInput(frag, "write", tc.in, "--block", "empty--desktop", "--from", "-", "--out", tc.out)
+			}
+			if code != 1 || errs == "" {
+				t.Fatalf("%s: want exit 1 refusing overwrite, got code=%d errs=%q", tc.name, code, errs)
+			}
+			after, err := os.ReadFile(src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(after) != html {
+				t.Fatalf("%s: source file was modified", tc.name)
+			}
+		})
+	}
+}

@@ -23,7 +23,7 @@ const inTag = `(?:[^>"']|"[^"]*"|'[^']*')*`
 
 var (
 	reCanvasScript = jsx.Re(`<script\b`+inTag+`\bsrc\s*=\s*["']?[^"'\s>]*\bcanvas\.js\b`, "i")
-	reTemplate     = jsx.Re(`<template\b(`+inTag+`)>([\s\S]*?)</template>`, "i")
+	reTemplateTag  = jsx.Re(`<template((?:[\s/]`+inTag+`)?)>|</template\s*>`, "i")
 	reAttr         = jsx.Re(`([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))`, "")
 	reScriptBody   = jsx.Re(`<script\b`+inTag+`>([\s\S]*?)</script>`, "i")
 	reSrc          = jsx.Re(`\bsrc\s*=`, "i")
@@ -161,9 +161,30 @@ func blankComments(html string) string {
 	})
 }
 
-// templateSpans is where each <template> block sits in html, comments not counted.
+// templateSpans is where each top-level <template> block sits in html, comments not counted, matching nested
+// <template> tags by depth.
 func templateSpans(html string) [][]int {
-	return reTemplate.FindAllStringSubmatchIndex(blankComments(html), -1)
+	bare := blankComments(html)
+	var out [][]int
+	depth := 0
+	var start, openStart, openEnd, innerStart int
+	for _, m := range reTemplateTag.FindAllStringSubmatchIndex(bare, -1) {
+		if m[2] >= 0 {
+			if depth == 0 {
+				start, openStart, openEnd, innerStart = m[0], m[2], m[3], m[1]
+			}
+			depth++
+			continue
+		}
+		if depth == 0 {
+			continue
+		}
+		depth--
+		if depth == 0 {
+			out = append(out, []int{start, m[1], openStart, openEnd, innerStart, m[0]})
+		}
+	}
+	return out
 }
 
 func blocksOf(html string) []block {

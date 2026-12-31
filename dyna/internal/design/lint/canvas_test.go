@@ -335,3 +335,43 @@ func TestDocsDesignLibraryIsNoLongerWatchedByTheHook(t *testing.T) {
 		t.Fatalf("hook should ignore retired docs/design/library/, got exit %d: %s", code, errs)
 	}
 }
+
+func TestNestedTemplateBlocksKeepOuterBoundaryForLint(t *testing.T) {
+	outer := strings.Join([]string{
+		`<template id="list--desktop" data-name="List · desktop 1440 · default" data-page="list" data-device="desktop" data-state="default" data-w="1440">`,
+		`  <ul id="rows"></ul>`,
+		`  <template id="row-tpl"><li><template><span style="position:fixed">Cell</span></template></li></template>`,
+		`  <style>.after-row { height: 100vh; }</style>`,
+		`  <footer class="after">After row</footer>`,
+		`</template>`,
+	}, "\n")
+	html := newCanvas(outer)
+
+	spans := TemplateBlockSpans(html)
+	if len(spans) != 1 {
+		t.Fatalf("want 1 top-level span, got %d: %+v", len(spans), spans)
+	}
+	if got := html[spans[0].Start:spans[0].End]; got != outer {
+		t.Fatalf("outer span truncated:\nwant:\n%s\ngot:\n%s", outer, got)
+	}
+	fs := Lint(html, "")
+	for _, id := range []string{"canvas-fixed-position", "canvas-viewport-unit"} {
+		got := findingsOf(fs, id)
+		if len(got) != 1 || got[0].Block != "list--desktop" || got[0].Severity != "P0" {
+			t.Errorf("%s: want 1 P0 on list--desktop, got %+v", id, got)
+		}
+	}
+	if got := findingsOf(fs, "canvas-viewport-unit"); len(got) == 1 && got[0].Line != 6 {
+		t.Errorf("want line 6 for 100vh after inner template, got %+v", got)
+	}
+
+	// Stray closing tag is ignored; unclosed outer wrapping a closed inner emits no truncated block.
+	stray := newCanvas(`</template>`, `<template-card><p>not a template</p></template-card>`, loginMobile+`<p>ok</p></template>`)
+	if got := TemplateBlockSpans(stray); len(got) != 1 || got[0].ID != "login--mobile" {
+		t.Fatalf("stray/custom element confused spans: %+v", got)
+	}
+	unclosed := newCanvas(`<template id="outer"><template id="inner"><p>x</p></template>`)
+	if got := TemplateBlockSpans(unclosed); len(got) != 0 {
+		t.Fatalf("unclosed outer should not match inner close: %+v", got)
+	}
+}

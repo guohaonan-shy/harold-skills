@@ -238,11 +238,13 @@ func renderReadText(res ReadResult) string {
 		b.WriteByte('\n')
 	}
 	b.WriteString(res.HTML)
-	if !strings.HasSuffix(res.HTML, "\n") {
-		b.WriteByte('\n')
-	}
-	if !res.Raw && res.HasSetup {
-		fmt.Fprintf(&b, "<!-- taste.setup('%s', ...): lines %s -->\n", res.Block, formatLineRanges(res.SetupRanges))
+	if !res.Raw {
+		if !strings.HasSuffix(res.HTML, "\n") {
+			b.WriteByte('\n')
+		}
+		if res.HasSetup {
+			fmt.Fprintf(&b, "<!-- taste.setup('%s', ...): lines %s -->\n", res.Block, formatLineRanges(res.SetupRanges))
+		}
 	}
 	return b.String()
 }
@@ -282,7 +284,10 @@ type WriteResult struct {
 	LintReport   string        `json:"lintReport,omitempty"`
 }
 
-var reBodyClose = regexp.MustCompile(`(?i)</body\s*>`)
+var (
+	reBodyClose        = regexp.MustCompile(`(?i)</body\s*>`)
+	reTemplateBoundary = regexp.MustCompile(`(?i)<template(?:[\s/>]|$)|</template\s*>`)
+)
 
 func extractValidatedFragment(fragment, blockID string) (string, error) {
 	spans := lint.TemplateBlockSpans(fragment)
@@ -290,6 +295,10 @@ func extractValidatedFragment(fragment, blockID string) (string, error) {
 		return "", fmt.Errorf("--from 片段必须恰好包含 1 个 <template> 块，实际找到 %d 个", len(spans))
 	}
 	sp := spans[0]
+	blank := lint.BlankComments(fragment)
+	if reTemplateBoundary.MatchString(blank[:sp.Start]) || reTemplateBoundary.MatchString(blank[sp.End:]) {
+		return "", fmt.Errorf("--from 片段存在未配对的多余 <template> 或 </template> 标签")
+	}
 	if sp.ID == "" {
 		return "", fmt.Errorf("--from 片段的 <template> 缺少 id 属性（期望 %q）", blockID)
 	}
@@ -297,6 +306,27 @@ func extractValidatedFragment(fragment, blockID string) (string, error) {
 		return "", fmt.Errorf("--from 片段的 id=%q 与 --block %q 不一致", sp.ID, blockID)
 	}
 	return fragment[sp.Start:sp.End], nil
+}
+
+func sameTargetFile(src, dst string, srcInfo os.FileInfo) bool {
+	if dstInfo, err := os.Stat(dst); err == nil && srcInfo != nil {
+		if os.SameFile(srcInfo, dstInfo) {
+			return true
+		}
+	}
+	srcAbs, err1 := filepath.Abs(src)
+	dstAbs, err2 := filepath.Abs(dst)
+	if err1 == nil && err2 == nil {
+		if filepath.Clean(srcAbs) == filepath.Clean(dstAbs) {
+			return true
+		}
+		if srcReal, err := filepath.EvalSymlinks(srcAbs); err == nil {
+			if dstReal, err := filepath.EvalSymlinks(dstAbs); err == nil && filepath.Clean(srcReal) == filepath.Clean(dstReal) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func readFragment(from string, stdin io.Reader) (string, error) {
@@ -373,8 +403,12 @@ func WriteBlock(opts WriteOptions) (WriteResult, error) {
 		return WriteResult{}, err
 	}
 	perm := os.FileMode(0o644)
-	if st, err := os.Stat(opts.File); err == nil {
-		perm = st.Mode().Perm()
+	srcInfo, srcStatErr := os.Stat(opts.File)
+	if srcStatErr == nil {
+		perm = srcInfo.Mode().Perm()
+	}
+	if opts.Out != "" && sameTargetFile(opts.File, opts.Out, srcInfo) {
+		return WriteResult{}, fmt.Errorf("--out 不能与源文件指向同一文件（%s）", opts.Out)
 	}
 
 	action := "replace"
@@ -387,13 +421,7 @@ func WriteBlock(opts WriteOptions) (WriteResult, error) {
 		if err != nil {
 			return WriteResult{}, err
 		}
-		end := sp.End
-		if strings.HasPrefix(html[end:], "\r\n") {
-			end += 2
-		} else if strings.HasPrefix(html[end:], "\n") {
-			end++
-		}
-		updated = html[:sp.Start] + html[end:]
+		updated = html[:sp.Start] + html[sp.End:]
 
 	case opts.Append:
 		action = "append"
