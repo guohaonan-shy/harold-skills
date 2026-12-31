@@ -92,7 +92,7 @@ needs the image/font failure path.
 
 - **方向探索**：面对「还没定的分叉」或首次方向选择，先用**对话内嵌可交互 Prototype** 对比 2–3 个拉开差距的变种（遵守 `DESIGN.md` 与已有组件），不在参考板堆未定变种。
 - **组装 `v1`**：核心方向拍板后，从意图条目组装 `canvas/v1.html`：对齐 `DESIGN.md`（没有就用 plugin 的内置底线，建议调 `design-studio:design-modeling` 的「新建」起草一份），把关键状态画成块并用 `data-flow-to` 灰色箭头和 `data-desc` 灰色文字串起用户路径。画成什么样照 [design/design-law.md](design/design-law.md)。
-- **迭代与重来**：后续调整从最新一版复制出 `v<N+1>.html`，旧版不动，只改变了的条目；人说「从 v<k> 重来，改 X」时，以 `v<k>` 为底复制出下一个版号再改，只做人点名的改动。
+- **迭代与重来**：迭代多屏参考板优先用 `dyna design canvas list`、`dyna design canvas read`、`dyna design canvas write --out v<N+1>.html` 按块派生新版，旧版不动，未点名的已定块字节原样保留（避免整份读写误伤）；人说「从 v<k> 重来，改 X」时，以 `v<k>.html` 为底用同一组命令派生下一版，只做人点名的改动。
 - **明暗和整体色调**：照 [intent-file.md](intent-file.md) 的「明暗和整体色调」；想出相反的，先摆进对话里「这一轮要人定的」问人，人答了才出。
 - **动效**：人点到哪处就做哪处，照 [design/motion.md](design/motion.md)，先在内嵌 Prototype（或 `/design-studio:polish-details`）调定，再按需合进 `motion-v1.html`。
 
@@ -105,6 +105,7 @@ needs the image/font failure path.
 - **对应逐条核对**：每处改动都对得上一条意图条目或人的原话，不顺手改人没提的已定块。
 - **哪里可以没有**：多余的容器、能删的装饰、图能说清还留着的标签、可有可无的入场动作。
 - **AI tells**：对着 [design/slop.md](design/slop.md) 逐条过（有动效加动效一节），再过 [design/design-law.md](design/design-law.md) 的「Close-out」。
+- **渲染期自检**：必跑 `dyna design canvas inspect` 产出 1:1 渲染图（参考板与单文件 Prototype 通用），错误级诊断清零，提示级结合 PNG 核对。
 - **红线与可访问性**：lint hook 报的 P0 清零；对照 [design/design-law.md](design/design-law.md) 的「Floors」核对对比度与基础可访问性。
 
 自检改的地方在交给人看时附一句「自检说明」（`状态 · 改了什么 · 为什么改`），由人定留还是撤。

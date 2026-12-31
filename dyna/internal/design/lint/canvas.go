@@ -22,12 +22,9 @@ import (
 const inTag = `(?:[^>"']|"[^"]*"|'[^']*')*`
 
 var (
-	reCanvasScript = jsx.Re(`<script\b`+inTag+`\bsrc\s*=\s*["']?[^"'\s>]*\bcanvas\.js\b`, "i")
-	reTemplate     = jsx.Re(`<template\b(`+inTag+`)>([\s\S]*?)</template>`, "i")
 	reAttr         = jsx.Re(`([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))`, "")
 	reScriptBody   = jsx.Re(`<script\b`+inTag+`>([\s\S]*?)</script>`, "i")
-	reSrc          = jsx.Re(`\bsrc\s*=`, "i")
-	reSetup        = jsx.Re(`\btaste\s*\.\s*setup\s*\(\s*(?:"([^"]*)"|'([^']*)'|`+"`([^`$]*)`"+`)`, "")
+	reSetup        = jsx.Re(`^(?:(?:window|globalThis)\s*\.\s*)?taste\s*\.\s*setup\s*\(\s*(?:"([^"]*)"|'([^']*)'|`+"`([^`$]*)`"+`)`, "")
 	reLinkTag      = jsx.Re(`<link\b`+inTag+`>`, "i")
 	reStylesheet   = jsx.Re(`\brel\s*=\s*["']?stylesheet\b`, "i")
 	reHref         = jsx.Re(`\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))`, "i")
@@ -62,8 +59,177 @@ var canvasRules = map[string]struct{ severity, why string }{
 	"canvas-name-missing":       {"P0", "A design block has data-name: the line people see and copy on the canvas, naming page, device with width, and state."},
 }
 
+// IsNewCanvas reports whether the page loads canvas.js (ignoring HTML comments).
+func IsNewCanvas(html string) bool { return isNewCanvas(html) }
+
 // isNewCanvas is whether the page loads canvas.js.
-func isNewCanvas(html string) bool { return reCanvasScript.MatchString(blankComments(html)) }
+func isNewCanvas(html string) bool {
+	for i := 0; i < len(html); {
+		if html[i] != '<' {
+			i++
+			continue
+		}
+		if strings.HasPrefix(html[i:], "<!--") {
+			if end := strings.Index(html[i+4:], "-->"); end >= 0 {
+				i += 4 + end + 3
+				continue
+			}
+			break
+		}
+		if i+1 < len(html) && html[i+1] == '/' {
+			if i+2 < len(html) && isASCIILetter(html[i+2]) {
+				if tagEnd, ok := scanOpenTagEnd(html, i+2); ok {
+					i = tagEnd + 1
+					continue
+				}
+				break
+			}
+			i++
+			continue
+		}
+		if i+1 < len(html) && isASCIILetter(html[i+1]) {
+			tagName, nameEnd, tagEnd, ok := parseOpenTag(html, i)
+			if !ok {
+				break
+			}
+			if strings.EqualFold(tagName, "script") {
+				if src, quoted, endsAtClose, hasSrc := findTagAttr(html[nameEnd:tagEnd], "src"); hasSrc {
+					if !quoted && endsAtClose && strings.HasSuffix(src, "/") {
+						src = src[:len(src)-1]
+					}
+					if isCanvasScriptSrc(src) {
+						return true
+					}
+				}
+			}
+			if isRawTextTag(tagName) {
+				_, closeEnd, _ := findRawTextClose(html, tagEnd+1, tagName)
+				i = closeEnd
+				continue
+			}
+			i = tagEnd + 1
+			continue
+		}
+		i++
+	}
+	return false
+}
+
+// BlankComments returns html with every HTML comment replaced by spaces (preserving newlines) so byte offsets and line
+// numbers remain aligned with html.
+func BlankComments(html string) string { return blankComments(html) }
+
+// LineOf returns the 1-based line number of byteIdx in html.
+func LineOf(html string, byteIdx int) int { return lineOf(html, byteIdx) }
+
+// BlockSpan describes one <template> block's byte ranges and parsed attributes in a canvas HTML file.
+type BlockSpan struct {
+	Start      int
+	End        int
+	OpenStart  int
+	OpenEnd    int
+	InnerStart int
+	InnerEnd   int
+	ID         string
+	Attrs      map[string]string
+}
+
+// TemplateBlockSpans returns every <template> block outside HTML comments with exact byte offsets and lowercased
+// attribute keys.
+func TemplateBlockSpans(html string) []BlockSpan {
+	var out []BlockSpan
+	for _, ix := range templateSpans(html) {
+		attrs := map[string]string{}
+		for _, a := range reAttr.FindAllStringSubmatch(html[ix[2]:ix[3]], -1) {
+			attrs[strings.ToLower(a[1])] = a[2] + a[3] + a[4]
+		}
+		out = append(out, BlockSpan{
+			Start:      ix[0],
+			End:        ix[1],
+			OpenStart:  ix[2],
+			OpenEnd:    ix[3],
+			InnerStart: ix[4],
+			InnerEnd:   ix[5],
+			ID:         attrs["id"],
+			Attrs:      attrs,
+		})
+	}
+	return out
+}
+
+// SetupSpan describes one taste.setup('<id>', ...) call outside <template> blocks and HTML comments.
+type SetupSpan struct {
+	ID    string
+	Start int
+	End   int
+}
+
+// PageSetupSpans returns the byte ranges of all inline taste.setup('<id>', ...) calls outside <template> blocks and
+// HTML comments (scripts with src= are skipped).
+func PageSetupSpans(html string) []SetupSpan {
+	var out []SetupSpan
+	for _, sp := range inlineScriptSpans(html) {
+		for _, c := range setupCalls(html[sp.bodyStart:sp.bodyEnd]) {
+			out = append(out, SetupSpan{ID: c.id, Start: sp.bodyStart + c.start, End: sp.bodyStart + c.end})
+		}
+	}
+	return out
+}
+
+type scriptSpan struct {
+	bodyStart int
+	bodyEnd   int
+}
+
+func inlineScriptSpans(html string) []scriptSpan {
+	bare := []byte(blankComments(html))
+	for _, ix := range templateSpans(html) {
+		for i := ix[0]; i < ix[1]; i++ {
+			if bare[i] != '\n' {
+				bare[i] = ' '
+			}
+		}
+	}
+	s := string(bare)
+	var out []scriptSpan
+	for i := 0; i < len(s); {
+		if s[i] != '<' {
+			i++
+			continue
+		}
+		if i+1 < len(s) && s[i+1] == '/' {
+			if i+2 < len(s) && isASCIILetter(s[i+2]) {
+				if tagEnd, ok := scanOpenTagEnd(s, i+2); ok {
+					i = tagEnd + 1
+					continue
+				}
+				break
+			}
+			i++
+			continue
+		}
+		if i+1 < len(s) && isASCIILetter(s[i+1]) {
+			tagName, nameEnd, tagEnd, ok := parseOpenTag(s, i)
+			if !ok {
+				break
+			}
+			if isRawTextTag(tagName) {
+				closeStart, closeEnd, found := findRawTextClose(s, tagEnd+1, tagName)
+				if strings.EqualFold(tagName, "script") && found {
+					if _, _, _, hasSrc := findTagAttr(html[nameEnd:tagEnd], "src"); !hasSrc {
+						out = append(out, scriptSpan{bodyStart: tagEnd + 1, bodyEnd: closeStart})
+					}
+				}
+				i = closeEnd
+				continue
+			}
+			i = tagEnd + 1
+			continue
+		}
+		i++
+	}
+	return out
+}
 
 type block struct {
 	label string            // id, or "#n" when the block has none
@@ -86,9 +252,209 @@ func blankComments(html string) string {
 	})
 }
 
-// templateSpans is where each <template> block sits in html, comments not counted.
+// templateSpans is where each top-level <template> block sits in html, skipping HTML comments, raw text element
+// bodies, and quoted attribute values, and matching nested <template> tags by depth.
 func templateSpans(html string) [][]int {
-	return reTemplate.FindAllStringSubmatchIndex(blankComments(html), -1)
+	var out [][]int
+	depth := 0
+	var start, openStart, openEnd, innerStart int
+	for i := 0; i < len(html); {
+		if html[i] != '<' {
+			i++
+			continue
+		}
+		if strings.HasPrefix(html[i:], "<!--") {
+			if end := strings.Index(html[i+4:], "-->"); end >= 0 {
+				i += 4 + end + 3
+				continue
+			}
+			break
+		}
+		if i+1 < len(html) && html[i+1] == '/' {
+			if end, ok := matchCloseTagEnd(html, i, "template"); ok {
+				if depth > 0 {
+					depth--
+					if depth == 0 {
+						out = append(out, []int{start, end, openStart, openEnd, innerStart, i})
+					}
+				}
+				i = end
+				continue
+			}
+			if i+2 < len(html) && isASCIILetter(html[i+2]) {
+				if tagEnd, ok := scanOpenTagEnd(html, i+2); ok {
+					i = tagEnd + 1
+					continue
+				}
+				break
+			}
+			i++
+			continue
+		}
+		if i+1 < len(html) && isASCIILetter(html[i+1]) {
+			tagName, nameEnd, tagEnd, ok := parseOpenTag(html, i)
+			if !ok {
+				break
+			}
+			if isRawTextTag(tagName) {
+				_, closeEnd, _ := findRawTextClose(html, tagEnd+1, tagName)
+				i = closeEnd
+				continue
+			}
+			if strings.EqualFold(tagName, "template") {
+				if depth == 0 {
+					start, openStart, openEnd, innerStart = i, nameEnd, tagEnd, tagEnd+1
+				}
+				depth++
+			}
+			i = tagEnd + 1
+			continue
+		}
+		i++
+	}
+	return out
+}
+
+func isRawTextTag(name string) bool {
+	switch strings.ToLower(name) {
+	case "script", "style", "textarea", "title", "xmp", "noembed", "noframes", "iframe":
+		return true
+	}
+	return false
+}
+
+func parseOpenTag(html string, i int) (name string, nameEnd int, tagEnd int, ok bool) {
+	nameStart := i + 1
+	nameEnd = nameStart
+	for nameEnd < len(html) && !isTagNameDelim(html[nameEnd]) {
+		nameEnd++
+	}
+	tagEnd, ok = scanOpenTagEnd(html, nameEnd)
+	if !ok {
+		return "", 0, 0, false
+	}
+	return html[nameStart:nameEnd], nameEnd, tagEnd, true
+}
+
+func findTagAttr(rawAttrs, target string) (val string, quoted bool, endsAtClose bool, ok bool) {
+	for i := 0; i < len(rawAttrs); {
+		for i < len(rawAttrs) && (isHTMLSpace(rawAttrs[i]) || rawAttrs[i] == '/') {
+			i++
+		}
+		if i >= len(rawAttrs) {
+			break
+		}
+		nameStart := i
+		for i < len(rawAttrs) && !isHTMLSpace(rawAttrs[i]) && rawAttrs[i] != '=' && rawAttrs[i] != '/' {
+			i++
+		}
+		name := rawAttrs[nameStart:i]
+		for i < len(rawAttrs) && isHTMLSpace(rawAttrs[i]) {
+			i++
+		}
+		hasVal := false
+		q := false
+		v := ""
+		if i < len(rawAttrs) && rawAttrs[i] == '=' {
+			hasVal = true
+			i++
+			for i < len(rawAttrs) && isHTMLSpace(rawAttrs[i]) {
+				i++
+			}
+			if i < len(rawAttrs) && (rawAttrs[i] == '"' || rawAttrs[i] == '\'') {
+				quote := rawAttrs[i]
+				q = true
+				i++
+				vStart := i
+				for i < len(rawAttrs) && rawAttrs[i] != quote {
+					i++
+				}
+				v = rawAttrs[vStart:i]
+				if i < len(rawAttrs) {
+					i++
+				}
+			} else {
+				vStart := i
+				for i < len(rawAttrs) && !isHTMLSpace(rawAttrs[i]) {
+					i++
+				}
+				v = rawAttrs[vStart:i]
+			}
+		}
+		if strings.EqualFold(name, target) {
+			return v, q, hasVal && i == len(rawAttrs), hasVal
+		}
+	}
+	return "", false, false, false
+}
+
+func isCanvasScriptSrc(src string) bool {
+	if i := strings.IndexAny(src, "?#"); i >= 0 {
+		src = src[:i]
+	}
+	base := src
+	if i := strings.LastIndexByte(src, '/'); i >= 0 {
+		base = src[i+1:]
+	}
+	return strings.EqualFold(base, "canvas.js")
+}
+
+func isASCIILetter(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
+}
+
+func isHTMLSpace(b byte) bool {
+	return b == ' ' || b == '\t' || b == '\n' || b == '\r' || b == '\f'
+}
+
+func isTagNameDelim(b byte) bool {
+	return isHTMLSpace(b) || b == '/' || b == '>'
+}
+
+func scanOpenTagEnd(s string, from int) (int, bool) {
+	for i := from; i < len(s); i++ {
+		switch s[i] {
+		case '"', '\'':
+			q := s[i]
+			i++
+			for i < len(s) && s[i] != q {
+				i++
+			}
+			if i >= len(s) {
+				return 0, false
+			}
+		case '>':
+			return i, true
+		}
+	}
+	return 0, false
+}
+
+func matchCloseTagEnd(s string, i int, name string) (int, bool) {
+	start := i + 2
+	end := start + len(name)
+	if end > len(s) || !strings.EqualFold(s[start:end], name) {
+		return 0, false
+	}
+	j := end
+	for j < len(s) && isHTMLSpace(s[j]) {
+		j++
+	}
+	if j < len(s) && s[j] == '>' {
+		return j + 1, true
+	}
+	return 0, false
+}
+
+func findRawTextClose(s string, from int, name string) (int, int, bool) {
+	for i := from; i < len(s); i++ {
+		if s[i] == '<' && i+1 < len(s) && s[i+1] == '/' {
+			if end, ok := matchCloseTagEnd(s, i, name); ok {
+				return i, end, true
+			}
+		}
+	}
+	return len(s), len(s), false
 }
 
 func blocksOf(html string) []block {
@@ -165,28 +531,17 @@ type script struct {
 // and runs the attached one in its place; the rest is the page's.
 func pageScripts(html string) (attached map[string][]script, page []script) {
 	attached = map[string][]script{}
-	bare := []byte(blankComments(html))
-	for _, ix := range templateSpans(html) {
-		for i := ix[0]; i < ix[1]; i++ {
-			if bare[i] != '\n' {
-				bare[i] = ' '
-			}
-		}
-	}
-	for _, ix := range reScriptBody.FindAllStringSubmatchIndex(string(bare), -1) {
-		if reSrc.MatchString(html[ix[0]:ix[2]]) {
-			continue
-		}
-		body := []byte(html[ix[2]:ix[3]])
+	for _, sp := range inlineScriptSpans(html) {
+		body := []byte(html[sp.bodyStart:sp.bodyEnd])
 		for _, c := range setupCalls(string(body)) {
-			attached[c.id] = append(attached[c.id], script{string(body[c.start:c.end]), ix[2] + c.start})
+			attached[c.id] = append(attached[c.id], script{string(body[c.start:c.end]), sp.bodyStart + c.start})
 			for i := c.start; i < c.end; i++ {
 				if body[i] != '\n' {
 					body[i] = ' '
 				}
 			}
 		}
-		page = append(page, script{string(body), ix[2]})
+		page = append(page, script{string(body), sp.bodyStart})
 	}
 	return attached, page
 }
@@ -196,44 +551,180 @@ type setupCall struct {
 	start, end int
 }
 
+var jsRegexKeywords = map[string]bool{
+	"return": true, "case": true, "throw": true, "in": true, "of": true,
+	"typeof": true, "void": true, "delete": true, "new": true, "yield": true,
+	"await": true, "else": true, "do": true, "export": true, "default": true,
+	"extends": true, "instanceof": true,
+}
+
+var jsCondKeywords = map[string]bool{
+	"if": true, "while": true, "for": true, "with": true,
+}
+
+func isJSIdentStart(b byte) bool { return isASCIILetter(b) || b == '_' || b == '$' }
+func isJSIdentPart(b byte) bool  { return isJSIdentStart(b) || (b >= '0' && b <= '9') }
+
+func skipJSRegex(js string, i int) int {
+	inClass := false
+	for j := i + 1; j < len(js); j++ {
+		switch js[j] {
+		case '\\':
+			j++
+		case '[':
+			inClass = true
+		case ']':
+			inClass = false
+		case '/':
+			if !inClass {
+				j++
+				for j < len(js) && isASCIILetter(js[j]) {
+					j++
+				}
+				return j
+			}
+		case '\n', '\r':
+			return j
+		}
+	}
+	return len(js)
+}
+
+type jsScanState struct {
+	regexAllowed bool
+	pendingCond  bool
+	prevDot      bool
+	parenIsCond  []bool
+}
+
+func (st *jsScanState) step(js string, i int) int {
+	if next, ok := skipJSQuoted(js, i); ok {
+		if js[i] == '"' || js[i] == '\'' || js[i] == '`' {
+			st.regexAllowed = false
+			st.pendingCond = false
+			st.prevDot = false
+		}
+		return next
+	}
+	b := js[i]
+	switch {
+	case isHTMLSpace(b):
+		return i + 1
+	case b == '/':
+		if st.regexAllowed {
+			st.regexAllowed = false
+			st.pendingCond = false
+			st.prevDot = false
+			return skipJSRegex(js, i)
+		}
+		st.regexAllowed = true
+		st.pendingCond = false
+		st.prevDot = false
+		return i + 1
+	case isJSIdentStart(b):
+		end := i + 1
+		for end < len(js) && isJSIdentPart(js[end]) {
+			end++
+		}
+		word := js[i:end]
+		st.pendingCond = !st.prevDot && jsCondKeywords[word]
+		st.regexAllowed = !st.prevDot && jsRegexKeywords[word]
+		st.prevDot = false
+		return end
+	case b >= '0' && b <= '9':
+		end := i + 1
+		for end < len(js) && (isJSIdentPart(js[end]) || js[end] == '.') {
+			end++
+		}
+		st.regexAllowed = false
+		st.pendingCond = false
+		st.prevDot = false
+		return end
+	case b == '(':
+		st.parenIsCond = append(st.parenIsCond, st.pendingCond)
+		st.pendingCond = false
+		st.regexAllowed = true
+		st.prevDot = false
+		return i + 1
+	case b == ')':
+		isCond := false
+		if n := len(st.parenIsCond); n > 0 {
+			isCond = st.parenIsCond[n-1]
+			st.parenIsCond = st.parenIsCond[:n-1]
+		}
+		st.regexAllowed = isCond
+		st.pendingCond = false
+		st.prevDot = false
+		return i + 1
+	case b == ']':
+		st.regexAllowed = false
+		st.pendingCond = false
+		st.prevDot = false
+		return i + 1
+	case b == '.':
+		if strings.HasPrefix(js[i:], "...") {
+			st.regexAllowed = true
+			st.pendingCond = false
+			st.prevDot = false
+			return i + 3
+		}
+		st.prevDot = true
+		st.regexAllowed = false
+		st.pendingCond = false
+		return i + 1
+	case (b == '+' || b == '-') && i+1 < len(js) && js[i+1] == b:
+		st.regexAllowed = false
+		st.pendingCond = false
+		st.prevDot = false
+		return i + 2
+	default:
+		st.regexAllowed = true
+		st.pendingCond = false
+		st.prevDot = false
+		return i + 1
+	}
+}
+
 // setupCalls finds the taste.setup('<id>', …) calls in a script, from the call to its closing parenthesis, reading
-// past strings and comments so a parenthesis or a "taste.setup(" written in them does not count.
+// past strings, comments and regex literals so a parenthesis or a "taste.setup(" written in them does not count.
 func setupCalls(js string) []setupCall {
 	var out []setupCall
+	st := jsScanState{regexAllowed: true}
 	for i := 0; i < len(js); {
-		if next, ok := skipJSQuoted(js, i); ok {
-			i = next
-			continue
-		}
-		m := reSetup.FindStringSubmatchIndex(js[i:])
-		if m == nil || m[0] != 0 {
-			i++
-			continue
-		}
-		depth, j := 0, i+strings.IndexByte(js[i:], '(')
-		for ; j < len(js); j++ {
-			if next, ok := skipJSQuoted(js, j); ok {
-				j = next - 1
+		if !st.prevDot {
+			if m := reSetup.FindStringSubmatchIndex(js[i:]); m != nil && m[0] == 0 {
+				openParen := i + strings.IndexByte(js[i:], '(')
+				inner := jsScanState{regexAllowed: true}
+				depth, j := 0, openParen
+				for j < len(js) {
+					if js[j] == '(' {
+						depth++
+						j = inner.step(js, j)
+						continue
+					}
+					if js[j] == ')' {
+						depth--
+						j = inner.step(js, j)
+						if depth == 0 {
+							break
+						}
+						continue
+					}
+					j = inner.step(js, j)
+				}
+				id := ""
+				for g := 1; g <= 3; g++ {
+					if m[2*g] >= 0 {
+						id = js[i+m[2*g] : i+m[2*g+1]]
+					}
+				}
+				out = append(out, setupCall{id, i, j})
+				i = j
+				st = jsScanState{regexAllowed: false}
 				continue
 			}
-			if js[j] == '(' {
-				depth++
-			} else if js[j] == ')' {
-				depth--
-				if depth == 0 {
-					break
-				}
-			}
 		}
-		end := min(j+1, len(js))
-		id := ""
-		for g := 1; g <= 3; g++ {
-			if m[2*g] >= 0 {
-				id = js[i+m[2*g] : i+m[2*g+1]]
-			}
-		}
-		out = append(out, setupCall{id, i, end})
-		i = end
+		i = st.step(js, i)
 	}
 	return out
 }

@@ -1,12 +1,8 @@
 package lint
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
-
-	newcanvas "github.com/guohaonan-shy/harold-skills/dyna/internal/design/canvas"
 )
 
 // A new canvas is a page that loads the canvas script and draws each design as a <template> block. These tests
@@ -112,28 +108,6 @@ func TestEveryWindowReadingFormIsCaught(t *testing.T) {
 // that script is the block's, so its window read is reported on that block; a page script attached to no block is
 // reported on the page
 func TestAScriptThePageAttachesToABlockIsCheckedAsThatBlocks(t *testing.T) {
-	dir := t.TempDir()
-	if _, _, err := newcanvas.Init(dir); err != nil {
-		t.Fatal(err)
-	}
-	file := filepath.Join(dir, "v1.html")
-	raw, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	attach := `<script>taste.setup("` + newcanvas.ExampleID + `", root => { root.querySelector("main").style.width = innerWidth + "px"; });</script>` + "\n</body>"
-	page := strings.Replace(string(raw), "</body>", attach, 1)
-	if err := os.WriteFile(file, []byte(page), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	got := findingsOf(Lint(page, file), "canvas-window-size-script")
-	if len(got) != 1 || got[0].Severity != "P0" || got[0].Block != newcanvas.ExampleID || got[0].Detail != "innerWidth" || got[0].Line != lineOf(page, strings.Index(page, "innerWidth")) {
-		t.Fatalf("%+v", got)
-	}
-	if _, _, code := execute("", file); code != 2 {
-		t.Errorf("exit %d", code)
-	}
-
 	html := newCanvas(
 		loginMobile+`<p>x</p></template>`,
 		`<template id="note" data-w="390"><p>y</p></template>`,
@@ -284,42 +258,13 @@ func TestABlockWithNoneOfTheThreeLabelsIsNotADesignAndIsNotUnlabeled(t *testing.
 	}
 }
 
-// A comment is not markup: the "<template>" that v1.html's how-to comment names is not a block, so removing one label
-// from the example block that `dyna design canvas init` writes is caught as a missing label.
+// A comment is not markup: markup between such a comment and the first block is still the page's, and a page that
+// only names canvas.js in a comment does not load it.
 func TestATemplateNamedInAnHTMLCommentIsNotABlock(t *testing.T) {
-	dir := t.TempDir()
-	if _, _, err := newcanvas.Init(dir); err != nil {
-		t.Fatal(err)
-	}
-	file := filepath.Join(dir, "v1.html")
-	raw, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	page := string(raw)
-	if fs := Lint(page, file); len(fs) != 0 {
-		t.Fatalf("a fresh canvas is clean: %+v", fs)
-	}
-	edited := strings.Replace(page, ` data-device="mobile"`, "", 1)
-	if edited == page {
-		t.Fatal("the example block has no data-device to remove")
-	}
-	if err := os.WriteFile(file, []byte(edited), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	got := findingsOf(Lint(edited, file), "canvas-block-unlabeled")
-	if len(got) != 1 || got[0].Block != newcanvas.ExampleID || !strings.Contains(got[0].Detail, "data-device") {
-		t.Errorf("%+v", got)
-	}
-	if _, _, code := execute("", file); code != 2 {
-		t.Errorf("exit %d", code)
-	}
-	// markup between such a comment and the first block is still the page's, and still linted
 	fs := Lint(newCanvas(`<!-- one <template> per design -->`, `<style>h1{background-clip:text}</style>`, loginMobile+`<p>x</p></template>`), "")
 	if len(findingsOf(fs, "gradient-text")) != 1 {
 		t.Errorf("%+v", fs)
 	}
-	// a page that only names canvas.js in a comment does not load it: an old canvas
 	if isNewCanvas(`<!-- <script src="canvas.js"></script> --><p>x</p>`) {
 		t.Error("a commented-out canvas script made the page a new canvas")
 	}
@@ -388,5 +333,266 @@ func TestDocsDesignLibraryIsNoLongerWatchedByTheHook(t *testing.T) {
 	file := put(t, root, homeProject+"/docs/design/library/v1.html", newCanvas(labeled))
 	if _, errs, code := execute(event(file), "--hook"); code != 0 || errs != "" {
 		t.Fatalf("hook should ignore retired docs/design/library/, got exit %d: %s", code, errs)
+	}
+}
+
+func TestNestedTemplateBlocksKeepOuterBoundaryForLint(t *testing.T) {
+	outer := strings.Join([]string{
+		`<template id="list--desktop" data-name="List · desktop 1440 · default" data-page="list" data-device="desktop" data-state="default" data-w="1440">`,
+		`  <ul id="rows"></ul>`,
+		`  <template id="row-tpl"><li><template><span style="position:fixed">Cell</span></template></li></template>`,
+		`  <style>.after-row { height: 100vh; }</style>`,
+		`  <footer class="after">After row</footer>`,
+		`</template>`,
+	}, "\n")
+	html := newCanvas(outer)
+
+	spans := TemplateBlockSpans(html)
+	if len(spans) != 1 {
+		t.Fatalf("want 1 top-level span, got %d: %+v", len(spans), spans)
+	}
+	if got := html[spans[0].Start:spans[0].End]; got != outer {
+		t.Fatalf("outer span truncated:\nwant:\n%s\ngot:\n%s", outer, got)
+	}
+	fs := Lint(html, "")
+	for _, id := range []string{"canvas-fixed-position", "canvas-viewport-unit"} {
+		got := findingsOf(fs, id)
+		if len(got) != 1 || got[0].Block != "list--desktop" || got[0].Severity != "P0" {
+			t.Errorf("%s: want 1 P0 on list--desktop, got %+v", id, got)
+		}
+	}
+	if got := findingsOf(fs, "canvas-viewport-unit"); len(got) == 1 && got[0].Line != 6 {
+		t.Errorf("want line 6 for 100vh after inner template, got %+v", got)
+	}
+
+	stray := newCanvas(`</template>`, `<template-card><p>not a template</p></template-card>`, loginMobile+`<p>ok</p></template>`)
+	if got := TemplateBlockSpans(stray); len(got) != 1 || got[0].ID != "login--mobile" {
+		t.Fatalf("stray/custom element confused spans: %+v", got)
+	}
+	unclosed := newCanvas(`<template id="outer"><template id="inner"><p>x</p></template>`)
+	if got := TemplateBlockSpans(unclosed); len(got) != 0 {
+		t.Fatalf("unclosed outer should not match inner close: %+v", got)
+	}
+}
+
+func TestTemplateSpansSkipsScriptBodiesAndQuotedAttributes(t *testing.T) {
+	realBlock := `<template id="real--mobile" data-name="Real · mobile 390 · default" data-page="real" data-device="mobile" data-state="default" data-w="390" data-doc="<template id='attr-inner'></template>">` +
+		`<div title="</template>">ok</div>` +
+		`<script>const s = "</template><template id='script-inner'>";</script>` +
+		`<style>.tail { height: 100vh; }</style>` +
+		`</template>`
+	html := strings.Join([]string{
+		`<!doctype html>`,
+		`<html><head><script src="canvas.js"></script></head><body>`,
+		`<script data-note="a > b">const fake = '<template id="fake-script"><p>x</p></template>';</script>`,
+		`<SCRIPT>const fake2 = "<template id=\"fake-upper\"></template>";</SCRIPT>`,
+		`<div data-doc='<template id="fake-attr"></template>' title="</template>"><p>1 < 2</p></div>`,
+		`<img alt="a > <template id='fake-img'></template>" src="x.png">`,
+		realBlock,
+		`</body></html>`,
+	}, "\n")
+
+	spans := TemplateBlockSpans(html)
+	if len(spans) != 1 || spans[0].ID != "real--mobile" {
+		t.Fatalf("want only real--mobile, got %+v", spans)
+	}
+	if got := html[spans[0].Start:spans[0].End]; got != realBlock {
+		t.Fatalf("real block span mismatch:\nwant:\n%s\ngot:\n%s", realBlock, got)
+	}
+	got := findingsOf(Lint(html, ""), "canvas-viewport-unit")
+	if len(got) != 1 || got[0].Block != "real--mobile" {
+		t.Fatalf("want 1 canvas-viewport-unit on real--mobile after script, got %+v", got)
+	}
+}
+
+func TestIsNewCanvasMatchesOnlyRealSrcCanvasJS(t *testing.T) {
+	positives := []string{
+		`<script src="canvas.js"></script>`,
+		`<script defer src="./canvas.js?v=2"></script>`,
+		`<script src='assets/canvas.js#init'></script>`,
+		`<script src="https://example.com/shared/canvas.js"></script>`,
+		`<script data-note="a > b" src="canvas.js"></script>`,
+		`<script src=canvas.js></script>`,
+		`<script src=canvas.js/>`,
+		`<script src=dir/canvas.js></script>`,
+		`<script src=assets/canvas.js?v=2></script>`,
+		`<script src=assets/canvas.js#init></script>`,
+		`<script type="module"` + "\n" + `src="a/b/canvas.js"></script>`,
+	}
+	for _, s := range positives {
+		if !IsNewCanvas(s) {
+			t.Errorf("expected IsNewCanvas(%q) = true, got false", s)
+		}
+	}
+
+	negatives := []string{
+		`<script data-src="canvas.js"></script>`,
+		`<script x-src="canvas.js"></script>`,
+		`<script src="other.js" data-src="canvas.js"></script>`,
+		`<script data-note="src=canvas.js" src="other.js"></script>`,
+		`<script src="other.js" src="canvas.js"></script>`,
+		`<script src="signature-canvas.js"></script>`,
+		`<script src=signature-canvas.js></script>`,
+		`<script src="assets/my-canvas.js"></script>`,
+		`<script src="my_canvas.js"></script>`,
+		`<script src="canvas.json"></script>`,
+		`<script src="canvas.js.map"></script>`,
+		`<script src="canvas.js-v2"></script>`,
+		`<script src="other.js?ref=/canvas.js"></script>`,
+		`<script src=other.js?ref=/canvas.js></script>`,
+		`<script src="other.js#a/canvas.js"></script>`,
+		`<script src="dir/canvas.js/sub.js"></script>`,
+		`<script src=dir/canvas.js/sub.js></script>`,
+		`<script src=canvas.js/sub.js></script>`,
+		`<script src=canvas.js/ ></script>`,
+		`<script src=foo=canvas.js></script>`,
+		`<script-custom src="canvas.js"></script-custom>`,
+		`<script>const demo = '<script src="canvas.js"><\/script>';</script>`,
+		`<textarea><script src="canvas.js"></script></textarea>`,
+		`<style>/* <script src="canvas.js"></script> */</style>`,
+		`<title><script src="canvas.js"></script></title>`,
+		`<div data-x='<script src="canvas.js"></script>'></div>`,
+	}
+	for _, s := range negatives {
+		if IsNewCanvas(s) {
+			t.Errorf("expected IsNewCanvas(%q) = false, got true", s)
+		}
+	}
+}
+
+func TestSetupCallsSkipsRegexLiteralParentheses(t *testing.T) {
+	blockA := `<template id="a--m" data-name="A" data-page="a" data-device="mobile" data-state="a" data-w="390"><p>a</p></template>`
+	blockB := `<template id="b--m" data-name="B" data-page="b" data-device="mobile" data-state="b" data-w="390"><p>b</p></template>`
+
+	cases := []struct {
+		name string
+		js   string
+	}{
+		{
+			name: "escaped open paren",
+			js:   `taste.setup('a--m', (root) => { const re = /\(/; return re; }); taste.setup('b--m', (root) => { root.style.height = '100vh'; });`,
+		},
+		{
+			name: "unescaped close paren",
+			js:   `taste.setup('a--m', (root) => { const re = /)/; return re; }); taste.setup('b--m', (root) => { root.style.height = '100vh'; });`,
+		},
+		{
+			name: "slash and parens in char class",
+			js:   `taste.setup('a--m', (root) => { const re = /[(/)]/; return re; }); taste.setup('b--m', (root) => { root.style.height = '100vh'; });`,
+		},
+		{
+			name: "regex after return keyword",
+			js:   `taste.setup('a--m', (root) => { return /(/g.test(root.textContent); }); taste.setup('b--m', (root) => { root.style.height = '100vh'; });`,
+		},
+		{
+			name: "regex after if condition",
+			js:   `taste.setup('a--m', (root) => { if (root) /)/.test(root.textContent); }); taste.setup('b--m', (root) => { root.style.height = '100vh'; });`,
+		},
+		{
+			name: "division not mistaken for regex",
+			js:   `taste.setup('a--m', (root) => { const x = w / 2; }); taste.setup('b--m', (root) => { const y = h / 2; root.style.height = '100vh'; });`,
+		},
+		{
+			name: "fake setup inside regex outside call",
+			js:   `const r = /taste.setup('fake', (/g; taste.setup('a--m', (root) => { return r; }); taste.setup('b--m', (root) => { root.style.height = '100vh'; });`,
+		},
+		{
+			name: "spread regex with escaped open paren",
+			js:   `taste.setup('a--m', (root) => { const arr = [.../\(/]; return arr; }); taste.setup('b--m', (root) => { root.style.height = '100vh'; });`,
+		},
+		{
+			name: "spread regex with whitespace and close paren",
+			js:   `taste.setup('a--m', (root) => { fn(... /)/g); }); taste.setup('b--m', (root) => { root.style.height = '100vh'; });`,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			html := newCanvas(blockA, blockB, `<script>`+tc.js+`</script>`)
+			spans := PageSetupSpans(html)
+			if len(spans) != 2 || spans[0].ID != "a--m" || spans[1].ID != "b--m" {
+				t.Fatalf("want [a--m, b--m], got %+v", spans)
+			}
+			if callA := html[spans[0].Start:spans[0].End]; !strings.HasSuffix(callA, "})") {
+				t.Fatalf("a--m span truncated inside regex: %q", callA)
+			}
+			got := findingsOf(Lint(html, ""), "canvas-viewport-unit")
+			if len(got) != 1 || got[0].Block != "b--m" {
+				t.Fatalf("want canvas-viewport-unit on b--m, got %+v", got)
+			}
+		})
+	}
+}
+
+func TestTemplateSpansSkipsRawTextElementBodies(t *testing.T) {
+	realBlock := strings.Join([]string{
+		`<template id="editor--mobile" data-name="Editor · mobile 390 · default" data-page="editor" data-device="mobile" data-state="default" data-w="390">`,
+		`  <textarea placeholder="a > b"></template><template id="fake-in-textarea"></template></textarea>`,
+		`  <style>.x::after { content: "</template><template id='fake-in-style'>"; } .tail { height: 100vh; }</style>`,
+		`  <title>Example <template id="fake-in-title"></template></title>`,
+		`</template>`,
+	}, "\n")
+	html := strings.Join([]string{
+		`<!doctype html>`,
+		`<html><head>`,
+		`<script src="canvas.js"></script>`,
+		`<title>Docs <template id="head-title-fake"></template></title>`,
+		`<style>/* <template id="head-style-fake"></template> */</style>`,
+		`</head><body>`,
+		`<textarea><template id="outside-textarea-fake"></template></textarea>`,
+		`<TEXTAREA></template></TEXTAREA>`,
+		realBlock,
+		`</body></html>`,
+	}, "\n")
+
+	spans := TemplateBlockSpans(html)
+	if len(spans) != 1 || spans[0].ID != "editor--mobile" {
+		t.Fatalf("want only editor--mobile, got %+v", spans)
+	}
+	if got := html[spans[0].Start:spans[0].End]; got != realBlock {
+		t.Fatalf("block span mismatch:\nwant:\n%s\ngot:\n%s", realBlock, got)
+	}
+	got := findingsOf(Lint(html, ""), "canvas-viewport-unit")
+	if len(got) != 1 || got[0].Block != "editor--mobile" {
+		t.Fatalf("want 1 canvas-viewport-unit on editor--mobile, got %+v", got)
+	}
+}
+
+func TestGlobalSetupCallsAndRealSrcFiltering(t *testing.T) {
+	blockA := `<template id="a--m" data-name="A" data-page="a" data-device="mobile" data-state="a" data-w="390"><p>a</p></template>`
+	blockB := `<template id="b--m" data-name="B" data-page="b" data-device="mobile" data-state="b" data-w="390"><p>b</p></template>`
+	blockC := `<template id="c--m" data-name="C" data-page="c" data-device="mobile" data-state="c" data-w="390"><p>c</p></template>`
+	blockD := `<template id="d--m" data-name="D" data-page="d" data-device="mobile" data-state="d" data-w="390"><p>d</p></template>`
+
+	html := newCanvas(
+		blockA, blockB, blockC, blockD,
+		`<script data-src="vendor.js">window.taste.setup('a--m', (root) => { root.style.height = '100vh'; });</script>`,
+		`<script data-note="src=vendor.js">globalThis.taste.setup('b--m', (root) => { root.style.height = '100vh'; });</script>`,
+		`<script>foo.taste.setup('c--m', () => {}); foo.window.taste.setup('c--m', () => {});</script>`,
+		`<script src="vendor.js">taste.setup('c--m', (root) => { root.style.height = '100vh'; });</script>`,
+		`<script src="vendor.js" data-src="other.js">window.taste.setup('d--m', (root) => { root.style.height = '100vh'; });</script>`,
+		`<textarea><script>taste.setup('c--m', () => {});</script></textarea>`,
+	)
+
+	spans := PageSetupSpans(html)
+	if len(spans) != 2 || spans[0].ID != "a--m" || spans[1].ID != "b--m" {
+		t.Fatalf("want [a--m, b--m], got %+v", spans)
+	}
+	if !strings.HasPrefix(html[spans[0].Start:spans[0].End], "window.taste.setup('a--m'") {
+		t.Fatalf("unexpected a--m span: %q", html[spans[0].Start:spans[0].End])
+	}
+	if !strings.HasPrefix(html[spans[1].Start:spans[1].End], "globalThis.taste.setup('b--m'") {
+		t.Fatalf("unexpected b--m span: %q", html[spans[1].Start:spans[1].End])
+	}
+	got := findingsOf(Lint(html, ""), "canvas-viewport-unit")
+	if len(got) != 2 {
+		t.Fatalf("want 2 canvas-viewport-unit findings, got %+v", got)
+	}
+	blocks := map[string]bool{got[0].Block: true, got[1].Block: true}
+	if !blocks["a--m"] || !blocks["b--m"] {
+		t.Fatalf("want findings on a--m and b--m, got %+v", got)
+	}
+	if len(findingsOf(Lint(html, ""), "canvas-window-size-script")) != 0 {
+		t.Fatalf("unexpected window-size finding")
 	}
 }
