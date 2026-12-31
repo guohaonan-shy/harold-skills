@@ -375,3 +375,129 @@ func TestNestedTemplateBlocksKeepOuterBoundaryForLint(t *testing.T) {
 		t.Fatalf("unclosed outer should not match inner close: %+v", got)
 	}
 }
+
+func TestTemplateSpansSkipsScriptBodiesAndQuotedAttributes(t *testing.T) {
+	realBlock := `<template id="real--mobile" data-name="Real · mobile 390 · default" data-page="real" data-device="mobile" data-state="default" data-w="390" data-doc="<template id='attr-inner'></template>">` +
+		`<div title="</template>">ok</div>` +
+		`<script>const s = "</template><template id='script-inner'>";</script>` +
+		`<style>.tail { height: 100vh; }</style>` +
+		`</template>`
+	html := strings.Join([]string{
+		`<!doctype html>`,
+		`<html><head><script src="canvas.js"></script></head><body>`,
+		`<script data-note="a > b">const fake = '<template id="fake-script"><p>x</p></template>';</script>`,
+		`<SCRIPT>const fake2 = "<template id=\"fake-upper\"></template>";</SCRIPT>`,
+		`<div data-doc='<template id="fake-attr"></template>' title="</template>"><p>1 < 2</p></div>`,
+		`<img alt="a > <template id='fake-img'></template>" src="x.png">`,
+		realBlock,
+		`</body></html>`,
+	}, "\n")
+
+	spans := TemplateBlockSpans(html)
+	if len(spans) != 1 || spans[0].ID != "real--mobile" {
+		t.Fatalf("want only real--mobile, got %+v", spans)
+	}
+	if got := html[spans[0].Start:spans[0].End]; got != realBlock {
+		t.Fatalf("real block span mismatch:\nwant:\n%s\ngot:\n%s", realBlock, got)
+	}
+	got := findingsOf(Lint(html, ""), "canvas-viewport-unit")
+	if len(got) != 1 || got[0].Block != "real--mobile" {
+		t.Fatalf("want 1 canvas-viewport-unit on real--mobile after script, got %+v", got)
+	}
+}
+
+func TestIsNewCanvasMatchesOnlyRealSrcCanvasJS(t *testing.T) {
+	positives := []string{
+		`<script src="canvas.js"></script>`,
+		`<script defer src="./canvas.js?v=2"></script>`,
+		`<script src='assets/canvas.js#init'></script>`,
+		`<script src="https://example.com/shared/canvas.js"></script>`,
+		`<script data-note="a > b" src="canvas.js"></script>`,
+		`<script src=canvas.js></script>`,
+		`<script src=canvas.js/>`,
+		`<script type="module"` + "\n" + `src="a/b/canvas.js"></script>`,
+	}
+	for _, s := range positives {
+		if !IsNewCanvas(s) {
+			t.Errorf("expected IsNewCanvas(%q) = true, got false", s)
+		}
+	}
+
+	negatives := []string{
+		`<script data-src="canvas.js"></script>`,
+		`<script x-src="canvas.js"></script>`,
+		`<script src="other.js" data-src="canvas.js"></script>`,
+		`<script data-note="src=canvas.js" src="other.js"></script>`,
+		`<script src="signature-canvas.js"></script>`,
+		`<script src="assets/my-canvas.js"></script>`,
+		`<script src="my_canvas.js"></script>`,
+		`<script src="canvas.json"></script>`,
+		`<script src="canvas.js.map"></script>`,
+		`<script src="canvas.js-v2"></script>`,
+		`<script src="other.js?ref=/canvas.js"></script>`,
+		`<script src="other.js#a/canvas.js"></script>`,
+		`<script src="dir/canvas.js/sub.js"></script>`,
+		`<script-custom src="canvas.js"></script-custom>`,
+	}
+	for _, s := range negatives {
+		if IsNewCanvas(s) {
+			t.Errorf("expected IsNewCanvas(%q) = false, got true", s)
+		}
+	}
+}
+
+func TestSetupCallsSkipsRegexLiteralParentheses(t *testing.T) {
+	blockA := `<template id="a--m" data-name="A" data-page="a" data-device="mobile" data-state="a" data-w="390"><p>a</p></template>`
+	blockB := `<template id="b--m" data-name="B" data-page="b" data-device="mobile" data-state="b" data-w="390"><p>b</p></template>`
+
+	cases := []struct {
+		name string
+		js   string
+	}{
+		{
+			name: "escaped open paren",
+			js:   `taste.setup('a--m', (root) => { const re = /\(/; return re; }); taste.setup('b--m', (root) => { root.style.height = '100vh'; });`,
+		},
+		{
+			name: "unescaped close paren",
+			js:   `taste.setup('a--m', (root) => { const re = /)/; return re; }); taste.setup('b--m', (root) => { root.style.height = '100vh'; });`,
+		},
+		{
+			name: "slash and parens in char class",
+			js:   `taste.setup('a--m', (root) => { const re = /[(/)]/; return re; }); taste.setup('b--m', (root) => { root.style.height = '100vh'; });`,
+		},
+		{
+			name: "regex after return keyword",
+			js:   `taste.setup('a--m', (root) => { return /(/g.test(root.textContent); }); taste.setup('b--m', (root) => { root.style.height = '100vh'; });`,
+		},
+		{
+			name: "regex after if condition",
+			js:   `taste.setup('a--m', (root) => { if (root) /)/.test(root.textContent); }); taste.setup('b--m', (root) => { root.style.height = '100vh'; });`,
+		},
+		{
+			name: "division not mistaken for regex",
+			js:   `taste.setup('a--m', (root) => { const x = w / 2; }); taste.setup('b--m', (root) => { const y = h / 2; root.style.height = '100vh'; });`,
+		},
+		{
+			name: "fake setup inside regex outside call",
+			js:   `const r = /taste.setup('fake', (/g; taste.setup('a--m', (root) => { return r; }); taste.setup('b--m', (root) => { root.style.height = '100vh'; });`,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			html := newCanvas(blockA, blockB, `<script>`+tc.js+`</script>`)
+			spans := PageSetupSpans(html)
+			if len(spans) != 2 || spans[0].ID != "a--m" || spans[1].ID != "b--m" {
+				t.Fatalf("want [a--m, b--m], got %+v", spans)
+			}
+			if callA := html[spans[0].Start:spans[0].End]; !strings.HasSuffix(callA, "})") {
+				t.Fatalf("a--m span truncated inside regex: %q", callA)
+			}
+			got := findingsOf(Lint(html, ""), "canvas-viewport-unit")
+			if len(got) != 1 || got[0].Block != "b--m" {
+				t.Fatalf("want canvas-viewport-unit on b--m, got %+v", got)
+			}
+		})
+	}
+}

@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 )
@@ -188,7 +189,6 @@ func TestReadFoldsLongDataURLsAndSupportsRawHeadAndSetupNote(t *testing.T) {
 		t.Fatalf("raw output unexpectedly contains asset handle:\n%s", rawOut)
 	}
 
-	// Block with associated taste.setup and --with-head
 	setupOut, errs, code := run("read", file, "--block", "home--mobile", "--with-head")
 	if code != 0 {
 		t.Fatalf("setup read code=%d errs=%s", code, errs)
@@ -276,11 +276,9 @@ func TestWriteIncrementalFlowRestoresAssetsAndPreservesUntouchedBytes(t *testing
 	v1 := writeFile(t, dir, "v1.html", html)
 	v2 := filepath.Join(dir, "v2.html")
 
-	// 1. list
 	if _, errs, code := run("list", v1, "--json"); code != 0 {
 		t.Fatalf("list failed: code=%d errs=%s", code, errs)
 	}
-	// 2. read detail--mobile (folded handles)
 	readOut, errs, code := run("read", v1, "--block", "detail--mobile")
 	if code != 0 {
 		t.Fatalf("read failed: code=%d errs=%s", code, errs)
@@ -288,7 +286,6 @@ func TestWriteIncrementalFlowRestoresAssetsAndPreservesUntouchedBytes(t *testing
 	if strings.Contains(readOut, dataURL) {
 		t.Fatalf("expected folded asset handle in read output")
 	}
-	// 3. edit text and write via stdin to v2.html
 	edited := strings.Replace(readOut, "Detail Screen", "Updated Detail Screen", 1)
 	if _, errs, code := runWithInput(edited, "write", v1, "--block", "detail--mobile", "--from", "-", "--out", v2); code != 0 {
 		t.Fatalf("write failed: code=%d errs=%s", code, errs)
@@ -315,7 +312,6 @@ func TestWriteIncrementalFlowRestoresAssetsAndPreservesUntouchedBytes(t *testing
 	if strings.Count(v2HTML, dataURL) != 2 {
 		t.Fatalf("expected both data URLs restored verbatim (got %d)", strings.Count(v2HTML, dataURL))
 	}
-	// Untouched head, other blocks, and setup script must remain byte-for-byte identical.
 	v1Prefix := html[:strings.Index(html, `<template id="detail--mobile"`)]
 	v2Prefix := v2HTML[:strings.Index(v2HTML, `<template id="detail--mobile"`)]
 	if v1Prefix != v2Prefix {
@@ -333,7 +329,6 @@ func TestWriteSupportsAppendDeleteAndInPlaceReplace(t *testing.T) {
 	html, _, _ := threeBlockCanvas(t)
 	file := writeFile(t, dir, "v1.html", html)
 
-	// Append via fragment file
 	newBlock := `<template id="settings--mobile" data-name="设置 · 手机 390 · 默认" data-page="settings" data-device="mobile" data-state="settings-default" data-w="390" data-h="844"><main><p>Settings</p></main></template>`
 	frag := writeFile(t, dir, "settings.html", newBlock)
 	if _, errs, code := run("write", file, "--block", "settings--mobile", "--from", frag, "--append"); code != 0 {
@@ -347,12 +342,10 @@ func TestWriteSupportsAppendDeleteAndInPlaceReplace(t *testing.T) {
 	if strings.Index(sAppend, `id="settings--mobile"`) > strings.Index(sAppend, "</body>") {
 		t.Fatalf("appended block must sit before </body>")
 	}
-	// Duplicate id on append rejected
 	if _, errs, code := run("write", file, "--block", "settings--mobile", "--from", frag, "--append"); code != 1 || errs == "" {
 		t.Fatalf("duplicate append should exit 1, got code=%d errs=%q", code, errs)
 	}
 
-	// Delete
 	if _, errs, code := run("write", file, "--block", "settings--mobile", "--delete"); code != 0 {
 		t.Fatalf("delete failed: code=%d errs=%s", code, errs)
 	}
@@ -363,12 +356,10 @@ func TestWriteSupportsAppendDeleteAndInPlaceReplace(t *testing.T) {
 	if !strings.Contains(string(afterDel), `id="home--mobile"`) || !strings.Contains(string(afterDel), `id="empty--desktop"`) {
 		t.Fatalf("other blocks lost on delete")
 	}
-	// Delete missing block rejected
 	if _, errs, code := run("write", file, "--block", "missing", "--delete"); code != 1 || errs == "" {
 		t.Fatalf("delete missing should exit 1, got code=%d errs=%q", code, errs)
 	}
 
-	// In-place replace piping read output of block with setup comment
 	readHome, errs, code := run("read", file, "--block", "home--mobile")
 	if code != 0 {
 		t.Fatalf("read home failed: %s", errs)
@@ -497,7 +488,6 @@ func TestNestedTemplateBlocksListReadWriteAndLint(t *testing.T) {
 		t.Fatalf("read truncated nested block:\n%s", readOut)
 	}
 
-	// Replace outer block (keeping a nested <template>) and verify no trailing HTML from the old outer block remains.
 	v2 := filepath.Join(dir, "v2.html")
 	replacement := strings.Replace(readOut, "After", "ReplacedTail", 1)
 	replacement = strings.Replace(replacement, `<span class="cell">Row</span>`, `<span class="cell">NewRow</span>`, 1)
@@ -519,7 +509,6 @@ func TestNestedTemplateBlocksListReadWriteAndLint(t *testing.T) {
 		t.Fatalf("sibling block changed:\n%s", v2HTML)
 	}
 
-	// P0 violation after inner </template> must still trigger lint exit 2.
 	vBad := filepath.Join(dir, "vbad.html")
 	badFrag := strings.Replace(readOut, "After", `<span style="height:100vh">Bad</span>`, 1)
 	out, _, code := runWithInput(badFrag, "write", v1, "--block", "list--desktop", "--from", "-", "--out", vBad)
@@ -527,7 +516,6 @@ func TestNestedTemplateBlocksListReadWriteAndLint(t *testing.T) {
 		t.Fatalf("want exit 2 with canvas-viewport-unit after inner template, got code=%d out=%s", code, out)
 	}
 
-	// Delete removes the entire nested outer block without leaving trailing lines.
 	vDel := filepath.Join(dir, "vdel.html")
 	if out, errs, code := run("write", v1, "--block", "list--desktop", "--delete", "--out", vDel); code != 0 {
 		t.Fatalf("delete code=%d out=%s errs=%s", code, out, errs)
@@ -655,5 +643,128 @@ func TestWriteRejectsOutPointingToSameFile(t *testing.T) {
 				t.Fatalf("%s: source file was modified", tc.name)
 			}
 		})
+	}
+}
+
+func TestDataURLHandleUnescapesPercentEncodedBase64(t *testing.T) {
+	raw := make([]byte, 319)
+	for i := range raw {
+		raw[i] = byte((i*37 + 251) % 256)
+	}
+	b64 := base64.StdEncoding.EncodeToString(raw)
+	if !strings.Contains(b64, "=") || !strings.Contains(b64, "+") || !strings.Contains(b64, "/") {
+		t.Fatalf("fixture base64 missing =, +, or /: %s", b64)
+	}
+	unescapedURL := "data:image/png;base64," + b64
+	escapedB64 := strings.NewReplacer("=", "%3D", "+", "%2B", "/", "%2F").Replace(b64)
+	escapedURL := "data:image/png;base64," + escapedB64
+
+	wantHandle := expectedHandle("image/png", raw)
+	if got := dataURLToHandle(unescapedURL); got != wantHandle {
+		t.Fatalf("unescaped handle=%s want=%s", got, wantHandle)
+	}
+	if got := dataURLToHandle(escapedURL); got != wantHandle {
+		t.Fatalf("escaped handle=%s want=%s", got, wantHandle)
+	}
+
+	dir := t.TempDir()
+	html := `<!doctype html><html><head><script src="canvas.js"></script></head><body>` + "\n" +
+		`<template id="img--mobile" data-name="Img" data-page="img" data-device="mobile" data-state="default" data-w="390"><img src="` + escapedURL + `" alt="x"><p>Old</p></template>` + "\n" +
+		`</body></html>` + "\n"
+	v1 := writeFile(t, dir, "v1.html", html)
+	v2 := filepath.Join(dir, "v2.html")
+
+	readOut, errs, code := run("read", v1, "--block", "img--mobile")
+	if code != 0 {
+		t.Fatalf("read code=%d errs=%s", code, errs)
+	}
+	if !strings.Contains(readOut, `src="`+wantHandle+`"`) {
+		t.Fatalf("read did not fold percent-escaped base64 to %s:\n%s", wantHandle, readOut)
+	}
+	edited := strings.Replace(readOut, "Old", "New", 1)
+	if _, errs, code := runWithInput(edited, "write", v1, "--block", "img--mobile", "--from", "-", "--out", v2); code != 0 {
+		t.Fatalf("write code=%d errs=%s", code, errs)
+	}
+	v2Bytes, err := os.ReadFile(v2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(v2Bytes), `src="`+escapedURL+`"`) {
+		t.Fatalf("write did not restore original percent-escaped URL verbatim:\n%s", string(v2Bytes))
+	}
+}
+
+func TestInlineAssetThresholdUsesRuneCount(t *testing.T) {
+	prefix := "data:image/svg+xml;utf8,"
+	makeSVGDataURL := func(totalRunes int) string {
+		prefixRunes := utf8.RuneCountInString(prefix)
+		body := strings.Repeat("图", totalRunes-prefixRunes)
+		return prefix + body
+	}
+
+	at256 := makeSVGDataURL(256)
+	if utf8.RuneCountInString(at256) != 256 || len(at256) <= 256 {
+		t.Fatalf("fixture at256 invalid: runes=%d bytes=%d", utf8.RuneCountInString(at256), len(at256))
+	}
+	at257 := makeSVGDataURL(257)
+	if utf8.RuneCountInString(at257) != 257 {
+		t.Fatalf("fixture at257 invalid: runes=%d", utf8.RuneCountInString(at257))
+	}
+
+	dir := t.TempDir()
+	html := strings.Join([]string{
+		`<!doctype html><html><head><script src="canvas.js"></script></head><body>`,
+		`<template id="short--mobile" data-name="Short" data-page="p" data-device="mobile" data-state="short" data-w="390"><img src="` + at256 + `" alt="s"></template>`,
+		`<template id="long--mobile" data-name="Long" data-page="p" data-device="mobile" data-state="long" data-w="390"><img src="` + at257 + `" alt="l"><p>Old</p></template>`,
+		`</body></html>`,
+	}, "\n") + "\n"
+	v1 := writeFile(t, dir, "v1.html", html)
+
+	listOut, errs, code := run("list", v1, "--json")
+	if code != 0 {
+		t.Fatalf("list code=%d errs=%s", code, errs)
+	}
+	var gotList struct {
+		Blocks []BlockSummary `json:"blocks"`
+	}
+	if err := json.Unmarshal([]byte(listOut), &gotList); err != nil {
+		t.Fatalf("invalid json: %v\n%s", err, listOut)
+	}
+	if len(gotList.Blocks) != 2 || gotList.Blocks[0].InlineAssets != 0 || gotList.Blocks[1].InlineAssets != 1 {
+		t.Fatalf("unexpected inlineAssets counts (want 0 for 256 runes, 1 for 257 runes): %+v", gotList.Blocks)
+	}
+
+	shortOut, errs, code := run("read", v1, "--block", "short--mobile")
+	if code != 0 {
+		t.Fatalf("read short code=%d errs=%s", code, errs)
+	}
+	if !strings.Contains(shortOut, at256) || strings.Contains(shortOut, "asset:image/svg+xml;") {
+		t.Fatalf("256-rune multi-byte data URL should not be folded:\n%s", shortOut)
+	}
+	handles := buildHandleMap(`<img src="` + at256 + `">`)
+	if len(handles) != 0 {
+		t.Fatalf("256-rune multi-byte data URL should not enter handle map: %+v", handles)
+	}
+
+	longOut, errs, code := run("read", v1, "--block", "long--mobile")
+	if code != 0 {
+		t.Fatalf("read long code=%d errs=%s", code, errs)
+	}
+	wantHandle := dataURLToHandle(at257)
+	if !strings.Contains(longOut, wantHandle) || strings.Contains(longOut, at257) {
+		t.Fatalf("257-rune multi-byte data URL should be folded to %s:\n%s", wantHandle, longOut)
+	}
+
+	v2 := filepath.Join(dir, "v2.html")
+	edited := strings.Replace(longOut, "Old", "New", 1)
+	if _, errs, code := runWithInput(edited, "write", v1, "--block", "long--mobile", "--from", "-", "--out", v2); code != 0 {
+		t.Fatalf("write long code=%d errs=%s", code, errs)
+	}
+	v2Bytes, err := os.ReadFile(v2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(v2Bytes), at257) {
+		t.Fatalf("write did not restore 257-rune data URL verbatim:\n%s", string(v2Bytes))
 	}
 }

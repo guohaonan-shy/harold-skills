@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 )
 
 const inlineAssetFoldThreshold = 256
@@ -40,7 +41,7 @@ func findDataURLMatches(s string) []dataURLMatch {
 func countLongInlineAssets(s string) int {
 	n := 0
 	for _, m := range findDataURLMatches(s) {
-		if len(m.url) > inlineAssetFoldThreshold {
+		if utf8.RuneCountInString(m.url) > inlineAssetFoldThreshold {
 			n++
 		}
 	}
@@ -69,18 +70,22 @@ func dataURLToHandle(raw string) string {
 	}
 	var decoded []byte
 	if isBase64 {
+		unescaped := payload
+		if u, err := url.PathUnescape(payload); err == nil {
+			unescaped = u
+		}
 		compact := strings.Map(func(r rune) rune {
 			if r == ' ' || r == '\t' || r == '\r' || r == '\n' {
 				return -1
 			}
 			return r
-		}, payload)
+		}, unescaped)
 		if b, err := base64.StdEncoding.DecodeString(compact); err == nil {
 			decoded = b
 		} else if b, err := base64.RawStdEncoding.DecodeString(compact); err == nil {
 			decoded = b
 		} else {
-			decoded = []byte(payload)
+			decoded = []byte(unescaped)
 		}
 	} else {
 		if unescaped, err := url.PathUnescape(payload); err == nil {
@@ -101,7 +106,7 @@ func foldInlineAssets(s string) string {
 	var b strings.Builder
 	last := 0
 	for _, m := range matches {
-		if len(m.url) <= inlineAssetFoldThreshold {
+		if utf8.RuneCountInString(m.url) <= inlineAssetFoldThreshold {
 			continue
 		}
 		b.WriteString(s[last:m.start])
@@ -115,7 +120,7 @@ func foldInlineAssets(s string) string {
 func buildHandleMap(html string) map[string]string {
 	handles := map[string]string{}
 	for _, m := range findDataURLMatches(html) {
-		if len(m.url) > inlineAssetFoldThreshold {
+		if utf8.RuneCountInString(m.url) > inlineAssetFoldThreshold {
 			handles[dataURLToHandle(m.url)] = m.url
 		}
 	}

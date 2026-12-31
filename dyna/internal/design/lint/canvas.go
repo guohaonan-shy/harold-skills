@@ -22,8 +22,7 @@ import (
 const inTag = `(?:[^>"']|"[^"]*"|'[^']*')*`
 
 var (
-	reCanvasScript = jsx.Re(`<script\b`+inTag+`\bsrc\s*=\s*["']?[^"'\s>]*\bcanvas\.js\b`, "i")
-	reTemplateTag  = jsx.Re(`<template((?:[\s/]`+inTag+`)?)>|</template\s*>`, "i")
+	reCanvasScript = jsx.Re(`<script(?:\s`+inTag+`)?\s+src\s*=\s*(?:"(?:[^"?#]*/)?canvas\.js(?:[?#][^"]*)?"|'(?:[^'?#]*/)?canvas\.js(?:[?#][^']*)?'|(?:[^\s"'<>?#]*/)?canvas\.js(?:[?#][^\s"'<>]*)?(?:[\s/>]|$))`, "i")
 	reAttr         = jsx.Re(`([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))`, "")
 	reScriptBody   = jsx.Re(`<script\b`+inTag+`>([\s\S]*?)</script>`, "i")
 	reSrc          = jsx.Re(`\bsrc\s*=`, "i")
@@ -161,30 +160,131 @@ func blankComments(html string) string {
 	})
 }
 
-// templateSpans is where each top-level <template> block sits in html, comments not counted, matching nested
-// <template> tags by depth.
+// templateSpans is where each top-level <template> block sits in html, skipping HTML comments, <script> bodies,
+// and quoted attribute values, and matching nested <template> tags by depth.
 func templateSpans(html string) [][]int {
-	bare := blankComments(html)
 	var out [][]int
 	depth := 0
 	var start, openStart, openEnd, innerStart int
-	for _, m := range reTemplateTag.FindAllStringSubmatchIndex(bare, -1) {
-		if m[2] >= 0 {
-			if depth == 0 {
-				start, openStart, openEnd, innerStart = m[0], m[2], m[3], m[1]
+	for i := 0; i < len(html); {
+		if html[i] != '<' {
+			i++
+			continue
+		}
+		if strings.HasPrefix(html[i:], "<!--") {
+			if end := strings.Index(html[i+4:], "-->"); end >= 0 {
+				i += 4 + end + 3
+				continue
 			}
-			depth++
+			i++
 			continue
 		}
-		if depth == 0 {
+		if i+1 < len(html) && html[i+1] == '/' {
+			if end, ok := matchCloseTagEnd(html, i, "template"); ok {
+				if depth > 0 {
+					depth--
+					if depth == 0 {
+						out = append(out, []int{start, end, openStart, openEnd, innerStart, i})
+					}
+				}
+				i = end
+				continue
+			}
+			if i+2 < len(html) && isASCIILetter(html[i+2]) {
+				if tagEnd, ok := scanOpenTagEnd(html, i+2); ok {
+					i = tagEnd + 1
+					continue
+				}
+				break
+			}
+			i++
 			continue
 		}
-		depth--
-		if depth == 0 {
-			out = append(out, []int{start, m[1], openStart, openEnd, innerStart, m[0]})
+		if i+1 < len(html) && isASCIILetter(html[i+1]) {
+			nameStart := i + 1
+			nameEnd := nameStart
+			for nameEnd < len(html) && !isTagNameDelim(html[nameEnd]) {
+				nameEnd++
+			}
+			tagName := html[nameStart:nameEnd]
+			tagEnd, ok := scanOpenTagEnd(html, nameEnd)
+			if !ok {
+				break
+			}
+			if strings.EqualFold(tagName, "script") {
+				i = findScriptCloseEnd(html, tagEnd+1)
+				continue
+			}
+			if strings.EqualFold(tagName, "template") {
+				if depth == 0 {
+					start, openStart, openEnd, innerStart = i, nameEnd, tagEnd, tagEnd+1
+				}
+				depth++
+			}
+			i = tagEnd + 1
+			continue
 		}
+		i++
 	}
 	return out
+}
+
+func isASCIILetter(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
+}
+
+func isHTMLSpace(b byte) bool {
+	return b == ' ' || b == '\t' || b == '\n' || b == '\r' || b == '\f'
+}
+
+func isTagNameDelim(b byte) bool {
+	return isHTMLSpace(b) || b == '/' || b == '>'
+}
+
+func scanOpenTagEnd(s string, from int) (int, bool) {
+	for i := from; i < len(s); i++ {
+		switch s[i] {
+		case '"', '\'':
+			q := s[i]
+			i++
+			for i < len(s) && s[i] != q {
+				i++
+			}
+			if i >= len(s) {
+				return 0, false
+			}
+		case '>':
+			return i, true
+		}
+	}
+	return 0, false
+}
+
+func matchCloseTagEnd(s string, i int, name string) (int, bool) {
+	start := i + 2
+	end := start + len(name)
+	if end > len(s) || !strings.EqualFold(s[start:end], name) {
+		return 0, false
+	}
+	j := end
+	for j < len(s) && isHTMLSpace(s[j]) {
+		j++
+	}
+	if j < len(s) && s[j] == '>' {
+		return j + 1, true
+	}
+	return 0, false
+}
+
+func findScriptCloseEnd(s string, from int) int {
+	for i := from; i < len(s); i++ {
+		if s[i] == '<' && i+1 < len(s) && s[i+1] == '/' {
+			if end, ok := matchCloseTagEnd(s, i, "script"); ok {
+				return end
+			}
+		}
+	}
+	return len(s)
 }
 
 func blocksOf(html string) []block {
@@ -292,44 +392,174 @@ type setupCall struct {
 	start, end int
 }
 
+var jsRegexKeywords = map[string]bool{
+	"return": true, "case": true, "throw": true, "in": true, "of": true,
+	"typeof": true, "void": true, "delete": true, "new": true, "yield": true,
+	"await": true, "else": true, "do": true, "export": true, "default": true,
+	"extends": true, "instanceof": true,
+}
+
+var jsCondKeywords = map[string]bool{
+	"if": true, "while": true, "for": true, "with": true,
+}
+
+func isJSIdentStart(b byte) bool { return isASCIILetter(b) || b == '_' || b == '$' }
+func isJSIdentPart(b byte) bool  { return isJSIdentStart(b) || (b >= '0' && b <= '9') }
+
+func skipJSRegex(js string, i int) int {
+	inClass := false
+	for j := i + 1; j < len(js); j++ {
+		switch js[j] {
+		case '\\':
+			j++
+		case '[':
+			inClass = true
+		case ']':
+			inClass = false
+		case '/':
+			if !inClass {
+				j++
+				for j < len(js) && isASCIILetter(js[j]) {
+					j++
+				}
+				return j
+			}
+		case '\n', '\r':
+			return j
+		}
+	}
+	return len(js)
+}
+
+type jsScanState struct {
+	regexAllowed bool
+	pendingCond  bool
+	prevDot      bool
+	parenIsCond  []bool
+}
+
+func (st *jsScanState) step(js string, i int) int {
+	if next, ok := skipJSQuoted(js, i); ok {
+		if js[i] == '"' || js[i] == '\'' || js[i] == '`' {
+			st.regexAllowed = false
+			st.pendingCond = false
+			st.prevDot = false
+		}
+		return next
+	}
+	b := js[i]
+	switch {
+	case isHTMLSpace(b):
+		return i + 1
+	case b == '/':
+		if st.regexAllowed {
+			st.regexAllowed = false
+			st.pendingCond = false
+			st.prevDot = false
+			return skipJSRegex(js, i)
+		}
+		st.regexAllowed = true
+		st.pendingCond = false
+		st.prevDot = false
+		return i + 1
+	case isJSIdentStart(b):
+		end := i + 1
+		for end < len(js) && isJSIdentPart(js[end]) {
+			end++
+		}
+		word := js[i:end]
+		st.pendingCond = !st.prevDot && jsCondKeywords[word]
+		st.regexAllowed = !st.prevDot && jsRegexKeywords[word]
+		st.prevDot = false
+		return end
+	case b >= '0' && b <= '9':
+		end := i + 1
+		for end < len(js) && (isJSIdentPart(js[end]) || js[end] == '.') {
+			end++
+		}
+		st.regexAllowed = false
+		st.pendingCond = false
+		st.prevDot = false
+		return end
+	case b == '(':
+		st.parenIsCond = append(st.parenIsCond, st.pendingCond)
+		st.pendingCond = false
+		st.regexAllowed = true
+		st.prevDot = false
+		return i + 1
+	case b == ')':
+		isCond := false
+		if n := len(st.parenIsCond); n > 0 {
+			isCond = st.parenIsCond[n-1]
+			st.parenIsCond = st.parenIsCond[:n-1]
+		}
+		st.regexAllowed = isCond
+		st.pendingCond = false
+		st.prevDot = false
+		return i + 1
+	case b == ']':
+		st.regexAllowed = false
+		st.pendingCond = false
+		st.prevDot = false
+		return i + 1
+	case b == '.':
+		st.prevDot = true
+		st.regexAllowed = false
+		st.pendingCond = false
+		return i + 1
+	case (b == '+' || b == '-') && i+1 < len(js) && js[i+1] == b:
+		st.regexAllowed = false
+		st.pendingCond = false
+		st.prevDot = false
+		return i + 2
+	default:
+		st.regexAllowed = true
+		st.pendingCond = false
+		st.prevDot = false
+		return i + 1
+	}
+}
+
 // setupCalls finds the taste.setup('<id>', …) calls in a script, from the call to its closing parenthesis, reading
-// past strings and comments so a parenthesis or a "taste.setup(" written in them does not count.
+// past strings, comments and regex literals so a parenthesis or a "taste.setup(" written in them does not count.
 func setupCalls(js string) []setupCall {
 	var out []setupCall
+	st := jsScanState{regexAllowed: true}
 	for i := 0; i < len(js); {
-		if next, ok := skipJSQuoted(js, i); ok {
-			i = next
-			continue
-		}
-		m := reSetup.FindStringSubmatchIndex(js[i:])
-		if m == nil || m[0] != 0 {
-			i++
-			continue
-		}
-		depth, j := 0, i+strings.IndexByte(js[i:], '(')
-		for ; j < len(js); j++ {
-			if next, ok := skipJSQuoted(js, j); ok {
-				j = next - 1
+		if !st.prevDot {
+			if m := reSetup.FindStringSubmatchIndex(js[i:]); m != nil && m[0] == 0 {
+				openParen := i + strings.IndexByte(js[i:], '(')
+				inner := jsScanState{regexAllowed: true}
+				depth, j := 0, openParen
+				for j < len(js) {
+					if js[j] == '(' {
+						depth++
+						j = inner.step(js, j)
+						continue
+					}
+					if js[j] == ')' {
+						depth--
+						j = inner.step(js, j)
+						if depth == 0 {
+							break
+						}
+						continue
+					}
+					j = inner.step(js, j)
+				}
+				id := ""
+				for g := 1; g <= 3; g++ {
+					if m[2*g] >= 0 {
+						id = js[i+m[2*g] : i+m[2*g+1]]
+					}
+				}
+				out = append(out, setupCall{id, i, j})
+				i = j
+				st = jsScanState{regexAllowed: false}
 				continue
 			}
-			if js[j] == '(' {
-				depth++
-			} else if js[j] == ')' {
-				depth--
-				if depth == 0 {
-					break
-				}
-			}
 		}
-		end := min(j+1, len(js))
-		id := ""
-		for g := 1; g <= 3; g++ {
-			if m[2*g] >= 0 {
-				id = js[i+m[2*g] : i+m[2*g+1]]
-			}
-		}
-		out = append(out, setupCall{id, i, end})
-		i = end
+		i = st.step(js, i)
 	}
 	return out
 }
