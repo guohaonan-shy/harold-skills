@@ -197,6 +197,25 @@ test('drawing reference keeps intent-as-truth, self-check, and Prototype + refer
   assert.match(drawing, /data-flow-to/);
 });
 
+test('drawing reference uses block-level canvas read/write for iteration and requires canvas inspect before handover', () => {
+  const assemble = sectionOf(drawing, '出原型与组装参考板');
+  assert.match(assemble, /dyna design canvas list/);
+  assert.match(assemble, /dyna design canvas read/);
+  assert.match(assemble, /dyna design canvas write --out v<N\+1>\.html/);
+  const selfCheck = sectionOf(drawing, '交付前自检');
+  assert.match(selfCheck, /dyna design canvas inspect/);
+  assert.match(selfCheck, /错误级诊断清零/);
+});
+
+test('canvas reference points to list/read/write/inspect under 版本 without repeating help flag tables', () => {
+  const versions = sectionOf(ref('canvas.md'), '版本');
+  assert.match(versions, /dyna design canvas list/);
+  for (const name of ['read', 'write', 'inspect']) {
+    assert.ok(versions.includes(name), `版本 section missing ${name}`);
+  }
+  assert.doesNotMatch(versions, /--with-head|--no-lint|--append|--delete|--width|--height/);
+});
+
 test('design-change defaults to direct code edit + decision record and updates reference board only when needed', () => {
   assert.match(sync, /直接按人的原话改代码/);
   assert.match(sync, /仅在需要保持重档轻量 Figma 参考板同步时/);

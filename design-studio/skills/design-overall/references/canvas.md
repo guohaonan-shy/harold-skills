@@ -29,6 +29,7 @@ lint hook 只认 `canvas/` 下直接放着的 HTML，所以参考板文件不放
 - 起手版是 `dyna design canvas init` 建的 `v1.html`（把示例块换成第一块设计稿）。每次较大改动从上一版复制出 `v<N+1>.html` 再改，旧版不动；人说「从 v<k> 重来」就从 `v<k>.html` 复制。
 - 最新一版（版号最大的）就是当前参考板；拍板后，轻量化「设计定稿摘要」里的参考指针指向拍板那一版。
 - 动效参考板从拍板静态版复制出 `motion-v1.html`，往后递增。
+- 按块读写与自检：`dyna design canvas list` 折叠列块摘要，`read` 按块读取（长内联资源折成短句柄），`write` 按块无损写回并派生新版，`inspect` 用无头 Chrome 出截图与几何/资源诊断（参数见各子命令 `--help`）。
 
 ## 一块一个状态 Frame
 
