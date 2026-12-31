@@ -465,7 +465,7 @@ func WriteBlock(opts WriteOptions) (WriteResult, error) {
 		if err != nil {
 			return WriteResult{}, err
 		}
-		tpl, err = restoreInlineAssets(tpl, buildHandleMap(html))
+		tpl, err = restoreInlineAssets(tpl, buildHandleMap(html, html[sp.Start:sp.End]))
 		if err != nil {
 			return WriteResult{}, err
 		}

@@ -117,13 +117,23 @@ func foldInlineAssets(s string) string {
 	return b.String()
 }
 
-func buildHandleMap(html string) map[string]string {
+func buildHandleMap(html string, preferred ...string) map[string]string {
 	handles := map[string]string{}
-	for _, m := range findDataURLMatches(html) {
-		if utf8.RuneCountInString(m.url) > inlineAssetFoldThreshold {
-			handles[dataURLToHandle(m.url)] = m.url
+	add := func(s string) {
+		for _, m := range findDataURLMatches(s) {
+			if utf8.RuneCountInString(m.url) <= inlineAssetFoldThreshold {
+				continue
+			}
+			h := dataURLToHandle(m.url)
+			if _, exists := handles[h]; !exists {
+				handles[h] = m.url
+			}
 		}
 	}
+	for _, p := range preferred {
+		add(p)
+	}
+	add(html)
 	return handles
 }
 

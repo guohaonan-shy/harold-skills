@@ -768,3 +768,90 @@ func TestInlineAssetThresholdUsesRuneCount(t *testing.T) {
 		t.Fatalf("write did not restore 257-rune data URL verbatim:\n%s", string(v2Bytes))
 	}
 }
+
+func TestWritePrefersTargetBlockEncodingOverOtherBlocks(t *testing.T) {
+	raw := make([]byte, 319)
+	for i := range raw {
+		raw[i] = byte((i*37 + 251) % 256)
+	}
+	b64 := base64.StdEncoding.EncodeToString(raw)
+	if !strings.Contains(b64, "=") || !strings.Contains(b64, "+") || !strings.Contains(b64, "/") {
+		t.Fatalf("fixture base64 missing =, +, or /: %s", b64)
+	}
+	unescapedURL := "data:image/png;base64," + b64
+	escapedURL := "data:image/png;base64," + strings.NewReplacer("=", "%3D", "+", "%2B", "/", "%2F").Replace(b64)
+	wantHandle := dataURLToHandle(escapedURL)
+	if got := dataURLToHandle(unescapedURL); got != wantHandle {
+		t.Fatalf("handles differ: escaped=%s unescaped=%s", wantHandle, got)
+	}
+
+	alphaTpl := `<template id="alpha--mobile" data-name="Alpha" data-page="p" data-device="mobile" data-state="alpha" data-w="390"><img src="` + escapedURL + `" alt="a"><p>Alpha</p></template>`
+	betaTpl := `<template id="beta--mobile" data-name="Beta" data-page="p" data-device="mobile" data-state="beta" data-w="390"><img src="` + unescapedURL + `" alt="b"><p>Beta</p></template>`
+	gammaTpl := `<template id="gamma--mobile" data-name="Gamma" data-page="p" data-device="mobile" data-state="gamma" data-w="390"><p>Gamma</p></template>`
+	html := "<!doctype html><html><head><script src=\"canvas.js\"></script></head><body>\n" +
+		alphaTpl + "\n" + betaTpl + "\n" + gammaTpl + "\n</body></html>\n"
+
+	dir := t.TempDir()
+	v1 := writeFile(t, dir, "v1.html", html)
+
+	readAlpha, errs, code := run("read", v1, "--block", "alpha--mobile")
+	if code != 0 {
+		t.Fatalf("read alpha code=%d errs=%s", code, errs)
+	}
+	if !strings.Contains(readAlpha, wantHandle) {
+		t.Fatalf("read alpha missing handle %s:\n%s", wantHandle, readAlpha)
+	}
+	v2Alpha := filepath.Join(dir, "v2-alpha.html")
+	editedAlpha := strings.Replace(readAlpha, "Alpha</p>", "Alpha v2</p>", 1)
+	if out, errs, code := runWithInput(editedAlpha, "write", v1, "--block", "alpha--mobile", "--from", "-", "--out", v2Alpha); code != 0 {
+		t.Fatalf("write alpha code=%d out=%s errs=%s", code, out, errs)
+	}
+	gotAlpha, err := os.ReadFile(v2Alpha)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantAlphaTpl := strings.Replace(alphaTpl, "Alpha</p>", "Alpha v2</p>", 1)
+	if !strings.Contains(string(gotAlpha), wantAlphaTpl) {
+		t.Fatalf("alpha block did not preserve escaped URL verbatim (len=%d vs unescaped len=%d)", len(escapedURL), len(unescapedURL))
+	}
+	if !strings.Contains(string(gotAlpha), betaTpl) {
+		t.Fatalf("beta block changed when writing alpha")
+	}
+
+	readBeta, errs, code := run("read", v1, "--block", "beta--mobile")
+	if code != 0 {
+		t.Fatalf("read beta code=%d errs=%s", code, errs)
+	}
+	v2Beta := filepath.Join(dir, "v2-beta.html")
+	editedBeta := strings.Replace(readBeta, "Beta</p>", "Beta v2</p>", 1)
+	if out, errs, code := runWithInput(editedBeta, "write", v1, "--block", "beta--mobile", "--from", "-", "--out", v2Beta); code != 0 {
+		t.Fatalf("write beta code=%d out=%s errs=%s", code, out, errs)
+	}
+	gotBeta, err := os.ReadFile(v2Beta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantBetaTpl := strings.Replace(betaTpl, "Beta</p>", "Beta v2</p>", 1)
+	if !strings.Contains(string(gotBeta), wantBetaTpl) {
+		t.Fatalf("beta block did not preserve unescaped URL verbatim")
+	}
+	if !strings.Contains(string(gotBeta), alphaTpl) {
+		t.Fatalf("alpha block changed when writing beta")
+	}
+
+	v2Gamma := filepath.Join(dir, "v2-gamma.html")
+	gammaWithReuse := `<template id="gamma--mobile" data-name="Gamma" data-page="p" data-device="mobile" data-state="gamma" data-w="390"><img src="` + wantHandle + `" alt="g"><p>Gamma v2</p></template>`
+	if out, errs, code := runWithInput(gammaWithReuse, "write", v1, "--block", "gamma--mobile", "--from", "-", "--out", v2Gamma); code != 0 {
+		t.Fatalf("write gamma code=%d out=%s errs=%s", code, out, errs)
+	}
+	gotGamma, err := os.ReadFile(v2Gamma)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(gotGamma), `alt="g"`) || strings.Contains(string(gotGamma), wantHandle) {
+		t.Fatalf("cross-block handle reuse failed in gamma")
+	}
+	if !strings.Contains(string(gotGamma), `src="`+escapedURL+`" alt="g"`) {
+		t.Fatalf("gamma fallback should pick first-seen URL encoding from page")
+	}
+}
