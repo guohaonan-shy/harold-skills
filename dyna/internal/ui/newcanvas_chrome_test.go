@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/canvas"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/design/upstream"
 )
 
 // loginBlock is one design block: the login page at one width, a title and a button. ctaLeft differs per device so a
@@ -50,13 +50,23 @@ button{position:absolute;top:200px;left:24px;width:120px;height:40px;border:0;ba
 @media (min-width: 1000px){button{left:96px}}</style><main><h1` + a("title") + `>Login</h1><button` + a("cta") + `></button></main>`
 }
 
-// newCanvasVersion makes a new canvas with `dyna design canvas init` and writes one version holding these blocks; it
-// returns the version's file:// address.
+// newCanvasVersion writes upstream's canvas.js (with annotate.js) and one version holding these blocks; it returns the
+// version's file:// address.
 func newCanvasVersion(t *testing.T, dir, version string, blocks ...string) string {
 	t.Helper()
-	if _, err := os.Stat(filepath.Join(dir, canvas.Script)); err != nil {
-		if _, _, err := canvas.Init(dir); err != nil {
-			t.Fatal(err)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, src := range map[string]string{"canvas.js": "canvas/canvas.js", "annotate.js": "canvas/annotate.js"} {
+		dst := filepath.Join(dir, name)
+		if _, err := os.Stat(dst); err != nil {
+			raw, err := upstream.Read(src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(dst, raw, 0o644); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 	page := `<!doctype html><html><head><meta charset="utf-8"><script src="canvas.js"></script></head><body>` + strings.Join(blocks, "\n") + `</body></html>`

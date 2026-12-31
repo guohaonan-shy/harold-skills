@@ -2,6 +2,7 @@ package canvas
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -10,19 +11,21 @@ import (
 
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/nexterr"
 	"github.com/guohaonan-shy/harold-skills/dyna/internal/registry"
+	"github.com/guohaonan-shy/harold-skills/dyna/internal/ui"
 )
 
 const (
-	usage      = "用法：dyna design canvas init <画布目录>"
-	listUsage  = "用法：dyna design canvas list <file.html> [--json]"
-	readUsage  = "用法：dyna design canvas read <file.html> --block <id> [--with-head] [--raw] [--json]"
-	writeUsage = "用法：dyna design canvas write <file.html> --block <id> --from <片段文件|-> [--out <目标文件>] [--append] [--delete] [--no-lint] [--json]"
+	usage        = "用法：dyna design canvas init <画布目录>"
+	listUsage    = "用法：dyna design canvas list <file.html> [--json]"
+	readUsage    = "用法：dyna design canvas read <file.html> --block <id> [--with-head] [--raw] [--json]"
+	writeUsage   = "用法：dyna design canvas write <file.html> --block <id> --from <片段文件|-> [--out <目标文件>] [--append] [--delete] [--no-lint] [--json]"
+	inspectUsage = "用法：dyna design canvas inspect <file.html> [--block <id>]... [--out <截图目录>] [--width <宽>] [--height <高>] [--json]"
 )
 
-// Command is the `canvas` group: `init`, `list`, `read`, `write`.
+// Command is the `canvas` group: `init`, `list`, `read`, `write`, `inspect`.
 func Command() *cobra.Command {
-	g := registry.Group("canvas", "设计画布（无限画布，一块一个页面在一端的一个状态）：init 建新画布，list/read/write 按块折叠列出与局部读写")
-	g.AddCommand(initCommand(), listCommand(), readCommand(), writeCommand())
+	g := registry.Group("canvas", "设计画布（无限画布，一块一个页面在一端的一个状态）：init 建新画布，list/read/write 按块折叠列出与局部读写，inspect 渲染期截图与几何/资源自检")
+	g.AddCommand(initCommand(), listCommand(), readCommand(), writeCommand(), inspectCommand())
 	return g
 }
 
@@ -197,6 +200,68 @@ func writeCommand() *cobra.Command {
 		}
 		if res.LintBlocking {
 			return &nexterr.Exit{Code: 2}
+		}
+		return nil
+	}
+	return c
+}
+
+func inspectCommand() *cobra.Command {
+	c := &cobra.Command{
+		Use:           "inspect <file.html>",
+		Short:         "用无头 Chrome 渲染新画布或单文件 HTML 原型，产出 1:1 PNG 截图与五类运行时几何/资源诊断（错误级命中退出 2，缺浏览器退出 3）",
+		Args:          cobra.ArbitraryArgs,
+		SilenceUsage:  true,
+		SilenceErrors: true,
+	}
+	c.Flags().StringArray("block", nil, "仅新画布：指定要检查的块 id，可重复")
+	c.Flags().String("out", "", "截图输出目录（省略时写入临时目录并在输出中返回路径）")
+	c.Flags().Int("width", DefaultInspectWidth, "普通单文件 HTML 视口宽度")
+	c.Flags().Int("height", DefaultInspectHeight, "普通单文件 HTML 视口高度")
+	c.Flags().Bool("json", false, "输出 JSON")
+	c.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return &nexterr.Exit{Code: 1, Msg: inspectUsage} })
+	registry.Mark(c, registry.CallerSession, inspectUsage)
+	c.RunE = func(cmd *cobra.Command, args []string) error {
+		if len(args) != 1 || args[0] == "" {
+			return &nexterr.Exit{Code: 1, Msg: inspectUsage}
+		}
+		blocks, _ := cmd.Flags().GetStringArray("block")
+		outDir, _ := cmd.Flags().GetString("out")
+		width, _ := cmd.Flags().GetInt("width")
+		height, _ := cmd.Flags().GetInt("height")
+		asJSON, _ := cmd.Flags().GetBool("json")
+		if width <= 0 {
+			return &nexterr.Exit{Code: 1, Msg: fmt.Sprintf("design canvas inspect: --width 必须为正整数（当前 %d）", width)}
+		}
+		if height <= 0 {
+			return &nexterr.Exit{Code: 1, Msg: fmt.Sprintf("design canvas inspect: --height 必须为正整数（当前 %d）", height)}
+		}
+
+		res, err := Inspect(cmd.Context(), InspectOptions{
+			File:   args[0],
+			Blocks: blocks,
+			Out:    outDir,
+			Width:  width,
+			Height: height,
+		})
+		if err != nil {
+			if errors.Is(err, ui.ErrNoBrowser) {
+				return &nexterr.Exit{Code: 3, Msg: "design canvas inspect: " + err.Error()}
+			}
+			return &nexterr.Exit{Code: 1, Msg: "design canvas inspect: " + err.Error()}
+		}
+		out := cmd.OutOrStdout()
+		if asJSON {
+			b, err := json.MarshalIndent(res, "", "  ")
+			if err != nil {
+				return &nexterr.Exit{Code: 1, Msg: "design canvas inspect: " + err.Error()}
+			}
+			fmt.Fprintln(out, string(b))
+		} else {
+			fmt.Fprint(out, renderInspectText(res))
+		}
+		if code := inspectExitCode(res); code != 0 {
+			return &nexterr.Exit{Code: code}
 		}
 		return nil
 	}

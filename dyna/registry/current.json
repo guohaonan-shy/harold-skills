@@ -1204,6 +1204,57 @@
       ]
     },
     {
+      "command": "design canvas inspect",
+      "module": "design",
+      "use": "inspect <file.html>",
+      "summary": "用无头 Chrome 渲染新画布或单文件 HTML 原型，产出 1:1 PNG 截图与五类运行时几何/资源诊断（错误级命中退出 2，缺浏览器退出 3）",
+      "caller": "session",
+      "next": "用法：dyna design canvas inspect <file.html> [--block <id>]... [--out <截图目录>] [--width <宽>] [--height <高>] [--json]",
+      "args": [
+        {
+          "name": "file.html",
+          "kind": "positional",
+          "required": true
+        },
+        {
+          "name": "block",
+          "kind": "flag",
+          "required": false,
+          "value": "stringArray",
+          "repeatable": true,
+          "description": "仅新画布：指定要检查的块 id，可重复"
+        },
+        {
+          "name": "height",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "普通单文件 HTML 视口高度"
+        },
+        {
+          "name": "json",
+          "kind": "flag",
+          "required": false,
+          "value": "bool",
+          "description": "输出 JSON"
+        },
+        {
+          "name": "out",
+          "kind": "flag",
+          "required": false,
+          "value": "string",
+          "description": "截图输出目录（省略时写入临时目录并在输出中返回路径）"
+        },
+        {
+          "name": "width",
+          "kind": "flag",
+          "required": false,
+          "value": "int",
+          "description": "普通单文件 HTML 视口宽度"
+        }
+      ]
+    },
+    {
       "command": "design canvas list",
       "module": "design",
       "use": "list <file.html>",
