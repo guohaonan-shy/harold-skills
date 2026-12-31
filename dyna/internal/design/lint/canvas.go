@@ -62,8 +62,83 @@ var canvasRules = map[string]struct{ severity, why string }{
 	"canvas-name-missing":       {"P0", "A design block has data-name: the line people see and copy on the canvas, naming page, device with width, and state."},
 }
 
+// IsNewCanvas reports whether the page loads canvas.js (ignoring HTML comments).
+func IsNewCanvas(html string) bool { return isNewCanvas(html) }
+
 // isNewCanvas is whether the page loads canvas.js.
 func isNewCanvas(html string) bool { return reCanvasScript.MatchString(blankComments(html)) }
+
+// BlankComments returns html with every HTML comment replaced by spaces (preserving newlines) so byte offsets and line
+// numbers remain aligned with html.
+func BlankComments(html string) string { return blankComments(html) }
+
+// LineOf returns the 1-based line number of byteIdx in html.
+func LineOf(html string, byteIdx int) int { return lineOf(html, byteIdx) }
+
+// BlockSpan describes one <template> block's byte ranges and parsed attributes in a canvas HTML file.
+type BlockSpan struct {
+	Start      int
+	End        int
+	OpenStart  int
+	OpenEnd    int
+	InnerStart int
+	InnerEnd   int
+	ID         string
+	Attrs      map[string]string
+}
+
+// TemplateBlockSpans returns every <template> block outside HTML comments with exact byte offsets and lowercased
+// attribute keys.
+func TemplateBlockSpans(html string) []BlockSpan {
+	var out []BlockSpan
+	for _, ix := range templateSpans(html) {
+		attrs := map[string]string{}
+		for _, a := range reAttr.FindAllStringSubmatch(html[ix[2]:ix[3]], -1) {
+			attrs[strings.ToLower(a[1])] = a[2] + a[3] + a[4]
+		}
+		out = append(out, BlockSpan{
+			Start:      ix[0],
+			End:        ix[1],
+			OpenStart:  ix[2],
+			OpenEnd:    ix[3],
+			InnerStart: ix[4],
+			InnerEnd:   ix[5],
+			ID:         attrs["id"],
+			Attrs:      attrs,
+		})
+	}
+	return out
+}
+
+// SetupSpan describes one taste.setup('<id>', ...) call outside <template> blocks and HTML comments.
+type SetupSpan struct {
+	ID    string
+	Start int
+	End   int
+}
+
+// PageSetupSpans returns the byte ranges of all inline taste.setup('<id>', ...) calls outside <template> blocks and
+// HTML comments (scripts with src= are skipped).
+func PageSetupSpans(html string) []SetupSpan {
+	bare := []byte(blankComments(html))
+	for _, ix := range templateSpans(html) {
+		for i := ix[0]; i < ix[1]; i++ {
+			if bare[i] != '\n' {
+				bare[i] = ' '
+			}
+		}
+	}
+	var out []SetupSpan
+	for _, ix := range reScriptBody.FindAllStringSubmatchIndex(string(bare), -1) {
+		if reSrc.MatchString(html[ix[0]:ix[2]]) {
+			continue
+		}
+		for _, c := range setupCalls(html[ix[2]:ix[3]]) {
+			out = append(out, SetupSpan{ID: c.id, Start: ix[2] + c.start, End: ix[2] + c.end})
+		}
+	}
+	return out
+}
 
 type block struct {
 	label string            // id, or "#n" when the block has none

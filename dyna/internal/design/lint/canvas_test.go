@@ -1,12 +1,8 @@
 package lint
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
-
-	newcanvas "github.com/guohaonan-shy/harold-skills/dyna/internal/design/canvas"
 )
 
 // A new canvas is a page that loads the canvas script and draws each design as a <template> block. These tests
@@ -112,28 +108,6 @@ func TestEveryWindowReadingFormIsCaught(t *testing.T) {
 // that script is the block's, so its window read is reported on that block; a page script attached to no block is
 // reported on the page
 func TestAScriptThePageAttachesToABlockIsCheckedAsThatBlocks(t *testing.T) {
-	dir := t.TempDir()
-	if _, _, err := newcanvas.Init(dir); err != nil {
-		t.Fatal(err)
-	}
-	file := filepath.Join(dir, "v1.html")
-	raw, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	attach := `<script>taste.setup("` + newcanvas.ExampleID + `", root => { root.querySelector("main").style.width = innerWidth + "px"; });</script>` + "\n</body>"
-	page := strings.Replace(string(raw), "</body>", attach, 1)
-	if err := os.WriteFile(file, []byte(page), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	got := findingsOf(Lint(page, file), "canvas-window-size-script")
-	if len(got) != 1 || got[0].Severity != "P0" || got[0].Block != newcanvas.ExampleID || got[0].Detail != "innerWidth" || got[0].Line != lineOf(page, strings.Index(page, "innerWidth")) {
-		t.Fatalf("%+v", got)
-	}
-	if _, _, code := execute("", file); code != 2 {
-		t.Errorf("exit %d", code)
-	}
-
 	html := newCanvas(
 		loginMobile+`<p>x</p></template>`,
 		`<template id="note" data-w="390"><p>y</p></template>`,
@@ -284,42 +258,13 @@ func TestABlockWithNoneOfTheThreeLabelsIsNotADesignAndIsNotUnlabeled(t *testing.
 	}
 }
 
-// A comment is not markup: the "<template>" that v1.html's how-to comment names is not a block, so removing one label
-// from the example block that `dyna design canvas init` writes is caught as a missing label.
+// A comment is not markup: markup between such a comment and the first block is still the page's, and a page that
+// only names canvas.js in a comment does not load it.
 func TestATemplateNamedInAnHTMLCommentIsNotABlock(t *testing.T) {
-	dir := t.TempDir()
-	if _, _, err := newcanvas.Init(dir); err != nil {
-		t.Fatal(err)
-	}
-	file := filepath.Join(dir, "v1.html")
-	raw, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	page := string(raw)
-	if fs := Lint(page, file); len(fs) != 0 {
-		t.Fatalf("a fresh canvas is clean: %+v", fs)
-	}
-	edited := strings.Replace(page, ` data-device="mobile"`, "", 1)
-	if edited == page {
-		t.Fatal("the example block has no data-device to remove")
-	}
-	if err := os.WriteFile(file, []byte(edited), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	got := findingsOf(Lint(edited, file), "canvas-block-unlabeled")
-	if len(got) != 1 || got[0].Block != newcanvas.ExampleID || !strings.Contains(got[0].Detail, "data-device") {
-		t.Errorf("%+v", got)
-	}
-	if _, _, code := execute("", file); code != 2 {
-		t.Errorf("exit %d", code)
-	}
-	// markup between such a comment and the first block is still the page's, and still linted
 	fs := Lint(newCanvas(`<!-- one <template> per design -->`, `<style>h1{background-clip:text}</style>`, loginMobile+`<p>x</p></template>`), "")
 	if len(findingsOf(fs, "gradient-text")) != 1 {
 		t.Errorf("%+v", fs)
 	}
-	// a page that only names canvas.js in a comment does not load it: an old canvas
 	if isNewCanvas(`<!-- <script src="canvas.js"></script> --><p>x</p>`) {
 		t.Error("a commented-out canvas script made the page a new canvas")
 	}
