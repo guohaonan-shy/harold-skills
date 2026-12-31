@@ -37,7 +37,6 @@ func TestInspectCanvasFixtureInRealChrome(t *testing.T) {
 	if _, errs, code := run("init", dir); code != 0 {
 		t.Fatal(errs)
 	}
-	// Minimal real 1x1 PNG so the valid image passes while broken.png fails.
 	validImg := "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
 	canvasHTML := `<!doctype html>
 <html>
@@ -165,7 +164,6 @@ func TestInspectCanvasFixtureInRealChrome(t *testing.T) {
 	assertRule("clipped--mobile", RuleTextClipped, SeverityAdvisory)
 	assertRule("overlap--mobile", RuleElementOverlap, SeverityAdvisory)
 
-	// Explicitly naming a non-design block works and exits 0 when clean.
 	out2, errs2, code2 := run("inspect", file, "--block", "palette", "--json")
 	if code2 != 0 {
 		t.Fatalf("palette inspect code=%d errs=%s out=%s", code2, errs2, out2)
@@ -249,7 +247,6 @@ func TestInspectOrdinaryHTMLPrototypeInRealChrome(t *testing.T) {
 		t.Fatalf("expected horizontal-overflow error, got %+v", got.Targets[0].Findings)
 	}
 
-	// Clean ordinary HTML without @font-face produces zero findings and exits 0.
 	clean := writeFile(t, dir, "clean.html", `<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;padding:16px;font:14px/1.5 system-ui,sans-serif}</style></head><body><p>Clean</p></body></html>`)
 	out2, errs2, code2 := run("inspect", clean, "--width", "390", "--height", "844", "--out", outDir, "--json")
 	if code2 != 0 {
@@ -269,7 +266,6 @@ func TestInspectUnicodeRangeMainAndShadowInRealChrome(t *testing.T) {
 	requireChrome(t)
 	dir := t.TempDir()
 
-	// 1. Ordinary HTML: @font-face with unicode-range not hit by visible text must not report font-fallback.
 	htmlMiss := writeFile(t, dir, "ur-miss.html", `<!doctype html>
 <html>
 <head>
@@ -311,7 +307,6 @@ body { margin: 0; padding: 16px; font-size: 16px; }
 		t.Fatalf("ordinary html unicode-range miss should have 0 errors, got %+v", resMiss.Targets[0].Findings)
 	}
 
-	// 2. Ordinary HTML: visible text intersects unicode-range and font fails to load -> error, exit 2.
 	htmlHit := writeFile(t, dir, "ur-hit.html", `<!doctype html>
 <html>
 <head>
@@ -347,7 +342,6 @@ body { margin: 0; padding: 16px; font-family: "DigitsOnly", sans-serif; font-siz
 		t.Fatalf("ordinary html unicode-range hit expected font-fallback error, got %+v", resHit.Targets[0].Findings)
 	}
 
-	// 3. Canvas: both <head> and Shadow DOM @font-face with unicode-range (including wildcard syntax).
 	canvasDir := filepath.Join(t.TempDir(), "canvas")
 	if _, errs, code := run("init", canvasDir); code != 0 {
 		t.Fatal(errs)
