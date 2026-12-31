@@ -50,8 +50,6 @@ button{position:absolute;top:200px;left:24px;width:120px;height:40px;border:0;ba
 @media (min-width: 1000px){button{left:96px}}</style><main><h1` + a("title") + `>Login</h1><button` + a("cta") + `></button></main>`
 }
 
-// newCanvasVersion writes upstream's canvas.js (with annotate.js) and one version holding these blocks; it returns the
-// version's file:// address.
 func newCanvasVersion(t *testing.T, dir, version string, blocks ...string) string {
 	t.Helper()
 	if err := os.MkdirAll(dir, 0o755); err != nil {
